@@ -36,10 +36,10 @@ class CloudNoteLibraryUiTest {
         }
 
         compose.onNodeWithText("云端笔记").assertExists()
-        compose.onNodeWithText("列表会自动查找云端副本；点选后才下载并校验到本机。本机已有同一笔记时不会自动覆盖。").assertExists()
+        compose.onNodeWithText("列表会自动查找云端副本；点选后校验并下载。已有同一笔记时不会覆盖。").assertExists()
         compose.onNodeWithText("导入可编辑文档包").assertDoesNotExist()
         compose.onNodeWithTag("notes-more-toggle").performClick()
-        compose.onNodeWithText("离线文档包仅用于文件交换、备份或恢复旧包，不是日常云端笔记列表的同步步骤。包内可能含录音；网页端导入不支持录音，不能作为通用互导格式。").assertExists()
+        compose.onNodeWithText("离线文档包用于备份或恢复旧包，不是日常同步步骤。包内可能含录音；网页端不支持导入录音。").assertExists()
         compose.onNodeWithText("导入可编辑文档包").assertExists()
     }
 

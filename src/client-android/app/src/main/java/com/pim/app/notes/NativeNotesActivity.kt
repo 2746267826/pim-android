@@ -200,6 +200,8 @@ class NativeNotesActivity : ComponentActivity() {
                     legacyMigrationActions = legacyMigrationActions,
                     onRequestRecordingPermissions = { model.selectedId.value?.let(::requestRecording) },
                     onOpenRecordingSettings = ::openRecordingSettings,
+                    onReloadNotes = model::retryNotesLoad,
+                    onReloadUploads = model::retryUploadsLoad,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
                             NoteArtifactOverlay(

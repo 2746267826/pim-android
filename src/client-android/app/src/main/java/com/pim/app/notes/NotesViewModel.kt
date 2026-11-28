@@ -82,6 +82,17 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun retryNotesLoad() {
+        viewModelScope.launch {
+            notes.initialize()
+            if (notes.state.value.loadFailed) tell("本地记录仍未读取成功；原文件保留，可稍后重试")
+        }
+    }
+
+    fun retryUploadsLoad() {
+        viewModelScope.launch { uploads.reload() }
+    }
+
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
         viewModelScope.launch {

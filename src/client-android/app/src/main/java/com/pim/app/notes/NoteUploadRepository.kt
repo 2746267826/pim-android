@@ -233,7 +233,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
                 throw error
             } catch (error: Exception) {
                 if (!started.isCompleted) started.completeExceptionally(error)
-                publish(workObserverActive = false,
+                publish(workObserverActive = false, recoveryStep = NoteUploadRecoveryStep.Failed,
                     recoveryProblem = error.message ?: "无法订阅后台上传状态；队列仍保留。")
             }
         }
@@ -243,7 +243,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         } catch (error: Exception) {
             job.cancel()
             workObserverJob = null
-            publish(workObserverActive = false,
+            publish(workObserverActive = false, recoveryStep = NoteUploadRecoveryStep.Failed,
                 recoveryProblem = error.message ?: "无法订阅后台上传状态；队列仍保留。")
             throw error
         }

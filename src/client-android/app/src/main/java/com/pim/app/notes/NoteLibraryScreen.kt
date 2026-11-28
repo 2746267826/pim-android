@@ -283,15 +283,15 @@ internal fun NoteLibraryScreen(
                                     Text("尚无固定材料或上传记录；上传完成后才会出现逐篇处理状态。",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else if (material != null && target == null) {
+                                } else if (target == null) {
                                     Text("离线或未登录：仅显示本机材料与已缓存状态；不会查询服务器。",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else if (material != null && target != null && latestUpload != null && !jobMatchesTarget) {
+                                } else if (target != null && latestUpload != null && !jobMatchesTarget) {
                                     Text("该固定材料属于其他账号或服务器；逐篇服务状态不显示，本机内容仍保留。",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else if (material != null && target != null && latestUpload == null) {
+                                } else if (target != null && latestUpload == null) {
                                     Text("此固定版本尚未上传；上传完成后才会读取服务器转写与整理状态。",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)

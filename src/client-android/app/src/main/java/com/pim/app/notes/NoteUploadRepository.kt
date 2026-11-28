@@ -159,7 +159,11 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         initialization.withLock {
-            if (state.value.readState == NoteUploadReadState.Ready && state.value.workObserverActive) {
+            if ((state.value.readState == NoteUploadReadState.Ready ||
+                    state.value.readState == NoteUploadReadState.Partial) &&
+                state.value.recoveryStep == NoteUploadRecoveryStep.Active &&
+                state.value.workObserverActive
+            ) {
                 return@withLock
             }
             recover()
@@ -199,7 +203,9 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
             }
             publish(recoveryStep = NoteUploadRecoveryStep.ObservingWork)
             startWorkObserver()
-            check(state.value.readState != NoteUploadReadState.Failed && state.value.workObserverActive) {
+            check((state.value.readState == NoteUploadReadState.Ready ||
+                    state.value.readState == NoteUploadReadState.Partial) &&
+                state.value.workObserverActive) {
                 "上传记录或后台状态订阅未恢复"
             }
             publish(recoveryStep = NoteUploadRecoveryStep.Active)

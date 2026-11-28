@@ -21,7 +21,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -125,7 +124,7 @@ class NoteUploadRecoveryTest {
         assertTrue(repository.state.value.loadFailed)
         assertEquals(upload.id, repository.state.value.jobs.single().id)
         assertTrue(repository.state.value.workObserverActive)
-        assertNotEquals(0, workManager.getWorkInfosByTag(NoteUploadWorker.TAG).get().size)
+        assertTrue(workManager.getWorkInfosByTag(NoteUploadWorker.TAG).get().isNotEmpty())
 
         File(File(root, "note-uploads"), "broken.json").delete()
         repository.reload()

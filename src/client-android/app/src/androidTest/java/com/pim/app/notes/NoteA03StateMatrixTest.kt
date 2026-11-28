@@ -138,6 +138,29 @@ class NoteA03StateMatrixTest {
         compose.runOnIdle { assertEquals(1, reloads) }
     }
 
+    @Test fun loadingUploadHistoryShowsProgressInsteadOfAnEmptyClaim() {
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(loaded = true),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                    uploads = NoteUploadsState(),
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-top-more").performClick()
+        compose.onNodeWithTag("notes-upload-history-open").performClick()
+        compose.onNodeWithTag("note-upload-loading").assertIsDisplayed()
+        compose.onNodeWithText("正在读取上传记录…").assertIsDisplayed()
+        compose.onNodeWithText("暂无上传记录").assertDoesNotExist()
+    }
+
     @Test fun failedUploadCanRetryFromTheNotesOwnHistory() {
         val note = document("项目周会")
         val other = document("阅读随记")

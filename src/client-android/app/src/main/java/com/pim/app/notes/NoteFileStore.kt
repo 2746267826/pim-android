@@ -22,7 +22,12 @@ import java.util.zip.ZipOutputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
-data class NoteEntry(val id: String, val title: String, val damaged: Boolean = false)
+data class NoteEntry(
+    val id: String,
+    val title: String,
+    val damaged: Boolean = false,
+    val updatedAtMillis: Long = 0L,
+)
 
 data class NoteImportQuarantineSummary(
     val retainedCount: Int = 0,
@@ -51,10 +56,24 @@ class NoteFileStore(private val root: File) {
     }
 
     fun entries(): List<NoteEntry> = root.listFiles().orEmpty().filter { it.isDirectory && validNoteId(it.name) }
-        .sortedByDescending { it.lastModified() }.map {
-            runCatching { read(it.name).let { note -> NoteEntry(note.id, note.title) } }
-                .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
+        .map { folder ->
+            val updatedAtMillis = runCatching {
+                Files.getLastModifiedTime(File(folder, "note.json").toPath()).toMillis()
+            }.getOrDefault(folder.lastModified())
+            runCatching {
+                read(folder.name).let { note ->
+                    NoteEntry(note.id, note.title, updatedAtMillis = updatedAtMillis)
+                }
+            }.getOrElse { _ ->
+                NoteEntry(
+                    folder.name,
+                    "无法读取的记录（原材料保留）",
+                    damaged = true,
+                    updatedAtMillis = updatedAtMillis,
+                )
+            }
         }
+        .sortedWith(compareByDescending<NoteEntry> { it.updatedAtMillis }.thenByDescending { it.id })
 
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }

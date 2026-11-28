@@ -196,6 +196,7 @@ class NativeNotesActivity : ComponentActivity() {
                     onPromoteUploadConflict = model::promoteUploadConflict,
                     asr = asr, asrActions = asrActions, artifacts = artifacts,
                     processing = processing, onRefreshProcessing = model::refreshProcessing,
+                    onRetryLoad = model::retryLoad,
                     legacyMigration = legacyMigration,
                     legacyMigrationActions = legacyMigrationActions,
                     onRequestRecordingPermissions = { model.selectedId.value?.let(::requestRecording) },

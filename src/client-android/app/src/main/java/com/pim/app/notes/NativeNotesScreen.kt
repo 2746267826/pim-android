@@ -56,6 +56,7 @@ fun NativeNotesScreen(
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
+    onRetryLoad: () -> Unit = {},
     legacyMigration: LegacyQuickNoteMigrationState = LegacyQuickNoteMigrationState(),
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
     initialAsr: Boolean = false,
@@ -80,11 +81,13 @@ fun NativeNotesScreen(
         Box(Modifier.fillMaxSize().imePadding()) {
             if (note == null) {
                 NoteLibraryScreen(state, selectedId, recording, busy, onCreate, onOpen, onExit,
-                    uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
+                    uploads = uploads, materials = materials, asr = asr, artifacts = artifacts, processing = processing,
+                    currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
+                    onRefreshProcessing = onRefreshProcessing,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
-                    onLegacyQuickNotes = legacyMigrationActions.open)
+                    onLegacyQuickNotes = legacyMigrationActions.open, onRetryLoad = onRetryLoad)
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()

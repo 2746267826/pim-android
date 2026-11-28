@@ -194,6 +194,7 @@ internal fun NoteLibraryScreen(
                 }.maxByOrNull { it.updatedAtMillis }
                 val statusInputs = noteLibraryStatusInputReadiness(uploads, materials)
                 val cachedServerEntry = if (statusInputs.ready && jobMatchesTarget && target != null &&
+                    latestUpload != null &&
                     noteLibraryJobHasServerVersion(latestUpload)
                 ) {
                     processing.entry(target.binding, entry.id, latestUpload.versionId, target.generation)
@@ -224,6 +225,7 @@ internal fun NoteLibraryScreen(
                     serverStatusAvailable,
                 ) {
                     if (statusInputs.ready && target != null &&
+                        latestUpload != null &&
                         noteLibraryJobMatchesTarget(latestUpload, target) &&
                         noteLibraryJobHasServerVersion(latestUpload) && !serverStatusAvailable
                     ) {

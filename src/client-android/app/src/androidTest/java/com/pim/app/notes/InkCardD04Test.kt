@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -131,6 +132,41 @@ class InkCardD04Test {
             up()
         }
         compose.waitUntil(5_000) { ink.value.strokes.isEmpty() }
+    }
+
+    @Test fun oneResizeDragCommitsOnceAndCancelledResizeRestoresTheCanvas() {
+        val id = newNoteId()
+        val ink = mutableStateOf(InkData())
+        val commits = mutableListOf<InkData>()
+        compose.setContent {
+            PimTheme {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    InkCard(id, ink.value, readOnly = false) {
+                        commits += it
+                        ink.value = it
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithTag("ink-resize-$id").performScrollTo().performTouchInput {
+            down(center)
+            moveBy(Offset(80f, 120f), 200)
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(1, commits.size)
+        assertTrue(commits.single().height > 240f)
+
+        val committed = ink.value
+        compose.onNodeWithTag("ink-resize-$id").performTouchInput {
+            down(center)
+            moveBy(Offset(-40f, -60f), 200)
+            cancel()
+        }
+        compose.waitForIdle()
+        assertEquals(1, commits.size)
+        assertEquals(committed, ink.value)
     }
 
     private fun preferences() = context.getSharedPreferences(

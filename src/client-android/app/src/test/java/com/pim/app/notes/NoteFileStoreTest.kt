@@ -86,6 +86,34 @@ class NoteFileStoreTest {
         assertThrows(IllegalArgumentException::class.java) { restoredStore.installCloudDocument(note, materials) }
     }
 
+    @Test fun insertedAndResizedInkKeepsPositionSizeAndEditableStrokesAfterStoreRecreation() {
+        val original = NoteDocument.create().withBlocks(listOf(markdownBlock("beforeafter")))
+        val markdown = original.blocks.single()
+        val drawing = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(
+            points = listOf(InkPoint(20f, 30f, 0.4f), InkPoint(180f, 90f, 0.8f)),
+            width = INK_WIDTH_COARSE,
+            color = INK_COLOR_BLUE,
+            id = newNoteId(),
+        ))))
+        val inserted = original.insert(NoteInsertion(markdown.string("id"), 6), drawing)
+            .nextRevision()
+        val inkId = inserted.blocks[1].string("id")
+        val resizedInk = inkOf(inserted.blocks[1]).resized(420f, 300f, 760f)
+        val edited = inserted.replaceBlock(inkId) { withInk(it, resizedInk) }.nextRevision()
+
+        store.save(edited)
+
+        val reopened = NoteFileStore(temp.root).read(edited.id)
+        assertEquals(edited, reopened)
+        assertEquals("before", reopened.blocks[0].string("text"))
+        assertEquals(inkId, reopened.blocks[1].string("id"))
+        assertEquals("after", reopened.blocks[2].string("text"))
+        assertEquals(420f, inkOf(reopened.blocks[1]).width)
+        assertEquals(300f, inkOf(reopened.blocks[1]).height)
+        assertEquals(resizedInk.strokes, inkOf(reopened.blocks[1]).strokes)
+        assertTrue(File(temp.root, "${edited.id}/${NoteFileStore.inkPath(reopened.blocks[1])}").isFile)
+    }
+
     @Test fun documentPackageContainsExactEditableSourceRelativePhotoAndRealInkPng() {
         var note = NoteDocument.create()
         val photo = ByteArrayOutputStream().also { output ->

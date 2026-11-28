@@ -132,8 +132,9 @@ internal fun NoteDocumentHeading(
 @Composable
 internal fun NoteEditorDock(
     recording: RecordingState, ownActive: Boolean, activeOtherTitle: String?, canRecord: Boolean, canInsert: Boolean,
-    onRecord: () -> Unit, onPauseResume: () -> Unit, onRecordings: () -> Unit,
-    onPhoto: (Boolean) -> Unit, onInk: () -> Unit, modifier: Modifier = Modifier
+    onRecord: () -> Unit, onContinueInterrupted: () -> Unit = {}, onPauseResume: () -> Unit, onRecordings: () -> Unit,
+    onPhoto: (Boolean) -> Unit, onInk: () -> Unit, modifier: Modifier = Modifier,
+    interruptedSession: RecordingSession? = null,
 ) {
     val d = PimTheme.dimensions
     var insert by remember { mutableStateOf(false) }
@@ -141,6 +142,22 @@ internal fun NoteEditorDock(
         horizontalArrangement = Arrangement.spacedBy(d.spaceLarge)) {
         Box(Modifier.weight(1f)) {
             if (ownActive) PimRecordingPill(recording, onPauseResume, onDetails = onRecordings)
+            else if (interruptedSession != null) PimFloatingSurface {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onContinueInterrupted, enabled = canRecord,
+                        contentPadding = PaddingValues(horizontal = d.spaceMedium),
+                        modifier = Modifier.heightIn(min = d.minimumTouchTarget).testTag("note-continue-interrupted-recording")) {
+                        Icon(Icons.Default.PlayArrow, null, Modifier.size(d.iconSize))
+                        Spacer(Modifier.width(d.spaceExtraSmall))
+                        Text("继续录音", maxLines = 1)
+                    }
+                    TextButton(onClick = onRecord, enabled = canRecord,
+                        contentPadding = PaddingValues(horizontal = d.spaceMedium),
+                        modifier = Modifier.heightIn(min = d.minimumTouchTarget).testTag("note-start-recording")) {
+                        Text("新录音", maxLines = 1)
+                    }
+                }
+            }
             else PimFloatingSurface {
                 TextButton(onClick = onRecord, enabled = canRecord,
                     contentPadding = PaddingValues(horizontal = d.spaceMedium),

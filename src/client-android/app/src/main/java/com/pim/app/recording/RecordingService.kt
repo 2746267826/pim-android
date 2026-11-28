@@ -34,11 +34,22 @@ class RecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (!started) {
-            if (action != RecordingController.START) { stopSelf(); return START_NOT_STICKY }
+            val continuingId = when (action) {
+                RecordingController.START -> null
+                RecordingController.CONTINUE -> intent?.getStringExtra(RecordingController.SESSION)
+                    ?: run { stopSelf(); return START_NOT_STICKY }
+                else -> { stopSelf(); return START_NOT_STICKY }
+            }
             RecordingPermissionsInspector.inspect(this).startProblem()?.let {
                 repository.report(it); stopSelf(); return START_NOT_STICKY
             }
-            if (!RecordingStoragePolicy.canStart(noBackupFilesDir.usableSpace)) {
+            val available = noBackupFilesDir.usableSpace
+            val storageBlocked = if (continuingId == null) {
+                !RecordingStoragePolicy.canStart(available)
+            } else {
+                !RecordingStoragePolicy.canContinue(available)
+            }
+            if (storageBlocked) {
                 repository.report(RecordingProblem.Storage); stopSelf(); return START_NOT_STICKY
             }
             RecordingNotifications.createChannel(this)
@@ -50,24 +61,33 @@ class RecordingService : Service() {
                 repository.report(RecordingProblem.Foreground); stopSelf(); return START_NOT_STICKY
             }
             started = true
-            scope.launch { capture(intent?.getStringExtra(RecordingController.NOTE)) }
-        } else if (action != null && action != RecordingController.START) {
+            scope.launch {
+                capture(
+                    noteId = intent?.getStringExtra(RecordingController.NOTE),
+                    continuingId = continuingId,
+                )
+            }
+        } else if (action != null && action != RecordingController.START && action != RecordingController.CONTINUE) {
             commands.trySend(Command(action, intent.getStringExtra(RecordingController.SESSION)))
         }
         return START_NOT_STICKY
     }
 
-    private suspend fun capture(noteId: String?) {
+    private suspend fun capture(noteId: String?, continuingId: String?) {
         var input: AndroidPcmInput? = null
         var failure: RecordingProblem? = null
         var resumeAttempted = false
-        var pendingContinue = false
+        var pendingContinue = continuingId != null
+        var automaticContinue = false
         var resumed = false
         val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PIM:recording").apply {
             setReferenceCounted(false)
         }
         try {
-            try { repository.start(noteId) } catch (error: Exception) {
+            try {
+                if (continuingId == null) repository.start(noteId)
+                else repository.prepareContinue(continuingId, noteId)
+            } catch (error: Exception) {
                 failure = RecordingStoragePolicy.problemFor(error); return
             }
             val buffer = ShortArray(RecordingPolicy.SAMPLE_RATE / 10)
@@ -98,6 +118,7 @@ class RecordingService : Service() {
                     if (resumeAfterInterruption(failure, resumeAttempted)) {
                         resumeAttempted = true
                         pendingContinue = true
+                        automaticContinue = true
                         continue@capture
                     }
                     break@capture
@@ -106,7 +127,8 @@ class RecordingService : Service() {
                     try {
                         repository.continueAfterInterruption()
                         pendingContinue = false
-                        resumed = true
+                        resumed = automaticContinue
+                        automaticContinue = false
                         failure = null
                         lastNotification = 0
                     } catch (_: Exception) {
@@ -195,6 +217,7 @@ class RecordingService : Service() {
                 if (resumeAfterInterruption(failure, resumeAttempted)) {
                     resumeAttempted = true
                     pendingContinue = true
+                    automaticContinue = true
                     continue@capture
                 }
                 break@capture

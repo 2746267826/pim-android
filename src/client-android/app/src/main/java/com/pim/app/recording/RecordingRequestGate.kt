@@ -8,15 +8,16 @@ internal enum class RecordingRequestPhase {
 internal data class PendingRecordingRequest(
     val noteId: String,
     val phase: RecordingRequestPhase,
+    val sessionId: String? = null,
 )
 
 internal class RecordingRequestGate {
     private var pendingValue: PendingRecordingRequest? = null
 
     @Synchronized
-    fun begin(noteId: String): Boolean {
+    fun begin(noteId: String, sessionId: String? = null): Boolean {
         if (pendingValue != null) return false
-        pendingValue = PendingRecordingRequest(noteId, RecordingRequestPhase.AwaitingPermission)
+        pendingValue = PendingRecordingRequest(noteId, RecordingRequestPhase.AwaitingPermission, sessionId)
         return true
     }
 

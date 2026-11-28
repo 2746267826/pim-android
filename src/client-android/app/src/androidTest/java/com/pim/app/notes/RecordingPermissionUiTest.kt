@@ -9,6 +9,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.pim.app.recording.RecordingPermissionSetting
+import com.pim.app.recording.RecordingChunk
+import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingPermissions
 import com.pim.app.recording.RecordingSession
 import com.pim.app.recording.RecordingState
@@ -140,6 +143,43 @@ class RecordingPermissionUiTest {
 
         compose.onNodeWithTag("note-start-recording").assertTextContains("访谈原稿", substring = true).performClick()
         assertTrue(clicked)
+    }
+
+    @Test fun interruptedRecordingOffersContinueAndNewRecordingChoices() {
+        var continued = 0
+        var started = 0
+        val session = RecordingSession(
+            "session-1", 1,
+            phase = RecordingPhase.Interrupted,
+            chunks = listOf(RecordingChunk(1, 1, 16_000)),
+            problem = RecordingProblem.Input,
+            noteId = "note-1",
+        )
+        compose.setContent {
+            PimTheme {
+                Box {
+                    NoteEditorDock(
+                        recording = RecordingState(session = session),
+                        ownActive = false,
+                        activeOtherTitle = null,
+                        canRecord = true,
+                        canInsert = true,
+                        onRecord = { started++ },
+                        onContinueInterrupted = { continued++ },
+                        onPauseResume = {},
+                        onRecordings = {},
+                        onPhoto = { _ -> },
+                        onInk = {},
+                        interruptedSession = session,
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("note-continue-interrupted-recording").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("note-start-recording").assertIsDisplayed().performClick()
+        assertEquals(1, continued)
+        assertEquals(1, started)
     }
 
     @Test fun conflictDialogOffersOpenOrContinueWithoutStartingAnotherRecording() {

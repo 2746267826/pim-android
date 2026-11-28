@@ -131,6 +131,29 @@ class NoteMaterialStoreTest {
         assertEquals(newer, notes.read(original.id))
     }
 
+    @Test fun continuingAnInterruptedRecordingKeepsOneUserRecordingButCountsBothInternalSegments() {
+        val note = NoteDocument.create().withTitle("continued").nextRevision().also { notes.save(it) }
+        val policy = RecordingPolicy(chunkSamples = 100, segmentSamples = 100, checkpointSamples = 2)
+        val first = RecordingEngine(recordings, policy, noteId = note.id)
+        first.append(ShortArray(50) { 1 }, 50)
+        first.finish(RecordingProblem.Input)
+        val id = first.session.id
+
+        val continued = RecordingEngine.reopen(recordings, first.session)
+        continued.reopenInterrupted()
+        continued.continueAfterInterruption()
+        continued.append(ShortArray(40) { 2 }, 40)
+        continued.finish()
+
+        val input = store.create(note, listOf(continued.session))
+        val entry = store.entries().single { it.id == input.id }
+        assertEquals(1, entry.recordingCount)
+        assertEquals(2, entry.segmentCount)
+        assertEquals(listOf(id), input.recordings.map { it.id })
+        assertEquals(listOf(1, 2), input.recordings.single().chunks.map { it.segment }.distinct())
+        assertEquals(2, store.prepare(input.id).files.count { it.kind == NoteMaterialKind.AudioChunk })
+    }
+
     @Test fun duplicateTapAndReorderedSessionListReuseSameDurableInputId() {
         val note = mixedNote()
         val first = record(note.id, 6)

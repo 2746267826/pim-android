@@ -128,6 +128,37 @@ class RecordingCaptureTest {
         compose.waitUntil(10_000) { repository.state.value.session?.phase == RecordingPhase.Completed }
     }
 
+    @RequiresDevice
+    @Test fun manualContinueReopensTheSameInterruptedRecordingAndAppendsAnInternalSegment() {
+        compose.waitForIdle()
+        val noteId = UUID.randomUUID().toString()
+        val store = RecordingFileStore(File(compose.activity.noBackupFilesDir, "recordings"))
+        val interrupted = RecordingEngine(store, noteId = noteId).apply {
+            append(ShortArray(1600) { 1 }, 1600)
+            finish(RecordingProblem.Input)
+        }.session
+        assertEquals(RecordingPhase.Interrupted, interrupted.phase)
+
+        RecordingController.continueInterrupted(compose.activity, interrupted.id)
+        compose.waitUntil(15_000) {
+            repository.state.value.session?.let {
+                it.id == interrupted.id && it.phase == RecordingPhase.Recording &&
+                    it.currentSegment == 2 && it.samples > interrupted.samples
+            } == true
+        }
+        val resumed = repository.state.value.session!!
+        assertEquals(interrupted.id, resumed.id)
+        assertEquals(interrupted.createdAtMillis, resumed.createdAtMillis)
+        assertEquals(2, resumed.currentSegment)
+
+        RecordingController.finish(compose.activity, resumed.id)
+        compose.waitUntil(10_000) { repository.state.value.session?.phase == RecordingPhase.Completed }
+        val saved = store.archives(recover = false).single().session!!
+        assertEquals(interrupted.id, saved.id)
+        assertEquals(RecordingPhase.Completed, saved.phase)
+        assertEquals(listOf(1, 2), saved.chunks.map { it.segment }.distinct())
+    }
+
     @Test fun inactiveResumeCannotStartCaptureAndActivityRecreationKeepsTheSameActiveSession() {
         compose.waitForIdle()
         val directory = File(compose.activity.noBackupFilesDir, "recordings")

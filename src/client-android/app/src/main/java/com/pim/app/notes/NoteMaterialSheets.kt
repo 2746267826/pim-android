@@ -119,7 +119,8 @@ internal fun NoteMaterialsSheet(
 @Composable
 internal fun NoteRecordingsSheet(
     sessions: List<RecordingSession>, recording: RecordingState, playing: String?,
-    onDismiss: () -> Unit, onPlay: (RecordingSession, Int) -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit
+    onDismiss: () -> Unit, onPlay: (RecordingSession, Int) -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit,
+    onContinueInterrupted: (RecordingSession) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -151,6 +152,19 @@ internal fun NoteRecordingsSheet(
                             TextButton(onClick = onStop, modifier = Modifier.testTag("note-stop-recording")) { Text("停止这次录音") }
                         }
                         Text("停止后仍可写笔记、再录一段；右上角“结束”才会固定整篇材料。", style = MaterialTheme.typography.bodySmall)
+                    } else if (session.phase == RecordingPhase.Interrupted && session.problem != RecordingProblem.Damaged) {
+                        val nextSegment = if (session.currentSegmentSamples > 0) session.currentSegment + 1 else session.currentSegment
+                        OutlinedButton(
+                            onClick = { onContinueInterrupted(session) },
+                            enabled = !recording.active && !recording.preparing,
+                            modifier = Modifier.fillMaxWidth().testTag("note-continue-interrupted-recording-sheet"),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, null)
+                            Spacer(Modifier.width(d.spaceSmall))
+                            Text("继续这条录音 · 内部第 $nextSegment 段")
+                        }
+                        Text("仍归为录音 $index；继续后追加内部段，不会新建录音编号。", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     session.chunks.map { it.segment }.distinct().forEach { segment ->
                         val isPlaying = playing == "${session.id}:$segment"

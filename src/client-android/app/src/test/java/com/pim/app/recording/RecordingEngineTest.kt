@@ -84,6 +84,64 @@ class RecordingEngineTest {
         assertEquals(1, engine.session.currentSegment)
     }
 
+    @Test fun reopenedInterruptedSessionKeepsItsIdentityAndAppendsANewInternalSegment() {
+        val store = store()
+        val noteId = "00000000-0000-4000-8000-000000000002"
+        val first = RecordingEngine(store, noteId = noteId)
+        first.append(ShortArray(8000), 8000)
+        first.finish(RecordingProblem.ProcessEnded)
+        val interrupted = first.session
+        val directoryCount = folder.root.listFiles().orEmpty().count { it.isDirectory }
+
+        val reopened = RecordingEngine.reopen(store, interrupted)
+        assertEquals(interrupted.id, reopened.session.id)
+        assertEquals(interrupted.createdAtMillis, reopened.session.createdAtMillis)
+        assertEquals(interrupted.chunks, reopened.session.chunks)
+        reopened.reopenInterrupted()
+        assertEquals(RecordingPhase.Recording, reopened.session.phase)
+        assertNull(reopened.session.problem)
+        reopened.continueAfterInterruption()
+        assertEquals(interrupted.id, reopened.session.id)
+        assertEquals(2, reopened.session.currentSegment)
+        reopened.append(ShortArray(4000), 4000)
+        reopened.finish()
+
+        val saved = store.archives(recover = false).single().session!!
+        assertEquals(interrupted.id, saved.id)
+        assertEquals(RecordingPhase.Completed, saved.phase)
+        assertEquals(listOf(1, 2), saved.chunks.map { it.segment }.distinct())
+        assertEquals(12_000L, saved.samples)
+        assertEquals(directoryCount, folder.root.listFiles().orEmpty().count { it.isDirectory })
+    }
+
+    @Test fun completingAReopenedSessionAfterAFailedContinueKeepsTheSameIdentity() {
+        val store = store()
+        val first = RecordingEngine(store)
+        first.append(ShortArray(100), 100)
+        first.finish(RecordingProblem.Input)
+        val interrupted = first.session
+
+        val reopened = RecordingEngine.reopen(store, interrupted)
+        reopened.reopenInterrupted()
+        reopened.finish(RecordingProblem.Storage)
+
+        val stored = store.archives(recover = false).single().session!!
+        assertEquals(interrupted.id, stored.id)
+        assertEquals(RecordingPhase.Interrupted, stored.phase)
+        assertEquals(RecordingProblem.Storage, stored.problem)
+        assertEquals(interrupted.chunks, stored.chunks)
+        assertFalse(stored.active)
+    }
+
+    @Test fun damagedOrActiveSessionsCannotBeReopened() {
+        val store = store()
+        val active = RecordingEngine(store)
+        assertThrows(IllegalArgumentException::class.java) { RecordingEngine.reopen(store, active.session) }
+
+        val damaged = active.session.copy(phase = RecordingPhase.Interrupted, problem = RecordingProblem.Damaged)
+        assertThrows(IllegalArgumentException::class.java) { RecordingEngine.reopen(store, damaged) }
+    }
+
     @Test fun waveformUsesInputPeakIncludingNegativeFullScaleNotDecorativeData() {
         val engine = RecordingEngine(store())
         assertEquals(0f, engine.append(ShortArray(10), 10), 0f)

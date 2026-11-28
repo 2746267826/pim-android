@@ -57,7 +57,8 @@ data class RecordingState(
     val peaks: List<Float> = emptyList(),
     val preparing: Boolean = false,
     val problem: RecordingProblem? = null,
-    val archives: List<RecordingArchive> = emptyList()
+    val archives: List<RecordingArchive> = emptyList(),
+    val initialized: Boolean = false,
 ) {
     val active: Boolean get() = session?.active == true
 }

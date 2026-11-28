@@ -212,11 +212,20 @@ class NoteFileStoreTest {
         }
         val manifest = File(temp.root, "${original.id}/note.json")
         val previousManifest = manifest.readBytes()
-        val blocker = File(temp.root, "${original.id}/note.json.new").apply { check(mkdirs()) }
+        val editedPreview = File(
+            temp.root,
+            "${original.id}/${NoteFileStore.inkPath(edited.blocks[1])}",
+        ).apply {
+            check(parentFile?.isDirectory == true || parentFile?.mkdirs() == true)
+            writeBytes(byteArrayOf(1))
+        }
+        val noteFolder = File(temp.root, original.id)
+        check(noteFolder.setWritable(false))
         try {
             assertThrows(IOException::class.java) { store.save(edited) }
         } finally {
-            blocker.delete()
+            noteFolder.setWritable(true)
+            editedPreview.delete()
         }
 
         assertArrayEquals(previousManifest, manifest.readBytes())

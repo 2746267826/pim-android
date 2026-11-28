@@ -27,6 +27,24 @@ class NoteDocumentTest {
         assertEquals(material, note.blocks[1])
     }
 
+    @Test fun insertionInAMiddleMarkdownKeepsEarlierAndLaterMaterialsInDocumentOrder() {
+        val intro = markdownBlock("# 开场")
+        val firstDrawing = inkBlock(320f)
+        val middle = markdownBlock("左边右边")
+        val tail = markdownBlock("收尾")
+        val note = NoteDocument.create().withBlocks(listOf(intro, firstDrawing, middle, tail))
+        val insertedDrawing = inkBlock(320f)
+
+        val edited = note.insert(NoteInsertion(middle.string("id"), 2), insertedDrawing)
+
+        assertEquals(listOf(intro, firstDrawing), edited.blocks.take(2))
+        assertEquals(middle.string("id"), edited.blocks[2].string("id"))
+        assertEquals("左边", edited.blocks[2].string("text"))
+        assertEquals(insertedDrawing, edited.blocks[3])
+        assertEquals("右边", edited.blocks[4].string("text"))
+        assertEquals(tail, edited.blocks[5])
+    }
+
     @Test fun failedInsertionDoesNotSilentlyAppendToAnotherDocumentPosition() {
         val note = NoteDocument.create()
         assertThrows(IllegalArgumentException::class.java) { note.insert(NoteInsertion(newNoteId(), 0), inkBlock(320f)) }
@@ -61,12 +79,67 @@ class NoteDocumentTest {
         assertEquals(strokes, grown.strokes)
         assertEquals(400f, grown.width)
         val shrunk = grown.resized(1f, 1f, 300f)
-        assertEquals(232f, shrunk.width)
-        assertEquals(182f, shrunk.height)
+        assertEquals(233.25f, shrunk.width, 0.001f)
+        assertEquals(183.25f, shrunk.height, 0.001f)
         assertEquals(strokes, shrunk.strokes)
         val narrowerDevice = ink.resized(100f, 100f, 160f)
-        assertEquals(232f, narrowerDevice.width)
+        assertEquals(233.25f, narrowerDevice.width, 0.001f)
         narrowerDevice.validate()
+    }
+
+    @Test fun shrinkingKeepsTheFullStrokeWidthAndMarginInsideTheCanvas() {
+        val stroke = InkStroke(listOf(InkPoint(250f, 180f, 0.7f)), width = 24f)
+        val ink = InkData(width = 320f, height = 240f, strokes = listOf(stroke))
+
+        val shrunk = ink.resized(1f, 1f, 760f)
+
+        assertEquals(274f, shrunk.width, 0.001f)
+        assertEquals(204f, shrunk.height, 0.001f)
+        assertEquals(listOf(stroke), shrunk.strokes)
+        assertTrue(shrunk.width >= 250f + 24f / 2f + 12f)
+        assertTrue(shrunk.height >= 180f + 24f / 2f + 12f)
+        shrunk.validate()
+    }
+
+    @Test fun shrinkingAnAlreadyEdgeTouchingStrokeNeverExpandsTheCanvas() {
+        val ink = InkData(
+            width = 320f,
+            height = 240f,
+            strokes = listOf(InkStroke(listOf(InkPoint(320f, 240f)), width = 24f)),
+        )
+
+        val shrunk = ink.resized(1f, 1f, 760f)
+
+        assertEquals(320f, shrunk.width)
+        assertEquals(240f, shrunk.height)
+        assertEquals(ink.strokes, shrunk.strokes)
+        shrunk.validate()
+    }
+
+    @Test fun growingStopsAtTheAvailableBodyWidthAndSchemaHeightLimit() {
+        val ink = InkData(strokes = listOf(InkStroke(listOf(InkPoint(20f, 20f)))))
+
+        val grown = ink.resized(900f, 5000f, 760f)
+
+        assertEquals(760f, grown.width)
+        assertEquals(4096f, grown.height)
+        assertEquals(2048f, ink.resized(5000f, 5000f, 5000f).width)
+    }
+
+    @Test fun anUnchangedCanvasOnANarrowerViewportIsNotRewritten() {
+        val ink = InkData(width = 800f, height = 300f)
+
+        assertEquals(ink, ink.resized(800f, 300f, 320f))
+    }
+
+    @Test fun outwardDragOnANarrowerViewportDoesNotShrinkAnAlreadyWiderCanvas() {
+        val ink = InkData(width = 800f, height = 300f)
+
+        val dragged = ink.resized(880f, 340f, 320f)
+
+        assertEquals(800f, dragged.width)
+        assertEquals(340f, dragged.height)
+        assertEquals(ink.strokes, dragged.strokes)
     }
 
     @Test fun resizingAtMaximumCoordinateDoesNotInvertBounds() {

@@ -19,6 +19,9 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -88,6 +91,63 @@ class CloudNoteWebContinuationGoldenTest {
             assertEquals(sha256(bytes), sha256(archived.readBytes()))
         }
         assertTrue(repository.hasReadOnlyRecordingArchive(golden.noteId))
+
+        val localStore = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val inkBlock = restored.blocks.single { it.string("kind") == "ink" }
+        val originalInk = inkOf(inkBlock)
+        val appended = InkStroke(
+            points = listOf(InkPoint(140f, 120f, 0.6f), InkPoint(210f, 150f, 0.9f)),
+            width = INK_WIDTH_MEDIUM,
+            color = INK_COLOR_GREEN,
+            id = newNoteId(),
+        )
+        val editedInk = originalInk.copy(
+            width = 400f,
+            height = 300f,
+            strokes = originalInk.strokes + appended,
+        ).withStrokeIdentities()
+        val edited = restored.nextRevision().replaceBlock(inkBlock.string("id")) {
+            withInk(it, editedInk)
+        }
+        localStore.save(edited)
+
+        val reopened = localStore.read(golden.noteId)
+        val reopenedInk = inkOf(reopened.blocks.single { it.string("kind") == "ink" })
+        assertEquals(edited, reopened)
+        assertEquals(400f, reopenedInk.width)
+        assertEquals(300f, reopenedInk.height)
+        assertEquals(originalInk.strokes.map { Triple(it.points, it.width, it.color) },
+            reopenedInk.strokes.take(originalInk.strokes.size).map { Triple(it.points, it.width, it.color) })
+        assertEquals(appended.points, reopenedInk.strokes.last().points)
+        assertEquals(INK_COLOR_GREEN, reopenedInk.strokes.last().color)
+        val reopenedInkPath = NoteFileStore.inkPath(reopened.blocks.single { it.string("kind") == "ink" })
+        assertTrue(File(context.noBackupFilesDir, "notes/${golden.noteId}/$reopenedInkPath").isFile)
+        val rawInk = Json.parseToJsonElement(File(context.noBackupFilesDir, "notes/${golden.noteId}/note.json").readText())
+            .jsonObject.getValue("blocks").jsonArray
+            .single { it.jsonObject.string("kind") == "ink" }.jsonObject.getValue("ink").jsonObject
+        assertEquals(400f, rawInk.getValue("width").jsonPrimitive.content.toFloat())
+        assertEquals(300f, rawInk.getValue("height").jsonPrimitive.content.toFloat())
+        val rawLastPoint = rawInk.getValue("strokes").jsonArray.last().jsonObject
+            .getValue("points").jsonArray.last().jsonObject
+        assertEquals(0.9f, rawLastPoint.getValue("pressure").jsonPrimitive.content.toFloat())
+
+        val originalStroke = reopenedInk.strokes.first()
+        val erasedInk = reopenedInk.erasedBy(listOf(originalStroke.points[1]), InkEraserMode.WholeStroke)
+        assertEquals(listOf(appended.id), erasedInk.strokes.map { it.id })
+        val erasedDocument = reopened.nextRevision().replaceBlock(inkBlock.string("id")) {
+            withInk(it, erasedInk)
+        }
+        localStore.save(erasedDocument)
+
+        val reopenedAfterErase = localStore.read(golden.noteId)
+        val erasedAfterReopen = inkOf(reopenedAfterErase.blocks.single { it.string("kind") == "ink" })
+        assertEquals(erasedDocument, reopenedAfterErase)
+        assertEquals(erasedInk, erasedAfterReopen)
+        assertTrue(erasedAfterReopen.strokes.none { it.id == originalStroke.id })
+        assertEquals(INK_COLOR_GREEN, erasedAfterReopen.strokes.single().color)
+        assertEquals(appended.points, erasedAfterReopen.strokes.single().points)
+        val erasedInkPath = NoteFileStore.inkPath(reopenedAfterErase.blocks.single { it.string("kind") == "ink" })
+        assertTrue(File(context.noBackupFilesDir, "notes/${golden.noteId}/$erasedInkPath").isFile)
 
         val second = CloudNoteRepository(context, provider, auth, settings)
         second.refresh()

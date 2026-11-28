@@ -156,10 +156,28 @@ data class InkData(
 
     // Keep all original points. A smaller viewport may scale the whole card, never its saved coordinates.
     fun resized(newWidth: Float, newHeight: Float, availableWidth: Float): InkData {
-        val minWidth = maxOf(80f, (strokes.flatMap { it.points }.maxOfOrNull { it.x } ?: 0f) + 12f).coerceAtMost(2048f)
-        val minHeight = maxOf(80f, (strokes.flatMap { it.points }.maxOfOrNull { it.y } ?: 0f) + 12f).coerceAtMost(4096f)
-        return copy(width = newWidth.coerceIn(minWidth, maxOf(minWidth, availableWidth).coerceAtMost(2048f)),
-            height = newHeight.coerceIn(minHeight, 4096f))
+        val requiredWidth = maxOf(80f, strokes.maxOfOrNull { stroke ->
+            (stroke.points.maxOfOrNull { it.x } ?: 0f) + stroke.width / 2f + 12f
+        } ?: 0f).coerceAtMost(2048f)
+        val requiredHeight = maxOf(80f, strokes.maxOfOrNull { stroke ->
+            (stroke.points.maxOfOrNull { it.y } ?: 0f) + stroke.width / 2f + 12f
+        } ?: 0f).coerceAtMost(4096f)
+        // An already edge-touching stroke may need a larger canvas than it has. Never turn a
+        // shrinking drag into growth; preserve the current size until the user enlarges it.
+        val minWidth = minOf(requiredWidth, width)
+        val minHeight = minOf(requiredHeight, height)
+        val maxWidth = maxOf(width, minWidth, availableWidth.coerceAtMost(2048f))
+        val nextWidth = when {
+            newWidth < width -> newWidth.coerceIn(minWidth, width)
+            newWidth == width -> width
+            else -> newWidth.coerceIn(minWidth, maxWidth)
+        }
+        val nextHeight = when {
+            newHeight < height -> newHeight.coerceIn(minHeight, height)
+            newHeight == height -> height
+            else -> newHeight.coerceIn(minHeight, 4096f)
+        }
+        return copy(width = nextWidth, height = nextHeight)
     }
 
     fun withStrokeIdentities(): InkData {

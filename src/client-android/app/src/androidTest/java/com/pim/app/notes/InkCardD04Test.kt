@@ -7,16 +7,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.ui.theme.PimTheme
 import org.junit.After
@@ -131,6 +135,57 @@ class InkCardD04Test {
             up()
         }
         compose.waitUntil(5_000) { ink.value.strokes.isEmpty() }
+    }
+
+    @Test fun resizeHandleIsTouchSizedAndOneStepUndoOrCancellationKeepsTheCanvasConsistent() {
+        val id = newNoteId()
+        val ink = mutableStateOf(InkData())
+        val commits = mutableListOf<InkData>()
+        compose.setContent {
+            PimTheme {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    InkCard(id, ink.value, readOnly = false) {
+                        commits += it
+                        ink.value = it
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithTag("ink-resize-$id").performScrollTo()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performTouchInput {
+            down(center)
+            moveBy(Offset(80f, 120f), 200)
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(1, commits.size)
+        assertTrue(commits.single().height > 240f)
+        compose.onNodeWithTag("ink-draw-$id").performScrollTo().performClick()
+        compose.onNodeWithTag("ink-undo-$id").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(2, commits.size)
+        assertEquals(InkData(), ink.value)
+        compose.onNodeWithTag("ink-draw-$id").performClick()
+
+        compose.onNodeWithTag("ink-resize-$id").performTouchInput {
+            down(center)
+            moveBy(Offset(80f, 120f), 200)
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(3, commits.size)
+        val committed = ink.value
+        compose.onNodeWithTag("ink-resize-$id").performTouchInput {
+            down(center)
+            moveBy(Offset(-40f, -60f), 200)
+            cancel()
+        }
+        compose.waitForIdle()
+        assertEquals(3, commits.size)
+        assertEquals(committed, ink.value)
     }
 
     private fun preferences() = context.getSharedPreferences(

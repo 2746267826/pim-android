@@ -175,6 +175,10 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         }
     }
 
+    suspend fun reload() = withContext(Dispatchers.IO) {
+        initialization.withLock { refresh() }
+    }
+
     fun target(): NoteUploadTarget? = runCatching {
         val origin = PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
         var target: NoteUploadTarget? = null

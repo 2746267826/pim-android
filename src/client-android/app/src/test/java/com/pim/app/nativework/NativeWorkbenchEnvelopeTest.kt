@@ -5,7 +5,8 @@ import com.pim.core.contract.CalendarOperationResultApiResponse
 import com.pim.core.contract.DeviceDeleteResultDto
 import com.pim.core.contract.DeviceDeleteResultDtoApiResponse
 import com.pim.core.contract.EventResponse
-import com.pim.core.contract.StringApiResponse
+import com.pim.core.contract.OutlookWriteResult
+import com.pim.core.contract.OutlookWriteResultApiResponse
 import com.pim.core.contract.TaskResponse
 import com.pim.core.contract.TaskResponsePagedResult
 import com.pim.core.contract.TaskResponsePagedResultApiResponse
@@ -154,14 +155,28 @@ class NativeWorkbenchEnvelopeTest {
         val blankAck = assertThrows(NativeWorkbenchRequestException::class.java) {
             runBlocking {
                 NativeWorkbenchRepository(
-                    api(StringApiResponse(code = 0, data = "  ", message = "ok", timestamp = "now"))
+                    api(
+                        OutlookWriteResultApiResponse(
+                            code = 0,
+                            data = OutlookWriteResult(status = "  "),
+                            message = "ok",
+                            timestamp = "now",
+                        )
+                    )
                 ).deleteEvent(event)
             }
         }
         assertTrue(blankAck.message.orEmpty().contains("未返回确认信息"))
 
         NativeWorkbenchRepository(
-            api(StringApiResponse(code = 0, data = "deleted", message = "ok", timestamp = "now"))
+            api(
+                OutlookWriteResultApiResponse(
+                    code = 0,
+                    data = OutlookWriteResult(status = "deleted"),
+                    message = "ok",
+                    timestamp = "now",
+                )
+            )
         ).deleteEvent(event)
 
         for (confirmation in listOf("false", " FALSE ", "FaLsE")) {
@@ -169,9 +184,9 @@ class NativeWorkbenchEnvelopeTest {
                 runBlocking {
                     NativeWorkbenchRepository(
                         api(
-                            StringApiResponse(
+                            OutlookWriteResultApiResponse(
                                 code = 0,
-                                data = confirmation,
+                                data = OutlookWriteResult(status = confirmation),
                                 message = "ok",
                                 timestamp = "now",
                             )
@@ -186,9 +201,9 @@ class NativeWorkbenchEnvelopeTest {
             runBlocking {
                 NativeWorkbenchRepository(
                     api(
-                        StringApiResponse(
+                        OutlookWriteResultApiResponse(
                             code = 5,
-                            data = "deleted",
+                            data = OutlookWriteResult(status = "deleted"),
                             message = "delete denied",
                             timestamp = "now",
                         )

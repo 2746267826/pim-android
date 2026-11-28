@@ -53,12 +53,13 @@ class RecordingEngineTest {
 
     @Test fun interruptionRecoveryKeepsTheSameRecordingButAdvancesTheInternalSegment() {
         val store = store()
-        val engine = RecordingEngine(store(), noteId = "note-1")
+        val noteId = "00000000-0000-4000-8000-000000000001"
+        val engine = RecordingEngine(store(), noteId = noteId)
         val id = engine.session.id
         engine.append(ShortArray(8000), 8000)
         engine.continueAfterInterruption()
         assertEquals(id, engine.session.id)
-        assertEquals("note-1", engine.session.noteId)
+        assertEquals(noteId, engine.session.noteId)
         assertEquals(RecordingPhase.Recording, engine.session.phase)
         assertEquals(2, engine.session.currentSegment)
         assertEquals(8000L, engine.session.samples)

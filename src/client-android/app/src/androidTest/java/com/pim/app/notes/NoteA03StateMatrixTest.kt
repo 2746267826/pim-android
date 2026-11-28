@@ -123,7 +123,7 @@ class NoteA03StateMatrixTest {
                     onCreate = {},
                     onOpen = {},
                     onExit = null,
-                    uploads = NoteUploadsState(loaded = true, loadFailed = true),
+                    uploads = NoteUploadsState(readState = NoteUploadReadState.Partial),
                     onReloadUploads = { reloads++ },
                 )
             }
@@ -133,6 +133,35 @@ class NoteA03StateMatrixTest {
         compose.onNodeWithTag("notes-upload-history-open").performClick()
         compose.onNodeWithTag("note-upload-history").assertIsDisplayed()
         compose.onNodeWithText("部分上传任务无法读取，原文件保留；其余任务继续处理。").assertIsDisplayed()
+        compose.onNodeWithText("暂无上传记录").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-reload").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, reloads) }
+    }
+
+    @Test fun uploadHistoryTotalReadFailureExplainsThatNothingCouldBeRead() {
+        var reloads = 0
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(loaded = true),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                    uploads = NoteUploadsState(readState = NoteUploadReadState.Failed),
+                    onReloadUploads = { reloads++ },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-top-more").performClick()
+        compose.onNodeWithTag("notes-upload-history-open").performClick()
+        compose.onNodeWithText("上传记录暂时无法读取，原文件保留；恢复后会重新接上后台上传。")
+            .assertIsDisplayed()
+        compose.onNodeWithText("部分上传任务无法读取，原文件保留；其余任务继续处理。")
+            .assertDoesNotExist()
         compose.onNodeWithText("暂无上传记录").assertDoesNotExist()
         compose.onNodeWithTag("note-upload-reload").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, reloads) }
@@ -176,7 +205,7 @@ class NoteA03StateMatrixTest {
                     onCreate = {},
                     onOpen = {},
                     onExit = null,
-                    uploads = NoteUploadsState(loaded = true, jobs = listOf(job)),
+                    uploads = NoteUploadsState(readState = NoteUploadReadState.Ready, jobs = listOf(job)),
                     currentTarget = NoteUploadTarget(BoundUploadSession(job.serverIdentity, job.ownerId), "测试账号"),
                     onResumeUpload = { resumed = it },
                 )
@@ -205,7 +234,7 @@ class NoteA03StateMatrixTest {
                     onCreate = {},
                     onOpen = {},
                     onExit = null,
-                    uploads = NoteUploadsState(loaded = true, jobs = listOf(job)),
+                    uploads = NoteUploadsState(readState = NoteUploadReadState.Ready, jobs = listOf(job)),
                     currentTarget = NoteUploadTarget(BoundUploadSession(job.serverIdentity, job.ownerId), "测试账号"),
                 )
             }

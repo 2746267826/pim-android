@@ -84,13 +84,28 @@ class NotesViewModel @Inject constructor(
 
     fun retryNotesLoad() {
         viewModelScope.launch {
-            notes.initialize()
+            try {
+                notes.reload()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The repository keeps the previous list and exposes the failed state below.
+            }
             if (notes.state.value.loadFailed) tell("本地记录仍未读取成功；原文件保留，可稍后重试")
         }
     }
 
     fun retryUploadsLoad() {
-        viewModelScope.launch { uploads.reload() }
+        viewModelScope.launch {
+            uploads.reload()
+            val state = uploads.state.value
+            when {
+                state.totalLoadFailed -> tell("上传记录仍未读取成功；原文件保留，可稍后重试")
+                state.partialLoadFailed -> tell("已恢复可读取的上传任务；部分记录仍无法读取，原文件保留")
+                state.recoveryStep == NoteUploadRecoveryStep.Failed ->
+                    tell("上传记录已读取，但后台上传恢复未完成；请稍后重试")
+            }
+        }
     }
 
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {

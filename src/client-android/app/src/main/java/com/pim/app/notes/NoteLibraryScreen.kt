@@ -80,7 +80,8 @@ internal fun NoteLibraryScreen(
                                 text = {
                                     Text(
                                         when {
-                                            uploads.loadFailed -> "上传记录 · 读取失败"
+                                            uploads.totalLoadFailed -> "上传记录 · 读取失败"
+                                            uploads.partialLoadFailed -> "上传记录 · 部分不可读"
                                             uploads.jobs.isNotEmpty() -> "上传记录 · ${uploads.jobs.size} 个"
                                             else -> "上传记录"
                                         },

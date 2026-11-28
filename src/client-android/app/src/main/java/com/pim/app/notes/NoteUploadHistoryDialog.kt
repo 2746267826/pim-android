@@ -74,7 +74,7 @@ internal fun NoteUploadHistoryDialog(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                         .testTag("note-upload-history-list"),
                 ) {
-                    if (!state.loaded && !state.loadFailed) {
+                    if (state.loading) {
                         Row(
                             Modifier.fillMaxWidth().testTag("note-upload-loading"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -88,7 +88,7 @@ internal fun NoteUploadHistoryDialog(
                             )
                         }
                     }
-                    if (state.loaded && jobs.isEmpty() && !state.loadFailed) {
+                    if (state.readState == NoteUploadReadState.Ready && jobs.isEmpty()) {
                         Text(
                             "暂无上传记录",
                             style = MaterialTheme.typography.bodyMedium,

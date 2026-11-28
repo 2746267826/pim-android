@@ -11,6 +11,7 @@ import com.pim.app.TestPimApp
 import com.pim.app.recording.RecordingEngine
 import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingProblem
+import java.io.IOException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -112,6 +113,125 @@ class NoteFileStoreTest {
         assertEquals(300f, inkOf(reopened.blocks[1]).height)
         assertEquals(resizedInk.strokes, inkOf(reopened.blocks[1]).strokes)
         assertTrue(File(temp.root, "${edited.id}/${NoteFileStore.inkPath(reopened.blocks[1])}").isFile)
+    }
+
+    @Test fun originalStrokeReadbackKeepsNonDefaultPressureColorWidthAndCanvasSize() {
+        val strokeId = newNoteId()
+        val originalStroke = buildJsonObject {
+            put("points", JsonArray(listOf(
+                buildJsonObject { put("x", 18); put("y", 26); put("pressure", 0.23) },
+                buildJsonObject { put("x", 164); put("y", 92); put("pressure", 0.91) },
+            )))
+            put("width", INK_WIDTH_COARSE)
+            put("color", INK_COLOR_RED)
+        }
+        val ink = buildJsonObject {
+            put("width", 360); put("height", 280)
+            put("strokeIds", JsonArray(listOf(JsonPrimitive(strokeId))))
+            put("strokes", JsonArray(listOf(originalStroke)))
+            put("strokeStyles", JsonArray(listOf(buildJsonObject {
+                put("color", INK_COLOR_RED); put("width", INK_WIDTH_COARSE)
+            })))
+        }
+        val block = buildJsonObject {
+            put("id", newNoteId()); put("kind", "ink"); put("ink", ink)
+        }
+        val original = NoteDocument.create().withTitle("原始笔迹回读")
+            .withBlocks(listOf(markdownBlock("正文"), block)).nextRevision()
+        store.save(original)
+
+        val reopened = NoteFileStore(temp.root).read(original.id)
+        val reopenedInk = inkOf(reopened.blocks[1])
+        val reopenedStroke = reopenedInk.strokes.single()
+        assertEquals(360f, reopenedInk.width)
+        assertEquals(280f, reopenedInk.height)
+        assertEquals(strokeId, reopenedStroke.id)
+        assertEquals(INK_COLOR_RED, reopenedStroke.color)
+        assertEquals(INK_WIDTH_COARSE, reopenedStroke.width)
+        assertEquals(listOf(0.23f, 0.91f), reopenedStroke.points.map { it.pressure })
+
+        val appended = InkStroke(
+            points = listOf(InkPoint(210f, 150f, 0.37f), InkPoint(300f, 210f, 0.78f)),
+            width = INK_WIDTH_THIN,
+            color = INK_COLOR_BLUE,
+            id = newNoteId(),
+        )
+        val edited = reopened.nextRevision().replaceBlock(block.string("id")) {
+            withInk(it, reopenedInk.copy(strokes = reopenedInk.strokes + appended))
+        }
+        store.save(edited)
+
+        val readBack = NoteFileStore(temp.root).read(edited.id)
+        val readBackInk = inkOf(readBack.blocks[1])
+        assertEquals(INK_COLOR_RED, readBackInk.strokes[0].color)
+        assertEquals(0.23f, readBackInk.strokes[0].points[0].pressure, 0.0001f)
+        assertEquals(0.91f, readBackInk.strokes[0].points[1].pressure, 0.0001f)
+        assertEquals(INK_WIDTH_COARSE, readBackInk.strokes[0].width)
+        assertEquals(INK_COLOR_BLUE, readBackInk.strokes[1].color)
+        val raw = Json.parseToJsonElement(
+            File(temp.root, "${edited.id}/note.json").readText(),
+        ).jsonObject.getValue("blocks").jsonArray[1].jsonObject.getValue("ink").jsonObject
+        assertEquals(360f, raw.getValue("width").jsonPrimitive.content.toFloat())
+        assertEquals(280f, raw.getValue("height").jsonPrimitive.content.toFloat())
+        val rawOriginal = raw.getValue("strokes").jsonArray[0].jsonObject
+        assertEquals(INK_COLOR_RED, rawOriginal.string("color"))
+        assertEquals(INK_WIDTH_COARSE, rawOriginal.getValue("width").jsonPrimitive.content.toFloat())
+        assertEquals(
+            listOf(0.23f, 0.91f),
+            rawOriginal.getValue("points").jsonArray.map {
+                it.jsonObject.getValue("pressure").jsonPrimitive.content.toFloat()
+            },
+        )
+    }
+
+    @Test fun failedManifestCommitKeepsThePreviousEditableStrokeSnapshotAndRetrySucceeds() {
+        val originalStroke = InkStroke(
+            points = listOf(InkPoint(22f, 28f, 0.22f), InkPoint(150f, 86f, 0.86f)),
+            width = INK_WIDTH_COARSE,
+            color = INK_COLOR_RED,
+            id = newNoteId(),
+        )
+        val originalBlock = withInk(inkBlock(320f), InkData(strokes = listOf(originalStroke)))
+        val original = NoteDocument.create().withBlocks(listOf(markdownBlock("正文"), originalBlock))
+            .nextRevision()
+        store.save(original)
+
+        val appended = InkStroke(
+            points = listOf(InkPoint(190f, 110f, 0.31f), InkPoint(286f, 194f, 0.74f)),
+            width = INK_WIDTH_THIN,
+            color = INK_COLOR_GREEN,
+            id = newNoteId(),
+        )
+        val editedInk = inkOf(originalBlock).copy(
+            width = 400f,
+            height = 300f,
+            strokes = listOf(originalStroke, appended),
+        )
+        val edited = original.nextRevision().replaceBlock(originalBlock.string("id")) {
+            withInk(it, editedInk)
+        }
+        val manifest = File(temp.root, "${original.id}/note.json")
+        val previousManifest = manifest.readBytes()
+        val blocker = File(temp.root, "${original.id}/note.json.new").apply { check(mkdirs()) }
+        try {
+            assertThrows(IOException::class.java) { store.save(edited) }
+        } finally {
+            blocker.delete()
+        }
+
+        assertArrayEquals(previousManifest, manifest.readBytes())
+        assertEquals(original, store.read(original.id))
+        val preserved = inkOf(store.read(original.id).blocks[1]).strokes
+        assertEquals(listOf(originalStroke), preserved)
+        assertEquals(0.22f, preserved.single().points[0].pressure, 0.0001f)
+        assertEquals(INK_COLOR_RED, preserved.single().color)
+
+        store.save(edited)
+        assertEquals(edited, store.read(edited.id))
+        assertTrue(File(
+            temp.root,
+            "${edited.id}/${NoteFileStore.inkPath(edited.blocks[1])}",
+        ).isFile)
     }
 
     @Test fun documentPackageContainsExactEditableSourceRelativePhotoAndRealInkPng() {

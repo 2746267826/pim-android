@@ -87,6 +87,8 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             onExit = null, uploads = uploads, currentTarget = target, autoSubmitAuthorization = autoSubmitAuthorization,
             onEnableAutoSubmit = model::enableAutoSubmit, onRevokeAutoSubmit = model::revokeAutoSubmit,
             onResumeUpload = model::resumeUpload, onPauseUpload = model::pauseUpload,
+            onCancelUpload = model::cancelUpload,
+            onRetryLoad = model::retryLibraryLoad,
             asrTaskCount = asr.tasks.size, onAsr = { showAsr = true },
             onLegacyQuickNotes = legacyMigrationActions.open,
             cloudNotes = cloudNotes, onRefreshCloudNotes = model::refreshCloudNotes,

@@ -26,6 +26,7 @@ import com.pim.core.contract.NoteTaskSuggestionExtractionDtoApiResponse
 import com.pim.core.contract.NoteTaskSuggestionListDtoApiResponse
 import com.pim.core.contract.ConfirmNoteTaskSuggestionRequest
 import com.pim.core.contract.DismissNoteTaskSuggestionRequest
+import com.pim.core.contract.OutlookWriteResultApiResponse
 import com.pim.core.contract.StartNoteTaskSuggestionExtractionRequest
 import com.pim.core.contract.UpdateNoteTaskSuggestionRequest
 import com.pim.core.contract.OperationConfirmationDtoApiResponse
@@ -180,6 +181,9 @@ interface ApiService {
 
     @POST("native-notes/versions/{versionId}/complete")
     suspend fun completeNoteMaterialUpload(@Path("versionId") versionId: String): NoteMaterialUploadDtoApiResponse
+
+    @DELETE("native-notes/versions/{versionId}")
+    suspend fun cancelNoteMaterialUpload(@Path("versionId") versionId: String): StringApiResponse
 
     @GET("native-notes/processing")
     suspend fun getNoteProcessingStatus(
@@ -367,7 +371,7 @@ interface ApiService {
     ): EventResponseApiResponse
 
     @DELETE("calendar/events/{id}")
-    suspend fun deleteEvent(@Path("id") id: String): StringApiResponse
+    suspend fun deleteEvent(@Path("id") id: String): OutlookWriteResultApiResponse
 
     // Tasks — 契约 2xx payload 是 TaskResponsePagedResult（对象），不是裸数组（F-B-04）。
     @GET("calendar/tasks")

@@ -23,6 +23,7 @@ internal fun uploadPhaseText(phase: NoteUploadPhase): String = when (phase) {
     NoteUploadPhase.Failed -> "上传未完成，请核对后重试"
     NoteUploadPhase.Uploaded -> "服务器已接收完整材料"
     NoteUploadPhase.Conflict -> "材料已保存，存在版本冲突"
+    NoteUploadPhase.Cancelled -> "已取消服务器未完成上传"
 }
 
 internal data class NoteUploadCardVisibility(
@@ -32,12 +33,18 @@ internal data class NoteUploadCardVisibility(
     val showConflict: Boolean,
     val allowPause: Boolean,
     val allowResume: Boolean,
+    val allowCancel: Boolean,
     val allowRefreshReceipt: Boolean,
     val allowPromotion: Boolean,
 )
 
 private val activeUploadPhases = setOf(NoteUploadPhase.Queued, NoteUploadPhase.Uploading, NoteUploadPhase.WaitingForNetwork)
-private val resumableUploadPhases = setOf(NoteUploadPhase.Paused, NoteUploadPhase.NeedsLogin, NoteUploadPhase.Failed)
+private val resumableUploadPhases = setOf(
+    NoteUploadPhase.Paused,
+    NoteUploadPhase.NeedsLogin,
+    NoteUploadPhase.Failed,
+    NoteUploadPhase.Cancelled,
+)
 
 internal fun NoteUploadJob.cardVisibility(
     target: NoteUploadTarget?,
@@ -54,6 +61,7 @@ internal fun NoteUploadJob.cardVisibility(
         showConflict = sameTarget && conflict,
         allowPause = sameTarget && active,
         allowResume = sameTarget && phase in resumableUploadPhases,
+        allowCancel = sameTarget && !busy && phase in noteUploadCancellablePhases,
         allowRefreshReceipt = sameTarget && !busy,
         allowPromotion = sameTarget && !busy && showConflictActions && conflict,
     )
@@ -65,6 +73,7 @@ internal fun NoteUploadJobs(
     target: NoteUploadTarget?,
     onResume: (String) -> Unit,
     onPause: (String) -> Unit,
+    onCancel: (String) -> Unit = {},
     asr: NoteAsrRepositoryState = NoteAsrRepositoryState(),
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
@@ -109,6 +118,9 @@ internal fun NoteUploadJobs(
                     if (job.phase in resumableUploadPhases)
                         TextButton(onClick = { onResume(job.id) }, enabled = visibility.allowResume,
                             modifier = Modifier.testTag("note-upload-resume-${job.id}")) { Text("核对此版本并继续") }
+                    if (visibility.allowCancel)
+                        TextButton(onClick = { onCancel(job.id) }, enabled = visibility.allowCancel,
+                            modifier = Modifier.testTag("note-upload-cancel-${job.id}")) { Text("取消未完成上传") }
                     if (visibility.showReceipt) {
                         Text(uploadReceiptPhaseText(job), style = MaterialTheme.typography.bodySmall,
                             color = if (job.phase == NoteUploadPhase.Conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

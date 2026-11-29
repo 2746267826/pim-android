@@ -11,7 +11,7 @@ data class NoteUploadSnapshot(val versionId: String, val noteId: String, val rev
 }
 
 @Serializable
-enum class NoteUploadPhase { Queued, Uploading, WaitingForNetwork, Paused, NeedsLogin, Failed, Uploaded, Conflict }
+enum class NoteUploadPhase { Queued, Uploading, WaitingForNetwork, Paused, NeedsLogin, Failed, Uploaded, Conflict, Cancelled }
 
 /** Private queue metadata. Tokens never enter this record, WorkData, or material archives. */
 @Serializable

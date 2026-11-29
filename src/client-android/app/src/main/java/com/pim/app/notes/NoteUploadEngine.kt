@@ -15,12 +15,13 @@ class NoteUploadEngine(private val jobs: NoteUploadStore, private val materials:
 
     private suspend fun runLocked(id: String): NoteUploadJob {
         val job = jobs.read(id)
-        if (job.phase in setOf(NoteUploadPhase.Paused, NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) return job
+        if (job.phase in setOf(NoteUploadPhase.Paused, NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict, NoteUploadPhase.Cancelled)) return job
         fun check() {
             checkActive()
-            if (jobs.read(id).phase == NoteUploadPhase.Paused) throw UploadPausedException()
+            if (jobs.read(id).phase in setOf(NoteUploadPhase.Paused, NoteUploadPhase.Cancelled)) throw UploadPausedException()
         }
         fun save(phase: NoteUploadPhase, upload: NoteMaterialUploadDto): NoteUploadJob = jobs.update(id) {
+            if (it.phase == NoteUploadPhase.Cancelled) throw UploadPausedException()
             val confirmed = upload.confirmedBytes()
             val nextPhase = if (it.phase == NoteUploadPhase.Paused && phase == NoteUploadPhase.Uploading) it.phase else phase
             it.withServerReceipt(upload, problem = null).copy(

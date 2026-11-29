@@ -57,6 +57,7 @@ class NoteA03PresentationTest {
         assertEquals("等待网络上传", noteUploadNotice(job(noteId, NoteUploadPhase.WaitingForNetwork))?.label)
         assertEquals("正在上传材料", noteUploadNotice(job(noteId, NoteUploadPhase.Uploading))?.label)
         assertEquals("等待上传材料", noteUploadNotice(job(noteId, NoteUploadPhase.Queued))?.label)
+        assertEquals("上传已取消 · 本机材料保留", noteUploadNotice(job(noteId, NoteUploadPhase.Cancelled))?.label)
         assertNull(noteUploadNotice(job(noteId, NoteUploadPhase.Uploaded)))
         assertNull(noteUploadNotice(null))
     }

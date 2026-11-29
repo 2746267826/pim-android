@@ -82,6 +82,14 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun retryLibraryLoad() {
+        viewModelScope.launch {
+            notes.retryLoad()
+            materials.retryLoad()
+            uploads.retryLoad()
+        }
+    }
+
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
         viewModelScope.launch {
@@ -213,6 +221,12 @@ class NotesViewModel @Inject constructor(
         try { uploads.pause(id) }
         catch (error: CancellationException) { throw error }
         catch (_: Exception) { tell("未确认暂停成功，请重新核对上传状态") }
+    } }
+
+    fun cancelUpload(id: String) { viewModelScope.launch {
+        try { tell(uploads.cancel(id)) }
+        catch (error: CancellationException) { throw error }
+        catch (_: Exception) { tell("未能确认服务器取消结果；本机材料与上传记录仍保留") }
     } }
 
     fun refreshUploadReceipt(id: String) { viewModelScope.launch {

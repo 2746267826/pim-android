@@ -32,9 +32,10 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
             var canRetry = false
             try {
                 store.update(id) {
+                    val terminal = it.phase == NoteUploadPhase.Paused || it.phase == NoteUploadPhase.Cancelled
                     val attempts = if (retry) (it.consecutiveFailures + 1).coerceAtMost(9) else it.consecutiveFailures
-                    canRetry = retry && attempts <= 8
-                    if (it.phase == NoteUploadPhase.Paused) it else it.copy(
+                    canRetry = retry && attempts <= 8 && !terminal
+                    if (terminal) it else it.copy(
                         phase = if (retry && !canRetry) NoteUploadPhase.Failed else phase, problem = message,
                         retryNotBeforeMillis = notBefore, consecutiveFailures = attempts)
                 }

@@ -134,7 +134,10 @@ internal fun NativeNotesScreen(
                             current,
                             workspaceSessions,
                             onRecordings = { showRecordings = true },
-                            onMaterials = { showMaterials = true },
+                            onMaterials = {
+                                showMaterials = true
+                                pendingMaterialScroll = null
+                            },
                             onBlock = { blockId -> pendingMaterialScroll = current.id to blockId },
                             modifier = materialModifier,
                         )

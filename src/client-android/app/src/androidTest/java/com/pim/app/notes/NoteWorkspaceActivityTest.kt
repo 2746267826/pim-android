@@ -128,6 +128,7 @@ class NoteWorkspaceActivityTest {
         )
         scenario!!.onActivity { activity = it }
         compose.waitForIdle()
+        awaitWorkspaceLoaded(activity)
         compose.waitUntil(15_000) {
             activity?.model?.notes?.state?.value?.loaded == true &&
                 activity?.model?.selectedId?.value == noteId
@@ -140,6 +141,47 @@ class NoteWorkspaceActivityTest {
         compose.onNodeWithTag("note-workspace-list").assertIsDisplayed()
         val restored = compose.onNodeWithTag("note-workspace-list").fetchSemanticsNode().boundsInRoot.width
         assertTrue("wide list width must survive activity recreation", restored > before)
+    }
+
+    @Test fun wideMaterialsRailRemainsReachableAfterCollapseAndRelaunch() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        clearWorkspacePreferences()
+        workspacePreferencesTouched = true
+        useWideDisplay()
+
+        var activity: NativeNotesActivity? = null
+        scenario = ActivityScenario.launch(NativeNotesActivity::class.java)
+        scenario!!.onActivity { activity = it }
+        compose.waitUntil(15_000) { activity?.model?.notes?.state?.value?.loaded == true }
+        compose.waitUntil(5_000) { activity?.model?.busy?.value == false }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("notes-create").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("notes-create").performClick()
+        compose.waitUntil(5_000) { activity?.model?.selectedId?.value != null }
+        val noteId = checkNotNull(activity?.model?.selectedId?.value)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("note-workspace-list-collapse").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-workspace-list-collapse").performClick()
+        compose.onNodeWithTag("note-workspace-collapsed").assertIsDisplayed()
+        compose.onNodeWithTag("note-workspace-collapsed-materials").performClick()
+        compose.onNodeWithTag("note-materials-rail").assertIsDisplayed()
+        compose.onNodeWithTag("note-title", useUnmergedTree = true).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(noteId, activity?.model?.selectedId?.value) }
+
+        scenario!!.close()
+        scenario = ActivityScenario.launch(
+            NativeNotesActivity.intent(context, noteId, false)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        scenario!!.onActivity { activity = it }
+        compose.waitForIdle()
+        awaitWorkspaceLoaded(activity)
+        compose.onNodeWithTag("note-workspace-collapsed").assertIsDisplayed()
+        compose.onNodeWithTag("note-workspace-collapsed-materials").performClick()
+        compose.onNodeWithTag("note-materials-rail").assertIsDisplayed()
+        compose.onNodeWithTag("note-workspace-list-expand").performClick()
+        compose.onNodeWithTag("note-workspace-list").assertIsDisplayed()
+        compose.onNodeWithTag("note-workspace-materials-tab").assertIsDisplayed()
     }
 
     @Test fun libraryLaunchedEditorReturnsToTheCallingScreen() {
@@ -187,6 +229,16 @@ class NoteWorkspaceActivityTest {
         InstrumentationRegistry.getInstrumentation().targetContext
             .getSharedPreferences(NoteWorkspacePreferenceStore.PREFERENCES, Context.MODE_PRIVATE)
             .edit().clear().commit()
+    }
+
+    private fun awaitWorkspaceLoaded(activity: NativeNotesActivity?) {
+        compose.waitUntil(20_000) {
+            activity?.model?.notes?.state?.value?.loaded == true &&
+                activity?.model?.busy?.value == false &&
+                (compose.onAllNodesWithTag("note-workspace-list").fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithTag("note-workspace-editor").fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithTag("note-workspace-collapsed").fetchSemanticsNodes().isNotEmpty())
+        }
     }
 
     private fun shell(command: String) {

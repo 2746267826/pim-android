@@ -260,11 +260,17 @@ internal fun NoteWorkspace(
                 )
             } else {
                 val listWidth = noteWorkspaceListWidth(maxWidth, preference.listFraction)
+                val showingMaterials = sidebarMode == NoteWorkspaceSidebarMode.Materials
+                val sidebarWidth = if (showingMaterials) {
+                    d.noteMaterialsRailWidth
+                } else {
+                    listWidth
+                }
                 Box(
-                    Modifier.width(listWidth)
+                    Modifier.width(sidebarWidth)
                         .fillMaxHeight()
                         .semantics {
-                            if (sidebarMode == NoteWorkspaceSidebarMode.Materials) {
+                            if (showingMaterials) {
                                 contentDescription = "本篇材料侧栏"
                             }
                         }

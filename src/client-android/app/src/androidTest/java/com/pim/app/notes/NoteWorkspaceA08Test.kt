@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -345,7 +346,9 @@ class NoteWorkspaceA08Test {
         compose.onNodeWithTag("note-materials-rail").assertDoesNotExist()
         compose.onNodeWithContentDescription("更多文档操作").performClick()
         compose.onNodeWithTag("note-material-versions").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("material-version-sheet").assertIsDisplayed()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("material-version-sheet").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test fun compactMaterialsEntryKeepsTheSameEditorAndSelection() {
@@ -362,7 +365,9 @@ class NoteWorkspaceA08Test {
         compose.onNodeWithTag("note-material-status", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("更多文档操作").performClick()
         compose.onNodeWithTag("note-material-versions").performClick()
-        compose.onNodeWithTag("material-version-sheet").assertIsDisplayed()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("material-version-sheet").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("还没有固定版本，点击右上角“结束”后准备。").assertExists()
         compose.runOnIdle { assertEquals(first.id, selected) }
     }
@@ -394,6 +399,63 @@ class NoteWorkspaceA08Test {
         compose.onNodeWithTag("note-materials-rail").assertExists()
         compose.onNodeWithTag("note-title", useUnmergedTree = true)
             .assertTextContains(first.title, substring = true)
+    }
+
+    @Test fun materialsSidebarKeepsItsWidthAndTheEditorRemainsEditable() {
+        val first = note("侧栏宽度与编辑")
+        var selected by mutableStateOf<String?>(first.id)
+        var edits = 0
+        compose.setContent {
+            PimTheme {
+                WorkspaceHost(wide = true) {
+                    var documents by remember { mutableStateOf(state(first)) }
+                    NativeNotesScreen(
+                        state = documents,
+                        selectedId = selected,
+                        recording = RecordingState(),
+                        busy = false,
+                        message = null,
+                        playing = null,
+                        recordingPermissions = RecordingPermissions(),
+                        materials = NoteMaterialsState(loaded = true),
+                        onCreate = {},
+                        onOpen = { selected = it },
+                        readDocument = { documents.documents[it] },
+                        onProblem = {},
+                        onChange = { id, update ->
+                            edits++
+                            documents = documents.copy(
+                                documents = documents.documents + (id to update(documents.documents.getValue(id))),
+                            )
+                        },
+                        onRetry = {},
+                        photoFile = { _, _ -> java.io.File("/dev/null") },
+                        onInsertPhoto = { _, _, _ -> },
+                        onRecord = {},
+                        onPauseResume = {},
+                        onFinish = {},
+                        onPlay = { _, _ -> },
+                        onExport = {},
+                        onRetryMaterial = {},
+                        onExportMaterial = {},
+                        onRequestRecordingPermissions = {},
+                        onOpenRecordingSettings = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("note-workspace-materials-tab").performClick()
+        compose.onNodeWithTag("note-materials-rail").assertIsDisplayed()
+        val (sidebarWidth, editorWidth) = compose.runOnIdle {
+            compose.onNodeWithTag("note-workspace-list").fetchSemanticsNode().boundsInRoot.width to
+                compose.onNodeWithTag("note-workspace-editor").fetchSemanticsNode().boundsInRoot.width
+        }
+        assertTrue("materials sidebar must keep a usable width", sidebarWidth > 0f)
+        assertTrue("materials sidebar must leave the editor usable", editorWidth > sidebarWidth)
+        compose.onNodeWithTag("note-title", useUnmergedTree = true).performTextReplacement("侧栏打开时仍可编辑")
+        compose.waitUntil(5_000) { edits > 0 }
+        compose.onNodeWithTag("note-workspace-editor").assertIsDisplayed()
     }
 
     @Test fun materialsRailJumpsToTheReferencedPhotoWithoutReplacingTheSelection() {

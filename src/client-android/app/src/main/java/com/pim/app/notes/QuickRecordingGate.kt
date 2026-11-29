@@ -4,6 +4,7 @@ internal enum class QuickRecordingDecision {
     Wait,
     Start,
     AlreadyRecording,
+    TargetChanged,
     NoteUnavailable,
     SaveFailed,
 }
@@ -31,6 +32,9 @@ internal fun quickRecordingDecision(
     }
     if (saveFailed) {
         return QuickRecordingDecision.SaveFailed
+    }
+    if (selectedId != null && selectedId != targetId) {
+        return QuickRecordingDecision.TargetChanged
     }
     if (loaded && noteRevision == null) {
         return QuickRecordingDecision.NoteUnavailable

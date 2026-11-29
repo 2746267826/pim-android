@@ -43,6 +43,24 @@ data class UpdateUiState(
     val task: UpdateTask = UpdateTask(),
 )
 
+internal const val UPDATE_CHECK_INTERVAL_MILLIS = 24 * 60 * 60 * 1_000L
+
+/**
+ * A successful platform lookup advances the automatic-check window. Failures do not call
+ * [recordSuccess], so they leave the previous success timestamp — and the next due time —
+ * untouched.
+ */
+internal data class UpdateCheckSchedule(val lastSuccessfulAtMillis: Long = 0L) {
+    fun isDue(nowMillis: Long, force: Boolean = false): Boolean {
+        if (force || lastSuccessfulAtMillis <= 0L) return true
+        val age = nowMillis - lastSuccessfulAtMillis
+        return age < 0L || age >= UPDATE_CHECK_INTERVAL_MILLIS
+    }
+
+    fun recordSuccess(nowMillis: Long): UpdateCheckSchedule =
+        UpdateCheckSchedule(lastSuccessfulAtMillis = nowMillis)
+}
+
 /**
  * A failed refresh keeps the last successful result, but the failure itself must remain the
  * user-visible state. This resolves what that trusted result said without letting a network

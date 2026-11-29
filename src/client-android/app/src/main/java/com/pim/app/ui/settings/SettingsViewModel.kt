@@ -28,7 +28,6 @@ import com.pim.app.schedule.ScheduleCacheStore
 import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.PolicyTransitionHistorySource
 import com.pim.app.status.PolicyTransitionSnapshot
-import com.pim.core.network.ApiService
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerUrlValidator
 import com.pim.core.auth.ServerBoundLoginCoordinator
@@ -36,6 +35,9 @@ import com.pim.core.auth.ServerBoundLoginResult
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.ServerSettingsStore
 import com.pim.app.update.InstallHandoff
+import com.pim.app.update.UPDATE_CHECK_INTERVAL_MILLIS
+import com.pim.app.update.UpdateCheckClient
+import com.pim.app.update.UpdateCheckSchedule
 import com.pim.app.update.UpdateDownloader
 import com.pim.app.update.UpdateInstaller
 import com.pim.app.update.UpdateTask
@@ -132,7 +134,7 @@ class SettingsViewModel @Inject constructor(
     private val runningStateRestorer: RunningStateRestorer,
     private val webViewSiteDataCleaner: WebViewSiteDataCleaner,
     private val scheduleCacheStore: ScheduleCacheStore,
-    private val api: ApiService,
+    private val updateCheckClient: UpdateCheckClient,
     private val notes: NoteRepository,
     private val recordings: RecordingRepository,
     private val updateDownloader: UpdateDownloader,
@@ -584,9 +586,8 @@ class SettingsViewModel @Inject constructor(
             return
         }
         resetUpdateIfServerChanged(identity)
-        val lastSuccess = updatePrefs.getLong(KEY_LAST_SUCCESS, 0L)
-        val age = System.currentTimeMillis() - lastSuccess
-        if (!force && lastSuccess > 0L && age in 0L until CHECK_INTERVAL_MILLIS) {
+        val schedule = UpdateCheckSchedule(updatePrefs.getLong(KEY_LAST_SUCCESS, 0L))
+        if (!schedule.isDue(System.currentTimeMillis(), force)) {
             val current = appVersionName()
             _state.update { it.copy(update = it.update.copy(currentVersion = current)) }
             // Do not erase a failure that the user just saw merely because the last successful
@@ -616,7 +617,7 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun refreshUpdateForVisibleScreen(): Long {
         checkUpdateIfDue(force = false)
-        return CHECK_INTERVAL_MILLIS
+        return UPDATE_CHECK_INTERVAL_MILLIS
     }
 
     private suspend fun checkUpdateInternal() {
@@ -635,6 +636,7 @@ class SettingsViewModel @Inject constructor(
             return
         }
         resetUpdateIfServerChanged(serverIdentity)
+        val schedule = UpdateCheckSchedule(updatePrefs.getLong(KEY_LAST_SUCCESS, 0L))
         val generation = ++updateGeneration
         val current = appVersionName()
         _state.update {
@@ -648,7 +650,7 @@ class SettingsViewModel @Inject constructor(
             )
         }
         try {
-            val latest = withTimeout(20_000) { api.getClientLatest() }
+            val latest = withTimeout(20_000) { updateCheckClient.getLatest() }
             if (generation != updateGeneration) return
             if (serverIdentityFor(serverSettingsStore.getBaseUrl()) != serverIdentity) {
                 invalidateUpdateForServerChange()
@@ -700,8 +702,9 @@ class SettingsViewModel @Inject constructor(
                 else -> UpdateCheckOutcome.UpdateAvailable
             }
             if (outcome != UpdateCheckOutcome.Failed) {
+                val nextSchedule = schedule.recordSuccess(System.currentTimeMillis())
                 updatePrefs.edit()
-                    .putLong(KEY_LAST_SUCCESS, System.currentTimeMillis())
+                    .putLong(KEY_LAST_SUCCESS, nextSchedule.lastSuccessfulAtMillis)
                     .putString(KEY_TRUSTED_VERSION, remote)
                     .putString(KEY_TRUSTED_URL, url)
                     .putString(KEY_TRUSTED_AT, checkedAt)
@@ -1525,7 +1528,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     companion object {
-        private const val CHECK_INTERVAL_MILLIS = 24 * 60 * 60 * 1_000L
         private const val KEY_LAST_SUCCESS = "last_success_millis"
         private const val KEY_TRUSTED_VERSION = "trusted_version"
         private const val KEY_TRUSTED_URL = "trusted_url"

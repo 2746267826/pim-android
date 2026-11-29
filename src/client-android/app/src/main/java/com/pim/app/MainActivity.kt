@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.viewModels
@@ -50,7 +49,6 @@ class MainActivity : AppCompatActivity() {
     lateinit var appearancePreference: AppearancePreference
 
     private val activeDestination = mutableStateOf(PimDestination.Today)
-    private val appearanceSaveError = mutableStateOf<String?>(null)
     private val settingsViewModel: SettingsViewModel by viewModels()
     private var resumingQuickNote = false
 
@@ -58,22 +56,17 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         activeDestination.value = resolveDestination(intent)
         setContent {
-            DisposableEffect(appearancePreference) {
-                appearancePreference.setSaveErrorHandler {
-                    appearanceSaveError.value =
-                        "外观偏好无法写入本机设置。当前显示已保留，请重试。"
-                }
-                onDispose { appearancePreference.setSaveErrorHandler(null) }
-            }
             val appearance by appearancePreference.mode.collectAsStateWithLifecycle()
+            val appearanceSaveError by appearancePreference.saveError.collectAsStateWithLifecycle()
             val settings by settingsViewModel.state.collectAsStateWithLifecycle()
             PimRootScreen(
                 initialDestination = activeDestination.value,
                 onSessionAvailable = ::resumePendingQuickNoteIfPossible,
                 appearance = appearance,
-                appearanceSaveError = appearanceSaveError.value,
+                appearanceSaveError = appearanceSaveError,
                 onAppearanceChange = { mode: AppearanceMode ->
-                    if (appearancePreference.select(mode)) appearanceSaveError.value = null
+                    appearancePreference.select(mode)
+                    Unit
                 },
                 updateAvailableVersion = settings.update.latestVersion
                     ?.takeIf { settings.update.hasAvailableUpdate() },

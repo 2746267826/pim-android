@@ -13,10 +13,6 @@ class QuickRecordingGateTest {
         )
         assertEquals(
             QuickRecordingDecision.Wait,
-            decision(ready.copy(selectedId = "another-note")),
-        )
-        assertEquals(
-            QuickRecordingDecision.Wait,
             decision(ready.copy(loaded = false)),
         )
         assertEquals(
@@ -24,6 +20,14 @@ class QuickRecordingGateTest {
             decision(ready.copy(savedRevision = 6L)),
         )
         assertEquals(QuickRecordingDecision.Start, decision(ready))
+    }
+
+    @Test
+    fun switchingToAnotherNoteCancelsThePendingQuickRecordingRequest() {
+        assertEquals(
+            QuickRecordingDecision.TargetChanged,
+            decision(Params(selectedId = "another-note")),
+        )
     }
 
     @Test

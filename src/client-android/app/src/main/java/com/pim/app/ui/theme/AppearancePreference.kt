@@ -25,21 +25,22 @@ class AppearancePreference @Inject constructor(@ApplicationContext context: Cont
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val mutableMode = MutableStateFlow(read())
     val mode: StateFlow<AppearanceMode> = mutableMode.asStateFlow()
-    private var saveError: (() -> Unit)? = null
-
-    fun setSaveErrorHandler(handler: (() -> Unit)?) {
-        saveError = handler
+    private val mutableSaveError = MutableStateFlow<String?>(null)
+    val saveError: StateFlow<String?> = mutableSaveError.asStateFlow()
+    internal var persistMode: (AppearanceMode) -> Boolean = { mode ->
+        prefs.edit().putString(KEY_MODE, mode.name).commit()
     }
 
     @Synchronized
     fun select(mode: AppearanceMode): Boolean {
+        mutableSaveError.value = null
         mutableMode.value = mode
         AppCompatDelegate.setDefaultNightMode(mode.toNightMode())
-        if (prefs.edit().putString(KEY_MODE, mode.name).commit()) return true
+        if (persistMode(mode)) return true
         // Keep the user's visible choice for this session, but say plainly that it was not saved.
         mutableMode.value = mode
         Timber.e("外观偏好写入失败：%s", mode.name)
-        saveError?.invoke()
+        mutableSaveError.value = "外观偏好无法写入本机设置。当前显示已保留，请重试。"
         return false
     }
 

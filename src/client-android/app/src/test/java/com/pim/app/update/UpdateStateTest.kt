@@ -135,4 +135,23 @@ class UpdateStateTest {
         assertEquals(UpdateCheckOutcome.UpToDate, trustedUpToDate.displayOutcome())
         assertFalse(trustedUpToDate.hasAvailableUpdate())
     }
+
+    @Test
+    fun automaticChecksWaitTwentyFourHoursAndOnlyASuccessAdvancesTheWindow() {
+        val lastSuccess = 1_000_000L
+        val schedule = UpdateCheckSchedule(lastSuccess)
+        val oneHourLater = lastSuccess + 60 * 60 * 1_000L
+        val exactlyOneDayLater = lastSuccess + UPDATE_CHECK_INTERVAL_MILLIS
+
+        assertFalse(schedule.isDue(oneHourLater))
+        assertTrue(schedule.isDue(exactlyOneDayLater))
+        assertTrue(UpdateCheckSchedule().isDue(oneHourLater))
+        assertTrue(schedule.isDue(oneHourLater, force = true))
+        assertTrue(schedule.isDue(lastSuccess - 1L))
+
+        assertEquals(schedule, schedule.recordSuccess(lastSuccess))
+        val advanced = schedule.recordSuccess(oneHourLater)
+        assertFalse(advanced.isDue(oneHourLater + 60 * 60 * 1_000L))
+        assertTrue(advanced.isDue(oneHourLater + UPDATE_CHECK_INTERVAL_MILLIS))
+    }
 }

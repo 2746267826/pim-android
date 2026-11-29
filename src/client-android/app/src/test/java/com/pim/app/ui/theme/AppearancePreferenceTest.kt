@@ -5,6 +5,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -50,5 +52,23 @@ class AppearancePreferenceTest {
         context.getSharedPreferences("pim_appearance", Context.MODE_PRIVATE)
             .edit().putString("mode", "not-a-mode").commit()
         assertEquals(AppearanceMode.FollowSystem, AppearancePreference(context).mode.value)
+    }
+
+    @Test
+    fun failedSaveKeepsTheSelectionAndExposesAStableErrorUntilTheNextSuccessfulSave() {
+        context.getSharedPreferences("pim_appearance", Context.MODE_PRIVATE).edit().clear().commit()
+        val preference = AppearancePreference(context)
+        preference.persistMode = { false }
+        assertFalse(preference.select(AppearanceMode.Dark))
+        assertEquals(AppearanceMode.Dark, preference.mode.value)
+        assertEquals(
+            "外观偏好无法写入本机设置。当前显示已保留，请重试。",
+            preference.saveError.value,
+        )
+
+        preference.persistMode = { true }
+        assertTrue(preference.select(AppearanceMode.Light))
+        assertNull(preference.saveError.value)
+        assertEquals(AppearanceMode.Light, preference.mode.value)
     }
 }

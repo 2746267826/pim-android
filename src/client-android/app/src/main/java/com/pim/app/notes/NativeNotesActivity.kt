@@ -172,6 +172,10 @@ class NativeNotesActivity : ComponentActivity() {
                         quickRecordingNoteId = null
                         model.tell("已有录音正在进行，请先结束该段")
                     }
+                    QuickRecordingDecision.TargetChanged -> {
+                        quickRecordingNoteId = null
+                        model.tell("已切换到其他笔记，未开始此前请求的录音。")
+                    }
                     QuickRecordingDecision.NoteUnavailable -> {
                         quickRecordingNoteId = null
                         model.tell("目标笔记已不可用，录音未开始；请从笔记列表重新打开后再录音。")

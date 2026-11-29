@@ -7,7 +7,11 @@ import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.NativeNotePageDto
 import com.pim.core.contract.NativeNotePageDtoApiResponse
+import com.pim.core.contract.NativeNoteProcessingSummaryDto
+import com.pim.core.contract.NativeNoteRecordingSummaryDto
 import com.pim.core.contract.NativeNoteSummaryDto
+import com.pim.core.contract.NoteProcessingChainState
+import com.pim.core.contract.NoteProcessingState
 import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadFileDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
@@ -141,7 +145,7 @@ class CloudNoteWebContinuationGoldenTest {
                 )
                 val timestamp = "2026-11-05T00:00:00Z"
                 val page = NativeNotePageDto(
-                    listOf(NativeNoteSummaryDto(manifest.versionId, false, manifest.noteId, input.document.title)), 0, 1,
+                    listOf(cloudNoteSummary(manifest.versionId, manifest.noteId, input.document.title)), 0, 1,
                 )
                 val listResponse = json.encodeToString(NativeNotePageDtoApiResponse(0, page, "ok", timestamp))
                 val versionResponse = json.encodeToString(NoteMaterialVersionDtoApiResponse(0, version, "ok", timestamp))
@@ -169,3 +173,29 @@ class CloudNoteWebContinuationGoldenTest {
     }
 
 }
+
+
+// 契约里的 NativeNoteSummaryDto 带完整 processing/audio 摘要（A02 列表摘要，pim-api #625）。
+// 这里只造测试需要的那几个字段，避免每次契约加字段都要改一堆位置参数。
+private fun cloudNoteSummary(versionId: String, noteId: String, title: String) =
+    NativeNoteSummaryDto(
+        audio = NativeNoteRecordingSummaryDto(
+            recordingCount = 0,
+            sampleRate = 16_000,
+            totalDurationMilliseconds = 0,
+            totalSamples = 0,
+        ),
+        createdAt = "2026-11-05T00:00:00Z",
+        currentVersionId = versionId,
+        hasConflict = false,
+        lastModifiedAt = "2026-11-05T00:00:00Z",
+        noteId = noteId,
+        processing = NativeNoteProcessingSummaryDto(
+            organizationState = NoteProcessingChainState.NOTAPPLICABLE,
+            state = NoteProcessingState.COMPLETED,
+            transcriptionState = NoteProcessingChainState.SUCCEEDED,
+            uploadCreatedAt = "2026-11-05T00:00:00Z",
+            uploadPhase = "Completed",
+        ),
+        title = title,
+    )

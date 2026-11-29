@@ -31,23 +31,52 @@ data class NoteUploadJob(
     override fun toString() = "NoteUploadJob(id=$id, phase=$phase, bytes=$uploadedBytes/$totalBytes)"
 }
 
+enum class NoteUploadReadState { NotStarted, Loading, Ready, Partial, Failed }
+
+enum class NoteUploadRecoveryStep {
+    Idle,
+    Reading,
+    QueueingUploads,
+    ResumingAutoSubmit,
+    Reconciling,
+    ObservingWork,
+    Active,
+    Failed,
+}
+
 data class NoteUploadsState(
-    val loaded: Boolean = false,
+    val readState: NoteUploadReadState = NoteUploadReadState.NotStarted,
+    val recoveryStep: NoteUploadRecoveryStep = NoteUploadRecoveryStep.Idle,
+    val workObserverActive: Boolean = false,
+    val recoveryProblem: String? = null,
     val jobs: List<NoteUploadJob> = emptyList(),
-    val loadFailed: Boolean = false,
     val busyJobIds: Set<String> = emptySet(),
     val jobMessages: Map<String, String> = emptyMap(),
-)
+) {
+    val loading: Boolean
+        get() = readState == NoteUploadReadState.NotStarted || readState == NoteUploadReadState.Loading
+    val loaded: Boolean
+        get() = readState == NoteUploadReadState.Ready || readState == NoteUploadReadState.Partial
+    val loadFailed: Boolean
+        get() = readState == NoteUploadReadState.Partial || readState == NoteUploadReadState.Failed
+    val partialLoadFailed: Boolean
+        get() = readState == NoteUploadReadState.Partial
+    val totalLoadFailed: Boolean
+        get() = readState == NoteUploadReadState.Failed
+}
 
 class NoteUploadStore(private val root: File) {
     fun load(): NoteUploadsState = synchronized(lock) {
-        if (!root.exists()) return@synchronized NoteUploadsState(loaded = true)
+        if (!root.exists()) return@synchronized NoteUploadsState(readState = NoteUploadReadState.Ready)
         var damaged = false
         val jobs = checkNotNull(root.listFiles()).filter { it.name.endsWith(".json") || it.name.endsWith(".json.bak") }
             .map { it.name.removeSuffix(".bak").removeSuffix(".json") }.distinct().mapNotNull { id ->
                 try { read(id) } catch (_: Exception) { damaged = true; null }
             }.sortedByDescending { it.createdAtMillis }
-        NoteUploadsState(true, jobs, damaged)
+        NoteUploadsState(
+            readState = if (damaged) NoteUploadReadState.Partial else NoteUploadReadState.Ready,
+            jobs = jobs,
+        )
     }
 
     fun jobs(): List<NoteUploadJob> = load().jobs

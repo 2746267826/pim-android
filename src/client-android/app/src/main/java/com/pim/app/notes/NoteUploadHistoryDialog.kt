@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,6 +35,7 @@ internal fun NoteUploadHistoryDialog(
     focusTitle: String?,
     onResume: (String) -> Unit,
     onPause: (String) -> Unit,
+    onReload: () -> Unit,
     onShowAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -72,7 +74,22 @@ internal fun NoteUploadHistoryDialog(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                         .testTag("note-upload-history-list"),
                 ) {
-                    if (jobs.isEmpty() && !state.loadFailed) {
+                    if (state.loading) {
+                        Row(
+                            Modifier.fillMaxWidth().testTag("note-upload-loading"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                        ) {
+                            LinearProgressIndicator(Modifier.weight(1f))
+                            Text(
+                                "正在读取上传记录…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (state.readState == NoteUploadReadState.Ready &&
+                        state.recoveryStep == NoteUploadRecoveryStep.Active && jobs.isEmpty()) {
                         Text(
                             "暂无上传记录",
                             style = MaterialTheme.typography.bodyMedium,
@@ -84,6 +101,7 @@ internal fun NoteUploadHistoryDialog(
                         target = target,
                         onResume = onResume,
                         onPause = onPause,
+                        onReload = onReload,
                         showHeading = false,
                         initiallyExpanded = true,
                         showProcessingStatuses = false,

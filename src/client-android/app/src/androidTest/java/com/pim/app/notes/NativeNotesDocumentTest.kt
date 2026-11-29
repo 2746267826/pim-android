@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -80,6 +81,78 @@ class NativeNotesDocumentTest {
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-${snapshot.id}"))
         compose.onNodeWithTag("note-open-${snapshot.id}").performScrollTo().performClick()
         assertEquals(snapshot, note())
+    }
+
+    @Test fun bodyCaretInkInsertionResizeAndOriginalStrokeSurviveSaveAndLibraryReopen() {
+        create()
+        val text = "第一段正文第二段正文"
+        edit(text, text.indexOf("第二段"))
+        compose.onNodeWithTag("note-insert-menu").performClick()
+        compose.onNodeWithTag("note-insert-ink").performClick()
+        compose.waitUntil(10_000) { note().blocks.size == 3 }
+
+        val noteId = note().id
+        val inkId = note().blocks[1].string("id")
+        assertEquals("第一段正文", note().blocks[0].string("text"))
+        assertEquals("第二段正文", note().blocks[2].string("text"))
+        val inserted = inkOf(note().blocks[1])
+        assertEquals(320f, inserted.width)
+        assertEquals(240f, inserted.height)
+
+        val originalStroke = InkStroke(
+            points = listOf(InkPoint(24f, 36f, 0.21f), InkPoint(172f, 96f, 0.83f)),
+            width = INK_WIDTH_COARSE,
+            color = INK_COLOR_RED,
+            id = newNoteId(),
+        )
+        compose.runOnUiThread {
+            model.notes.update(noteId) { document ->
+                document.replaceBlock(inkId) {
+                    withInk(it, InkData(width = 320f, height = 240f, strokes = listOf(originalStroke)))
+                }
+            }
+        }
+        compose.waitUntil(10_000) {
+            inkOf(note().blocks[1]).strokes.singleOrNull() == originalStroke
+        }
+
+        compose.onNodeWithTag("ink-resize-$inkId").performScrollTo()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performTouchInput {
+                down(center)
+                moveBy(Offset(80f, 140f), 250)
+                up()
+            }
+        compose.waitUntil(10_000) { inkOf(note().blocks[1]).height > 240f }
+        val resized = inkOf(note().blocks[1])
+        assertTrue(resized.width >= 320f)
+        assertTrue(resized.height > 240f)
+        assertEquals(originalStroke, resized.strokes.single())
+        saved()
+
+        val persisted = NoteFileStore(File(compose.activity.noBackupFilesDir, "notes")).read(noteId)
+        assertEquals(note(), persisted)
+        val persistedInk = inkOf(persisted.blocks[1])
+        assertEquals(resized.width, persistedInk.width)
+        assertEquals(resized.height, persistedInk.height)
+        assertEquals(originalStroke, persistedInk.strokes.single())
+        assertEquals(0.21f, persistedInk.strokes.single().points.first().pressure, 0.0001f)
+        assertEquals(INK_COLOR_RED, persistedInk.strokes.single().color)
+        assertTrue(File(
+            compose.activity.noBackupFilesDir,
+            "notes/$noteId/${NoteFileStore.inkPath(persisted.blocks[1])}",
+        ).isFile)
+
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(15_000) { model.notes.state.value.loaded && model.selectedId.value == noteId }
+        assertEquals(persisted, note())
+        compose.onNodeWithContentDescription("返回记录列表").performClick()
+        compose.waitUntil(5_000) { model.selectedId.value == null }
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        compose.onNodeWithTag("note-open-$noteId").performScrollTo().performClick()
+        compose.waitUntil(5_000) { model.selectedId.value == noteId }
+        assertEquals(persisted, note())
     }
 
     @Test fun imageResultImportsRealBytesAtSavedAnchorAndFailedImageDoesNotAddBlock() {

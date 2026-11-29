@@ -25,18 +25,18 @@ class NoteMaterialRepository @Inject constructor(
     private val mutableState = MutableStateFlow(NoteMaterialsState())
     val state = mutableState.asStateFlow()
     private val workManager get() = WorkManager.getInstance(context)
+    private var workObserverJob: Job? = null
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         initialization.withLock {
-            if (state.value.loaded) return@withLock
-            try {
-                refresh()
-                state.value.entries.filter { it.phase == NoteMaterialPhase.Preparing }.forEach { enqueue(it.id) }
-                scope.launch {
-                    workManager.getWorkInfosByTagFlow(NoteMaterialWorker.TAG).collect { refreshSafely() }
-                }
-            } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutableState.value = state.value.copy(loaded = false, loadFailed = true) }
+            if (state.value.loaded && workObserverJob?.isActive == true) return@withLock
+            recover()
+        }
+    }
+
+    suspend fun reload() = withContext(Dispatchers.IO) {
+        initialization.withLock {
+            recover()
         }
     }
 
@@ -73,6 +73,50 @@ class NoteMaterialRepository @Inject constructor(
         val request = OneTimeWorkRequestBuilder<NoteMaterialWorker>()
             .setInputData(workDataOf(NoteMaterialWorker.VERSION_ID to id)).addTag(NoteMaterialWorker.TAG).build()
         workManager.enqueueUniqueWork("note-material-$id", policy, request).result.get()
+    }
+
+    private suspend fun recover() {
+        try {
+            refresh()
+            state.value.entries.filter { it.phase == NoteMaterialPhase.Preparing }.forEach { enqueue(it.id) }
+            startWorkObserver()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            mutableState.value = state.value.copy(loaded = false, loadFailed = true)
+        }
+    }
+
+    private suspend fun startWorkObserver() {
+        if (workObserverJob?.isActive == true) return
+        workObserverJob?.cancel()
+        val started = CompletableDeferred<Unit>()
+        val job = scope.launch {
+            try {
+                workManager.getWorkInfosByTagFlow(NoteMaterialWorker.TAG).collect {
+                    if (!started.isCompleted) started.complete(Unit)
+                    refreshSafely()
+                }
+                if (!started.isCompleted) {
+                    started.completeExceptionally(IllegalStateException("材料后台状态订阅已结束"))
+                } else {
+                    mutableState.value = state.value.copy(loadFailed = true)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (!started.isCompleted) started.completeExceptionally(error)
+                mutableState.value = state.value.copy(loadFailed = true)
+            }
+        }
+        workObserverJob = job
+        try {
+            checkNotNull(withTimeoutOrNull(10_000) { started.await() }) { "材料后台状态订阅未启动" }
+        } catch (error: Exception) {
+            job.cancel()
+            workObserverJob = null
+            throw error
+        }
     }
 
     private fun refresh() { mutableState.value = NoteMaterialsState(true, store.entries()) }

@@ -41,6 +41,7 @@ internal fun NoteLibraryScreen(
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
+    onReloadNotes: () -> Unit = {}, onReloadUploads: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -79,7 +80,9 @@ internal fun NoteLibraryScreen(
                                 text = {
                                     Text(
                                         when {
-                                            uploads.loadFailed -> "上传记录 · 读取失败"
+                                            uploads.totalLoadFailed -> "上传记录 · 读取失败"
+                                            uploads.partialLoadFailed -> "上传记录 · 部分不可读"
+                                            uploads.recoveryStep == NoteUploadRecoveryStep.Failed -> "上传记录 · 恢复未完成"
                                             uploads.jobs.isNotEmpty() -> "上传记录 · ${uploads.jobs.size} 个"
                                             else -> "上传记录"
                                         },
@@ -108,10 +111,18 @@ internal fun NoteLibraryScreen(
                     )
                 }
                 Spacer(Modifier.height(d.spaceMedium))
-                OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
+                OutlinedTextField(search, { search = it }, label = { Text("搜索笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
             }
-            if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
+            if (state.loadFailed) item {
+                Column(Modifier.fillMaxWidth().testTag("notes-load-failed")) {
+                    PimStatusBanner("本地记录暂时无法读取，原文件保留。", PimStatusTone.Error)
+                    TextButton(
+                        onClick = onReloadNotes,
+                        modifier = Modifier.testTag("notes-reload"),
+                    ) { Text("重新读取") }
+                }
+            }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
             recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"
@@ -131,9 +142,20 @@ internal fun NoteLibraryScreen(
                     }
                 }
             }
-            if (!state.loaded && !state.loadFailed) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            if (state.loaded && state.entries.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!state.loaded && !state.loadFailed) item {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = d.spaceMedium).testTag("notes-loading"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(d.spaceMedium),
+                ) {
+                    LinearProgressIndicator(Modifier.weight(1f))
+                    Text("正在读取记录…", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (state.loaded && !state.loadFailed && state.entries.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance).testTag("notes-empty"),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
                         Icon(Icons.Default.EditNote, null, Modifier.padding(d.spaceExtraLarge).size(d.minimumTouchTarget),
                             tint = MaterialTheme.colorScheme.primary)
@@ -141,11 +163,13 @@ internal fun NoteLibraryScreen(
                     Spacer(Modifier.height(d.spaceExtraLarge))
                     Text("从一页空白开始", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(d.spaceSmall))
-                    Text("写笔记、拍照片，也可以随手写下来。\n需要时再开启录音，全程可以离线。",
+                    Text("写笔记、拍照片，也可以随手写下来。\n需要时再开启录音。",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item { Text("没有匹配的本机笔记", style = MaterialTheme.typography.bodyMedium) }
+            if (state.loaded && !state.loadFailed && entries.isEmpty() && state.entries.isNotEmpty()) item {
+                Text("没有匹配的笔记", Modifier.testTag("notes-no-results"), style = MaterialTheme.typography.bodyMedium)
+            }
             items(entries, key = { it.id }) { entry ->
                 val note = state.documents[entry.id]
                 val uploadNotice = noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
@@ -209,7 +233,7 @@ internal fun NoteLibraryScreen(
                         Text(if (cloudNotes.loading) "正在刷新" else "刷新")
                     }
                 }
-                Text("列表会自动查找云端副本；点选后才下载并校验到本机。本机已有同一笔记时不会自动覆盖。",
+                Text("列表会自动查找云端副本；点选后校验并下载。已有同一笔记时不会覆盖。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 cloudNotes.problem?.let { problem ->
                     PimStatusBanner(problem, if (cloudNotes.unsupported) PimStatusTone.Info else PimStatusTone.Warning)
@@ -227,7 +251,7 @@ internal fun NoteLibraryScreen(
                     ) {
                         Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                             Text(cloud.summary.title.ifBlank { "未命名云端笔记" }, style = MaterialTheme.typography.titleMedium)
-                            Text(cloud.problem ?: if (cloudBusyId == cloud.summary.noteId) "正在安全下载并校验材料…" else "点选后下载到本机笔记库",
+                            Text(cloud.problem ?: if (cloudBusyId == cloud.summary.noteId) "正在安全下载并校验材料…" else "点选后下载到笔记库",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -248,10 +272,10 @@ internal fun NoteLibraryScreen(
                     OutlinedButton(onClick = onLegacyQuickNotes,
                         modifier = Modifier.fillMaxWidth().testTag("legacy-quicknote-migration-open")) {
                         Icon(Icons.Default.MoveToInbox, null); Spacer(Modifier.width(d.spaceSmall))
-                        Text("迁移旧快速记录到本机笔记")
+                        Text("迁移旧快速记录")
                     }
                     Spacer(Modifier.height(d.spaceSmall))
-                    Text("离线文档包仅用于文件交换、备份或恢复旧包，不是日常云端笔记列表的同步步骤。包内可能含录音；网页端导入不支持录音，不能作为通用互导格式。",
+                    Text("离线文档包用于备份或恢复旧包，不是日常同步步骤。包内可能含录音；网页端不支持导入录音。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(d.spaceSmall))
                     OutlinedButton(onClick = { if (!busy) onImport() }, enabled = !busy,
@@ -278,6 +302,7 @@ internal fun NoteLibraryScreen(
             focusTitle = uploadHistoryNoteId?.let { noteDisplayTitle(state, it) },
             onResume = onResumeUpload,
             onPause = onPauseUpload,
+            onReload = onReloadUploads,
             onShowAll = { uploadHistoryNoteId = null },
             onDismiss = { showUploadHistory = false },
         )

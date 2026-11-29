@@ -40,6 +40,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val workManager get() = WorkManager.getInstance(context)
     private var busyJobIds: Set<String> = emptySet()
     private var jobMessages: Map<String, String> = emptyMap()
+    private var workObserverJob: Job? = null
 
     suspend fun authorizeAutoSubmit(target: NoteUploadTarget): Boolean = withContext(Dispatchers.IO) {
         autoSubmitLock.withLock {
@@ -158,20 +159,95 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         initialization.withLock {
-            if (state.value.loaded) return@withLock
+            if ((state.value.readState == NoteUploadReadState.Ready ||
+                    state.value.readState == NoteUploadReadState.Partial) &&
+                state.value.recoveryStep == NoteUploadRecoveryStep.Active &&
+                state.value.workObserverActive
+            ) {
+                return@withLock
+            }
+            recover()
+        }
+    }
+
+    suspend fun reload() = withContext(Dispatchers.IO) {
+        initialization.withLock {
+            recover()
+        }
+    }
+
+    /** Runs every side effect that makes a successfully read queue usable again. */
+    private suspend fun recover() {
+        publish(readState = NoteUploadReadState.Loading, recoveryStep = NoteUploadRecoveryStep.Reading,
+            clearRecoveryProblem = true)
+        try {
             refresh()
-            state.value.jobs.filter { it.phase in resumable }.forEach { enqueue(it.id) }
+            if (state.value.readState == NoteUploadReadState.Failed) {
+                publish(recoveryStep = NoteUploadRecoveryStep.Failed)
+                return
+            }
+            val jobs = state.value.jobs
+            publish(recoveryStep = NoteUploadRecoveryStep.QueueingUploads)
+            jobs.filter { it.phase in resumable }.forEach { enqueue(it.id) }
+            publish(recoveryStep = NoteUploadRecoveryStep.ResumingAutoSubmit)
             resumeAutoSubmits()
+            publish(recoveryStep = NoteUploadRecoveryStep.Reconciling)
             val target = target()
             if (clients != null && target != null) {
-                state.value.jobs.filter { job ->
+                jobs.filter { job ->
                     BoundUploadSession(job.serverIdentity, job.ownerId) == target.binding &&
                         job.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict, NoteUploadPhase.WaitingForNetwork) &&
                         (job.serverUpload == null ||
                             (job.serverUpload.hasConflict && job.conflictRemoteVersion == null))
                 }.forEach { job -> scope.launch { reconcile(job.id, notify = false) } }
             }
-            scope.launch { workManager.getWorkInfosByTagFlow(NoteUploadWorker.TAG).collect { refresh() } }
+            publish(recoveryStep = NoteUploadRecoveryStep.ObservingWork)
+            startWorkObserver()
+            check((state.value.readState == NoteUploadReadState.Ready ||
+                    state.value.readState == NoteUploadReadState.Partial) &&
+                state.value.workObserverActive) {
+                "上传记录或后台状态订阅未恢复"
+            }
+            publish(recoveryStep = NoteUploadRecoveryStep.Active)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            publish(recoveryStep = NoteUploadRecoveryStep.Failed,
+                recoveryProblem = error.message ?: "上传调度或后台状态暂未恢复；原文件保留。")
+        }
+    }
+
+    private suspend fun startWorkObserver() {
+        if (state.value.workObserverActive) return
+        workObserverJob?.cancel()
+        val started = CompletableDeferred<Unit>()
+        val job = scope.launch {
+            try {
+                workManager.getWorkInfosByTagFlow(NoteUploadWorker.TAG).collect {
+                    if (!started.isCompleted) started.complete(Unit)
+                    publish(workObserverActive = true)
+                    refresh()
+                }
+                if (!started.isCompleted) started.completeExceptionally(IllegalStateException("后台状态订阅已结束"))
+                else publish(workObserverActive = false, recoveryStep = NoteUploadRecoveryStep.Failed,
+                    recoveryProblem = "后台上传状态订阅已中断；请重新读取以恢复。")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (!started.isCompleted) started.completeExceptionally(error)
+                publish(workObserverActive = false, recoveryStep = NoteUploadRecoveryStep.Failed,
+                    recoveryProblem = error.message ?: "无法订阅后台上传状态；队列仍保留。")
+            }
+        }
+        workObserverJob = job
+        try {
+            checkNotNull(withTimeoutOrNull(10_000) { started.await() }) { "后台上传状态订阅未启动" }
+        } catch (error: Exception) {
+            job.cancel()
+            workObserverJob = null
+            publish(workObserverActive = false, recoveryStep = NoteUploadRecoveryStep.Failed,
+                recoveryProblem = error.message ?: "无法订阅后台上传状态；队列仍保留。")
+            throw error
         }
     }
 
@@ -336,10 +412,42 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private fun refresh() {
         synchronized(this) {
             try {
-                mutableState.value = store.load().copy(busyJobIds = busyJobIds, jobMessages = jobMessages)
+                val loaded = store.load()
+                mutableState.value = state.value.copy(
+                    readState = loaded.readState,
+                    jobs = loaded.jobs,
+                    busyJobIds = busyJobIds,
+                    jobMessages = jobMessages,
+                )
             } catch (_: Exception) {
-                mutableState.value = state.value.copy(loadFailed = true, busyJobIds = busyJobIds, jobMessages = jobMessages)
+                mutableState.value = state.value.copy(
+                    readState = NoteUploadReadState.Failed,
+                    recoveryStep = NoteUploadRecoveryStep.Failed,
+                    recoveryProblem = "上传记录无法读取；原文件保留。",
+                    jobs = emptyList(),
+                    busyJobIds = busyJobIds,
+                    jobMessages = jobMessages,
+                )
             }
+        }
+    }
+
+    private fun publish(
+        readState: NoteUploadReadState? = null,
+        recoveryStep: NoteUploadRecoveryStep? = null,
+        workObserverActive: Boolean? = null,
+        recoveryProblem: String? = null,
+        clearRecoveryProblem: Boolean = false,
+    ) {
+        synchronized(this) {
+            mutableState.value = state.value.copy(
+                readState = readState ?: state.value.readState,
+                recoveryStep = recoveryStep ?: state.value.recoveryStep,
+                workObserverActive = workObserverActive ?: state.value.workObserverActive,
+                recoveryProblem = if (clearRecoveryProblem) null else recoveryProblem ?: state.value.recoveryProblem,
+                busyJobIds = busyJobIds,
+                jobMessages = jobMessages,
+            )
         }
     }
 

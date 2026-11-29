@@ -73,6 +73,7 @@ internal fun NoteUploadJobs(
     initiallyExpanded: Boolean = false,
     showProcessingStatuses: Boolean = true,
     showConflictActions: Boolean = false,
+    onReload: (() -> Unit)? = null,
     onRefreshReceipt: (String) -> Unit = {},
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
     onPromoteConflict: (String, String) -> Unit = { _, _ -> },
@@ -81,7 +82,26 @@ internal fun NoteUploadJobs(
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
         if (showHeading) Text("材料上传", style = MaterialTheme.typography.titleSmall)
-        if (state.loadFailed) Text("部分上传任务无法读取，原文件保留；其余任务继续处理。", color = MaterialTheme.colorScheme.error)
+        if (state.loadFailed || state.recoveryStep == NoteUploadRecoveryStep.Failed) Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
+        ) {
+            Text(
+                when {
+                    state.totalLoadFailed -> "上传记录暂时无法读取，原文件保留；恢复后会重新接上后台上传。"
+                    state.partialLoadFailed -> "部分上传任务无法读取，原文件保留；其余任务继续处理。"
+                    else -> "上传记录已读取，但后台上传恢复未完成；本机任务仍保留。"
+                },
+                Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.error,
+            )
+            onReload?.let { reload ->
+                TextButton(onClick = reload, modifier = Modifier.testTag("note-upload-reload")) {
+                    Text("重新读取")
+                }
+            }
+        }
         (if (expanded) state.jobs else state.jobs.take(3)).forEach { job ->
             val busy = job.id in state.busyJobIds
             val visibility = job.cardVisibility(target, busy, showConflictActions)

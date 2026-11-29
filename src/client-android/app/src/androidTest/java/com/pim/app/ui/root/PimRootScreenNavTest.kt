@@ -47,6 +47,12 @@ class PimRootScreenNavTest {
     }
 
     @Test
+    fun notesTabOpensTheNativeNoteLibrary() {
+        composeTestRule.onNodeWithTag("pim-nav-notes").performClick()
+        composeTestRule.onNodeWithTag("notes-library").assertIsDisplayed()
+    }
+
+    @Test
     fun clickingLocationNavShowsLocationPage() {
         composeTestRule.onNodeWithTag("pim-nav-more").performClick()
         for (tag in listOf("location", "tracks", "schedule", "status")) composeTestRule.onNodeWithTag("pim-more-$tag").performScrollTo().assertIsDisplayed()

@@ -31,7 +31,7 @@ class NoteA03CleanupTest {
                     onCreate = {},
                     onOpen = {},
                     onExit = null,
-                    uploads = NoteUploadsState(loaded = true, jobs = listOf(job)),
+                    uploads = NoteUploadsState(readState = NoteUploadReadState.Ready, jobs = listOf(job)),
                 )
             }
         }
@@ -67,7 +67,7 @@ class NoteA03CleanupTest {
                     onCreate = {},
                     onOpen = {},
                     onExit = null,
-                    uploads = NoteUploadsState(loaded = true, jobs = listOf(failed, uploaded)),
+                    uploads = NoteUploadsState(readState = NoteUploadReadState.Ready, jobs = listOf(failed, uploaded)),
                 )
             }
         }

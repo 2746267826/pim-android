@@ -5,7 +5,8 @@ import com.pim.core.contract.CalendarOperationResultApiResponse
 import com.pim.core.contract.DeviceDeleteResultDto
 import com.pim.core.contract.DeviceDeleteResultDtoApiResponse
 import com.pim.core.contract.EventResponse
-import com.pim.core.contract.StringApiResponse
+import com.pim.core.contract.OutlookWriteResult
+import com.pim.core.contract.OutlookWriteResultApiResponse
 import com.pim.core.contract.TaskResponse
 import com.pim.core.contract.TaskResponsePagedResult
 import com.pim.core.contract.TaskResponsePagedResultApiResponse
@@ -116,7 +117,7 @@ class NativeWorkbenchEnvelopeTest {
     }
 
     @Test
-    fun deviceDeleteUsesTypedResultAndStringDeleteRequiresNonblankAck() = runBlocking {
+    fun deviceDeleteUsesTypedResultAndEventDeleteRequiresConfirmedWrite() = runBlocking {
         val deviceResult = DeviceDeleteResultDto(
             deviceId = "device-1",
             tables = emptyList(),
@@ -154,43 +155,46 @@ class NativeWorkbenchEnvelopeTest {
         val blankAck = assertThrows(NativeWorkbenchRequestException::class.java) {
             runBlocking {
                 NativeWorkbenchRepository(
-                    api(StringApiResponse(code = 0, data = "  ", message = "ok", timestamp = "now"))
+                    api(writeResult(status = "  "))
                 ).deleteEvent(event)
             }
         }
         assertTrue(blankAck.message.orEmpty().contains("未返回确认信息"))
 
         NativeWorkbenchRepository(
-            api(StringApiResponse(code = 0, data = "deleted", message = "ok", timestamp = "now"))
+            api(writeResult(status = "deleted"))
         ).deleteEvent(event)
 
-        for (confirmation in listOf("false", " FALSE ", "FaLsE")) {
-            val falseAck = assertThrows(NativeWorkbenchRequestException::class.java) {
+        val failedWrite = assertThrows(NativeWorkbenchRequestException::class.java) {
+            runBlocking {
+                NativeWorkbenchRepository(
+                    api(writeResult(status = "conflict"))
+                ).deleteEvent(event)
+            }
+        }
+        assertTrue(failedWrite.message.orEmpty().contains("未返回确认信息"))
+
+        for (errorCode in listOf("CONFLICT", "OPERATION_OUTCOME_UNKNOWN")) {
+            val failedWrite = assertThrows(NativeWorkbenchRequestException::class.java) {
                 runBlocking {
                     NativeWorkbenchRepository(
                         api(
-                            StringApiResponse(
-                                code = 0,
-                                data = confirmation,
-                                message = "ok",
-                                timestamp = "now",
-                            )
+                            writeResult(status = "unknown", errorCode = errorCode)
                         )
                     ).deleteEvent(event)
                 }
             }
-            assertTrue(falseAck.message.orEmpty().contains("未返回确认信息"))
+            assertTrue(failedWrite.message.orEmpty().contains("删除日程"))
         }
 
         val failedAck = assertThrows(NativeWorkbenchRequestException::class.java) {
             runBlocking {
                 NativeWorkbenchRepository(
                     api(
-                        StringApiResponse(
+                        writeResult(
                             code = 5,
-                            data = "deleted",
+                            status = "deleted",
                             message = "delete denied",
-                            timestamp = "now",
                         )
                     )
                 ).deleteEvent(event)
@@ -198,6 +202,23 @@ class NativeWorkbenchEnvelopeTest {
         }
         assertTrue(failedAck.message.orEmpty().contains("delete denied"))
     }
+
+    private fun writeResult(
+        code: Int = 0,
+        status: String = "deleted",
+        message: String = "ok",
+        errorCode: String? = null,
+        errorMessage: String? = null,
+    ) = OutlookWriteResultApiResponse(
+        code = code,
+        data = OutlookWriteResult(
+            status = status,
+            errorCode = errorCode,
+            errorMessage = errorMessage,
+        ),
+        message = message,
+        timestamp = "now",
+    )
 
     private fun api(response: Any): ApiService =
         Proxy.newProxyInstance(

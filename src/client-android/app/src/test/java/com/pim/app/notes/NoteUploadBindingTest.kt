@@ -30,6 +30,7 @@ class NoteUploadBindingTest {
     private lateinit var tokens: TokenManager
     private lateinit var settings: ServerSettingsStore
     private lateinit var binding: BoundUploadSession
+    private lateinit var repository: NoteUploadRepository
     private val a = "11111111-1111-4111-8111-111111111111"
     private val b = "22222222-2222-4222-8222-222222222222"
     private val ok = """{"code":0,"message":"ok","data":"stored","timestamp":"2026-10-28T00:00:00Z"}"""
@@ -44,6 +45,8 @@ class NoteUploadBindingTest {
         settings.setBaseUrl(server.url("/api/v1/").toString())
         binding = BoundUploadSession(PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin, a)
         owner(a, "access-a")
+        repository = NoteUploadRepository(ApplicationProvider.getApplicationContext(), tokens, settings,
+            ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings))
     }
     @After fun close() { server.shutdown() }
     private fun owner(id: String, access: String) {
@@ -57,6 +60,21 @@ class NoteUploadBindingTest {
         return ApiClientProvider(client, Json { ignoreUnknownKeys = true }, settings).noteUploadApiService(binding)
     }
     private suspend fun send(api: ApiService) = api.uploadNoteMaterialPart(newNoteId(), 0, 0, "a".repeat(64), byteArrayOf(1, 2).toRequestBody())
+    private suspend fun queuedUpload(): Pair<String, String> {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val notes = NoteFileStore(File(root, "notes"))
+        val materials = NoteMaterialStore.at(root)
+        val note = NoteDocument.create().withTitle("取消测试")
+            .withBlocks(listOf(markdownBlock("# 取消测试\n\n固定材料")))
+            .nextRevision()
+        notes.save(note)
+        val input = materials.create(note, emptyList())
+        materials.prepare(input.id)
+        val job = NoteUploadStore.at(root).create(
+            materials.uploadSnapshot(input.id), binding.serverIdentity, binding.ownerId, "Alice",
+        )
+        return job.id to input.id
+    }
 
     @Test fun headerUsesTheSameSnapshotAsTheCapturedOwner() = runBlocking {
         server.enqueue(MockResponse().setBody(ok)); send(api())
@@ -102,6 +120,45 @@ class NoteUploadBindingTest {
         try { api().login(com.pim.core.contract.LoginRequest("unused", "unused")); fail("Must restrict routes") }
         catch (_: UploadSessionChangedException) { }
         assertEquals(0, server.requestCount)
+    }
+
+    @Test fun cancelConfirmsServerVersionWithoutDeletingTheFixedMaterial() = runBlocking {
+        val (jobId, materialId) = queuedUpload()
+        val job = NoteUploadStore.at(ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir).read(jobId)
+        server.enqueue(MockResponse().setBody(ok))
+
+        val message = repository.cancel(jobId)
+
+        assertEquals("已取消服务器上的未完成上传；本机固定材料保留，可重新上传同一版本", message)
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/api/v1/native-notes/versions/${job.versionId}", request.path)
+        assertEquals(NoteUploadPhase.Cancelled,
+            NoteUploadStore.at(ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir).read(jobId).phase)
+        assertEquals(materialId,
+            NoteMaterialStore.at(ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir).read(materialId).id)
+    }
+
+    @Test fun missingServerVersionBecomesCancelledButConflictAndOfflineDoNotPretendSuccess() = runBlocking {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val (missingId, _) = queuedUpload()
+        NoteUploadStore.at(root).update(missingId) { it.copy(phase = NoteUploadPhase.Failed) }
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertTrue(repository.cancel(missingId).contains("未找到"))
+        assertEquals(NoteUploadPhase.Cancelled, NoteUploadStore.at(root).read(missingId).phase)
+
+        val (conflictId, _) = queuedUpload()
+        NoteUploadStore.at(root).update(conflictId) { it.copy(phase = NoteUploadPhase.Failed) }
+        server.enqueue(MockResponse().setResponseCode(409))
+        val conflictMessage = repository.cancel(conflictId)
+        assertEquals("服务器已接收完整材料或该版本不能再取消；本机材料保留", conflictMessage)
+        val preserved = NoteUploadStore.at(root).read(conflictId)
+        assertEquals(NoteUploadPhase.Failed, preserved.phase)
+        assertTrue(NoteMaterialStore.at(root).entries().any { it.id == preserved.versionId })
+
+        owner(b, "access-b")
+        assertTrue(repository.cancel(conflictId).contains("原账号"))
+        assertEquals(2, server.requestCount)
     }
 
     @Test fun autoSubmitAuthorizationPersistsAcrossRepositoryRestartAndIsBoundToTheAccountAndServer() = runBlocking {

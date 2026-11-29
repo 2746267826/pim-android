@@ -380,8 +380,19 @@ class NativeWorkbenchRepository @Inject constructor(
             throw NativeWorkbenchRequestException("重复日程的本次/整个系列范围尚未在原生页确认，请暂用日历网页删除。")
         }
         val result = api.deleteEvent(event.id)
+        val write = requireSuccess(result.code, result.data, result.message, "删除日程")
+        if (write.status.trim().equals("failed", ignoreCase = true) ||
+            !write.errorCode.isNullOrBlank() ||
+            !write.errorMessage.isNullOrBlank()
+        ) {
+            throw NativeWorkbenchRequestException(
+                "删除日程：" + (write.errorMessage?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: write.userMessage?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: "服务端未确认删除（状态 ${write.status.ifBlank { "未知" }}）")
+            )
+        }
         requireNonBlankAcknowledgement(
-            requireSuccess(result.code, result.data, result.message, "删除日程"),
+            write.status,
             "删除日程",
         )
     }

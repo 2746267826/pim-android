@@ -26,6 +26,7 @@ import com.pim.core.contract.NoteTaskSuggestionExtractionDtoApiResponse
 import com.pim.core.contract.NoteTaskSuggestionListDtoApiResponse
 import com.pim.core.contract.ConfirmNoteTaskSuggestionRequest
 import com.pim.core.contract.DismissNoteTaskSuggestionRequest
+import com.pim.core.contract.OutlookWriteResultApiResponse
 import com.pim.core.contract.StartNoteTaskSuggestionExtractionRequest
 import com.pim.core.contract.UpdateNoteTaskSuggestionRequest
 import com.pim.core.contract.OperationConfirmationDtoApiResponse
@@ -370,7 +371,7 @@ interface ApiService {
     ): EventResponseApiResponse
 
     @DELETE("calendar/events/{id}")
-    suspend fun deleteEvent(@Path("id") id: String): StringApiResponse
+    suspend fun deleteEvent(@Path("id") id: String): OutlookWriteResultApiResponse
 
     // Tasks — 契约 2xx payload 是 TaskResponsePagedResult（对象），不是裸数组（F-B-04）。
     @GET("calendar/tasks")

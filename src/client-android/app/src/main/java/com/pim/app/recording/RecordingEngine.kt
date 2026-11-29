@@ -3,16 +3,22 @@ package com.pim.app.recording
 import kotlin.math.abs
 import kotlin.math.min
 
-internal class RecordingEngine(
+internal class RecordingEngine private constructor(
     private val store: RecordingFileStore,
-    private val policy: RecordingPolicy = RecordingPolicy(),
-    nowMillis: Long = System.currentTimeMillis(),
-    noteId: String? = null
+    private val policy: RecordingPolicy,
+    initial: RecordingSession,
 ) {
-    var session: RecordingSession = store.create(nowMillis, noteId)
+    var session: RecordingSession = initial
         private set
     private var output: PcmWavFile? = null
     private var sinceCheckpoint = 0L
+
+    constructor(
+        store: RecordingFileStore,
+        policy: RecordingPolicy = RecordingPolicy(),
+        nowMillis: Long = System.currentTimeMillis(),
+        noteId: String? = null,
+    ) : this(store, policy, store.create(nowMillis, noteId))
 
     fun append(input: ShortArray, count: Int): Float {
         check(session.phase == RecordingPhase.Recording)
@@ -54,8 +60,35 @@ internal class RecordingEngine(
         store.save(session)
     }
 
+    fun continueAfterInterruption() {
+        check(session.phase == RecordingPhase.Recording)
+        if (session.currentSegmentSamples == 0L) {
+            closeChunk()
+        } else {
+            output?.close()
+            output = null
+            session = session.copy(currentSegment = session.currentSegment + 1)
+            store.save(session)
+            sinceCheckpoint = 0
+        }
+    }
+
+    fun reopenInterrupted() {
+        check(session.phase == RecordingPhase.Interrupted)
+        check(session.problem != RecordingProblem.Damaged)
+        session = session.copy(phase = RecordingPhase.Recording, problem = null)
+        store.save(session)
+        sinceCheckpoint = 0
+    }
+
     fun finish(problem: RecordingProblem? = null) {
-        if (!session.active) return
+        if (!session.active) {
+            if (problem != null && session.phase == RecordingPhase.Interrupted && problem != session.problem) {
+                session = session.copy(problem = problem)
+                store.save(session)
+            }
+            return
+        }
         var failure = problem
         try { closeChunk() } catch (_: Exception) { failure = RecordingProblem.Storage }
         if (session.samples == 0L && failure == null) failure = RecordingProblem.Empty
@@ -86,5 +119,21 @@ internal class RecordingEngine(
         previous?.close()
         store.save(session)
         sinceCheckpoint = 0
+    }
+
+    companion object {
+        fun reopen(
+            store: RecordingFileStore,
+            session: RecordingSession,
+            policy: RecordingPolicy = RecordingPolicy(),
+        ): RecordingEngine {
+            require(session.phase == RecordingPhase.Interrupted && !session.active) {
+                "Only an interrupted recording can continue"
+            }
+            require(session.problem != RecordingProblem.Damaged) {
+                "A damaged recording cannot continue"
+            }
+            return RecordingEngine(store, policy, session)
+        }
     }
 }

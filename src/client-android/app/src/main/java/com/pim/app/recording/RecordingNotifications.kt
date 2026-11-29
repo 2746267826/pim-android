@@ -27,16 +27,27 @@ internal object RecordingNotifications {
         )
     }
 
-    fun build(context: Context, state: RecordingState, interrupted: Boolean = false): Notification {
+    fun build(
+        context: Context,
+        state: RecordingState,
+        interrupted: Boolean = false,
+        resumed: Boolean = false,
+    ): Notification {
         val session = state.session
         val title = when {
             interrupted -> "录音已中断"
             session?.phase == RecordingPhase.Paused -> "录音已暂停"
+            resumed -> "已自动续接"
             session?.phase == RecordingPhase.Recording -> "正在录音"
             else -> "正在准备录音"
         }
-        val text = if (interrupted) (state.problem ?: RecordingProblem.Input).message
-            else "第 ${session?.currentSegment ?: 1} 段 · ${recordingDuration(session?.durationMillis ?: 0)} · 仅本机保存"
+        val interruptedTarget = session?.takeIf {
+            interrupted && it.phase == RecordingPhase.Interrupted && it.problem != RecordingProblem.Damaged
+        }
+        val text = if (interrupted) {
+            (state.problem ?: RecordingProblem.Input).message +
+                if (interruptedTarget != null) "。可继续这条录音" else ""
+        } else "第 ${session?.currentSegment ?: 1} 段 · ${recordingDuration(session?.durationMillis ?: 0)} · 仅本机保存"
         val publicText = "${recordingDuration(session?.durationMillis ?: 0)} · 第 ${session?.currentSegment ?: 1} 段"
         val publicVersion = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
@@ -58,6 +69,9 @@ internal object RecordingNotifications {
             .setPublicVersion(publicVersion)
         if (activeSession != null) {
             actions(context, activeSession).forEach { (label, intent) -> builder.addAction(0, label, intent) }
+        } else if (interruptedTarget != null) {
+            builder.addAction(0, "继续录音", PendingIntent.getForegroundService(
+                context, 82013, RecordingController.intent(context, RecordingController.CONTINUE, interruptedTarget.id), FLAGS))
         }
         return builder.build()
     }

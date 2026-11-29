@@ -11,6 +11,7 @@ object RecordingController {
     internal const val PAUSE = "com.pim.app.recording.PAUSE"
     internal const val RESUME = "com.pim.app.recording.RESUME"
     internal const val FINISH = "com.pim.app.recording.FINISH"
+    internal const val CONTINUE = "com.pim.app.recording.CONTINUE"
     internal const val SESSION = "recording_session"
     internal const val NOTE = "recording_note"
 
@@ -23,6 +24,19 @@ object RecordingController {
         if (!RecordingStoragePolicy.canStart(availableBytes)) return RecordingProblem.Storage
         return try {
             ContextCompat.startForegroundService(activity, intent(activity, START).putExtra(NOTE, noteId))
+            null
+        } catch (_: Exception) { RecordingProblem.Foreground }
+    }
+
+    fun continueInterrupted(
+        activity: Activity,
+        sessionId: String,
+        availableBytes: Long = activity.noBackupFilesDir.usableSpace,
+    ): RecordingProblem? {
+        RecordingPermissionsInspector.inspect(activity).startProblem()?.let { return it }
+        if (!RecordingStoragePolicy.canContinue(availableBytes)) return RecordingProblem.Storage
+        return try {
+            ContextCompat.startForegroundService(activity, intent(activity, CONTINUE, sessionId))
             null
         } catch (_: Exception) { RecordingProblem.Foreground }
     }

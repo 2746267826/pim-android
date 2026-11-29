@@ -61,6 +61,24 @@ class RecordingBoundaryTest {
         assertNull(shadowOf(app).nextStartedService)
     }
 
+    @Test fun manualContinueUsesTheSameRecordingGateWithoutLaunchingANewRecording() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val app = activity.application
+        val id = "00000000-0000-4000-8000-000000000001"
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+
+        assertEquals(RecordingProblem.Permission, RecordingController.continueInterrupted(activity, id))
+        assertNull(shadowOf(app).nextStartedService)
+
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        RecordingNotifications.createChannel(app)
+        assertEquals(
+            RecordingProblem.Storage,
+            RecordingController.continueInterrupted(activity, id, availableBytes = RecordingStoragePolicy.MIN_CONTINUE_BYTES - 1),
+        )
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
     @Test fun disabledRecordingChannelBlocksRecordingService() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val app = activity.application
@@ -147,9 +165,89 @@ class RecordingBoundaryTest {
         assertTrue(public.actions.orEmpty().isEmpty())
     }
 
+    @Test fun automaticRecoveryNoticeDoesNotExposeNoteOrSessionIdentity() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        RecordingNotifications.createChannel(app)
+        val session = RecordingSession(
+            "private-session-identity", 1, currentSegment = 2,
+            chunks = listOf(RecordingChunk(1, 1, 16_000), RecordingChunk(2, 1, 16_000)),
+            noteId = "private-note-secret",
+        )
+        val notification = RecordingNotifications.build(app, RecordingState(session), resumed = true)
+        assertEquals("已自动续接", notification.extras.getString("android.title"))
+        assertFalse(notification.extras.toString().contains(session.id))
+        assertFalse(notification.extras.toString().contains("private-note-secret"))
+        val public = notification.publicVersion!!
+        assertEquals("已自动续接", public.extras.getString("android.title"))
+        assertTrue(public.extras.getString("android.text")!!.contains("第 2 段"))
+        assertFalse(public.extras.toString().contains(session.id))
+        assertFalse(public.extras.toString().contains("private-note-secret"))
+    }
+
     @Test fun durationDoesNotWrapAfterOneDayOrBecomeNegative() {
         assertEquals("25:00:00", recordingDuration(25 * 60 * 60 * 1000L))
         assertEquals("00:00:00", recordingDuration(-1))
+    }
+
+    @Test fun interruptedNotificationOffersContinueBoundToTheSameSessionWithoutExposingIdentity() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        RecordingNotifications.createChannel(app)
+        val session = RecordingSession(
+            "private-session-identity", 1,
+            phase = RecordingPhase.Interrupted, currentSegment = 2,
+            chunks = listOf(RecordingChunk(1, 1, 16_000), RecordingChunk(2, 1, 8_000)),
+            problem = RecordingProblem.Input,
+            noteId = "private-note-secret",
+        )
+        val notification = RecordingNotifications.build(
+            app,
+            RecordingState(session, problem = RecordingProblem.Input),
+            interrupted = true,
+        )
+
+        assertEquals("录音已中断", notification.extras.getString("android.title"))
+        assertTrue(notification.extras.getString("android.text")!!.contains("可继续这条录音"))
+        val action = notification.actions.single()
+        assertEquals("继续录音", action.title)
+        val intent = shadowOf(action.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, intent.action)
+        assertEquals(session.id, intent.getStringExtra(RecordingController.SESSION))
+        assertFalse(notification.extras.toString().contains(session.id))
+        assertFalse(notification.extras.toString().contains("private-note-secret"))
+        val public = notification.publicVersion!!
+        assertEquals("录音已中断", public.extras.getString("android.title"))
+        assertTrue(public.extras.getString("android.text")!!.contains("第 2 段"))
+        assertFalse(public.extras.toString().contains(session.id))
+        assertFalse(public.extras.toString().contains("private-note-secret"))
+    }
+
+    @Test fun damagedInterruptedRecordingHasNoUnsafeContinueAction() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val session = RecordingSession(
+            "private-session-identity", 1,
+            phase = RecordingPhase.Interrupted,
+            chunks = listOf(RecordingChunk(1, 1, 16_000)),
+            problem = RecordingProblem.Damaged,
+        )
+
+        val notification = RecordingNotifications.build(
+            app,
+            RecordingState(session, problem = RecordingProblem.Damaged),
+            interrupted = true,
+        )
+
+        assertTrue(notification.actions.orEmpty().isEmpty())
+    }
+
+    @Test fun oldInterruptedNotificationCannotRetargetItsContinueAction() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val first = RecordingSession("first-interrupted-session", 1, phase = RecordingPhase.Interrupted, problem = RecordingProblem.Input)
+        val oldContinue = RecordingNotifications.build(app, RecordingState(first), interrupted = true).actions.single().actionIntent
+        val second = RecordingSession("second-interrupted-session", 2, phase = RecordingPhase.Interrupted, problem = RecordingProblem.Input)
+
+        RecordingNotifications.build(app, RecordingState(second), interrupted = true)
+
+        assertEquals(first.id, shadowOf(oldContinue).savedIntent.getStringExtra(RecordingController.SESSION))
     }
 
     @Test fun newNotificationCannotRetargetPreviouslyIssuedPendingIntentToNewSession() {

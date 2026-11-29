@@ -23,7 +23,8 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
         mutableState.value = RecordingState(
             session = archives.firstOrNull()?.session,
             problem = archives.firstOrNull()?.let { if (it.damaged) RecordingProblem.Damaged else it.session?.problem },
-            archives = archives
+            archives = archives,
+            initialized = true,
         )
         initialized = true
     }
@@ -48,6 +49,36 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
 
     @Synchronized
     internal fun resume() { checkNotNull(engine).resume(); publish(emptyList()) }
+
+    @Synchronized
+    internal fun continueAfterInterruption() {
+        val current = checkNotNull(engine)
+        if (current.session.phase == RecordingPhase.Interrupted) current.reopenInterrupted()
+        current.continueAfterInterruption()
+        publish(emptyList())
+    }
+
+    @Synchronized
+    internal fun prepareContinue(sessionId: String, noteId: String? = null) {
+        initialize()
+        check(engine == null) { "Another recording is already prepared" }
+        val archive = store.archives(recover = true).firstOrNull { it.id == sessionId }
+            ?: throw IllegalArgumentException("Recording session not found")
+        require(!archive.damaged) { "A damaged recording cannot continue" }
+        val session = requireNotNull(archive.session) { "A damaged recording cannot continue" }
+        require(session.phase == RecordingPhase.Interrupted && !session.active) {
+            "Only an interrupted recording can continue"
+        }
+        require(session.problem != RecordingProblem.Damaged) { "A damaged recording cannot continue" }
+        require(noteId == null || session.noteId == noteId) { "Recording belongs to another note" }
+        engine = RecordingEngine.reopen(store, session)
+        mutableState.value = mutableState.value.copy(
+            session = session,
+            preparing = true,
+            problem = null,
+            peaks = emptyList(),
+        )
+    }
 
     @Synchronized
     internal fun finish(problem: RecordingProblem? = null) {

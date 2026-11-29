@@ -7,7 +7,10 @@ import android.app.Service
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import java.io.File
+import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +76,34 @@ class RecordingServiceGateTest {
         assertEquals(RecordingProblem.NotificationChannel, service.repository.state.value.problem)
     }
 
+    @Test fun continueCommandWithoutSessionIdentityIsRejectedBeforeAnyServiceWork() {
+        val service = recordingService()
+
+        assertEquals(
+            Service.START_NOT_STICKY,
+            service.onStartCommand(
+                Intent(service, RecordingService::class.java).setAction(RecordingController.CONTINUE),
+                0,
+                1,
+            ),
+        )
+        assertNull(service.repository.state.value.problem)
+    }
+
+    @Test fun continueCommandWithoutMicrophoneKeepsTheInterruptedRecordingUntouched() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        val service = recordingService()
+        val id = UUID.randomUUID().toString()
+        val root = File(app.noBackupFilesDir, "recordings")
+        val before = root.listFiles().orEmpty().map { it.name }.toSet()
+
+        assertEquals(Service.START_NOT_STICKY, service.onStartCommand(continueIntent(service, id), 0, 1))
+        assertEquals(RecordingProblem.Permission, service.repository.state.value.problem)
+        assertFalse(service.repository.state.value.active)
+        assertEquals(before, root.listFiles().orEmpty().map { it.name }.toSet())
+    }
+
     private fun recordingService(): RecordingService {
         val app = ApplicationProvider.getApplicationContext<Application>()
         return Robolectric.buildService(RecordingService::class.java).get().apply {
@@ -82,4 +113,9 @@ class RecordingServiceGateTest {
 
     private fun startIntent(service: RecordingService) =
         Intent(service, RecordingService::class.java).setAction(RecordingController.START)
+
+    private fun continueIntent(service: RecordingService, id: String) =
+        Intent(service, RecordingService::class.java)
+            .setAction(RecordingController.CONTINUE)
+            .putExtra(RecordingController.SESSION, id)
 }

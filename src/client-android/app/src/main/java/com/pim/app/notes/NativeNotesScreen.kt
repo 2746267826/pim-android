@@ -62,7 +62,7 @@ fun NativeNotesScreen(
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
-    onReloadNotes: () -> Unit = {}, onReloadUploads: () -> Unit = {},
+    onReloadNotes: () -> Unit = {}, onReloadUploads: () -> Unit = {}, onReloadMaterials: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -202,7 +202,7 @@ fun NativeNotesScreen(
                                                 onOpenSettings = onOpenRecordingSettings,
                                             )
                                         }
-                                        if (materials.loadFailed) PimStatusBanner("材料版本暂时无法读取，原文件保留；请重新打开页面。", PimStatusTone.Warning)
+                                        MaterialReadFailureNotice(materials, onReloadMaterials, Modifier.fillMaxWidth())
                                          if (editor.reviewIds.isNotEmpty()) {
                                              PimStatusBanner("有正文需要核对，确认后才能结束、导出或离开本篇。录音仍独立进行。", PimStatusTone.Warning)
                                              TextButton(modifier = Modifier.testTag("note-review-pending"), onClick = {
@@ -312,6 +312,7 @@ fun NativeNotesScreen(
                     text = { Text("支持离线编辑 Markdown、拍照、手写和后台录音。材料版本中的服务器状态单独显示；本机保存成功不等于已上传。\n\n笔记库可开启或撤销持续上传授权。上传只发送完整原始材料；逐段转写、整理和 AI 分析仍分别需要你确认。") },
                     confirmButton = { TextButton(onClick = { showAbout = false }) { Text("知道了") } })
                 if (showMaterials) NoteMaterialsSheet(note, sessions, materials, busy, { showMaterials = false }, onRetryMaterial, onExportMaterial,
+                    onReload = onReloadMaterials, onReloadUploads = onReloadUploads,
                     onUpload = { uploadVersionId = it; showMaterials = false }, uploads = uploads, target = uploadTarget,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
                     asr = asr, artifacts = artifacts,

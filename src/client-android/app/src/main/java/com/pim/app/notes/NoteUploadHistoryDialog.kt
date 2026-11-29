@@ -88,7 +88,8 @@ internal fun NoteUploadHistoryDialog(
                             )
                         }
                     }
-                    if (state.readState == NoteUploadReadState.Ready && jobs.isEmpty()) {
+                    if (state.readState == NoteUploadReadState.Ready &&
+                        state.recoveryStep == NoteUploadRecoveryStep.Active && jobs.isEmpty()) {
                         Text(
                             "暂无上传记录",
                             style = MaterialTheme.typography.bodyMedium,

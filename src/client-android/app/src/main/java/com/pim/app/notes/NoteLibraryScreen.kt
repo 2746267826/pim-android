@@ -82,6 +82,7 @@ internal fun NoteLibraryScreen(
                                         when {
                                             uploads.totalLoadFailed -> "上传记录 · 读取失败"
                                             uploads.partialLoadFailed -> "上传记录 · 部分不可读"
+                                            uploads.recoveryStep == NoteUploadRecoveryStep.Failed -> "上传记录 · 恢复未完成"
                                             uploads.jobs.isNotEmpty() -> "上传记录 · ${uploads.jobs.size} 个"
                                             else -> "上传记录"
                                         },
@@ -152,7 +153,7 @@ internal fun NoteLibraryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (state.loaded && state.entries.isEmpty()) item {
+            if (state.loaded && !state.loadFailed && state.entries.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance).testTag("notes-empty"),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -166,7 +167,7 @@ internal fun NoteLibraryScreen(
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item {
+            if (state.loaded && !state.loadFailed && entries.isEmpty() && state.entries.isNotEmpty()) item {
                 Text("没有匹配的笔记", Modifier.testTag("notes-no-results"), style = MaterialTheme.typography.bodyMedium)
             }
             items(entries, key = { it.id }) { entry ->

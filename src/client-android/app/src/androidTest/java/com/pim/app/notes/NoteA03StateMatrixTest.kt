@@ -111,6 +111,26 @@ class NoteA03StateMatrixTest {
         compose.onNodeWithText("没有匹配的本机笔记").assertDoesNotExist()
     }
 
+    @Test fun failedReloadWithAnEmptyPreviousListDoesNotShowTheEmptyState() {
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(loaded = true, loadFailed = true),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-load-failed").assertIsDisplayed()
+        compose.onNodeWithTag("notes-empty").assertDoesNotExist()
+        compose.onNodeWithText("从一页空白开始").assertDoesNotExist()
+    }
+
     @Test fun uploadHistoryReadFailureDoesNotClaimThereAreNoUploads() {
         var reloads = 0
         compose.setContent {
@@ -162,6 +182,37 @@ class NoteA03StateMatrixTest {
             .assertIsDisplayed()
         compose.onNodeWithText("部分上传任务无法读取，原文件保留；其余任务继续处理。")
             .assertDoesNotExist()
+        compose.onNodeWithText("暂无上传记录").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-reload").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, reloads) }
+    }
+
+    @Test fun uploadRecoveryFailureDoesNotClaimThereAreNoUploads() {
+        var reloads = 0
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(loaded = true),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                    uploads = NoteUploadsState(
+                        readState = NoteUploadReadState.Ready,
+                        recoveryStep = NoteUploadRecoveryStep.Failed,
+                    ),
+                    onReloadUploads = { reloads++ },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-top-more").performClick()
+        compose.onNodeWithText("上传记录 · 恢复未完成").assertIsDisplayed()
+        compose.onNodeWithTag("notes-upload-history-open").performClick()
+        compose.onNodeWithText("上传记录已读取，但后台上传恢复未完成；本机任务仍保留。")
+            .assertIsDisplayed()
         compose.onNodeWithText("暂无上传记录").assertDoesNotExist()
         compose.onNodeWithTag("note-upload-reload").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, reloads) }
@@ -246,6 +297,48 @@ class NoteA03StateMatrixTest {
         compose.onNodeWithText("服务器保留了双方完整材料；请在材料版本中查看双方摘要并显式选择保留版本。")
             .assertExists()
         compose.onNodeWithTag("note-conflict-keep-local-${job.id}").assertDoesNotExist()
+    }
+
+    @Test fun totalMaterialReadFailureOffersInlineReload() {
+        var reloads = 0
+        compose.setContent {
+            PimTheme {
+                MaterialReadFailureNotice(
+                    materials = NoteMaterialsState(loadFailed = true),
+                    onReload = { reloads++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("材料版本暂时无法读取，原文件保留。").assertIsDisplayed()
+        compose.onNodeWithTag("material-read-failure-reload").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, reloads) }
+    }
+
+    @Test fun partialMaterialReadFailureUsesDistinctCopyAndOffersInlineReload() {
+        var reloads = 0
+        val unreadable = NoteMaterialEntry(
+            id = newNoteId(),
+            noteId = null,
+            revision = null,
+            createdAtMillis = null,
+            phase = NoteMaterialPhase.Failed,
+            problem = NoteMaterialProblem.Unreadable,
+        )
+        compose.setContent {
+            PimTheme {
+                MaterialReadFailureNotice(
+                    materials = NoteMaterialsState(loaded = true, entries = listOf(unreadable)),
+                    onReload = { reloads++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("部分材料版本无法读取或确定归属，原文件保留；其余版本仍可使用。")
+            .assertIsDisplayed()
+        compose.onNodeWithText("材料版本暂时无法读取，原文件保留。").assertDoesNotExist()
+        compose.onNodeWithTag("material-read-failure-reload").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, reloads) }
     }
 
     private fun document(title: String): NoteDocument = NoteDocument.create().withTitle(title)

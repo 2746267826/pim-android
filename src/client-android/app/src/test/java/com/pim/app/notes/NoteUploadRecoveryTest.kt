@@ -11,6 +11,7 @@ import androidx.work.workDataOf
 import com.pim.app.TestPimApp
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
+import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
@@ -19,6 +20,10 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -134,6 +139,41 @@ class NoteUploadRecoveryTest {
         assertFalse(repository.state.value.partialLoadFailed)
         assertFalse(repository.state.value.loadFailed)
         assertEquals(upload.id, repository.state.value.jobs.single().id)
+    }
+
+    @Test fun successfulRetryReconcilesEligibleServerReceipts() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            settings.setBaseUrl(server.url("/api/v1/").toString())
+            binding = BoundUploadSession(PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin, owner)
+            assertTrue(tokens.saveOwned("access", "refresh", Long.MAX_VALUE, binding.serverIdentity, owner, "Alice"))
+            val upload = createUploadJob()
+            NoteUploadStore.at(root).update(upload.id) {
+                it.copy(phase = NoteUploadPhase.Uploaded, uploadedBytes = it.totalBytes)
+            }
+            breakUploadStore()
+
+            val repository = NoteUploadRepository(
+                context,
+                tokens,
+                settings,
+                ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings),
+            )
+            repository.reload()
+            assertTrue(repository.state.value.totalLoadFailed)
+
+            restoreUploadStore()
+            server.enqueue(MockResponse().setResponseCode(404))
+            repository.reload()
+
+            assertEquals(NoteUploadRecoveryStep.Active, repository.state.value.recoveryStep)
+            val request = checkNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+            assertEquals("GET", request.method)
+            assertTrue(request.path.orEmpty().contains(upload.versionId))
+        } finally {
+            server.shutdown()
+        }
     }
 
     private fun createUploadJob(): NoteUploadJob {

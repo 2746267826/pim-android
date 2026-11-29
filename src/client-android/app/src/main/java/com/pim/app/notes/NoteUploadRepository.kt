@@ -229,6 +229,8 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
                     refresh()
                 }
                 if (!started.isCompleted) started.completeExceptionally(IllegalStateException("后台状态订阅已结束"))
+                else publish(workObserverActive = false, recoveryStep = NoteUploadRecoveryStep.Failed,
+                    recoveryProblem = "后台上传状态订阅已中断；请重新读取以恢复。")
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

@@ -108,6 +108,13 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun retryMaterialsLoad() {
+        viewModelScope.launch {
+            materials.reload()
+            if (materials.state.value.loadFailed) tell("材料版本仍未读取成功；原文件保留，可稍后重试")
+        }
+    }
+
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
         viewModelScope.launch {

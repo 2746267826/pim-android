@@ -15,13 +15,41 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.pim.app.recording.*
 import com.pim.app.ui.components.PimButton
+import com.pim.app.ui.components.PimStatusBanner
+import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
+
+@Composable
+internal fun MaterialReadFailureNotice(
+    materials: NoteMaterialsState,
+    onReload: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String = "material-read-failure",
+) {
+    val partial = materials.entries.any { it.noteId == null }
+    if (!materials.loadFailed && !partial) return
+    Column(
+        modifier.testTag(testTag),
+        verticalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall),
+    ) {
+        PimStatusBanner(
+            if (materials.loadFailed) "材料版本暂时无法读取，原文件保留。"
+            else "部分材料版本无法读取或确定归属，原文件保留；其余版本仍可使用。",
+            PimStatusTone.Warning,
+        )
+        TextButton(
+            onClick = onReload,
+            modifier = Modifier.align(Alignment.End).testTag("$testTag-reload"),
+        ) { Text("重新读取") }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteMaterialsSheet(
     note: NoteDocument, sessions: List<RecordingSession>, materials: NoteMaterialsState, busy: Boolean,
     onDismiss: () -> Unit, onRetry: (String) -> Unit, onExport: (String) -> Unit,
+    onReload: () -> Unit = {}, onReloadUploads: () -> Unit = {},
     onUpload: (String) -> Unit = {}, uploads: NoteUploadsState = NoteUploadsState(), target: NoteUploadTarget? = null,
     onResumeUpload: (String) -> Unit = {}, onPauseUpload: (String) -> Unit = {},
     onAsr: (String) -> Unit = {}, asr: NoteAsrRepositoryState = NoteAsrRepositoryState(),
@@ -32,6 +60,7 @@ internal fun NoteMaterialsSheet(
 ) {
     val d = PimTheme.dimensions
     val versions = materials.entries.filter { it.noteId == note.id }
+    val materialReadProblem = materials.loadFailed || materials.entries.any { it.noteId == null }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
         LazyColumn(Modifier.fillMaxWidth().testTag("material-version-sheet"),
@@ -41,9 +70,13 @@ internal fun NoteMaterialsSheet(
                 Spacer(Modifier.height(d.spaceSmall))
                 Text("每版包含当时的笔记、照片、可编辑笔迹和全部录音；后续修改不会改变旧版。此处区分本机材料准备、服务器接收和转写/整理任务；只有确认服务器接收后才算上传完成，付费处理需另行确认。",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (versions.isEmpty()) Text("还没有固定版本，点击右上角“结束”后准备。", Modifier.padding(top = d.spaceMedium))
-                if (materials.loadFailed || materials.entries.any { it.noteId == null })
-                    Text("部分版本暂时无法读取或确定归属，原文件保留，没有改用当前新稿。", color = MaterialTheme.colorScheme.error)
+                if (versions.isEmpty() && !materialReadProblem) Text("还没有固定版本，点击右上角“结束”后准备。", Modifier.padding(top = d.spaceMedium))
+                MaterialReadFailureNotice(
+                    materials,
+                    onReload,
+                    Modifier.fillMaxWidth(),
+                    testTag = "material-version-read-failure",
+                )
             }
             items(versions, key = { it.id }) { version ->
                 OutlinedCard(Modifier.fillMaxWidth().testTag("material-version-${version.id}")) {
@@ -59,7 +92,9 @@ internal fun NoteMaterialsSheet(
                         Text("${version.recordingCount} 次录音 · ${version.segmentCount} 段 · ${if (version.matches(note, sessions)) "与当前材料相同" else "有未纳入固定版本的修改或补录"}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (version.phase == NoteMaterialPhase.Ready) {
-                            if (uploads.jobs.none { it.versionId == version.id })
+                            val uploadQueueUnavailable = uploads.loadFailed ||
+                                uploads.recoveryStep == NoteUploadRecoveryStep.Failed
+                            if (!uploadQueueUnavailable && uploads.jobs.none { it.versionId == version.id })
                                 Text("本机材料已齐备 · 尚未加入服务器上传队列", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${version.fileCount} 个文件 · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, version.sizeBytes)}",
@@ -83,7 +118,7 @@ internal fun NoteMaterialsSheet(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (jobs.isNotEmpty()) NoteUploadJobs(
+                            if (jobs.isNotEmpty() || uploadQueueUnavailable) NoteUploadJobs(
                                 uploads.copy(jobs = jobs),
                                 target,
                                 onResumeUpload,
@@ -96,6 +131,7 @@ internal fun NoteMaterialsSheet(
                                 onRefreshReceipt = onRefreshUploadReceipt,
                                 onRefreshProcessing = onRefreshProcessing,
                                 onPromoteConflict = onPromoteConflict,
+                                onReload = onReloadUploads,
                             )
                         }
                         if (version.phase == NoteMaterialPhase.Preparing)

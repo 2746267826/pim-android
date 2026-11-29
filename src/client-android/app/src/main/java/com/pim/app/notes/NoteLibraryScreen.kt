@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.recording.RecordingState
+import com.pim.app.recording.RecordingSession
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
@@ -33,14 +34,20 @@ internal fun NoteLibraryScreen(
     onCreate: () -> Unit, onOpen: (String?) -> Unit, onExit: (() -> Unit)?,
     modifier: Modifier = Modifier,
     uploads: NoteUploadsState = NoteUploadsState(),
+    materials: NoteMaterialsState = NoteMaterialsState(),
+    asr: NoteAsrRepositoryState = NoteAsrRepositoryState(),
+    artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
+    processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     currentTarget: NoteUploadTarget? = null,
     autoSubmitAuthorization: NoteAutoSubmitAuthorization? = null,
     onEnableAutoSubmit: (NoteUploadTarget) -> Unit = {}, onRevokeAutoSubmit: () -> Unit = {},
     onResumeUpload: (String) -> Unit = {}, onPauseUpload: (String) -> Unit = {},
+    onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
     asrTaskCount: Int = 0, onAsr: () -> Unit = {}, onImport: () -> Unit = {},
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
+    onRetryLoad: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -111,7 +118,19 @@ internal fun NoteLibraryScreen(
                 OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
             }
-            if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
+            if (state.loadFailed) item {
+                Column(Modifier.testTag("notes-load-error"), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                    PimStatusBanner(
+                        "本地记录读取失败，原文件保留。可以重试读取，不会用空白文档覆盖已有记录。",
+                        PimStatusTone.Error,
+                    )
+                    TextButton(
+                        onClick = onRetryLoad,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().testTag("notes-load-retry"),
+                    ) { Text("重试读取本机记录") }
+                }
+            }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
             recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"
@@ -131,9 +150,16 @@ internal fun NoteLibraryScreen(
                     }
                 }
             }
-            if (!state.loaded && !state.loadFailed) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (!state.loaded && !state.loadFailed) item {
+                Column(Modifier.fillMaxWidth().testTag("notes-loading"), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                    Text("正在读取本机记录…", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
             if (state.loaded && state.entries.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance).testTag("notes-empty"),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
                         Icon(Icons.Default.EditNote, null, Modifier.padding(d.spaceExtraLarge).size(d.minimumTouchTarget),
                             tint = MaterialTheme.colorScheme.primary)
@@ -145,10 +171,67 @@ internal fun NoteLibraryScreen(
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item { Text("没有匹配的本机笔记", style = MaterialTheme.typography.bodyMedium) }
+            if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item {
+                Text("没有匹配的本机笔记", Modifier.testTag("notes-no-results"), style = MaterialTheme.typography.bodyMedium)
+            }
             items(entries, key = { it.id }) { entry ->
                 val note = state.documents[entry.id]
-                val uploadNotice = noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
+                val material = latestLibraryMaterial(materials.entries, entry.id)
+                val latestUpload = latestUploadJobForNote(
+                    uploads.jobs.filter { job -> material == null || job.versionId == material.id },
+                    entry.id,
+                )
+                val uploadNotice = noteUploadNotice(latestUpload)
+                val target = currentTarget
+                val jobMatchesTarget = noteLibraryJobMatchesTarget(latestUpload, target)
+                val effectiveVersionId = material?.id ?: latestUpload?.versionId
+                val asrTask = asr.tasks.filter {
+                    it.noteId == entry.id && (effectiveVersionId == null || it.versionId == effectiveVersionId)
+                }.maxByOrNull { it.updatedAtMillis }
+                val artifactTask = artifacts.tasks.filter {
+                    it.noteId == entry.id &&
+                        (effectiveVersionId == null || it.materialVersionId == effectiveVersionId)
+                }.maxByOrNull { it.updatedAtMillis }
+                val statusInputs = noteLibraryStatusInputReadiness(uploads, materials)
+                val cachedServerEntry = if (statusInputs.ready && jobMatchesTarget && target != null &&
+                    latestUpload != null &&
+                    noteLibraryJobHasServerVersion(latestUpload)
+                ) {
+                    processing.entry(target.binding, entry.id, latestUpload.versionId, target.generation)
+                } else null
+                val serverEntry = cachedServerEntry ?: if (statusInputs.ready &&
+                    noteLibraryJobMatchesTarget(latestUpload, target) &&
+                    noteLibraryJobHasServerVersion(latestUpload)
+                ) {
+                    NoteProcessingEntry(syncing = true)
+                } else null
+                val status = noteLibraryStatus(
+                    latestUpload,
+                    material,
+                    asrTask,
+                    artifactTask,
+                    target?.binding,
+                    serverEntry,
+                )
+                val serverStatusAvailable = cachedServerEntry?.status != null
+                LaunchedEffect(
+                    entry.id,
+                    latestUpload?.versionId,
+                    latestUpload?.phase,
+                    target?.binding,
+                    target?.generation,
+                    jobMatchesTarget,
+                    statusInputs.ready,
+                    serverStatusAvailable,
+                ) {
+                    if (statusInputs.ready && target != null &&
+                        latestUpload != null &&
+                        noteLibraryJobMatchesTarget(latestUpload, target) &&
+                        noteLibraryJobHasServerVersion(latestUpload) && !serverStatusAvailable
+                    ) {
+                        onRefreshProcessing(entry.id, latestUpload.versionId, target)
+                    }
+                }
                 OutlinedCard(
                     onClick = { onOpen(entry.id) }, enabled = !entry.damaged && !busy,
                     modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}"),
@@ -167,14 +250,87 @@ internal fun NoteLibraryScreen(
                         if (snippet != null) Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(if (entry.damaged) "无法读取，原材料保留" else buildString {
-                            append(note?.let(::noteDate).orEmpty())
+                            val recorded = noteRecordingDurationMillis(recordingSessions(material, recording, entry.id))
+                            val date = noteLibraryDate(entry, note)
+                            append(when {
+                                entry.updatedAtMillis > 0L -> "更新于 $date"
+                                date.isNotBlank() -> "记录于 $date"
+                                else -> "时间未记录"
+                            })
+                            append(" · 累计录音 ${libraryDuration(recorded)}")
                             val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
                             val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
                             if (photos > 0) append(" · $photos 张照片")
                             if (inks > 0) append(" · $inks 张手写")
                         }, style = MaterialTheme.typography.bodySmall,
                             color = if (entry.damaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (uploadNotice != null) {
+                        if (!entry.damaged) {
+                            if (statusInputs.ready) {
+                                NoteLibraryStatusSummary(entry.id, status)
+                                if (material == null && latestUpload != null && target == null) {
+                                    Text("旧数据：只有上传记录，未找到本机固定材料；当前离线或未登录，仅显示本机上传状态，不会查询服务器。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (material == null && latestUpload != null && !jobMatchesTarget) {
+                                    Text("旧数据：只有上传记录，未找到本机固定材料；该上传记录属于其他账号或服务器，逐篇服务状态不显示。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (material == null && latestUpload != null) {
+                                    Text("旧数据：只有上传记录，未找到本机固定材料；处理状态按该上传版本读取。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (material == null) {
+                                    Text("尚无固定材料或上传记录；上传完成后才会出现逐篇处理状态。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (target == null) {
+                                    Text("离线或未登录：仅显示本机材料与已缓存状态；不会查询服务器。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (target != null && latestUpload != null && !jobMatchesTarget) {
+                                    Text("该固定材料属于其他账号或服务器；逐篇服务状态不显示，本机内容仍保留。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (target != null && latestUpload == null) {
+                                    Text("此固定版本尚未上传；上传完成后才会读取服务器转写与整理状态。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else if (target != null && latestUpload != null && jobMatchesTarget &&
+                                    !noteLibraryJobHasServerVersion(latestUpload)
+                                ) {
+                                    Text("服务器尚未接收完整材料；上传确认后再读取转写与整理状态。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (serverEntry?.syncing == true) {
+                                    Text("正在读取服务器处理状态…",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                serverEntry?.problem?.let { problem ->
+                                    Text(problem,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.testTag("note-processing-problem-${entry.id}"))
+                                }
+                                if (target != null && latestUpload != null && jobMatchesTarget && serverEntry?.problem != null) {
+                                    TextButton(
+                                        onClick = { onRefreshProcessing(entry.id, latestUpload.versionId, target) },
+                                        enabled = !busy,
+                                        modifier = Modifier.testTag("note-processing-retry-${entry.id}"),
+                                    ) { Text("重试读取处理状态") }
+                                }
+                            } else {
+                                Text(
+                                    statusInputs.message.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (statusInputs.failed) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.testTag("note-library-status-pending-${entry.id}"),
+                                )
+                            }
+                        }
+                        if (uploads.loaded && !uploads.loadFailed && uploadNotice != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     uploadNotice.label,
@@ -284,9 +440,31 @@ internal fun NoteLibraryScreen(
     }
 }
 
-internal fun noteDate(note: NoteDocument): String = (note.source["createdAtMillis"] as? JsonPrimitive)?.longOrNull?.let {
-    SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(it))
-}.orEmpty()
+internal fun noteDate(note: NoteDocument): String =
+    (note.source["createdAtMillis"] as? JsonPrimitive)?.longOrNull?.let(::formatNoteDate).orEmpty()
+
+internal fun noteLibraryDate(entry: NoteEntry, note: NoteDocument?): String = when {
+    entry.updatedAtMillis > 0L -> formatNoteDate(entry.updatedAtMillis)
+    note != null -> noteDate(note)
+    else -> ""
+}
+
+private fun formatNoteDate(millis: Long): String =
+    SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(millis))
+
+internal fun latestLibraryMaterial(entries: List<NoteMaterialEntry>, noteId: String): NoteMaterialEntry? =
+    entries.filter { it.noteId == noteId }.maxWithOrNull(
+        compareBy<NoteMaterialEntry> { it.createdAtMillis ?: Long.MIN_VALUE }.thenBy { it.id }
+    )
+
+internal fun recordingSessions(
+    material: NoteMaterialEntry?,
+    recording: RecordingState,
+    noteId: String,
+): List<RecordingSession> =
+    (material?.recordings.orEmpty() + listOfNotNull(recording.session) + recording.archives.mapNotNull { it.session })
+        .distinctBy { it.id }
+        .filter { it.noteId == noteId }
 
 internal fun noteDisplayTitle(state: NotesState, id: String): String =
     state.documents[id]?.title?.takeIf { it.isNotBlank() }

@@ -16,11 +16,13 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val notes by model.notes.state.collectAsStateWithLifecycle()
     val cloudNotes by model.cloudNotesState.collectAsStateWithLifecycle()
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
+    val materials by model.materials.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
     val autoSubmitAuthorization by model.uploads.autoSubmitAuthorization.collectAsStateWithLifecycle()
     val asr by model.asr.state.collectAsStateWithLifecycle()
     val artifacts by model.artifacts.state.collectAsStateWithLifecycle()
+    val processing by model.processing.state.collectAsStateWithLifecycle()
     val artifactEntry by model.artifactEntry.collectAsStateWithLifecycle()
     val artifactConsentDone by model.artifactConsentDone.collectAsStateWithLifecycle()
     val artifactStarting by model.artifactStarting.collectAsStateWithLifecycle()
@@ -84,15 +86,17 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
                 }
             },
             onOpen = { id -> if (id != null) context.startActivity(NativeNotesActivity.intent(context, id, true)) },
-            onExit = null, uploads = uploads, currentTarget = target, autoSubmitAuthorization = autoSubmitAuthorization,
+            onExit = null, uploads = uploads, materials = materials, asr = asr, artifacts = artifacts,
+            processing = processing, currentTarget = target, autoSubmitAuthorization = autoSubmitAuthorization,
             onEnableAutoSubmit = model::enableAutoSubmit, onRevokeAutoSubmit = model::revokeAutoSubmit,
             onResumeUpload = model::resumeUpload, onPauseUpload = model::pauseUpload,
+            onRefreshProcessing = model::refreshProcessing,
             asrTaskCount = asr.tasks.size, onAsr = { showAsr = true },
             onLegacyQuickNotes = legacyMigrationActions.open,
             cloudNotes = cloudNotes, onRefreshCloudNotes = model::refreshCloudNotes,
             onOpenCloudNote = { id -> model.openCloudNote(id) { restoredId ->
                 context.startActivity(NativeNotesActivity.intent(context, restoredId, true))
-            } })
+            } }, onRetryLoad = model::retryLoad)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(com.pim.app.ui.theme.PimTheme.dimensions.spaceLarge)
             .padding(bottom = com.pim.app.ui.theme.PimTheme.dimensions.noteDockClearance))
         if (showAsr) NoteAsrSurface(

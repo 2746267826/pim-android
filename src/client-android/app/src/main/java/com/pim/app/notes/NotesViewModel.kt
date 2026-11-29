@@ -82,6 +82,10 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun retryLoad() {
+        viewModelScope.launch { notes.retryLoad() }
+    }
+
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
         viewModelScope.launch {

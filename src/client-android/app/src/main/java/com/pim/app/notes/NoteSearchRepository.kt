@@ -161,7 +161,10 @@ class NoteSearchRepository @Inject constructor(
             throw InvalidSearchResponseException("搜索响应包含无效笔记身份")
         }
         val locations = item.fieldLocations.orEmpty()
-        if (locations.any { it.index != null && it.index <= 0 }) {
+        if (locations.any { location ->
+                val index = location.index
+                index != null && index <= 0
+            }) {
             throw InvalidSearchResponseException("搜索响应包含无效命中位置")
         }
         val primary = preferredField(locations)

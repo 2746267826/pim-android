@@ -220,7 +220,14 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         val old = store.read(id)
         check(target()?.binding == BoundUploadSession(old.serverIdentity, old.ownerId)) { "Please sign in to the original account and server" }
         if (old.phase !in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) {
-            store.update(id) { it.copy(phase = NoteUploadPhase.Queued, problem = null) }
+            store.update(id) {
+                it.copy(
+                    phase = NoteUploadPhase.Queued,
+                    problem = null,
+                    retryNotBeforeMillis = 0,
+                    consecutiveFailures = 0,
+                )
+            }
             refresh(); enqueue(id, ExistingWorkPolicy.REPLACE)
         }
     }
@@ -271,7 +278,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
                     message
                 } else {
                     val reason = response.message.ifBlank { "code=${response.code}" }
-                    cancelFailure(job, "服务器未确认取消：$reason；本机材料和上传记录保留")
+                    cancelFailure(job, "服务器未确认取消：$reason；本机材料和上传记录保留", workerStopped = true)
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
@@ -280,16 +287,38 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
                     404 -> {
                         val message = "服务器未找到该未完成版本（可能已过期）；本机固定材料保留，可重新上传同一版本"
                         store.update(id) {
-                            it.copy(phase = NoteUploadPhase.Cancelled, problem = message)
+                            it.copy(
+                                phase = NoteUploadPhase.Cancelled,
+                                problem = message,
+                                retryNotBeforeMillis = 0,
+                                consecutiveFailures = 0,
+                            )
                         }
                         setMessage(id, message)
                         message
                     }
-                    409 -> cancelFailure(job, "服务器已接收完整材料或该版本不能再取消；本机材料保留")
-                    else -> cancelFailure(job, "服务器未确认取消（HTTP ${error.code()}）；本机材料和上传记录保留")
+                    409 -> {
+                        val refreshed = runCatching { refreshReceiptInternal(store.read(id)) }.getOrNull()
+                        when (refreshed?.phase) {
+                            NoteUploadPhase.Uploaded -> cancelFailure(
+                                refreshed, "服务器已接收完整材料，未执行取消；本机固定材料保留",
+                                workerStopped = true)
+                            NoteUploadPhase.Conflict -> cancelFailure(
+                                refreshed, "服务器已接收完整材料且存在版本冲突，未执行取消；请在材料版本中核对",
+                                workerStopped = true)
+                            else -> cancelFailure(
+                                job, "服务器已接收完整材料或该版本不能再取消；本机材料保留",
+                                workerStopped = true)
+                        }
+                    }
+                    else -> cancelFailure(
+                        job, "服务器未确认取消（HTTP ${error.code()}）；本机材料和上传记录保留",
+                        workerStopped = true)
                 }
             } catch (_: Exception) {
-                cancelFailure(job, "未能确认服务器取消结果；本机材料和上传记录保留，请重试或核对回执")
+                cancelFailure(
+                    job, "未能确认服务器取消结果；本机材料和上传记录保留，请重试或核对回执",
+                    workerStopped = true)
             }
         } finally {
             setBusy(id, false)
@@ -297,7 +326,26 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         }
     }
 
-    private fun cancelFailure(job: NoteUploadJob, message: String): String {
+    /**
+     * WorkManager has already been stopped at this point, so no worker can
+     * advance an Uploading/Queued job any more. Persist a retryable state that
+     * preserves the fixed material and receipt instead of leaving an orphaned
+     * active job.
+     */
+    private fun cancelFailure(job: NoteUploadJob, message: String, workerStopped: Boolean = false): String {
+        if (workerStopped) {
+            runCatching {
+                store.update(job.id) {
+                    if (it.phase in noteUploadCancellablePhases) it.copy(
+                        phase = NoteUploadPhase.Failed,
+                        problem = message,
+                        retryNotBeforeMillis = 0,
+                        consecutiveFailures = 0,
+                    )
+                    else it
+                }
+            }
+        }
         setMessage(job.id, message)
         return message
     }

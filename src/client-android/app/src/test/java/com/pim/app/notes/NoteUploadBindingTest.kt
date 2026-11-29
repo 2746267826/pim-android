@@ -5,9 +5,15 @@ import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
 import com.pim.core.auth.*
+import com.pim.core.contract.NoteMaterialUploadDto
+import com.pim.core.contract.NoteMaterialUploadFileDto
+import com.pim.core.contract.NoteMaterialUploadLimitsDto
+import com.pim.core.contract.NoteMaterialVersionDto
+import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
 import com.pim.core.network.*
 import com.pim.core.settings.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -148,8 +154,9 @@ class NoteUploadBindingTest {
         assertEquals(NoteUploadPhase.Cancelled, NoteUploadStore.at(root).read(missingId).phase)
 
         val (conflictId, _) = queuedUpload()
-        NoteUploadStore.at(root).update(conflictId) { it.copy(phase = NoteUploadPhase.Failed) }
+        NoteUploadStore.at(root).update(conflictId) { it.copy(phase = NoteUploadPhase.Uploading) }
         server.enqueue(MockResponse().setResponseCode(409))
+        server.enqueue(MockResponse().setResponseCode(404))
         val conflictMessage = repository.cancel(conflictId)
         assertEquals("服务器已接收完整材料或该版本不能再取消；本机材料保留", conflictMessage)
         val preserved = NoteUploadStore.at(root).read(conflictId)
@@ -158,7 +165,99 @@ class NoteUploadBindingTest {
 
         owner(b, "access-b")
         assertTrue(repository.cancel(conflictId).contains("原账号"))
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test fun failedCancelStopsTheOrphanedActiveJobButKeepsItRetryable() = runBlocking {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val (id, materialId) = queuedUpload()
+        NoteUploadStore.at(root).update(id) { it.copy(phase = NoteUploadPhase.Uploading) }
+        server.enqueue(MockResponse().setResponseCode(409))
+        server.enqueue(MockResponse().setResponseCode(404))
+
+        val message = repository.cancel(id)
+
+        assertTrue(message.contains("不能再取消"))
+        val job = NoteUploadStore.at(root).read(id)
+        assertEquals(NoteUploadPhase.Failed, job.phase)
+        assertEquals(message, job.problem)
+        assertEquals(0, job.retryNotBeforeMillis)
+        assertEquals(materialId, NoteMaterialStore.at(root).read(materialId).id)
+        assertTrue(NoteUploadStore.at(root).jobs().any { it.id == id })
+        val displayed = checkNotNull(repository.state.value.jobs.firstOrNull { it.id == id })
+        assertEquals(NoteUploadPhase.Failed, displayed.phase)
+        assertTrue(displayed.id in repository.state.value.jobMessages)
         assertEquals(2, server.requestCount)
+    }
+
+    @Test fun conflictDuringCancelReconcilesTheExactVersionReceipt() = runBlocking {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val (id, _) = queuedUpload()
+        NoteUploadStore.at(root).update(id) { it.copy(phase = NoteUploadPhase.Uploading) }
+        val version = uploadingConflictVersion(id)
+        val json = Json { encodeDefaults = true }
+        server.enqueue(MockResponse().setResponseCode(409))
+        server.enqueue(MockResponse().setBody(json.encodeToString(
+            NoteMaterialVersionDtoApiResponse(0, version, "ok", "2026-11-23T00:00:00Z"))))
+        server.enqueue(MockResponse().setResponseCode(404))
+
+        val message = repository.cancel(id)
+
+        assertTrue(message.contains("存在版本冲突"))
+        val job = NoteUploadStore.at(root).read(id)
+        assertEquals(NoteUploadPhase.Conflict, job.phase)
+        assertEquals(job.versionId, job.serverUpload?.versionId)
+        assertEquals("Uploaded", job.serverUpload?.phase)
+        assertTrue(job.serverUpload?.hasConflict == true)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test fun acceptedUploadDuringCancelBecomesUploadedNotCancelled() = runBlocking {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val (id, _) = queuedUpload()
+        NoteUploadStore.at(root).update(id) { it.copy(phase = NoteUploadPhase.Uploading) }
+        val version = uploadingConflictVersion(id, conflict = false)
+        val json = Json { encodeDefaults = true }
+        server.enqueue(MockResponse().setResponseCode(409))
+        server.enqueue(MockResponse().setBody(json.encodeToString(
+            NoteMaterialVersionDtoApiResponse(0, version, "ok", "2026-11-23T00:00:00Z"))))
+
+        val message = repository.cancel(id)
+
+        assertEquals("服务器已接收完整材料，未执行取消；本机固定材料保留", message)
+        val job = NoteUploadStore.at(root).read(id)
+        assertEquals(NoteUploadPhase.Uploaded, job.phase)
+        assertEquals(job.versionId, job.serverUpload?.versionId)
+        assertEquals("Uploaded", job.serverUpload?.phase)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun unconfirmedCancelNetworkFailureDoesNotLeaveAnUploadingJobWithoutAWorker() = runBlocking {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val (id, _) = queuedUpload()
+        NoteUploadStore.at(root).update(id) { it.copy(phase = NoteUploadPhase.Uploading) }
+        server.enqueue(MockResponse().setResponseCode(503))
+
+        val message = repository.cancel(id)
+
+        assertTrue(message.contains("HTTP 503"))
+        val job = NoteUploadStore.at(root).read(id)
+        assertEquals(NoteUploadPhase.Failed, job.phase)
+        assertEquals(message, job.problem)
+        assertEquals(0, job.retryNotBeforeMillis)
+    }
+
+    @Test fun offlineCancelPreconditionDoesNotStopOrDowngradeTheActiveUpload() = runBlocking {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val (id, _) = queuedUpload()
+        NoteUploadStore.at(root).update(id) { it.copy(phase = NoteUploadPhase.Uploading) }
+        tokens.clear()
+
+        val message = repository.cancel(id)
+
+        assertTrue(message.contains("请先登录"))
+        assertEquals(NoteUploadPhase.Uploading, NoteUploadStore.at(root).read(id).phase)
+        assertEquals(0, server.requestCount)
     }
 
     @Test fun autoSubmitAuthorizationPersistsAcrossRepositoryRestartAndIsBoundToTheAccountAndServer() = runBlocking {
@@ -216,5 +315,30 @@ class NoteUploadBindingTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    private fun uploadingConflictVersion(id: String, conflict: Boolean = true): NoteMaterialVersionDto {
+        val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
+        val job = NoteUploadStore.at(root).read(id)
+        val snapshot = NoteMaterialStore.at(root).uploadSnapshot(id)
+        val partSize = 1_048_576
+        val receipt = NoteMaterialUploadDto(
+            createdAt = "2026-11-23T00:00:00Z",
+            currentVersionId = if (conflict) b else job.versionId,
+            expiresAt = "2026-11-30T00:00:00Z",
+            files = snapshot.files.mapIndexed { index, file ->
+                val partCount = ((file.sizeBytes + partSize - 1) / partSize).toInt()
+                NoteMaterialUploadFileDto(index, file.kind.name, partCount, file.path, file.sha256,
+                    file.sizeBytes, (0 until partCount).toList())
+            },
+            hasConflict = conflict,
+            isCurrent = !conflict,
+            limits = NoteMaterialUploadLimitsDto(20_000, 8_388_608, 10, 20L * 1024 * 1024 * 1024,
+                4L * 1024 * 1024 * 1024, 2_000, partSize, 168),
+            noteId = job.noteId,
+            phase = "Uploaded",
+            versionId = job.versionId,
+        )
+        return NoteMaterialVersionDto(snapshot.inputJson, snapshot.manifestJson, receipt)
     }
 }

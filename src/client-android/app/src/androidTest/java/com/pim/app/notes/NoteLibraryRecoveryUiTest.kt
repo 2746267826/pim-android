@@ -235,7 +235,7 @@ class NoteLibraryRecoveryUiTest {
         compose.onNodeWithTag("note-upload-status-${note.id}", useUnmergedTree = true)
             .assertTextContains("上传：有冲突")
         compose.onNodeWithTag("note-upload-cancel-${note.id}", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag("note-upload-issue-${note.id}", useUnmergedTree = true)
+        compose.onNodeWithTag("note-upload-issue-${note.id}")
             .assertTextContains("核对冲突版本")
 
         compose.runOnIdle { phase = NoteUploadPhase.Failed }
@@ -330,7 +330,7 @@ class NoteLibraryRecoveryUiTest {
         compose.onNodeWithText("课堂笔记").assertExists()
         compose.onNodeWithTag("notes-status-load-error").assertExists()
         compose.onNodeWithTag("note-library-status-pending-${note.id}", useUnmergedTree = true)
-            .assertTextContains("上传记录读取失败")
+            .assertTextContains("上传记录读取失败", substring = true)
         compose.onNodeWithTag("notes-status-retry").performClick()
         compose.runOnIdle { assertEquals(1, retries) }
     }

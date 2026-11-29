@@ -381,7 +381,9 @@ internal fun noteLibraryRecordingStats(
     return NoteLibraryRecordingStats(
         durationMillis = readable.sumOf { it.durationMillis.coerceAtLeast(0L) },
         recordingCount = readable.size,
-        segmentCount = readable.flatMap { session -> session.chunks.map { it.segment } }.distinct().size,
+        segmentCount = readable.sumOf { session ->
+            session.chunks.map { it.segment }.distinct().size
+        },
     )
 }
 

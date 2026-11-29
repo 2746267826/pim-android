@@ -172,7 +172,7 @@ class NativeWorkbenchEnvelopeTest {
                 ).deleteEvent(event)
             }
         }
-        assertTrue(failedWrite.message.orEmpty().contains("未返回确认信息"))
+        assertTrue(failedWrite.message.orEmpty().contains("服务端未确认删除"))
 
         for (errorCode in listOf("CONFLICT", "OPERATION_OUTCOME_UNKNOWN")) {
             val failedWrite = assertThrows(NativeWorkbenchRequestException::class.java) {

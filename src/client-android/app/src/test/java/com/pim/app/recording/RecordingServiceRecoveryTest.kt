@@ -85,8 +85,7 @@ class RecordingServiceRecoveryTest {
         val service = recordingService()
         val inputs = mutableListOf<FakePcmInput>()
         service.openInput = {
-            val first = synchronized(inputs) { inputs.isEmpty() }
-            val fake = FakePcmInput(samplesAvailable = if (first) 1 else 0)
+            val fake = FakePcmInput(samplesAvailable = 1)
             synchronized(inputs) { inputs += fake }
             fake
         }
@@ -113,6 +112,9 @@ class RecordingServiceRecoveryTest {
                 service.repository.state.value.session?.currentSegment == 2
         }
         synchronized(inputs) { assertTrue(inputs[0].closed) }
+        await("second segment captured") {
+            service.repository.state.value.session?.chunks?.any { it.segment == 2 } == true
+        }
 
         service.onStartCommand(commandIntent(service, RecordingController.FINISH, id), 0, 4)
         await("recording completed") { service.repository.state.value.session?.phase == RecordingPhase.Completed }
@@ -131,7 +133,7 @@ class RecordingServiceRecoveryTest {
             finish(RecordingProblem.Input)
         }.session
         val service = recordingService()
-        service.openInput = { FakePcmInput(keepAlive = true) }
+        service.openInput = { FakePcmInput(samplesAvailable = 800) }
 
         service.onStartCommand(continueIntent(service, first.id, noteId), 0, 1)
         await("manual continuation active") {
@@ -142,6 +144,9 @@ class RecordingServiceRecoveryTest {
         assertEquals(noteId, service.repository.state.value.session?.noteId)
         assertFalse(service.repository.state.value.autoResumed)
         assertEquals(2, service.repository.state.value.session?.currentSegment)
+        await("continued segment captured") {
+            service.repository.state.value.session?.chunks?.any { it.segment == 2 } == true
+        }
 
         service.onStartCommand(commandIntent(service, RecordingController.FINISH, first.id), 0, 2)
         await("manual continuation completed") {

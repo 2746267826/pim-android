@@ -39,6 +39,11 @@ data class RecordingSession(
     val durationMillis: Long get() = samples * 1000 / RecordingPolicy.SAMPLE_RATE
     val currentSegmentSamples: Long get() = chunks.filter { it.segment == currentSegment }.sumOf { it.samples }
     val active: Boolean get() = phase == RecordingPhase.Recording || phase == RecordingPhase.Paused
+    val canContinue: Boolean get() = phase == RecordingPhase.Interrupted && problem != RecordingProblem.Damaged
+    val materializable: Boolean get() = !active && samples > 0 &&
+        problem != RecordingProblem.Damaged &&
+        problem != RecordingProblem.Storage &&
+        problem != RecordingProblem.Empty
 }
 
 data class RecordingPolicy(
@@ -52,6 +57,14 @@ data class RecordingPolicy(
 
 data class RecordingArchive(val id: String, val session: RecordingSession?, val damaged: Boolean = false)
 
+data class RecordingMaterialPlan(
+    val included: List<RecordingSession>,
+    val excluded: List<RecordingSession>,
+    val unattributableArchives: Int = 0,
+) {
+    val skippedRecordings: Int get() = excluded.size + unattributableArchives
+}
+
 data class RecordingState(
     val session: RecordingSession? = null,
     val peaks: List<Float> = emptyList(),
@@ -59,6 +72,7 @@ data class RecordingState(
     val problem: RecordingProblem? = null,
     val archives: List<RecordingArchive> = emptyList(),
     val initialized: Boolean = false,
+    val autoResumed: Boolean = false,
 ) {
     val active: Boolean get() = session?.active == true
 }

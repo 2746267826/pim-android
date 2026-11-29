@@ -49,7 +49,11 @@ fun PimRecordingPill(
                 }
                 Column(Modifier.weight(1f, fill = false)) {
                     Text(recordingDuration(session.durationMillis), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    Text(if (paused) "已暂停" else "录音中 · 第 ${session.currentSegment} 段",
+                    Text(when {
+                        paused -> "已暂停"
+                        state.autoResumed -> "已自动续接 · 内部第 ${session.currentSegment} 段"
+                        else -> "录音中 · 内部第 ${session.currentSegment} 段"
+                    },
                         color = waveformColor, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

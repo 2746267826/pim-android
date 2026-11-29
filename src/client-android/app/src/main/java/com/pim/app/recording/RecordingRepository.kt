@@ -33,7 +33,12 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
     internal fun start(noteId: String? = null) {
         initialize()
         check(engine?.session?.active != true)
-        mutableState.value = mutableState.value.copy(preparing = true, problem = null, peaks = emptyList())
+        mutableState.value = mutableState.value.copy(
+            preparing = true,
+            problem = null,
+            peaks = emptyList(),
+            autoResumed = false,
+        )
         engine = RecordingEngine(store, noteId = noteId)
         publish()
     }
@@ -45,17 +50,17 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
     }
 
     @Synchronized
-    internal fun pause() { checkNotNull(engine).pause(); publish(emptyList()) }
+    internal fun pause() { checkNotNull(engine).pause(); publish(emptyList(), autoResumed = false) }
 
     @Synchronized
-    internal fun resume() { checkNotNull(engine).resume(); publish(emptyList()) }
+    internal fun resume() { checkNotNull(engine).resume(); publish(emptyList(), autoResumed = false) }
 
     @Synchronized
-    internal fun continueAfterInterruption() {
+    internal fun continueAfterInterruption(automatic: Boolean = false) {
         val current = checkNotNull(engine)
         if (current.session.phase == RecordingPhase.Interrupted) current.reopenInterrupted()
         current.continueAfterInterruption()
-        publish(emptyList())
+        publish(emptyList(), autoResumed = automatic)
     }
 
     @Synchronized
@@ -77,6 +82,7 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
             preparing = true,
             problem = null,
             peaks = emptyList(),
+            autoResumed = false,
         )
     }
 
@@ -88,19 +94,27 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
         }
         try {
             engine?.finish(problem)
-            publish(emptyList())
+            publish(emptyList(), autoResumed = false)
             mutableState.value = state.value.copy(archives = store.archives(recover = false))
         } catch (_: Exception) {
             mutableState.value = state.value.copy(
                 session = engine?.session?.copy(phase = RecordingPhase.Interrupted, problem = RecordingProblem.Storage),
-                preparing = false, peaks = emptyList(), problem = RecordingProblem.Storage
+                preparing = false,
+                peaks = emptyList(),
+                problem = RecordingProblem.Storage,
+                autoResumed = false,
             )
         } finally { engine = null }
     }
 
     @Synchronized
     internal fun report(problem: RecordingProblem) {
-        mutableState.value = state.value.copy(preparing = false, problem = problem, peaks = emptyList())
+        mutableState.value = state.value.copy(
+            preparing = false,
+            problem = problem,
+            peaks = emptyList(),
+            autoResumed = false,
+        )
     }
 
     fun audioFiles(session: RecordingSession): List<File> = session.chunks
@@ -108,20 +122,35 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
 
     @Synchronized
     fun materialSessions(noteId: String): List<RecordingSession> {
+        return materialPlan(noteId).included
+    }
+
+    @Synchronized
+    internal fun materialPlan(noteId: String): RecordingMaterialPlan {
         initialize()
         check(!state.value.preparing) { "Recording is still starting" }
         check(state.value.session?.let { it.noteId == noteId && it.active } != true) { "Recording is still active" }
         val archives = store.archives(recover = false)
-        // A damaged manifest with unknown ownership could contain this note's missing audio.
-        require(archives.none { it.session == null }) { "Cannot establish ownership of damaged audio" }
-        return archives.mapNotNull { it.session }.filter { it.noteId == noteId }
-            .also { sessions -> require(sessions.none { it.active }) { "Audio has not been finalized" } }
+        val sessions = archives.mapNotNull { it.session }.filter { it.noteId == noteId }
+        check(sessions.none { it.active }) { "Audio has not been finalized" }
+        val ordered = sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
+        return RecordingMaterialPlan(
+            included = ordered.filter { it.materializable },
+            excluded = ordered.filterNot { it.materializable },
+            // Unreadable manifests cannot be attributed safely. Keep their files and report the
+            // uncertainty instead of permanently blocking every note in the library.
+            unattributableArchives = archives.count { it.session == null },
+        )
     }
 
-    private fun publish(peaks: List<Float> = emptyList()) {
+    private fun publish(peaks: List<Float> = emptyList(), autoResumed: Boolean? = null) {
         val current = engine?.session ?: state.value.session
         mutableState.value = state.value.copy(
-            session = current, preparing = false, peaks = peaks, problem = current?.problem
+            session = current,
+            preparing = false,
+            peaks = peaks,
+            problem = current?.problem,
+            autoResumed = autoResumed ?: state.value.autoResumed,
         )
     }
 }

@@ -28,6 +28,7 @@ class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private var started = false
+    internal var openInput: (onSilenced: () -> Unit) -> PcmInput = { AndroidPcmInput(it) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,7 +75,7 @@ class RecordingService : Service() {
     }
 
     private suspend fun capture(noteId: String?, continuingId: String?) {
-        var input: AndroidPcmInput? = null
+        var input: PcmInput? = null
         var failure: RecordingProblem? = null
         var resumeAttempted = false
         var pendingContinue = continuingId != null
@@ -96,7 +97,7 @@ class RecordingService : Service() {
                 val inputToken = Any()
                 val inputSession = checkNotNull(repository.state.value.session)
                 val opened = try {
-                    AndroidPcmInput {
+                    openInput {
                         commands.trySend(Command(INPUT_LOST, inputSession.id, inputToken))
                     }
                 } catch (error: Exception) {
@@ -125,7 +126,7 @@ class RecordingService : Service() {
                 }
                 if (pendingContinue) {
                     try {
-                        repository.continueAfterInterruption()
+                        repository.continueAfterInterruption(automatic = automaticContinue)
                         pendingContinue = false
                         resumed = automaticContinue
                         automaticContinue = false
@@ -158,17 +159,25 @@ class RecordingService : Service() {
                         when (command.action) {
                             RecordingController.FINISH -> { finished = true; break@recording }
                             RecordingController.PAUSE -> if (session.phase == RecordingPhase.Recording) {
-                                active.pause()
-                                try { repository.pause() } catch (_: Exception) {
-                                    failure = RecordingProblem.Storage; break@recording
+                                try {
+                                    active.pause()
+                                    repository.pause()
+                                    if (wake.isHeld) wake.release()
+                                } catch (error: Exception) {
+                                    failure = RecordingStoragePolicy.problemFor(error)
+                                    break@recording
                                 }
-                                if (wake.isHeld) wake.release()
                             }
                             RecordingController.RESUME -> if (session.phase == RecordingPhase.Paused) {
-                                try { repository.resume() } catch (_: Exception) {
-                                    failure = RecordingProblem.Storage; break@recording
+                                try {
+                                    repository.resume()
+                                    active.start()
+                                    wake.acquire()
+                                    lastInput = SystemClock.elapsedRealtime()
+                                } catch (error: Exception) {
+                                    failure = RecordingStoragePolicy.problemFor(error)
+                                    break@recording
                                 }
-                                active.start(); wake.acquire(); lastInput = SystemClock.elapsedRealtime()
                             }
                         }
                         lastNotification = 0

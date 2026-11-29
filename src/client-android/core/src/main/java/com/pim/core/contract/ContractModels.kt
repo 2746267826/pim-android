@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // 本文件由工具生成，请勿手工修改 / GENERATED FILE — DO NOT EDIT BY HAND.
 //
-//   契约快照 : contract/openapi.json (sha256 6fed0a41ff1c1451553fa62be850d5f79336f039d51db0690b0f73b498d5cdf6)
+//   契约快照 : contract/openapi.json (sha256 ac6a77a8c343a29ee5df93f197c1ba5f2c4753c361259043cd4c459a8a4b1d27)
 //   生成器   : scripts/contract/generate-kotlin.py
 //   重新生成 : bash scripts/ci/generate-contract-kotlin.sh
 //   一致性   : bash scripts/ci/check-contract-kotlin.sh（CI 逐字节比对，改了就红）
@@ -1404,12 +1404,37 @@ data class NativeNotePageDtoApiResponse(
     val timestamp: String,
 )
 
+/** 契约 `components.schemas.NativeNoteProcessingSummaryDto`（response）。 */
+@Serializable
+data class NativeNoteProcessingSummaryDto(
+    val organizationState: NoteProcessingChainState,
+    val organizationUpdatedAt: String? = null,
+    val state: NoteProcessingState,
+    val transcriptionState: NoteProcessingChainState,
+    val transcriptionUpdatedAt: String? = null,
+    val uploadCreatedAt: String,
+    val uploadPhase: String,
+)
+
+/** 契约 `components.schemas.NativeNoteRecordingSummaryDto`（response）。 */
+@Serializable
+data class NativeNoteRecordingSummaryDto(
+    val recordingCount: Int,
+    val sampleRate: Int,
+    val totalDurationMilliseconds: Long,
+    val totalSamples: Long,
+)
+
 /** 契约 `components.schemas.NativeNoteSummaryDto`（response）。 */
 @Serializable
 data class NativeNoteSummaryDto(
+    val audio: NativeNoteRecordingSummaryDto,
+    val createdAt: String,
     val currentVersionId: String,
     val hasConflict: Boolean,
+    val lastModifiedAt: String,
     val noteId: String,
+    val processing: NativeNoteProcessingSummaryDto,
     val title: String,
 )
 

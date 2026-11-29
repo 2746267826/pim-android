@@ -12,6 +12,7 @@ import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,8 +60,8 @@ class NoteMaterialRecoveryTest {
         val material = NoteMaterialStore.at(root).create(NoteDocument.create(), emptyList())
         val store = File(root, "note-material-versions")
         val ready = File(root, "note-material-versions.ready")
-        assertTrue(store.renameTo(ready))
-        assertTrue(store.createNewFile())
+        Files.move(store.toPath(), ready.toPath())
+        Files.createFile(store.toPath())
 
         val repository = NoteMaterialRepository(context, uploads)
         repository.reload()
@@ -69,8 +70,8 @@ class NoteMaterialRecoveryTest {
         assertTrue(repository.state.value.loadFailed)
         assertTrue(workManager.getWorkInfosForUniqueWork("note-material-${material.id}").get().isEmpty())
 
-        assertTrue(store.delete())
-        assertTrue(ready.renameTo(store))
+        Files.delete(store.toPath())
+        Files.move(ready.toPath(), store.toPath())
         repository.reload()
 
         assertEquals(true, repository.state.value.loaded)
@@ -80,7 +81,7 @@ class NoteMaterialRecoveryTest {
             .map { it.id }.toSet()
         assertTrue(workIds.isNotEmpty())
 
-        repository.reload()
+        repository.initialize()
         assertEquals(workIds, workManager.getWorkInfosForUniqueWork("note-material-${material.id}").get()
             .map { it.id }.toSet())
     }

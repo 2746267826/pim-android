@@ -47,6 +47,7 @@ class NoteUploadRecoveryTest {
     private lateinit var settings: ServerSettingsStore
     private lateinit var binding: BoundUploadSession
     private val owner = "11111111-1111-4111-8111-111111111111"
+    private var uploadSequence = 0
 
     @Before fun setUp() {
         val app = ApplicationProvider.getApplicationContext<Context>()
@@ -177,16 +178,15 @@ class NoteUploadRecoveryTest {
     }
 
     private fun createUploadJob(): NoteUploadJob {
-        val store = NoteUploadStore.at(root)
-        val snapshot = NoteUploadSnapshot(
-            versionId = newNoteId(),
-            noteId = newNoteId(),
-            revision = 1,
-            inputJson = """{"version":1}""",
-            manifestJson = """{"version":1}""",
-            files = emptyList(),
+        val note = NoteDocument.create().withTitle("Upload ${++uploadSequence}")
+            .withBlocks(listOf(markdownBlock("Upload $uploadSequence"))).nextRevision()
+        NoteFileStore(File(root, "notes")).save(note)
+        val materials = NoteMaterialStore.at(root)
+        val input = materials.create(note, emptyList())
+        materials.prepare(input.id)
+        return NoteUploadStore.at(root).create(
+            materials.uploadSnapshot(input.id), binding.serverIdentity, owner, "Alice",
         )
-        return store.create(snapshot, binding.serverIdentity, owner, "Alice")
     }
 
     private fun createAuthorizedAutoSubmit(): String {

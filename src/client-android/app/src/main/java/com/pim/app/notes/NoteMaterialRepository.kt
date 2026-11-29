@@ -87,16 +87,35 @@ class NoteMaterialRepository @Inject constructor(
         }
     }
 
-    private fun startWorkObserver() {
+    private suspend fun startWorkObserver() {
         if (workObserverJob?.isActive == true) return
-        workObserverJob = scope.launch {
+        workObserverJob?.cancel()
+        val started = CompletableDeferred<Unit>()
+        val job = scope.launch {
             try {
-                workManager.getWorkInfosByTagFlow(NoteMaterialWorker.TAG).collect { refreshSafely() }
+                workManager.getWorkInfosByTagFlow(NoteMaterialWorker.TAG).collect {
+                    if (!started.isCompleted) started.complete(Unit)
+                    refreshSafely()
+                }
+                if (!started.isCompleted) {
+                    started.completeExceptionally(IllegalStateException("材料后台状态订阅已结束"))
+                } else {
+                    mutableState.value = state.value.copy(loadFailed = true)
+                }
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                if (!started.isCompleted) started.completeExceptionally(error)
                 mutableState.value = state.value.copy(loadFailed = true)
             }
+        }
+        workObserverJob = job
+        try {
+            checkNotNull(withTimeoutOrNull(10_000) { started.await() }) { "材料后台状态订阅未启动" }
+        } catch (error: Exception) {
+            job.cancel()
+            workObserverJob = null
+            throw error
         }
     }
 

@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -202,20 +203,24 @@ class NoteSearchRepositoryTest {
     }
 
     @Test
-    fun lateResponseAfterAccountSwitchIsDiscardedInsteadOfInstalledForTheNewOwner() = runBlocking {
-        server.enqueue(MockResponse()
-            .setHeadersDelay(2, TimeUnit.SECONDS)
-            .setBody(success(ITEM)))
-        val request = async(Dispatchers.IO) {
-            repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
-        }
+    fun lateResponseAfterAccountSwitchIsDiscardedInsteadOfInstalledForTheNewOwner() {
+        runBlocking {
+            supervisorScope {
+                server.enqueue(MockResponse()
+                    .setHeadersDelay(2, TimeUnit.SECONDS)
+                    .setBody(success(ITEM)))
+                val request = async(Dispatchers.IO) {
+                    repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
+                }
 
-        assertTrue(server.takeRequest(5, TimeUnit.SECONDS) != null)
-        owner(ownerB, "access-b")
-        try {
-            request.await()
-            fail("late response from the previous owner must be discarded")
-        } catch (_: NoteSearchSessionChangedException) {
+                assertTrue(server.takeRequest(5, TimeUnit.SECONDS) != null)
+                owner(ownerB, "access-b")
+                try {
+                    request.await()
+                    fail("late response from the previous owner must be discarded")
+                } catch (_: NoteSearchSessionChangedException) {
+                }
+            }
         }
     }
 

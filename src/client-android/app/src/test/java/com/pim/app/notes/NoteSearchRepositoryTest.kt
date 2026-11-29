@@ -3,13 +3,13 @@ package com.pim.app.notes
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import com.pim.core.auth.AuthRefreshOperation
+import com.pim.core.auth.AuthRefreshResult
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.AuthInterceptor
 import com.pim.core.network.AuthRefreshCoordinator
-import com.pim.core.network.AuthRefreshOperation
-import com.pim.core.network.AuthRefreshResult
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.UploadSessionChangedException
 import com.pim.core.settings.PimServerEndpoints

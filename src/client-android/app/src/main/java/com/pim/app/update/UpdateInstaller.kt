@@ -38,7 +38,7 @@ class UpdateInstaller @Inject constructor(@ApplicationContext private val contex
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(Intent.EXTRA_TITLE, expectedVersion)
             .apply { clipData = ClipData.newRawUri("PIM update", uri) }
-        try {
+        return try {
             context.startActivity(intent)
             InstallHandoff.Started
         } catch (_: ActivityNotFoundException) {

@@ -3,6 +3,7 @@ package com.pim.app.notes
 import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
+import kotlinx.serialization.json.longOrNull
 
 internal val NoteJson = Json { encodeDefaults = true }
 internal fun newNoteId(): String = UUID.randomUUID().toString()
@@ -31,6 +32,7 @@ data class NoteDocument(val source: JsonObject) {
     val id: String get() = source.string("id")
     val title: String get() = source.string("title")
     val revision: Long get() = source.getValue("revision").jsonPrimitive.long
+    val createdAtMillis: Long? get() = (source["createdAtMillis"] as? JsonPrimitive)?.longOrNull
     val blocks: List<JsonObject> get() = source.getValue("blocks").jsonArray.map { it.jsonObject }
 
     fun withTitle(title: String) = copy(source = JsonObject(source + ("title" to JsonPrimitive(title))))

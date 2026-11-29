@@ -22,7 +22,13 @@ import java.util.zip.ZipOutputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
-data class NoteEntry(val id: String, val title: String, val damaged: Boolean = false)
+data class NoteEntry(
+    val id: String,
+    val title: String,
+    val damaged: Boolean = false,
+    val createdAtMillis: Long = 0L,
+    val updatedAtMillis: Long = 0L,
+)
 
 data class NoteImportQuarantineSummary(
     val retainedCount: Int = 0,
@@ -51,10 +57,31 @@ class NoteFileStore(private val root: File) {
     }
 
     fun entries(): List<NoteEntry> = root.listFiles().orEmpty().filter { it.isDirectory && validNoteId(it.name) }
-        .sortedByDescending { it.lastModified() }.map {
-            runCatching { read(it.name).let { note -> NoteEntry(note.id, note.title) } }
-                .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
+        .map { folder ->
+            // The manifest mtime is the only list time available without a
+            // server "last modified" field. A damaged manifest still has a
+            // usable folder marker, so the card can be sorted and retried.
+            val updatedAtMillis = File(folder, "note.json").lastModified()
+                .takeIf { it > 0L } ?: folder.lastModified()
+            runCatching {
+                read(folder.name).let { note ->
+                    NoteEntry(
+                        id = note.id,
+                        title = note.title,
+                        createdAtMillis = note.createdAtMillis ?: 0L,
+                        updatedAtMillis = updatedAtMillis,
+                    )
+                }
+            }.getOrElse { _ ->
+                NoteEntry(
+                    id = folder.name,
+                    title = "无法读取的记录（原材料保留）",
+                    damaged = true,
+                    updatedAtMillis = updatedAtMillis,
+                )
+            }
         }
+        .sortedWith(compareByDescending<NoteEntry> { it.updatedAtMillis }.thenByDescending { it.id })
 
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }

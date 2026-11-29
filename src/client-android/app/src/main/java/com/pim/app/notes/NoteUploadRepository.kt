@@ -175,6 +175,11 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         }
     }
 
+    /** Re-reads queue metadata after a failed list read without deleting entries. */
+    suspend fun retryLoad() = withContext(Dispatchers.IO) {
+        initialization.withLock { refresh() }
+    }
+
     fun target(): NoteUploadTarget? = runCatching {
         val origin = PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
         var target: NoteUploadTarget? = null
@@ -226,6 +231,75 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
             else it.copy(phase = NoteUploadPhase.Paused, problem = "后续上传已暂停；已发出的分块会核对结果")
         }
         refresh()
+    }
+
+    /**
+     * Cancels the pinned server-side unfinished version. The local fixed
+     * material and queue record are retained so the user can explicitly retry
+     * the same version. A server 409 means the version was already accepted
+     * or is otherwise no longer cancellable, and must not be reported as a
+     * successful cancellation.
+     */
+    suspend fun cancel(id: String): String = withContext(Dispatchers.IO) {
+        setBusy(id, true)
+        try {
+            val job = store.read(id)
+            if (job.phase !in noteUploadCancellablePhases) {
+                return@withContext cancelFailure(job, "该版本已上传或存在冲突，不能用取消未完成上传；请在材料版本中核对")
+            }
+            val current = target()
+                ?: return@withContext cancelFailure(job, "请先登录原账号和服务器后再取消上传")
+            if (current.binding != BoundUploadSession(job.serverIdentity, job.ownerId)) {
+                return@withContext cancelFailure(job, "该上传属于原账号和服务器；请切回原目标后取消")
+            }
+            val api = clients?.noteUploadApiService(current.binding)
+                ?: return@withContext cancelFailure(job, "当前页面无法访问服务器；本机材料和上传记录仍保留")
+            runCatching { workManager.cancelUniqueWork("note-upload-$id").result.get() }
+            try {
+                val response = api.cancelNoteMaterialUpload(job.versionId)
+                if (response.code == 0) {
+                    val message = "已取消服务器上的未完成上传；本机固定材料保留，可重新上传同一版本"
+                    store.update(id) {
+                        it.copy(
+                            phase = NoteUploadPhase.Cancelled,
+                            problem = message,
+                            retryNotBeforeMillis = 0,
+                            consecutiveFailures = 0,
+                        )
+                    }
+                    setMessage(id, message)
+                    message
+                } else {
+                    val reason = response.message.ifBlank { "code=${response.code}" }
+                    cancelFailure(job, "服务器未确认取消：$reason；本机材料和上传记录保留")
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: retrofit2.HttpException) {
+                when (error.code()) {
+                    404 -> {
+                        val message = "服务器未找到该未完成版本（可能已过期）；本机固定材料保留，可重新上传同一版本"
+                        store.update(id) {
+                            it.copy(phase = NoteUploadPhase.Cancelled, problem = message)
+                        }
+                        setMessage(id, message)
+                        message
+                    }
+                    409 -> cancelFailure(job, "服务器已接收完整材料或该版本不能再取消；本机材料保留")
+                    else -> cancelFailure(job, "服务器未确认取消（HTTP ${error.code()}）；本机材料和上传记录保留")
+                }
+            } catch (_: Exception) {
+                cancelFailure(job, "未能确认服务器取消结果；本机材料和上传记录保留，请重试或核对回执")
+            }
+        } finally {
+            setBusy(id, false)
+            refresh()
+        }
+    }
+
+    private fun cancelFailure(job: NoteUploadJob, message: String): String {
+        setMessage(job.id, message)
+        return message
     }
 
     suspend fun refreshReceipt(id: String): String = withContext(Dispatchers.IO) {

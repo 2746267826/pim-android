@@ -34,6 +34,7 @@ internal fun NoteUploadHistoryDialog(
     focusTitle: String?,
     onResume: (String) -> Unit,
     onPause: (String) -> Unit,
+    onCancel: (String) -> Unit = {},
     onShowAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -84,9 +85,11 @@ internal fun NoteUploadHistoryDialog(
                         target = target,
                         onResume = onResume,
                         onPause = onPause,
+                        onCancel = onCancel,
                         showHeading = false,
                         initiallyExpanded = true,
                         showProcessingStatuses = false,
+                        showConflictActions = true,
                     )
                 }
             }

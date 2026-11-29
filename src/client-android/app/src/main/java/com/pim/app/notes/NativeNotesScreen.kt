@@ -51,11 +51,13 @@ fun NativeNotesScreen(
     onAuthorizeAutoSubmit: (NoteUploadTarget) -> Unit = {}, onRevokeAutoSubmit: () -> Unit = {},
     onEnableAutoSubmit: (String, NoteUploadTarget) -> Unit = { _, _ -> },
     onUpload: (String, NoteUploadTarget) -> Unit = { _, _ -> }, onResumeUpload: (String) -> Unit = {}, onPauseUpload: (String) -> Unit = {},
+    onCancelUpload: (String) -> Unit = {},
     onRefreshUploadReceipt: (String) -> Unit = {}, onPromoteUploadConflict: (String, String) -> Unit = { _, _ -> },
     asr: NoteAsrRepositoryState = NoteAsrRepositoryState(), asrActions: NoteAsrActions = NoteAsrActions(),
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
+    onRetryLibraryLoad: () -> Unit = {},
     legacyMigration: LegacyQuickNoteMigrationState = LegacyQuickNoteMigrationState(),
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
     initialAsr: Boolean = false,
@@ -83,8 +85,10 @@ fun NativeNotesScreen(
                     uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
+                    onCancelUpload = onCancelUpload,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
-                    onLegacyQuickNotes = legacyMigrationActions.open)
+                    onLegacyQuickNotes = legacyMigrationActions.open,
+                    onRetryLoad = onRetryLibraryLoad)
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
@@ -312,6 +316,7 @@ fun NativeNotesScreen(
                 if (showMaterials) NoteMaterialsSheet(note, sessions, materials, busy, { showMaterials = false }, onRetryMaterial, onExportMaterial,
                     onUpload = { uploadVersionId = it; showMaterials = false }, uploads = uploads, target = uploadTarget,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
+                    onCancelUpload = onCancelUpload,
                     asr = asr, artifacts = artifacts,
                     processing = processing,
                     onRefreshUploadReceipt = onRefreshUploadReceipt,

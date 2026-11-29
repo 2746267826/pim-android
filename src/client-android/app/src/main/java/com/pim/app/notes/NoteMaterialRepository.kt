@@ -40,6 +40,22 @@ class NoteMaterialRepository @Inject constructor(
         }
     }
 
+    /**
+     * Retries a failed material-index read without dropping existing entries.
+     * The manifest files stay untouched; only a successful reread replaces the
+     * visible list.
+     */
+    suspend fun retryLoad() = withContext(Dispatchers.IO) {
+        initialization.withLock {
+            if (state.value.loaded) return@withLock
+            try {
+                mutableState.value = state.value.copy(loadFailed = false)
+                refresh()
+            } catch (error: CancellationException) { throw error }
+            catch (_: Exception) { mutableState.value = state.value.copy(loaded = false, loadFailed = true) }
+        }
+    }
+
     suspend fun freeze(note: NoteDocument, sessions: List<RecordingSession>): String = withContext(Dispatchers.IO) {
         val input = store.create(note, sessions)
         refresh()

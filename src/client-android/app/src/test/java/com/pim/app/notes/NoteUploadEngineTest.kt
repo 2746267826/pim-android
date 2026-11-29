@@ -10,6 +10,7 @@ import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import okhttp3.RequestBody
 import okio.Buffer
 import org.junit.Assert.*
@@ -104,6 +105,19 @@ class NoteUploadEngineTest {
         remote.onPart = {}; jobs.update(job.id) { it.copy(phase = NoteUploadPhase.Queued) }
         assertEquals(NoteUploadPhase.Uploaded, NoteUploadEngine(jobs, materials, remote.api).run(job.id).phase)
         assertEquals(remote.parts.size, remote.partCalls.size)
+    }
+
+    @Test fun cancellationStopsSubsequentPartsAndKeepsTheFixedMaterial() = runBlocking {
+        val snapshot = snapshot(mixed()); val job = create(snapshot); val remote = Server(snapshot)
+        remote.onPart = { jobs.update(job.id) { it.copy(phase = NoteUploadPhase.Cancelled, problem = "已取消") } }
+        try { NoteUploadEngine(jobs, materials, remote.api).run(job.id); fail("Expect cancellation") } catch (_: UploadPausedException) { }
+        assertEquals(NoteUploadPhase.Cancelled, jobs.read(job.id).phase)
+        assertEquals(1, remote.partCalls.size)
+        assertEquals(0, remote.completes)
+        assertEquals(
+            NoteJson.encodeToString(materials.read(snapshot.versionId)),
+            snapshot.inputJson,
+        )
     }
 
     @Test fun conflictRetainsOriginalBaseAndNeverPromotesOverAnotherVersion() = runBlocking {

@@ -43,12 +43,13 @@ internal data class NoteUploadNotice(val label: String, val tone: NoteUploadNoti
 private val noteUploadPhaseOrder = mapOf(
     NoteUploadPhase.Conflict to 8,
     NoteUploadPhase.Failed to 7,
-    NoteUploadPhase.NeedsLogin to 6,
-    NoteUploadPhase.Paused to 5,
-    NoteUploadPhase.WaitingForNetwork to 4,
-    NoteUploadPhase.Uploading to 3,
-    NoteUploadPhase.Queued to 2,
-    NoteUploadPhase.Uploaded to 1,
+    NoteUploadPhase.Cancelled to 6,
+    NoteUploadPhase.NeedsLogin to 5,
+    NoteUploadPhase.Paused to 4,
+    NoteUploadPhase.WaitingForNetwork to 3,
+    NoteUploadPhase.Uploading to 2,
+    NoteUploadPhase.Queued to 1,
+    NoteUploadPhase.Uploaded to 0,
 )
 
 /**
@@ -70,5 +71,6 @@ internal fun noteUploadNotice(job: NoteUploadJob?): NoteUploadNotice? = when (jo
     NoteUploadPhase.WaitingForNetwork -> NoteUploadNotice("等待网络上传", NoteUploadNoticeTone.Info)
     NoteUploadPhase.Uploading -> NoteUploadNotice("正在上传材料", NoteUploadNoticeTone.Info)
     NoteUploadPhase.Queued -> NoteUploadNotice("等待上传材料", NoteUploadNoticeTone.Info)
+    NoteUploadPhase.Cancelled -> NoteUploadNotice("上传已取消 · 本机材料保留", NoteUploadNoticeTone.Warning)
     NoteUploadPhase.Uploaded, null -> null
 }

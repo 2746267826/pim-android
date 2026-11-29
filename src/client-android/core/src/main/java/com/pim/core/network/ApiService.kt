@@ -181,6 +181,9 @@ interface ApiService {
     @POST("native-notes/versions/{versionId}/complete")
     suspend fun completeNoteMaterialUpload(@Path("versionId") versionId: String): NoteMaterialUploadDtoApiResponse
 
+    @DELETE("native-notes/versions/{versionId}")
+    suspend fun cancelNoteMaterialUpload(@Path("versionId") versionId: String): StringApiResponse
+
     @GET("native-notes/processing")
     suspend fun getNoteProcessingStatus(
         @Query("noteId") noteId: String,

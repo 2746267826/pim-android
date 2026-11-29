@@ -146,6 +146,19 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
+    suspend fun retryLoad() = withContext(Dispatchers.IO) {
+        val shouldRetry = synchronized(this@NoteRepository) {
+            if (state.value.loaded) false
+            else {
+            // Clear only the failure marker. Existing entries and documents are
+            // retained until a successful reread replaces them atomically.
+                mutableState.value = state.value.copy(loadFailed = false)
+                true
+            }
+        }
+        if (shouldRetry) initialize()
+    }
+
     @Synchronized fun create(): String {
         check(state.value.loaded)
         val note = NoteDocument.create()
@@ -337,7 +350,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 NoteEditHistory.initialOrNull(note)?.let { histories[note.id] = it }
             }
         }
-        val entries = listOf(NoteEntry(note.id, note.title)) + old.entries.filterNot { it.id == note.id }
+        val existing = old.entries.firstOrNull { it.id == note.id }
+        val entries = listOf(
+            NoteEntry(
+                id = note.id,
+                title = note.title,
+                createdAtMillis = note.createdAtMillis ?: existing?.createdAtMillis ?: 0L,
+                updatedAtMillis = System.currentTimeMillis(),
+            )
+        ) + old.entries.filterNot { it.id == note.id }
         val availability = histories[note.id]?.takeIf { it.matches(note) }?.availability()
         val unavailable = when {
             availability != null -> old.historyUnavailable - note.id

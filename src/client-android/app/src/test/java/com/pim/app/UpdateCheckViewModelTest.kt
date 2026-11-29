@@ -16,10 +16,7 @@ import com.pim.app.status.ProbeTokenSource
 import com.pim.app.ui.settings.SettingsViewModel
 import com.pim.app.ui.settings.WebViewSiteDataCleaner
 import com.pim.app.schedule.ScheduleCacheStore
-import com.pim.app.notes.NoteRepository
-import com.pim.app.recording.RecordingRepository
-import com.pim.app.update.UpdateDownloader
-import com.pim.app.update.UpdateInstaller
+import com.pim.app.update.ReleaseBrowser
 import com.pim.app.update.UpdateCheckClient
 import com.pim.app.mobile.diagnostics.DiagnosticOperations
 import com.pim.app.mobile.diagnostics.DiagnosticExportResult
@@ -108,10 +105,7 @@ class UpdateCheckViewModelTest {
             webViewSiteDataCleaner = cleaner,
             scheduleCacheStore = cacheStore,
             updateCheckClient = NoNetworkUpdateCheckClient(serverSettings),
-            notes = NoteRepository(context),
-            recordings = RecordingRepository(context),
-            updateDownloader = UpdateDownloader(context),
-            updateInstaller = UpdateInstaller(context),
+            releaseBrowser = ReleaseBrowser(context),
             policyTransitionHistorySource = object : com.pim.app.status.PolicyTransitionHistorySource {
                 override fun observeLatest() =
                     kotlinx.coroutines.flow.flowOf(null as com.pim.app.status.PolicyTransitionSnapshot?)

@@ -11,25 +11,6 @@ enum class UpdateCheckOutcome {
     Failed,
 }
 
-enum class UpdateDownloadState {
-    Idle,
-    Downloading,
-    Verifying,
-    ReadyToInstall,
-    Failed,
-}
-
-data class UpdateTask(
-    val targetVersion: String? = null,
-    val sourceUrl: String? = null,
-    val serverIdentity: String? = null,
-    val downloadedBytes: Long = 0L,
-    val totalBytes: Long = -1L,
-    val state: UpdateDownloadState = UpdateDownloadState.Idle,
-    val error: String? = null,
-    val sha256: String? = null,
-)
-
 data class UpdateUiState(
     val outcome: UpdateCheckOutcome = UpdateCheckOutcome.NotChecked,
     val currentVersion: String = "unknown",
@@ -40,7 +21,6 @@ data class UpdateUiState(
     val lastTrustedCheckedAt: String? = null,
     val lastTrustedLatestVersion: String? = null,
     val error: String? = null,
-    val task: UpdateTask = UpdateTask(),
 )
 
 internal const val UPDATE_CHECK_INTERVAL_MILLIS = 24 * 60 * 60 * 1_000L
@@ -81,9 +61,10 @@ fun UpdateUiState.displayOutcome(): UpdateCheckOutcome {
 }
 
 /**
- * A download is only offered when the resolved release is both newer than this install and
- * has a source that passed the publish-host check. On a failed refresh, the previous trusted
- * release remains eligible, but only when it is still newer than the current version.
+ * Opening the release page is only offered when the resolved release is both newer than this
+ * install and has a source that passed the publish-host check. On a failed refresh, the
+ * previous trusted release remains eligible, but only when it is still newer than the current
+ * version.
  */
 fun UpdateUiState.hasAvailableUpdate(): Boolean {
     if (outcome == UpdateCheckOutcome.Failed &&
@@ -146,20 +127,6 @@ fun validateReleaseUrl(raw: String?): String? {
     if (host != "github.com" && host != "www.github.com") return null
     if (!uri.path.orEmpty().startsWith(RELEASE_REPOSITORY_PATH, ignoreCase = true)) return null
     return raw?.trim()
-}
-
-/**
- * GitHub release downloads redirect to a GitHub-controlled asset host. Redirects may change
- * the host, but never the HTTPS requirement or the GitHub-owned host boundary.
- */
-fun validateReleaseRedirectUrl(raw: String?): String? {
-    val uri = parseHttpsUri(raw) ?: return null
-    val host = uri.host?.lowercase() ?: return null
-    val trustedHost = host == "github.com" ||
-        host == "www.github.com" ||
-        host.endsWith(".github.com") ||
-        host.endsWith(".githubusercontent.com")
-    return raw?.trim()?.takeIf { trustedHost }
 }
 
 private fun parseHttpsUri(raw: String?): URI? {

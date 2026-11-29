@@ -3,7 +3,6 @@ package com.pim.app.ui.settings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pim.app.location.PolicyTransitionWriteFailure
@@ -22,8 +21,6 @@ import com.pim.app.status.resolveProbeResult
 import com.pim.app.mobile.diagnostics.DiagnosticOperations
 import com.pim.app.recovery.CollectionState
 import com.pim.app.recovery.RunningStateRestorer
-import com.pim.app.notes.NoteRepository
-import com.pim.app.recording.RecordingRepository
 import com.pim.app.schedule.ScheduleCacheStore
 import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.PolicyTransitionHistorySource
@@ -34,19 +31,16 @@ import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginResult
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.ServerSettingsStore
-import com.pim.app.update.InstallHandoff
+import com.pim.app.update.ReleaseBrowser
+import com.pim.app.update.ReleasePageResult
 import com.pim.app.update.UPDATE_CHECK_INTERVAL_MILLIS
 import com.pim.app.update.UpdateCheckClient
 import com.pim.app.update.UpdateCheckSchedule
-import com.pim.app.update.UpdateDownloader
-import com.pim.app.update.UpdateInstaller
-import com.pim.app.update.UpdateTask
 import com.pim.app.update.UpdateUiState
 import com.pim.app.update.isNewerRelease
 import com.pim.app.update.releaseVersionProblem
 import com.pim.app.update.validateReleaseUrl
 import com.pim.app.update.UpdateCheckOutcome
-import com.pim.app.update.UpdateDownloadState
 import com.pim.app.update.hasAvailableUpdate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -59,7 +53,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import timber.log.Timber
@@ -101,8 +94,7 @@ data class SettingsUiState(
     val versionCode: Long = 0,
     val gitSha: String = "unknown",
     val update: UpdateUiState = UpdateUiState(),
-    val updateInstallMessage: String? = null,
-    val recordingInProgress: Boolean = false,
+    val updateOpenMessage: String? = null,
     /** WO-ANDROID-POLICY-TRANSITION-20260928 REQ-5：30 天窗口内的切换记录（时间倒序）。 */
     val policyHistory: List<PolicyTransitionSnapshot> = emptyList(),
     /** REQ-5：30 天窗口内条数（「30 天内共 N 条」逐字取它，AC-5.4）。 */
@@ -135,10 +127,7 @@ class SettingsViewModel @Inject constructor(
     private val webViewSiteDataCleaner: WebViewSiteDataCleaner,
     private val scheduleCacheStore: ScheduleCacheStore,
     private val updateCheckClient: UpdateCheckClient,
-    private val notes: NoteRepository,
-    private val recordings: RecordingRepository,
-    private val updateDownloader: UpdateDownloader,
-    private val updateInstaller: UpdateInstaller,
+    private val releaseBrowser: ReleaseBrowser,
     private val policyTransitionHistorySource: PolicyTransitionHistorySource,
     private val policyTransitionWriteFailureSource: PolicyTransitionWriteFailureSource,
     @ApplicationContext private val appContext: Context
@@ -148,22 +137,11 @@ class SettingsViewModel @Inject constructor(
     private val updatePrefs = appContext.getSharedPreferences("pim_update_check", Context.MODE_PRIVATE)
     private val checking = java.util.concurrent.atomic.AtomicBoolean(false)
     private var updateJob: Job? = null
-    private var downloadJob: Job? = null
     private var updateGeneration = 0
-    private var downloadGeneration = 0
-    private var downloadedFile: File? = null
-    private var downloadedVersion: String? = null
 
     init {
         refresh(runProbe = false)
         viewModelScope.launch { checkUpdateIfDue() }
-        viewModelScope.launch {
-            recordings.state.collect { snapshot ->
-                _state.update {
-                    it.copy(recordingInProgress = snapshot.session?.active == true || snapshot.preparing)
-                }
-            }
-        }
         observePolicyTransitionHistory()
     }
 
@@ -641,7 +619,7 @@ class SettingsViewModel @Inject constructor(
         val current = appVersionName()
         _state.update {
             it.copy(
-                updateInstallMessage = null,
+                updateOpenMessage = null,
                 update = it.update.copy(
                     outcome = UpdateCheckOutcome.Checking,
                     currentVersion = current,
@@ -665,7 +643,6 @@ class SettingsViewModel @Inject constructor(
             val url = validateReleaseUrl(latest.androidUrl)
             val checkedAt = latest.checkedAt ?: Instant.now().toString()
             if (remote == null) {
-                cancelUpdateDownload()
                 updatePrefs.edit()
                     .remove(KEY_LAST_SUCCESS)
                     .remove(KEY_TRUSTED_VERSION)
@@ -823,328 +800,32 @@ class SettingsViewModel @Inject constructor(
 
     private fun invalidateUpdateForServerChange() {
         updateGeneration++
-        downloadGeneration++
-        downloadJob?.cancel()
-        downloadJob = null
-        updateDownloader.cancel()
-        downloadedFile?.let(updateDownloader::delete)
-        downloadedFile = null
-        downloadedVersion = null
         updatePrefs.edit().clear().commit()
         val current = appVersionName()
         _state.update {
             it.copy(
                 update = UpdateUiState(currentVersion = current),
-                updateInstallMessage = null,
+                updateOpenMessage = null,
             )
-        }
-    }
-
-    /** Downloads are bound to the version and source resolved by this check. */
-    fun startUpdateDownload() {
-        val update = state.value.update
-        val version = update.latestVersion ?: return
-        val url = update.downloadUrl ?: return
-        if (!update.hasAvailableUpdate()) return
-        if (downloadJob?.isActive == true) return
-        val serverIdentity = serverIdentityFor(serverSettingsStore.getBaseUrl())
-        if (serverIdentity == null) {
-            _state.update { it.copy(updateInstallMessage = "当前服务器身份无法确认，无法下载更新。") }
-            return
-        }
-        val generation = ++downloadGeneration
-        _state.update {
-            it.copy(
-                updateInstallMessage = null,
-                update = it.update.copy(
-                    task = UpdateTask(
-                        targetVersion = version,
-                        sourceUrl = url,
-                        serverIdentity = serverIdentity,
-                        state = UpdateDownloadState.Downloading,
-                    )
-                )
-            )
-        }
-        downloadJob = viewModelScope.launch {
-            try {
-                val file = updateDownloader.download(url, version) { done, total ->
-                    if (generation == downloadGeneration) _state.update {
-                        it.copy(update = it.update.copy(
-                            task = it.update.task.copy(downloadedBytes = done, totalBytes = total)
-                        ))
-                    }
-                }
-                if (generation != downloadGeneration) {
-                    updateDownloader.delete(file)
-                    return@launch
-                }
-                if (serverIdentityFor(serverSettingsStore.getBaseUrl()) != serverIdentity) {
-                    updateDownloader.delete(file)
-                    invalidateUpdateForServerChange()
-                    return@launch
-                }
-                _state.update {
-                    it.copy(update = it.update.copy(
-                        task = it.update.task.copy(state = UpdateDownloadState.Verifying)
-                    ))
-                }
-                val (digest, packageError) = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    updateDownloader.sha256(file) to updateDownloader.verifyPackage(file, version)
-                }
-                if (generation != downloadGeneration) {
-                    updateDownloader.delete(file)
-                    return@launch
-                }
-                if (serverIdentityFor(serverSettingsStore.getBaseUrl()) != serverIdentity) {
-                    updateDownloader.delete(file)
-                    invalidateUpdateForServerChange()
-                    return@launch
-                }
-                if (packageError != null) {
-                    updateDownloader.delete(file)
-                    _state.update {
-                        it.copy(update = it.update.copy(
-                            task = it.update.task.copy(
-                                state = UpdateDownloadState.Failed,
-                                error = packageError,
-                            )
-                        ))
-                    }
-                    return@launch
-                }
-                downloadedFile = file
-                downloadedVersion = version
-                Timber.i("更新包下载完成 version=%s bytes=%d sha256=%s", version, file.length(), digest)
-                _state.update {
-                    it.copy(update = it.update.copy(
-                        task = it.update.task.copy(
-                            downloadedBytes = file.length(),
-                            totalBytes = file.length(),
-                            state = UpdateDownloadState.ReadyToInstall,
-                            sha256 = digest,
-                        )
-                    ))
-                }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                if (generation != downloadGeneration) return@launch
-                Timber.w(error, "update download failed")
-                _state.update {
-                    it.copy(update = it.update.copy(
-                        task = it.update.task.copy(
-                            state = UpdateDownloadState.Failed,
-                            error = error.message ?: "下载失败",
-                        )
-                    ))
-                }
-            }
-        }
-    }
-
-    fun cancelUpdateDownload() {
-        downloadGeneration++
-        downloadJob?.cancel()
-        downloadJob = null
-        updateDownloader.cancel()
-        downloadedFile?.let(updateDownloader::delete)
-        downloadedFile = null
-        downloadedVersion = null
-        _state.update {
-            it.copy(update = it.update.copy(task = UpdateTask()), updateInstallMessage = null)
-        }
-    }
-
-    /** Explicit user action only; this never auto-installs or silently restarts the app. */
-    fun requestInstallUpdate() = viewModelScope.launch {
-        try {
-            handoffUpdate()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Timber.w(error, "update install handoff failed")
-            _state.update {
-                it.copy(
-                    updateInstallMessage = "安装准备失败：${error.message ?: "请重试"}",
-                )
-            }
-        }
-    }
-
-    private suspend fun handoffUpdate() {
-        val apk = downloadedFile
-        val version = downloadedVersion
-        val task = state.value.update.task
-        val serverIdentity = serverIdentityFor(serverSettingsStore.getBaseUrl())
-        val generation = updateGeneration
-        val installedVersion = appVersionName()
-        if (serverIdentity == null) {
-            _state.update { it.copy(updateInstallMessage = "当前服务器身份无法确认，未进入安装。") }
-            return
-        }
-        if (task.state != UpdateDownloadState.ReadyToInstall ||
-            task.targetVersion != version ||
-            task.serverIdentity != serverIdentity ||
-            task.sourceUrl == null ||
-            validateReleaseUrl(task.sourceUrl) != task.sourceUrl ||
-            apk == null || version == null || !apk.isFile
-        ) {
-            _state.update { it.copy(updateInstallMessage = "没有校验完成的安装包，请重新下载。") }
-            return
-        }
-        if (!isNewerRelease(installedVersion, version)) {
-            updateDownloader.delete(apk)
-            downloadedFile = null
-            downloadedVersion = null
-            _state.update {
-                it.copy(
-                    update = it.update.copy(task = UpdateTask()),
-                    updateInstallMessage = "当前安装版本已不低于下载的 v$version，无需安装。",
-                )
-            }
-            return
-        }
-        if (recordings.state.value.session?.active == true) {
-            _state.update { it.copy(updateInstallMessage = "录音结束后可安装") }
-            return
-        }
-        if (recordings.state.value.preparing) {
-            _state.update { it.copy(updateInstallMessage = "录音正在准备，请结束后再安装。") }
-            return
-        }
-        val expectedHash = state.value.update.task.sha256
-        if (expectedHash.isNullOrBlank()) {
-            _state.update { it.copy(updateInstallMessage = "安装包缺少本地校验记录，请重新下载。") }
-            return
-        }
-        val actualHash = withContext(kotlinx.coroutines.Dispatchers.IO) { updateDownloader.sha256(apk) }
-        if (actualHash != expectedHash) {
-            updateDownloader.delete(apk)
-            downloadedFile = null
-            downloadedVersion = null
-            _state.update {
-                it.copy(
-                    update = it.update.copy(
-                        task = it.update.task.copy(
-                            state = UpdateDownloadState.Failed,
-                            error = "安装包本地校验失败，已删除，请重新下载。",
-                        )
-                    )
-                )
-            }
-            return
-        }
-        val packageProblem = withContext(kotlinx.coroutines.Dispatchers.IO) {
-            updateDownloader.verifyPackage(apk, version)
-        }
-        if (packageProblem != null) {
-            updateDownloader.delete(apk)
-            downloadedFile = null
-            downloadedVersion = null
-            _state.update {
-                it.copy(
-                    update = it.update.copy(
-                        task = it.update.task.copy(
-                            state = UpdateDownloadState.Failed,
-                            error = packageProblem,
-                        )
-                    )
-                )
-            }
-            return
-        }
-        val saveFailure = ensureNotesSavedForInstall()
-        if (saveFailure != null) {
-            _state.update { it.copy(updateInstallMessage = saveFailure) }
-            return
-        }
-        // Recheck at the actual handoff point: a recording may have started while the APK was
-        // being hashed or the notebook checkpoint was running. A server switch or a newer check
-        // also invalidates this handoff, even if the old file still exists momentarily.
-        if (serverIdentityFor(serverSettingsStore.getBaseUrl()) != serverIdentity) {
-            invalidateUpdateForServerChange()
-            _state.update {
-                it.copy(updateInstallMessage = "服务器或更新状态已变化，已取消本次安装，请重新检查更新。")
-            }
-            return
-        }
-        if (generation != updateGeneration) {
-            _state.update {
-                it.copy(updateInstallMessage = "服务器或更新状态已变化，已取消本次安装，请重新检查更新。")
-            }
-            return
-        }
-        val currentTask = state.value.update.task
-        if (currentTask.state != UpdateDownloadState.ReadyToInstall ||
-            currentTask.targetVersion != version ||
-            currentTask.serverIdentity != serverIdentity ||
-            currentTask.sourceUrl == null ||
-            validateReleaseUrl(currentTask.sourceUrl) != currentTask.sourceUrl ||
-            currentTask.sha256 != expectedHash
-        ) {
-            _state.update { it.copy(updateInstallMessage = "安装包状态已变化，请重新下载。") }
-            return
-        }
-        if (!isNewerRelease(appVersionName(), version)) {
-            _state.update { it.copy(updateInstallMessage = "当前安装版本已不低于下载的 v$version，无需安装。") }
-            return
-        }
-        if (recordings.state.value.session?.active == true || recordings.state.value.preparing) {
-            _state.update { it.copy(updateInstallMessage = "录音结束后可安装") }
-            return
-        }
-        when (updateInstaller.handoff(apk, version)) {
-            InstallHandoff.Started -> _state.update {
-                it.copy(updateInstallMessage = "已交给系统安装器，请在系统确认页完成更新。")
-            }
-            InstallHandoff.NeedsUnknownSources -> {
-                val opened = runCatching {
-                    appContext.startActivity(updateInstaller.unknownSourcesIntent())
-                }.isSuccess
-                _state.update {
-                    it.copy(
-                        updateInstallMessage = if (opened) {
-                            "请允许 PIM 安装未知来源应用，返回后再次点击安装更新。"
-                        } else {
-                            "无法打开未知来源授权页，请在系统设置中允许 PIM 安装应用后重试。"
-                        }
-                    )
-                }
-            }
-            InstallHandoff.Failed -> _state.update {
-                it.copy(updateInstallMessage = "安装包无法交给系统安装器，请重新下载。")
-            }
         }
     }
 
     /**
-     * The installer replaces the process, so every locally edited document must be durable
-     * before the system confirmation is opened. Upload queues are persisted by their own
-     * repositories; this check deliberately fails closed when any note cannot be confirmed.
+     * The server publishes the release page, not an APK body or digest. Opening it in the
+     * system browser keeps download and installation decisions outside this app.
      */
-    private suspend fun ensureNotesSavedForInstall(): String? {
-        notes.initialize()
-        val before = notes.state.value
-        if (!before.loaded || before.loadFailed || before.errors.isNotEmpty()) {
-            return "笔记尚未完整保存，先不进入安装；队列和当前输入均保留。"
-        }
-        for ((id, document) in before.documents) {
-            if (before.savedRevisions[id] == document.revision) continue
-            try {
-                notes.checkpoint(id)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                return "当前输入尚未保存，先不进入安装；笔记与队列均保留。"
+    fun openReleasePage() {
+        val update = state.value.update
+        val url = update.downloadUrl ?: return
+        if (!update.hasAvailableUpdate() || validateReleaseUrl(url) != url) return
+        when (releaseBrowser.open(url)) {
+            ReleasePageResult.Opened -> _state.update {
+                it.copy(updateOpenMessage = "已打开浏览器查看 v${update.latestVersion}；下载与安装由浏览器和系统处理。")
+            }
+            ReleasePageResult.NoBrowser -> _state.update {
+                it.copy(updateOpenMessage = "没有可用的浏览器；请在设备上安装或启用浏览器后重试。")
             }
         }
-        val after = notes.state.value
-        if (after.errors.isNotEmpty() ||
-            after.documents.any { (id, document) -> after.savedRevisions[id] != document.revision }
-        ) {
-            return "当前输入尚未保存，先不进入安装；笔记与队列均保留。"
-        }
-        return null
     }
 
     private fun appVersionName(): String {
@@ -1209,8 +890,6 @@ class SettingsViewModel @Inject constructor(
                 versionCode = vc,
                 gitSha = sha,
                 update = it.update.copy(currentVersion = vn),
-                recordingInProgress = recordings.state.value.session?.active == true ||
-                    recordings.state.value.preparing,
             )
         }
         viewModelScope.launch { checkUpdateIfDue() }

@@ -110,6 +110,7 @@ internal fun InkCard(id: String, ink: InkData, readOnly: Boolean, onChange: (Ink
     var resizing by remember { mutableStateOf<InkData?>(null) }
     val (brush, setBrush) = rememberInkPenPreference()
     val shown = resizing ?: ink
+    val paperColor = PimLightColorScheme.surface
     val gridColor = PimLightColorScheme.outlineVariant
     val paperText = PimLightColorScheme.onSurfaceVariant
     val density = LocalDensity.current.density
@@ -249,7 +250,8 @@ internal fun InkCard(id: String, ink: InkData, readOnly: Boolean, onChange: (Ink
             Box(Modifier.width((shown.width * scale).dp).height((shown.height * scale).dp)
                 .clip(MaterialTheme.shapes.medium)
                 .border(d.borderWidth, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                .background(PimLightColorScheme.surface)) {
+                .background(paperColor)
+                .testTag("ink-paper-$id")) {
                 Canvas(Modifier.fillMaxSize()) {
                     val step = d.inkGridSpacing.toPx()
                     var x = step

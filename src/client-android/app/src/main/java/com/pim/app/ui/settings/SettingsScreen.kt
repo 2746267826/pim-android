@@ -40,7 +40,6 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -86,7 +85,6 @@ import com.pim.app.ui.permissions.permissionSettingRows
 import com.pim.app.ui.status.repeatConnectionProbePolling
 import com.pim.app.ui.theme.AppearanceMode
 import com.pim.app.update.UpdateCheckOutcome
-import com.pim.app.update.UpdateDownloadState
 import com.pim.app.update.displayOutcome
 import com.pim.app.update.hasAvailableUpdate
 import kotlinx.coroutines.CancellationException
@@ -719,17 +717,13 @@ private fun UpdateMaintenanceStatus(
     viewModel: SettingsViewModel,
 ) = UpdateMaintenanceStatus(
     state = state,
-    onDownload = viewModel::startUpdateDownload,
-    onCancelDownload = viewModel::cancelUpdateDownload,
-    onInstall = { viewModel.requestInstallUpdate() },
+    onOpenReleasePage = viewModel::openReleasePage,
 )
 
 @Composable
 internal fun UpdateMaintenanceStatus(
     state: SettingsUiState,
-    onDownload: () -> Unit,
-    onCancelDownload: () -> Unit,
-    onInstall: () -> Unit,
+    onOpenReleasePage: () -> Unit,
 ) {
     val update = state.update
     val failed = update.outcome == UpdateCheckOutcome.Failed
@@ -778,7 +772,6 @@ internal fun UpdateMaintenanceStatus(
 
     val available = update.hasAvailableUpdate()
     if (available && update.latestVersion != null) {
-        val taskVersion = update.task.targetVersion
         Text(
             text = "发现新版本 v${update.latestVersion}",
             style = MaterialTheme.typography.titleMedium,
@@ -789,70 +782,17 @@ internal fun UpdateMaintenanceStatus(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        when (update.task.state) {
-            UpdateDownloadState.Idle -> Button(
-                onClick = onDownload,
-                modifier = Modifier.fillMaxWidth().testTag("settings-update-download"),
-            ) { Text("下载更新") }
-            UpdateDownloadState.Downloading -> {
-                val total = update.task.totalBytes
-                val progress = if (total > 0) {
-                    (update.task.downloadedBytes.toFloat() / total).coerceIn(0f, 1f)
-                } else 0f
-                LinearProgressIndicator(
-                    progress = progress,
-                    modifier = Modifier.fillMaxWidth().testTag("settings-update-progress"),
-                )
-                Text(
-                    text = if (total > 0) {
-                        "下载中 ${update.task.downloadedBytes / 1024 / 1024} / ${total / 1024 / 1024} MB"
-                    } else {
-                        "下载中 ${update.task.downloadedBytes / 1024} KB"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                TextButton(onClick = onCancelDownload) { Text("取消下载") }
-            }
-            UpdateDownloadState.Verifying -> Text("下载完成，正在记录安装包本地摘要…")
-            UpdateDownloadState.ReadyToInstall -> {
-                Text(
-                    text = "已下载 v${taskVersion ?: update.latestVersion}，来源检查通过；等待你确认安装。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                if (available && taskVersion != null && taskVersion != update.latestVersion) {
-                    Text(
-                        text = "当前安装包仍固定为 v$taskVersion；服务器已提供 v${update.latestVersion}。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    TextButton(onClick = onDownload) { Text("下载 v${update.latestVersion}") }
-                }
-                Button(
-                    onClick = onInstall,
-                    enabled = !state.recordingInProgress,
-                    modifier = Modifier.fillMaxWidth().testTag("settings-update-install"),
-                ) { Text("安装更新") }
-                if (state.recordingInProgress) {
-                    Text(
-                        text = "录音结束后可安装",
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                }
-            }
-            UpdateDownloadState.Failed -> {
-                Text(
-                    text = "下载失败：${update.task.error ?: "请重试"}",
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Button(
-                    onClick = onDownload,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("重新下载") }
-            }
-        }
+        Button(
+            onClick = onOpenReleasePage,
+            modifier = Modifier.fillMaxWidth().testTag("settings-update-open"),
+        ) { Text("在浏览器中打开下载页") }
+        Text(
+            text = "PIM 不直接下载应用包，也不代替系统安装；浏览器负责下载，是否安装由系统确认。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
-    state.updateInstallMessage?.let {
+    state.updateOpenMessage?.let {
         Text(it, style = MaterialTheme.typography.bodySmall)
     }
 }

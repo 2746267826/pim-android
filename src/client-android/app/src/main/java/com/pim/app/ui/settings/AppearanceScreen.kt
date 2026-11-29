@@ -52,7 +52,7 @@ fun AppearanceScreen(
                 }
             }
             Text(
-                text = "跟随系统会随设备浅色/深色设置变化。深色背景使用纯黑 #000000，照片和手写纸面保留原色。",
+                text = "跟随系统会随设备浅色/深色设置变化。深色界面使用纯黑 #000000；照片和手写纸面保持原色，便于辨认笔迹。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

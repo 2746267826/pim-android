@@ -30,7 +30,7 @@ class UpdateStateTest {
     }
 
     @Test
-    fun downloadUrlMustBeTheOfficialHttpsReleaseAsset() {
+    fun releasePageUrlMustBeTheOfficialHttpsReleaseAsset() {
         assertEquals(
             "https://github.com/2746267826/pim-android/releases/download/android-v1/pim.apk",
             validateReleaseUrl(
@@ -51,17 +51,10 @@ class UpdateStateTest {
         )
         assertNull(validateReleaseUrl("javascript:alert(1)"))
         assertNull(validateReleaseUrl(null))
-        assertEquals(
-            "https://release-assets.githubusercontent.com/github-production-release-asset/pim.apk",
-            validateReleaseRedirectUrl(
-                "https://release-assets.githubusercontent.com/github-production-release-asset/pim.apk"
-            ),
-        )
-        assertNull(validateReleaseRedirectUrl("https://evil.example/pim.apk"))
     }
 
     @Test
-    fun onlyANewerTrustedReleaseWithASafeSourceOffersDownload() {
+    fun onlyANewerTrustedReleaseWithASafeSourceOffersTheReleasePage() {
         val available = UpdateUiState(
             outcome = UpdateCheckOutcome.UpdateAvailable,
             currentVersion = "2026.08.9",
@@ -108,7 +101,7 @@ class UpdateStateTest {
             currentVersion = "2026.08.9",
             latestVersion = "2026.08.10",
             downloadUrl = null,
-            error = "下载来源不可接受",
+            error = "发布来源不可接受",
         )
         assertEquals(UpdateCheckOutcome.Failed, response.displayOutcome())
         assertFalse(response.hasAvailableUpdate())

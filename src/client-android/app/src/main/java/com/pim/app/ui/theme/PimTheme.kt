@@ -20,13 +20,12 @@ object PimTheme {
 
 @Composable
 fun PimTheme(
-    darkTheme: Boolean = false,
+    darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
     colorScheme: ColorScheme = if (darkTheme) PimDarkColorScheme else PimLightColorScheme,
     statusColors: PimStatusColors = if (darkTheme) PimDarkStatusColors else PimLightStatusColors,
     dimensions: PimDimensions = PimDefaultDimensions,
     content: @Composable () -> Unit
 ) {
-    // Keep the existing light default; a system-wide dark-mode setting is a separate change.
     CompositionLocalProvider(
         LocalPimDimensions provides dimensions,
         LocalPimStatusColors provides statusColors

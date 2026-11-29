@@ -7,10 +7,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
+import com.pim.app.ui.theme.AppearanceMode
+import com.pim.app.ui.theme.PimAppTheme
 import com.pim.app.ui.theme.PimTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -131,6 +135,36 @@ class InkCardD04Test {
             up()
         }
         compose.waitUntil(5_000) { ink.value.strokes.isEmpty() }
+    }
+
+    @Test fun handwrittenPaperStaysLightWhenTheAppIsDark() {
+        val id = newNoteId()
+        compose.setContent {
+            PimAppTheme(appearance = AppearanceMode.Dark) {
+                Column(Modifier.fillMaxSize()) {
+                    InkCard(id, InkData(), readOnly = true, onChange = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val pixels = compose.onNodeWithTag("ink-paper-$id").captureToImage().toPixelMap()
+        var lightSamples = 0
+        var samples = 0
+        var x = 2
+        while (x < pixels.width) {
+            var y = 2
+            while (y < pixels.height) {
+                val pixel = pixels[x, y]
+                if (pixel.red > 0.9f && pixel.green > 0.9f && pixel.blue > 0.9f) {
+                    lightSamples++
+                }
+                samples++
+                y += 6
+            }
+            x += 6
+        }
+        assertTrue("手写纸面不应随深色主题变黑：$lightSamples/$samples 个采样点为浅色", lightSamples * 2 > samples)
     }
 
     private fun preferences() = context.getSharedPreferences(

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PIM</string>
+    <string name="quick_note_short_label">语音笔记</string>
+    <string name="quick_note_long_label">新建 PIM 语音笔记并录音</string>
+    <string name="quick_note_widget_action">新建语音笔记</string>
+    <string name="quick_note_widget_description">一键新建 PIM 笔记并开始录音</string>
+    <string name="quick_note_tile_label">语音笔记</string>
+    <string name="quick_note_tile_subtitle">新建并开始录音</string>
+</resources>

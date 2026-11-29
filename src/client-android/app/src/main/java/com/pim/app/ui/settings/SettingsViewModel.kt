@@ -1,7 +1,6 @@
 package com.pim.app.ui.settings
 
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.lifecycle.ViewModel
@@ -26,14 +25,23 @@ import com.pim.app.schedule.ScheduleCacheStore
 import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.PolicyTransitionHistorySource
 import com.pim.app.status.PolicyTransitionSnapshot
-import com.pim.core.contract.ClientShellLatestResponse
-import com.pim.core.network.ApiService
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerUrlValidator
 import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginResult
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.ServerSettingsStore
+import com.pim.app.update.ReleaseBrowser
+import com.pim.app.update.ReleasePageResult
+import com.pim.app.update.UPDATE_CHECK_INTERVAL_MILLIS
+import com.pim.app.update.UpdateCheckClient
+import com.pim.app.update.UpdateCheckSchedule
+import com.pim.app.update.UpdateUiState
+import com.pim.app.update.isNewerRelease
+import com.pim.app.update.releaseVersionProblem
+import com.pim.app.update.validateReleaseUrl
+import com.pim.app.update.UpdateCheckOutcome
+import com.pim.app.update.hasAvailableUpdate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -42,7 +50,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import java.time.Instant
 import timber.log.Timber
 
 enum class DiagnosticClearFeedback {
@@ -81,11 +93,8 @@ data class SettingsUiState(
     val appVersion: String = "unknown",
     val versionCode: Long = 0,
     val gitSha: String = "unknown",
-    val hasUpdate: Boolean = false,
-    val latestVersion: String? = null,
-    val updateUrl: String? = null,
-    val updateError: String? = null,
-    val updateCheckedAt: String? = null,
+    val update: UpdateUiState = UpdateUiState(),
+    val updateOpenMessage: String? = null,
     /** WO-ANDROID-POLICY-TRANSITION-20260928 REQ-5：30 天窗口内的切换记录（时间倒序）。 */
     val policyHistory: List<PolicyTransitionSnapshot> = emptyList(),
     /** REQ-5：30 天窗口内条数（「30 天内共 N 条」逐字取它，AC-5.4）。 */
@@ -117,17 +126,22 @@ class SettingsViewModel @Inject constructor(
     private val runningStateRestorer: RunningStateRestorer,
     private val webViewSiteDataCleaner: WebViewSiteDataCleaner,
     private val scheduleCacheStore: ScheduleCacheStore,
-    private val api: ApiService,
+    private val updateCheckClient: UpdateCheckClient,
+    private val releaseBrowser: ReleaseBrowser,
     private val policyTransitionHistorySource: PolicyTransitionHistorySource,
     private val policyTransitionWriteFailureSource: PolicyTransitionWriteFailureSource,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+    private val updatePrefs = appContext.getSharedPreferences("pim_update_check", Context.MODE_PRIVATE)
+    private val checking = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var updateJob: Job? = null
+    private var updateGeneration = 0
 
     init {
         refresh(runProbe = false)
-        viewModelScope.launch { checkUpdate() }
+        viewModelScope.launch { checkUpdateIfDue() }
         observePolicyTransitionHistory()
     }
 
@@ -533,67 +547,285 @@ class SettingsViewModel @Inject constructor(
         _state.update { it.copy(collectionStatus = "持续采集已关闭。") }
     }
 
-    fun isNewer(current: String?, remote: String?): Boolean {
-        if (remote.isNullOrBlank()) return false
-        if (current.isNullOrBlank()) return true
-        fun parseN(v: String): Int? {
-            val t = v.trim().trimStart('v', 'V')
-            if (t.isEmpty()) return null
-            val core = t.split("+", "-").firstOrNull()?.trim() ?: return null
-            if (core.isEmpty()) return null
-            return core.split(".").lastOrNull()?.toIntOrNull()
+    fun isNewer(current: String?, remote: String?): Boolean = isNewerRelease(current, remote)
+
+    /**
+     * Automatic checks advance only after a successful platform lookup. A previous trusted
+     * result stays visible when the current lookup fails, with its own timestamp.
+     */
+    suspend fun checkUpdateIfDue(force: Boolean = false) {
+        val identity = serverIdentityFor(serverSettingsStore.getBaseUrl())
+        if (identity == null) {
+            if (state.value.update.outcome != UpdateCheckOutcome.NotChecked ||
+                state.value.update.latestVersion != null
+            ) {
+                invalidateUpdateForServerChange()
+            }
+            return
         }
-        val rn = parseN(remote)
-        val cn = parseN(current)
-        if (rn != null && cn != null) return rn > cn
-        return remote.trim() > current.trim()
+        resetUpdateIfServerChanged(identity)
+        val schedule = UpdateCheckSchedule(updatePrefs.getLong(KEY_LAST_SUCCESS, 0L))
+        if (!schedule.isDue(System.currentTimeMillis(), force)) {
+            val current = appVersionName()
+            _state.update { it.copy(update = it.update.copy(currentVersion = current)) }
+            // Do not erase a failure that the user just saw merely because the last successful
+            // check is still inside the 24-hour window. A fresh UI state can still restore the
+            // trusted summary below.
+            if (state.value.update.outcome != UpdateCheckOutcome.Failed) {
+                restoreTrustedSummary(current)
+            }
+            return
+        }
+        checkUpdateInternal()
     }
 
     suspend fun checkUpdate() {
-        try {
-            val latest = api.getClientLatest()
-            if (latest.error != null) {
-                Timber.w("update check failed ${latest.error}")
-                _state.update { it.copy(updateError = latest.error, updateCheckedAt = latest.checkedAt) }
-                return
-            }
-            val current = appVersionName()
-            val checkedAt = latest.checkedAt
-            if (isNewer(current, latest.androidVersion)) {
-                _state.update {
-                    it.copy(
-                        hasUpdate = true,
-                        latestVersion = latest.androidVersion,
-                        updateUrl = latest.androidUrl,
-                        updateCheckedAt = checkedAt,
-                        updateError = null
-                    )
-                }
-            } else {
-                _state.update {
-                    it.copy(
-                        hasUpdate = false,
-                        latestVersion = latest.androidVersion,
-                        updateUrl = latest.androidUrl,
-                        updateCheckedAt = checkedAt,
-                        updateError = null
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Timber.w(e, "update check exception")
-            _state.update { it.copy(updateError = e.message) }
-        }
+        checkUpdateInternal()
     }
 
     fun checkUpdateAsync() {
-        viewModelScope.launch { checkUpdate() }
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch { checkUpdateInternal() }
+    }
+
+    fun checkUpdateIfDueAsync() {
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch { checkUpdateIfDue(force = false) }
     }
 
     suspend fun refreshUpdateForVisibleScreen(): Long {
-        checkUpdate()
-        return 6 * 60 * 60 * 1000L
+        checkUpdateIfDue(force = false)
+        return UPDATE_CHECK_INTERVAL_MILLIS
+    }
+
+    private suspend fun checkUpdateInternal() {
+        if (!checking.compareAndSet(false, true)) return
+        try {
+            checkUpdateInternalLocked()
+        } finally {
+            checking.set(false)
+        }
+    }
+
+    private suspend fun checkUpdateInternalLocked() {
+        val serverIdentity = serverIdentityFor(serverSettingsStore.getBaseUrl())
+        if (serverIdentity == null) {
+            invalidateUpdateForServerChange()
+            return
+        }
+        resetUpdateIfServerChanged(serverIdentity)
+        val schedule = UpdateCheckSchedule(updatePrefs.getLong(KEY_LAST_SUCCESS, 0L))
+        val generation = ++updateGeneration
+        val current = appVersionName()
+        _state.update {
+            it.copy(
+                updateOpenMessage = null,
+                update = it.update.copy(
+                    outcome = UpdateCheckOutcome.Checking,
+                    currentVersion = current,
+                    error = null,
+                )
+            )
+        }
+        try {
+            val latest = withTimeout(20_000) { updateCheckClient.getLatest() }
+            if (generation != updateGeneration) return
+            if (serverIdentityFor(serverSettingsStore.getBaseUrl()) != serverIdentity) {
+                invalidateUpdateForServerChange()
+                return
+            }
+            if (!latest.error.isNullOrBlank()) {
+                Timber.w("update check failed %s", latest.error)
+                applyCheckFailure(latest.error.orEmpty(), trustedAt = latest.checkedAt)
+                return
+            }
+            val remote = latest.androidVersion?.trim()?.takeIf { it.isNotEmpty() }
+            val url = validateReleaseUrl(latest.androidUrl)
+            val checkedAt = latest.checkedAt ?: Instant.now().toString()
+            if (remote == null) {
+                updatePrefs.edit()
+                    .remove(KEY_LAST_SUCCESS)
+                    .remove(KEY_TRUSTED_VERSION)
+                    .remove(KEY_TRUSTED_URL)
+                    .remove(KEY_TRUSTED_AT)
+                    .remove(KEY_TRUSTED_SERVER)
+                    .commit()
+                _state.update {
+                    it.copy(
+                        update = it.update.copy(
+                            outcome = UpdateCheckOutcome.NoApplicableRelease,
+                            currentVersion = current,
+                            latestVersion = null,
+                            downloadUrl = null,
+                            checkedAt = checkedAt,
+                            lastTrustedOutcome = null,
+                            lastTrustedCheckedAt = null,
+                            lastTrustedLatestVersion = null,
+                            error = "暂未获取到适用版本",
+                        )
+                    )
+                }
+                return
+            }
+            val versionProblem = releaseVersionProblem(current, remote)
+            if (versionProblem != null) {
+                applyCheckFailure("版本信息解析失败：$versionProblem", trustedAt = checkedAt)
+                return
+            }
+            val newer = isNewerRelease(current, remote)
+            val outcome = when {
+                !newer -> UpdateCheckOutcome.UpToDate
+                url == null -> UpdateCheckOutcome.Failed
+                else -> UpdateCheckOutcome.UpdateAvailable
+            }
+            if (outcome != UpdateCheckOutcome.Failed) {
+                val nextSchedule = schedule.recordSuccess(System.currentTimeMillis())
+                updatePrefs.edit()
+                    .putLong(KEY_LAST_SUCCESS, nextSchedule.lastSuccessfulAtMillis)
+                    .putString(KEY_TRUSTED_VERSION, remote)
+                    .putString(KEY_TRUSTED_URL, url)
+                    .putString(KEY_TRUSTED_AT, checkedAt)
+                    .putString(KEY_TRUSTED_SERVER, serverIdentity)
+                    .commit()
+            }
+            _state.update {
+                it.copy(
+                    update = it.update.copy(
+                        outcome = outcome,
+                        currentVersion = current,
+                        latestVersion = remote,
+                        downloadUrl = url,
+                        checkedAt = checkedAt,
+                        lastTrustedOutcome = if (outcome != UpdateCheckOutcome.Failed) {
+                            outcome
+                        } else {
+                            it.update.lastTrustedOutcome
+                        },
+                        lastTrustedCheckedAt = if (outcome != UpdateCheckOutcome.Failed) {
+                            checkedAt
+                        } else {
+                            it.update.lastTrustedCheckedAt
+                        },
+                        lastTrustedLatestVersion = if (outcome != UpdateCheckOutcome.Failed) {
+                            remote
+                        } else {
+                            it.update.lastTrustedLatestVersion
+                        },
+                        error = if (url == null && newer) {
+                            "发现新版 $remote，但下载地址不是可接受的 HTTPS 发布来源。"
+                        } else null,
+                    )
+                )
+            }
+        } catch (error: Exception) {
+            if (error is CancellationException && error !is TimeoutCancellationException) throw error
+            if (generation != updateGeneration) return
+            if (serverIdentityFor(serverSettingsStore.getBaseUrl()) != serverIdentity) {
+                invalidateUpdateForServerChange()
+                return
+            }
+            Timber.w(error, "update check exception")
+            applyCheckFailure(updateCheckErrorMessage(error), trustedAt = null)
+        }
+    }
+
+    private fun updateCheckErrorMessage(error: Exception): String = when {
+        error is TimeoutCancellationException -> "检查更新超时，请稍后重试。"
+        error is java.io.IOException -> "网络不可用或请求失败：${error.message ?: "I/O 错误"}"
+        error is kotlinx.serialization.SerializationException -> "版本信息解析失败，请稍后重试。"
+        else -> "检查更新失败：${error.message ?: error::class.java.simpleName}"
+    }
+
+    private fun applyCheckFailure(message: String, trustedAt: String?) {
+        val current = appVersionName()
+        restoreTrustedSummary(current)
+        val trusted = state.value.update
+        _state.update {
+            it.copy(
+                update = it.update.copy(
+                    outcome = UpdateCheckOutcome.Failed,
+                    currentVersion = current,
+                    checkedAt = trustedAt,
+                    lastTrustedOutcome = trusted.outcome.takeIf {
+                        it == UpdateCheckOutcome.UpToDate ||
+                            it == UpdateCheckOutcome.UpdateAvailable
+                    },
+                    lastTrustedCheckedAt = trusted.lastTrustedCheckedAt,
+                    lastTrustedLatestVersion = trusted.lastTrustedLatestVersion,
+                    error = message,
+                )
+            )
+        }
+    }
+
+    private fun restoreTrustedSummary(current: String) {
+        val identity = serverIdentityFor(serverSettingsStore.getBaseUrl()) ?: return
+        resetUpdateIfServerChanged(identity)
+        val version = updatePrefs.getString(KEY_TRUSTED_VERSION, null)
+        val url = updatePrefs.getString(KEY_TRUSTED_URL, null)
+        val at = updatePrefs.getString(KEY_TRUSTED_AT, null)
+        if (version == null && at == null) return
+        val trustedUrl = validateReleaseUrl(url)
+        val newer = version != null && isNewerRelease(current, version)
+        val outcome = when {
+            version == null -> state.value.update.outcome
+            !newer -> UpdateCheckOutcome.UpToDate
+            trustedUrl == null -> UpdateCheckOutcome.Failed
+            else -> UpdateCheckOutcome.UpdateAvailable
+        }
+        _state.update {
+            it.copy(
+                update = it.update.copy(
+                    outcome = outcome,
+                    currentVersion = current,
+                    lastTrustedOutcome = outcome,
+                    lastTrustedLatestVersion = version,
+                    lastTrustedCheckedAt = at,
+                    latestVersion = version,
+                    downloadUrl = trustedUrl,
+                    error = if (version != null && newer && trustedUrl == null) {
+                        "上次可信版本缺少可接受的 HTTPS 下载来源。"
+                    } else {
+                        it.update.error
+                    },
+                )
+            )
+        }
+    }
+
+    private fun resetUpdateIfServerChanged(identity: String) {
+        if (updatePrefs.getString(KEY_TRUSTED_SERVER, null) == identity) return
+        invalidateUpdateForServerChange()
+    }
+
+    private fun invalidateUpdateForServerChange() {
+        updateGeneration++
+        updatePrefs.edit().clear().commit()
+        val current = appVersionName()
+        _state.update {
+            it.copy(
+                update = UpdateUiState(currentVersion = current),
+                updateOpenMessage = null,
+            )
+        }
+    }
+
+    /**
+     * The server publishes the release page, not an APK body or digest. Opening it in the
+     * system browser keeps download and installation decisions outside this app.
+     */
+    fun openReleasePage() {
+        val update = state.value.update
+        val url = update.downloadUrl ?: return
+        if (!update.hasAvailableUpdate() || validateReleaseUrl(url) != url) return
+        when (releaseBrowser.open(url)) {
+            ReleasePageResult.Opened -> _state.update {
+                it.copy(updateOpenMessage = "已打开浏览器查看 v${update.latestVersion}；下载与安装由浏览器和系统处理。")
+            }
+            ReleasePageResult.NoBrowser -> _state.update {
+                it.copy(updateOpenMessage = "没有可用的浏览器；请在设备上安装或启用浏览器后重试。")
+            }
+        }
     }
 
     private fun appVersionName(): String {
@@ -656,10 +888,11 @@ class SettingsViewModel @Inject constructor(
                 continuousCollectionEnabled = collectionIntent,
                 appVersion = vn,
                 versionCode = vc,
-                gitSha = sha
+                gitSha = sha,
+                update = it.update.copy(currentVersion = vn),
             )
         }
-        viewModelScope.launch { checkUpdate() }
+        viewModelScope.launch { checkUpdateIfDue() }
 
         viewModelScope.launch {
             runCatching {
@@ -772,6 +1005,9 @@ class SettingsViewModel @Inject constructor(
         val success = runCatching {
             serverSettingsStore.setBaseUrl(newUrl)
         }.isSuccess
+        if (success && oldIdentity != serverIdentityFor(newUrl)) {
+            invalidateUpdateForServerChange()
+        }
 
         val shouldClearSiteData = oldOrigin != null && newOrigin != oldOrigin
             && (clearedOldSession || success)
@@ -968,6 +1204,14 @@ class SettingsViewModel @Inject constructor(
         return runCatching {
             PimServerEndpoints.from(url).apiBaseUrl.toString()
         }.getOrNull()
+    }
+
+    companion object {
+        private const val KEY_LAST_SUCCESS = "last_success_millis"
+        private const val KEY_TRUSTED_VERSION = "trusted_version"
+        private const val KEY_TRUSTED_URL = "trusted_url"
+        private const val KEY_TRUSTED_AT = "trusted_checked_at"
+        private const val KEY_TRUSTED_SERVER = "trusted_server"
     }
 }
 

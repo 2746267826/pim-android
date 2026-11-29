@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pim_window_background">#FFF7F9FC</color>
+    <color name="quick_note_widget_background">#FFFFFFFF</color>
+    <color name="quick_note_widget_border">#FFD9E1ED</color>
+    <color name="quick_note_widget_text">#FF14243B</color>
+</resources>

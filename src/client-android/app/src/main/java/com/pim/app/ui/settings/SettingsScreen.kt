@@ -1,5 +1,6 @@
 package com.pim.app.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,7 +22,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
@@ -43,7 +43,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,6 +83,10 @@ import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.ui.components.PimSection
 import com.pim.app.ui.permissions.permissionSettingRows
 import com.pim.app.ui.status.repeatConnectionProbePolling
+import com.pim.app.ui.theme.AppearanceMode
+import com.pim.app.update.UpdateCheckOutcome
+import com.pim.app.update.displayOutcome
+import com.pim.app.update.hasAvailableUpdate
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.time.Instant
@@ -100,6 +103,10 @@ fun SettingsScreen(
      */
     scrollToPolicyTransitionHistory: Boolean = false,
     onPolicyTransitionHistoryScrolled: () -> Unit = {},
+    onLoginSucceeded: () -> Unit = {},
+    appearance: AppearanceMode = AppearanceMode.FollowSystem,
+    appearanceSaveError: String? = null,
+    onAppearanceChange: (AppearanceMode) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     keepAliveViewModel: KeepAliveViewModel = hiltViewModel(),
     eventMuteViewModel: EventMuteViewModel = hiltViewModel()
@@ -113,10 +120,19 @@ fun SettingsScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
+    var lastLoggedIn by rememberSaveable { mutableStateOf(state.isLoggedIn) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scrollState = rememberScrollState()
     val policyHistoryRequester = remember { BringIntoViewRequester() }
+
+    BackHandler(enabled = showAppearance) { showAppearance = false }
+
+    LaunchedEffect(state.isLoggedIn) {
+        if (state.isLoggedIn && !lastLoggedIn) onLoginSucceeded()
+        lastLoggedIn = state.isLoggedIn
+    }
 
     // REQ-3（D-10）：从状态页告警的动作按钮进来时，把「策略切换历史」板块滚进视野。
     LaunchedEffect(scrollToPolicyTransitionHistory) {
@@ -169,6 +185,17 @@ fun SettingsScreen(
             onToggleManual = keepAliveViewModel::setManualCompleted,
             onBack = { showGuidance = false },
             modifier = modifier
+        )
+        return
+    }
+
+    if (showAppearance) {
+        AppearanceScreen(
+            appearance = appearance,
+            saveError = appearanceSaveError,
+            onSelect = onAppearanceChange,
+            onBack = { showAppearance = false },
+            modifier = modifier,
         )
         return
     }
@@ -236,6 +263,31 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("设置", style = MaterialTheme.typography.titleLarge)
+
+        PimSection("外观") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAppearance = true }
+                    .testTag("settings-appearance")
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("外观")
+                    Text(
+                        text = appearance.label(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    Icons.Default.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         PimSection("API 地址") {
             OutlinedTextField(
@@ -630,7 +682,7 @@ fun SettingsScreen(
             }
         }
 
-        PimSection("关于 PIM") {
+        PimSection("应用维护") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -649,54 +701,99 @@ fun SettingsScreen(
             }
             OutlinedButton(
                 onClick = { viewModel.checkUpdateAsync() },
+                enabled = state.update.outcome != UpdateCheckOutcome.Checking,
                 modifier = Modifier.fillMaxWidth().testTag("settings-check-update")
             ) {
-                Text("检查更新")
+                Text(if (state.update.outcome == UpdateCheckOutcome.Checking) "正在检查更新…" else "检查更新")
             }
-            state.latestVersion?.let {
-                Text(
-                    text = "最新版本：$it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            state.updateCheckedAt?.let {
-                Text(
-                    text = "检查时间：$it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            state.updateError?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            if (!state.hasUpdate && state.latestVersion != null && state.updateError == null) {
-                Text(
-                    text = "已是最新版本",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            UpdateMaintenanceStatus(state, viewModel)
         }
+    }
+}
 
-        if (state.hasUpdate) {
-            Snackbar(
-                action = {
-                    Button(onClick = {
-                        val url = state.updateUrl
-                        if (!url.isNullOrBlank()) {
-                            try {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            } catch (_: Exception) {}
-                        }
-                    }) { Text("去下载") }
-                }
-            ) { Text("发现新版 v${state.latestVersion}") }
+@Composable
+private fun UpdateMaintenanceStatus(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) = UpdateMaintenanceStatus(
+    state = state,
+    onOpenReleasePage = viewModel::openReleasePage,
+)
+
+@Composable
+internal fun UpdateMaintenanceStatus(
+    state: SettingsUiState,
+    onOpenReleasePage: () -> Unit,
+) {
+    val update = state.update
+    val failed = update.outcome == UpdateCheckOutcome.Failed
+    val displayedOutcome = update.displayOutcome()
+    update.lastTrustedCheckedAt?.let {
+        Text(
+            text = "上次可信检查：$it",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (failed) {
+        Text(
+            text = "检查更新失败：${update.error ?: "网络或版本信息解析失败"}",
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    when (displayedOutcome) {
+        UpdateCheckOutcome.NotChecked -> Unit
+        UpdateCheckOutcome.Checking -> Text("正在向当前服务器核对 Android 发布信息…")
+        UpdateCheckOutcome.UpToDate -> Text(
+            text = if (failed) {
+                "上次成功核对：已是最新版本（${update.currentVersion}）"
+            } else {
+                "已是最新版本（${update.currentVersion}）"
+            },
+            color = MaterialTheme.colorScheme.primary,
+        )
+        UpdateCheckOutcome.NoApplicableRelease -> {
+            Text("暂未获取到适用版本")
+            Text(
+                text = "服务器尚未返回 Android 安装包；可稍后重试。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        UpdateCheckOutcome.Failed -> Unit
+        UpdateCheckOutcome.UpdateAvailable -> if (failed) {
+            Text(
+                text = "仍保留上次可信结果：${update.lastTrustedLatestVersion}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    val available = update.hasAvailableUpdate()
+    if (available && update.latestVersion != null) {
+        Text(
+            text = "发现新版本 v${update.latestVersion}",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = "当前版本 ${update.currentVersion}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = onOpenReleasePage,
+            modifier = Modifier.fillMaxWidth().testTag("settings-update-open"),
+        ) { Text("在浏览器中打开下载页") }
+        Text(
+            text = "PIM 不直接下载应用包，也不代替系统安装；浏览器负责下载，是否安装由系统确认。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    state.updateOpenMessage?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall)
     }
 }
 

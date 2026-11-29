@@ -10,7 +10,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.theme.PimTheme
+import com.pim.core.contract.NativeNoteProcessingSummaryDto
+import com.pim.core.contract.NativeNoteRecordingSummaryDto
 import com.pim.core.contract.NativeNoteSummaryDto
+import com.pim.core.contract.NoteProcessingChainState
+import com.pim.core.contract.NoteProcessingState
 import org.junit.Rule
 import org.junit.Test
 import com.pim.app.RequiresDevice
@@ -60,7 +64,7 @@ class CloudNoteLibraryUiTest {
                     onExit = null,
                     cloudNotes = CloudNotesState(
                         loaded = true,
-                        entries = listOf(CloudNoteEntry(NativeNoteSummaryDto("v1", false, noteId, "云端测试笔记"))),
+                        entries = listOf(CloudNoteEntry(cloudNoteSummary("v1", noteId, "云端测试笔记"))),
                     ),
                     onOpenCloudNote = { restoreCalls++; busy = true },
                 )
@@ -75,3 +79,29 @@ class CloudNoteLibraryUiTest {
         compose.runOnIdle { assert(restoreCalls == 1) }
     }
 }
+
+
+// 契约里的 NativeNoteSummaryDto 带完整 processing/audio 摘要（A02 列表摘要，pim-api #625）。
+// 这里只造测试需要的那几个字段，避免每次契约加字段都要改一堆位置参数。
+private fun cloudNoteSummary(versionId: String, noteId: String, title: String) =
+    NativeNoteSummaryDto(
+        audio = NativeNoteRecordingSummaryDto(
+            recordingCount = 0,
+            sampleRate = 16_000,
+            totalDurationMilliseconds = 0,
+            totalSamples = 0,
+        ),
+        createdAt = "2026-11-05T00:00:00Z",
+        currentVersionId = versionId,
+        hasConflict = false,
+        lastModifiedAt = "2026-11-05T00:00:00Z",
+        noteId = noteId,
+        processing = NativeNoteProcessingSummaryDto(
+            organizationState = NoteProcessingChainState.NOTAPPLICABLE,
+            state = NoteProcessingState.COMPLETED,
+            transcriptionState = NoteProcessingChainState.SUCCEEDED,
+            uploadCreatedAt = "2026-11-05T00:00:00Z",
+            uploadPhase = "Completed",
+        ),
+        title = title,
+    )

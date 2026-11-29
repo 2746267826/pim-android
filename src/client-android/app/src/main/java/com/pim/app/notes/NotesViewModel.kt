@@ -31,6 +31,7 @@ class NotesViewModel @Inject constructor(
     val taskSuggestions: NoteTaskSuggestionRepository,
     val legacyQuickNoteMigration: LegacyQuickNoteMigrationRepository,
     val cloudNotes: CloudNoteRepository,
+    val noteSearch: NoteSearchRepository,
 ) : ViewModel() {
     val selectedId = saved.getStateFlow<String?>("noteId", null)
     private val mutableMessage = MutableStateFlow<String?>(null)
@@ -61,6 +62,11 @@ class NotesViewModel @Inject constructor(
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
     val cloudNotesState = cloudNotes.state
+    private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState())
+    val noteSearchState = mutableNoteSearch.asStateFlow()
+    private val mutableSearchTarget = MutableStateFlow<NativeNoteSearchTarget?>(null)
+    val searchTarget = mutableSearchTarget.asStateFlow()
+    private var noteSearchGeneration = 0L
 
     init {
         viewModelScope.launch {
@@ -82,6 +88,216 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun openNoteSearch() {
+        revalidateNoteSearchSession()
+        mutableNoteSearch.value = mutableNoteSearch.value.copy(visible = true)
+    }
+
+    fun closeNoteSearch() {
+        mutableNoteSearch.value = mutableNoteSearch.value.copy(visible = false)
+    }
+
+    /**
+     * Results are scoped to the account/server that produced them. Rechecking on
+     * screen resume prevents a query from account A remaining visible after a
+     * sign-in or server switch.
+     */
+    fun revalidateNoteSearchSession() {
+        val current = mutableNoteSearch.value
+        if (current.binding == null) return
+        if (noteSearch.currentTarget() == current.binding) return
+        noteSearchGeneration += 1
+        mutableNoteSearch.value = NoteSearchUiState(
+            visible = current.visible,
+            error = NoteSearchFailure(
+                message = "账号或服务器已切换，旧搜索结果已清除；请重新搜索。",
+                retryable = false,
+            ),
+        )
+        mutableSearchTarget.value = null
+    }
+
+    fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
+        val normalized = query.trim()
+        if (normalized.isEmpty()) return
+        val binding = noteSearch.currentTarget()
+        if (binding == null) {
+            mutableNoteSearch.value = NoteSearchUiState(
+                visible = mutableNoteSearch.value.visible,
+                query = normalized,
+                match = match,
+                sort = sort,
+                hasSearched = true,
+                error = NoteSearchFailure("请登录后搜索服务器笔记", retryable = false),
+            )
+            return
+        }
+        val generation = ++noteSearchGeneration
+        mutableNoteSearch.value = mutableNoteSearch.value.copy(
+            query = normalized,
+            match = match,
+            sort = sort,
+            loading = true,
+            loadingMore = false,
+            hasSearched = true,
+            items = emptyList(),
+            totalCount = 0,
+            page = 0,
+            totalPages = 0,
+            error = null,
+            retryPage = null,
+            binding = binding,
+        )
+        viewModelScope.launch {
+            try {
+                val result = noteSearch.search(normalized, match, sort, 1)
+                if (generation != noteSearchGeneration) return@launch
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loading = false,
+                    items = mergeNoteSearchHits(emptyList(), result.items),
+                    totalCount = result.totalCount,
+                    page = result.page,
+                    totalPages = result.totalPages,
+                    error = null,
+                    retryPage = null,
+                    binding = result.binding,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: NoteSearchRequestException) {
+                if (generation != noteSearchGeneration) return@launch
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loading = false,
+                    error = error.failure,
+                    retryPage = 1,
+                )
+            } catch (error: NoteSearchSessionChangedException) {
+                if (generation != noteSearchGeneration) return@launch
+                resetSearchAfterSessionChange(error.message)
+            } catch (error: Exception) {
+                if (generation != noteSearchGeneration) return@launch
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loading = false,
+                    error = NoteSearchFailure(error.message ?: "搜索失败，请重试", retryable = true),
+                    retryPage = 1,
+                )
+            }
+        }
+    }
+
+    fun loadMoreNoteSearch() {
+        val current = mutableNoteSearch.value
+        if (current.loading || current.loadingMore || !current.hasMore) return
+        val generation = noteSearchGeneration
+        val nextPage = current.page + 1
+        mutableNoteSearch.value = current.copy(loadingMore = true, error = null, retryPage = null)
+        viewModelScope.launch {
+            try {
+                val result = noteSearch.search(current.query, current.match, current.sort, nextPage)
+                if (generation != noteSearchGeneration) return@launch
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loadingMore = false,
+                    items = mergeNoteSearchHits(current.items, result.items),
+                    totalCount = result.totalCount,
+                    page = result.page,
+                    totalPages = result.totalPages,
+                    error = null,
+                    retryPage = null,
+                    binding = result.binding,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: NoteSearchRequestException) {
+                if (generation != noteSearchGeneration) return@launch
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loadingMore = false,
+                    error = error.failure,
+                    retryPage = nextPage,
+                )
+            } catch (error: NoteSearchSessionChangedException) {
+                if (generation != noteSearchGeneration) return@launch
+                resetSearchAfterSessionChange(error.message)
+            } catch (error: Exception) {
+                if (generation != noteSearchGeneration) return@launch
+                mutableNoteSearch.value = current.copy(
+                    loadingMore = false,
+                    error = NoteSearchFailure(error.message ?: "加载更多失败，请重试", retryable = true),
+                    retryPage = nextPage,
+                )
+            }
+        }
+    }
+
+    fun retryNoteSearch() {
+        val current = mutableNoteSearch.value
+        if (current.retryPage != null && current.retryPage > 1) loadMoreNoteSearch()
+        else searchNotes(current.query, current.match, current.sort)
+    }
+
+    fun openNoteSearchResult(hit: NoteSearchHit, onOpened: (NativeNoteSearchTarget) -> Unit) {
+        if (busy.value) return
+        val search = mutableNoteSearch.value
+        if (search.binding == null || noteSearch.currentTarget() != search.binding) {
+            resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
+            tell("账号或服务器已切换，未打开旧搜索结果")
+            return
+        }
+        val target = NativeNoteSearchTarget(
+            noteId = hit.noteId,
+            query = search.query,
+            field = hit.field,
+            index = hit.index,
+        )
+        viewModelScope.launch {
+            var opened: NativeNoteSearchTarget? = null
+            mutableBusy.value = true
+            try {
+                if (!notes.state.value.documents.containsKey(hit.noteId)) {
+                    cloudNotes.restoreFromSearch(hit.noteId)
+                    notes.reload()
+                } else {
+                    tell("本机已有这篇笔记，已打开本机副本；服务器最新内容不会自动覆盖本机。")
+                }
+                if (noteSearch.currentTarget() == search.binding) {
+                    opened = target
+                } else {
+                    resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (noteSearch.currentTarget() != search.binding) {
+                    resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
+                } else {
+                    tell(error.message ?: "云端笔记安全校验未通过，未安装空白或损坏内容")
+                }
+            } finally {
+                mutableBusy.value = false
+            }
+            opened?.let(onOpened)
+        }
+    }
+
+    private fun resetSearchAfterSessionChange(message: String?) {
+        noteSearchGeneration += 1
+        mutableNoteSearch.value = NoteSearchUiState(
+            visible = mutableNoteSearch.value.visible,
+            error = NoteSearchFailure(
+                message = message ?: "账号或服务器已切换，已停止旧搜索请求",
+                retryable = false,
+            ),
+        )
+        mutableSearchTarget.value = null
+    }
+
+    fun openSearchTarget(target: NativeNoteSearchTarget) {
+        if (busy.value) return
+        saved["noteId"] = target.noteId
+        mutableSearchTarget.value = target
+        mutableMessage.value = null
+        dismissCompletion()
+    }
+
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
         viewModelScope.launch {
@@ -100,7 +316,14 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun open(id: String?) { if (!busy.value) { saved["noteId"] = id; mutableMessage.value = null; dismissCompletion() } }
+    fun open(id: String?) {
+        if (!busy.value) {
+            saved["noteId"] = id
+            mutableSearchTarget.value = null
+            mutableMessage.value = null
+            dismissCompletion()
+        }
+    }
 
     @Synchronized
     fun create(): String? {

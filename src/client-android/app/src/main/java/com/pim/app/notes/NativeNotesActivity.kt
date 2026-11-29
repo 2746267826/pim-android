@@ -96,6 +96,8 @@ class NativeNotesActivity : ComponentActivity() {
             val notes by model.notes.state.collectAsStateWithLifecycle()
             val recording by model.recordings.state.collectAsStateWithLifecycle()
             val selected by model.selectedId.collectAsStateWithLifecycle()
+            val searchTarget by model.searchTarget.collectAsStateWithLifecycle()
+            val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
             val message by model.message.collectAsStateWithLifecycle()
             val busy by model.busy.collectAsStateWithLifecycle()
             val materials by model.materials.state.collectAsStateWithLifecycle()
@@ -144,6 +146,16 @@ class NativeNotesActivity : ComponentActivity() {
                     }
                 }
                 NativeNotesScreen(notes, selected, recording, busy, message, playing, recordingPermissions, materials,
+                    searchTarget = searchTarget,
+                    noteSearch = noteSearch,
+                    onOpenNoteSearch = model::openNoteSearch,
+                    onCloseNoteSearch = model::closeNoteSearch,
+                    onSearchNotes = model::searchNotes,
+                    onLoadMoreNoteSearch = model::loadMoreNoteSearch,
+                    onRetryNoteSearch = model::retryNoteSearch,
+                    onOpenNoteSearchResult = { hit ->
+                        model.openNoteSearchResult(hit) { target -> model.openSearchTarget(target) }
+                    },
                     onCreate = { model.create() }, onOpen = { id ->
                         if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false)) finish() else model.open(id)
                     },
@@ -225,6 +237,7 @@ class NativeNotesActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFromIntent(intent) }
     override fun onResume() {
         super.onResume()
+        model.revalidateNoteSearchSession()
         refreshRecordingPermissions()
         recoverRestoredPermissionWait()
         attemptPendingRecording()
@@ -240,7 +253,20 @@ class NativeNotesActivity : ComponentActivity() {
         if (isFinishing) recordingRequests.cancel()
         super.onDestroy()
     }
-    private fun openFromIntent(intent: Intent) { intent.getStringExtra(NOTE_ID)?.takeIf(::validNoteId)?.let(model::open) }
+    private fun openFromIntent(intent: Intent) {
+        val id = intent.getStringExtra(NOTE_ID)?.takeIf(::validNoteId) ?: return
+        val field = intent.getStringExtra(SEARCH_FIELD)
+        if (field == null) {
+            model.open(id)
+            return
+        }
+        model.openSearchTarget(NativeNoteSearchTarget(
+            noteId = id,
+            query = intent.getStringExtra(SEARCH_QUERY).orEmpty(),
+            field = field,
+            index = intent.getIntExtra(SEARCH_INDEX, 0).takeIf { it > 0 },
+        ))
+    }
 
     private fun takePhoto(id: String, anchor: NoteInsertion) {
         try {
@@ -412,11 +438,26 @@ class NativeNotesActivity : ComponentActivity() {
     companion object {
         private const val NOTE_ID = "native_note_id"
         private const val FROM_LIBRARY = "native_note_from_library"
+        private const val SEARCH_FIELD = "native_note_search_field"
+        private const val SEARCH_INDEX = "native_note_search_index"
+        private const val SEARCH_QUERY = "native_note_search_query"
         private const val PENDING_PERMISSION_NOTE = "native_note_pending_permission"
         private const val PENDING_PERMISSION_PHASE = "native_note_pending_permission_phase"
-        fun intent(context: Context, id: String? = null, fromLibrary: Boolean = false) = Intent(context, NativeNotesActivity::class.java)
-            .putExtra(NOTE_ID, id).putExtra(FROM_LIBRARY, fromLibrary).apply {
-            if (id != null) data = Uri.Builder().scheme("pim-note").authority("local").appendPath(id).build()
-        }
+        fun intent(
+            context: Context,
+            id: String? = null,
+            fromLibrary: Boolean = false,
+            searchField: String? = null,
+            searchIndex: Int? = null,
+            searchQuery: String? = null,
+        ) = Intent(context, NativeNotesActivity::class.java)
+            .putExtra(NOTE_ID, id)
+            .putExtra(FROM_LIBRARY, fromLibrary)
+            .putExtra(SEARCH_FIELD, searchField)
+            .putExtra(SEARCH_INDEX, searchIndex ?: 0)
+            .putExtra(SEARCH_QUERY, searchQuery)
+            .apply {
+                if (id != null) data = Uri.Builder().scheme("pim-note").authority("local").appendPath(id).build()
+            }
     }
 }

@@ -15,6 +15,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val context = LocalContext.current
     val notes by model.notes.state.collectAsStateWithLifecycle()
     val cloudNotes by model.cloudNotesState.collectAsStateWithLifecycle()
+    val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
@@ -44,6 +45,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 launchingNote = false
                 model.finishLibraryLaunch()
+                model.revalidateNoteSearchSession()
             }
         }
         lifecycle.addObserver(observer)
@@ -92,7 +94,26 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             cloudNotes = cloudNotes, onRefreshCloudNotes = model::refreshCloudNotes,
             onOpenCloudNote = { id -> model.openCloudNote(id) { restoredId ->
                 context.startActivity(NativeNotesActivity.intent(context, restoredId, true))
-            } })
+            } },
+            noteSearch = noteSearch,
+            onOpenNoteSearch = model::openNoteSearch,
+            onCloseNoteSearch = model::closeNoteSearch,
+            onSearchNotes = model::searchNotes,
+            onLoadMoreNoteSearch = model::loadMoreNoteSearch,
+            onRetryNoteSearch = model::retryNoteSearch,
+            onOpenNoteSearchResult = { hit ->
+                model.openNoteSearchResult(hit) { target ->
+                    context.startActivity(NativeNotesActivity.intent(
+                        context = context,
+                        id = target.noteId,
+                        fromLibrary = true,
+                        searchField = target.field,
+                        searchIndex = target.index,
+                        searchQuery = target.query,
+                    ))
+                }
+            },
+        )
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(com.pim.app.ui.theme.PimTheme.dimensions.spaceLarge)
             .padding(bottom = com.pim.app.ui.theme.PimTheme.dimensions.noteDockClearance))
         if (showAsr) NoteAsrSurface(

@@ -62,6 +62,14 @@ fun NativeNotesScreen(
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
+    searchTarget: NativeNoteSearchTarget? = null,
+    noteSearch: NoteSearchUiState = NoteSearchUiState(),
+    onOpenNoteSearch: () -> Unit = {},
+    onCloseNoteSearch: () -> Unit = {},
+    onSearchNotes: (String, NoteSearchMatch, NoteSearchSort) -> Unit = { _, _, _ -> },
+    onLoadMoreNoteSearch: () -> Unit = {},
+    onRetryNoteSearch: () -> Unit = {},
+    onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -84,7 +92,14 @@ fun NativeNotesScreen(
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
-                    onLegacyQuickNotes = legacyMigrationActions.open)
+                    onLegacyQuickNotes = legacyMigrationActions.open,
+                    noteSearch = noteSearch,
+                    onOpenNoteSearch = onOpenNoteSearch,
+                    onCloseNoteSearch = onCloseNoteSearch,
+                    onSearchNotes = onSearchNotes,
+                    onLoadMoreNoteSearch = onLoadMoreNoteSearch,
+                    onRetryNoteSearch = onRetryNoteSearch,
+                    onOpenNoteSearchResult = onOpenNoteSearchResult)
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
@@ -99,6 +114,17 @@ fun NativeNotesScreen(
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 val list = rememberLazyListState()
+                val activeSearchTarget = searchTarget?.takeIf { it.noteId == note.id }
+                val searchTargetBlock = activeSearchTarget?.index?.let { note.blocks.getOrNull(it - 1) }
+                LaunchedEffect(note.id, activeSearchTarget) {
+                    if (activeSearchTarget == null) return@LaunchedEffect
+                    val item = when (activeSearchTarget.field) {
+                        "body" -> if (searchTargetBlock != null) (activeSearchTarget.index ?: 0) + 1 else 0
+                        "title", "tags" -> 0
+                        else -> 0
+                    }
+                    list.scrollToItem(item.coerceAtLeast(0))
+                }
                 var viewportBounds by remember { mutableStateOf<Rect?>(null) }
                 val saved = state.savedRevisions[note.id] == note.revision && !editor.pending && !committing
                 val ownSession = recording.session?.takeIf { it.noteId == note.id }
@@ -186,6 +212,20 @@ fun NativeNotesScreen(
                                             null -> Unit
                                         }
                                         recording.problem?.takeIf { ownSession != null }?.let { PimStatusBanner(it.message, PimStatusTone.Error) }
+                                        activeSearchTarget?.let { target ->
+                                            val fieldLabel = noteSearchFieldLabel(target.field)
+                                            val location = when {
+                                                target.field == "body" && searchTargetBlock != null ->
+                                                    "已定位到正文第 ${target.index} 块"
+                                                target.field == "title" || target.field == "tags" ->
+                                                    "已在笔记头部显示命中来源"
+                                                target.field == "body" ->
+                                                    "未找到该正文块，可能已被其他修改替换"
+                                                else ->
+                                                    "该内容不在当前正文编辑页展示，请从对应处理页查看"
+                                            }
+                                            PimStatusBanner("全文搜索命中：$fieldLabel。$location。", PimStatusTone.Info)
+                                        }
                                         if (ownActive && !recordingPermissions.notificationsReady) {
                                             PimStatusBanner("系统通知权限、总开关或录音渠道已关闭，后台录音状态可能不可见。", PimStatusTone.Warning)
                                         }

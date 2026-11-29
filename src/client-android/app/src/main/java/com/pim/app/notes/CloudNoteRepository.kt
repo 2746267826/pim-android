@@ -127,6 +127,30 @@ class CloudNoteRepository @Inject constructor(
         }
     }
 
+    /**
+     * Search can surface a note that is not in the bounded cloud-list page. Read the
+     * current version directly, but still bind and recheck the same owner/server.
+     */
+    suspend fun restoreFromSearch(noteId: String): NoteDocument = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val target = target() ?: throw IOException("请登录后打开云端笔记")
+            checkCurrent(target)
+            val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
+            val current = requireData(response.code, response.data, response.message)
+            require(current.upload.noteId == noteId && current.upload.isCurrent) {
+                "搜索结果对应的云端版本已变化，请重新搜索"
+            }
+            val restored = restoreVersion(current, target)
+            checkCurrent(target)
+            if (restored.third.isNotEmpty()) {
+                require(!File(archiveRoot, noteId).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
+            }
+            if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
+            store.installCloudDocument(restored.first, restored.second)
+            restored.first
+        }
+    }
+
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory
 
     private suspend fun restoreVersion(version: NoteMaterialVersionDto, target: CloudNoteTarget): Triple<NoteDocument, Map<String, ByteArray>, Map<String, ByteArray>> {

@@ -41,6 +41,13 @@ internal fun NoteLibraryScreen(
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
+    noteSearch: NoteSearchUiState = NoteSearchUiState(),
+    onOpenNoteSearch: () -> Unit = {},
+    onCloseNoteSearch: () -> Unit = {},
+    onSearchNotes: (String, NoteSearchMatch, NoteSearchSort) -> Unit = { _, _, _ -> },
+    onLoadMoreNoteSearch: () -> Unit = {},
+    onRetryNoteSearch: () -> Unit = {},
+    onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -110,6 +117,22 @@ internal fun NoteLibraryScreen(
                 Spacer(Modifier.height(d.spaceMedium))
                 OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
+            }
+            item(key = "note-search-tools") {
+                OutlinedButton(onClick = onOpenNoteSearch, modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-open")) {
+                    Icon(Icons.Default.Search, null); Spacer(Modifier.width(d.spaceSmall))
+                    Text("服务器全文搜索")
+                }
+            }
+            if (noteSearch.visible) item(key = "note-server-search") {
+                NoteFullTextSearchSection(
+                    state = noteSearch,
+                    onClose = onCloseNoteSearch,
+                    onSearch = onSearchNotes,
+                    onLoadMore = onLoadMoreNoteSearch,
+                    onRetry = onRetryNoteSearch,
+                    onOpenResult = onOpenNoteSearchResult,
+                )
             }
             if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }

@@ -258,6 +258,23 @@ class BoundUploadSessionTest {
     }
 
     @Test
+    fun noteSearchRouteIsExactGetAndCannotCallOtherNoteApis() {
+        val search = Request.Builder()
+            .url(server.url("/api/v1/search?q=%E6%A2%AF%E5%BA%A6&scope=note"))
+            .get()
+            .build()
+        assertTrue(BoundUploadRoute.NoteSearch.permits(search))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(search))
+        assertFalse(BoundUploadRoute.NoteSearch.permits(search.newBuilder().post("{}".toRequestBody()).build()))
+        assertFalse(BoundUploadRoute.NoteSearch.permits(
+            search.newBuilder().url(server.url("/api/v1/search/extra")).build()
+        ))
+        assertFalse(BoundUploadRoute.NoteSearch.permits(
+            search.newBuilder().url(server.url("/api/v1/native-notes/versions")).build()
+        ))
+    }
+
+    @Test
     fun mobileUsageRouteIsExactPostPathAndNativeNotesRuleRemainsUnchanged() {
         val mobileUsage = Request.Builder()
             .url(server.url("/api/v1/mobile/usage/events"))

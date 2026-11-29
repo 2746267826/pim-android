@@ -112,6 +112,23 @@ class NotesViewModel @Inject constructor(
         return id
     }
 
+    fun retryLoad() {
+        if (busy.value) return
+        viewModelScope.launch {
+            mutableBusy.value = true
+            try {
+                notes.initialize()
+                if (notes.state.value.loadFailed) tell("本地记录仍然无法读取，原文件保留；请检查本机存储后重试。")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                tell("本地记录仍然无法读取，原文件保留；请检查本机存储后重试。")
+            } finally {
+                mutableBusy.value = false
+            }
+        }
+    }
+
     fun createForLibraryLaunch(): String? = libraryLaunches.launch()
 
     fun finishLibraryLaunch() = libraryLaunches.finish()

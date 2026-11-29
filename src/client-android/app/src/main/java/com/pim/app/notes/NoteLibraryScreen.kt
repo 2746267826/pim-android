@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.recording.RecordingState
@@ -41,6 +42,9 @@ internal fun NoteLibraryScreen(
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
+    embedded: Boolean = false,
+    onCollapse: (() -> Unit)? = null,
+    onRetryLoad: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -60,7 +64,11 @@ internal fun NoteLibraryScreen(
     Column(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = d.noteDocumentMaxWidth).weight(1f).fillMaxWidth().testTag("notes-library"),
-            contentPadding = PaddingValues(start = d.spaceLarge, end = d.spaceLarge, bottom = d.spaceLarge),
+            contentPadding = PaddingValues(
+                start = d.spaceLarge,
+                end = d.spaceLarge,
+                bottom = if (embedded) d.noteDockClearance else d.spaceLarge,
+            ),
             verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
         ) {
             item {
@@ -69,6 +77,12 @@ internal fun NoteLibraryScreen(
                         IconButton(onClick = onExit) { Icon(Icons.Default.ArrowBack, "返回应用") }
                     }
                     Spacer(Modifier.weight(1f))
+                    if (onCollapse != null) {
+                        IconButton(
+                            onClick = onCollapse,
+                            modifier = Modifier.testTag("note-workspace-list-collapse"),
+                        ) { Icon(Icons.Default.ChevronLeft, "收起笔记列表") }
+                    }
                     Box {
                         IconButton(
                             onClick = { showTopMore = true },
@@ -111,8 +125,19 @@ internal fun NoteLibraryScreen(
                 OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
             }
-            if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
-            if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
+            if (state.loadFailed) item {
+                Column {
+                    PimStatusBanner("本地记录读取失败，原文件保留。", PimStatusTone.Error)
+                    TextButton(
+                        onClick = onRetryLoad,
+                        enabled = !busy,
+                        modifier = Modifier.testTag("notes-retry-load"),
+                    ) { Text(if (busy) "正在重试" else "重试读取") }
+                }
+            }
+            if (selectedId != null && state.documents[selectedId] == null) {
+                item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
+            }
             recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"
                 item {
@@ -131,7 +156,17 @@ internal fun NoteLibraryScreen(
                     }
                 }
             }
-            if (!state.loaded && !state.loadFailed) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (!state.loaded && !state.loadFailed) item {
+                Column {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().testTag("notes-loading"))
+                    Spacer(Modifier.height(d.spaceSmall))
+                    Text(
+                        "正在读取本机笔记…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (state.loaded && state.entries.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance), horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -149,11 +184,22 @@ internal fun NoteLibraryScreen(
             items(entries, key = { it.id }) { entry ->
                 val note = state.documents[entry.id]
                 val uploadNotice = noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
+                val isSelected = entry.id == selectedId
                 OutlinedCard(
                     onClick = { onOpen(entry.id) }, enabled = !entry.damaged && !busy,
-                    modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}"),
-                    border = BorderStroke(d.borderWidth, MaterialTheme.colorScheme.outlineVariant),
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}")
+                        .semantics { this.selected = isSelected },
+                    border = BorderStroke(
+                        d.borderWidth,
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = if (isSelected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                    ),
                 ) {
                     Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d.spaceSmall)) {

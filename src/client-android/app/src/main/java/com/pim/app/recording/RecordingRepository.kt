@@ -132,11 +132,13 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
         check(state.value.session?.let { it.noteId == noteId && it.active } != true) { "Recording is still active" }
         val archives = store.archives(recover = false)
         val sessions = archives.mapNotNull { it.session }.filter { it.noteId == noteId }
-        check(sessions.none { it.active }) { "Audio has not been finalized" }
         val ordered = sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
         return RecordingMaterialPlan(
             included = ordered.filter { it.materializable },
             excluded = ordered.filterNot { it.materializable },
+            // A manifest can still say Recording/Paused after the final save failed. With no live
+            // engine for that session it is stale: keep the raw files, report it as excluded, and
+            // never let it block a later supplement or whole-note Finish.
             // Unreadable manifests cannot be attributed safely. Keep their files and report the
             // uncertainty instead of permanently blocking every note in the library.
             unattributableArchives = archives.count { it.session == null },

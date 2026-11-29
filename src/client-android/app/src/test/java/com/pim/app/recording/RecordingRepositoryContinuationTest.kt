@@ -198,6 +198,26 @@ class RecordingRepositoryContinuationTest {
         assertEquals(listOf(1), materials.read(second.id).recordings.single().chunks.map { it.segment }.distinct())
     }
 
+    @Test fun staleActiveArchiveLeftByFailedFinalizationIsExcludedWithoutPermanentBlocking() {
+        val noteId = newId()
+        val repository = RecordingRepository(app)
+        repository.initialize()
+        val engine = RecordingEngine(RecordingFileStore(root), noteId = noteId)
+        engine.append(ShortArray(400) { 1 }, 400)
+        engine.finish()
+        // Simulate a manifest whose final phase write failed: the audio is on disk, but the last
+        // durable manifest still claims the session is Recording.
+        RecordingFileStore(root).save(engine.session.copy(phase = RecordingPhase.Recording, problem = null))
+
+        val plan = repository.materialPlan(noteId)
+
+        assertTrue(plan.included.isEmpty())
+        assertEquals(listOf(engine.session.id), plan.excluded.map { it.id })
+        assertEquals(1, plan.skippedRecordings)
+        assertTrue(File(root, "${engine.session.id}/manifest.json").isFile)
+        assertTrue(repository.materialSessions(noteId).isEmpty())
+    }
+
     private fun interrupted(
         noteId: String,
         samples: Int,

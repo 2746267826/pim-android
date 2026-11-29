@@ -294,10 +294,10 @@ class NoteLibraryStatusUiTest {
             }
         }
 
-        compose.onNodeWithTag("note-processing-problem-${note.id}").assertExists()
+        compose.onNodeWithTag("note-processing-problem-${note.id}", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("note-asr-status-${note.id}", useUnmergedTree = true)
             .assertTextContains("转写：未读取")
-        compose.onNodeWithTag("note-processing-retry-${note.id}").performClick()
+        compose.onNodeWithTag("note-processing-retry-${note.id}", useUnmergedTree = true).performClick()
         compose.runOnIdle {
             assertEquals(2, retried.size)
             assertEquals(listOf(note.id to versionId, note.id to versionId), retried)

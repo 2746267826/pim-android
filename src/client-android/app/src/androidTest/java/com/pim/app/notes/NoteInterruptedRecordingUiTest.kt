@@ -3,11 +3,16 @@ package com.pim.app.notes
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.pim.app.recording.RecordingChunk
 import com.pim.app.recording.RecordingPermissions
 import com.pim.app.recording.RecordingPhase
@@ -98,7 +103,101 @@ class NoteInterruptedRecordingUiTest {
             .performClick()
         assertEquals(recoverable.id, continued?.id)
         compose.onAllNodesWithTag("note-continue-interrupted-recording-sheet").assertCountEquals(1)
+        compose.onNodeWithTag("note-continue-interrupted-recording-label", useUnmergedTree = true)
+            .assertTextContains("继续本次录音", substring = true)
         compose.onNodeWithText("仍归为录音 1", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("note-recording-status-${recoverable.id}")
+            .assertTextContains("录音已中断，可继续本次录音", substring = true)
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasTestTag("note-recording-status-${damaged.id}"))
+        compose.onNodeWithTag("note-recording-status-${damaged.id}")
+            .assertTextEquals("录音无法继续，原始材料仍保留在本机")
+    }
+
+    @Test fun recordingsSheetKeepsOneUserNumberWhenAutomaticResumeAddsInternalSegments() {
+        val noteId = "00000000-0000-4000-8000-000000000022"
+        val continued = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000023",
+            createdAtMillis = 1,
+            phase = RecordingPhase.Recording,
+            currentSegment = 2,
+            chunks = listOf(RecordingChunk(1, 1, 16_000), RecordingChunk(2, 1, 8_000)),
+            noteId = noteId,
+        )
+        compose.setContent {
+            PimTheme {
+                NoteRecordingsSheet(
+                    sessions = listOf(continued),
+                    recording = RecordingState(session = continued, autoResumed = true),
+                    playing = null,
+                    onDismiss = {},
+                    onPlay = { _, _ -> },
+                    onPauseResume = {},
+                    onStop = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("录音 1", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("录音 2", substring = true).assertCountEquals(0)
+        compose.onNodeWithTag("note-recording-auto-resumed").assertIsDisplayed()
+            .assertTextContains("已自动续接，正在录音", substring = true)
+        compose.onNodeWithText("内部第 1 段 · 00:00:01", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasText("内部第 2 段 · 00:00:00", substring = true))
+        compose.onNodeWithText("内部第 2 段 · 00:00:00", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun recordingsSheetDistinguishesRecordingAndPausedStates() {
+        val noteId = "00000000-0000-4000-8000-000000000032"
+        val recording = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000033",
+            createdAtMillis = 1,
+            chunks = listOf(RecordingChunk(1, 1, 16_000)),
+            noteId = noteId,
+        )
+        val paused = recording.copy(id = "00000000-0000-4000-8000-000000000034", phase = RecordingPhase.Paused)
+        compose.setContent {
+            PimTheme {
+                NoteRecordingsSheet(
+                    sessions = listOf(recording, paused),
+                    recording = RecordingState(session = paused),
+                    playing = null,
+                    onDismiss = {},
+                    onPlay = { _, _ -> },
+                    onPauseResume = {},
+                    onStop = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-recording-status-${recording.id}").assertTextEquals("录音中")
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasTestTag("note-recording-status-${paused.id}"))
+        compose.onNodeWithTag("note-recording-status-${paused.id}")
+            .assertTextEquals("已暂停，暂停时间不计入时长")
+    }
+
+    @Test fun completionSheetReportsSkippedFailedRecordingsAndRetainedMaterials() {
+        compose.setContent {
+            PimTheme {
+                NoteCompletionSheet(
+                    version = null,
+                    onDismiss = {},
+                    skippedRecordings = 2,
+                    unattributableArchives = 1,
+                    onMaterials = {},
+                    onLibrary = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-completion-skipped-recordings")
+            .assertIsDisplayed()
+            .assertTextContains("2 条录音未纳入本版", substring = true)
+            .assertTextContains("1 个损坏会话无法确定归属", substring = true)
+        compose.onNodeWithText("原始文件、时长和失败状态仍保留在本机", substring = true)
+            .assertIsDisplayed()
     }
 
     private fun interrupted(noteId: String, id: String = "00000000-0000-4000-8000-000000000010") = RecordingSession(

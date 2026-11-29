@@ -12,6 +12,8 @@ internal object RecordingLiveUpdateCapability {
         if (!supportsLiveUpdates(Build.VERSION.SDK_INT) { Api36.atLeastBaklava1() }) return false
         return try {
             context.getSystemService(NotificationManager::class.java).canPostPromotedNotifications()
+        } catch (_: Exception) {
+            false
         } catch (_: LinkageError) {
             false
         }
@@ -22,6 +24,8 @@ internal object RecordingLiveUpdateCapability {
         if (majorSdk > 36) return true
         return try {
             fullSdkCheck()
+        } catch (_: Exception) {
+            false
         } catch (_: LinkageError) {
             false
         }

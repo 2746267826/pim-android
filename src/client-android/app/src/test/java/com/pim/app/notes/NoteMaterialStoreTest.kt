@@ -395,12 +395,17 @@ class NoteMaterialStoreTest {
         assertNull(org.robolectric.Shadows.shadowOf(app).nextStartedService)
     }
 
-    @Test fun ownershipScanRefusesUnknownDamagedManifestInsteadOfDroppingItsAudio() {
+    @Test fun unknownDamagedManifestIsReportedWithoutBlockingOtherNotesOrDeletingItsAudio() {
         val app = ApplicationProvider.getApplicationContext<TestPimApp>()
         val id = newNoteId()
+        File(app.noBackupFilesDir, "recordings").deleteRecursively()
         File(app.noBackupFilesDir, "recordings/$id/manifest.json").apply { parentFile!!.mkdirs(); writeText("damaged") }
         val repository = RecordingRepository(app)
-        assertThrows(IllegalArgumentException::class.java) { repository.materialSessions(newNoteId()) }
+        val plan = repository.materialPlan(newNoteId())
+        assertTrue(plan.included.isEmpty())
+        assertTrue(plan.excluded.isEmpty())
+        assertEquals(1, plan.unattributableArchives)
+        assertTrue(repository.materialSessions(newNoteId()).isEmpty())
         assertEquals("damaged", File(app.noBackupFilesDir, "recordings/$id/manifest.json").readText())
     }
 

@@ -3,6 +3,10 @@ package com.pim.app.recording
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import com.pim.app.notes.NoteDocument
+import com.pim.app.notes.NoteFileStore
+import com.pim.app.notes.NoteMaterialPhase
+import com.pim.app.notes.NoteMaterialStore
 import java.io.File
 import java.util.UUID
 import org.junit.After
@@ -27,10 +31,14 @@ class RecordingRepositoryContinuationTest {
         app = ApplicationProvider.getApplicationContext()
         root = File(app.noBackupFilesDir, "recordings")
         root.deleteRecursively()
+        File(app.noBackupFilesDir, "notes").deleteRecursively()
+        File(app.noBackupFilesDir, "note-material-versions").deleteRecursively()
     }
 
     @After fun tearDown() {
         root.deleteRecursively()
+        File(app.noBackupFilesDir, "notes").deleteRecursively()
+        File(app.noBackupFilesDir, "note-material-versions").deleteRecursively()
     }
 
     @Test fun manualContinueReusesTheUserRecordingAndAppendsAnInternalSegment() {
@@ -86,8 +94,11 @@ class RecordingRepositoryContinuationTest {
         assertFalse(repository.state.value.active)
         assertFalse(repository.state.value.preparing)
         assertEquals(1, root.listFiles().orEmpty().count { it.isDirectory })
-        assertEquals(original.id, repository.materialSessions(noteId).single().id)
-        assertEquals(original.chunks.single().samples, repository.materialSessions(noteId).single().samples)
+        val plan = repository.materialPlan(noteId)
+        assertTrue(plan.included.isEmpty())
+        assertEquals(listOf(original.id), plan.excluded.map { it.id })
+        assertEquals(original.chunks.single().samples, plan.excluded.single().samples)
+        assertTrue(File(root, "${original.id}/manifest.json").isFile)
         assertArrayEquals(beforeAudio, audio.readBytes())
     }
 
@@ -128,10 +139,93 @@ class RecordingRepositoryContinuationTest {
         assertEquals(listOf(1), repository.state.value.session!!.chunks.map { it.segment }.distinct())
     }
 
-    private fun interrupted(noteId: String, samples: Int): RecordingSession {
+    @Test fun emptyAndStorageFailuresStayDiagnosableButDoNotBlockLaterRecordingMaterial() {
+        val noteId = newId()
+        val empty = RecordingEngine(RecordingFileStore(root), noteId = noteId).apply { finish() }.session
+        assertEquals(RecordingProblem.Empty, empty.problem)
+        val storage = interrupted(noteId, samples = 200, problem = RecordingProblem.Storage)
+        val normal = RecordingEngine(RecordingFileStore(root), noteId = noteId).apply {
+            append(ShortArray(400) { 1 }, 400)
+            finish()
+        }.session
+        val repository = RecordingRepository(app)
+        repository.initialize()
+
+        val plan = repository.materialPlan(noteId)
+
+        assertEquals(listOf(normal.id), plan.included.map { it.id })
+        assertEquals(setOf(empty.id, storage.id), plan.excluded.map { it.id }.toSet())
+        assertEquals(2, plan.skippedRecordings)
+        assertEquals(0, plan.unattributableArchives)
+        assertEquals(listOf(normal.id), repository.materialSessions(noteId).map { it.id })
+        assertEquals(3, root.listFiles().orEmpty().count { it.isDirectory })
+        assertTrue(File(root, "${empty.id}/manifest.json").isFile)
+        assertTrue(File(root, "${storage.id}/manifest.json").isFile)
+    }
+
+    @Test fun failedSessionStillAllowsAValidFinishAndASupplementCreatesANewVersion() {
+        val noteId = newId()
+        val notes = NoteFileStore(File(app.noBackupFilesDir, "notes"))
+        val materials = NoteMaterialStore.at(app.noBackupFilesDir)
+        val note = NoteDocument.create().withTitle("失败录音后补录").nextRevision().also { notes.save(it) }
+        val failed = interrupted(note.id, samples = 0)
+        val repository = RecordingRepository(app)
+        repository.initialize()
+
+        val firstPlan = repository.materialPlan(note.id)
+        assertEquals(listOf(failed.id), firstPlan.excluded.map { it.id })
+        assertTrue(firstPlan.included.isEmpty())
+        val first = materials.create(note, firstPlan.included)
+        materials.prepare(first.id)
+        assertEquals(NoteMaterialPhase.Ready, materials.entries().single { it.id == first.id }.phase)
+
+        val supplement = RecordingEngine(RecordingFileStore(root), noteId = note.id).apply {
+            append(ShortArray(320) { 2 }, 320)
+            finish()
+        }.session
+        val newer = note.withTitle("失败录音后补录（新材料）").nextRevision().also { notes.save(it) }
+        val secondPlan = repository.materialPlan(note.id)
+        assertEquals(listOf(supplement.id), secondPlan.included.map { it.id })
+        assertEquals(listOf(failed.id), secondPlan.excluded.map { it.id })
+        val second = materials.create(newer, secondPlan.included)
+        materials.prepare(second.id)
+
+        assertEquals(0, materials.entries().single { it.id == first.id }.recordingCount)
+        assertEquals(1, materials.entries().single { it.id == second.id }.recordingCount)
+        assertEquals(NoteMaterialPhase.Ready, materials.entries().single { it.id == second.id }.phase)
+        assertTrue(materials.read(first.id).recordings.isEmpty())
+        assertEquals(listOf(supplement.id), materials.read(second.id).recordings.map { it.id })
+        assertEquals(listOf(1), materials.read(second.id).recordings.single().chunks.map { it.segment }.distinct())
+    }
+
+    @Test fun staleActiveArchiveLeftByFailedFinalizationIsExcludedWithoutPermanentBlocking() {
+        val noteId = newId()
+        val repository = RecordingRepository(app)
+        repository.initialize()
+        val engine = RecordingEngine(RecordingFileStore(root), noteId = noteId)
+        engine.append(ShortArray(400) { 1 }, 400)
+        engine.finish()
+        // Simulate a manifest whose final phase write failed: the audio is on disk, but the last
+        // durable manifest still claims the session is Recording.
+        RecordingFileStore(root).save(engine.session.copy(phase = RecordingPhase.Recording, problem = null))
+
+        val plan = repository.materialPlan(noteId)
+
+        assertTrue(plan.included.isEmpty())
+        assertEquals(listOf(engine.session.id), plan.excluded.map { it.id })
+        assertEquals(1, plan.skippedRecordings)
+        assertTrue(File(root, "${engine.session.id}/manifest.json").isFile)
+        assertTrue(repository.materialSessions(noteId).isEmpty())
+    }
+
+    private fun interrupted(
+        noteId: String,
+        samples: Int,
+        problem: RecordingProblem = RecordingProblem.Input,
+    ): RecordingSession {
         val engine = RecordingEngine(RecordingFileStore(root), noteId = noteId)
         if (samples > 0) engine.append(ShortArray(samples) { 1 }, samples)
-        engine.finish(RecordingProblem.Input)
+        engine.finish(problem)
         assertEquals(RecordingPhase.Interrupted, engine.session.phase)
         return engine.session
     }

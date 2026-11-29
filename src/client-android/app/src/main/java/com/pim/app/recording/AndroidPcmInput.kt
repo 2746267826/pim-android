@@ -10,8 +10,14 @@ import android.os.Build
 import java.io.Closeable
 import java.util.concurrent.Executor
 
+internal interface PcmInput : Closeable {
+    fun start()
+    fun pause()
+    fun read(buffer: ShortArray): Int
+}
+
 @SuppressLint("MissingPermission")
-internal class AndroidPcmInput(private val onSilenced: () -> Unit) : Closeable {
+internal class AndroidPcmInput(private val onSilenced: () -> Unit) : PcmInput {
     private val recorder: AudioRecord
     private var callback: AudioManager.AudioRecordingCallback? = null
     @Volatile private var closed = false
@@ -44,15 +50,15 @@ internal class AndroidPcmInput(private val onSilenced: () -> Unit) : Closeable {
         }
     }
 
-    fun start() {
+    override fun start() {
         recorder.startRecording()
         check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
         if (Build.VERSION.SDK_INT >= 29 && recorder.activeRecordingConfiguration?.isClientSilenced == true) onSilenced()
     }
 
-    fun pause() { recorder.stop() }
+    override fun pause() { recorder.stop() }
     // Keep cancellation and the service's no-input timeout independent of a stalled audio source.
-    fun read(buffer: ShortArray): Int = recorder.read(buffer, 0, buffer.size, AudioRecord.READ_NON_BLOCKING)
+    override fun read(buffer: ShortArray): Int = recorder.read(buffer, 0, buffer.size, AudioRecord.READ_NON_BLOCKING)
 
     override fun close() {
         closed = true

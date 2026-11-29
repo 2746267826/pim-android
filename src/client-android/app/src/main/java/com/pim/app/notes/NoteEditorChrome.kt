@@ -149,7 +149,7 @@ internal fun NoteEditorDock(
                         modifier = Modifier.heightIn(min = d.minimumTouchTarget).testTag("note-continue-interrupted-recording")) {
                         Icon(Icons.Default.PlayArrow, null, Modifier.size(d.iconSize))
                         Spacer(Modifier.width(d.spaceExtraSmall))
-                        Text("继续录音", maxLines = 1)
+                        Text("继续本次录音", maxLines = 1)
                     }
                     TextButton(onClick = onRecord, enabled = canRecord,
                         contentPadding = PaddingValues(horizontal = d.spaceMedium),

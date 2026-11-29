@@ -34,46 +34,65 @@ internal object RecordingNotifications {
         resumed: Boolean = false,
     ): Notification {
         val session = state.session
+        val autoResumed = resumed || state.autoResumed
         val title = when {
-            interrupted -> "录音已中断"
-            session?.phase == RecordingPhase.Paused -> "录音已暂停"
-            resumed -> "已自动续接"
-            session?.phase == RecordingPhase.Recording -> "正在录音"
+            session == null -> if (interrupted) "录音已中断" else "正在准备录音"
+            session.phase == RecordingPhase.Interrupted && session.canContinue -> "录音已中断"
+            session.phase == RecordingPhase.Interrupted -> "录音无法继续"
+            session.phase == RecordingPhase.Paused && session.problem != null -> "录音无法继续"
+            session.phase == RecordingPhase.Paused -> "录音已暂停"
+            session.phase == RecordingPhase.Recording && session.problem != null -> "录音无法继续"
+            autoResumed -> "已自动续接"
+            session.phase == RecordingPhase.Recording -> "正在录音"
+            session.phase == RecordingPhase.Completed -> "录音已保存"
             else -> "正在准备录音"
         }
-        val interruptedTarget = session?.takeIf {
-            interrupted && it.phase == RecordingPhase.Interrupted && it.problem != RecordingProblem.Damaged
+        val interruptedTarget = session?.takeIf { it.canContinue }
+        val activeSession = session?.takeIf { it.active && it.problem == null }
+        val problem = state.problem ?: session?.problem
+        val text = when {
+            session?.phase == RecordingPhase.Interrupted && session.canContinue ->
+                (problem ?: RecordingProblem.Input).message + "。可继续本次录音，仍沿用原录音编号"
+            session?.phase == RecordingPhase.Interrupted ->
+                (problem ?: RecordingProblem.Damaged).message + "。原始文件已保留，不会阻塞后续补录或结束本篇"
+            session != null && session.problem != null ->
+                session.problem.message + "。原始文件已保留，音频控制已停止"
+            else -> "内部第 ${session?.currentSegment ?: 1} 段 · ${recordingDuration(session?.durationMillis ?: 0)} · 仅本机保存"
         }
-        val text = if (interrupted) {
-            (state.problem ?: RecordingProblem.Input).message +
-                if (interruptedTarget != null) "。可继续这条录音" else ""
-        } else "第 ${session?.currentSegment ?: 1} 段 · ${recordingDuration(session?.durationMillis ?: 0)} · 仅本机保存"
-        val publicText = "${recordingDuration(session?.durationMillis ?: 0)} · 第 ${session?.currentSegment ?: 1} 段"
+        val publicText = "${recordingDuration(session?.durationMillis ?: 0)} · 内部第 ${session?.currentSegment ?: 1} 段"
         val publicVersion = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(title)
             .setContentText(publicText)
             .build()
-        val activeSession = session?.takeIf { it.active && !interrupted }
-        if (activeSession != null && Build.VERSION.SDK_INT >= 36 &&
+        fun standard(): Notification {
+            val builder = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle(title).setContentText(text)
+                .setContentIntent(PendingIntent.getActivity(context, 82010, openIntent(context, session?.noteId), FLAGS))
+                .setOnlyAlertOnce(true)
+                .setOngoing(activeSession != null || (session == null && !interrupted))
+                .setSilent(true)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion)
+            if (activeSession != null) {
+                actions(context, activeSession).forEach { (label, intent) -> builder.addAction(0, label, intent) }
+            } else if (interruptedTarget != null) {
+                builder.addAction(0, "继续本次录音", PendingIntent.getForegroundService(
+                    context, 82013, RecordingController.intent(context, RecordingController.CONTINUE, interruptedTarget.id), FLAGS))
+            }
+            return builder.build()
+        }
+        val promotedSession = activeSession
+        val promotedAvailable = if (promotedSession != null && Build.VERSION.SDK_INT >= 36) {
             RecordingLiveUpdateCapability.isAvailable(context)
-        ) {
-            return buildPromoted(context, activeSession, title, text, publicVersion)
-        }
-        val builder = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(title).setContentText(text)
-            .setContentIntent(PendingIntent.getActivity(context, 82010, openIntent(context, session?.noteId), FLAGS))
-            .setOnlyAlertOnce(true).setOngoing(!interrupted).setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion)
-        if (activeSession != null) {
-            actions(context, activeSession).forEach { (label, intent) -> builder.addAction(0, label, intent) }
-        } else if (interruptedTarget != null) {
-            builder.addAction(0, "继续录音", PendingIntent.getForegroundService(
-                context, 82013, RecordingController.intent(context, RecordingController.CONTINUE, interruptedTarget.id), FLAGS))
-        }
-        return builder.build()
+        } else false
+        return if (promotedAvailable && promotedSession != null) {
+            promotedOrFallback(
+                promoted = { buildPromoted(context, promotedSession, title, text, publicVersion) },
+                fallback = { standard() },
+            )
+        } else standard()
     }
 
     @SuppressLint("NewApi")
@@ -94,12 +113,17 @@ internal object RecordingNotifications {
         actions(context, session).forEach { (label, intent) ->
             builder.addAction(Notification.Action.Builder(null, label, intent).build())
         }
-        try {
-            builder.setRequestPromotedOngoing(true)
-            builder.setShortCriticalText("${session.currentSegment}段")
-        } catch (_: LinkageError) {
-        }
+        builder.setRequestPromotedOngoing(true)
+        builder.setShortCriticalText("${session.currentSegment}段")
         return builder.build()
+    }
+
+    internal inline fun <T> promotedOrFallback(promoted: () -> T, fallback: () -> T): T = try {
+        promoted()
+    } catch (_: Exception) {
+        fallback()
+    } catch (_: LinkageError) {
+        fallback()
     }
 
     private fun actions(context: Context, session: RecordingSession): List<Pair<String, PendingIntent>> {

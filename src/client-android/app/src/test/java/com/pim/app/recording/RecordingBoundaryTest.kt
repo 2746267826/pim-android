@@ -3,6 +3,7 @@ package com.pim.app.recording
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -159,7 +160,7 @@ class RecordingBoundaryTest {
         )
         val public = RecordingNotifications.build(app, RecordingState(session)).publicVersion!!
         assertEquals("正在录音", public.extras.getString("android.title"))
-        assertEquals("00:01:30 · 第 2 段", public.extras.getString("android.text"))
+        assertEquals("00:01:30 · 内部第 2 段", public.extras.getString("android.text"))
         assertFalse(public.extras.toString().contains(session.id))
         assertFalse(public.extras.toString().contains("private-note-secret"))
         assertTrue(public.actions.orEmpty().isEmpty())
@@ -182,6 +183,10 @@ class RecordingBoundaryTest {
         assertTrue(public.extras.getString("android.text")!!.contains("第 2 段"))
         assertFalse(public.extras.toString().contains(session.id))
         assertFalse(public.extras.toString().contains("private-note-secret"))
+
+        val persisted = RecordingNotifications.build(app, RecordingState(session, autoResumed = true))
+        assertEquals("已自动续接", persisted.extras.getString("android.title"))
+        assertEquals("已自动续接", persisted.publicVersion!!.extras.getString("android.title"))
     }
 
     @Test fun durationDoesNotWrapAfterOneDayOrBecomeNegative() {
@@ -206,12 +211,13 @@ class RecordingBoundaryTest {
         )
 
         assertEquals("录音已中断", notification.extras.getString("android.title"))
-        assertTrue(notification.extras.getString("android.text")!!.contains("可继续这条录音"))
+        assertTrue(notification.extras.getString("android.text")!!.contains("可继续本次录音"))
         val action = notification.actions.single()
-        assertEquals("继续录音", action.title)
+        assertEquals("继续本次录音", action.title)
         val intent = shadowOf(action.actionIntent).savedIntent
         assertEquals(RecordingController.CONTINUE, intent.action)
         assertEquals(session.id, intent.getStringExtra(RecordingController.SESSION))
+        assertTrue((notification.flags and Notification.FLAG_ONLY_ALERT_ONCE) != 0)
         assertFalse(notification.extras.toString().contains(session.id))
         assertFalse(notification.extras.toString().contains("private-note-secret"))
         val public = notification.publicVersion!!
@@ -221,7 +227,24 @@ class RecordingBoundaryTest {
         assertFalse(public.extras.toString().contains("private-note-secret"))
     }
 
-    @Test fun damagedInterruptedRecordingHasNoUnsafeContinueAction() {
+    @Test fun interruptedSessionIsRecognizedWithoutTheCallerFlagAndNeverLooksPausable() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val session = RecordingSession(
+            "private-session-identity", 1,
+            phase = RecordingPhase.Interrupted,
+            chunks = listOf(RecordingChunk(1, 1, 16_000)),
+            problem = RecordingProblem.Input,
+        )
+
+        val notification = RecordingNotifications.build(app, RecordingState(session, problem = RecordingProblem.Input))
+
+        assertEquals("录音已中断", notification.extras.getString("android.title"))
+        assertEquals("继续本次录音", notification.actions.single().title)
+        assertTrue((notification.flags and Notification.FLAG_ONLY_ALERT_ONCE) != 0)
+        assertFalse(notification.extras.getString("android.title")!!.contains("暂停"))
+    }
+
+    @Test fun damagedInterruptedRecordingHasNoUnsafeContinuePauseOrFinishAction() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val session = RecordingSession(
             "private-session-identity", 1,
@@ -230,13 +253,37 @@ class RecordingBoundaryTest {
             problem = RecordingProblem.Damaged,
         )
 
-        val notification = RecordingNotifications.build(
-            app,
-            RecordingState(session, problem = RecordingProblem.Damaged),
-            interrupted = true,
-        )
+        val notification = RecordingNotifications.build(app, RecordingState(session, problem = RecordingProblem.Damaged))
 
+        assertEquals("录音无法继续", notification.extras.getString("android.title"))
         assertTrue(notification.actions.orEmpty().isEmpty())
+        assertEquals("录音无法继续", notification.publicVersion!!.extras.getString("android.title"))
+        assertTrue(notification.extras.getString("android.text")!!.contains("原始文件已保留"))
+        assertFalse(notification.extras.getString("android.title")!!.contains("已暂停"))
+    }
+
+    @Test fun activeNotificationMenuCoversResumePauseAndFinishAndPublicVersionHasNoActions() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val recording = RecordingSession("private-session-identity", 1, chunks = listOf(RecordingChunk(1, 1, 16_000)))
+        val paused = recording.copy(phase = RecordingPhase.Paused)
+
+        val recordingNotification = RecordingNotifications.build(app, RecordingState(recording))
+        assertEquals(listOf("暂停", "结束录音"), recordingNotification.actions.map { it.title.toString() })
+        val pausedNotification = RecordingNotifications.build(app, RecordingState(paused))
+        assertEquals(listOf("继续", "结束录音"), pausedNotification.actions.map { it.title.toString() })
+        assertTrue(recordingNotification.publicVersion!!.actions.orEmpty().isEmpty())
+        assertTrue(pausedNotification.publicVersion!!.actions.orEmpty().isEmpty())
+    }
+
+    @Test fun promotedBuildRuntimeAndLinkageFailuresFallBackToTheStandardNotification() {
+        assertEquals("fallback", RecordingNotifications.promotedOrFallback<String>(
+            promoted = { throw IllegalStateException("promoted runtime failure") },
+            fallback = { "fallback" },
+        ))
+        assertEquals("fallback", RecordingNotifications.promotedOrFallback<String>(
+            promoted = { throw NoSuchMethodError("missing promoted API") },
+            fallback = { "fallback" },
+        ))
     }
 
     @Test fun oldInterruptedNotificationCannotRetargetItsContinueAction() {

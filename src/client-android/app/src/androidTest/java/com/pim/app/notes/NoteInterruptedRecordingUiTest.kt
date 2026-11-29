@@ -103,7 +103,7 @@ class NoteInterruptedRecordingUiTest {
             .performClick()
         assertEquals(recoverable.id, continued?.id)
         compose.onAllNodesWithTag("note-continue-interrupted-recording-sheet").assertCountEquals(1)
-        compose.onNodeWithTag("note-continue-interrupted-recording-label")
+        compose.onNodeWithTag("note-continue-interrupted-recording-label", useUnmergedTree = true)
             .assertTextContains("继续本次录音", substring = true)
         compose.onNodeWithText("仍归为录音 1", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("note-recording-status-${recoverable.id}")

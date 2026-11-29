@@ -183,6 +183,10 @@ class RecordingBoundaryTest {
         assertTrue(public.extras.getString("android.text")!!.contains("第 2 段"))
         assertFalse(public.extras.toString().contains(session.id))
         assertFalse(public.extras.toString().contains("private-note-secret"))
+
+        val persisted = RecordingNotifications.build(app, RecordingState(session, autoResumed = true))
+        assertEquals("已自动续接", persisted.extras.getString("android.title"))
+        assertEquals("已自动续接", persisted.publicVersion!!.extras.getString("android.title"))
     }
 
     @Test fun durationDoesNotWrapAfterOneDayOrBecomeNegative() {

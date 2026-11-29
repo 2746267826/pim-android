@@ -141,7 +141,8 @@ class RecordingRepositoryContinuationTest {
 
     @Test fun emptyAndStorageFailuresStayDiagnosableButDoNotBlockLaterRecordingMaterial() {
         val noteId = newId()
-        val empty = interrupted(noteId, samples = 0)
+        val empty = RecordingEngine(RecordingFileStore(root), noteId = noteId).apply { finish() }.session
+        assertEquals(RecordingProblem.Empty, empty.problem)
         val storage = interrupted(noteId, samples = 200, problem = RecordingProblem.Storage)
         val normal = RecordingEngine(RecordingFileStore(root), noteId = noteId).apply {
             append(ShortArray(400) { 1 }, 400)

@@ -34,6 +34,7 @@ internal object RecordingNotifications {
         resumed: Boolean = false,
     ): Notification {
         val session = state.session
+        val autoResumed = resumed || state.autoResumed
         val title = when {
             session == null -> if (interrupted) "录音已中断" else "正在准备录音"
             session.phase == RecordingPhase.Interrupted && session.canContinue -> "录音已中断"
@@ -41,7 +42,7 @@ internal object RecordingNotifications {
             session.phase == RecordingPhase.Paused && session.problem != null -> "录音无法继续"
             session.phase == RecordingPhase.Paused -> "录音已暂停"
             session.phase == RecordingPhase.Recording && session.problem != null -> "录音无法继续"
-            resumed -> "已自动续接"
+            autoResumed -> "已自动续接"
             session.phase == RecordingPhase.Recording -> "正在录音"
             session.phase == RecordingPhase.Completed -> "录音已保存"
             else -> "正在准备录音"

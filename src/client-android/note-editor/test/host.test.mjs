@@ -16,6 +16,10 @@ test('host keeps exact initial source, ignores delayed echoes, separates native 
   assert.equal(messages[0].type, 'ready')
   const config = { session: 'one', epoch: 0, sequence: 0, text: '原文  \n第二行\n', enabled: true, frozen: false, theme: {} }
   window.PimEditor.configure(config)
+  window.PimEditor.configure({ ...config, theme: { 'color-scheme': 'dark', text: '#ffffff' } })
+  assert.equal(document.documentElement.style.colorScheme, 'dark')
+  window.PimEditor.configure({ ...config, theme: { 'color-scheme': 'light', text: '#111111' } })
+  assert.equal(document.documentElement.style.colorScheme, 'light')
   const snapshot = (freeze = false) => JSON.parse(window.PimEditor.snapshot(true, freeze))
   assert.equal(snapshot().text, config.text)
   assert.equal(messages.filter(item => item.type === 'snapshot').length, 0)

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -117,7 +118,9 @@ internal fun MarkdownBlockView(
     val theme = mapOf(
         "text" to cssColor(colors.onSurface.toArgb()), "muted" to cssColor(colors.onSurfaceVariant.toArgb()),
         "primary" to cssColor(colors.primary.toArgb()), "selected" to cssColor(colors.primaryContainer.toArgb()),
+        "on-primary" to cssColor(colors.onPrimary.toArgb()),
         "border" to cssColor(colors.outlineVariant.toArgb()), "code-surface" to cssColor(colors.surfaceVariant.toArgb()),
+        "color-scheme" to if (colors.background.luminance() < 0.5f) "dark" else "light",
         "font-size" to "${typography.fontSize.value * density.fontScale}px",
         "line-height" to "${typography.lineHeight.value * density.fontScale}px",
         "paragraph-gap" to "${d.spaceMedium.value}px", "tool-gap" to "${d.spaceExtraSmall.value}px",

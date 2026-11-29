@@ -1207,6 +1207,10 @@ class SettingsServerMutationTest {
             webViewSiteDataCleaner = siteDataCleaner,
             scheduleCacheStore = scheduleCacheStore,
             api = fakeApi,
+            notes = com.pim.app.notes.NoteRepository(context),
+            recordings = com.pim.app.recording.RecordingRepository(context),
+            updateDownloader = com.pim.app.update.UpdateDownloader(context),
+            updateInstaller = com.pim.app.update.UpdateInstaller(context),
             policyTransitionHistorySource = object : com.pim.app.status.PolicyTransitionHistorySource {
                 override fun observeLatest() =
                     kotlinx.coroutines.flow.flowOf(null as com.pim.app.status.PolicyTransitionSnapshot?)

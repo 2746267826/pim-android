@@ -13,37 +13,54 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.pim.app.recording.*
-import com.pim.app.ui.theme.PimTheme
+import com.pim.app.ui.theme.AppearancePreference
+import com.pim.app.ui.theme.PimAppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class NativeNotesActivity : ComponentActivity() {
     internal val model: NotesViewModel by viewModels()
+
+    @Inject
+    lateinit var appearancePreference: AppearancePreference
+
     private val recordingRequests = RecordingRequestGate()
     private var restoredPermissionWait = false
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
+    private var quickRecordingNoteId by mutableStateOf<String?>(null)
+    private var quickEntryPermissionNoteId: String? = null
+    private var activityResumed by mutableStateOf(false)
     private var exportSnapshot: NoteDocument? = null
     private var player: MediaPlayer? = null
     private var playing by mutableStateOf<String?>(null)
     private var cameraUri: Uri? = null
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (quickEntryPermissionNoteId != null) {
+            quickEntryPermissionNoteId = null
+            refreshRecordingPermissions()
+            model.tell(
+                recordingPermissionReturnMessage(
+                    audioGranted = recordingPermissions.microphoneGranted,
+                    notificationsGranted = recordingPermissions.notificationPermissionGranted,
+                )
+            )
+            return@registerForActivityResult
+        }
         refreshRecordingPermissions()
         if (recordingRequests.onPermissionResult() == null) return@registerForActivityResult
         attemptPendingRecording()
@@ -91,7 +108,12 @@ class NativeNotesActivity : ComponentActivity() {
         restorePendingRecordingRequest(savedInstanceState)
         refreshRecordingPermissions()
         observeNotesForPendingRecording()
-        if (savedInstanceState == null) openFromIntent(intent)
+        if (savedInstanceState == null) {
+            openFromIntent(intent)
+        } else {
+            quickRecordingNoteId = savedInstanceState.getString(STATE_QUICK_RECORDING_NOTE_ID)
+            quickEntryPermissionNoteId = savedInstanceState.getString(STATE_QUICK_PERMISSION_NOTE_ID)
+        }
         setContent {
             val notes by model.notes.state.collectAsStateWithLifecycle()
             val recording by model.recordings.state.collectAsStateWithLifecycle()
@@ -113,7 +135,58 @@ class NativeNotesActivity : ComponentActivity() {
             val artifactViews by model.artifactViews.collectAsStateWithLifecycle()
             val artifactContentViews by model.artifactContentViews.collectAsStateWithLifecycle()
             val taskSuggestions by model.taskSuggestions.state.collectAsStateWithLifecycle()
+            val appearance by appearancePreference.mode.collectAsStateWithLifecycle()
             val legacyMigration by model.legacyQuickNoteMigrationState.collectAsStateWithLifecycle()
+            val quickRecordingRevision = quickRecordingNoteId?.let { notes.documents[it]?.revision }
+            val quickRecordingSavedRevision = quickRecordingNoteId?.let { notes.savedRevisions[it] }
+            val quickRecordingSaveFailed = quickRecordingNoteId?.let {
+                notes.loadFailed || notes.errors.contains(it)
+            } == true
+            LaunchedEffect(
+                quickRecordingNoteId,
+                notes.loaded,
+                selected,
+                quickRecordingRevision,
+                quickRecordingSavedRevision,
+                quickRecordingSaveFailed,
+                recording.active,
+                recording.preparing,
+                activityResumed,
+            ) {
+                val id = quickRecordingNoteId ?: return@LaunchedEffect
+                when (
+                    quickRecordingDecision(
+                        activityResumed = activityResumed,
+                        selectedId = selected,
+                        targetId = id,
+                        loaded = notes.loaded,
+                        noteRevision = notes.documents[id]?.revision,
+                        savedRevision = notes.savedRevisions[id],
+                        recordingActive = recording.active,
+                        recordingPreparing = recording.preparing,
+                        saveFailed = quickRecordingSaveFailed,
+                    )
+                ) {
+                    QuickRecordingDecision.Wait -> return@LaunchedEffect
+                    QuickRecordingDecision.AlreadyRecording -> {
+                        quickRecordingNoteId = null
+                        model.tell("已有录音正在进行，请先结束该段")
+                    }
+                    QuickRecordingDecision.NoteUnavailable -> {
+                        quickRecordingNoteId = null
+                        model.tell("目标笔记已不可用，录音未开始；请从笔记列表重新打开后再录音。")
+                    }
+                    QuickRecordingDecision.SaveFailed -> {
+                        quickRecordingNoteId = null
+                        model.tell("笔记尚未保存，录音未开始；原输入与队列仍保留，请稍后重试。")
+                    }
+                    QuickRecordingDecision.Start -> {
+                        quickRecordingNoteId = null
+                        stopPlayback()
+                        startQuickRecording(id)
+                    }
+                }
+            }
             val legacyMigrationActions = remember(model) {
                 legacyQuickNoteMigrationActions(model, model::open)
             }
@@ -133,16 +206,7 @@ class NativeNotesActivity : ComponentActivity() {
                     },
                 )
             }
-            PimTheme {
-                val barColor = (if (selected == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface).toArgb()
-                SideEffect {
-                    window.statusBarColor = barColor
-                    window.navigationBarColor = barColor
-                    WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = true
-                        isAppearanceLightNavigationBars = true
-                    }
-                }
+            PimAppTheme(appearance = appearance) {
                 NativeNotesScreen(notes, selected, recording, busy, message, playing, recordingPermissions, materials,
                     onCreate = { model.create() }, onOpen = { id ->
                         if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false)) finish() else model.open(id)
@@ -223,24 +287,35 @@ class NativeNotesActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFromIntent(intent) }
+    override fun onSaveInstanceState(outState: Bundle) {
+        val pending = recordingRequests.pending()
+        outState.putString(PENDING_PERMISSION_NOTE, pending?.noteId)
+        outState.putString(PENDING_PERMISSION_PHASE, pending?.phase?.name)
+        outState.putString(STATE_QUICK_RECORDING_NOTE_ID, quickRecordingNoteId)
+        outState.putString(STATE_QUICK_PERMISSION_NOTE_ID, quickEntryPermissionNoteId)
+        super.onSaveInstanceState(outState)
+    }
     override fun onResume() {
         super.onResume()
         refreshRecordingPermissions()
         recoverRestoredPermissionWait()
         attemptPendingRecording()
+        activityResumed = true
     }
-    override fun onSaveInstanceState(outState: Bundle) {
-        val pending = recordingRequests.pending()
-        outState.putString(PENDING_PERMISSION_NOTE, pending?.noteId)
-        outState.putString(PENDING_PERMISSION_PHASE, pending?.phase?.name)
-        super.onSaveInstanceState(outState)
+    override fun onPause() {
+        activityResumed = false
+        super.onPause()
     }
     override fun onStop() { stopPlayback(); super.onStop() }
     override fun onDestroy() {
         if (isFinishing) recordingRequests.cancel()
         super.onDestroy()
     }
-    private fun openFromIntent(intent: Intent) { intent.getStringExtra(NOTE_ID)?.takeIf(::validNoteId)?.let(model::open) }
+    private fun openFromIntent(intent: Intent) {
+        val id = intent.getStringExtra(NOTE_ID)?.takeIf(::validNoteId) ?: return
+        model.open(id)
+        if (intent.getBooleanExtra(START_RECORDING, false)) quickRecordingNoteId = id
+    }
 
     private fun takePhoto(id: String, anchor: NoteInsertion) {
         try {
@@ -286,6 +361,58 @@ class NativeNotesActivity : ComponentActivity() {
             permissions.launch(runtimePermissions)
         } catch (_: Exception) {
             recordingRequests.cancel()
+            model.tell("系统没有打开权限请求；请从上方提示打开应用设置后重试")
+        }
+    }
+
+    /**
+     * L10: a system quick-entry waits for the created note to be selected and durable, then
+     * requests the same permissions as the record button. Unlike an explicit record tap, the
+     * quick entry never starts audio automatically after the permission dialog returns: the
+     * callback explains the result and the user must tap record again.
+     */
+    private fun startQuickRecording(id: String) {
+        if (model.selectedId.value != id) {
+            model.tell("已切换到其他笔记，未开始此前请求的录音。")
+            return
+        }
+        val notes = model.notes.state.value
+        val note = notes.documents[id]
+        if (note == null) {
+            model.tell(
+                if (notes.loadFailed) "本机笔记初始化失败，未开始录音；请重新打开笔记后重试。"
+                else "笔记尚未完成初始化，未开始录音；请稍后重试。"
+            )
+            return
+        }
+        if (notes.savedRevisions[id] != note.revision) {
+            model.tell("请先等待本地保存完成，再开始录音")
+            return
+        }
+        if (model.recordings.state.value.let { it.active || it.preparing }) {
+            model.tell("已有录音正在开启或进行中，请先返回原笔记或结束该段录音")
+            return
+        }
+        refreshRecordingPermissions()
+        val current = recordingPermissions
+        if (current.canStart) {
+            startRecording(id)
+            return
+        }
+        if (!current.canRequest) {
+            model.tell(current.message)
+            return
+        }
+        val runtimePermissions = current.runtimePermissionsToRequest(Build.VERSION.SDK_INT)
+        if (runtimePermissions.isEmpty()) {
+            model.tell(current.message)
+            return
+        }
+        quickEntryPermissionNoteId = id
+        try {
+            permissions.launch(runtimePermissions)
+        } catch (_: Exception) {
+            quickEntryPermissionNoteId = null
             model.tell("系统没有打开权限请求；请从上方提示打开应用设置后重试")
         }
     }
@@ -414,8 +541,19 @@ class NativeNotesActivity : ComponentActivity() {
         private const val FROM_LIBRARY = "native_note_from_library"
         private const val PENDING_PERMISSION_NOTE = "native_note_pending_permission"
         private const val PENDING_PERMISSION_PHASE = "native_note_pending_permission_phase"
-        fun intent(context: Context, id: String? = null, fromLibrary: Boolean = false) = Intent(context, NativeNotesActivity::class.java)
-            .putExtra(NOTE_ID, id).putExtra(FROM_LIBRARY, fromLibrary).apply {
+        private const val START_RECORDING = "native_note_start_recording"
+        private const val STATE_QUICK_RECORDING_NOTE_ID = "native_note_quick_recording_id"
+        private const val STATE_QUICK_PERMISSION_NOTE_ID = "native_note_quick_permission_id"
+        fun intent(
+            context: Context,
+            id: String? = null,
+            fromLibrary: Boolean = false,
+            startRecording: Boolean = false,
+        ) = Intent(context, NativeNotesActivity::class.java)
+            .putExtra(NOTE_ID, id)
+            .putExtra(FROM_LIBRARY, fromLibrary)
+            .putExtra(START_RECORDING, startRecording)
+            .apply {
             if (id != null) data = Uri.Builder().scheme("pim-note").authority("local").appendPath(id).build()
         }
     }

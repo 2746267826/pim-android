@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -28,18 +29,29 @@ import com.pim.app.ui.schedule.SchedulePolicyScreen
 import com.pim.app.ui.settings.SettingsScreen
 import com.pim.app.ui.status.StatusCenterScreen
 import com.pim.app.ui.theme.PimTheme
+import com.pim.app.ui.theme.AppearanceMode
+import com.pim.app.ui.theme.PimAppTheme
 import com.pim.app.ui.today.TodayScreen
 import com.pim.app.ui.tracks.TracksScreen
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
+fun PimRootScreen(
+    initialDestination: PimDestination = PimDestination.Today,
+    onSessionAvailable: () -> Unit = {},
+    appearance: AppearanceMode = AppearanceMode.FollowSystem,
+    appearanceSaveError: String? = null,
+    onAppearanceChange: (AppearanceMode) -> Unit = {},
+    updateAvailableVersion: String? = null,
+) {
     var selected by rememberSaveable(initialDestination.name) { mutableStateOf(initialDestination) }
     var savedTracksUrl by rememberSaveable { mutableStateOf<String?>(null) }
     // WO-ANDROID-POLICY-TRANSITION-20260928 REQ-3（D-10）：状态页写入失败告警的动作按钮
     // 要把用户带到设置页「策略切换历史」板块（不新建二级页面）。
     var scrollToPolicyHistory by rememberSaveable { mutableStateOf(false) }
 
-    PimTheme {
+    PimAppTheme(appearance = appearance) {
+      val d = PimTheme.dimensions
       BoxWithConstraints {
         val wide = maxWidth >= 600.dp
         if (selected in PimDestination.more) BackHandler { selected = PimDestination.More }
@@ -57,7 +69,20 @@ fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
           Row(Modifier.fillMaxSize().padding(innerPadding)) {
             if (wide) PimSideNavigation(selected) { selected = it }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-            val modifier = Modifier.fillMaxSize()
+            Column(Modifier.fillMaxSize()) {
+            updateAvailableVersion?.takeIf { selected != PimDestination.Settings }?.let { version ->
+                OutlinedCard(
+                    onClick = { selected = PimDestination.Settings },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = d.spaceLarge, vertical = d.spaceSmall)
+                        .testTag("update-available-banner"),
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(d.spaceMedium), verticalAlignment = Alignment.CenterVertically) {
+                        Text("发现新版 v$version", modifier = Modifier.weight(1f))
+                        Text("查看", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            val modifier = Modifier.fillMaxWidth().weight(1f)
             when (selected) {
                 PimDestination.Today -> TodayScreen(
                     modifier = modifier,
@@ -96,8 +121,13 @@ fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
                 PimDestination.Settings -> SettingsScreen(
                     modifier = modifier,
                     scrollToPolicyTransitionHistory = scrollToPolicyHistory,
-                    onPolicyTransitionHistoryScrolled = { scrollToPolicyHistory = false }
+                    onPolicyTransitionHistoryScrolled = { scrollToPolicyHistory = false },
+                    onLoginSucceeded = onSessionAvailable,
+                    appearance = appearance,
+                    appearanceSaveError = appearanceSaveError,
+                    onAppearanceChange = onAppearanceChange,
                 )
+            }
             }
             }
           }

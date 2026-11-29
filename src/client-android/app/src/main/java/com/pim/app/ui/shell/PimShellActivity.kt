@@ -28,10 +28,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pim.app.recovery.ForegroundRecoveryObserver
 import com.pim.app.recovery.RunningStateRestorer
 import com.pim.app.ui.permissions.PermissionCenterScreen
+import com.pim.app.ui.theme.AppearanceMode
+import com.pim.app.ui.theme.AppearancePreference
+import com.pim.app.ui.theme.PimAppTheme
 import com.pim.core.auth.AuthSessionStore
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.AndroidEntryPoint
@@ -53,6 +57,9 @@ class PimShellActivity : AppCompatActivity() {
     @Inject
     lateinit var okHttpClient: OkHttpClient
 
+    @Inject
+    lateinit var appearancePreference: AppearancePreference
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -62,12 +69,14 @@ class PimShellActivity : AppCompatActivity() {
             scope = lifecycleScope
         )
         setContent {
+            val appearance by appearancePreference.mode.collectAsStateWithLifecycle()
             PimShellScreen(
                 initialRoute = initialRoute,
                 serverSettingsStore = serverSettingsStore,
                 bridge = bridge,
                 okHttpClient = okHttpClient,
-                authSessionStore = authSessionStore
+                authSessionStore = authSessionStore,
+                appearance = appearance,
             )
         }
         lifecycle.addObserver(
@@ -93,7 +102,8 @@ fun PimShellScreen(
     serverSettingsStore: ServerSettingsStore? = null,
     bridge: AndroidWebMessageBridge? = null,
     okHttpClient: OkHttpClient? = null,
-    authSessionStore: AuthSessionStore? = null
+    authSessionStore: AuthSessionStore? = null,
+    appearance: AppearanceMode = AppearanceMode.FollowSystem,
 ) {
     var route by rememberSaveable { mutableStateOf(initialRoute) }
     var showPermissions by rememberSaveable { mutableStateOf(false) }
@@ -104,7 +114,7 @@ fun PimShellScreen(
     // web 工作台的 /tasks —— 状态与计时由内嵌的 pim-web 承载，安卓侧没有原生任务界面。
     val routes = PimShellRoutes.all
 
-    MaterialTheme {
+    PimAppTheme(appearance = appearance) {
         Scaffold(
             topBar = {
                 Column(Modifier.padding(16.dp)) {

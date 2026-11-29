@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,9 +22,14 @@ internal fun NoteTextToolbar(editor: NoteEditorCoordinator, modifier: Modifier =
             listOf("bold" to "加粗", "italic" to "斜体", "heading" to "标题", "bulletList" to "列表", "taskList" to "待办",
                 "blockquote" to "引用", "codeBlock" to "代码", "table" to "表格", "undo" to "撤销", "redo" to "重做").forEach { (command, label) ->
                 val active = command in editor.activeMarks
+                val marker = MaterialTheme.colorScheme.primary
                 TextButton(onClick = { editor.command(command) },
                     modifier = Modifier.heightIn(min = d.minimumTouchTarget).testTag("note-format-$command").semantics { selected = active },
-                    colors = ButtonDefaults.textButtonColors(containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
+                    colors = ButtonDefaults.textButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = if (active) marker else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    border = if (active) BorderStroke(d.borderWidth, marker) else null,
                     contentPadding = PaddingValues(horizontal = d.spaceMedium)) { Text(label, style = MaterialTheme.typography.labelMedium) }
             }
         }

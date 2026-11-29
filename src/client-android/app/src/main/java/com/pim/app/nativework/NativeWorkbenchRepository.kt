@@ -381,7 +381,11 @@ class NativeWorkbenchRepository @Inject constructor(
         }
         val result = api.deleteEvent(event.id)
         val write = requireSuccess(result.code, result.data, result.message, "删除日程")
-        if (write.status.trim().equals("failed", ignoreCase = true) ||
+        requireNonBlankAcknowledgement(
+            write.status,
+            "删除日程",
+        )
+        if (!write.status.trim().equals("deleted", ignoreCase = true) ||
             !write.errorCode.isNullOrBlank() ||
             !write.errorMessage.isNullOrBlank()
         ) {
@@ -391,10 +395,6 @@ class NativeWorkbenchRepository @Inject constructor(
                     ?: "服务端未确认删除（状态 ${write.status.ifBlank { "未知" }}）")
             )
         }
-        requireNonBlankAcknowledgement(
-            write.status,
-            "删除日程",
-        )
     }
 
     suspend fun loadDevices(sortBy: String = "active"): List<DeviceListDto> {

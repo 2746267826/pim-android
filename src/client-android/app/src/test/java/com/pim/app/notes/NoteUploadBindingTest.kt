@@ -320,7 +320,7 @@ class NoteUploadBindingTest {
     private fun uploadingConflictVersion(id: String, conflict: Boolean = true): NoteMaterialVersionDto {
         val root = ApplicationProvider.getApplicationContext<Context>().noBackupFilesDir
         val job = NoteUploadStore.at(root).read(id)
-        val snapshot = NoteMaterialStore.at(root).uploadSnapshot(id)
+        val snapshot = NoteMaterialStore.at(root).uploadSnapshot(job.versionId)
         val partSize = 1_048_576
         val receipt = NoteMaterialUploadDto(
             createdAt = "2026-11-23T00:00:00Z",

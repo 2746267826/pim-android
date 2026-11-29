@@ -122,10 +122,10 @@ class AppearanceScreenTest {
         var background = Color.Unspecified
         composeRule.setContent {
             val base = LocalConfiguration.current
-            val night = base.copy(
-                uiMode = (base.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                    Configuration.UI_MODE_NIGHT_YES,
-            )
+            val night = Configuration(base).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    Configuration.UI_MODE_NIGHT_YES
+            }
             CompositionLocalProvider(LocalConfiguration provides night) {
                 PimAppTheme(appearance = selected) {
                     val currentBackground = MaterialTheme.colorScheme.background

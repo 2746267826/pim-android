@@ -114,6 +114,7 @@ class NativeNotesActivity : ComponentActivity() {
             val artifactContentViews by model.artifactContentViews.collectAsStateWithLifecycle()
             val taskSuggestions by model.taskSuggestions.state.collectAsStateWithLifecycle()
             val legacyMigration by model.legacyQuickNoteMigrationState.collectAsStateWithLifecycle()
+            val cloudNotes by model.cloudNotesState.collectAsStateWithLifecycle()
             val legacyMigrationActions = remember(model) {
                 legacyQuickNoteMigrationActions(model, model::open)
             }
@@ -198,8 +199,12 @@ class NativeNotesActivity : ComponentActivity() {
                     processing = processing, onRefreshProcessing = model::refreshProcessing,
                     legacyMigration = legacyMigration,
                     legacyMigrationActions = legacyMigrationActions,
+                    cloudNotes = cloudNotes,
+                    onRefreshCloudNotes = model::refreshCloudNotes,
+                    onOpenCloudNote = { id -> model.openCloudNote(id) { restoredId -> model.open(restoredId) } },
                     onRequestRecordingPermissions = { model.selectedId.value?.let(::requestRecording) },
                     onOpenRecordingSettings = ::openRecordingSettings,
+                    onRetryLoad = model::retryLoad,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
                             NoteArtifactOverlay(

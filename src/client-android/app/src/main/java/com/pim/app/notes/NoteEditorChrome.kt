@@ -252,9 +252,16 @@ internal fun ActiveRecordingConflictDialog(
 }
 
 @Composable
-internal fun NoteMaterialsRail(note: NoteDocument, sessions: List<RecordingSession>, onRecordings: () -> Unit, onMaterials: () -> Unit, onBlock: (String) -> Unit) {
+internal fun NoteMaterialsRail(
+    note: NoteDocument,
+    sessions: List<RecordingSession>,
+    onRecordings: () -> Unit,
+    onMaterials: () -> Unit,
+    onBlock: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val d = PimTheme.dimensions
-    Column(Modifier.width(d.noteMaterialsRailWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(d.spaceLarge).testTag("note-materials-rail"),
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(d.spaceLarge).testTag("note-materials-rail"),
         verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
         Text("本篇材料", Modifier.padding(vertical = d.spaceLarge), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

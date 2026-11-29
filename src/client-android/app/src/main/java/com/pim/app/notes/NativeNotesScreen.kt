@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.activity.compose.BackHandler
@@ -12,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -30,7 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-fun NativeNotesScreen(
+internal fun NativeNotesScreen(
     state: NotesState, selectedId: String?, recording: RecordingState, busy: Boolean, message: String?, playing: String?,
     recordingPermissions: RecordingPermissions,
     materials: NoteMaterialsState,
@@ -58,16 +60,39 @@ fun NativeNotesScreen(
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
     legacyMigration: LegacyQuickNoteMigrationState = LegacyQuickNoteMigrationState(),
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
+    cloudNotes: CloudNotesState = CloudNotesState(),
+    onRefreshCloudNotes: () -> Unit = {},
+    onOpenCloudNote: (String) -> Unit = {},
     initialAsr: Boolean = false,
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
+    onRetryLoad: () -> Unit = {},
+    workspacePreferenceStore: NoteWorkspacePreferenceStore? = null,
     artifactOverlay: @Composable () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
+    val context = LocalContext.current
     val note = state.documents[selectedId]
+    val workspaceScope = uploadTarget?.binding?.let { "${it.ownerId}:${it.serverIdentity}" }.orEmpty()
+    val store = remember(context, workspacePreferenceStore, workspaceScope) {
+        workspacePreferenceStore ?: NoteWorkspacePreferenceStore(
+            context.getSharedPreferences(NoteWorkspacePreferenceStore.PREFERENCES, Context.MODE_PRIVATE),
+            workspaceScope,
+        )
+    }
+    val workspace = rememberNoteWorkspaceState(store)
     var uploadVersionId by rememberSaveable { mutableStateOf<String?>(null) }
     var asrVersionId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAsr by rememberSaveable { mutableStateOf(initialAsr) }
+    var showMaterials by rememberSaveable { mutableStateOf(false) }
+    var showRecordings by rememberSaveable { mutableStateOf(false) }
+    var pendingMaterialScroll by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val workspaceSessions = note?.let { noteRecordingSessions(recording, it.id) }.orEmpty()
+    LaunchedEffect(note?.id) {
+        showMaterials = false
+        showRecordings = false
+        pendingMaterialScroll = null
+    }
     BackHandler(busy && note == null) { onProblem("正在处理本地材料，请稍候") }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -76,22 +101,55 @@ fun NativeNotesScreen(
             onDismissMessage(it)
         }
     }
-    Surface(Modifier.fillMaxSize(), color = if (note == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Box(Modifier.fillMaxSize().imePadding()) {
-            if (note == null) {
-                NoteLibraryScreen(state, selectedId, recording, busy, onCreate, onOpen, onExit,
-                    uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
-                    onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
-                    onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
-                    asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
-                    onLegacyQuickNotes = legacyMigrationActions.open)
-            } else key(note.id) {
+            NoteWorkspace(
+                preference = workspace.preference,
+                onPreferenceChange = workspace.onChange,
+                onPreferencePersist = workspace.onPersist,
+                hasSelection = note != null,
+                onCreate = onCreate,
+                list = { listModifier, embedded, onCollapse ->
+                    NoteLibraryScreen(
+                        state, selectedId, recording, busy, onCreate, onOpen,
+                        if (embedded) null else onExit,
+                        modifier = listModifier,
+                        uploads = uploads, currentTarget = uploadTarget,
+                        autoSubmitAuthorization = autoSubmitAuthorization,
+                        onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
+                        onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
+                        asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
+                        onLegacyQuickNotes = legacyMigrationActions.open,
+                        cloudNotes = cloudNotes,
+                        onRefreshCloudNotes = onRefreshCloudNotes,
+                        onOpenCloudNote = onOpenCloudNote,
+                        embedded = embedded,
+                        onCollapse = onCollapse,
+                        onRetryLoad = onRetryLoad,
+                    )
+                },
+                materials = { materialModifier ->
+                    note?.let { current ->
+                        NoteMaterialsRail(
+                            current,
+                            workspaceSessions,
+                            onRecordings = { showRecordings = true },
+                            onMaterials = {
+                                showMaterials = true
+                                pendingMaterialScroll = null
+                            },
+                            onBlock = { blockId -> pendingMaterialScroll = current.id to blockId },
+                            modifier = materialModifier,
+                        )
+                    }
+                },
+                editor = { editorModifier, sideBySide, openWorkspaceMaterials ->
+                    note?.let { note ->
+                        key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 val editor = rememberSaveable(saver = remember(scope) { NoteEditorCoordinator.saver(scope) }) { NoteEditorCoordinator(scope) }
                 var committing by remember { mutableStateOf(false) }
-                var showMaterials by rememberSaveable { mutableStateOf(false) }
-                var showRecordings by rememberSaveable { mutableStateOf(false) }
                 var confirmFinish by rememberSaveable { mutableStateOf(false) }
                 var showAbout by rememberSaveable { mutableStateOf(false) }
                 var showSaveStatus by rememberSaveable { mutableStateOf(false) }
@@ -111,8 +169,15 @@ fun NativeNotesScreen(
                 LaunchedEffect(activeOtherSession?.id) {
                     showRecordingConflict = false
                 }
-                val sessions = (listOfNotNull(ownSession) + recording.archives.mapNotNull { it.session }).distinctBy { it.id }
-                    .filter { it.noteId == note.id }.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
+                val sessions = workspaceSessions
+                LaunchedEffect(pendingMaterialScroll) {
+                    val target = pendingMaterialScroll
+                    if (target != null && target.first == note.id) {
+                        val index = note.blocks.indexOfFirst { it.string("id") == target.second }
+                        if (index >= 0) list.animateScrollToItem(index + 2)
+                        pendingMaterialScroll = null
+                    }
+                }
                 val latest = materials.entries.firstOrNull { it.noteId == note.id }
                 val latestUpload = latestUploadJobForNote(uploads.jobs, note.id)
                 val saveProblem = state.saveProblems[note.id]
@@ -128,6 +193,10 @@ fun NativeNotesScreen(
                         catch (_: Exception) { onProblem("尚未确认正文输入或操作完成，原材料保留；请核对内容后重试。") }
                         finally { committing = false }
                     }
+                }
+                fun openMaterials() {
+                    if (sideBySide) openWorkspaceMaterials()
+                    else { leaveInput(); showMaterials = true }
                 }
                 val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
                 DisposableEffect(lifecycle, editor) {
@@ -145,14 +214,9 @@ fun NativeNotesScreen(
                     else afterInput { onOpen(null) }
                 }
 
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val wide = maxWidth >= d.noteWideBreakpoint
+                BoxWithConstraints(editorModifier) {
                     // Constrain the viewport too: content padding alone lets the caret scroll behind the dock.
                     Row(Modifier.fillMaxSize().padding(top = d.noteHeaderClearance, bottom = dockClearance)) {
-                        if (wide) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
-                            val index = note.blocks.indexOfFirst { it.string("id") == id }
-                            if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
-                        }
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                             LazyColumn(
                                 Modifier.widthIn(max = d.noteDocumentMaxWidth).fillMaxSize().onGloballyPositioned { viewportBounds = it.boundsInRoot() }.testTag("note-document"), state = list,
@@ -162,7 +226,7 @@ fun NativeNotesScreen(
                                 item(key = "heading") {
                                     NoteDocumentHeading(note, !busy && !committing, preview, latest, latest?.matches(note, sessions) == false, sessions.size,
                                         onTitle = { title -> onChange(note.id) { it.withTitle(title) } },
-                                        onMaterials = { leaveInput(); showMaterials = true }, onRecordings = { leaveInput(); showRecordings = true })
+                                        onMaterials = { leaveInput(); openMaterials() }, onRecordings = { leaveInput(); showRecordings = true })
                                 }
                                 item(key = "alerts") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
@@ -248,7 +312,7 @@ fun NativeNotesScreen(
                             showSaveStatus = true
                         },
                         onPreview = { afterInput { preview = !preview } }, onFinish = { afterInput { confirmFinish = true } },
-                        onMaterials = { leaveInput(); showMaterials = true }, onRecordings = { leaveInput(); showRecordings = true },
+                        onMaterials = { leaveInput(); openMaterials() }, onRecordings = { leaveInput(); showRecordings = true },
                         onExport = { afterInput(onExport) }, onImport = onImport, onAbout = { leaveInput(); showAbout = true },
                         needsReview = editor.reviewIds.isNotEmpty(),
                         canUndo = state.editHistory[note.id]?.canUndo == true,
@@ -275,7 +339,7 @@ fun NativeNotesScreen(
                         onOpenMaterials = {
                             showSaveStatus = false
                             leaveInput()
-                            showMaterials = true
+                            openMaterials()
                         },
                         onDismiss = { showSaveStatus = false },
                     )
@@ -325,10 +389,14 @@ fun NativeNotesScreen(
                         autoSubmitEnabled = autoSubmitAuthorization?.let { auth -> uploadTarget?.binding?.let { auth.serverIdentity == it.serverIdentity && auth.ownerId == it.ownerId } } == true,
                         onEnableAutoSubmit = { target -> onDismissCompletion(); onEnableAutoSubmit(finished.versionId, target) },
                         onRevokeAutoSubmit = { onDismissCompletion(); onRevokeAutoSubmit() },
-                        onMaterials = { onDismissCompletion(); showMaterials = true },
+                        onMaterials = { onDismissCompletion(); openMaterials() },
                         onLibrary = { onDismissCompletion(); onOpen(null) })
                 }
-            }
+                        }
+                    }
+                },
+                emptyEditor = { emptyModifier -> NoteWorkspaceEmptyEditor(onCreate, emptyModifier) },
+            )
             materials.entries.firstOrNull { it.id == uploadVersionId }?.let { version ->
                 NoteUploadConsentSheet(version, uploadTarget, { uploadVersionId = null }, onUpload)
             }
@@ -355,4 +423,12 @@ fun NativeNotesScreen(
             )
         }
     }
+}
+
+internal fun noteRecordingSessions(recording: RecordingState, noteId: String): List<RecordingSession> {
+    val own = recording.session?.takeIf { it.noteId == noteId }
+    return (listOfNotNull(own) + recording.archives.mapNotNull { it.session })
+        .distinctBy { it.id }
+        .filter { it.noteId == noteId }
+        .sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
 }

@@ -1,13 +1,16 @@
 package com.pim.app.ui.settings
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -110,6 +113,38 @@ class AppearanceScreenTest {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             assertFalse(controller.isAppearanceLightStatusBars)
             assertFalse(controller.isAppearanceLightNavigationBars)
+        }
+    }
+
+    @Test
+    fun followSystemUsesTheNightConfigurationAndManualLightOverridesIt() {
+        var selected by mutableStateOf(AppearanceMode.FollowSystem)
+        var background = Color.Unspecified
+        composeRule.setContent {
+            val base = LocalConfiguration.current
+            val night = base.copy(
+                uiMode = (base.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    Configuration.UI_MODE_NIGHT_YES,
+            )
+            CompositionLocalProvider(LocalConfiguration provides night) {
+                PimAppTheme(appearance = selected) {
+                    val currentBackground = MaterialTheme.colorScheme.background
+                    SideEffect { background = currentBackground }
+                    AppearanceScreen(
+                        appearance = selected,
+                        saveError = null,
+                        onSelect = { selected = it },
+                        onBack = {},
+                    )
+                }
+            }
+        }
+        composeRule.runOnIdle {
+            assertEquals(Color(0xFF000000), background)
+        }
+        composeRule.runOnIdle { selected = AppearanceMode.Light }
+        composeRule.runOnIdle {
+            assertEquals(Color(0xFFF7F9FC), background)
         }
     }
 }

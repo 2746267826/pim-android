@@ -107,11 +107,7 @@ class UpdateCheckViewModelTest {
             runningStateRestorer = restorer,
             webViewSiteDataCleaner = cleaner,
             scheduleCacheStore = cacheStore,
-            updateCheckClient = UpdateCheckClient(
-                OkHttpClient(),
-                Json { ignoreUnknownKeys = true },
-                serverSettings,
-            ),
+            updateCheckClient = NoNetworkUpdateCheckClient(serverSettings),
             notes = NoteRepository(context),
             recordings = RecordingRepository(context),
             updateDownloader = UpdateDownloader(context),
@@ -129,4 +125,16 @@ class UpdateCheckViewModelTest {
             appContext = context
         )
     }
+}
+
+private class NoNetworkUpdateCheckClient(
+    serverSettings: ServerSettingsStore,
+) : UpdateCheckClient(
+    OkHttpClient(),
+    Json { ignoreUnknownKeys = true },
+    serverSettings,
+) {
+    override suspend fun getLatest() = com.pim.core.contract.ClientShellLatestResponse(
+        checkedAt = "2026-11-29T00:00:00Z",
+    )
 }

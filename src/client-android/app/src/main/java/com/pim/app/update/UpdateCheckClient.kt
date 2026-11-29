@@ -21,12 +21,12 @@ import okhttp3.Request
  * credentials are attached to this request.
  */
 @Singleton
-class UpdateCheckClient @Inject constructor(
+open class UpdateCheckClient @Inject constructor(
     @AnonymousProbeClient private val client: OkHttpClient,
     private val json: Json,
     private val serverSettings: ServerSettingsStore,
 ) {
-    suspend fun getLatest(): ClientShellLatestResponse =
+    open suspend fun getLatest(): ClientShellLatestResponse =
         fetchClientLatest(client, json, serverSettings.getBaseUrl())
 }
 

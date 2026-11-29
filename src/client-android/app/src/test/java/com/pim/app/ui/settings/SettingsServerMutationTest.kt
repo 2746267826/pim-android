@@ -1164,11 +1164,7 @@ class SettingsServerMutationTest {
             runningStateRestorer = runningStateRestorer,
             webViewSiteDataCleaner = siteDataCleaner,
             scheduleCacheStore = scheduleCacheStore,
-            updateCheckClient = com.pim.app.update.UpdateCheckClient(
-                OkHttpClient(),
-                Json { ignoreUnknownKeys = true },
-                serverSettings,
-            ),
+            updateCheckClient = NoNetworkUpdateCheckClient(serverSettings),
             notes = com.pim.app.notes.NoteRepository(context),
             recordings = com.pim.app.recording.RecordingRepository(context),
             updateDownloader = com.pim.app.update.UpdateDownloader(context),
@@ -1241,6 +1237,18 @@ class SettingsServerMutationTest {
         val SERVER_A_CACHE_IDENTITY = PimServerEndpoints.from(SERVER_A_URL).apiBaseUrl.toString()
         val SERVER_B_CACHE_IDENTITY = PimServerEndpoints.from(SERVER_B_URL).apiBaseUrl.toString()
     }
+}
+
+private class NoNetworkUpdateCheckClient(
+    serverSettings: ServerSettingsStore,
+) : com.pim.app.update.UpdateCheckClient(
+    OkHttpClient(),
+    Json { ignoreUnknownKeys = true },
+    serverSettings,
+) {
+    override suspend fun getLatest() = com.pim.core.contract.ClientShellLatestResponse(
+        checkedAt = "2026-11-29T00:00:00Z",
+    )
 }
 
 private class FakeDiagnosticOperations : DiagnosticOperations {

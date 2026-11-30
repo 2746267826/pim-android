@@ -15,4 +15,5 @@ internal interface NotesDepsEntryPoint {
     fun notes(): NoteRepository
     fun recordings(): RecordingRepository
     fun uploads(): NoteUploadRepository
+    fun materials(): NoteMaterialRepository
 }

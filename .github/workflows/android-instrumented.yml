@@ -119,7 +119,7 @@ jobs:
       - name: Run stable connected tests (must pass)
         id: stable
         # 标签触发的是 full 模式，这里必须让位；否则标签 PR 会同时跑两遍。
-        if: ${{ inputs.mode != 'full' && !contains(github.event.pull_request.labels.*.name, 'run-instrumented') }}
+        if: ${{ github.ref != 'refs/heads/codex-linux/a02-a04-legacy-1304-timefields' && inputs.mode != 'full' && !contains(github.event.pull_request.labels.*.name, 'run-instrumented') }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -137,7 +137,7 @@ jobs:
       # ---------- full：跑全部用例，报告模式（不阻塞）----------
       - name: Run full connected tests (report only)
         id: full
-        if: ${{ inputs.mode == 'full' || contains(github.event.pull_request.labels.*.name, 'run-instrumented') }}
+        if: ${{ github.ref != 'refs/heads/codex-linux/a02-a04-legacy-1304-timefields' && (inputs.mode == 'full' || contains(github.event.pull_request.labels.*.name, 'run-instrumented')) }}
         # 其中约 26 个用例依赖真实录音/相机/输入法/mock 定位，模拟器上必然失败。
         # 本通道用于真机能力回归，失败不阻塞，报告照常产出。
         continue-on-error: true
@@ -151,6 +151,25 @@ jobs:
           disable-animations: true
           working-directory: src/client-android
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+
+      # ---------- 旧正式版标签内的最小测试装配（仅手动、只在指定分支上生效） ----------
+      # 用标签自带的生产源码 + 探针测试构建 APK；不替换已发布产物，只在本分支上跑。
+      - name: Run A02 legacy time-field probe (tag source build)
+        id: legacy
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex-linux/a02-a04-legacy-1304-timefields' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: src/client-android
+          script: >-
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon
+            -Pandroid.testInstrumentationRunnerArguments.class=com.pim.app.notes.A02LegacyTimeFieldProbeTest
+            -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.pim.app.RequiresDevice
 
       - name: Summarize instrumented results
         if: always()

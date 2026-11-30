@@ -180,7 +180,20 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 
 用例：`app/src/androidTest/java/com/pim/app/notes/A02A04TimeFieldSerializationTest.kt`，只读真实生产仓库写下的文件（`note.json`、材料包 `input.json`、`manifest.json`），不引入候选字段。设备与通道同 stable 仪器测试（GitHub Actions `emulator-5554 - API 34`，google_apis x86_64，`notAnnotation=com.pim.app.RequiresDevice`）。
 
-首轮执行：head `6b51dde119e18465adc6128c3860164c83c3348e`，CI run `46530011675`，API 34 job `142241223176`。该用例 **通过**（`time 1.233s`，0 failures）；artifact `instrumented-test-reports-46530011675`，id `15431982506`，1,477,889 B，`digest sha256:9b8fa242678d37d9739f82bf7d21c4b7c779a5cd7b2f35a4f6f1c86fc7a59ccc`。同批 app XML 为 `tests=194 / failures=6 / errors=0 / skipped=14`，6 个失败仍全部是 `A02A04AcceptanceRedTest` 的同一批业务断言，未被本用例影响。
+首轮执行：head `6b51dde119e18465adc6128c3860164c83c3348e`，CI run `46530011675`，API 34 job `142241223176`。该用例 **通过**（`time 1.233s`，0 failures）；artifact `instrumented-test-reports-46530011675`，id `15431982506`，1,477,889 B，`digest sha256:9b8fa242678d37d9739f82bf7d21c4b7c779a5cd7b2f35a4f6f1c86fc7a59ccc`。同批 app XML 为 `tests=194 / failures=6 / errors=0 / skipped=14`。
+
+照片步骤计入的提交：head `bd111974d69668167746d72c158dad3edd316aea`，CI run `46532922037`，API 34 job `142251326748`（失败，但失败仍是同一批 6 例业务断言）。app XML 为 `tests=194 / failures=6 / errors=0 / skipped=14 / time=219.888`；`bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields` **通过**（`time 1.312s`，0 failures）。artifact `instrumented-test-reports-46532922037`，id `15433920987`，1,435,275 B，`digest sha256:4e32afb302a97df7e4c1161da949b38980c6a1abdd2e6b0cff94c1d5ed85e38c`。`build-android / build`（job `142251326452`）success，两个契约 job success。
+
+该 head 的去凭据 logcat（`TAG=A02A04TimeFields`，合成 `noteId=f8cb8cc8-3671-4d24-adab-2241705e4021`，毫秒均为 UTC epoch）：
+
+```text
+创建: revision=0 timeKeys=[createdAtMillis] createdAtMillis=1796080369481 noteJsonMtime=1796080369481
+离线改正文: revision=1 timeKeys=[createdAtMillis] createdAtMillis=1796080369481 noteJsonMtime=1796080369521
+仅新增录音材料（不进正文）: noteRevision=1 note.createdAtMillis=1796080369481 包根 createdAtMillis=1796080369741 note.json.createdAtMillis=1796080369481
+正文插入照片: revision=2 timeKeys=[createdAtMillis] createdAtMillis=1796080369481 noteJsonMtime=1796080370013
+```
+
+解读：创建后 `note.json` 的 mtime 与 `createdAtMillis` 恰好相同（同一写入）；正文编辑与照片插入只把 mtime 推进（`…369521`、`…370013`）而 `createdAtMillis` 不变——这正是“目录/文件 mtime 可作近似、不可复原正文编辑时间”的实际表现。材料包根时间比创建时间晚 260 ms，是快照准备时刻，与正文编辑（`…369521`）不同。
 
 按步骤断言的实际字段（`note.updatedAtMillis` 等候选字段保持缺席）：
 
@@ -189,7 +202,7 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 | 创建（`NoteFileStore.save`） | `NoteDocument.create()` | 0 | 只有 `createdAtMillis` | — | 初始空正文 |
 | 离线改正文并保存（`NoteRepository.update`） | 只递增 `revision` | 1 | 仍只有 `createdAtMillis`，创建时间不变 | — | 是 |
 | 仅新增录音材料（`NoteMaterialRepository.freeze`） | `NoteMaterialStore.create()` | 1（沿用） | 包内 `note` 仍只有 `createdAtMillis` | 冻结时刻（`>= 冻结前 System.currentTimeMillis()`） | 否 |
-| 稍后上传同一快照（`uploadSnapshot`） | 复用材料包 | 1 | 与包内一致 | 与冻结时字节相同 | 否 |
+| 稍后上传同一快照（`uploadSnapshot`） | 复用材料包 | 1 | 与包内一致 | 与冻结时相同 | 否 |
 | 正文插入照片（`withBlocks(blocks + photoBlock)`） | `NoteRepository.update` | 2 | 仍只有 `createdAtMillis` | — | 是（新增 `photo` 块） |
 
 同一步骤的 `Log.i`(TAG `A02A04TimeFields`) 记录 `noteId`、`revision`、时间字段集合、`createdAtMillis` 与 `note.json` 文件 mtime，可在 Actions 的 logcat 产物里按用例名检索。
@@ -202,3 +215,15 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 - 服务端把材料包根时间映射到列表 `lastModifiedAt`（见第 2、7 节），因此“仅新增录音材料/插入照片后再上传”都会推进该字段，而正文编辑时间在客户端从未被记录。
 
 未验证 / 待裁决：转写与整理步骤的实际写入（需受控 ASR 与派生任务，本轮未跑）；旧发行版的真实持久化运行（旧 tag 无可用运行产物，仅有静态字段核对）；仅保存到本篇材料列表而不插入正文是否应推进编辑时间；旧记录无编辑时间时的排序回落。以上均按原任务登记，等裁决后锁定预期。
+
+### 取证口径（本轮比较的到底是什么）
+
+- 用例里“上传快照”的比较是 **解析后 JSON 内容相等**（`Json.parseToJsonElement(input.toString())` 与 `Json.parseToJsonElement(snapshot.inputJson)` 的 `toString()` 对比），**不是原始字节比较**。
+- 原始字节的约束在生产代码里：`NoteMaterialStore.uploadSnapshot`（`NoteMaterialStore.kt:61-70`）用 `materialDigest(inputJson) == committed.inputSha256` 校验固定输入字节未被改动；manifest 里 `inputSha256` 是对 `input.json` 原始字节的 SHA-256。用例只是间接通过这条校验，没有单独做逐字节 diff。
+- **实际 HTTP 补传未覆盖**：本用例全程离线，没有绑定会话或网络请求。真实补传入口是 `NoteUploadEngine`（`NoteUploadEngine.kt:30-68`，`beginNoteMaterialUpload` → 分片 `uploadNoteMaterialPart` → `completeNoteMaterialUpload`），需要已登录的绑定会话；这属于隔离真实 API 路径，本轮未跑。
+- 生产写入入口：建笔记/改正文/插照片都经 `NoteRepository.create()/update()`（`NoteRepository.kt:149-165`）落到 `NoteFileStore.save()`（`NoteFileStore.kt:135-147`）；材料经 `NoteMaterialRepository.freeze()`（`NoteMaterialRepository.kt:43-48`）→ `NoteMaterialStore.create()`。用例没有调用 UI 卡片点击，属仓库层真实入口。
+- 反射只用于确认队列类型有 `createdAtMillis` 字段；manifest 的“无时间字段”是运行期对真实文件断言（`assertNull(manifest["createdAtMillis"])`）。
+
+### 旧发行版可运行资产
+
+已定位 release APK（`gh release view`）：`android-v26.11.1370` `pim-android-v26.11.1370.apk` 15,409,152 B `sha256:1c413db8b100de88f65f93030b8edafb774ec9c2310e62136d6ac4cd2ab04e7b`；`android-v26.11.1239` 15,297,504 B 等。缺的是**执行**：stable 仪器通道只安装本 PR 构建的 APK，本机又不允许起 AVD，所以旧 APK 的实跑（安装、离线编辑、仅上传、读回）尚无回执。缺证项：旧 APK 运行环境、可控受理端、受控 ASR。

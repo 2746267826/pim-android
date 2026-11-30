@@ -1,11 +1,14 @@
 package com.pim.app.notes
 
+import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.pim.app.MainActivity
 import com.pim.app.recording.RecordingEngine
 import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingPolicy
 import dagger.hilt.android.EntryPointAccessors
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -69,6 +72,7 @@ class A02A04TimeFieldSerializationTest {
         val createdJson = readNoteJson(created.id)
         assertEquals("创建后 note.json 应只带 createdAtMillis", setOf("createdAtMillis"), noteTimeKeys(createdJson))
         assertEquals("创建版本 revision", 0L, createdJson["revision"]!!.jsonPrimitive.long)
+        trace("创建", created.id, createdJson)
 
         // 2) 离线改正文并保存：revision 递增，正文变化，时间字段仍只有创建时间。
         compose.runOnUiThread { notes.update(created.id) { it.withBlocks(listOf(markdownBlock("离线写下的正文。"))) } }
@@ -83,6 +87,7 @@ class A02A04TimeFieldSerializationTest {
             createdJson["createdAtMillis"]!!.jsonPrimitive.long,
             editedJson["createdAtMillis"]!!.jsonPrimitive.long,
         )
+        trace("离线改正文", created.id, editedJson)
 
         // 3) 仅新增一段录音材料：包根是材料准备时刻，包内 note 保持编辑后的 revision。
         val engine = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = created.id)
@@ -114,6 +119,11 @@ class A02A04TimeFieldSerializationTest {
         val manifest = Json.parseToJsonElement(File(File(materialsRoot, versionId), "manifest.json").readText()).jsonObject
         assertEquals("manifest revision 与 note 一致", 1L, manifest["revision"]!!.jsonPrimitive.long)
         assertNull("manifest 不应包含时间字段", manifest["createdAtMillis"])
+        Log.i(
+            TAG,
+            "仅新增录音材料（不进正文）: noteRevision=${nested["revision"]} note.createdAtMillis=${nested["createdAtMillis"]} " +
+                "包根 createdAtMillis=$rootCreatedAt note.json.createdAtMillis=${editedJson["createdAtMillis"]}",
+        )
 
         // 4) 稍后上传同一快照：快照字节与包一致，队列自身时间不进入上送内容。
         val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
@@ -122,6 +132,34 @@ class A02A04TimeFieldSerializationTest {
         val queueKeys = NoteUploadJob::class.java.declaredFields.map { it.name }
         assertNotNull(queueKeys)
         assertTrue2("上传队列记录以自己的 createdAtMillis", queueKeys.contains("createdAtMillis"))
+
+        // 5) 把照片插入正文（B01 L51-54 的编辑操作）：revision 递增、正文块变化，时间字段不变。
+        val png = ByteArrayOutputStream().also { out ->
+            val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.BLUE)
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.recycle()
+        }.toByteArray()
+        val photoBlock = NoteFileStore(notesRoot).importPhoto(created.id, png.inputStream())
+        compose.runOnUiThread {
+            notes.update(created.id) { doc -> doc.withBlocks(doc.blocks + photoBlock) }
+        }
+        compose.waitUntil(20_000) {
+            notes.state.value.savedRevisions[created.id] == notes.state.value.documents[created.id]?.revision
+        }
+        val photoJson = readNoteJson(created.id)
+        assertEquals("插入正文照片后 revision 递增", 2L, photoJson["revision"]!!.jsonPrimitive.long)
+        assertTrue2(
+            "插入正文照片后正文块必须变化",
+            photoJson.toString().contains("\"kind\":\"photo\""),
+        )
+        assertEquals("插入正文照片后仍不应出现新的时间字段", setOf("createdAtMillis"), noteTimeKeys(photoJson))
+        assertEquals(
+            "插入正文照片不得改写创建时间",
+            createdJson["createdAtMillis"]!!.jsonPrimitive.long,
+            photoJson["createdAtMillis"]!!.jsonPrimitive.long,
+        )
+        trace("正文插入照片", created.id, photoJson)
     }
 
     private fun readNoteJson(id: String): JsonObject =
@@ -132,5 +170,19 @@ class A02A04TimeFieldSerializationTest {
 
     private fun assertTrue2(message: String, condition: Boolean) {
         if (!condition) throw AssertionError(message)
+    }
+
+    /** 去凭据输出：只记合成笔记的字段名、revision、创建时间与笔记文件 mtime。 */
+    private fun trace(step: String, id: String, json: JsonObject) {
+        val manifest = File(File(notesRoot, id), "note.json")
+        Log.i(
+            TAG,
+            "$step: noteId=$id revision=${json["revision"]} timeKeys=${noteTimeKeys(json)} " +
+                "createdAtMillis=${json["createdAtMillis"]} noteJsonMtime=${manifest.lastModified()}",
+        )
+    }
+
+    private companion object {
+        const val TAG = "A02A04TimeFields"
     }
 }

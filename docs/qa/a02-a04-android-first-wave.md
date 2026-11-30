@@ -17,7 +17,7 @@
 测试：`app/src/androidTest/java/com/pim/app/notes/A02A04AcceptanceRedTest.kt`（6 例）。
 执行：GitHub Actions run `46486735173`，job `Connected tests (stable) / Connected tests (API 34)` = `142088275469`，head `f47b78cc16fa0fabd23a5447a52e7bf6be9c32cb`。
 环境：ubuntu-26.04 runner，AVD `emulator-5554 - API 34`（google_apis x86_64），`notAnnotation=com.pim.app.RequiresDevice`（stable 通道）。
-结果：app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）为 `tests=193 / failures=6 / errors=0 / skipped=14`，即 173 通过、6 失败、14 跳过、0 errors；runner 汇总的 `Finished 207 tests` 是「193 执行 + 14 跳过」的 runner 口径，不能替代 XML 用例清单计数。失败全部来自本组 6 例，属业务断言失败，不是编译、缺依赖或环境错误（同 job 已进入 `> Task :app:connectedDebugAndroidTest` 并跑完整套）。
+结果：app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）为 `tests=193 / failures=6 / errors=0 / skipped=14`，即 173 通过、6 失败、14 跳过、0 errors；runner 汇总的 `Finished 207 tests` 是「193 执行 + 14 跳过」的 runner 口径，不能替代 XML 用例清单计数。失败全部来自本组 6 例，**首条失败均停在查找测试标记（testTag）**，属测试语义未落到用户可见结果，**有效业务 RED 为 0/6**（与第 165 行返修组口径一致）；不是编译、缺依赖或环境错误（同 job 已进入 `> Task :app:connectedDebugAndroidTest` 并跑完整套）。
 工件：`instrumented-test-reports-46486735173`，artifact id `15410903256`，GitHub 记录大小 1,459,926 B，`digest sha256:b41ca221bbb74b8fa186d786d5019b2b164eba2f60a634699e58a398c7bcbaeb`。
 
 | 测试名 | 预期（原文） | 实际失败原因 |
@@ -74,7 +74,7 @@ Tests on emulator-5554 - 14 failed: There was 6 failure(s).
 
 | 环节 | 代码位置 | 字段 | 语义 |
 | --- | --- | --- | --- |
-| 材料固定 | `NoteMaterialStore.kt:20-35` | `NoteMaterialInput(id, createdAtMillis, note, recordings)` | 根 `createdAtMillis` = `System.currentTimeMillis()`，即**材料准备/上传时钟** |
+| 材料固定 | `NoteMaterialStore.kt:20-35` | `NoteMaterialInput(id, createdAtMillis, note, recordings)` | 根 `createdAtMillis` = `System.currentTimeMillis()`，即**材料快照准备时刻**；同一快照之后多次上传沿用该值，重试不重算（`create()` 以内容身份复用已有材料包） |
 | 嵌套 note | 同上 | `note` = `note.source` 原样拷贝 | 只有 `createdAtMillis`，无正文编辑时间 |
 | manifest | `NoteMaterialVersion.kt:38-46` | `versionId/noteId/revision/inputSha256/files` | 无时间字段 |
 | 上传请求 | `NoteUploadEngine.kt:30-40` | `BeginNoteMaterialUploadRequest(baseVersionId, snapshot.inputJson, manifestJson, noteId, true, versionId)` | `inputJson` 整串上送，根 `createdAtMillis` 与服务端“版本创建时间”对应 |
@@ -91,7 +91,7 @@ Tests on emulator-5554 - 14 failed: There was 6 failure(s).
 | tag `android-v26.11.1304` | `dea4aaba21a27b91385fc12c909b75ed11410908`（= A02 旧行 HEAD） | 仅 `createdAtMillis` | 无独立时钟 |
 | 未合并分支 `codex-linux/a02-library-recovery`（`ec6e923`） | `ec6e923` | `NoteEntry.updatedAtMillis = File(folder,"note.json").lastModified()` | **文件 mtime 充当编辑时钟**，不可作为已确认正文编辑时间，不采用该口径 |
 
-因此，“旧记录没有正文编辑时间”在 Android 上是既成事实：所有已发布版本与基线都只有 `createdAtMillis`。回落规则必须在服务端（或契约）定义；Android 侧不能凭本地 mtime 推断。
+因此，“旧记录没有正文编辑时间”在 Android 上是既成事实：已查的三个旧发行（`1ee2fe2` / `a1b0b7a` / `dea4aab`）与当前基线 `de8ad40` 都只有 `createdAtMillis`。回落规则必须在服务端（或契约）定义；Android 侧不能凭本地 mtime 推断。
 
 ### 4. 旧样本离线编辑前后字段差异
 
@@ -156,10 +156,10 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 | 测试名 | 首条业务失败（原文行号） |
 |---|---|
 | `libraryShowsCreatedAndEditedTimesAndBothSortChoices` | 行内只有 `11月1日 09:00` 一个时间，没有“创建 / 最后编辑”两个标签（A02 L19/L96/L106） |
-| `libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause` | 行内只有标题、摘录、`11月18日 08:00`，没有本篇累计录音时长（A02 L21/L112/L116） |
+| `libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause` | 行内只有标题、摘录、`11月18日 08:00`，没有本篇累计录音时长；65 秒来自 45+20 的合成夹具（A02 L21/L112/L116） |
 | `libraryKeepsNoRecordingDistinctFromUnreadableNote` | 无录音笔记行只有标题/摘录/时间，没有“无录音”（A02 L22/L128–130） |
-| `libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible` | 行内没有可追溯的异常原因（真实 `saveProblems` = “本机文件写入失败”），也没有录音状态行（A02 L24–26/L146） |
-| `libraryLoadFailureOffersInPlaceRetry` | 损坏笔记行已显示“无法读取”，但没有就地“重试”入口（A10 L45–51/L123–127） |
+| `libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible` | 行内首条失败在“本机文件写入失败”这条真实保存异常文案上；行内录音状态、上下两行位置与右对齐属后续行为，待各自可执行回执（A02 L24–26/L146） |
+| `libraryLoadFailureOffersInPlaceRetry` | 单篇损坏记录已显示“无法读取”，首条失败在缺少就地“重试”；列表首读页级失败属另一路径（A10 L45–51/L123–127） |
 | `libraryOpensFullTextSearchFromTheNoteList` | 列表可见文本里没有“全文搜索”入口（A04 L749–759/L761） |
 
 对照受审提交 `f47b78cc16fa0fabd23a5447a52e7bf6be9c32cb` 的独立裁决：原六例首条失败全部停在查找 `testTag`，有效业务 RED 为 0/6。本 head 的六例首条失败改为实际入口、数据、交互或可见结果，测试语义（testTag 存在性）与业务断言已拆开。
@@ -168,10 +168,37 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 
 - `c99b744` 编译失败：多余的 `onAllNodes` import 与 `"$label行…"` 未加花括号。
 - `0912837`/`6ef9a9c`：`NotesDepsEntryPoint` 原写在 androidTest 源集，Hilt 不从测试源集生成入口，运行期 `ClassCastException`；已移到 `app/src/debug/.../A02A04QaEntryPoint.kt`（与既有 `SyncUpgradeQaEntryPoint` 同模式）。
-- `61a637d` 前一版 A04 用例的合成正文里含“全文搜索”字样，点击落到笔记卡片而非搜索入口；已改掉并删除会被本机过滤框满足的输入框断言。
+- `61a637d` 前一版 A04 用例的合成正文里含“全文搜索”字样，点击落到笔记卡片而非搜索入口；已改掉并删除会被本机过滤框满足的输入框断言。该 head 的首条失败是“列表没有全文搜索入口”，实际点击跳转仍待入口实现后取证。
 
 ## 差量去向与契约消费（本轮补充）
 
 - A04 搜索：`ApiService.search` 只声明 `q`/`type`，契约 `/api/v1/search` 另有 `scope/match/sort/page/pageSize`（`contract/openapi.json` 的 parameters 逐个比对）。`scripts/contract/client-operations.json` 已登记 `search`。待独立复审通过入口断言后，按旧行 `df65715` 的参数集合在 `222ae27` 契约下补齐，禁止手改生成类型。
 - `NativeNoteSummaryDto` 的 `createdAt`/`lastModifiedAt` 已可消费；`NoteLibraryScreen` 仍只渲染本地 `createdAtMillis`。服务端语义（`lastModifiedAt` ← 材料包根时间）见上文时间字段调查，客户端不据此伪造“最后正文编辑”。
 - `#93`/`#110` 两个契约刷新 PR 的 pin 与当前 `222ae27` 字节不同，未纳入本轮；本仓快照已是 `222ae27` 字节。
+
+## Android 实际写入序列（联调取证用例）
+
+用例：`app/src/androidTest/java/com/pim/app/notes/A02A04TimeFieldSerializationTest.kt`，只读真实生产仓库写下的文件（`note.json`、材料包 `input.json`、`manifest.json`），不引入候选字段。设备与通道同 stable 仪器测试（GitHub Actions `emulator-5554 - API 34`，google_apis x86_64，`notAnnotation=com.pim.app.RequiresDevice`）。
+
+首轮执行：head `6b51dde119e18465adc6128c3860164c83c3348e`，CI run `46530011675`，API 34 job `142241223176`。该用例 **通过**（`time 1.233s`，0 failures）；artifact `instrumented-test-reports-46530011675`，id `15431982506`，1,477,889 B，`digest sha256:9b8fa242678d37d9739f82bf7d21c4b7c779a5cd7b2f35a4f6f1c86fc7a59ccc`。同批 app XML 为 `tests=194 / failures=6 / errors=0 / skipped=14`，6 个失败仍全部是 `A02A04AcceptanceRedTest` 的同一批业务断言，未被本用例影响。
+
+按步骤断言的实际字段（`note.updatedAtMillis` 等候选字段保持缺席）：
+
+| 步骤 | 谁赋值 | `revision` | `note.json` 时间字段 | 材料包根 `createdAtMillis` | 正文是否变 |
+| --- | --- | --- | --- | --- | --- |
+| 创建（`NoteFileStore.save`） | `NoteDocument.create()` | 0 | 只有 `createdAtMillis` | — | 初始空正文 |
+| 离线改正文并保存（`NoteRepository.update`） | 只递增 `revision` | 1 | 仍只有 `createdAtMillis`，创建时间不变 | — | 是 |
+| 仅新增录音材料（`NoteMaterialRepository.freeze`） | `NoteMaterialStore.create()` | 1（沿用） | 包内 `note` 仍只有 `createdAtMillis` | 冻结时刻（`>= 冻结前 System.currentTimeMillis()`） | 否 |
+| 稍后上传同一快照（`uploadSnapshot`） | 复用材料包 | 1 | 与包内一致 | 与冻结时字节相同 | 否 |
+| 正文插入照片（`withBlocks(blocks + photoBlock)`） | `NoteRepository.update` | 2 | 仍只有 `createdAtMillis` | — | 是（新增 `photo` 块） |
+
+同一步骤的 `Log.i`(TAG `A02A04TimeFields`) 记录 `noteId`、`revision`、时间字段集合、`createdAtMillis` 与 `note.json` 文件 mtime，可在 Actions 的 logcat 产物里按用例名检索。
+
+据此可确认的实际行为（当前提交，非产品裁决）：
+
+- 正文编辑与插入照片都只推进 `revision`，**不产生任何本地编辑时钟**；`createdAtMillis` 始终等于创建值。
+- 材料包根 `createdAtMillis` 是“材料快照准备时刻”；同一快照再次上传沿用原值，不重算。
+- `manifest.json` 无时间字段；上传队列 `NoteUploadJob.createdAtMillis` 是本地队列时间，不进入 `inputJson`/`manifestJson`。
+- 服务端把材料包根时间映射到列表 `lastModifiedAt`（见第 2、7 节），因此“仅新增录音材料/插入照片后再上传”都会推进该字段，而正文编辑时间在客户端从未被记录。
+
+未验证 / 待裁决：转写与整理步骤的实际写入（需受控 ASR 与派生任务，本轮未跑）；旧发行版的真实持久化运行（旧 tag 无可用运行产物，仅有静态字段核对）；仅保存到本篇材料列表而不插入正文是否应推进编辑时间；旧记录无编辑时间时的排序回落。以上均按原任务登记，等裁决后锁定预期。

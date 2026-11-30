@@ -20,10 +20,7 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingRepository
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -622,10 +619,3 @@ class A02A04AcceptanceRedTest {
     }
 }
 
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-interface NotesDepsEntryPoint {
-    fun notes(): NoteRepository
-    fun recordings(): RecordingRepository
-    fun uploads(): NoteUploadRepository
-}

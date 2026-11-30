@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import com.pim.app.recording.RecordingRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent

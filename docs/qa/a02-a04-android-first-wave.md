@@ -17,7 +17,8 @@
 测试：`app/src/androidTest/java/com/pim/app/notes/A02A04AcceptanceRedTest.kt`（6 例）。
 执行：GitHub Actions run `46486735173`，job `Connected tests (stable) / Connected tests (API 34)` = `142088275469`，head `f47b78cc16fa0fabd23a5447a52e7bf6be9c32cb`。
 环境：ubuntu-26.04 runner，AVD `emulator-5554 - API 34`（google_apis x86_64），`notAnnotation=com.pim.app.RequiresDevice`（stable 通道）。
-结果：`Finished 207 tests`，`There was 6 failure(s)`；失败全部来自本组 6 例，其余 193 例（含 14 跳过）0 失败 —— 属业务断言失败，不是编译、缺依赖或环境错误（同 job 已进入 `> Task :app:connectedDebugAndroidTest` 并跑完 207 例）。
+结果：app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）为 `tests=193 / failures=6 / errors=0 / skipped=14`，即 173 通过、6 失败、14 跳过、0 errors；runner 汇总的 `Finished 207 tests` 是「193 执行 + 14 跳过」的 runner 口径，不能替代 XML 用例清单计数。失败全部来自本组 6 例，属业务断言失败，不是编译、缺依赖或环境错误（同 job 已进入 `> Task :app:connectedDebugAndroidTest` 并跑完整套）。
+工件：`instrumented-test-reports-46486735173`，artifact id `15410903256`，GitHub 记录大小 1,459,926 B，`digest sha256:b41ca221bbb74b8fa186d786d5019b2b164eba2f60a634699e58a398c7bcbaeb`。
 
 | 测试名 | 预期（原文） | 实际失败原因 |
 |---|---|---|
@@ -26,7 +27,7 @@
 | `libraryKeepsNoRecordingDistinctFromUnreadableNote` | 无录音≠损坏（A02 L22/L130） | 找不到 `note-duration-<id>` |
 | `libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible` | 同步行在上、状态行在下（A02 L24/L26/L146） | 找不到 `note-sync-line-<id>` |
 | `libraryLoadFailureOffersInPlaceRetry` | 首读失败就地重试（A10 L43–51） | 找不到 `notes-load-retry` |
-| `libraryOpensFullTextSearchFromTheNoteList` | 列表→全文搜索（A04 L761） | 找不到 `notes-fulltext-open` |
+| `libraryOpensFullTextSearchFromTheNoteList` | 列表→全文搜索（A04 L761） | 找不到 `notes-fulltext-open`（XML 中的第 6 个失败用例名即此名，不是 `fileProviderShareAndStorageFailureAreNonDestructive`） |
 
 原始输出（节选）：
 
@@ -39,6 +40,10 @@ emulator-5554 - 14 Tests 191/193 completed. (14 skipped) (6 failed)
 Finished 207 tests on emulator-5554 - 14
 Tests on emulator-5554 - 14 failed: There was 6 failure(s).
 ```
+
+同一 head 的 `Contract freshness`（job `142088274845`）与 `Contract codegen freshness`（job `142088274739`）均 success；`build-android / build` 在本记录落盘时仍在运行，不能据此记构建通过。
+
+`3ad40bbf23a597954d29494154d9aa90caecf5e0` 是仅改本文档的提交，对它的 Android Instrumented Tests run `46489183960` 为 skipped；CI run `46489184298` 是另一条运行，不能把 `f47b78c` 的 RED 结果写成 `3ad40bb` 的结果。
 
 ## 待独立裁决 / 未覆盖
 

@@ -146,3 +146,32 @@ Tests on emulator-5554 - 14 failed: There was 6 failure(s).
 - 旧格式链 `0e50a73f-fe10-40ee-9e30-08cdcfe38223` 为 **API 合成探针**：省略 `note.updatedAtMillis` 时列表读材料根时间（9/12 → 9/20），把候选字段设为 10/05 仍被忽略。它是服务端行为探针，不代表 Android 旧发行版写入了该字段。
 
 以上只记录“现行响应消费”与“正文编辑时钟的产品预期”，两者分别留证：前者对应本轮四行实际响应，后者仍是 A02-02/A04-03 的契约缺口（无正文编辑时间字段、回落规则未定）。
+
+## 返修后 RED（生产入口与真实数据路径）
+
+head `61a637db14f12c6bacd5d92699e552f447f95b8e`，CI run `46516564677`，`Connected tests (stable) / Connected tests (API 34)` job `142193753342`（失败，8m56s），`build-android / build` job `142193752674`（成功），`Contract freshness`/`Contract codegen freshness` 均成功。设备：GitHub Actions `emulator-5554 - API 34`（google_apis x86_64），`notAnnotation=com.pim.app.RequiresDevice`。
+
+app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=6 / errors=0 / skipped=14 / time=205.964`。6 例全部来自 `A02A04AcceptanceRedTest`，且**首条失败都在真实业务断言上**，不是编译、缺依赖或环境错误。artifact `instrumented-test-reports-46516564677`，id `15425078218`，1,457,855 B，`digest sha256:850904b57180ca4ad39ae40715302f1518c1077ca9746ee419156400ce08ae00`。
+
+| 测试名 | 首条业务失败（原文行号） |
+|---|---|
+| `libraryShowsCreatedAndEditedTimesAndBothSortChoices` | 行内只有 `11月1日 09:00` 一个时间，没有“创建 / 最后编辑”两个标签（A02 L19/L96/L106） |
+| `libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause` | 行内只有标题、摘录、`11月18日 08:00`，没有本篇累计录音时长（A02 L21/L112/L116） |
+| `libraryKeepsNoRecordingDistinctFromUnreadableNote` | 无录音笔记行只有标题/摘录/时间，没有“无录音”（A02 L22/L128–130） |
+| `libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible` | 行内没有可追溯的异常原因（真实 `saveProblems` = “本机文件写入失败”），也没有录音状态行（A02 L24–26/L146） |
+| `libraryLoadFailureOffersInPlaceRetry` | 损坏笔记行已显示“无法读取”，但没有就地“重试”入口（A10 L45–51/L123–127） |
+| `libraryOpensFullTextSearchFromTheNoteList` | 列表可见文本里没有“全文搜索”入口（A04 L749–759/L761） |
+
+对照受审提交 `f47b78cc16fa0fabd23a5447a52e7bf6be9c32cb` 的独立裁决：原六例首条失败全部停在查找 `testTag`，有效业务 RED 为 0/6。本 head 的六例首条失败改为实际入口、数据、交互或可见结果，测试语义（testTag 存在性）与业务断言已拆开。
+
+测试设施修正记录（均为测试代码，不改产品行为，也不构成业务 RED）：
+
+- `c99b744` 编译失败：多余的 `onAllNodes` import 与 `"$label行…"` 未加花括号。
+- `0912837`/`6ef9a9c`：`NotesDepsEntryPoint` 原写在 androidTest 源集，Hilt 不从测试源集生成入口，运行期 `ClassCastException`；已移到 `app/src/debug/.../A02A04QaEntryPoint.kt`（与既有 `SyncUpgradeQaEntryPoint` 同模式）。
+- `61a637d` 前一版 A04 用例的合成正文里含“全文搜索”字样，点击落到笔记卡片而非搜索入口；已改掉并删除会被本机过滤框满足的输入框断言。
+
+## 差量去向与契约消费（本轮补充）
+
+- A04 搜索：`ApiService.search` 只声明 `q`/`type`，契约 `/api/v1/search` 另有 `scope/match/sort/page/pageSize`（`contract/openapi.json` 的 parameters 逐个比对）。`scripts/contract/client-operations.json` 已登记 `search`。待独立复审通过入口断言后，按旧行 `df65715` 的参数集合在 `222ae27` 契约下补齐，禁止手改生成类型。
+- `NativeNoteSummaryDto` 的 `createdAt`/`lastModifiedAt` 已可消费；`NoteLibraryScreen` 仍只渲染本地 `createdAtMillis`。服务端语义（`lastModifiedAt` ← 材料包根时间）见上文时间字段调查，客户端不据此伪造“最后正文编辑”。
+- `#93`/`#110` 两个契约刷新 PR 的 pin 与当前 `222ae27` 字节不同，未纳入本轮；本仓快照已是 `222ae27` 字节。

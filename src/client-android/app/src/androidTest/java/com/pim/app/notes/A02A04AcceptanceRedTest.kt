@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.pim.app.MainActivity
@@ -512,7 +511,7 @@ class A02A04AcceptanceRedTest {
         val createdIndex = joined.indexOf("创建")
         val editedIndex = joined.indexOf("最后编辑")
         if (createdIndex < 0 || editedIndex < 0) {
-            throw AssertionError("$label行缺少创建或最后编辑的可见时间值：$texts")
+            throw AssertionError("${label}行缺少创建或最后编辑的可见时间值：$texts")
         }
         val createdSlice = if (createdIndex < editedIndex) {
             joined.substring(createdIndex + "创建".length, editedIndex)
@@ -523,7 +522,7 @@ class A02A04AcceptanceRedTest {
         val created = timeToken(createdSlice)
         val edited = timeToken(editedSlice)
         if (created == null || edited == null) {
-            throw AssertionError("$label行缺少创建或最后编辑的可见时间值：$texts")
+            throw AssertionError("${label}行缺少创建或最后编辑的可见时间值：$texts")
         }
         return created to edited
     }

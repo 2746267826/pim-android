@@ -1,207 +1,632 @@
 package com.pim.app.notes
 
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import com.pim.app.recording.RecordingArchive
-import com.pim.app.recording.RecordingChunk
+import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import com.pim.app.MainActivity
+import com.pim.app.recording.RecordingEngine
+import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingPhase
-import com.pim.app.recording.RecordingSession
-import com.pim.app.recording.RecordingState
-import com.pim.app.ui.theme.PimTheme
+import com.pim.app.recording.RecordingPolicy
+import com.pim.app.recording.RecordingProblem
+import com.pim.app.recording.RecordingRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * A02/A04 首批业务断言（真实用户路径，只走当前仓已存在的入口参数）。
+ * A02/A04 首批业务断言（生产入口 + 真实仓库 + 真实数据路径）。
  *
- * 这些断言在当前 head 上必须先 RED：用户看不清双时间/排序、累计录音时长、
- * 同步行与状态行的上下关系、失败后就地重试，以及从列表进入全文搜索的入口。
- * 断言写到“用户能看到什么”，不复制实现细节；实现转绿后同一批断言必须保持。
+ * 入口：MainActivity → 底部“笔记”导航 → PimRootScreen → NotesHomeScreen → NoteLibraryScreen；
+ * 数据来自该入口自身 Hilt 单例 [NotesViewModel] 使用的 [NoteRepository] / [RecordingRepository]。
+ * 笔记写在 `noBackupFilesDir/notes`，录音由真实 [RecordingEngine] 写成 `noBackupFilesDir/recordings`
+ * 下的真实 WAV/manifest，读取一律经过生产仓库。
+ *
+ * 测试装配只用于可重复输入与故障：合成 PCM、受控创建时间、只读笔记目录、损坏 note.json。
+ * 每条断言的首判据都落在用户可见文本、行序、数值或行内布局上，不依赖测试专用 testTag 的存在性。
+ *
+ * 已知装配边界（不影响 RED 成立，但限制“已实现”侧的结论强度）：
+ * 1. `NotesState.loadFailed` 只由 `NoteRepository.initialize()` 异常置位，当前没有可注入的
+ *    故障点（根目录不可读时 `listFiles()` 返回 null，entries 退化为空而不是异常）。因此本条
+ *    “读取失败”驱动的是可达的单篇读取失败（损坏 note.json），在同一行核具体原因与就地重试，
+ *    并另作成功重读（库为空时）的对照。
+ * 2. 同步状态目前没有契约字段（只有上传任务），A02-07 的真实“正文已同步/同步需重试”来源
+ *    由 API 岗取证；此处的行内异常用可追溯的本机保存失败驱动。
  */
 class A02A04AcceptanceRedTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun note(title: String) = NoteDocument.create().withTitle(title)
+    private val context: Context get() = compose.activity.applicationContext
+    private val notesRoot get() = File(context.noBackupFilesDir, "notes")
+    private val recordingsRoot get() = File(context.noBackupFilesDir, "recordings")
+    private lateinit var notes: NoteRepository
+    private lateinit var recordings: RecordingRepository
+    private lateinit var uploads: NoteUploadRepository
+    private val seededNotes = mutableListOf<String>()
+    private val seededRecordings = mutableListOf<String>()
+    private val restoredWritable = mutableListOf<File>()
 
-    private fun lintState(vararg notes: NoteDocument, loaded: Boolean = true, loadFailed: Boolean = false) = NotesState(
-        loaded = loaded,
-        loadFailed = loadFailed,
-        entries = notes.map { NoteEntry(it.id, it.title, damaged = false) },
-        documents = notes.associateBy { it.id },
-    )
+    @Before
+    fun openProductionNoteLibrary() {
+        val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+        notes = deps.notes()
+        recordings = deps.recordings()
+        uploads = deps.uploads()
+        compose.waitForIdle()
+        compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction()).fetchSemanticsNodes()
+        compose.onAllNodes(hasTestTag("pim-nav-notes"))[0].performClick()
+        compose.waitUntil(30_000) {
+            notes.state.value.loaded && recordings.state.value.initialized && uploads.state.value.loaded
+        }
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("notes-library")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @After
+    fun cleanUp() {
+        runCatching {
+            compose.runOnUiThread { if (recordings.state.value.active) recordings.finish() }
+            compose.waitUntil(10_000) { !recordings.state.value.active }
+        }
+        restoredWritable.forEach { it.setWritable(true, true); it.setReadable(true, false) }
+        restoredWritable.clear()
+        seededRecordings.forEach { File(recordingsRoot, it).deleteRecursively() }
+        seededRecordings.clear()
+        seededNotes.forEach { id ->
+            File(notesRoot, id).deleteRecursively()
+            File(File(notesRoot, ".edit-history"), "$id.json").delete()
+        }
+        seededNotes.clear()
+        runCatching { runBlocking { notes.reload() } }
+    }
+
+    // --- A02-01 / A02-02 双时间与两种排序 -----------------------------------------------------
 
     @Test
     fun libraryShowsCreatedAndEditedTimesAndBothSortChoices() {
-        val earlyCreatedLateEdited = note("梯度推导练习")
-        val lateCreatedUntouched = note("梯度实验记录")
-        compose.setContent {
-            PimTheme {
-                NoteLibraryScreen(
-                    state = lintState(earlyCreatedLateEdited, lateCreatedUntouched),
-                    selectedId = null,
-                    recording = RecordingState(),
-                    busy = false,
-                    onCreate = {},
-                    onOpen = {},
-                    onExit = null,
-                )
-            }
-        }
+        // 甲：创建很早、之后编辑过；乙：创建较晚、之后没有再编辑。
+        val earlyCreatedLateEdited = createNote(
+            "梯度推导练习", createdMillis = AT_2026_11_01_09_00, body = "早先写下的推导草稿。",
+        )
+        val lateCreatedUntouched = createNote(
+            "梯度实验记录", createdMillis = AT_2026_11_20_09_00, body = "较晚补做的实验记录。",
+        )
+        // 真实编辑路径：甲在乙创建之后再次修改正文，最后编辑时间因此晚于乙。
+        editNote(earlyCreatedLateEdited, "梯度推导练习", "补写一段推导过程。")
+        scrollToRow(earlyCreatedLateEdited)
+        scrollToRow(lateCreatedUntouched)
 
-        // 排序必须可切换：默认最近编辑在前，可选最近创建在前。
-        compose.onNodeWithTag("notes-sort-recent-edited").assertIsDisplayed()
-        compose.onNodeWithTag("notes-sort-recent-created").assertIsDisplayed()
-        // 每篇同时显示创建与最后编辑，并分别标明含义。
-        compose.onNodeWithTag("note-created-${earlyCreatedLateEdited.id}").assertIsDisplayed()
-        compose.onNodeWithTag("note-edited-${earlyCreatedLateEdited.id}").assertIsDisplayed()
-        compose.onNodeWithText("创建", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("最后编辑", substring = true).assertIsDisplayed()
+        val earlyTexts = rowTexts(earlyCreatedLateEdited)
+        val lateTexts = rowTexts(lateCreatedUntouched)
+        assertTrue("甲行应同时标出创建与最后编辑，实际可见文本：$earlyTexts", earlyTexts.any { it.contains("创建") })
+        assertTrue("甲行应同时标出创建与最后编辑，实际可见文本：$earlyTexts", earlyTexts.any { it.contains("最后编辑") })
+        assertTrue("乙行应同时标出创建与最后编辑，实际可见文本：$lateTexts", lateTexts.any { it.contains("创建") })
+        assertTrue("乙行应同时标出创建与最后编辑，实际可见文本：$lateTexts", lateTexts.any { it.contains("最后编辑") })
+
+        val (earlyCreated, earlyEdited) = bothTimes(earlyTexts, "甲")
+        val (lateCreated, lateEdited) = bothTimes(lateTexts, "乙")
+        assertNotEquals(
+            "甲创建早、编辑晚，两个时间值必须不同：创建=$earlyCreated 最后编辑=$earlyEdited",
+            earlyCreated, earlyEdited,
+        )
+        assertEquals(
+            "乙创建后未编辑，创建与最后编辑应指向同一时刻：创建=$lateCreated 最后编辑=$lateEdited",
+            lateCreated, lateEdited,
+        )
+
+        // 实际切换两种排序：最近编辑在前 → 甲在前；最近创建在前 → 乙在前；时间值不随排序改变。
+        selectSort("最近编辑")
+        assertRowAbove("按最近编辑排序时甲应在乙上方", earlyCreatedLateEdited, lateCreatedUntouched)
+        selectSort("最近创建")
+        assertRowAbove("按最近创建排序时乙应在甲上方", lateCreatedUntouched, earlyCreatedLateEdited)
+        assertEquals(
+            "切换排序不得改变甲的时间值",
+            earlyCreated to earlyEdited,
+            bothTimes(rowTexts(earlyCreatedLateEdited), "甲"),
+        )
+        assertEquals(
+            "切换排序不得改变乙的时间值",
+            lateCreated to lateEdited,
+            bothTimes(rowTexts(lateCreatedUntouched), "乙"),
+        )
     }
+
+    // --- A02-03 本篇累计录音时长（真实录音引擎与仓库，跨会话、暂停、恢复、身份去重） -----------
 
     @Test
     fun libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause() {
-        val target = note("课堂录音")
-        val paused = RecordingSession(
-            id = "00000000-0000-4000-8000-0000000000c1",
-            createdAtMillis = 3,
-            phase = RecordingPhase.Paused,
-            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 20L * 60 * 16_000)),
-            noteId = target.id,
-        )
-        val earlier = RecordingSession(
-            id = "00000000-0000-4000-8000-0000000000c2",
-            createdAtMillis = 1,
-            phase = RecordingPhase.Completed,
-            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 45L * 60 * 16_000)),
-            noteId = target.id,
-        )
-        compose.setContent {
-            PimTheme {
-                NoteLibraryScreen(
-                    state = lintState(target),
-                    selectedId = null,
-                    recording = RecordingState(
-                        session = paused,
-                        initialized = true,
-                        archives = listOf(RecordingArchive(id = earlier.id, session = earlier)),
-                    ),
-                    busy = false,
-                    onCreate = {},
-                    onOpen = {},
-                    onExit = null,
-                )
-            }
-        }
+        val target = createNote("课堂录音", createdMillis = AT_2026_11_18_08_00, body = "本篇有两段录音。")
+        val other = createNote("纯文字对照", createdMillis = AT_2026_11_19_08_00, body = "另一篇自己的录音。")
 
-        // 45 分 + 20 分 = 1 小时 5 分；暂停期间保持同一个累计值，不能显示 0 或只显示最近一段。
-        compose.onNodeWithTag("note-duration-${target.id}").assertIsDisplayed()
-        compose.onNodeWithText("1:05:00", substring = true).assertIsDisplayed()
+        // 合成 PCM：45 秒归档 + 20 秒暂停快照，均由真实 RecordingEngine 写成真实 WAV；
+        // 另一篇 10 秒归档用于证明 noteId 过滤。
+        seedRecording(target, seconds = 45, phase = RecordingPhase.Completed)
+        seedRecording(target, seconds = 20, phase = RecordingPhase.Paused)
+        seedRecording(other, seconds = 10, phase = RecordingPhase.Completed)
+        reloadArchivesThroughProductionPath(probeNoteId = target)
+
+        scrollToRow(target)
+        assertTrue("目标笔记行应显示本篇累计录音时长 65 秒：${rowTexts(target)}", rowShowsSeconds(target, 65))
+        assertFalse("另一篇的录音不得计入目标行：${rowTexts(target)}", rowShowsSeconds(target, 75))
+        assertTrue("对照笔记行应显示自己的 10 秒录音：${rowTexts(other)}", rowShowsSeconds(other, 10))
+
+        // 真实录制状态机：录制中增长 → 暂停保持 → 恢复继续增长 → 结束后同一身份只计一次。
+        startLiveRecording(target)
+        appendSeconds(20)
+        assertTrue("录制中：45 + 20 归档加本次 20 秒应为 85 秒：${rowTexts(target)}", rowShowsSeconds(target, 85))
+        compose.runOnUiThread { recordings.pause() }
+        compose.waitUntil(10_000) { recordings.state.value.session?.phase == RecordingPhase.Paused }
+        val pausedSeconds = durationValues(rowTexts(target).joinToString("\n"))
+        Thread.sleep(700)
+        assertEquals(
+            "暂停期间累计时长必须保持同一值",
+            pausedSeconds,
+            durationValues(rowTexts(target).joinToString("\n")),
+        )
+        assertTrue("暂停时仍应显示 85 秒：${rowTexts(target)}", rowShowsSeconds(target, 85))
+        compose.runOnUiThread { recordings.resume() }
+        compose.waitUntil(10_000) { recordings.state.value.session?.phase == RecordingPhase.Recording }
+        appendSeconds(5)
+        assertTrue("恢复后继续增加：85 + 5 应为 90 秒：${rowTexts(target)}", rowShowsSeconds(target, 90))
+        compose.runOnUiThread { recordings.finish() }
+        compose.waitUntil(10_000) { !recordings.state.value.active }
+        val finished = rowTexts(target)
+        assertTrue("结束后同一录音身份只计一次，仍为 90 秒：$finished", rowShowsSeconds(target, 90))
+        assertFalse("结束后不得把当前会话与归档重复累加为 115 秒：$finished", rowShowsSeconds(target, 115))
     }
+
+    // --- A02-04 录音三态：确认无音频 / 读取失败 / 已有实际时长 -------------------------------
 
     @Test
     fun libraryKeepsNoRecordingDistinctFromUnreadableNote() {
-        val silent = note("纯文字笔记")
-        val damaged = note("损坏记录")
-        compose.setContent {
-            PimTheme {
-                NoteLibraryScreen(
-                    state = NotesState(
-                        loaded = true,
-                        entries = listOf(
-                            NoteEntry(silent.id, silent.title),
-                            NoteEntry(damaged.id, damaged.title, damaged = true),
-                        ),
-                        documents = mapOf(silent.id to silent),
-                    ),
-                    selectedId = null,
-                    recording = RecordingState(initialized = true),
-                    busy = false,
-                    onCreate = {},
-                    onOpen = {},
-                    onExit = null,
-                )
-            }
-        }
+        val silent = createNote("纯文字笔记", createdMillis = AT_2026_11_17_08_00, body = "第一段文字。")
+        val unreadable = createNote("录音损坏笔记", createdMillis = AT_2026_11_17_09_00, body = "第二段文字。")
+        val measured = createNote("已有录音笔记", createdMillis = AT_2026_11_17_10_00, body = "第三段文字。")
+        val damagedNote = createNote("损坏记录", createdMillis = AT_2026_11_17_11_00, body = "第四段文字。")
 
-        // 确认没有录音时保留“无录音”提示；读取失败的那篇不得写成“无录音”。
-        compose.onNodeWithTag("note-duration-${silent.id}").assertIsDisplayed()
-        compose.onNodeWithText("无录音", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("note-duration-${damaged.id}").assertDoesNotExist()
+        seedRecording(unreadable, seconds = 30, phase = RecordingPhase.Completed, damaged = true)
+        seedRecording(measured, seconds = 90, phase = RecordingPhase.Completed)
+        reloadArchivesThroughProductionPath(probeNoteId = measured)
+
+        // 笔记文件损坏有自己的来源与行为（与录音三态互不相同）。
+        File(File(notesRoot, damagedNote), "note.json").writeText("{ 这不是合法笔记 }")
+        runBlocking { notes.reload() }
+        scrollToRow(silent)
+
+        val silentTexts = rowTexts(silent)
+        assertTrue("确认没有录音的笔记应保留“无录音”提示：$silentTexts", silentTexts.any { it.contains("无录音") })
+
+        assertTrue("已有录音的笔记应显示实际时长 90 秒：${rowTexts(measured)}", rowShowsSeconds(measured, 90))
+
+        val unreadableTexts = rowTexts(unreadable)
+        assertFalse("录音读取失败不得显示为“无录音”：$unreadableTexts", unreadableTexts.any { it.contains("无录音") })
+        assertTrue(
+            "录音读取失败应有可见的录音状态说明（不是零时长、也不是“无录音”）：$unreadableTexts",
+            unreadableTexts.any { it.contains("录音") },
+        )
+        assertFalse("读取失败不得显示零时长：$unreadableTexts", rowShowsSeconds(unreadable, 0))
+
+        val damagedTexts = rowTexts(damagedNote)
+        assertTrue("笔记文件损坏应保留自己的提示：$damagedTexts", damagedTexts.any { it.contains("无法读取") })
+        assertFalse("笔记文件损坏不得写成“无录音”：$damagedTexts", damagedTexts.any { it.contains("无录音") })
     }
+
+    // --- A02-05 / A02-06 同一行右侧：异常在上、状态在下、右对齐、录音保持可见 ------------------
 
     @Test
     fun libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible() {
-        val target = note("同步失败的录音笔记")
-        val session = RecordingSession(
-            id = "00000000-0000-4000-8000-0000000000d1",
-            createdAtMillis = 1,
-            phase = RecordingPhase.Recording,
-            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 16_000)),
-            noteId = target.id,
-        )
-        compose.setContent {
-            PimTheme {
-                NoteLibraryScreen(
-                    state = lintState(target),
-                    selectedId = null,
-                    recording = RecordingState(session = session, initialized = true),
-                    busy = false,
-                    onCreate = {},
-                    onOpen = {},
-                    onExit = null,
-                )
-            }
-        }
+        val target = createNote("同步异常的录音笔记", createdMillis = AT_2026_11_16_08_00, body = "正文与录音同时异常。")
+        startLiveRecording(target)
+        appendSeconds(2)
 
-        val sync = compose.onNodeWithTag("note-sync-line-${target.id}").assertIsDisplayed().fetchSemanticsNode()
-        val status = compose.onNodeWithTag("note-status-line-${target.id}").assertIsDisplayed().fetchSemanticsNode()
-        // 右侧同步信息在上、状态标签在下；两者右对齐。
-        assertTrue(sync.boundsInRoot.top < status.boundsInRoot.top)
-        assertEquals(sync.boundsInRoot.right.toDouble(), status.boundsInRoot.right.toDouble(), 1.0)
-        // 正在录音必须持续可见。
-        compose.onNodeWithText("正在录音", substring = true).assertIsDisplayed()
+        // 可追溯的本机保存失败：把本篇目录改为只读后经真实仓库保存，得到具体原因。
+        val dir = File(notesRoot, target)
+        dir.setWritable(false, false)
+        restoredWritable += dir
+        runNoteUpdate(target) { doc ->
+            doc.copy(
+                source = JsonObject(doc.source + ("blocks" to JsonArray(listOf(markdownBlock("保存失败后的正文。"))))),
+            )
+        }
+        compose.waitUntil(30_000) { notes.state.value.saveProblems[target] != null }
+        val reason = checkNotNull(notes.state.value.saveProblems[target])
+        dir.setWritable(true, true)
+        restoredWritable.remove(dir)
+        scrollToRow(target)
+
+        // 同一行内异常与录音状态必须并存，异常在上、状态在下，两行右对齐并位于左侧时间区右侧。
+        val rowDump = rowTexts(target)
+        val exception = inRow(target, reason)
+        assertNotNull("该笔记行内应显示异常原因（$reason），实际可见文本：$rowDump", exception)
+        val recording = inRow(target, "正在录音")
+        assertNotNull("该笔记行内应保留正在录音的状态，实际可见文本：$rowDump", recording)
+        val timeGroup = inRowContaining(target) { it.contains("创建") }
+        assertNotNull("该笔记行内应有左侧时间区，实际可见文本：$rowDump", timeGroup)
+
+        val exceptionBounds = exception!!.fetchSemanticsNode().boundsInRoot
+        val recordingBounds = recording!!.fetchSemanticsNode().boundsInRoot
+        val timeBounds = timeGroup!!.fetchSemanticsNode().boundsInRoot
+        assertTrue("异常行应在录音状态行上方", exceptionBounds.top < recordingBounds.top)
+        assertEquals("异常行与状态行应右对齐", exceptionBounds.right.toDouble(), recordingBounds.right.toDouble(), 2.0)
+        assertTrue("右侧异常应在左侧时间区右侧", exceptionBounds.left > timeBounds.left)
+        assertTrue("右侧录音状态应在左侧时间区右侧", recordingBounds.left > timeBounds.left)
     }
+
+    // --- A10-01 / A10-02 单篇读取失败的具体原因、就地重试与成功重读对照 ------------------------
 
     @Test
     fun libraryLoadFailureOffersInPlaceRetry() {
-        compose.setContent {
-            PimTheme {
-                NoteLibraryScreen(
-                    state = NotesState(loaded = false, loadFailed = true),
-                    selectedId = null,
-                    recording = RecordingState(),
-                    busy = false,
-                    onCreate = {},
-                    onOpen = {},
-                    onExit = null,
-                )
+        val kept = createNote("失败前已加载的笔记", createdMillis = AT_2026_11_15_08_00, body = "失败时必须保留。")
+        scrollToRow(kept)
+
+        // 可追溯的本机读取失败：损坏一篇笔记文件，经真实仓库重新读取。
+        File(File(notesRoot, kept), "note.json").writeText("{ 这不是合法笔记 }")
+        runBlocking { notes.reload() }
+        scrollToRow(kept)
+
+        val damagedRow = rowTexts(kept)
+        assertTrue("读取失败应显示具体原因：$damagedRow", damagedRow.any { it.contains("无法读取") })
+        val retryNodes = compose.onAllNodes(hasText("重试", substring = true) and hasClickAction())
+            .fetchSemanticsNodes()
+        assertTrue(
+            "读取失败应提供就地“重试”入口，页面级“重新打开页面”不算；实际可点击文本：${clickableTexts()}",
+            retryNodes.isNotEmpty(),
+        )
+
+        // 修复损坏文件后点击重试：内容恢复，说明重试真的重新读取了本机数据。
+        val repaired = NoteDocument.create().let { doc ->
+            doc.copy(
+                source = JsonObject(
+                    doc.source + mapOf(
+                        "id" to JsonPrimitive(kept),
+                        "title" to JsonPrimitive("失败前已加载的笔记"),
+                        "blocks" to JsonArray(listOf(markdownBlock("重试后恢复的正文。"))),
+                    ),
+                ),
+            )
+        }
+        repaired.validate()
+        File(File(notesRoot, kept), "note.json").delete()
+        NoteFileStore(notesRoot).save(repaired)
+        compose.onAllNodes(hasText("重试", substring = true) and hasClickAction())[0].performClick()
+        compose.waitUntil(30_000) { rowTexts(kept).any { it.contains("失败前已加载的笔记") } }
+
+        // 成功重读与读取失败必须是两种状态：删掉该笔记后重读，不得再出现失败原因。
+        deleteNote(kept)
+        runBlocking { notes.reload() }
+        assertFalse("成功重读不得进入读取失败状态", notes.state.value.loadFailed)
+        assertTrue("成功重读后不得残留该笔记的失败行", rowTexts(kept).isEmpty())
+        if (notes.state.value.entries.isEmpty()) {
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(hasText("从一页空白开始")).fetchSemanticsNodes().isNotEmpty()
             }
         }
-
-        // 首次读取失败必须给具体原因和就地“重试”入口，而不是让用户重新打开页面。
-        compose.onNodeWithTag("notes-load-retry").assertIsDisplayed()
     }
+
+    // --- A04 从列表进入全文搜索输入面 ---------------------------------------------------------
 
     @Test
     fun libraryOpensFullTextSearchFromTheNoteList() {
-        compose.setContent {
-            PimTheme {
-                NoteLibraryScreen(
-                    state = lintState(note("梯度实验记录")),
-                    selectedId = null,
-                    recording = RecordingState(),
-                    busy = false,
-                    onCreate = {},
-                    onOpen = {},
-                    onExit = null,
-                )
-            }
-        }
+        val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "全文搜索入口。")
+        scrollToRow(note)
 
-        compose.onNodeWithTag("notes-fulltext-open").assertIsDisplayed()
+        // 入口必须是用户可见的“全文搜索”，不是本地过滤框“搜索本机笔记”。
+        val entries = compose.onAllNodes(hasText("全文搜索", substring = true) and hasClickAction())
+            .fetchSemanticsNodes()
+        assertTrue(
+            "笔记列表应提供可点击的“全文搜索”入口；实际可点击文本：${clickableTexts()}",
+            entries.isNotEmpty(),
+        )
+        compose.onAllNodes(hasText("全文搜索", substring = true) and hasClickAction())[0].performClick()
+        compose.waitForIdle()
+
+        val scopes = compose.onAllNodes(
+            hasText("任一包含", substring = true) or hasText("全部包含", substring = true),
+        ).fetchSemanticsNodes()
+        assertTrue("全文搜索面应能切换“全部包含/任一包含”，实际可见：${visibleTexts()}", scopes.isNotEmpty())
+        assertTrue(
+            "全文搜索面应提供可输入查询词的输入框，实际可见：${visibleTexts()}",
+            compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty(),
+        )
     }
+
+    // --- 装配辅助 ---------------------------------------------------------------------------
+
+    /**
+     * 合成创建态：经生产 [NoteFileStore.save] 一次写入 `note.json`，创建后不再更新，
+     * 因此“创建后未编辑”的笔记其最后编辑必须与创建一致。后续真实编辑走 [editNote]。
+     */
+    private fun createNote(title: String, createdMillis: Long, body: String): String {
+        val seed = NoteDocument.create()
+        val document = seed.copy(
+            source = JsonObject(
+                seed.source + mapOf(
+                    "title" to JsonPrimitive(title),
+                    "createdAtMillis" to JsonPrimitive(createdMillis),
+                    "blocks" to JsonArray(listOf(markdownBlock(body))),
+                ),
+            ),
+        )
+        document.validate()
+        NoteFileStore(notesRoot).save(document)
+        val id = document.id
+        seededNotes += id
+        runBlocking { notes.reload() }
+        compose.waitUntil(20_000) { notes.state.value.documents[id]?.revision == document.revision }
+        return id
+    }
+
+    private fun editNote(id: String, title: String, body: String) {
+        editNoteRaw(id) { doc ->
+            doc.copy(
+                source = JsonObject(
+                    doc.source + mapOf(
+                        "title" to JsonPrimitive(title),
+                        "blocks" to JsonArray(listOf(markdownBlock(body))),
+                    ),
+                ),
+            )
+        }
+    }
+
+    private fun runNoteUpdate(id: String, transform: (NoteDocument) -> NoteDocument) {
+        compose.runOnUiThread { notes.update(id, transform) }
+    }
+
+    private fun editNoteRaw(id: String, transform: (NoteDocument) -> NoteDocument) {
+        runNoteUpdate(id, transform)
+        compose.waitUntil(20_000) {
+            val doc = notes.state.value.documents[id]
+            doc != null && notes.state.value.savedRevisions[id] == doc.revision
+        }
+    }
+
+    private fun deleteNote(id: String) {
+        File(notesRoot, id).deleteRecursively()
+        File(File(notesRoot, ".edit-history"), "$id.json").delete()
+        seededNotes -= id
+    }
+
+    private fun seedRecording(
+        noteId: String,
+        seconds: Int,
+        phase: RecordingPhase,
+        damaged: Boolean = false,
+    ) {
+        val store = RecordingFileStore(recordingsRoot)
+        val engine = RecordingEngine(store, RecordingPolicy(), noteId = noteId)
+        val block = ShortArray(RecordingPolicy.SAMPLE_RATE)
+        repeat(seconds) { engine.append(block, block.size) }
+        if (phase == RecordingPhase.Paused) engine.pause() else engine.finish()
+        seededRecordings += engine.session.id
+        if (damaged) store.save(engine.session.copy(problem = RecordingProblem.Damaged))
+    }
+
+    /** 真实仓库只在一次真实的开始/结束录音后重读归档；0 样本探针不改变任何笔记的累计值。 */
+    private fun reloadArchivesThroughProductionPath(probeNoteId: String) {
+        compose.runOnUiThread { recordings.start(noteId = probeNoteId) }
+        compose.waitUntil(10_000) { recordings.state.value.session?.noteId == probeNoteId }
+        recordings.state.value.session?.id?.let { seededRecordings += it }
+        compose.runOnUiThread { recordings.finish() }
+        compose.waitUntil(10_000) { !recordings.state.value.active }
+    }
+
+    private fun startLiveRecording(noteId: String) {
+        compose.runOnUiThread { recordings.start(noteId = noteId) }
+        compose.waitUntil(10_000) {
+            recordings.state.value.session?.noteId == noteId && recordings.state.value.active
+        }
+        recordings.state.value.session?.id?.let { if (it !in seededRecordings) seededRecordings += it }
+    }
+
+    private fun appendSeconds(seconds: Int) {
+        val block = ShortArray(RecordingPolicy.SAMPLE_RATE)
+        compose.runOnUiThread { repeat(seconds) { recordings.append(block, block.size) } }
+        compose.waitForIdle()
+    }
+
+    private fun scrollToRow(id: String) {
+        val list = compose.onAllNodes(hasTestTag("notes-library"))
+        if (list.fetchSemanticsNodes().isEmpty()) return
+        runCatching { list[0].performScrollToNode(hasTestTag("note-open-$id")) }
+        compose.waitForIdle()
+    }
+
+    private fun rowTexts(id: String): List<String> {
+        val nodes = compose.onAllNodes(hasAnyAncestor(hasTestTag("note-open-$id")), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        return nodes.flatMap { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        }
+    }
+
+    private fun inRow(rowId: String, text: String): SemanticsNodeInteraction? {
+        val matcher = hasText(text, substring = true) and hasAnyAncestor(hasTestTag("note-open-$rowId"))
+        val nodes = compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
+        return if (nodes.isEmpty()) null else compose.onAllNodes(matcher, useUnmergedTree = true)[0]
+    }
+
+    private fun inRowContaining(rowId: String, predicate: (String) -> Boolean): SemanticsNodeInteraction? {
+        val matcher = hasAnyAncestor(hasTestTag("note-open-$rowId"))
+        val nodes = compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
+        val index = nodes.indexOfFirst { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { predicate(it.text) }
+        }
+        return if (index < 0) null else compose.onAllNodes(matcher, useUnmergedTree = true)[index]
+    }
+
+    private fun firstClickable(text: String): SemanticsNodeInteraction? {
+        val matcher = hasText(text, substring = true) and hasClickAction()
+        return if (compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) null
+        else compose.onAllNodes(matcher)[0]
+    }
+
+    private fun clickableTexts(limit: Int = 24): List<String> =
+        compose.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+            }
+            .distinct()
+            .take(limit)
+
+    private fun visibleTexts(limit: Int = 32): List<String> =
+        compose.onAllNodes(hasAnyText(), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+            .distinct()
+            .take(limit)
+
+    private fun hasAnyText() =
+        SemanticsMatcher("has text") { it.config.getOrNull(SemanticsProperties.Text) != null }
+
+    /** 取“创建/最后编辑”各自之后的时间值；标签与值可能同节点也可能分行。 */
+    private fun bothTimes(texts: List<String>, label: String): Pair<String, String> {
+        val joined = texts.joinToString("\n")
+        val createdIndex = joined.indexOf("创建")
+        val editedIndex = joined.indexOf("最后编辑")
+        if (createdIndex < 0 || editedIndex < 0) {
+            throw AssertionError("$label行缺少创建或最后编辑的可见时间值：$texts")
+        }
+        val createdSlice = if (createdIndex < editedIndex) {
+            joined.substring(createdIndex + "创建".length, editedIndex)
+        } else {
+            joined.substring(createdIndex + "创建".length)
+        }
+        val editedSlice = joined.substring(editedIndex + "最后编辑".length)
+        val created = timeToken(createdSlice)
+        val edited = timeToken(editedSlice)
+        if (created == null || edited == null) {
+            throw AssertionError("$label行缺少创建或最后编辑的可见时间值：$texts")
+        }
+        return created to edited
+    }
+
+    private fun timeToken(text: String): String? {
+        val patterns = listOf(
+            Regex("\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}[ T]\\d{1,2}:\\d{2}"),
+            Regex("\\d{1,2}月\\d{1,2}日\\s*\\d{1,2}:\\d{2}"),
+            Regex("\\d{1,2}月\\d{1,2}日"),
+            Regex("\\d{1,2}:\\d{2}"),
+        )
+        for (pattern in patterns) {
+            pattern.find(text)?.value?.let { return it.trim() }
+        }
+        return text.lineSequence().map { it.trim() }
+            .filter { it.isNotEmpty() && it != "创建" && it != "最后编辑" }
+            .firstOrNull()
+            ?.trimStart('：', ':', '·')
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun selectSort(label: String) {
+        val direct = firstClickable(label)
+        if (direct != null) {
+            direct.performClick()
+            compose.waitForIdle()
+            return
+        }
+        val opener = firstClickable("排序")
+        assertNotNull(
+            "列表没有用户可见的排序选择（$label）；实际可点击文本：${clickableTexts()}",
+            opener,
+        )
+        opener!!.performClick()
+        compose.waitForIdle()
+        val option = firstClickable(label)
+        assertNotNull("排序菜单没有用户可见的“$label”选项；实际可点击文本：${clickableTexts()}", option)
+        option!!.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun assertRowAbove(message: String, upper: String, lower: String) {
+        val upperTop = compose.onAllNodes(hasTestTag("note-open-$upper"), useUnmergedTree = true)[0]
+            .fetchSemanticsNode().boundsInRoot.top
+        val lowerTop = compose.onAllNodes(hasTestTag("note-open-$lower"), useUnmergedTree = true)[0]
+            .fetchSemanticsNode().boundsInRoot.top
+        assertTrue("$message（上=$upperTop 下=$lowerTop）", upperTop < lowerTop)
+    }
+
+    private fun rowShowsSeconds(id: String, seconds: Long): Boolean =
+        durationValues(rowTexts(id).joinToString("\n")).contains(seconds)
+
+    private fun durationValues(text: String): Set<Long> {
+        val cleaned = text
+            .replace(Regex("(\\d{4}年)?\\d{1,2}月\\d{1,2}日\\s*\\d{1,2}:\\d{2}"), " ")
+            .replace(Regex("(\\d{4}年)?\\d{1,2}月\\d{1,2}日"), " ")
+            .replace(Regex("\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}[ T]\\d{1,2}:\\d{2}"), " ")
+        val values = mutableSetOf<Long>()
+        Regex("(\\d{1,2}):(\\d{2}):(\\d{2})").findAll(cleaned).forEach { match ->
+            values += match.groupValues[1].toLong() * 3600 +
+                match.groupValues[2].toLong() * 60 + match.groupValues[3].toLong()
+        }
+        Regex("(\\d+)\\s*小时\\s*(\\d+)\\s*分钟").findAll(cleaned).forEach { match ->
+            values += match.groupValues[1].toLong() * 3600 + match.groupValues[2].toLong() * 60
+        }
+        Regex("(\\d+)\\s*小时").findAll(cleaned).forEach { match ->
+            values += match.groupValues[1].toLong() * 3600
+        }
+        Regex("(\\d+)\\s*分钟\\s*(\\d+)\\s*秒").findAll(cleaned).forEach { match ->
+            values += match.groupValues[1].toLong() * 60 + match.groupValues[2].toLong()
+        }
+        Regex("(\\d+)\\s*分钟").findAll(cleaned).forEach { match ->
+            values += match.groupValues[1].toLong() * 60
+        }
+        Regex("(\\d+)\\s*秒").findAll(cleaned).forEach { match ->
+            values += match.groupValues[1].toLong()
+        }
+        Regex("(\\d{1,2}):(\\d{2})").findAll(cleaned).forEach { match ->
+            values += match.groupValues[1].toLong() * 60 + match.groupValues[2].toLong()
+        }
+        return values
+    }
+
+    private companion object {
+        const val AT_2026_11_01_09_00 = 1_793_523_600_000L
+        const val AT_2026_11_14_08_00 = 1_794_643_200_000L
+        const val AT_2026_11_15_08_00 = 1_794_729_600_000L
+        const val AT_2026_11_16_08_00 = 1_794_816_000_000L
+        const val AT_2026_11_17_08_00 = 1_794_902_400_000L
+        const val AT_2026_11_17_09_00 = 1_794_906_000_000L
+        const val AT_2026_11_17_10_00 = 1_794_909_600_000L
+        const val AT_2026_11_17_11_00 = 1_794_913_200_000L
+        const val AT_2026_11_18_08_00 = 1_794_988_800_000L
+        const val AT_2026_11_19_08_00 = 1_795_075_200_000L
+        const val AT_2026_11_20_09_00 = 1_795_165_200_000L
+    }
+}
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface NotesDepsEntryPoint {
+    fun notes(): NoteRepository
+    fun recordings(): RecordingRepository
+    fun uploads(): NoteUploadRepository
 }

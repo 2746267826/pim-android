@@ -50,3 +50,60 @@ Tests on emulator-5554 - 14 failed: There was 6 failure(s).
 - 六条断言需独立复审（`ctx_c7e80c5795e8`，v2 口径）通过后，才按支持的用例转绿。
 - 数据条件：RedTest 用的是合成笔记与合成录音会话，不代表真实隔离 API 的双账号样例；真实甲乙隔离样例、来源定位、分页失败重试等归后续切片与 Q08 原工单。
 - A04 六类内容、图片/手写定位、失败日志关联均尚未在 Android 侧取证。
+
+## Android 时间字段与旧数据兼容（本轮先行调查）
+
+对齐 #633 接口实跑（`pim-api` run `46499699457` / job `142134027119`，artifact `15417106383`，`note-acceptance.json` sha256 `93c1e053…`），在 Android 侧逐段核对“谁在何时把时间写到哪”。以下行号基于基线 `de8ad403750a83d0f511b82e5c2d993d69c02d6b`（= `origin/master` = tag `android-v26.11.1370`）。
+
+### 1. 本地写入路径（`note.json`）
+
+| 环节 | 代码位置 | 写入对象/字段 | 说明 |
+| --- | --- | --- | --- |
+| 新建 | `src/client-android/app/src/main/java/com/pim/app/notes/NoteDocument.kt:72-76` | `note.json` 根 `createdAtMillis`（`System.currentTimeMillis()`）、`revision=0` | 唯一的本地时间来源；之后编辑不再改写该字段 |
+| 编辑保存 | `NoteRepository.kt:156-160`、`183-206` | `note.json` 根 `revision+1`、`blocks`、`title` | 只递增 `revision`，不写任何“最后编辑”时间 |
+| 原子落盘 | `NoteFileStore.kt:135-147`、`364-370` | `AtomicFile(folder/note.json)` | 文件 mtime 随写入变化，但**不是**字段值 |
+| 列表读取 | `NoteFileStore.kt:53-57` | `NoteEntry(id,title,damaged)` | 仅按目录 `lastModified()` 排序，未暴露任何时间字段 |
+| 列表显示 | `NoteLibraryScreen.kt:287-289`、`170-176` | 文本 = `noteDate(note)` = `createdAtMillis` 格式化为 `M月d日 HH:mm` | 列表行只有一个时间，即“创建”，没有“最后编辑” |
+| 导入（旧快速记录迁移） | `NoteRepository.kt:263-300`、`365-389` | 根 `createdAtMillis = importedAtMillis`，来源块 `importedAtMillis` | 导入把“导入时刻”写成创建时间，原记录时间另存于来源块 |
+| 云端下载/恢复 | `NoteFileStore.kt:62-109`、`CloudNoteRepository.kt:125` | 原样写回服务端 `note.json` 的 `source` | 不改写时间字段；不产生本地编辑时钟 |
+| 备份/重试 | `NoteRepository.kt` `reload()`/`checkpoint()` | 不新增时间字段 | 重试沿用原 `createdAtMillis` |
+
+结论：本地从未持久化独立“正文最后编辑时间”。`updatedAtMillis` 只在派生任务、草稿、ASR 等子域存在（`NoteArtifactDraftStore.kt`、`NoteAsrModels.kt:77` 等），与 `note.json` 无关。
+
+### 2. 上传序列化路径（`inputJson` 根与嵌套 `note`）
+
+| 环节 | 代码位置 | 字段 | 语义 |
+| --- | --- | --- | --- |
+| 材料固定 | `NoteMaterialStore.kt:20-35` | `NoteMaterialInput(id, createdAtMillis, note, recordings)` | 根 `createdAtMillis` = `System.currentTimeMillis()`，即**材料准备/上传时钟** |
+| 嵌套 note | 同上 | `note` = `note.source` 原样拷贝 | 只有 `createdAtMillis`，无正文编辑时间 |
+| manifest | `NoteMaterialVersion.kt:38-46` | `versionId/noteId/revision/inputSha256/files` | 无时间字段 |
+| 上传请求 | `NoteUploadEngine.kt:30-40` | `BeginNoteMaterialUploadRequest(baseVersionId, snapshot.inputJson, manifestJson, noteId, true, versionId)` | `inputJson` 整串上送，根 `createdAtMillis` 与服务端“版本创建时间”对应 |
+| 本地队列 | `NoteUploadStore.kt:22`、`43-50` | `NoteUploadJob.createdAtMillis` | 队列自身时间，不参与服务端列表/搜索 |
+
+结论：Android 上传给服务端的根 `createdAtMillis` 是上传时刻而非正文编辑时刻。服务端把材料版本根时间映射到列表 `lastModifiedAt`（`pim-api` `NoteMaterialUploadStore.cs:1086`），因此“只上传/转写/整理”会推进 `lastModifiedAt`，与 A02-02 预期冲突；#633 实测的 `2026-11-20T00:00:00Z`／`2026-11-10T00:00:00Z` 与该路径一致。
+
+### 3. 旧版本是否写过独立时钟
+
+| 版本 | SHA | `note.json` 时间字段 | 处理 |
+| --- | --- | --- | --- |
+| tag `android-v26.11.1245` | `1ee2fe28cb8e8602bb82097c8958020498753da5`（旧 `origin/master`） | 仅 `createdAtMillis` | 无独立时钟 |
+| tag `android-v26.11.1239` | `a1b0b7a7a6e7c677451271a8a4edb423ba92f3af` | 仅 `createdAtMillis`；`NoteEntry` 无时间字段，排序用 `lastModified()` | 无独立时钟 |
+| tag `android-v26.11.1304` | `dea4aaba21a27b91385fc12c909b75ed11410908`（= A02 旧行 HEAD） | 仅 `createdAtMillis` | 无独立时钟 |
+| 未合并分支 `codex-linux/a02-library-recovery`（`ec6e923`） | `ec6e923` | `NoteEntry.updatedAtMillis = File(folder,"note.json").lastModified()` | **文件 mtime 充当编辑时钟**，不可作为已确认正文编辑时间，不采用该口径 |
+
+因此，“旧记录没有正文编辑时间”在 Android 上是既成事实：所有已发布版本与基线都只有 `createdAtMillis`。回落规则必须在服务端（或契约）定义；Android 侧不能凭本地 mtime 推断。
+
+### 4. 旧样本离线编辑前后字段差异
+
+本轮**没有** Android 侧隔离版本样例（未在获准隔离 API 上跑真机写入），故无去凭据的字段差异片段；上表为静态取证。需要 Android 版本 + 产物 + 上述路径关联的证据时，须由获准隔离环境跑真机用例后回填。`#633` 的 API 造数（根 `createdAtMillis` 随版本、嵌套 `note.createdAtMillis` 固定）与本仓写入形状一致，可作为上游参照，但不能替代 Android 写入证据。
+
+### 5. 目录/文件 mtime
+
+`NoteFileStore.entries()`（`NoteFileStore.kt:53-57`）按目录 `lastModified()` 倒序，这是当前列表的默认顺序；该值只反映“最近一次写入文件”的时刻，可被导入、云端下载、备份恢复等非正文操作推进，**不能复原旧正文编辑时间**，仅可作默认排序的近似与诊断。
+
+### 6. 当前契约字段与缺口
+
+- `/api/v1/native-notes`：`NativeNoteSummaryDto` 有 `createdAt`、`lastModifiedAt`，但 `lastModifiedAt` 由材料版本根时间赋值（服务端），**无独立正文编辑时间字段**；旧记录回落规则未定义。
+- `/api/v1/search`：契约有 `q/type/scope/match/sort/page/pageSize` 八个参数，`SearchResult` 有 `createdAt`/`updatedAt`/`sortKey`。Android `ApiService.search`（`ApiService.kt:433-437`）只声明 `q`/`type`，**缺 `scope/match/sort/page/pageSize`**；`scripts/contract/client-operations.json` 已登记该 operation。
+- 受影响场景：A02-01 双时间与两种排序（缺独立编辑时间来源）、A02-02“仅上传不推进”（服务端赋值问题，Android 只能如实显示）、A04-03 `recent_edited`/`recent_created`（Android 未传 `sort`，搜索排序依赖默认）。
+- 本切片可验行为：以现有 `createdAt`/`lastModifiedAt` 呈现双时间、以真实行序验证两种排序的可见差异、A04 入口与参数补齐（`sort` 等）；不可验：正文编辑时间的真实性（需新字段与回落规则）、旧记录回落语义。

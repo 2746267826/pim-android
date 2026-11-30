@@ -107,3 +107,42 @@ Tests on emulator-5554 - 14 failed: There was 6 failure(s).
 - `/api/v1/search`：契约有 `q/type/scope/match/sort/page/pageSize` 八个参数，`SearchResult` 有 `createdAt`/`updatedAt`/`sortKey`。Android `ApiService.search`（`ApiService.kt:433-437`）只声明 `q`/`type`，**缺 `scope/match/sort/page/pageSize`**；`scripts/contract/client-operations.json` 已登记该 operation。
 - 受影响场景：A02-01 双时间与两种排序（缺独立编辑时间来源）、A02-02“仅上传不推进”（服务端赋值问题，Android 只能如实显示）、A04-03 `recent_edited`/`recent_created`（Android 未传 `sort`，搜索排序依赖默认）。
 - 本切片可验行为：以现有 `createdAt`/`lastModifiedAt` 呈现双时间、以真实行序验证两种排序的可见差异、A04 入口与参数补齐（`sort` 等）；不可验：正文编辑时间的真实性（需新字段与回落规则）、旧记录回落语义。
+
+### 7. #633 第二轮「同一时点」列表与搜索排序（Android 对照口径）
+
+来源：
+
+- 取证提交 `448a8b45a240c7b6f1a51ca2812719f0702262ae`（`pim-api` PR #633），被测业务基线仍为 `222ae27bead4f1758ecd5a32564a0ac1c272906a`。
+- run `46506734195` / job `142158919047`（84/84 通过，9 项已知缺口），artifact `15420382893`，`note-acceptance.json` sha256 `27d2da1f531e9e4949c254d12d943064452a17494cd61511669338e5572c6bcb`。
+- 第一轮为 run `46499699457` / job `142134027119` / artifact `15417106383`（sha256 `93c1e053…`）。两轮是独立批次，`noteId`、`currentVersionId` 与时间值必须按各自 run 绑定，不能跨轮混读。
+
+同一时点的服务端实际值（`search[9].listRows`）：
+
+| 笔记 | `noteId` | `currentVersionId` | `createdAt` | 列表 `lastModifiedAt` |
+| --- | --- | --- | --- | --- |
+| 甲·正文定位 | `411b9227-1639-46a7-8ac3-d3a9c1ffba00` | `99479e0d-1680-40b7-955e-03eebc6d9b1f` | `2026-10-01T00:00:00+00:00` | `2026-11-21T00:00:00+00:00` |
+| 甲·材料定位 | `716597bb-056d-4a47-949c-a8bc38d1cd12` | `03055328-a227-482d-b230-ad755790f658` | `2026-10-30T01:30:00+00:00` | `2026-11-10T00:00:00+00:00` |
+
+正文篇本轮 `lastModifiedAt` 为 11/21，是续录后重传的材料包根时间；第一轮的 11/20 是“仅上传录音”后的快照。两者都说明该字段随材料包根时间走，而不是正文编辑时间（本轮正文编辑仍是 11/03）。
+
+搜索两种排序的实际响应（`q=梯度&scope=note&match=all&page=1&pageSize=50`，均 HTTP 200、`totalCount=2`）：
+
+| 排序 | 行序 | `noteId` | `createdAt` | `updatedAt` |
+| --- | --- | --- | --- | --- |
+| `recent_edited` | 1 | `716597bb…`（材料） | `2026-10-30T01:30:00+00:00` | `2026-11-30T20:32:13.0151908+00:00` |
+| `recent_edited` | 2 | `411b9227…`（正文） | `2026-10-01T00:00:00+00:00` | `2026-11-30T20:32:11.4654292+00:00` |
+| `recent_created` | 1 | `716597bb…`（材料） | `2026-10-30T01:30:00+00:00` | `2026-11-30T20:32:13.0151908+00:00` |
+| `recent_created` | 2 | `411b9227…`（正文） | `2026-10-01T00:00:00+00:00` | `2026-11-30T20:32:11.4654292+00:00` |
+
+`sortKey` 首段即该排序第一键：`recent_edited` 取 `updatedAt`（服务端受理上传版本的时间或派生快照时间取大），`recent_created` 取 `createdAt`。
+
+**两种搜索排序都为材料篇在前的原因**：材料篇 `updatedAt`（20:32:13）晚于正文篇（20:32:11），且材料篇 `createdAt`（10-30）也晚于正文篇（10-01）；两个第一键同向，因此两种排序结果一致。本轮数据**无法**区分“按正文编辑排序”与“按上传时刻排序”；要分离两者，必须让“正文编辑时间”与“上传时刻/创建时间”的次序相互矛盾，而服务端当前没有正文编辑时间字段，构造不出来。
+
+**Android 侧对照结论**：
+
+- 列表：`NoteLibraryScreen` 只渲染 `createdAtMillis`（`note-date`），没有 `lastModifiedAt` 行；即使接上，本轮 `lastModifiedAt`=11/21（续录后）也会把正文篇排到材料篇前，与“最近创建”顺序相反——但这只是材料包时钟，不能当作产品确认的编辑时间。
+- 搜索：Android `ApiService.search`（`ApiService.kt:433-437`）不传 `sort`，因此列表进搜索后实际只能拿服务端默认 `relevance`；`recent_edited`/`recent_created` 在 Android 侧尚未可用，属 A04-03 未消费项。
+- `updatedAt` 与 `sortKey` 已由 `SearchResult` 生成类型提供，客户端具备展示与二次排序的字段基础，但语义是“服务端受理时间”，不是正文编辑时间。
+- 旧格式链 `0e50a73f-fe10-40ee-9e30-08cdcfe38223` 为 **API 合成探针**：省略 `note.updatedAtMillis` 时列表读材料根时间（9/12 → 9/20），把候选字段设为 10/05 仍被忽略。它是服务端行为探针，不代表 Android 旧发行版写入了该字段。
+
+以上只记录“现行响应消费”与“正文编辑时钟的产品预期”，两者分别留证：前者对应本轮四行实际响应，后者仍是 A02-02/A04-03 的契约缺口（无正文编辑时间字段、回落规则未定）。

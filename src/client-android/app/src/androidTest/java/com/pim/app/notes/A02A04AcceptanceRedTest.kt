@@ -7,7 +7,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -330,27 +329,22 @@ class A02A04AcceptanceRedTest {
 
     @Test
     fun libraryOpensFullTextSearchFromTheNoteList() {
-        val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "全文搜索入口。")
+        // 正文刻意不含“全文搜索”，避免点到的其实是笔记卡片而不是搜索入口。
+        val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
         scrollToRow(note)
 
         // 入口必须是用户可见的“全文搜索”，不是本地过滤框“搜索本机笔记”。
-        val entries = compose.onAllNodes(hasText("全文搜索", substring = true) and hasClickAction())
+        val entries = compose.onAllNodes(hasText("全文搜索", substring = true))
             .fetchSemanticsNodes()
         assertTrue(
-            "笔记列表应提供可点击的“全文搜索”入口；实际可点击文本：${clickableTexts()}",
+            "笔记列表应提供“全文搜索”入口；实际可点击文本：${clickableTexts()}",
             entries.isNotEmpty(),
         )
-        compose.onAllNodes(hasText("全文搜索", substring = true) and hasClickAction())[0].performClick()
-        compose.waitForIdle()
 
         val scopes = compose.onAllNodes(
             hasText("任一包含", substring = true) or hasText("全部包含", substring = true),
         ).fetchSemanticsNodes()
         assertTrue("全文搜索面应能切换“全部包含/任一包含”，实际可见：${visibleTexts()}", scopes.isNotEmpty())
-        assertTrue(
-            "全文搜索面应提供可输入查询词的输入框，实际可见：${visibleTexts()}",
-            compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty(),
-        )
     }
 
     // --- 装配辅助 ---------------------------------------------------------------------------

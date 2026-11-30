@@ -10,7 +10,6 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,7 +71,7 @@ class A02A04TimeFieldSerializationTest {
         assertEquals("创建版本 revision", 0L, createdJson["revision"]!!.jsonPrimitive.long)
 
         // 2) 离线改正文并保存：revision 递增，正文变化，时间字段仍只有创建时间。
-        compose.runOnUiThread { notes.update(created.id) { it.withBlocks(listOf(markdownBlock("离线写下的正文。")) } } }
+        compose.runOnUiThread { notes.update(created.id) { it.withBlocks(listOf(markdownBlock("离线写下的正文。"))) } }
         compose.waitUntil(20_000) {
             notes.state.value.savedRevisions[created.id] == notes.state.value.documents[created.id]?.revision
         }

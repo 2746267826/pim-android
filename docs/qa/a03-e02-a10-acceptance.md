@@ -47,33 +47,175 @@ Actions run `46668100674`（CI，`pull_request`，head `8b2aa736...`）：
 - `NativeNoteUploadTest` 在 stable 运行中被 `assumeTrue` 跳过（未提供 `nativeNotesQaApi`）；
   该类的同篇异常/页面重试证据需要在同 SHA 隔离 Test API 上单独跑。
 
-## 现有实现与需求差异
+## 本轮测试与修复提交
 
-| 编号 | 已实现 | 8b2aa73 可执行证据 | 缺口 |
-| --- | --- | --- | --- |
-| A03 文案清理 | 已移除“笔记”大标题、“本机 · 离线记录”、常驻长说明；编辑页已移除“本机原稿”、固定 Markdown 说明、过期云处理文案 | `NoteA03CleanupTest` 6/6 通过 | 列表仍写“搜索本机笔记”“没有匹配的本机笔记”“全程可以离线”；首读加载只有裸进度条，没有“正在读取记录…” |
-| E02 上传入口 | 完整上传任务默认不出现在列表；右上角“更多 → 上传记录”可打开；单篇异常行有“查看上传记录” | `ordinaryLibraryHasNoRepeatedHeaderOrResidentUploadList`、`singleNoteFailureOpensOnlyItsAssociatedUploadRecord` 通过 | 同步详情展开后没有“查看关联上传记录”入口；没有用具名仪器用例断言详情 → 关联记录 → 真实 `jobId` 重试 |
-| A03 编辑页 | 顶部保留保存状态/正文同步状态；失败详情可重试；录音在底部独立表达 | `editorCleanupRemovesLocalDraftAndStaleCloudCopy`、`recordingStateStaysInTheBottomDock...` 通过 | 本轮不新增编辑页业务行为，只复核现有证据 |
-| A10 首读/空库 | 首读失败区分成功空库；空库有“从一页空白开始”和新建 FAB；失败有原因和“重试读取” | `A02ListReadRetryAcceptanceTest.firstListReadFailure...`、`A02A04AcceptanceRedTest.libraryLoadFailureOffersInPlaceRetry` 通过 | 首次读取只有 `LinearProgressIndicator`，没有显式“正在读取记录…”；空库/加载没有稳定 testTag 供具名断言 |
-| A10 刷新失败 | 已有列表更新失败保留 rows/documents；失败条在 LazyColumn 外，附“重试更新”；`readFailures` 保留历史 | `refreshFailureKeepsVisibleRowsAndPositionThenRetryRestoresCompleteOrderOnce` 通过 | 只覆盖一次刷新失败；没有覆盖“第二次刷新失败”后长列表行序与浏览位置仍不丢 |
-| A10 搜索空命中 | 本地搜索空命中保留搜索词，清空后恢复列表 | 旧用例只断言“没有匹配的本机笔记” | 没有按新文案“没有匹配的笔记”断言条件保留；旧断言需随文案修改 |
-| A10 失败日志 | `NotesState.readFailures` 保留 `scope/reason/attempt/noteId`，成功重试不清除 | `A02ListReadRetryAcceptanceTest` 断言失败记录保留 | 生产读取失败没有写入可抓取的 logcat；本轮补 `PimNoteRead` 日志并在测试输出中记录记录内容 |
-| A05 目录/标签/回收站 | 当前 Android 原生笔记没有正式文件夹、标签、回收站 DTO/端点 | — | `contract/openapi.json` 的 `/api/v1/native-notes*` 无 folder/tag/trash 端点；按仓规不得手写接口，标为 `BLOCKED` |
+| 用途 | 完整 SHA | 说明 |
+| --- | --- | --- |
+| 初始测试提交 | `ff46fdc2e0ae01d2fb2697ce292da574cbf336cd` | 首次 RED；A10 搜索在初始等待阶段超时，不能作为“空命中提示”的有效 RED，已被下一提交替代 |
+| 有效 RED 测试提交 | `c6f5b4124a4508719f029c2a976bf83bd33f2338` | 搜索先完成种子行组合，并补首次/二次失败日志与恢复后保留断言 |
+| 生产修复提交 | `c4f81a84d6069a59aa44d64fbff783a032893760` | 补齐列表文案/加载态、同步详情关联入口、上传记录加载态与 `PimNoteRead` 日志 |
+| 最终候选提交 | `50dbe4a074a5f2a65be4645d9d408cf260b6f5b7` | A03/A10 定向 GREEN 与隔离同篇上传 GREEN 均绑定此 SHA；仅在其后追加本文档提交 |
 
-## 本轮变更边界
+所有 Android 构建和模拟器运行都在 GitHub Actions 完成；本机没有执行 Gradle、AVD 或真机。
 
-- 只改 `NoteLibraryScreen.kt` 的已确认列表文案/加载态、同步详情关联入口；
-  `NoteUploadSheets.kt` 增加详情内入口；`NoteUploadHistoryDialog.kt` 增加关联身份 testTag；
-  `NoteRepository.kt` 增加失败日志。不新增接口、不改 DTO、不改 CI 门禁。
-- 新增 A03/A10 具名仪器测试与隔离同篇异常测试；使用仓内既有 CI
-  `.github/workflows/ci.yml` 的 `workflow_dispatch` / PR 入口取证，不新增或修改 workflow，
-  不接入或绕过 `CI Gate`。
-- 先以“测试提交”取得有效 RED，再提交修复取得 GREEN；RED/GREEN 均需绑定同一完整 SHA、
-  运行 ID、原始 XML 与逐条未验证项。
+## 独立复审
 
-## 待回填
+独立复审在早期测试 SHA `3aee41d46a01192698a63d0faebfd8da0089202c` 上返回 `NO`，指出：
+未合并语义树上的 `note-duration` 断言、A10 搜索在初始等待阶段超时、缺少首次失败日志与成功重试后
+保留断言、以及组件页无法证明真实 `noteId/jobId`。对应处置为：
 
-- 测试提交 SHA、RED run/job/artifact、失败用例与断言。
-- 修复提交 SHA、GREEN run/job/artifact、逐用例耗时与 XML。
-- 隔离 Test API run（固定 `pim-api@11bbd7bc...`）的 summary、noteId/jobId/versionId。
-- 真机逐条记录：本机不启动真机；获准设备条件、责任端与 `NOT-VERIFIED` 项。
+- 两处 `note-duration` 断言已使用 `useUnmergedTree = true`。
+- A10 搜索先等待种子记录完成组合，再执行空命中断言；`c6f5b41` 的 RED 已执行到
+  `notes-no-results` 缺口。
+- 增加首次 `attempt=1`、第二次 `attempt=2` 日志断言，以及成功重试后 `readFailures`
+  保留断言。
+- 真实入口证据改由固定 API 的 `NativeNoteUploadTest` 提供，回读真实 `noteId/jobId/versionId`。
+- 最终 SHA 的增量复审会话未在本次运行内返回结论，故不把“复审通过”写成事实；只记录已实际
+  采纳的退回项和对应 GREEN 原件。
+
+## 有效 RED
+
+run [`46718111345`](https://github.com/2746267826/pim-android/actions/runs/46718111345)，head
+`c6f5b4124a4508719f029c2a976bf83bd33f2338`，stable job `142895834699`，artifact
+[`instrumented-test-reports-46718111345`](https://github.com/2746267826/pim-android/actions/runs/46718111345/artifacts/15526543443)。
+
+XML `TEST-emulator-5554 - 14-_app-.xml`：
+`tests=219, failures=11, errors=0, skipped=18, time=303.319`。其中 10 条是本任务缺口，
+1 条是既有 A04 用例；没有把 skipped 计为通过。
+
+| 具名用例 | RED 断言/现象 |
+| --- | --- |
+| `NoteA03CleanupTest.ordinaryLibraryHasNoRepeatedHeaderOrResidentUploadList` | 仍出现“点选后才下载并校验到本机”旧云端说明 |
+| `NoteA03CleanupTest.syncDetailOpensOnlyTheAssociatedUploadAndRetriesTheSameJob` | 同步详情缺少 `note-list-status-upload-history-*` |
+| `NoteA03CleanupTest.loadingLibraryShowsExplicitProgressAndKeepsCreationDisabled` | 缺少 `notes-loading` |
+| `NoteA03CleanupTest.emptyLibraryOffersTheStartingPointAndCreates` | 缺少 `notes-empty` |
+| `NoteA03CleanupTest.searchMissKeepsTheTypedConditionAndUsesPlainCopy` | 仍显示“搜索本机笔记” |
+| `NoteA03CleanupTest.loadingUploadHistoryShowsProgressInsteadOfAnEmptyClaim` | 缺少 `note-upload-loading` |
+| `A10ListStateAcceptanceTest.secondRefreshFailureKeepsLongListOrderAndVisibleAnchor` | 抓不到首次 `PimNoteRead` 刷新失败日志 |
+| `A10ListStateAcceptanceTest.searchMissKeepsTheTypedConditionAndRestoresOnClear` | 缺少 `notes-no-results`，已执行到空命中提示断言 |
+| `A10ListStateAcceptanceTest.emptyLibraryShowsStartingPointAndCreatesThroughTheProductionEntry` | 缺少 `notes-empty` |
+| `A02A04AcceptanceRedTest.libraryLoadFailureOffersInPlaceRetry` | 仍等待旧文案“没有匹配的本机笔记”，新文案未实现 |
+
+既有、与本任务无关的 RED：
+`A02A04AcceptanceRedTest.libraryOpensFullTextSearchFromTheNoteList` 在 20 秒
+`ComposeTimeoutException` 超时（`A02A04AcceptanceRedTest.kt:436`）。它在接单基线和所有后续
+运行中均失败，不由本轮文案/入口修复引入。
+
+## GREEN
+
+生产修复后先取 A03/A10 定向原件：
+
+- run [`46733431687`](https://github.com/2746267826/pim-android/actions/runs/46733431687)，
+  head `50dbe4a074a5f2a65be4645d9d408cf260b6f5b7`，job `142950738006`，success；
+  artifact [`isolated-forensics-a04-search-46733431687`](https://github.com/2746267826/pim-android/actions/runs/46733431687/artifacts/15536660245)。
+- XML：`tests=14, failures=0, errors=0, skipped=0, time=22.642`。
+- checkout：Android `50dbe4a...`，tree `95b58eb423df5b653db6c1a9e62708a30420b50d`，
+  API `11bbd7bc2456769891575ecc64ceb454189a8af9`，harness `8e8dfbe0d8d570a301a164449568e636508b7a99`。
+
+同一 final SHA 的全量 stable：
+run [`46733408140`](https://github.com/2746267826/pim-android/actions/runs/46733408140)，
+stable job `142955921613`，artifact
+[`instrumented-test-reports-46733408140`](https://github.com/2746267826/pim-android/actions/runs/46733408140/artifacts/15535937846)。
+XML 为 `tests=219, failures=1, errors=0, skipped=18, time=204.026`；唯一失败仍是既有
+`A02A04AcceptanceRedTest.libraryOpensFullTextSearchFromTheNoteList` 的 20 秒超时。
+`resolve-version`、`Contract freshness`、`Contract codegen freshness`、`build-android`、
+`build-shell-android` 均成功；`Connected tests (stable)` 失败使 `CI Gate` 红、`release` skipped。
+因此本轮不能声称整条 CI 绿。
+
+A03 `NoteA03CleanupTest` 11/11、A10 `A10ListStateAcceptanceTest` 3/3 全通过；
+`A02A04AcceptanceRedTest.libraryLoadFailureOffersInPlaceRetry` 也通过。关键具名结果：
+
+- `ordinaryLibraryHasNoRepeatedHeaderOrResidentUploadList`：普通列表无重复头/常驻上传列表；
+  “更多 → 上传记录”仍能打开完整记录。
+- `singleNoteFailureOpensOnlyItsAssociatedUploadRecord`：单篇异常只显示本篇关联记录。
+- `syncDetailOpensOnlyTheAssociatedUploadAndRetriesTheSameJob`：同步详情 → 关联记录 →
+  同一失败任务的页面重试回调；同时保留失败原因和录音状态。
+- `loadingLibraryShowsExplicitProgressAndKeepsCreationDisabled`、
+  `emptyLibraryOffersTheStartingPointAndCreates`、
+  `loadingUploadHistoryShowsProgressInsteadOfAnEmptyClaim`：加载态/空库/上传记录加载态。
+- `secondRefreshFailureKeepsLongListOrderAndVisibleAnchor`：二次刷新失败后 12 篇长列表顺序、
+  正文、首个可见行不变，失败条原位重试后读回新增笔记；日志抓取到
+  `PimNoteRead: note-read-failure scope=Refresh reason=文件损坏或存储不可用 attempt=1`
+  与 `attempt=2`，成功后 `readFailures` 仍保留两次记录。
+- `searchMissKeepsTheTypedConditionAndRestoresOnClear`：搜索空命中保留关键词和独立提示，
+  LazyColumn 键索引为 `-1`，清空后恢复两篇笔记。
+- `libraryLoadFailureOffersInPlaceRetry`：
+  旧“本机”空命中文案不再出现，新空态文案与重试入口可用。
+
+## 隔离同篇上传
+
+固定 API 与真实页面同 SHA 运行：
+
+- run [`46737490822`](https://github.com/2746267826/pim-android/actions/runs/46737490822)，
+  job `142965247161`，success；artifact
+  [`isolated-forensics-a04-search-46737490822`](https://github.com/2746267826/pim-android/actions/runs/46737490822/artifacts/15536713547)。
+- `NativeNoteUploadTest.sameNoteFailureOpensAssociatedUploadHistoryAndRetriesTheSameJob`：
+  `tests=1, failures=0, errors=0, skipped=0, time=17.148`，用例耗时 15.861 秒。
+- checkout：Android `50dbe4a074a5f2a65be4645d9d408cf260b6f5b7`，tree
+  `95b58eb423df5b653db6c1a9e62708a30420b50d`，API
+  `11bbd7bc2456769891575ecc64ceb454189a8af9`，harness
+  `8e8dfbe0d8d570a301a164449568e636508b7a99`。
+- QA summary：先对 `versionId=b15e0337-279a-443b-a257-be0a03da73ba` 注入持续 503；
+  页面失败后打开本篇关联记录，再从卡片原位重试；清除故障后同一任务完成。
+  `completedCalls=1`、`faultedCalls=1`、`receivedParts=4`。
+- 实际身份：`noteId=69eea83c-32f3-4a1e-8a83-48f4b20c931d`，
+  `jobId=ce18e0a8-e9d7-4e51-8896-bf24c222cbae`，
+  `versionId=b15e0337-279a-443b-a257-be0a03da73ba`，`revision=1`。
+  主机事件明确记录 `same-note-retry note=... job=... version=... revision=1`。
+- 隔离脚本的 `run-as com.pim.app` 截图归档失败，`screenshots.tar` 只含
+  `run-as: unknown package: com.pim.app`；本项截图未取得，不作为通过依据。
+
+## 需求逐项结果
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| A03 列表/编辑页重复文案清理 | PASS | A03 11/11；`ordinaryLibrary...`、`searchMiss...`、`editorCleanup...` |
+| E02 上传记录默认折叠、更多入口、单篇关联 | PASS | `ordinaryLibrary...`、`singleNoteFailure...`、`syncDetail...`、隔离同篇用例 |
+| E02 真实同步详情 → 关联记录 → 同 job 重试 | PASS | 隔离 run `46737490822`，`noteId/jobId/versionId` 已回读 |
+| A03 原始错误与录音状态保留 | PASS（组件页） | `syncDetail...` 同时断言失败原因与“正在录音”；真实录音设备未验证 |
+| A10 首读加载 | PASS（组件页） | `loadingLibraryShowsExplicitProgressAndKeepsCreationDisabled`、`notes-loading` |
+| A10 空库可新建 | PASS | `emptyLibraryShowsStartingPointAndCreatesThroughTheProductionEntry` |
+| A10 失败原因、日志、原位重试、后续成功 | PASS | `secondRefreshFailure...` + `PimNoteRead` 原件 |
+| A10 二次刷新失败保留长列表顺序/位置 | PASS | `secondRefreshFailure...`（12 篇、anchor 不变） |
+| A10 搜索空命中保留条件 | PASS | `searchMissKeepsTheTypedConditionAndRestoresOnClear` |
+| A05 文件夹/标签/回收站 | BLOCKED | 当前契约无对应原生笔记端点/字段 |
+| 真机交互/真实麦克风/真实设备布局 | NOT-VERIFIED | 本机与 CI 均未使用真机；需获准设备逐条补 |
+
+## A05 契约结论
+
+固定快照为 `pim-api@11bbd7bc2456769891575ecc64ceb454189a8af9`，
+`contract/openapi.json` SHA-256
+`ac6a77a8c343a29ee5df93f197c1ba5f2c4753c361259043cd4c459a8a4b1d27`。
+`/api/v1/native-notes`（`contract/openapi.json:44343`）只有 `offset` / `limit`；
+`NativeNoteSummaryDto`（`contract/openapi.json:15821`）没有 folder、tag、trash 字段；
+`/api/v1/files/folders`（`contract/openapi.json:36733`）属于文件模块，不是原生笔记目录。
+因此 A05 的完整目录、标签、回收站和移动/恢复行为均为 `BLOCKED`：需要 `pim-api` 先实现并更新
+`contract/openapi.json`，客户端再刷新快照接入；本轮没有手写契约外接口，也没有用文件文件夹冒充
+原生笔记目录。
+
+## 未验证与限制
+
+- `A02A04AcceptanceRedTest.libraryOpensFullTextSearchFromTheNoteList` 既有 20 秒超时仍使
+  full stable 和 `CI Gate` 为红；本轮没有修改它，也没有把 Gate 描述为通过。
+- A05 目录/标签/回收站 `BLOCKED`；A08 平板布局不属本轮范围。
+- 真机、真实麦克风、中文 IME、`MOCK_LOCATION` 未验证；需要获准真机按用例逐条补。
+- 隔离同篇上传的截图归档失败；noteId/jobId/versionId 与 QA events 仍由 XML 和 summary 证明。
+- 上传记录“读取失败后的重新读取”未纳入本轮断言；本轮只验证加载态、默认折叠和关联/重试入口。
+
+## 复现
+
+```sh
+# 全量 stable（本仓库 CI；不在本机跑 Gradle）
+gh workflow run ci.yml --ref codex-linux/a03-e02-a10-acceptance
+
+# A03/A10 定向 + 固定 Test API 的隔离同篇上传
+gh workflow run a02-07-forensics.yml \
+  --ref codex-linux/a04-harness-source-update-forensics \
+  -f suite=a04-search \
+  -f android_sha=50dbe4a074a5f2a65be4645d9d408cf260b6f5b7 \
+  -f api_sha=11bbd7bc2456769891575ecc64ceb454189a8af9 \
+  -f test_classes='com.pim.app.notes.NativeNoteUploadTest#sameNoteFailureOpensAssociatedUploadHistoryAndRetriesTheSameJob'
+```
+
+`a02-07-forensics.yml` 只从已有分支触发，未修改任何 workflow 或门禁。候选分支
+`codex-linux/a03-e02-a10-acceptance` 已推送；未直推 `master`，未创建替代 PR，集成与 QA 送审由负责人控制。

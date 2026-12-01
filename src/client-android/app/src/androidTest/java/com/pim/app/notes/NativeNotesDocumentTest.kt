@@ -36,7 +36,22 @@ class NativeNotesDocumentTest {
     ))).around(compose)
     private val model get() = compose.activity.model
     private fun note(): NoteDocument = model.notes.state.value.documents.getValue(model.selectedId.value!!)
-    private fun saved() = compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[note().id] == note().revision }
+    private fun saved() {
+        try {
+            compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[note().id] == note().revision }
+        } catch (failure: Throwable) {
+            val state = model.notes.state.value
+            val document = runCatching { note() }.getOrNull()
+            throw AssertionError(
+                "note did not reach its saved revision; actual revision=${document?.revision}" +
+                    " | savedRevision=${document?.let { state.savedRevisions[it.id] }}" +
+                    " | errors=${document?.let { it.id in state.errors }}" +
+                    " | saveProblem=${document?.let { state.saveProblems[it.id] }}" +
+                    " | message=${model.message.value} | busy=${model.busy.value}",
+                failure,
+            )
+        }
+    }
 
     @After fun finishOnlyThisTestRecording() {
         model.recordings.state.value.session?.takeIf { it.active }?.let {

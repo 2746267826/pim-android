@@ -468,6 +468,25 @@ class NoteFileStoreTest {
         assertNull(shadowOf(app).nextStartedService)
     }
 
+    @Test fun repositorySavesSandwichedInkAndReadsBackTheSameOrderById() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repository = NoteRepository(app)
+        repository.initialize()
+        val id = repository.create()
+        val ink = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(30f, 40f))))))
+        repository.update(id) {
+            it.withBlocks(listOf(markdownBlock("前段"), ink, markdownBlock("后段"))).nextRevision()
+        }
+        withTimeout(10_000) { repository.state.first { it.savedRevisions[id] == it.documents[id]?.revision } }
+
+        val saved = NoteFileStore(File(app.noBackupFilesDir, "notes")).read(id)
+        assertEquals(id, saved.id)
+        assertEquals(listOf("markdown", "ink", "markdown"), saved.blocks.map { it.string("kind") })
+        assertEquals("前段", saved.blocks[0].string("text"))
+        assertEquals(ink, saved.blocks[1])
+        assertEquals("后段", saved.blocks[2].string("text"))
+    }
+
     @Test fun coldPhotoResultWaitsForDocumentLoadRatherThanReportingAnUntrackedInsert() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val repository = NoteRepository(app)

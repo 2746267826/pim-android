@@ -33,6 +33,7 @@ public sealed class TemporaryAndroidUploadHostTests
             ["notes-qa-root"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-root", "admin"),
             ["notes-qa-alice"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-alice", "user"),
             ["notes-qa-bob"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-bob", "user"),
+            ["notes-qa-carol"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-carol", "user"),
         };
         using var upstream = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");

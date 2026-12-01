@@ -1,0 +1,275 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.pim.app.AndroidInstrumentationSmokeTest" tests="200" failures="6" errors="0" skipped="14" time="217.208" timestamp="2026-12-01T05:29:22" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="applicationIdMatchesProductionPackage" classname="com.pim.app.AndroidInstrumentationSmokeTest" time="0.013" />
+  <testcase name="AC_23_1_引导页呈现两类项目" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="1.364" />
+  <testcase name="总开关可切换" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="1.063" />
+  <testcase name="AC_21_2_原因消除后红点消失" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.26" />
+  <testcase name="AC_14_4_权限缺失时可见且可点开设置" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.674" />
+  <testcase name="AC_23_4_跳转失败回退文字路径" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.534" />
+  <testcase name="AC_17_2_降频中显示提示" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.507" />
+  <testcase name="AC_23_1_设置页可打开引导页" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.578" />
+  <testcase name="AC_21_1_四类原因都能呈现" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.31" />
+  <testcase name="开启时滑杆可调" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.505" />
+  <testcase name="空文案不点亮红点" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.354" />
+  <testcase name="引导页打开设置回调" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.658" />
+  <testcase name="AC_21_1_健康异常显示文字出口" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.474" />
+  <testcase name="AC_17_3_未降频时无提示" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.489" />
+  <testcase name="AC_26_1_文案为简体中文" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.507" />
+  <testcase name="AC_23_3_手动勾选回调" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.581" />
+  <testcase name="关闭时节奏滑杆不可调" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.531" />
+  <testcase name="AC_21_1_红点点亮并显示原因" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.585" />
+  <testcase name="AC_22_1_分区包含四项内容" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.658" />
+  <testcase name="AC_22_2_关闭后界面显示已关闭" classname="com.pim.app.keepalive.ui.KeepAliveScreenTest" time="0.512" />
+  <testcase name="liveUpdateNotificationIdDiffersFromOngoingNotification" classname="com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest" time="0.001" />
+  <testcase name="liveUpdateNotificationHasPromotableCharacteristics" classname="com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest" time="0.026">
+    <skipped />
+  </testcase>
+  <testcase name="fileProviderShareAndStorageFailureAreNonDestructive" classname="com.pim.app.mobile.diagnostics.DiagnosticExportE2ETest" time="1.51" />
+  <testcase name="realRepositoryWritesValidZipAndRedactsSyntheticCredentialMarkers" classname="com.pim.app.mobile.diagnostics.DiagnosticExportE2ETest" time="0.178" />
+  <testcase name="cancelLeavesLegacyQueueUnboundAndSubmitsNothing" classname="com.pim.app.mobile.sync.MobileSyncLegacyClaimTest" time="0.508" />
+  <testcase name="legacyDialogShowsOwnerServerCountAndTimeRange" classname="com.pim.app.mobile.sync.MobileSyncLegacyClaimTest" time="0.683" />
+  <testcase name="confirmUsesExactPreviewAndBoundOwnerACannotBeClaimedByB" classname="com.pim.app.mobile.sync.MobileSyncLegacyClaimTest" time="0.565" />
+  <testcase name="unauthorizedThenOwnerSwitchKeepsQueueAndNeverUsesNewToken" classname="com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest" time="0.655" />
+  <testcase name="fortyHourQueueIsConservedInHalfOpenBoundedBatchesIncludingLastPoint" classname="com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest" time="1.562" />
+  <testcase name="lostResponseReplayReusesBatchIdAndDoesNotDuplicateRows" classname="com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest" time="0.579" />
+  <testcase name="migratedV3QueueNeedsExactClaimAndCancelKeepsRows" classname="com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest" time="0.831" />
+  <testcase name="userDndChangesSurviveEventEnd" classname="com.pim.app.mute.EventMutePlatformTest" time="3.39" />
+  <testcase name="vibrateToSilentAlsoSetsInternalRingerSilent" classname="com.pim.app.mute.EventMutePlatformTest" time="0.404" />
+  <testcase name="bypassNotificationStopsVibratingAfterEnteringFromVibrate" classname="com.pim.app.mute.EventMutePlatformTest" time="2.465" />
+  <testcase name="unchangedSessionRestoresOriginalRinger" classname="com.pim.app.mute.EventMutePlatformTest" time="0.779" />
+  <testcase name="switchingViewsKeepsTheSelectedDateAndShowsMatchingPageLabels" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.984" />
+  <testcase name="monthCellOpensTheSelectedDayView" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.703" />
+  <testcase name="allDayAndTimedEventsAppearOnTheSameLocalDay" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.581" />
+  <testcase name="monthNavigationClampsToTargetMonthEnd" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.929" />
+  <testcase name="datePickerEntryOpensTheDirectDatePicker" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.931" />
+  <testcase name="wideWeekShowsSevenColumns" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.479" />
+  <testcase name="narrowWeekShowsSevenDaySelectorAndSelectedDayEvents" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.527" />
+  <testcase name="dayViewKeepsEditAndDeleteForWritableEvents" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.529" />
+  <testcase name="todayReturnsToTheCurrentDateWithoutLeavingTheWeekView" classname="com.pim.app.nativework.NativeCalendarNativeContentTest" time="0.606" />
+  <testcase name="taskPageShowsMultiSelectStatusChipsAndClearAction" classname="com.pim.app.nativework.NativeTaskStatusFilterUiTest" time="0.612" />
+  <testcase name="libraryOpensFullTextSearchFromTheNoteList" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="1.331">
+    <failure>java.lang.AssertionError: 笔记列表应提供“全文搜索”入口；实际可点击文本：[]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryOpensFullTextSearchFromTheNoteList(A02A04AcceptanceRedTest.kt:339)
+</failure>
+  </testcase>
+  <testcase name="libraryKeepsNoRecordingDistinctFromUnreadableNote" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="1.632">
+    <failure>java.lang.AssertionError: 已有录音的笔记应显示实际时长 90 秒：[]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryKeepsNoRecordingDistinctFromUnreadableNote(A02A04AcceptanceRedTest.kt:221)
+</failure>
+  </testcase>
+  <testcase name="libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="2.255" />
+  <testcase name="libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="0.985">
+    <failure>java.lang.AssertionError: 该笔记行内应显示异常原因（本机文件写入失败），实际可见文本：[同步异常的录音笔记, 保存失败后的正文。, 创建 11月16日 08:00, 最后编辑 12月1日 05:26, 正在录音 00:00:02]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at org.junit.Assert.assertNotNull(Assert.java:713)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible(A02A04AcceptanceRedTest.kt:262)
+</failure>
+  </testcase>
+  <testcase name="libraryLoadFailureOffersInPlaceRetry" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="0.979">
+    <failure>java.lang.AssertionError: 读取失败应提供就地“重试”入口，页面级“重新打开页面”不算；实际可点击文本：[]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryLoadFailureOffersInPlaceRetry(A02A04AcceptanceRedTest.kt:293)
+</failure>
+  </testcase>
+  <testcase name="libraryShowsCreatedAndEditedTimesAndBothSortChoices" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="1.161" />
+  <testcase name="libraryMarksFirstNoteMaterialSaveAsLastEditWithoutChangingCreation" classname="com.pim.app.notes.A02A04EditTimeAcceptanceRedTest" time="36.229" />
+  <testcase name="libraryShowsUnknownEditTimeForLegacyNotesAndSortsByCreation" classname="com.pim.app.notes.A02A04EditTimeAcceptanceRedTest" time="1.608">
+    <failure>java.lang.AssertionError: 最近编辑：甲二（按创建时间回落）应在甲三上方（上=272.0 下=158.0）
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04EditTimeAcceptanceRedTest.assertRowAbove(A02A04EditTimeAcceptanceRedTest.kt:434)
+at com.pim.app.notes.A02A04EditTimeAcceptanceRedTest.libraryShowsUnknownEditTimeForLegacyNotesAndSortsByCreation(A02A04EditTimeAcceptanceRedTest.kt:252)
+</failure>
+  </testcase>
+  <testcase name="bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields" classname="com.pim.app.notes.A02A04TimeFieldSerializationTest" time="0.555">
+    <failure>java.lang.AssertionError: 编辑后 note.json 仍不应出现新的时间字段 expected:&lt;[createdAtMillis]&gt; but was:&lt;[createdAtMillis, lastEditedAtMillis]&gt;
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.pim.app.notes.A02A04TimeFieldSerializationTest.bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields(A02A04TimeFieldSerializationTest.kt:83)
+</failure>
+  </testcase>
+  <testcase name="libraryRowDistinguishesNoRecordingFromUnreadableAndMeasured" classname="com.pim.app.notes.A02RowRecordingDurationTest" time="0.883" />
+  <testcase name="libraryRowKeepsTheSameSummaryAfterScrollingAwayAndBack" classname="com.pim.app.notes.A02RowRecordingDurationTest" time="1.207" />
+  <testcase name="libraryRowSumsThisNotesSessionsAt65SecondsAndIgnoresOtherNotesAfterReopen" classname="com.pim.app.notes.A02RowRecordingDurationTest" time="0.501" />
+  <testcase name="libraryRowGrowsWhileRecordingFreezesOnPauseAndContinuesAfterResume" classname="com.pim.app.notes.A02RowRecordingDurationTest" time="3.215" />
+  <testcase name="brushPanelExposesSelectedColorAndWidthAndRemembersTheChoice" classname="com.pim.app.notes.InkCardD04Test" time="1.434" />
+  <testcase name="eraserStartsWithPartialModeAndWholeStrokeIsAnExplicitChoice" classname="com.pim.app.notes.InkCardD04Test" time="0.776" />
+  <testcase name="noMoveSingleTapEraserKeepsPartialAndWholeStrokeSemantics" classname="com.pim.app.notes.InkCardD04Test" time="0.883" />
+  <testcase name="failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts" classname="com.pim.app.notes.NativeNoteAsrTest" time="0.0">
+    <skipped />
+  </testcase>
+  <testcase name="syntheticUnknownSliceStaysNeedsAttentionAcrossRefreshAndRunUntilExplicitRecovery" classname="com.pim.app.notes.NativeNoteAsrTest" time="0.03">
+    <skipped />
+  </testcase>
+  <testcase name="localEditorHandoffFromFrozenAEditsBAndReturnsWithoutLosingOriginal" classname="com.pim.app.notes.NativeNoteAsrTest" time="0.003">
+    <skipped />
+  </testcase>
+  <testcase name="lostCreateAcknowledgementKeepsOneServerTaskAndNeverAutoResendsOrCreatesAnother" classname="com.pim.app.notes.NativeNoteAsrTest" time="0.0">
+    <skipped />
+  </testcase>
+  <testcase name="ordinaryAccountUsesPinnedOlderVersionForThreeSegmentsAndTaskSurvivesRebuildAndAccountSwitch" classname="com.pim.app.notes.NativeNoteAsrTest" time="0.001">
+    <skipped />
+  </testcase>
+  <testcase name="stopDuringSecondSyntheticCallKeepsCompletedTextAndDoesNotSendThirdSlice" classname="com.pim.app.notes.NativeNoteAsrTest" time="0.0">
+    <skipped />
+  </testcase>
+  <testcase name="ordinaryAccountGeneratesBothKindsSavesHumanAndRegeneratesWithoutLosingHuman" classname="com.pim.app.notes.NativeNoteDerivedE2ETest" time="0.021">
+    <skipped />
+  </testcase>
+  <testcase name="concurrentServerWriteKeepsBothVersionsAndTheLocalDraft" classname="com.pim.app.notes.NativeNoteDerivedE2ETest" time="0.0">
+    <skipped />
+  </testcase>
+  <testcase name="lostCreateReceiptRequiresExplicitSameTaskRecoveryAndNeverAutoResends" classname="com.pim.app.notes.NativeNoteDerivedE2ETest" time="0.027">
+    <skipped />
+  </testcase>
+  <testcase name="failedOriginalPhotoPreparationRetriesSameVersionAfterNewerEditing" classname="com.pim.app.notes.NativeNoteMaterialsTest" time="3.852" />
+  <testcase name="duplicateFinishAndActivityRecreationKeepOneVersionAndExportSelectionRemainsPinned" classname="com.pim.app.notes.NativeNoteMaterialsTest" time="3.37" />
+  <testcase name="ordinaryAccountUploadsAllMixedMaterialBeyondFourMiBWhileEditingNewDraft" classname="com.pim.app.notes.NativeNoteUploadTest" time="0.001">
+    <skipped />
+  </testcase>
+  <testcase name="accountSwitchPausesOldIntentThenOriginalOwnerCanExplicitlyResumeSameVersion" classname="com.pim.app.notes.NativeNoteUploadTest" time="0.029">
+    <skipped />
+  </testcase>
+  <testcase name="recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself" classname="com.pim.app.notes.NativeNoteUploadTest" time="0.001">
+    <skipped />
+  </testcase>
+  <testcase name="lostCompletionAcknowledgementReconcilesAfterLeavingEditorWithoutDuplicateCompletion" classname="com.pim.app.notes.NativeNoteUploadTest" time="0.003">
+    <skipped />
+  </testcase>
+  <testcase name="anotherActiveNoteOffersChoiceAndKeepsItsSessionOwnership" classname="com.pim.app.notes.NativeNotesA01BehaviorTest" time="1.565" />
+  <testcase name="libraryLaunchCreatesAtMostOneNoteUntilTheScreenReturns" classname="com.pim.app.notes.NativeNotesA01BehaviorTest" time="0.459" />
+  <testcase name="repeatedCreateOpensOneEditorAndNeverStartsRecording" classname="com.pim.app.notes.NativeNotesA01BehaviorTest" time="0.602" />
+  <testcase name="missingSelectionDoesNotBlockCreatingARecoveryNote" classname="com.pim.app.notes.NativeNotesA01BehaviorTest" time="0.506" />
+  <testcase name="imageResultImportsRealBytesAtSavedAnchorAndFailedImageDoesNotAddBlock" classname="com.pim.app.notes.NativeNotesDocumentTest" time="1.258" />
+  <testcase name="delayedNativeViewHandoffCannotAcceptNewInputOrClearItsPendingStateEarly" classname="com.pim.app.notes.NativeNotesEditorRecoveryTest" time="0.778" />
+  <testcase name="documentOwnsTheScreenAndFloatingControlsDoNotCoverTheDocumentEnd" classname="com.pim.app.notes.NativeNotesExperienceTest" time="2.136" />
+  <testcase name="richCaretSplitsFormattingAroundNativeInkWithoutChangingOldSchemaOrVectorIdentity" classname="com.pim.app.notes.NativeNotesRichEditorTest" time="1.132" />
+  <testcase name="nativeFormatToolbarStaysInTheViewportAndRealHistoryCanUndoAndRedo" classname="com.pim.app.notes.NativeNotesRichEditorTest" time="1.712" />
+  <testcase name="merelyOpeningPreviewingAndRecreatingDoesNotCanonicalizeExistingMarkdown" classname="com.pim.app.notes.NativeNotesRichEditorTest" time="1.635" />
+  <testcase name="unsupportedSourceRemainsEditableVerbatimAndEditorCannotFetchOrNavigateToRemoteContent" classname="com.pim.app.notes.NativeNotesRichEditorTest" time="1.061" />
+  <testcase name="ordinaryLibraryHasNoRepeatedHeaderOrResidentUploadList" classname="com.pim.app.notes.NoteA03CleanupTest" time="0.728" />
+  <testcase name="singleNoteFailureOpensOnlyItsAssociatedUploadRecord" classname="com.pim.app.notes.NoteA03CleanupTest" time="0.679" />
+  <testcase name="saveFailureDetailsShowLocalReasonAndRetryWithoutClaimingCloudSync" classname="com.pim.app.notes.NoteA03CleanupTest" time="0.556" />
+  <testcase name="editorCleanupRemovesLocalDraftAndStaleCloudCopy" classname="com.pim.app.notes.NoteA03CleanupTest" time="0.406" />
+  <testcase name="recordingStateStaysInTheBottomDockInsteadOfReplacingSaveStatus" classname="com.pim.app.notes.NoteA03CleanupTest" time="0.431" />
+  <testcase name="saveFailureThenReviewThenLocalSavedIsTheOnlyTopStatusPriority" classname="com.pim.app.notes.NoteA03CleanupTest" time="0.625" />
+  <testcase name="unavailableSourceUsesASeparateSemanticsNode" classname="com.pim.app.notes.NoteAsrSourceSemanticsTest" time="0.38" />
+  <testcase name="sourceCardExposesOneMergedSemanticsNode" classname="com.pim.app.notes.NoteAsrSourceSemanticsTest" time="0.381" />
+  <testcase name="taskListKeepsOneNoticeAndSourceAcrossAsyncHeaderChanges" classname="com.pim.app.notes.NoteAsrSourceSemanticsTest" time="0.477" />
+  <testcase name="recordingsSheetDistinguishesRecordingAndPausedStates" classname="com.pim.app.notes.NoteInterruptedRecordingUiTest" time="0.481" />
+  <testcase name="completionSheetReportsSkippedFailedRecordingsAndRetainedMaterials" classname="com.pim.app.notes.NoteInterruptedRecordingUiTest" time="0.431" />
+  <testcase name="recordingsSheetHidesContinueForDamagedAudioAndShowsItForRecoverableInterruption" classname="com.pim.app.notes.NoteInterruptedRecordingUiTest" time="0.579" />
+  <testcase name="noteScreenProvidesAnExplicitContinueEntryThatKeepsTheSessionIdentity" classname="com.pim.app.notes.NoteInterruptedRecordingUiTest" time="0.633" />
+  <testcase name="recordingsSheetKeepsOneUserNumberWhenAutomaticResumeAddsInternalSegments" classname="com.pim.app.notes.NoteInterruptedRecordingUiTest" time="0.584" />
+  <testcase name="panelSeparatesMaterialReceiptAsrAndDerivedStatesAndExposesRefresh" classname="com.pim.app.notes.NoteProcessingStatusUiTest" time="0.556" />
+  <testcase name="typingAnIanaZoneBackfillsLegacyEventTimesFromServerAbsoluteValues" classname="com.pim.app.notes.NoteTaskSuggestionsScreenTest" time="1.084" />
+  <testcase name="eventSuggestionShowsIanaFieldsAndConfirmsThroughTheEventDialog" classname="com.pim.app.notes.NoteTaskSuggestionsScreenTest" time="0.785" />
+  <testcase name="dirtyDraftCannotBeDismissedAndTerminalRemoteStatusKeepsLocalDraftVisible" classname="com.pim.app.notes.NoteTaskSuggestionsScreenTest" time="0.454" />
+  <testcase name="confirmedEventShowsTheEventIdWhenTaskIdIsNull" classname="com.pim.app.notes.NoteTaskSuggestionsScreenTest" time="0.458" />
+  <testcase name="conflictDialogOffersOpenOrContinueWithoutStartingAnotherRecording" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.473" />
+  <testcase name="globalNotificationSwitchAndChannelHaveSeparateSettingsActions" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.404" />
+  <testcase name="requestActionNamesOnlyTheMissingPermission" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.476" />
+  <testcase name="requestWaitsForTheCurrentNoteToBeSaved" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.452" />
+  <testcase name="conflictDialogCanReturnToTheRecordingNote" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.353" />
+  <testcase name="missingMicrophoneShowsRequestInEditorAndSettingsEntry" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.627" />
+  <testcase name="interruptedRecordingOffersContinueAndNewRecordingChoices" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.58" />
+  <testcase name="activeRecordingEntryUsesTheOtherNoteTitle" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.402" />
+  <testcase name="missingNotificationPermissionOffersRequestAndNotificationSettings" classname="com.pim.app.notes.RecordingPermissionUiTest" time="0.531" />
+  <testcase name="backgroundRecordingWhoKeepsAppendingAfterUnlockIsOneUserRecording" classname="com.pim.app.recording.RecordingCaptureTest" time="2.44" />
+  <testcase name="staleNotificationCommandCannotStopCurrentRecording" classname="com.pim.app.recording.RecordingCaptureTest" time="1.262" />
+  <testcase name="inactiveResumeCannotStartCaptureAndActivityRecreationKeepsTheSameActiveSession" classname="com.pim.app.recording.RecordingCaptureTest" time="1.563" />
+  <testcase name="actualCaptureSurvivesBackgroundAndScreenOffThenFinalizesPlayableWav" classname="com.pim.app.recording.RecordingCaptureTest" time="47.288" />
+  <testcase name="idleStateShowsStartButton" classname="com.pim.app.ui.location.LocationScreenTest" time="0.453" />
+  <testcase name="cancelButtonTriggersOnCancelCallback" classname="com.pim.app.ui.location.LocationScreenTest" time="0.404" />
+  <testcase name="bestLocationAllEightTagsAlwaysPresent" classname="com.pim.app.ui.location.LocationScreenTest" time="0.628" />
+  <testcase name="locationScreenShowsAllFourSections" classname="com.pim.app.ui.location.LocationScreenTest" time="0.479" />
+  <testcase name="startButtonTriggersOnStartCallback" classname="com.pim.app.ui.location.LocationScreenTest" time="0.349" />
+  <testcase name="bestLocationDisplaysAllFields" classname="com.pim.app.ui.location.LocationScreenTest" time="0.631" />
+  <testcase name="preparingShowsCancelButton" classname="com.pim.app.ui.location.LocationScreenTest" time="0.376" />
+  <testcase name="openSettingsButtonShownForPrerequisiteErrors" classname="com.pim.app.ui.location.LocationScreenTest" time="0.432" />
+  <testcase name="openSettingsButtonTriggersOnOpenSettingsCallback" classname="com.pim.app.ui.location.LocationScreenTest" time="0.478" />
+  <testcase name="terminalStateShowsRestart" classname="com.pim.app.ui.location.LocationScreenTest" time="0.451" />
+  <testcase name="automaticBusyShowsDisabledStartWithProgressLabel" classname="com.pim.app.ui.location.LocationScreenTest" time="0.478" />
+  <testcase name="manualVsAutoLabelDisplayed" classname="com.pim.app.ui.location.LocationScreenTest" time="0.381" />
+  <testcase name="pendingCountsDisplayed" classname="com.pim.app.ui.location.LocationScreenTest" time="0.457" />
+  <testcase name="manualBusyDoesNotShowStartButton" classname="com.pim.app.ui.location.LocationScreenTest" time="0.431" />
+  <testcase name="navItemsFitWithoutOverlapOnNarrowScreens" classname="com.pim.app.ui.root.PimBottomNavigationLayoutTest" time="0.631" />
+  <testcase name="navigationHasFourPrimaryItemsWithCorrectTags" classname="com.pim.app.ui.root.PimRootScreenNavTest" time="0.656" />
+  <testcase name="navigationLabelsAreChinese" classname="com.pim.app.ui.root.PimRootScreenNavTest" time="0.555" />
+  <testcase name="clickingLocationNavShowsLocationPage" classname="com.pim.app.ui.root.PimRootScreenNavTest" time="0.805" />
+  <testcase name="noFailureWarningWhenConsecutiveFailuresAreZero" classname="com.pim.app.ui.settings.PolicyTransitionHistorySectionTest" time="0.427" />
+  <testcase name="expandedHistoryShowsEveryRowInsideTheSameSection" classname="com.pim.app.ui.settings.PolicyTransitionHistorySectionTest" time="0.429" />
+  <testcase name="rowsAreRenderedNewestFirstWithVerbatimFormat" classname="com.pim.app.ui.settings.PolicyTransitionHistorySectionTest" time="0.377" />
+  <testcase name="writeFailureIsShownAtTopOfSectionWithSameTextAsStatusPage" classname="com.pim.app.ui.settings.PolicyTransitionHistorySectionTest" time="0.402" />
+  <testcase name="emptyHistoryShowsVerbatimEmptyStateAndRetentionNote" classname="com.pim.app.ui.settings.PolicyTransitionHistorySectionTest" time="0.407" />
+  <testcase name="probe3_streamFailureNeverHandsTheTokenToThePage" classname="com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest" time="0.53" />
+  <testcase name="probe1_allowedEmbedFetchIsInterceptedAndOnmessageIsDelivered" classname="com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest" time="0.603" />
+  <testcase name="probe2_upstream302IsDeliveredAsEmpty502" classname="com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest" time="0.402" />
+  <testcase name="meteredSyncConfirmationDialogHiddenWhenNotFlagged" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.553" />
+  <testcase name="emptyHistoryShowsUnknownDurationAndNoRecord" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.408" />
+  <testcase name="statusInformationSectionAppearsWhenInfoExists" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.453" />
+  <testcase name="feedbackSyncSubmitFailedShowsChinese" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.453" />
+  <testcase name="feedbackProbeCheckingShowsChinese" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.453" />
+  <testcase name="syncButtonIdleIsEnabled" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.402" />
+  <testcase name="existingPolicyAndScheduleRowsAreRetained" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.504" />
+  <testcase name="syncButtonRunningIsDisabled" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.455" />
+  <testcase name="exportSwitchTogglesIncludeLocations" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.534" />
+  <testcase name="exportButtonDisabledDuringExport" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.478" />
+  <testcase name="confirmationDialogConfirmTriggersCallback" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.553" />
+  <testcase name="connectionProbeShowsNotCheckedWhenNoEvidenceExists" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.482" />
+  <testcase name="meteredSyncConfirmationDismissTriggersCallback" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.601" />
+  <testcase name="exportProgressShowsWhenExporting" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.503" />
+  <testcase name="syncButtonWaitingAllowsOneTimeNetworkOverride" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.473" />
+  <testcase name="syncPhaseRunningShowsRunningText" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.454" />
+  <testcase name="syncButtonClicksOnceForIdle" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.51" />
+  <testcase name="actionableCriticalIssuesAppearBeforeWarning" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.506" />
+  <testcase name="currentStateAndLastTransitionAreExactlyTwoRows" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.752" />
+  <testcase name="issueActionsAreExplicitAndNonActionableItemsHaveNoButton" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.63" />
+  <testcase name="collectionPermissionsNetworkProbeAndDiagnosticsAreVisible" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.727" />
+  <testcase name="statusInformationSectionIsAbsentWhenNoInfoIssues" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.404" />
+  <testcase name="syncButtonFailedIsEnabled" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.455" />
+  <testcase name="overallAttentionShowsAttentionText" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.453" />
+  <testcase name="syncButtonIdleEnabledEvenWithZeroPendingAndOffline" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.43" />
+  <testcase name="shareButtonTriggersShareWhenFileReady" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.432" />
+  <testcase name="shareButtonRemainsAvailableAfterShareCannotOpen" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.523" />
+  <testcase name="exportButtonTriggersExport" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.579" />
+  <testcase name="confirmationDialogDismissTriggersCallback" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.532" />
+  <testcase name="overallNormalShowsNormalText" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.454" />
+  <testcase name="transportShowsPlaceholdersWithoutHistoryOrSchedule" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.502" />
+  <testcase name="noRawReasonCodeOrProfileLeaksIntoDisplayedText" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.502" />
+  <testcase name="writeFailureAppearsAsWarningInExistingIssuesSection" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.428" />
+  <testcase name="needAttentionSectionContainsOnlyCriticalAndWarning" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.555" />
+  <testcase name="meteredSyncConfirmationDialogShowsWhenFlagged" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.506" />
+  <testcase name="exportFeedbackSurfaceShowsChinese" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.483" />
+  <testcase name="loadingShowsProgressAndDisablesSync" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.753" />
+  <testcase name="overallAbnormalShowsAbnormalText" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.454" />
+  <testcase name="meteredSyncConfirmationConfirmTriggersCallback" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.607" />
+  <testcase name="feedbackProbeCompletedShowsChinese" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.429" />
+  <testcase name="narrowStatusContentKeepsSyncCountsAndActionsVisible" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.557" />
+  <testcase name="feedbackProbeFailedShowsChinese" classname="com.pim.app.ui.status.StatusCenterScreenTest" time="0.428" />
+  <testcase name="livenessBlockShowsAllFourRequiredFacts" classname="com.pim.app.ui.status.StatusLivenessScreenTest" time="0.501" />
+  <testcase name="withoutLocalDataTheBlockSaysNoDataAndNeverShowsFullCoverage" classname="com.pim.app.ui.status.StatusLivenessScreenTest" time="0.455" />
+  <testcase name="droppedReasonsEmptyStateIsExplicit" classname="com.pim.app.ui.status.StatusLivenessScreenTest" time="0.353" />
+  <testcase name="droppedReasonsPageShowsCountsDetailsAndEmptyState" classname="com.pim.app.ui.status.StatusLivenessScreenTest" time="0.506" />
+  <testcase name="staleDataIsLabelledWithItsAge" classname="com.pim.app.ui.status.StatusLivenessScreenTest" time="0.45" />
+  <testcase name="sharedButtonRetainsDisabledAndClickSemantics" classname="com.pim.app.ui.theme.PimThemeComponentsTest" time="0.479" />
+  <testcase name="statusTextWrapsAtLargeFontScaleInNarrowContent" classname="com.pim.app.ui.theme.PimThemeComponentsTest" time="0.378" />
+  <testcase name="factChipKeepsLabelAndValueInOneAccessibleNode" classname="com.pim.app.ui.theme.PimThemeComponentsTest" time="0.354" />
+  <testcase name="oneThemeReplacementUpdatesMultipleRenderedComponents" classname="com.pim.app.ui.theme.PimThemeComponentsTest" time="0.73" />
+  <testcase name="oneDimensionReplacementUpdatesSectionPaddingAndButtonTouchTarget" classname="com.pim.app.ui.theme.PimThemeComponentsTest" time="0.431" />
+  <testcase name="bothPalettesRenderAllStatusTones" classname="com.pim.app.ui.theme.PimThemeComponentsTest" time="0.578" />
+  <testcase name="todayStatusBarShowsPendingTotalAndPendingLocationTags" classname="com.pim.app.ui.today.TodayScreenTest" time="0.429" />
+  <testcase name="todayStatusBarDisplaysCountValues" classname="com.pim.app.ui.today.TodayScreenTest" time="0.429" />
+</testsuite>

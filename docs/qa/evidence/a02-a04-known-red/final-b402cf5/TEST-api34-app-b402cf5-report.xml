@@ -1,0 +1,48 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.pim.app.notes.A02A04AcceptanceRedTest" tests="8" failures="5" errors="0" skipped="0" time="28.994" timestamp="2026-12-01T06:35:04" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="libraryOpensFullTextSearchFromTheNoteList" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="3.061">
+    <failure>java.lang.AssertionError: 笔记列表应提供“全文搜索”入口；实际可点击文本：[]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryOpensFullTextSearchFromTheNoteList(A02A04AcceptanceRedTest.kt:339)
+</failure>
+  </testcase>
+  <testcase name="libraryKeepsNoRecordingDistinctFromUnreadableNote" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="2.432">
+    <failure>java.lang.AssertionError: 已有录音的笔记应显示实际时长 90 秒：[]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryKeepsNoRecordingDistinctFromUnreadableNote(A02A04AcceptanceRedTest.kt:221)
+</failure>
+  </testcase>
+  <testcase name="libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="3.46" />
+  <testcase name="libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="1.244">
+    <failure>java.lang.AssertionError: 该笔记行内应显示异常原因（本机文件写入失败），实际可见文本：[同步异常的录音笔记, 保存失败后的正文。, 创建 11月16日 08:00, 最后编辑 12月1日 06:34, 正在录音 00:00:02]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at org.junit.Assert.assertNotNull(Assert.java:713)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible(A02A04AcceptanceRedTest.kt:262)
+</failure>
+  </testcase>
+  <testcase name="libraryLoadFailureOffersInPlaceRetry" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="1.125">
+    <failure>java.lang.AssertionError: 读取失败应提供就地“重试”入口，页面级“重新打开页面”不算；实际可点击文本：[]
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04AcceptanceRedTest.libraryLoadFailureOffersInPlaceRetry(A02A04AcceptanceRedTest.kt:293)
+</failure>
+  </testcase>
+  <testcase name="libraryShowsCreatedAndEditedTimesAndBothSortChoices" classname="com.pim.app.notes.A02A04AcceptanceRedTest" time="1.461" />
+  <testcase name="libraryMarksFirstNoteMaterialSaveAsLastEditWithoutChangingCreation" classname="com.pim.app.notes.A02A04EditTimeAcceptanceRedTest" time="13.378" />
+  <testcase name="libraryShowsUnknownEditTimeForLegacyNotesAndSortsByCreation" classname="com.pim.app.notes.A02A04EditTimeAcceptanceRedTest" time="1.79">
+    <failure>java.lang.AssertionError: 最近编辑：甲二（按创建时间回落）应在甲三上方（上=272.0 下=158.0）
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.pim.app.notes.A02A04EditTimeAcceptanceRedTest.assertRowAbove(A02A04EditTimeAcceptanceRedTest.kt:434)
+at com.pim.app.notes.A02A04EditTimeAcceptanceRedTest.libraryShowsUnknownEditTimeForLegacyNotesAndSortsByCreation(A02A04EditTimeAcceptanceRedTest.kt:252)
+</failure>
+  </testcase>
+</testsuite>

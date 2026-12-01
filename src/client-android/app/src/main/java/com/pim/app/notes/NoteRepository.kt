@@ -338,6 +338,29 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         commit(if (advanceEditClock) transformed.withLastEditedAt(System.currentTimeMillis()) else transformed)
     }
 
+    /**
+     * 材料保存的持久记账入口：新的录音会话身份与本次保存时钟一起写进当前文档，随后由
+     * [checkpoint] 一次性原子落盘。没有新会话时只执行 [transform]（例如写 endedAtMillis），
+     * 不推进“最后编辑”。返回是否真的计入了新会话。
+     */
+    @Synchronized fun recordMaterialSave(
+        id: String,
+        savedAtMillis: Long,
+        sessionIds: Collection<String>,
+        transform: (NoteDocument) -> NoteDocument = { it },
+    ): Boolean {
+        require(savedAtMillis >= 0)
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
+        val transformed = transform(old)
+        val fresh = sessionIds.distinct().filter { it !in old.materialSavedRecordings }
+        if (fresh.isEmpty()) {
+            if (transformed.source != old.source) commit(transformed)
+            return false
+        }
+        commit(transformed.withMaterialSavedRecordings(fresh, savedAtMillis))
+        return true
+    }
+
     private fun commit(transformed: NoteDocument) {
         val next = transformed.nextRevision()
         next.validate()

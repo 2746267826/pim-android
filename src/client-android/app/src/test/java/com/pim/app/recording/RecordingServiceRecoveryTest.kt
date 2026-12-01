@@ -5,9 +5,13 @@ import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import com.pim.app.notes.NoteFileStore
+import com.pim.app.notes.NoteMaterialSaveCoordinator
+import com.pim.app.notes.NoteRepository
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +31,7 @@ class RecordingServiceRecoveryTest {
     private lateinit var app: Application
     private lateinit var root: File
     private val services = mutableListOf<RecordingService>()
+    private val noteIds = mutableListOf<String>()
 
     @Before fun setUp() {
         app = ApplicationProvider.getApplicationContext()
@@ -42,6 +47,11 @@ class RecordingServiceRecoveryTest {
 
     @After fun tearDown() {
         services.forEach { runCatching { it.onDestroy() } }
+        noteIds.forEach { id ->
+            File(File(app.noBackupFilesDir, "notes"), id).deleteRecursively()
+            File(File(app.noBackupFilesDir, "notes/.edit-history"), "$id.json").delete()
+        }
+        noteIds.clear()
         root.deleteRecursively()
     }
 
@@ -158,10 +168,49 @@ class RecordingServiceRecoveryTest {
         assertEquals(1, root.listFiles().orEmpty().count { it.isDirectory })
     }
 
-    private fun recordingService(): RecordingService =
-        Robolectric.buildService(RecordingService::class.java).get().apply {
-            repository = RecordingRepository(app)
+    @Test fun userStopPersistsTheSaveClockWithTheSessionIdentityBeforeServiceStops() {
+        val notes = NoteRepository(app)
+        val noteId = runBlocking {
+            notes.initialize()
+            notes.create().also { notes.checkpoint(it) }
+        }
+        noteIds += noteId
+        val recordings = RecordingRepository(app)
+        val service = Robolectric.buildService(RecordingService::class.java).get().apply {
+            repository = recordings
+            materialSaves = NoteMaterialSaveCoordinator(notes, recordings) { emptySet<String>() }
         }.also { services += it }
+        service.openInput = { FakePcmInput(samplesAvailable = 800) }
+
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        await("recording has samples") { (recordings.state.value.session?.samples ?: 0L) > 0L }
+        val sessionId = requireNotNull(recordings.state.value.session).id
+        val before = requireNotNull(notes.state.value.documents.getValue(noteId).lastEditedAtMillis)
+        val requestedAt = System.currentTimeMillis()
+
+        service.onStartCommand(commandIntent(service, RecordingController.FINISH, sessionId), 0, 2)
+        await("user stop advanced the note clock") {
+            notes.state.value.documents.getValue(noteId).lastEditedAtMillis?.let { it > before } == true
+        }
+        val saved = notes.state.value.documents.getValue(noteId)
+        val savedAt = requireNotNull(saved.materialSavedRecordings[sessionId])
+        assertEquals("编辑时钟应与会话保存时钟同源", savedAt, saved.lastEditedAtMillis)
+        assertTrue("保存时钟应取用户按下结束的时刻", savedAt >= requestedAt)
+        assertFalse("停止录音不得结束整篇", saved.source.containsKey("endedAtMillis"))
+        assertEquals(RecordingPhase.Completed, recordings.state.value.session?.phase)
+
+        val onDisk = NoteFileStore(File(app.noBackupFilesDir, "notes")).read(noteId)
+        assertEquals(savedAt, onDisk.lastEditedAtMillis)
+        assertEquals(mapOf(sessionId to savedAt), onDisk.materialSavedRecordings)
+    }
+
+    private fun recordingService(): RecordingService {
+        val recordings = RecordingRepository(app)
+        return Robolectric.buildService(RecordingService::class.java).get().apply {
+            repository = recordings
+            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptySet<String>() }
+        }.also { services += it }
+    }
 
     private fun startIntent(service: RecordingService, noteId: String) =
         Intent(service, RecordingService::class.java)

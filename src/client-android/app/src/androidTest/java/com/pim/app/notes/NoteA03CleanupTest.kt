@@ -134,7 +134,9 @@ class NoteA03CleanupTest {
                 .config[SemanticsProperties.IndexForKey]
             indexForKey(note.id) == -1
         }
-        compose.onNodeWithTag("note-open-${note.id}").assertIsNotDisplayed()
+        val indexForKey = compose.onNodeWithTag("notes-library").fetchSemanticsNode()
+            .config[SemanticsProperties.IndexForKey]
+        assertEquals("搜索空命中不得保留笔记行键", -1, indexForKey(note.id))
 
         compose.onNodeWithTag("notes-search").performTextReplacement("")
         compose.onNodeWithTag("note-open-${note.id}").assertExists()

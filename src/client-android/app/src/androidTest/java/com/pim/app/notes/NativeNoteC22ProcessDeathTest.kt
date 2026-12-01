@@ -8,7 +8,6 @@ import android.media.MediaPlayer
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -37,7 +36,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -126,6 +124,8 @@ class NativeNoteC22ProcessDeathTest {
         markerFile().parentFile?.mkdirs()
         markerFile().writeText(json.encodeToString(JsonObject.serializer(), seed))
         println("C22 seed ready for force-stop: ${markerFile().absolutePath} $seed")
+        // Keep the app process in the active Recording state until the runner force-stops it.
+        android.os.SystemClock.sleep(120_000)
     }
 
     @Test fun realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue() {

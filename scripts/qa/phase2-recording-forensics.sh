@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A01/C22 续验：固定 API 隔离宿主 + 两阶段真实进程终止恢复。
-# 模拟器 runner 会把 script 按行交给 sh，因此这里保留完整脚本并在函数内执行。
+# Gradle connectedAndroidTest 结束时会卸载 APK，因此 C22 两阶段改用 installDebug + am instrument。
 set -uo pipefail
 
 QA_RESULTS="app/build/outputs/qa"
@@ -24,19 +24,13 @@ copy_results() {
   fi
 }
 
-run_phase() {
+run_gradle_phase() {
   local name="$1"
   local class="$2"
-  local phase="${3:-}"
-  local args=(
-    "-Pandroid.testInstrumentationRunnerArguments.class=${class}"
-    "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}"
-  )
-  if [ -n "$phase" ]; then
-    args+=("-Pandroid.testInstrumentationRunnerArguments.phase2C22Phase=${phase}")
-  fi
-  echo "=== $name: $class phase=${phase:-none} ==="
-  ./gradlew :app:connectedDebugAndroidTest --no-daemon "${args[@]}" \
+  echo "=== $name: $class ==="
+  ./gradlew :app:connectedDebugAndroidTest --no-daemon \
+    "-Pandroid.testInstrumentationRunnerArguments.class=${class}" \
+    "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}" \
     2>&1 | tee "$QA_RESULTS/gradle-$name.log"
   local exit_code=${PIPESTATUS[0]}
   copy_results "$name"
@@ -45,18 +39,59 @@ run_phase() {
   return 0
 }
 
-run_phase a01 com.pim.app.notes.NativeNoteA01OfflineReadbackTest
+write_instrument_xml() {
+  local name="$1"
+  local class="$2"
+  local output="$3"
+  local passed="$4"
+  local target="$QA_RESULTS/results-$name"
+  mkdir -p "$target"
+  python3 - "$name" "$class" "$output" "$passed" "$target/$name.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+name, cls, output, passed, target = sys.argv[1:6]
+text = open(output, encoding="utf-8", errors="replace").read()
+suite = ET.Element("testsuite", name=cls, tests="1", failures="0" if passed == "1" else "1",
+                   errors="0", skipped="0", hostname="localhost")
+case = ET.SubElement(suite, "testcase", classname=cls.rsplit("#", 1)[0],
+                     name=cls.rsplit("#", 1)[-1], time="0")
+if passed != "1":
+    failure = ET.SubElement(case, "failure", message="am instrument did not report success")
+    failure.text = text
+ET.ElementTree(suite).write(target, encoding="utf-8", xml_declaration=True)
+PY
+}
 
-run_phase c22-seed \
-  'com.pim.app.notes.NativeNoteC22ProcessDeathTest#seedRecordingThenLeaveItActiveForARealForceStop' seed
+run_gradle_phase a01 com.pim.app.notes.NativeNoteA01OfflineReadbackTest
 
-if adb exec-out run-as com.pim.app cat files/phase2-c22/process-death.json \
-  > "$QA_RESULTS/process-death-seed.json" 2>/dev/null; then
-  cat "$QA_RESULTS/process-death-seed.json"
-else
-  echo "missing process-death seed marker"
-  FAIL=1
-fi
+echo "=== install app and test APKs for two-phase C22 ==="
+./gradlew :app:installDebug :app:installDebugAndroidTest --no-daemon \
+  > "$QA_RESULTS/gradle-c22-install.log" 2>&1
+INSTALL_EXIT=$?
+tail -40 "$QA_RESULTS/gradle-c22-install.log" || true
+echo "install-exit=${INSTALL_EXIT}"
+[ "$INSTALL_EXIT" -eq 0 ] || FAIL=1
+
+SEED_CLASS='com.pim.app.notes.NativeNoteC22ProcessDeathTest#seedRecordingThenLeaveItActiveForARealForceStop'
+RECOVER_CLASS='com.pim.app.notes.NativeNoteC22ProcessDeathTest#realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue'
+SEED_OUT="$QA_RESULTS/c22-seed-instrument.txt"
+RECOVER_OUT="$QA_RESULTS/c22-recovery-instrument.txt"
+
+adb shell am instrument -w -r \
+  -e class "$SEED_CLASS" -e phase2C22Phase seed \
+  com.pim.app.test/androidx.test.runner.AndroidJUnitRunner \
+  > "$SEED_OUT" 2>&1 &
+SEED_HOST_PID=$!
+
+SEED_OK=0
+for i in $(seq 1 90); do
+  if adb exec-out run-as com.pim.app cat no_backup/phase2-c22/process-death.json \
+    > "$QA_RESULTS/process-death-seed.json" 2>/dev/null &&
+    [ -s "$QA_RESULTS/process-death-seed.json" ]; then
+    SEED_OK=1
+    break
+  fi
+  sleep 1
+done
 
 PID_BEFORE=$(adb shell pidof com.pim.app 2>/dev/null | tr -d '\r')
 echo "pid-before-force-stop=${PID_BEFORE:-<empty>}"
@@ -73,18 +108,42 @@ echo "pid-after-force-stop=${PID_AFTER:-<empty>}"
   echo "pid-after-force-stop=${PID_AFTER:-<empty>}"
   adb logcat -d -t 400 | grep -E 'Force stopping com\.pim\.app|am_proc_died|com\.pim\.app.*died' || true
 } > "$QA_RESULTS/process-after.txt"
-[ -z "$PID_AFTER" ] || FAIL=1
+for i in $(seq 1 30); do
+  kill -0 "$SEED_HOST_PID" 2>/dev/null || break
+  sleep 1
+done
+kill "$SEED_HOST_PID" 2>/dev/null || true
+wait "$SEED_HOST_PID" 2>/dev/null || true
 
-run_phase c22-recover \
-  'com.pim.app.notes.NativeNoteC22ProcessDeathTest#realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue' recover
+if [ "$SEED_OK" -ne 1 ] || [ -z "$PID_BEFORE" ] || [ -n "$PID_AFTER" ]; then
+  echo "C22 seed/force-stop conditions were not met (seed=$SEED_OK pid-before=${PID_BEFORE:-<empty>} pid-after=${PID_AFTER:-<empty>})"
+  FAIL=1
+  SEED_PASS=0
+else
+  SEED_PASS=1
+fi
+write_instrument_xml c22-seed "$SEED_CLASS" "$SEED_OUT" "$SEED_PASS"
 
-if adb exec-out run-as com.pim.app cat files/phase2-c22/recovered.json \
-  > "$QA_RESULTS/process-death-recovered.json" 2>/dev/null; then
+adb shell am instrument -w -r \
+  -e class "$RECOVER_CLASS" -e phase2C22Phase recover \
+  com.pim.app.test/androidx.test.runner.AndroidJUnitRunner \
+  > "$RECOVER_OUT" 2>&1
+RECOVER_EXIT=$?
+if adb exec-out run-as com.pim.app cat no_backup/phase2-c22/recovered.json \
+  > "$QA_RESULTS/process-death-recovered.json" 2>/dev/null &&
+  [ -s "$QA_RESULTS/process-death-recovered.json" ]; then
   cat "$QA_RESULTS/process-death-recovered.json"
 else
   echo "missing recovered marker"
   FAIL=1
 fi
+if [ "$RECOVER_EXIT" -eq 0 ] && grep -q 'OK (1 test)' "$RECOVER_OUT"; then
+  RECOVER_PASS=1
+else
+  RECOVER_PASS=0
+  FAIL=1
+fi
+write_instrument_xml c22-recover "$RECOVER_CLASS" "$RECOVER_OUT" "$RECOVER_PASS"
 
 adb logcat -d -v time > "$QA_RESULTS/logcat.txt" || true
 {

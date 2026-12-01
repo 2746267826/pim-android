@@ -32,9 +32,13 @@ data class NoteDocument(val source: JsonObject) {
     val title: String get() = source.string("title")
     val revision: Long get() = source.getValue("revision").jsonPrimitive.long
     val blocks: List<JsonObject> get() = source.getValue("blocks").jsonArray.map { it.jsonObject }
+    /** 本机用户保存内容的最后一次时刻；旧记录没有该字段时保持未知，不以文件时间冒充。 */
+    val lastEditedAtMillis: Long? get() = (source["lastEditedAtMillis"] as? JsonPrimitive)?.longOrNull
+    val createdAtMillis: Long? get() = (source["createdAtMillis"] as? JsonPrimitive)?.longOrNull
 
     fun withTitle(title: String) = copy(source = JsonObject(source + ("title" to JsonPrimitive(title))))
     fun withBlocks(blocks: List<JsonObject>) = copy(source = JsonObject(source + ("blocks" to JsonArray(blocks))))
+    fun withLastEditedAt(millis: Long) = copy(source = JsonObject(source + ("lastEditedAtMillis" to JsonPrimitive(millis))))
     fun nextRevision() = copy(source = JsonObject(source + ("revision" to JsonPrimitive(revision + 1))))
     fun replaceBlock(id: String, transform: (JsonObject) -> JsonObject): NoteDocument {
         require(blocks.any { it.string("id") == id })

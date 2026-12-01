@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.pim.app.recording.RecordingChunk
@@ -129,9 +130,11 @@ class NoteA03CleanupTest {
         compose.onNode(hasText("没有匹配的本机笔记")).assertDoesNotExist()
         compose.onNodeWithTag("notes-search").assertTextContains("不存在的标题")
         compose.waitUntil(10_000) {
-            compose.onAllNodes(hasTestTag("note-open-${note.id}")).fetchSemanticsNodes().isEmpty()
+            val indexForKey = compose.onNodeWithTag("notes-library").fetchSemanticsNode()
+                .config[SemanticsProperties.IndexForKey]
+            indexForKey(note.id) == -1
         }
-        compose.onNodeWithTag("note-open-${note.id}").assertDoesNotExist()
+        compose.onNodeWithTag("note-open-${note.id}").assertIsNotDisplayed()
 
         compose.onNodeWithTag("notes-search").performTextReplacement("")
         compose.onNodeWithTag("note-open-${note.id}").assertExists()

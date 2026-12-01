@@ -99,6 +99,11 @@ class NativeNotesAppearanceStateTest {
         compose.waitUntil(15_000) {
             eval(web(targetId), "document.querySelector('.tiptap')?.textContent?.includes('第5段')") == "true"
         }
+        compose.runOnUiThread { web(targetId).requestFocus() }
+        eval(web(targetId), "document.querySelector('.tiptap').focus();true")
+        compose.waitUntil(10_000) {
+            eval(web(targetId), "JSON.parse(window.PimEditor.snapshot(true)).focused") == "true"
+        }
         compose.waitForIdle()
 
         eval(

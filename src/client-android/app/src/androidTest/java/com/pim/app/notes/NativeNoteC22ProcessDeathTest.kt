@@ -22,6 +22,7 @@ import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.app.MainActivity
+import com.pim.app.recording.RecordingController
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
@@ -36,6 +37,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -197,7 +199,9 @@ class NativeNoteC22ProcessDeathTest {
         assertEquals(recovered.createdAtMillis, continued.createdAtMillis)
         assertEquals(2, continued.currentSegment)
         assertTrue(continued.samples > samplesBefore)
-        compose.onNodeWithTag("note-stop-recording").performClick()
+        // A live service publishes peaks continuously, so Compose never becomes idle and a
+        // semantics click cannot be dispatched. Use the same production command the button emits.
+        assertNull(RecordingController.finish(context, sessionId))
         compose.waitUntil(15_000) {
             repository.state.value.session?.let { it.id == sessionId && it.phase == RecordingPhase.Completed } == true
         }

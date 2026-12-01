@@ -70,6 +70,7 @@ INSTALL_EXIT=$?
 tail -40 "$QA_RESULTS/gradle-c22-install.log" || true
 echo "install-exit=${INSTALL_EXIT}"
 [ "$INSTALL_EXIT" -eq 0 ] || FAIL=1
+adb shell pm clear com.pim.app || true
 
 SEED_CLASS='com.pim.app.notes.NativeNoteC22ProcessDeathTest#seedRecordingThenLeaveItActiveForARealForceStop'
 RECOVER_CLASS='com.pim.app.notes.NativeNoteC22ProcessDeathTest#realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue'
@@ -86,14 +87,14 @@ SEED_OK=0
 for i in $(seq 1 90); do
   if adb exec-out run-as com.pim.app cat no_backup/phase2-c22/process-death.json \
     > "$QA_RESULTS/process-death-seed.json" 2>/dev/null &&
-    [ -s "$QA_RESULTS/process-death-seed.json" ]; then
+    head -c 1 "$QA_RESULTS/process-death-seed.json" | grep -q '{'; then
     SEED_OK=1
     break
   fi
   sleep 1
 done
 
-PID_BEFORE=$(adb shell pidof com.pim.app 2>/dev/null | tr -d '\r')
+PID_BEFORE=$(adb shell pidof com.pim.app 2>/dev/null | tr -d '\r' | awk '{print $1}')
 echo "pid-before-force-stop=${PID_BEFORE:-<empty>}"
 {
   echo "pid-before-force-stop=${PID_BEFORE:-<empty>}"
@@ -101,8 +102,12 @@ echo "pid-before-force-stop=${PID_BEFORE:-<empty>}"
 } > "$QA_RESULTS/process-before.txt"
 
 adb shell am force-stop com.pim.app
-sleep 2
-PID_AFTER=$(adb shell pidof com.pim.app 2>/dev/null | tr -d '\r')
+PID_AFTER=$(adb shell pidof com.pim.app 2>/dev/null | tr -d '\r' | awk '{print $1}')
+for i in $(seq 1 10); do
+  [ -z "$PID_AFTER" ] && break
+  sleep 1
+  PID_AFTER=$(adb shell pidof com.pim.app 2>/dev/null | tr -d '\r' | awk '{print $1}')
+done
 echo "pid-after-force-stop=${PID_AFTER:-<empty>}"
 {
   echo "pid-after-force-stop=${PID_AFTER:-<empty>}"

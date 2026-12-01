@@ -243,6 +243,23 @@ class NoteRetentionTest {
         })
     }
 
+    @Test fun newRevisionSavedDuringCloudVerificationIsNeverCleaned() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+        val notes = NoteFileStore(File(temp.root, "notes"))
+        val newer = fixture.note.nextRevision()
+        val serverApi = FakeVersionServer(versionDto(fixture.snapshot)) { notes.save(newer) }
+
+        val protected = engine(fixture, jobs, serverApi.api).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Protected, protected.retention.state)
+        assertTrue(protected.retention.reason.orEmpty().contains("新修订"))
+        assertEquals(newer.revision, notes.read(fixture.note.id).revision)
+        assertTrue(File(temp.root, "note-material-versions/${fixture.snapshot.versionId}").isDirectory)
+        assertTrue(File(temp.root, "recordings/${fixture.session.id}").isDirectory)
+    }
+
     @Test fun remoteCurrentStateWithoutExplicitResolutionReceiptIsNeverUsedToClean() = runBlocking {
         val fixture = MixedMaterialFixture.install(temp.root)
         val jobs = NoteUploadStore.at(temp.root)
@@ -345,7 +362,10 @@ class NoteRetentionTest {
         discardStagedCopy = discard ?: { NoteRetentionStaging.discard(it) },
     )
 
-    private class FakeVersionServer(private var dto: NoteMaterialVersionDto) {
+    private class FakeVersionServer(
+        private var dto: NoteMaterialVersionDto,
+        private val onRead: () -> Unit = {},
+    ) {
         var reads = 0
         val api: ApiService = Proxy.newProxyInstance(
             ApiService::class.java.classLoader,
@@ -355,6 +375,7 @@ class NoteRetentionTest {
                 "getNoteMaterialVersion" -> {
                     require(args!![0] == dto.upload.versionId)
                     reads++
+                    onRead()
                     NoteMaterialVersionDtoApiResponse(0, dto, "ok", "2026-11-23T00:00:00Z")
                 }
                 else -> error("Unexpected operation ${method.name}")

@@ -204,7 +204,7 @@ internal class NoteRetentionEngine(
             if (localNote != null) notes.stageForCleanup(job.noteId)?.let {
                 staged += StagedCopy(it, CopyKind.Note, job.noteId)
             }
-            val blocker = remainderBlocker(job, pendingRecordings)
+            val blocker = remainderBlocker(job, pendingRecordings, staged)
             if (blocker != null) {
                 val restoreIssues = restore(staged)
                 return protect(job, blocker + restoreSuffix(restoreIssues))
@@ -246,7 +246,11 @@ internal class NoteRetentionEngine(
         }
     }
 
-    private fun remainderBlocker(job: NoteUploadJob, pendingRecordings: List<String>): String? {
+    private fun remainderBlocker(
+        job: NoteUploadJob,
+        pendingRecordings: List<String>,
+        staged: List<StagedCopy>,
+    ): String? {
         val current = jobs.read(job.id)
         if (current.phase != NoteUploadPhase.Uploaded || current.serverUpload?.hasConflict == true) {
             return "上传任务在清理期间发生变化；本机原件已恢复"
@@ -263,15 +267,31 @@ internal class NoteRetentionEngine(
         if (usage.firstHeld(listOf("note:${job.noteId}") + pendingRecordings.map { "recording:$it" }) != null) {
             return "清理期间出现播放、导出或编辑占用；本机原件已恢复"
         }
-        if (notes.exists(job.noteId)) {
-            val live = runCatching { notes.read(job.noteId) }.getOrNull()
-            if (live == null || live.revision != job.revision) {
-                return "清理期间本机笔记出现新修订或无法读取；本机原件已恢复"
-            }
-        }
+        changedLocalNote(job, staged)?.let { return it }
         val protection = recordingProtection(job.noteId)
         if (job.noteId in protection.activeNoteIds || pendingRecordings.any { it in protection.activeSessionIds }) {
             return "清理期间录音仍在进行；本机原件已恢复"
+        }
+        return null
+    }
+
+    /**
+     * 正式目录可能已被暂存改名移走；同时检查正式路径和暂存中的 note.json，
+     * 任一 revision 不再是任务修订都拒绝删除，避免把 verifyCloud 期间保存的新稿删掉。
+     */
+    private fun changedLocalNote(job: NoteUploadJob, staged: List<StagedCopy>): String? {
+        if (notes.exists(job.noteId)) {
+            val live = runCatching { notes.read(job.noteId) }.getOrNull()
+                ?: return "清理期间本机笔记无法读取；本机原件已恢复"
+            if (live.revision != job.revision) {
+                return "清理期间本机笔记出现新修订 r${live.revision}；本机原件已恢复"
+            }
+        }
+        val stagedNote = staged.firstOrNull { it.kind == CopyKind.Note } ?: return null
+        val document = runCatching { notes.readStagedForCleanup(stagedNote.file) }.getOrNull()
+            ?: return "清理期间暂存正文无法复核；本机原件已恢复"
+        if (document.revision != job.revision) {
+            return "清理期间本机笔记出现新修订 r${document.revision}；本机原件已恢复"
         }
         return null
     }
@@ -304,7 +324,7 @@ internal class NoteRetentionEngine(
                 notes.stageForCleanup(job.noteId)?.let { staged += StagedCopy(it, CopyKind.Note, job.noteId) }
             }
             // 改名之后再做一次占用/冲突检查。发现变化就完整恢复，不赌竞态窗口。
-            val blocker = remainderBlocker(job, snapshot.recordings.map { it.id }) ?: run {
+            val blocker = remainderBlocker(job, snapshot.recordings.map { it.id }, staged) ?: run {
                 val versionHeld = usage.firstHeld(listOf("version:${job.versionId}"))
                 if (versionHeld != null) "清理期间固定版本被导出或处理；本机原件已恢复" else null
             }

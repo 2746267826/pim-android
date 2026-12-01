@@ -62,6 +62,16 @@ class NoteFileStore(private val root: File) {
     internal fun restoreStagedForCleanup(staged: File): NoteRetentionStaging.RestoreOutcome =
         NoteRetentionStaging.restore(root, staged)
 
+    /** 删除前复核已暂存的正文；不能用已移走的正式路径代表当前本机稿。 */
+    internal fun readStagedForCleanup(staged: File): NoteDocument {
+        require(staged.name.endsWith(".pending") && staged.isDirectory)
+        val document = NoteDocument.decode(
+            AtomicFile(File(staged, "note.json")).readFully().toString(Charsets.UTF_8),
+        )
+        require(document.id == staged.name.substringBefore('.'))
+        return document
+    }
+
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
         val token = newNoteId()

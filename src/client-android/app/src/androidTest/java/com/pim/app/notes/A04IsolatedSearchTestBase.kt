@@ -71,10 +71,13 @@ abstract class A04IsolatedSearchTestBase {
     protected val qaClient = OkHttpClient()
     protected lateinit var base: String
 
+    protected data class SeedBlock(val id: String, val text: String)
+
     protected data class Seed(
         val noteId: String,
         val versionId: String,
         val blockId: String,
+        val blocks: List<SeedBlock>,
         val baseVersionId: String?,
         val revision: Long,
         val title: String,
@@ -105,6 +108,7 @@ abstract class A04IsolatedSearchTestBase {
         summary: String? = null,
         overview: String? = null,
         tags: List<String>? = null,
+        blocks: List<SeedBlock>? = null,
     ): Seed {
         val response = qa(
             "search-seed",
@@ -124,12 +128,21 @@ abstract class A04IsolatedSearchTestBase {
                 put("summary", summary)
                 put("overview", overview)
                 put("tags", tags?.joinToString(","))
+                put("blocks", blocks?.let { values ->
+                    JSONArray(values.map { block ->
+                        JSONObject(mapOf("id" to block.id, "kind" to "markdown", "text" to block.text))
+                    }).toString()
+                })
             },
+        )
+        val seededBlocks = blocks ?: listOf(
+            SeedBlock(response.getString("blockId"), response.getString("body")),
         )
         return Seed(
             noteId = response.getString("noteId"),
             versionId = response.getString("versionId"),
-            blockId = response.getString("blockId"),
+            blockId = seededBlocks.first().id,
+            blocks = seededBlocks,
             baseVersionId = if (response.isNull("baseVersionId")) null
             else response.optString("baseVersionId").takeIf { it.isNotEmpty() },
             revision = response.getLong("revision"),
@@ -406,7 +419,15 @@ abstract class A04IsolatedSearchTestBase {
         val note = JSONObject(inputJson).getJSONObject("note")
         assertEquals("冻结包标题", expectedTitle, note.getString("title"))
         assertEquals("冻结包正文",
-            expectedBody, note.getJSONArray("blocks").getJSONObject(0).getString("text"))
+            expectedBody, seed.blocks.joinToString("\n\n") { it.text })
+        val frozenBlocks = note.getJSONArray("blocks")
+        assertEquals("冻结包正文块数", seed.blocks.size, frozenBlocks.length())
+        seed.blocks.forEachIndexed { index, block ->
+            val frozen = frozenBlocks.getJSONObject(index)
+            assertEquals("冻结包块身份[$index]", block.id, frozen.getString("id"))
+            assertEquals("冻结包块正文[$index]", block.text, frozen.getString("text"))
+            assertEquals("冻结包块类型[$index]", "markdown", frozen.getString("kind"))
+        }
         val files = manifest.getJSONArray("files")
         val noteFile = (0 until files.length())
             .map { files.getJSONObject(it) }

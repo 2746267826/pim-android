@@ -1,7 +1,12 @@
 package com.pim.app.notes
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import com.pim.app.notes.A04IsolatedSearchTestBase.SeedBlock
 import java.util.UUID
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
@@ -16,19 +21,25 @@ import org.junit.Test
  * A04-08/A04-09 已发布服务的同笔记更新与阅读返回取证。
  *
  * 旧版与新版都由隔离 Test API 的正式材料上传发布；冻结包按各自 versionId
- * 读回并核对输入/清单摘要。阅读期间高亮是否随新版撤销是产品待办：本类保留
- * 用户可见断言和实际失败，不把“返回后刷新”冒充“阅读期间实时更新”。
+ * 读回并核对输入/清单摘要。阅读页只消费服务 `/current` 的完整固定包，本类
+ * 保留用户可见断言，不把“返回后刷新”冒充“阅读期间实时更新”。
  */
 class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
     @Test
-    fun sameNoteNewVersionKeepsIdentityAndRefreshesResultAfterReading() {
+    fun sameNoteNewVersionKeepsIdentityAndUpdatesTheReadingBlock() {
         val token = newToken("A04更新")
         val createdAt = at("2026-11-25T08:00:00Z")
         val oldTitle = "A04更新 旧版标题"
-        val oldBody = "旧版正文包含 $token。"
+        val oldBlocks = listOf(
+            SeedBlock(UUID.randomUUID().toString(), "开头段落。"),
+            SeedBlock(UUID.randomUUID().toString(), "旧版正文包含 $token。"),
+            SeedBlock(UUID.randomUUID().toString(), "结尾段落。"),
+        )
+        val oldBody = oldBlocks.joinToString("\n\n") { it.text }
+        val hitBlockId = oldBlocks[1].id
         val old = seed(
             "notes-qa-carol", token, "body", "旧版", createdAt, createdAt + 60_000L,
-            title = oldTitle, body = oldBody,
+            title = oldTitle, body = oldBody, blocks = oldBlocks,
         )
 
         login("notes-qa-carol")
@@ -43,15 +54,24 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         assertEquals("旧版正文来源", listOf("正文"), first.item(old.noteId)!!.matchedFields())
 
         val editor = openResult(old.noteId)
-        awaitTag("note-search-hit-block-${old.blockId}")
+        awaitTag("note-search-hit-block-$hitBlockId")
         assertEquals("阅读页必须先显示服务旧版标题", oldTitle,
             editor.model.notes.state.value.documents.getValue(old.noteId).title)
         assertEquals("阅读页必须先显示服务旧版正文", oldBody,
-            editor.model.notes.state.value.documents.getValue(old.noteId)
-                .blocks.single().getValue("text").jsonPrimitive.content)
+            editor.model.notes.state.value.documents.getValue(old.noteId).blocks
+                .joinToString("\n\n") { it.getValue("text").jsonPrimitive.content })
+        enterPreview()
+        compose.onNodeWithTag("note-document")
+            .performScrollToNode(hasTestTag("note-search-hit-block-$hitBlockId"))
+        compose.onNodeWithTag("note-search-hit-block-$hitBlockId").assertIsDisplayed()
 
         val newTitle = "A04更新 新版标题"
-        val newBody = "新版正文包含 $token。"
+        val newBlocks = listOf(
+            SeedBlock(oldBlocks[0].id, "开头段落仍然保留。"),
+            SeedBlock(hitBlockId, "新版段落仍包含 $token，并补充了新内容。"),
+            SeedBlock(oldBlocks[2].id, "结尾段落仍然保留。"),
+        )
+        val newBody = newBlocks.joinToString("\n\n") { it.text }
         val updated = seed(
             "notes-qa-carol", token, "none", "新版", createdAt, createdAt + 120_000L,
             noteId = old.noteId,
@@ -60,16 +80,27 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
             revision = 2L,
             title = newTitle,
             body = newBody,
+            blocks = newBlocks,
         )
         assertNotEquals("同笔记更新必须使用新的材料版本", old.versionId, updated.versionId)
         assertEquals("同笔记更新必须递增修订", 2L, updated.revision)
         assertFrozenVersion(old, 1L, false, oldTitle, oldBody)
         assertFrozenVersion(updated, 2L, true, newTitle, newBody, expectedBaseVersionId = old.versionId)
 
-        // A04-08：新版发布前/发布后，阅读页保留当前打开的旧内容；返回后搜索结果重判为新版。
-        assertEquals("新版发布后阅读上下文不应被本机伪造替换", oldTitle,
-            editor.model.notes.state.value.documents.getValue(old.noteId).title)
-        awaitTag("note-search-hit-block-${old.blockId}")
+        // A04-09：同一阅读模型直接采用服务 /current 的新版本，仍匹配的正文块继续高亮。
+        awaitReadingDocument(editor, old.noteId, newTitle, newBlocks)
+        compose.waitUntil(60_000) {
+            textsUnderTag("note-search-hit-block-$hitBlockId").any { it.contains("新版段落仍包含 $token") }
+        }
+        assertEquals("新版同一笔记必须保持同一 noteId", old.noteId,
+            editor.model.notes.state.value.documents.getValue(old.noteId).id)
+        assertFalse("旧版正文不得继续显示在命中块中",
+            textsUnderTag("note-search-hit-block-$hitBlockId").any { it.contains("旧版正文包含 $token") })
+        assertEquals("仍匹配时只保留原块高亮",
+            setOf("note-search-hit-block-$hitBlockId"), tagsWithPrefix("note-search-hit-block-").toSet())
+        assertTrue("阅读页签必须保持预览模式", compose.onAllNodes(hasContentDescription("编辑笔记"))
+            .fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("note-search-hit-block-$hitBlockId").assertIsDisplayed()
 
         val beforeReturn = searchCalls().size
         backToSearch()
@@ -95,9 +126,16 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
     fun readingHighlightIsWithdrawnWhenThePublishedRevisionStopsMatching() {
         val token = newToken("A04撤销")
         val createdAt = at("2026-11-26T08:00:00Z")
+        val blocks = listOf(
+            SeedBlock(UUID.randomUUID().toString(), "撤销前开头。"),
+            SeedBlock(UUID.randomUUID().toString(), "旧版正文包含 $token。"),
+            SeedBlock(UUID.randomUUID().toString(), "撤销前结尾。"),
+        )
+        val hitBlockId = blocks[1].id
         val old = seed(
             "notes-qa-carol", token, "body", "撤销旧版", createdAt, createdAt,
-            title = "A04撤销 旧版标题", body = "旧版正文包含 $token。",
+            title = "A04撤销 旧版标题", body = blocks.joinToString("\n\n") { it.text },
+            blocks = blocks,
         )
 
         login("notes-qa-carol")
@@ -105,12 +143,18 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         submit(token)
         awaitResults(setOf(old.noteId))
         val editor = openResult(old.noteId)
-        awaitTag("note-search-hit-block-${old.blockId}")
+        awaitTag("note-search-hit-block-$hitBlockId")
         assertTrue("打开旧版后应先存在正文命中高亮",
             tagsWithPrefix("note-search-hit-block-").isNotEmpty())
+        enterPreview()
 
         val newTitle = "A04撤销 新版标题"
-        val newBody = "新版正文已经移除目标词。"
+        val newBlocks = listOf(
+            SeedBlock(blocks[0].id, "撤销后开头。"),
+            SeedBlock(hitBlockId, "新版正文已经移除目标词。"),
+            SeedBlock(blocks[2].id, "撤销后结尾。"),
+        )
+        val newBody = newBlocks.joinToString("\n\n") { it.text }
         val updated = seed(
             "notes-qa-carol", token, "none", "撤销新版", createdAt, createdAt + 120_000L,
             noteId = old.noteId,
@@ -119,25 +163,148 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
             revision = 2L,
             title = newTitle,
             body = newBody,
+            blocks = newBlocks,
         )
         assertFrozenVersion(old, 1L, false, old.title, old.body)
         assertFrozenVersion(updated, 2L, true, newTitle, newBody, expectedBaseVersionId = old.versionId)
         awaitServiceTotal(token, 0)
 
-        val deadline = System.currentTimeMillis() + 15_000
-        var highlights = tagsWithPrefix("note-search-hit-block-")
-        while (System.currentTimeMillis() < deadline && highlights.isNotEmpty()) {
-            Thread.sleep(250)
-            highlights = tagsWithPrefix("note-search-hit-block-")
-        }
+        awaitReadingDocument(editor, old.noteId, newTitle, newBlocks)
+        compose.waitUntil(60_000) { tagsWithPrefix("note-search-hit-block-").isEmpty() }
         val stillReading = awaitResumedActivity(NativeNotesActivity::class.java)
         val document = stillReading.model.notes.state.value.documents[old.noteId]
         assertNotNull("阅读页必须仍打开同一笔记才能判断实时高亮", document)
         assertTrue(
             "服务端新版已撤销命中，阅读页应在阅读期间撤销旧高亮；" +
-                "实际高亮=$highlights，阅读标题=${document?.title}，正文=${document?.blocks}",
-            highlights.isEmpty(),
+                "实际高亮=${tagsWithPrefix("note-search-hit-block-")}，阅读标题=${document?.title}，正文=${document?.blocks}",
+            tagsWithPrefix("note-search-hit-block-").isEmpty(),
         )
+        compose.onNodeWithTag("note-document")
+            .performScrollToNode(hasTestTag("note-search-context-$hitBlockId"))
+        compose.onNodeWithTag("note-search-context-$hitBlockId").assertIsDisplayed()
+        assertTrue("原段仍在但不匹配时应显示该处已更新",
+            textsUnderTag("note-search-context-$hitBlockId").any { it == "该处已更新" })
+        assertTrue("撤销命中后阅读页签必须保持预览模式",
+            compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun deletedBlockKeepsNeighbouringContextAndTheReadingTab() {
+        val token = newToken("A04删除")
+        val createdAt = at("2026-11-27T08:00:00Z")
+        val blocks = listOf(
+            SeedBlock(UUID.randomUUID().toString(), "删除前开头。"),
+            SeedBlock(UUID.randomUUID().toString(), "待删除段落包含 $token。"),
+            SeedBlock(UUID.randomUUID().toString(), "删除后邻近段落。"),
+        )
+        val hitBlockId = blocks[1].id
+        val neighbourId = blocks[2].id
+        val old = seed(
+            "notes-qa-carol", token, "body", "删除旧版", createdAt, createdAt,
+            title = "A04删除 旧版标题", body = blocks.joinToString("\n\n") { it.text },
+            blocks = blocks,
+        )
+
+        login("notes-qa-carol")
+        openSearch()
+        submit(token)
+        awaitResults(setOf(old.noteId))
+        val editor = openResult(old.noteId)
+        awaitTag("note-search-hit-block-$hitBlockId")
+        enterPreview()
+
+        val newTitle = "A04删除 新版标题"
+        val newBlocks = listOf(
+            SeedBlock(blocks[0].id, "删除后开头。"),
+            SeedBlock(neighbourId, "删除后邻近段落保留。"),
+        )
+        val newBody = newBlocks.joinToString("\n\n") { it.text }
+        val updated = seed(
+            "notes-qa-carol", token, "none", "删除新版", createdAt, createdAt + 120_000L,
+            noteId = old.noteId,
+            versionId = UUID.randomUUID().toString(),
+            baseVersionId = old.versionId,
+            revision = 2L,
+            title = newTitle,
+            body = newBody,
+            blocks = newBlocks,
+        )
+        assertFrozenVersion(old, 1L, false, old.title, old.body)
+        assertFrozenVersion(updated, 2L, true, newTitle, newBody, expectedBaseVersionId = old.versionId)
+
+        awaitReadingDocument(editor, old.noteId, newTitle, newBlocks)
+        compose.waitUntil(60_000) { tagsWithPrefix("note-search-hit-block-").isEmpty() }
+        compose.onNodeWithTag("note-document")
+            .performScrollToNode(hasTestTag("note-search-context-$neighbourId"))
+        compose.onNodeWithTag("note-search-context-$neighbourId").assertIsDisplayed()
+        assertTrue("原段删除后应在邻近段落显示该段已删除",
+            textsUnderTag("note-search-context-$neighbourId").any { it == "该段已删除" })
+        assertFalse("原段删除后不得继续高亮旧块",
+            tagsWithPrefix("note-search-hit-block-").contains("note-search-hit-block-$hitBlockId"))
+        assertTrue("删除更新后阅读页签必须保持预览模式",
+            compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun localEditIsNotOverwrittenByThePublishedRevision() {
+        val token = newToken("A04本机")
+        val createdAt = at("2026-11-28T08:00:00Z")
+        val old = seed(
+            "notes-qa-carol", token, "body", "本机旧版", createdAt, createdAt,
+            title = "A04本机 旧版标题", body = "旧版正文包含 $token。",
+        )
+
+        login("notes-qa-carol")
+        openSearch()
+        submit(token)
+        awaitResults(setOf(old.noteId))
+        val editor = openResult(old.noteId)
+        awaitTag("note-search-hit-block-${old.blockId}")
+
+        val localTitle = "A04本机 待同步标题"
+        compose.runOnUiThread {
+            editor.model.notes.update(old.noteId) { it.withTitle(localTitle) }
+        }
+        compose.waitUntil(20_000) {
+            val notes = editor.model.notes.state.value
+            val document = notes.documents[old.noteId]
+            document != null && notes.savedRevisions[old.noteId] == document.revision
+        }
+        val localRevision = editor.model.notes.state.value.documents.getValue(old.noteId).revision
+        assertTrue("本机修改必须产生新修订", localRevision > 1L)
+
+        val intermediateTitle = "A04本机 服务中间标题"
+        val intermediateBody = "服务中间正文不包含目标词。"
+        val intermediate = seed(
+            "notes-qa-carol", token, "none", "本机中间版", createdAt, createdAt + 90_000L,
+            noteId = old.noteId,
+            versionId = UUID.randomUUID().toString(),
+            baseVersionId = old.versionId,
+            revision = 2L,
+            title = intermediateTitle,
+            body = intermediateBody,
+        )
+        val newTitle = "A04本机 服务新版标题"
+        val newBody = "服务新版正文包含 $token。"
+        val updated = seed(
+            "notes-qa-carol", token, "none", "本机新版", createdAt, createdAt + 120_000L,
+            noteId = old.noteId,
+            versionId = UUID.randomUUID().toString(),
+            baseVersionId = intermediate.versionId,
+            revision = 3L,
+            title = newTitle,
+            body = newBody,
+        )
+        assertFrozenVersion(old, 1L, false, old.title, old.body)
+        assertFrozenVersion(intermediate, 2L, false, intermediateTitle, intermediateBody,
+            expectedBaseVersionId = old.versionId)
+        assertFrozenVersion(updated, 3L, true, newTitle, newBody,
+            expectedBaseVersionId = intermediate.versionId)
+
+        Thread.sleep(8_000)
+        val document = editor.model.notes.state.value.documents.getValue(old.noteId)
+        assertEquals("本机有待同步修改时不得采用服务正文", localTitle, document.title)
+        assertEquals("本机待同步修订不得被服务版本覆盖", localRevision, document.revision)
     }
 
     @Test
@@ -225,5 +392,26 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
             Thread.sleep(250)
         }
         throw AssertionError("服务端搜索总数未变为 $expected，实际 $actual；$token")
+    }
+
+    private fun awaitReadingDocument(
+        editor: NativeNotesActivity,
+        noteId: String,
+        expectedTitle: String,
+        expectedBlocks: List<SeedBlock>,
+    ) {
+        compose.waitUntil(60_000) {
+            val document = editor.model.notes.state.value.documents[noteId]
+            document != null && document.title == expectedTitle &&
+                document.blocks.map { it.string("id") to it.string("text") } ==
+                expectedBlocks.map { it.id to it.text }
+        }
+    }
+
+    private fun enterPreview() {
+        compose.onNodeWithTag("note-preview").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

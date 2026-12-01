@@ -26,12 +26,12 @@ import com.pim.app.recording.RecordingEngine
 import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingSession
+import com.pim.core.auth.AuthRefreshOperation
+import com.pim.core.auth.AuthRefreshResult
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.AuthInterceptor
 import com.pim.core.network.AuthRefreshCoordinator
-import com.pim.core.network.AuthRefreshOperation
-import com.pim.core.network.AuthRefreshResult
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
@@ -98,7 +98,9 @@ class NativeNoteA01OfflineReadbackTest {
             runCatching { runBlocking { reader().listNativeNotes() } }.isFailure,
         )
         showLibrary()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("notes-create").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("notes-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("notes-create").performClick()
         val activity = awaitEditor()
         val model = activity.model

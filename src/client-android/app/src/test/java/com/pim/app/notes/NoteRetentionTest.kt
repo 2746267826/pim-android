@@ -185,6 +185,64 @@ class NoteRetentionTest {
         assertEquals(retried, engine(fixture, jobs, FakeVersionServer(versionDto(fixture.snapshot)).api).attempt(job.id))
     }
 
+    @Test fun uncommittedDiscardFailureRestoresEveryPendingCopy() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+        val api = FakeVersionServer(versionDto(fixture.snapshot)).api
+        val discard: (File) -> NoteRetentionStaging.DiscardOutcome = { file ->
+            if (file.name.startsWith(fixture.snapshot.versionId)) {
+                NoteRetentionStaging.DiscardOutcome.NotDeleted("模拟磁盘忙，删除尚未提交")
+            } else {
+                NoteRetentionStaging.discard(file)
+            }
+        }
+
+        val failed = engine(fixture, jobs, api, discard = discard).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Failed, failed.retention.state)
+        assertTrue(failed.retention.reason.orEmpty().contains("删除未提交"))
+        assertFalse(failed.retention.versionCopyReleased)
+        assertTrue(File(temp.root, "notes/${fixture.note.id}").isDirectory)
+        assertTrue(File(temp.root, "note-material-versions/${fixture.snapshot.versionId}").isDirectory)
+        assertTrue(File(temp.root, "recordings/${fixture.session.id}").isDirectory)
+        assertTrue("未提交删除时 Blob 也不能回收",
+            File(temp.root, "note-material-versions/blobs/${fixture.snapshot.files.first().sha256}").isFile)
+    }
+
+    @Test fun committedPartialNoteDeletionIsNeverRestoredAsCompleteCopy() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+        val api = FakeVersionServer(versionDto(fixture.snapshot)).api
+        val notesRoot = File(temp.root, "notes")
+        val discard: (File) -> NoteRetentionStaging.DiscardOutcome = { file ->
+            if (file.name.startsWith(fixture.note.id)) {
+                val deleting = File(file.parentFile, "${file.name.removeSuffix(".pending")}.deleting")
+                check(file.renameTo(deleting)) { "测试未能提交删除状态" }
+                NoteRetentionStaging.DiscardOutcome.Incomplete("模拟删到一半失败")
+            } else {
+                NoteRetentionStaging.discard(file)
+            }
+        }
+
+        val failed = engine(fixture, jobs, api, discard = discard).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Failed, failed.retention.state)
+        assertTrue(failed.retention.reason.orEmpty().contains("删除已提交"))
+        assertTrue(failed.retention.versionCopyReleased)
+        assertFalse("部分删除的正文不能被放回正式目录", File(notesRoot, fixture.note.id).exists())
+        assertTrue(File(notesRoot, ".retention-staging").listFiles().orEmpty().any {
+            it.isDirectory && it.name.startsWith(fixture.note.id) && it.name.endsWith(".deleting")
+        })
+
+        val problems = NoteRetentionStaging.recoverLocked(notesRoot)
+        assertTrue(problems.isEmpty())
+        assertFalse(File(notesRoot, ".retention-staging").listFiles().orEmpty().any {
+            it.isDirectory && it.name.startsWith(fixture.note.id)
+        })
+    }
+
     @Test fun remoteCurrentStateWithoutExplicitResolutionReceiptIsNeverUsedToClean() = runBlocking {
         val fixture = MixedMaterialFixture.install(temp.root)
         val jobs = NoteUploadStore.at(temp.root)
@@ -274,6 +332,7 @@ class NoteRetentionTest {
         api: ApiService,
         usage: NoteMaterialUsage = NoteMaterialUsage(),
         target: BoundUploadSession? = binding,
+        discard: ((File) -> NoteRetentionStaging.DiscardOutcome)? = null,
     ) = NoteRetentionEngine(
         jobs = jobs,
         materials = NoteMaterialStore.at(fixture.root),
@@ -283,6 +342,7 @@ class NoteRetentionTest {
         usage = usage,
         api = api,
         boundTarget = { target },
+        discardStagedCopy = discard ?: { NoteRetentionStaging.discard(it) },
     )
 
     private class FakeVersionServer(private var dto: NoteMaterialVersionDto) {

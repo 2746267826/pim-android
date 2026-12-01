@@ -69,7 +69,6 @@ class NoteRetentionRepository @Inject constructor(
     private val usage: NoteMaterialUsage,
 ) {
     private val notesRoot = File(context.noBackupFilesDir, "notes")
-    private val materialRoot = File(context.noBackupFilesDir, "note-material-versions")
     private val recordingRoot = File(context.noBackupFilesDir, "recordings")
     private val jobs = NoteUploadStore.at(context.noBackupFilesDir)
     private val materials = NoteMaterialStore.at(context.noBackupFilesDir)
@@ -216,7 +215,7 @@ class NoteRetentionRepository @Inject constructor(
         )
     }
 
-    private fun recoverStaging() {
+    private suspend fun recoverStaging() {
         notes.recoverRetentionStaging()
         materials.recoverRetentionStaging()
         recordings.recoverRetentionStaging()

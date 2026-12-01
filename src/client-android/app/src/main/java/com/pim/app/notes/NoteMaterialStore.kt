@@ -24,16 +24,18 @@ class NoteMaterialStore(
         materialFileExists(inputFile(id))
     }
 
-    fun recoverRetentionStaging() = NoteRetentionStaging.recover(root)
+    suspend fun recoverRetentionStaging() = NoteRetentionStaging.recover(root)
 
     fun stageVersionForCleanup(id: String): File? = synchronized(diskLock) {
         require(validNoteId(id))
         NoteRetentionStaging.stage(root, id)
     }
 
-    fun discardStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.discard(staged)
+    fun discardStagedForCleanup(staged: File): NoteRetentionStaging.DiscardOutcome =
+        NoteRetentionStaging.discard(staged)
 
-    fun restoreStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.restore(root, staged)
+    fun restoreStagedForCleanup(staged: File): NoteRetentionStaging.RestoreOutcome =
+        NoteRetentionStaging.restore(root, staged)
 
     /**
      * 固定稿的 `note` 是打包后的契约形状。只有本机当前笔记仍逐字对应它时，

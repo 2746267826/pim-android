@@ -20,13 +20,15 @@ class RecordingFileStore(private val root: File) {
         return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
     }
 
-    fun recoverRetentionStaging() = com.pim.app.notes.NoteRetentionStaging.recover(root)
+    suspend fun recoverRetentionStaging() = com.pim.app.notes.NoteRetentionStaging.recover(root)
 
     fun stageForCleanup(id: String): File? = com.pim.app.notes.NoteRetentionStaging.stage(root, id)
 
-    fun discardStagedForCleanup(staged: File): Boolean = com.pim.app.notes.NoteRetentionStaging.discard(staged)
+    fun discardStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.DiscardOutcome =
+        com.pim.app.notes.NoteRetentionStaging.discard(staged)
 
-    fun restoreStagedForCleanup(staged: File): Boolean = com.pim.app.notes.NoteRetentionStaging.restore(root, staged)
+    fun restoreStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.RestoreOutcome =
+        com.pim.app.notes.NoteRetentionStaging.restore(root, staged)
 
     fun create(now: Long, noteId: String? = null): RecordingSession {
         val session = RecordingSession(UUID.randomUUID().toString(), now, noteId = noteId)

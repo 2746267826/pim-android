@@ -172,6 +172,7 @@ private fun RetentionItemRow(item: NoteRetentionItem, context: android.content.C
                 item.hasConflict == true -> append("/冲突")
                 item.isCurrent == true -> append("/当前版")
                 item.isCurrent == false -> append("/非当前版")
+                else -> Unit
             }
         }
         if (item.sizeBytes > 0) {

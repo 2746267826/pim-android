@@ -50,15 +50,17 @@ class NoteFileStore(private val root: File) {
         return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
     }
 
-    fun recoverRetentionStaging() = NoteRetentionStaging.recover(root)
+    suspend fun recoverRetentionStaging() = NoteRetentionStaging.recover(root)
 
     fun stageForCleanup(id: String): File? = synchronized(importLock) {
         NoteRetentionStaging.stage(root, id)
     }
 
-    fun discardStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.discard(staged)
+    fun discardStagedForCleanup(staged: File): NoteRetentionStaging.DiscardOutcome =
+        NoteRetentionStaging.discard(staged)
 
-    fun restoreStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.restore(root, staged)
+    fun restoreStagedForCleanup(staged: File): NoteRetentionStaging.RestoreOutcome =
+        NoteRetentionStaging.restore(root, staged)
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()

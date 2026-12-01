@@ -95,7 +95,7 @@ class L09FirstRunLoginFlowTest {
         assertTrue(firstAliceMessage.second.contains("Alice 的云端笔记"))
 
         dispatcher.expireAccess(firstAliceAccess)
-        compose.onNodeWithTag("notes-cloud-refresh").performScrollTo().performClick()
+        clickCloudRefresh()
         compose.waitUntil(30_000) {
             dispatcher.refreshCalls >= 1 &&
                 dispatcher.notesCalls >= 2 &&
@@ -140,7 +140,6 @@ class L09FirstRunLoginFlowTest {
         }
         compose.onNodeWithTag("notes-library")
             .performScrollToNode(hasTestTag("notes-cloud-refresh"))
-        compose.onNodeWithTag("notes-cloud-refresh").performScrollTo().performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText("Bob 的云端笔记").fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodesWithText("Alice 的云端笔记").fetchSemanticsNodes().isEmpty()
@@ -188,7 +187,7 @@ class L09FirstRunLoginFlowTest {
 
         dispatcher.rejectRefresh = true
         dispatcher.expireAccess(access)
-        compose.onNodeWithTag("notes-cloud-refresh").performScrollTo().performClick()
+        clickCloudRefresh()
 
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
@@ -250,6 +249,18 @@ class L09FirstRunLoginFlowTest {
             compose.onAllNodesWithText("Alice 的云端笔记").fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(dispatcher.lastNotesAuthorization?.startsWith("Bearer access-alice-") == true)
+    }
+
+    private fun clickCloudRefresh() {
+        compose.onNodeWithTag("notes-library")
+            .performScrollToNode(hasTestTag("notes-cloud-refresh"))
+        compose.waitUntil(30_000) {
+            val node = compose.onAllNodesWithTag("notes-cloud-refresh")
+                .fetchSemanticsNodes()
+                .firstOrNull()
+            node != null && node.config.getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("notes-cloud-refresh").performScrollTo().performClick()
     }
 
     private fun freshTokens(): TokenManager =

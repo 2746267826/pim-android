@@ -451,7 +451,7 @@ class NativeNoteUploadTest {
         assertEquals(digest(snapshot.manifestJson), digest(current.manifestJson))
         assertEquals(title, Json.parseToJsonElement(current.inputJson).jsonObject.getValue("note").jsonObject.string("title"))
         val listRow = runBlocking {
-            reader().listNativeNotes(offset = 0, limit = 50, sort = "recent_edited").data!!.items
+            reader().listNativeNotes(offset = 0, limit = 50).data!!.items
                 .single { it.noteId == noteId }
         }
         val searchRow = runBlocking {

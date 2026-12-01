@@ -172,6 +172,35 @@ class SettingsServerMutationTest {
     }
 
     @Test
+    fun testConnectionAfterOriginSwitchStopsForRelogin() {
+        var probes = 0
+        val fixture = fixture(onProbeStarted = { probes++ })
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        fixture.viewModel.testConnection()
+
+        assertEquals(0, probes)
+        assertEquals("服务器已更换，请重新登录。", fixture.viewModel.state.value.apiStatus)
+    }
+
+    @Test
+    fun loginAfterOriginSwitchStopsBeforeContactingTheNewServer() {
+        var loginCalls = 0
+        val fixture = fixture(
+            loginTransport = ServerBoundLoginTransport { _, _ ->
+                loginCalls++
+                error("login must not run after a server switch")
+            }
+        )
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        fixture.viewModel.login("alice", "secret")
+
+        assertEquals(0, loginCalls)
+        assertEquals("服务器已更换，请重新登录。", fixture.viewModel.state.value.loginStatus)
+    }
+
+    @Test
     fun noSessionServerSwitchSucceedsEvenWhenTokenClearWouldFail() {
         val fixture = fixture(startWithSession = false, failSessionClear = true)
         fixture.viewModel.updateApiAddress(SERVER_B_URL)

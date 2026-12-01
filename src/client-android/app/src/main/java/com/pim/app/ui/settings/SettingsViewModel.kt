@@ -250,7 +250,8 @@ class SettingsViewModel @Inject constructor(
         }
         val originBeforeSave = extractOrigin(serverSettingsStore.getBaseUrl())
         if (!saveApiAddress()) return
-        if (extractOrigin(serverSettingsStore.getBaseUrl()) != originBeforeSave) {
+        val originAfterSave = extractOrigin(serverSettingsStore.getBaseUrl())
+        if (originBeforeSave != null && originAfterSave != originBeforeSave) {
             _state.update { it.copy(apiStatus = "服务器已更换，请重新登录。") }
             return
         }
@@ -278,7 +279,8 @@ class SettingsViewModel @Inject constructor(
 
         val originBeforeSave = extractOrigin(serverSettingsStore.getBaseUrl())
         if (!saveApiAddress()) return
-        if (extractOrigin(serverSettingsStore.getBaseUrl()) != originBeforeSave) {
+        val originAfterSave = extractOrigin(serverSettingsStore.getBaseUrl())
+        if (originBeforeSave != null && originAfterSave != originBeforeSave) {
             _state.update { it.copy(loginStatus = "服务器已更换，请重新登录。") }
             return
         }

@@ -107,18 +107,19 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             onSearchNotes = model::searchNotes,
             onNoteSearchLoadMore = model::loadMoreNoteSearch,
             onRetryNoteSearch = model::retryNoteSearch,
-            onOpenNoteSearchResult = openResult@{ hit ->
-                val target = model.openNoteSearchResult(hit) ?: return@openResult
-                context.startActivity(
-                    NativeNotesActivity.intent(
-                        context,
-                        target.noteId,
-                        true,
-                        searchQuery = target.query,
-                        searchField = target.field,
-                        searchIndex = target.index,
-                    ),
-                )
+            onOpenNoteSearchResult = { hit ->
+                model.openNoteSearchResult(hit) { target ->
+                    context.startActivity(
+                        NativeNotesActivity.intent(
+                            context,
+                            target.noteId,
+                            true,
+                            searchQuery = target.query,
+                            searchField = target.field,
+                            searchIndex = target.index,
+                        ),
+                    )
+                }
             })
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(com.pim.app.ui.theme.PimTheme.dimensions.spaceLarge)
             .padding(bottom = com.pim.app.ui.theme.PimTheme.dimensions.noteDockClearance))

@@ -2,6 +2,7 @@ package com.pim.app.notes
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -59,6 +60,7 @@ fun NativeNotesScreen(
     legacyMigration: LegacyQuickNoteMigrationState = LegacyQuickNoteMigrationState(),
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
     initialAsr: Boolean = false,
+    searchTarget: NativeNoteSearchTarget? = null,
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
@@ -105,6 +107,9 @@ fun NativeNotesScreen(
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 val list = rememberLazyListState()
+                val landing = remember(note.id, note.revision, searchTarget) {
+                    searchTarget?.takeIf { it.noteId == note.id }?.let { resolveNoteSearchLanding(note, it) }
+                }
                 var viewportBounds by remember { mutableStateOf<Rect?>(null) }
                 val saved = state.savedRevisions[note.id] == note.revision && !editor.pending && !committing
                 val ownSession = recording.session?.takeIf { it.noteId == note.id }
@@ -136,6 +141,19 @@ fun NativeNotesScreen(
                 val lastMarkdown = note.blocks.lastOrNull { it.string("kind") == "markdown" }
                 val showTextTools = editor.activeRichBlock != null && !preview && !busy && !committing
                 val dockClearance = d.noteDockClearance + if (showTextTools) d.minimumTouchTarget + d.spaceSmall else 0.dp
+                LaunchedEffect(note.id, searchTarget) {
+                    val current = landing ?: return@LaunchedEffect
+                    if (current.status == NoteSearchLandingStatus.Found && current.field == "body") {
+                        val index = note.blocks.indexOfFirst { it.string("id") == current.blockId }
+                        if (index >= 0) list.scrollToItem(index + 2)
+                    } else {
+                        list.scrollToItem(0)
+                    }
+                }
+                LaunchedEffect(searchTarget?.noteId, searchTarget?.field, note.id) {
+                    val target = searchTarget ?: return@LaunchedEffect
+                    if (target.noteId == note.id && target.field == "transcript") showAsr = true
+                }
                 fun leaveInput() { keyboard?.hide(); focus.clearFocus() }
                 fun afterInput(action: (NoteDocument) -> Unit) {
                     if (busy || committing) return
@@ -177,9 +195,25 @@ fun NativeNotesScreen(
                                 verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
                             ) {
                                 item(key = "heading") {
-                                    NoteDocumentHeading(note, !busy && !committing, preview, latest, latest?.matches(note, sessions) == false, sessions.size,
-                                        onTitle = { title -> onChange(note.id) { it.withTitle(title) } },
-                                        onMaterials = { leaveInput(); showMaterials = true }, onRecordings = { leaveInput(); showRecordings = true })
+                                    Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                        val current = landing
+                                        if (current != null &&
+                                            !(current.status == NoteSearchLandingStatus.Found &&
+                                                current.field in setOf("body", "summary", "overview", "tags"))) {
+                                            NoteSearchLandingNotice(current)
+                                        }
+                                        if (current != null &&
+                                            current.status == NoteSearchLandingStatus.Found &&
+                                            current.field in setOf("summary", "overview", "tags")) {
+                                            NoteSearchDerivedCard(current)
+                                        }
+                                        NoteDocumentHeading(note, !busy && !committing, preview, latest,
+                                            latest?.matches(note, sessions) == false, sessions.size,
+                                            onTitle = { title -> onChange(note.id) { it.withTitle(title) } },
+                                            onMaterials = { leaveInput(); showMaterials = true },
+                                            onRecordings = { leaveInput(); showRecordings = true },
+                                            searchHit = current?.status == NoteSearchLandingStatus.Found && current.field == "title")
+                                    }
                                 }
                                 item(key = "alerts") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
@@ -262,7 +296,23 @@ fun NativeNotesScreen(
                                     }
                                 }
                                 items(note.blocks, key = { it.string("id") }) { block ->
-                                    when (block.string("kind")) {
+                                    val bodyHit = landing?.takeIf {
+                                        it.status == NoteSearchLandingStatus.Found &&
+                                            it.field == "body" && it.blockId == block.string("id")
+                                    }
+                                    Column(
+                                        Modifier.fillMaxWidth().then(
+                                            if (bodyHit != null) {
+                                                Modifier.testTag("note-search-hit-block-${block.string("id")}")
+                                                    .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                                                    .padding(d.spaceSmall)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                    ) {
+                                        if (bodyHit != null) NoteSearchBlockHit(bodyHit)
+                                        when (block.string("kind")) {
                                         "markdown" -> MarkdownBlockView(block, preview, !busy && !committing, editor,
                                             readCurrentText = { readDocument(note.id)?.blocks?.firstOrNull { it.string("id") == block.string("id") }?.string("text") },
                                             onText = { text -> onChange(note.id) { doc -> doc.replaceBlock(block.string("id")) { JsonObject(it + ("text" to JsonPrimitive(text))) } } },
@@ -284,6 +334,7 @@ fun NativeNotesScreen(
                                         }
                                         "legacyQuickNote" -> LegacyQuickNoteSourceBlock(block)
                                         else -> PimStatusBanner("未知扩展块已保留，当前版本不能编辑它。", PimStatusTone.Warning)
+                                        }
                                     }
                                 }
                                 item(key = "document-end") {
@@ -397,6 +448,7 @@ fun NativeNotesScreen(
                 state = asr,
                 currentTarget = uploadTarget,
                 initialVersionId = asrVersionId,
+                searchTarget = searchTarget?.takeIf { it.noteId == note?.id && it.field == "transcript" },
                 onDismiss = { showAsr = false },
                 actions = asrActions,
             )

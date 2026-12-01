@@ -6,8 +6,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -26,6 +28,18 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingRepository
+import com.pim.core.contract.NativeNotePageDto
+import com.pim.core.contract.NativeNotePageDtoApiResponse
+import com.pim.core.contract.NativeNoteProcessingSummaryDto
+import com.pim.core.contract.NativeNoteRecordingSummaryDto
+import com.pim.core.contract.NativeNoteSummaryDto
+import com.pim.core.contract.NoteMaterialUploadDto
+import com.pim.core.contract.NoteMaterialUploadFileDto
+import com.pim.core.contract.NoteMaterialUploadLimitsDto
+import com.pim.core.contract.NoteMaterialVersionDto
+import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
+import com.pim.core.contract.NoteProcessingChainState
+import com.pim.core.contract.NoteProcessingState
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -37,6 +51,7 @@ import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import java.util.Collections
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -401,7 +416,11 @@ class A02A04AcceptanceRedTest {
         val otherLocal = createNote("另一篇本机笔记", createdMillis = AT_2026_11_13_08_00, body = "另一篇正文。")
         // 先建立合成会话。切换账号或服务器会按产品要求关闭旧搜索面。
         val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-        startSyntheticSearchSession(note, serverNoteId)
+        startSyntheticSearchSession(note, serverNoteId, localHitIndex = 3)
+        val firstBlock = markdownBlock("第一段没有命中词。")
+        val materialBlock = inkBlock(320f)
+        val hitBlock = markdownBlock("第三段包含梯度与学习率的本机正文。")
+        editNoteRaw(note) { it.withBlocks(listOf(firstBlock, materialBlock, hitBlock)) }
         scrollToRow(note)
         scrollToRow(otherLocal)
 
@@ -501,7 +520,25 @@ class A02A04AcceptanceRedTest {
         assertEquals("结果必须打开被返回的笔记身份", note, intent.data?.lastPathSegment)
         assertEquals("导航必须携带当前查询词", "梯度", intent.getStringExtra("native_note_search_query"))
         assertEquals("导航必须携带命中字段", "body", intent.getStringExtra("native_note_search_field"))
-        assertEquals("导航必须携带命中位置", 1, intent.getIntExtra("native_note_search_index", -1))
+        assertEquals("导航必须携带命中位置", 3, intent.getIntExtra("native_note_search_index", -1))
+        val hitBlockId = hitBlock.string("id")
+        compose.waitUntil(30_000) {
+            editor.model.notes.state.value.documents[note]?.blocks?.getOrNull(2)?.string("id") == hitBlockId
+        }
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("note-search-hit-block-$hitBlockId"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-search-hit-block-$hitBlockId", useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose.onNodeWithTag("note-search-excerpt-$hitBlockId", useUnmergedTree = true)
+            .assertTextContains("梯度", substring = true)
+        compose.onAllNodes(
+            hasTestTag("note-search-hit-block-${firstBlock.string("id")}"),
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
+        compose.onAllNodes(hasTestTag("note-search-hit-title"), useUnmergedTree = true)
+            .assertCountEquals(0)
 
         // 6) 返回列表：保留搜索面、查询词和结果。
         Espresso.pressBack()
@@ -519,6 +556,89 @@ class A02A04AcceptanceRedTest {
             "返回列表后应保留结果与笔记身份",
             compose.onAllNodes(hasTestTag(targetTag)).fetchSemanticsNodes().isNotEmpty(),
         )
+    }
+
+    @Test
+    fun libraryRestoresServerOnlySearchHitBeforeOpeningTheDeclaredBodyBlock() {
+        val local = createNote(
+            "本机检索对照",
+            createdMillis = AT_2026_11_14_08_00,
+            body = "本机正文。",
+        )
+        val remoteId = syntheticServerNoteId(41)
+        seededNotes += remoteId
+        val firstBlock = markdownBlock("恢复后的第一段没有命中词。")
+        val hitBlock = markdownBlock("恢复后的第二段包含梯度与学习率。")
+        val remote = syntheticRemoteSearchNote(
+            noteId = remoteId,
+            title = "服务器恢复的梯度笔记",
+            blocks = listOf(firstBlock, hitBlock),
+        )
+        startSyntheticSearchSession(local, remoteId, remoteNote = remote)
+
+        compose.onNodeWithTag("notes-fulltext-open").performScrollTo().performClick()
+        compose.onNode(hasTestTag("note-fulltext-search-query") and hasSetTextAction())
+            .performScrollTo().performTextReplacement("梯度")
+        compose.onNodeWithTag("note-fulltext-search-submit").performScrollTo().performClick()
+        val remoteResult = hasTestTag("note-fulltext-result-$remoteId") and hasClickAction()
+        compose.waitUntil(30_000) {
+            searchRequests.size == 1 &&
+                compose.onAllNodes(remoteResult).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(remoteResult)[0].performScrollTo().assertIsDisplayed()
+        compose.waitForIdle()
+        val topBeforeOpen = resultTop(remoteId)
+        assertNotNull("打开前应能定位服务器命中卡片", topBeforeOpen)
+
+        compose.onAllNodes(remoteResult)[0].performClick()
+        val editor = awaitResumedActivity(NativeNotesActivity::class.java)
+        assertEquals("恢复后必须打开搜索命中的服务器笔记身份", remoteId, editor.intent.data?.lastPathSegment)
+        assertEquals("导航必须携带当前查询词", "梯度", editor.intent.getStringExtra("native_note_search_query"))
+        assertEquals("导航必须携带命中字段", "body", editor.intent.getStringExtra("native_note_search_field"))
+        assertEquals("导航必须携带命中位置", 2, editor.intent.getIntExtra("native_note_search_index", -1))
+        compose.waitUntil(30_000) {
+            editor.model.notes.state.value.documents[remoteId]?.title == "服务器恢复的梯度笔记"
+        }
+        assertEquals(
+            "服务器笔记必须恢复到本机后才可编辑，不能显示空白正文",
+            listOf(firstBlock.string("id"), hitBlock.string("id")),
+            editor.model.notes.state.value.documents.getValue(remoteId).blocks.map { it.string("id") },
+        )
+        val hitBlockId = hitBlock.string("id")
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("note-search-hit-block-$hitBlockId"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-search-hit-block-$hitBlockId", useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose.onNodeWithTag("note-search-excerpt-$hitBlockId", useUnmergedTree = true)
+            .assertTextContains("梯度", substring = true)
+        compose.onAllNodes(
+            hasTestTag("note-search-hit-block-${firstBlock.string("id")}"),
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
+
+        Espresso.pressBack()
+        awaitResumedActivity(MainActivity::class.java)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "返回后应保留同一关键词",
+            compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasText("梯度"))
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后应保留恢复过的服务器命中",
+            compose.onAllNodes(hasTestTag("note-fulltext-result-$remoteId")).fetchSemanticsNodes().isNotEmpty(),
+        )
+        val topAfterBack = resultTop(remoteId)
+        assertNotNull("返回后服务器命中应仍在结果中", topAfterBack)
+        assertTrue(
+            "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
+            kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
+        )
+        assertEquals("恢复正文与返回列表都不应重新发起搜索", 1, searchRequests.size)
     }
 
     @Test
@@ -772,6 +892,9 @@ class A02A04AcceptanceRedTest {
         hitNoteId: String,
         serverNoteId: String,
         secondAccount: Pair<String, String>? = null,
+        localHitIndex: Int = 1,
+        serverHitIndex: Int = 2,
+        remoteNote: SyntheticRemoteSearchNote? = null,
     ) {
         installSyntheticSearchServer(object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -780,7 +903,30 @@ class A02A04AcceptanceRedTest {
                     searchRequests += request
                     val resultId = if (secondAccount != null &&
                         request.getHeader("Authorization") == "Bearer ${secondAccount.first}") secondAccount.second else serverNoteId
-                    return jsonMock(searchResponse(url.queryParameter("q") ?: "", hitNoteId, resultId))
+                    return jsonMock(
+                        searchResponse(
+                            query = url.queryParameter("q") ?: "",
+                            localNoteId = hitNoteId,
+                            serverNoteId = resultId,
+                            localHitIndex = localHitIndex,
+                            serverHitIndex = serverHitIndex,
+                        ),
+                    )
+                }
+                if (remoteNote != null && url != null) {
+                    when {
+                        url.encodedPath == "/api/v1/native-notes" ->
+                            return jsonMock(remoteNote.listResponse)
+                        url.encodedPath == "/api/v1/native-notes/${remoteNote.noteId}/current" ->
+                            return jsonMock(remoteNote.versionResponse)
+                        url.encodedPath.startsWith("/api/v1/native-notes/versions/") &&
+                            "/files/" in url.encodedPath -> {
+                            val fileIndex = url.encodedPath.substringAfterLast('/').toIntOrNull()
+                            val path = fileIndex?.let(remoteNote.fileOrder::getOrNull)
+                                ?: return MockResponse().setResponseCode(404)
+                            return MockResponse().setBody(okio.Buffer().write(remoteNote.files.getValue(path)))
+                        }
+                    }
                 }
                 return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
             }
@@ -833,6 +979,150 @@ class A02A04AcceptanceRedTest {
             }
         })
     }
+
+    private data class SyntheticRemoteSearchNote(
+        val noteId: String,
+        val listResponse: String,
+        val versionResponse: String,
+        val fileOrder: List<String>,
+        val files: Map<String, ByteArray>,
+    )
+
+    /**
+     * A server-only note with a valid material package. The search result can
+     * only open real content after `CloudNoteRepository.restore` validates the
+     * list summary, current version, manifest and downloaded file hashes.
+     */
+    private fun syntheticRemoteSearchNote(
+        noteId: String,
+        title: String,
+        blocks: List<JsonObject>,
+    ): SyntheticRemoteSearchNote {
+        val versionId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        val timestamp = "2026-12-01T00:00:00Z"
+        val seed = NoteDocument.create()
+        val note = seed.copy(
+            source = JsonObject(
+                seed.source + mapOf(
+                    "id" to JsonPrimitive(noteId),
+                    "title" to JsonPrimitive(title),
+                    "revision" to JsonPrimitive(1L),
+                    "blocks" to JsonArray(blocks),
+                ),
+            ),
+        ).also { it.validate() }
+        val noteBytes = note.source.toString().toByteArray(Charsets.UTF_8)
+        val documentBytes = NoteFileStore(File(context.cacheDir, "synthetic-remote-search"))
+            .markdown(note).toByteArray(Charsets.UTF_8)
+        val input = NoteMaterialInput(versionId, AT_2026_11_14_08_00, note.source, emptyList())
+        val inputJson = NoteJson.encodeToString(input)
+        val inputBytes = inputJson.toByteArray(Charsets.UTF_8)
+        val manifest = NoteMaterialManifest(
+            versionId = versionId,
+            noteId = noteId,
+            revision = note.revision,
+            inputSha256 = sha256(inputBytes),
+            files = listOf(
+                NoteMaterialFile(
+                    path = "note.json",
+                    kind = NoteMaterialKind.Document,
+                    sha256 = sha256(noteBytes),
+                    sizeBytes = noteBytes.size.toLong(),
+                ),
+                NoteMaterialFile(
+                    path = "document.md",
+                    kind = NoteMaterialKind.Markdown,
+                    sha256 = sha256(documentBytes),
+                    sizeBytes = documentBytes.size.toLong(),
+                ),
+            ),
+        )
+        val manifestJson = NoteJson.encodeToString(manifest)
+        val limits = NoteMaterialUploadLimitsDto(
+            maxFiles = 2_048,
+            maxMetadataCharacters = 1_000_000,
+            maxPendingVersions = 10,
+            maxUserReservedBytes = Long.MAX_VALUE,
+            maxVersionBytes = 64L * 1024 * 1024,
+            maxVersionsPerUser = 10,
+            partSizeBytes = 5 * 1024 * 1024,
+            uploadExpiryHours = 24,
+        )
+        val uploadFiles = manifest.files.mapIndexed { index, file ->
+            val partCount = ((file.sizeBytes + limits.partSizeBytes - 1) / limits.partSizeBytes)
+                .toInt().coerceAtLeast(1)
+            NoteMaterialUploadFileDto(
+                index = index,
+                kind = file.kind.name,
+                partCount = partCount,
+                path = file.path,
+                sha256 = file.sha256,
+                sizeBytes = file.sizeBytes,
+                uploadedParts = (0 until partCount).toList(),
+            )
+        }
+        val upload = NoteMaterialUploadDto(
+            createdAt = timestamp,
+            currentVersionId = versionId,
+            expiresAt = "2099-01-01T00:00:00Z",
+            files = uploadFiles,
+            hasConflict = false,
+            isCurrent = true,
+            limits = limits,
+            noteId = noteId,
+            phase = "Uploaded",
+            versionId = versionId,
+        )
+        val version = NoteMaterialVersionDto(inputJson, manifestJson, upload)
+        val summary = NativeNoteSummaryDto(
+            audio = NativeNoteRecordingSummaryDto(
+                recordingCount = 0,
+                sampleRate = 16_000,
+                totalDurationMilliseconds = 0,
+                totalSamples = 0,
+            ),
+            createdAt = timestamp,
+            currentVersionId = versionId,
+            hasConflict = false,
+            lastModifiedAt = timestamp,
+            noteId = noteId,
+            processing = NativeNoteProcessingSummaryDto(
+                organizationState = NoteProcessingChainState.NOTAPPLICABLE,
+                state = NoteProcessingState.COMPLETED,
+                transcriptionState = NoteProcessingChainState.SUCCEEDED,
+                uploadCreatedAt = timestamp,
+                uploadPhase = "Completed",
+            ),
+            title = title,
+        )
+        val listResponse = NoteJson.encodeToString(
+            NativeNotePageDtoApiResponse(
+                0,
+                NativeNotePageDto(listOf(summary), 0, 1),
+                "ok",
+                timestamp,
+            ),
+        )
+        val versionResponse = NoteJson.encodeToString(
+            NoteMaterialVersionDtoApiResponse(0, version, "ok", timestamp),
+        )
+        val files = linkedMapOf(
+            "note.json" to noteBytes,
+            "document.md" to documentBytes,
+        )
+        return SyntheticRemoteSearchNote(
+            noteId = noteId,
+            listResponse = listResponse,
+            versionResponse = versionResponse,
+            fileOrder = manifest.files.map { it.path },
+            files = files,
+        )
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
 
     private fun installSyntheticSearchServer(dispatcher: Dispatcher) {
         val deps = EntryPointAccessors.fromApplication(context, SyncDepsEntryPoint::class.java)
@@ -915,7 +1205,13 @@ class A02A04AcceptanceRedTest {
             .setHeader("Content-Type", "application/json")
             .setBody(body)
 
-    private fun searchResponse(query: String, localNoteId: String, serverNoteId: String): String {
+    private fun searchResponse(
+        query: String,
+        localNoteId: String,
+        serverNoteId: String,
+        localHitIndex: Int = 1,
+        serverHitIndex: Int = 2,
+    ): String {
         val first = JSONObject()
             .put("id", localNoteId)
             .put("domain", "note")
@@ -928,7 +1224,7 @@ class A02A04AcceptanceRedTest {
             .put("matchedFields", JSONArray().put("body"))
             .put(
                 "fieldLocations",
-                JSONArray().put(JSONObject().put("field", "body").put("label", "正文").put("index", 1)),
+                JSONArray().put(JSONObject().put("field", "body").put("label", "正文").put("index", localHitIndex)),
             )
         val second = JSONObject()
             .put("id", serverNoteId)
@@ -942,7 +1238,7 @@ class A02A04AcceptanceRedTest {
             .put("matchedFields", JSONArray().put("body"))
             .put(
                 "fieldLocations",
-                JSONArray().put(JSONObject().put("field", "body").put("label", "正文").put("index", 2)),
+                JSONArray().put(JSONObject().put("field", "body").put("label", "正文").put("index", serverHitIndex)),
             )
         val items = JSONArray().put(first).put(second)
         val data = JSONObject()

@@ -258,16 +258,55 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun openNoteSearchResult(hit: NoteSearchHit): NativeNoteSearchTarget? {
-        if (!keepCurrentNoteSearch() || hit !in mutableNoteSearch.value.items) return null
-        val account = noteSearchAccount ?: return null
-        if (noteSearch.target() != account) return null
-        return NativeNoteSearchTarget(
+    /**
+     * Keeps the search result identity and, when the note is not on this
+     * device, restores the current server version through the existing
+     * native-note contract before opening the editor. The query/field/index
+     * navigation data is only handed to the editor after that restore
+     * succeeds; a failed restore never opens an empty replacement body.
+     */
+    fun openNoteSearchResult(hit: NoteSearchHit, onReady: (NativeNoteSearchTarget) -> Unit) {
+        if (busy.value) return
+        if (!keepCurrentNoteSearch() || hit !in mutableNoteSearch.value.items) return
+        val account = noteSearchAccount ?: return
+        if (noteSearch.target() != account) return
+        val target = NativeNoteSearchTarget(
             noteId = hit.noteId,
             query = mutableNoteSearch.value.query,
             field = hit.field,
             index = hit.index,
         )
+        if (notes.state.value.documents.containsKey(target.noteId)) {
+            onReady(target)
+            return
+        }
+        viewModelScope.launch {
+            mutableBusy.value = true
+            try {
+                cloudNotes.refresh()
+                if (!keepCurrentNoteSearch() || noteSearch.target() != account) return@launch
+                val restored = cloudNotes.restore(target.noteId)
+                notes.reload()
+                if (!keepCurrentNoteSearch() || noteSearch.target() != account) return@launch
+                if (notes.state.value.documents[restored.id] == null) {
+                    tell("云端笔记未能载入本机，未打开空白正文")
+                    return@launch
+                }
+                open(restored.id)
+                val restoredTarget = target.copy(noteId = restored.id)
+                mutableSearchTarget.value = restoredTarget
+                onReady(restoredTarget)
+                if (cloudNotes.hasReadOnlyRecordingArchive(restored.id)) {
+                    tell("笔记正文、照片和手写已恢复；录音原件已安全归档，但当前版本不支持编辑或在笔记内播放录音。")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                tell(error.message ?: "服务器笔记未能安全恢复，未打开空白正文")
+            } finally {
+                mutableBusy.value = false
+            }
+        }
     }
 
     @Synchronized

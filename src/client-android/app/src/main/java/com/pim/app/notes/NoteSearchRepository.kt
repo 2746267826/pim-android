@@ -234,9 +234,12 @@ class NoteSearchRepository @Inject constructor(
         internal const val SEARCH_RETRY_LOG = "notes.search.retry"
         private const val MAX_PAGE_SIZE = 50
         private val SERVER_CORRELATION_ID = Regex("[0-9a-fA-F]{32}")
+        // Same primary preference as the Web client: title first, then the
+        // original body. Tags must not steal a body hit just because the server
+        // also matched a tag on the same note.
         private val FIELD_PRIORITY = listOf(
-            "title", "tags", "body", "summary", "overview",
-            "record", "analysis", "transcript", "image", "handwriting",
+            "title", "body", "summary", "overview",
+            "record", "analysis", "transcript", "image", "handwriting", "tags",
         )
     }
 }

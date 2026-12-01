@@ -294,7 +294,7 @@ internal fun NoteLibraryScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                NoteRecordingLine(entry.id, recording, modifier = Modifier.align(Alignment.End))
+                                NoteRecordingLine(entry.id, recording)
                             }
                         }
                         if (uploadNotice != null) {

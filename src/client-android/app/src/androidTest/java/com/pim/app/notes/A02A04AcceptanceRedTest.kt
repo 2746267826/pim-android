@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,20 +12,38 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import com.pim.app.MainActivity
+import com.pim.app.mobile.sync.SyncDepsEntryPoint
 import com.pim.app.recording.RecordingEngine
 import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingRepository
+import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.pim.core.auth.AuthSessionSnapshot
+import com.pim.core.auth.TokenManager
+import com.pim.core.settings.PimServerEndpoints
+import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
+import java.util.Collections
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +85,12 @@ class A02A04AcceptanceRedTest {
     private val seededNotes = mutableListOf<String>()
     private val seededRecordings = mutableListOf<String>()
     private val restoredWritable = mutableListOf<File>()
+    private val searchRequests = Collections.synchronizedList(mutableListOf<RecordedRequest>())
+    private var searchMock: MockWebServer? = null
+    private var searchSettings: ServerSettingsStore? = null
+    private var searchTokens: TokenManager? = null
+    private var oldBaseUrl: String? = null
+    private var oldSearchSession: AuthSessionSnapshot? = null
 
     @Before
     fun openProductionNoteLibrary() {
@@ -86,6 +111,7 @@ class A02A04AcceptanceRedTest {
 
     @After
     fun cleanUp() {
+        restoreSyntheticSearchSession()
         runCatching {
             compose.runOnUiThread { if (recordings.state.value.active) recordings.finish() }
             compose.waitUntil(10_000) { !recordings.state.value.active }
@@ -331,23 +357,308 @@ class A02A04AcceptanceRedTest {
     fun libraryOpensFullTextSearchFromTheNoteList() {
         // 正文刻意不含“全文搜索”，避免点到的其实是笔记卡片而不是搜索入口。
         val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
+        val otherLocal = createNote("另一篇本机笔记", createdMillis = AT_2026_11_13_08_00, body = "另一篇正文。")
         scrollToRow(note)
+        scrollToRow(otherLocal)
 
-        // 入口必须是用户可见的“全文搜索”，不是本地过滤框“搜索本机笔记”。
-        val entries = compose.onAllNodes(hasText("全文搜索", substring = true))
-            .fetchSemanticsNodes()
+        // 1) 入口必须是列表内真实可点的“全文搜索”，不是本地过滤框“搜索本机笔记”。
+        //    先按文字找可点节点并滚到它；找不到时按文字标出缺口。
+        val entryMatcher = hasText("全文搜索", substring = true) and hasClickAction()
+        val entries = compose.onAllNodes(entryMatcher).fetchSemanticsNodes()
         assertTrue(
-            "笔记列表应提供“全文搜索”入口；实际可点击文本：${clickableTexts()}",
+            "笔记列表应提供可点击的“全文搜索”入口；实际可点击文本：${clickableTexts()}",
             entries.isNotEmpty(),
         )
+        compose.onAllNodes(entryMatcher)[0].performScrollTo().performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
+        }
 
-        val scopes = compose.onAllNodes(
-            hasText("任一包含", substring = true) or hasText("全部包含", substring = true),
+        // 2) 进入真实搜索面：有独立于本地过滤框的查询输入面。
+        assertTrue(
+            "点击“全文搜索”后应进入服务器搜索面，实际可见：${visibleTexts()}",
+            visibleTexts().any { it.contains("搜索服务器笔记") },
+        )
+        val localFilters = compose.onAllNodes(hasTestTag("notes-search"), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        val queryFields = compose.onAllNodes(
+            hasTestTag("note-fulltext-search-query") and hasSetTextAction(),
         ).fetchSemanticsNodes()
-        assertTrue("全文搜索面应能切换“全部包含/任一包含”，实际可见：${visibleTexts()}", scopes.isNotEmpty())
+        assertTrue("本地过滤框应仍存在：${visibleTexts()}", localFilters.isNotEmpty())
+        assertEquals("全文搜索应有独立输入框：${visibleTexts()}", 1, queryFields.size)
+        assertTrue(
+            "本地过滤框与全文搜索输入框应是两个不同控件：${visibleTexts()}",
+            visibleTexts().any { it.contains("搜索本机笔记") } &&
+                visibleTexts().any { it.contains("标题、正文、转写、总结、概览或标签") },
+        )
+
+        // 合成服务器只返回正文命中；本机有两篇笔记，结果身份必须来自服务器返回。
+        val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        startSyntheticSearchSession(note, serverNoteId)
+        compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasSetTextAction())[0]
+            .performTextReplacement("梯度")
+        assertTrue(
+            "全文搜索面应能切换“全部包含/任一包含”，实际可见：${visibleTexts()}",
+            compose.onAllNodes(hasText("任一包含", substring = true) or hasText("全部包含", substring = true))
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+
+        // 3) 真实提交：发出笔记域查询。
+        compose.onAllNodes(hasTestTag("note-fulltext-search-submit") and hasClickAction())[0].performClick()
+        compose.waitUntil(30_000) { searchRequests.isNotEmpty() }
+        compose.waitForIdle()
+        val requests = searchRequests.toList()
+        assertTrue(
+            "单次提交只应发出一次笔记域搜索，实际：${requests.map { it.requestUrl }}",
+            requests.size == 1,
+        )
+        val request = requests[0]
+        assertEquals("全文搜索必须请求搜索接口", "GET", request.method)
+        val url = checkNotNull(request.requestUrl) { "搜索请求缺少 URL" }
+        assertEquals("搜索路径必须是契约中的笔记域搜索", "/api/v1/search", url.encodedPath)
+        assertEquals("搜索词必须是用户输入的词", "梯度", url.queryParameter("q"))
+        assertEquals("搜索范围必须限定笔记域", "note", url.queryParameter("scope"))
+        assertEquals("默认匹配方式应为全部包含", "all", url.queryParameter("match"))
+        assertEquals("默认排序应为相关程度", "relevance", url.queryParameter("sort"))
+        assertEquals("首页页码", "1", url.queryParameter("page"))
+        assertEquals("首页分页大小", "20", url.queryParameter("pageSize"))
+        assertEquals(
+            "搜索必须携带当前合成账号的令牌",
+            "Bearer $SEARCH_TOKEN",
+            request.getHeader("Authorization"),
+        )
+
+        // 4) 显示正确笔记身份：目标结果用本机笔记 UUID 与标题，另一条只存在于服务器结果。
+        val targetTag = "note-fulltext-result-$note"
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag(targetTag), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        val targetTexts = resultTexts(note)
+        assertTrue("目标结果应显示正确标题：$targetTexts", targetTexts.any { it.contains("梯度实验记录") })
+        assertTrue(
+            "目标结果应显示服务器返回的命中摘录，而不是本机过滤内容：$targetTexts",
+            targetTexts.any { it.contains("服务器返回的正文命中片段。") },
+        )
+        val otherTexts = resultTexts(serverNoteId)
+        assertTrue("另一条服务器结果应显示自己的标题：$otherTexts", otherTexts.any { it.contains("梯度对照笔记") })
+        assertFalse(
+            "仅存在于服务器的结果不得被写成目标笔记：$otherTexts",
+            otherTexts.any { it.contains("梯度实验记录") },
+        )
+
+        // 5) 打开目标结果：按结果 noteId 进入编辑页，并携带搜索定位信息。
+        compose.onAllNodes(hasTestTag(targetTag) and hasClickAction())[0].performClick()
+        val editor = awaitResumedActivity(NativeNotesActivity::class.java)
+        val intent = editor.intent
+        assertEquals("结果必须打开被返回的笔记身份", note, intent.data?.lastPathSegment)
+        assertEquals("导航必须携带当前查询词", "梯度", intent.getStringExtra("native_note_search_query"))
+        assertEquals("导航必须携带命中字段", "body", intent.getStringExtra("native_note_search_field"))
+        assertEquals("导航必须携带命中位置", 1, intent.getIntExtra("native_note_search_index", -1))
+
+        // 6) 返回列表：保留搜索面、查询词和结果。
+        Espresso.pressBack()
+        awaitResumedActivity(MainActivity::class.java)
+        assertTrue(
+            "返回列表后应保留全文搜索面：${visibleTexts()}",
+            compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回列表后应保留查询词",
+            queryFieldText() == "梯度",
+        )
+        assertTrue(
+            "返回列表后应保留结果与笔记身份",
+            compose.onAllNodes(hasTestTag(targetTag)).fetchSemanticsNodes().isNotEmpty(),
+        )
     }
 
     // --- 装配辅助 ---------------------------------------------------------------------------
+
+    /**
+     * 合成服务器搜索：只把 [note] 与一条仅存在于服务器的结果作为笔记域命中返回，
+     * 让“本机过滤”或“按序号取第一篇”都无法冒充正确身份。
+     */
+    private fun startSyntheticSearchSession(hitNoteId: String, serverNoteId: String) {
+        val deps = EntryPointAccessors.fromApplication(context, SyncDepsEntryPoint::class.java)
+        val settings = deps.serverSettingsStore()
+        val tokens = deps.tokenManager()
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl
+                if (url?.encodedPath == "/api/v1/search") {
+                    searchRequests += request
+                    return jsonMock(searchResponse(url.queryParameter("q") ?: "", hitNoteId, serverNoteId))
+                }
+                return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
+            }
+        }
+        server.start()
+        searchMock = server
+        oldBaseUrl = settings.getBaseUrl()
+        oldSearchSession = tokens.snapshot()
+        searchSettings = settings
+        searchTokens = tokens
+        val baseUrl = server.url("/api/v1/").toString()
+        settings.setBaseUrl(baseUrl)
+        val origin = PimServerEndpoints.from(baseUrl).trustedOrigin
+        check(
+            tokens.saveTokens(
+                accessToken = SEARCH_TOKEN,
+                refreshToken = SEARCH_REFRESH_TOKEN,
+                expiresAt = "2099-01-01T00:00:00Z",
+                serverUrl = origin,
+                ownerId = SEARCH_OWNER,
+                ownerName = "合成搜索账号",
+            ),
+        ) { "合成搜索账号未能写入隔离会话" }
+        // 真实列表可能仍在显示旧会话的云端结果，切到合成会话后重新载入列表状态。
+        runBlocking { notes.reload() }
+        compose.waitForIdle()
+    }
+
+    private fun restoreSyntheticSearchSession() {
+        val tokens = searchTokens
+        val settings = searchSettings
+        val previous = oldSearchSession
+        val previousBaseUrl = oldBaseUrl
+        runCatching {
+            tokens?.clear()
+            val previousTokens = previous?.tokens
+            val previousServer = previous?.serverIdentity
+            val previousOwnerId = previous?.ownerId
+            if (tokens != null && previousTokens != null && previousServer != null) {
+                if (previousOwnerId != null) {
+                    tokens.saveOwned(
+                        previousTokens.accessToken,
+                        previousTokens.refreshToken,
+                        previousTokens.expiresAtUtcMillis,
+                        previousServer,
+                        previousOwnerId,
+                        previous.ownerName,
+                    )
+                } else {
+                    tokens.save(
+                        previousTokens.accessToken,
+                        previousTokens.refreshToken,
+                        previousTokens.expiresAtUtcMillis,
+                        previousServer,
+                    )
+                }
+            }
+            if (settings != null) {
+                if (previousBaseUrl.isNullOrBlank()) {
+                    context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+                        .edit().remove("server_base_url").commit()
+                } else {
+                    settings.setBaseUrl(previousBaseUrl)
+                }
+            }
+        }
+        searchTokens = null
+        searchSettings = null
+        oldSearchSession = null
+        oldBaseUrl = null
+        runCatching { searchMock?.shutdown() }
+        searchMock = null
+        searchRequests.clear()
+    }
+
+    private fun jsonMock(body: String): MockResponse =
+        MockResponse().setResponseCode(200)
+            .setHeader("Content-Type", "application/json")
+            .setBody(body)
+
+    private fun searchResponse(query: String, localNoteId: String, serverNoteId: String): String {
+        val first = JSONObject()
+            .put("id", localNoteId)
+            .put("domain", "note")
+            .put("moduleName", "笔记")
+            .put("type", "note")
+            .put("title", "梯度实验记录")
+            .put("snippet", "服务器返回的正文命中片段。")
+            .put("url", "/notes/$localNoteId")
+            .put("sourceState", "server")
+            .put("matchedFields", JSONArray().put("body"))
+            .put(
+                "fieldLocations",
+                JSONArray().put(JSONObject().put("field", "body").put("label", "正文").put("index", 1)),
+            )
+        val second = JSONObject()
+            .put("id", serverNoteId)
+            .put("domain", "note")
+            .put("moduleName", "笔记")
+            .put("type", "note")
+            .put("title", "梯度对照笔记")
+            .put("snippet", "另一条只存在于服务器的命中。")
+            .put("url", "/notes/$serverNoteId")
+            .put("sourceState", "server")
+            .put("matchedFields", JSONArray().put("body"))
+            .put(
+                "fieldLocations",
+                JSONArray().put(JSONObject().put("field", "body").put("label", "正文").put("index", 2)),
+            )
+        val items = JSONArray().put(first).put(second)
+        val data = JSONObject()
+            .put("query", query)
+            .put("scope", "note")
+            .put("match", "all")
+            .put("sort", "relevance")
+            .put("page", 1)
+            .put("pageSize", 20)
+            .put("totalCount", 2)
+            .put("totalPages", 1)
+            .put("generatedAt", "2026-12-01T00:00:00Z")
+            .put("items", items)
+            .put(
+                "groups",
+                JSONArray().put(
+                    JSONObject()
+                        .put("domain", "note")
+                        .put("label", "笔记")
+                        .put("totalCount", 2)
+                        .put("items", JSONArray().put(first).put(second)),
+                ),
+            )
+        return JSONObject()
+            .put("code", 0)
+            .put("data", data)
+            .put("message", "ok")
+            .put("timestamp", "2026-12-01T00:00:00Z")
+            .toString()
+    }
+
+    private fun resultTexts(noteId: String): List<String> =
+        compose.onAllNodes(hasAnyAncestor(hasTestTag("note-fulltext-result-$noteId")), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .flatMap { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+            }
+
+    private fun queryFieldText(): String? = compose
+        .onAllNodes(hasTestTag("note-fulltext-search-query"), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .firstOrNull()
+        ?.config
+        ?.getOrNull(SemanticsProperties.EditableText)
+        ?.text
+
+    private fun <T : android.app.Activity> awaitResumedActivity(type: Class<T>): T {
+        val deadline = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < deadline) {
+            var found: T? = null
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                found = ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance(type)
+                    .firstOrNull()
+            }
+            if (found != null) return checkNotNull(found)
+            Thread.sleep(100)
+        }
+        throw AssertionError("未等到 ${type.simpleName} 进入 RESUMED；当前可见：${visibleTexts()}")
+    }
 
     /**
      * 合成创建态：经生产 [NoteFileStore.save] 一次写入 `note.json`，创建后不再更新，
@@ -599,7 +910,11 @@ class A02A04AcceptanceRedTest {
     }
 
     private companion object {
+        const val SEARCH_TOKEN = "synthetic-note-search-access-token"
+        const val SEARCH_REFRESH_TOKEN = "synthetic-note-search-refresh-token"
+        const val SEARCH_OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         const val AT_2026_11_01_09_00 = 1_793_523_600_000L
+        const val AT_2026_11_13_08_00 = 1_794_556_800_000L
         const val AT_2026_11_14_08_00 = 1_794_643_200_000L
         const val AT_2026_11_15_08_00 = 1_794_729_600_000L
         const val AT_2026_11_16_08_00 = 1_794_816_000_000L

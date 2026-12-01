@@ -1,9 +1,9 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -34,7 +34,6 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -64,8 +63,6 @@ class A02A04EditTimeAcceptanceRedTest {
     private val seededNotes = mutableListOf<String>()
     private val seededRecordings = mutableListOf<String>()
     private val seededMaterials = mutableListOf<String>()
-    /** 第一次观察到某个材料版本进入 Ready 的墙钟时刻（首个 Worker 完成）。 */
-    private val readyAtMillis = java.util.concurrent.atomic.AtomicLong(0L)
 
     @Before
     fun openProductionNoteLibrary() {
@@ -128,13 +125,13 @@ class A02A04EditTimeAcceptanceRedTest {
             recordings.materialPlan(id).included.map { it.id },
         )
         val bodyBefore = notes.state.value.documents.getValue(id).blocks
-        awaitStableMinute()
         val finished = finishThroughProductionEntry(id)
         val versionId = finished.versionId
         seededMaterials += versionId
+        val firstNote = NoteFileStore(notesRoot).read(id)
+        val firstEditedAt = requireNotNull(firstNote.lastEditedAtMillis)
 
-        // 首次保存后的固定输入在 prepare 之前即可读：核本篇身份、正文、创建值与这次录音会话身份，
-        // 并记录包根时间作为“首次组包”的独立观察值。
+        // 读本篇冻结输入，核对正文、创建值和录音会话身份，并从包根读组包时刻。
         val early = NoteMaterialStore.at(context.noBackupFilesDir).read(versionId)
         assertEquals("固定输入应对应本篇", id, early.document.id)
         assertEquals(
@@ -149,21 +146,23 @@ class A02A04EditTimeAcceptanceRedTest {
             (early.note["createdAtMillis"] as JsonPrimitive).long,
         )
         val earlyInputJson = NoteJson.encodeToString(early)
-
-        // 等到下一分钟后才 prepare/再次组包：若列表误用组包或准备时刻，显示值会落在错误分钟。
-        awaitNextMinute()
-        val repackObservedAt = System.currentTimeMillis()
+        val firstReadyObservedAt = awaitReady(versionId)
         assertTrue(
-            "首次保存与稍后组包应可区分（保存 ${minuteOf(finished.savedAt)}，稍后 ${minuteOf(repackObservedAt)}）",
-            minuteOf(finished.savedAt) != minuteOf(repackObservedAt),
+            "正式保存从确认开始，先写编辑值再创建包根",
+            firstEditedAt in finished.confirmedAt..early.createdAtMillis,
         )
-        awaitReady(versionId)
+        assertTrue("录音归档应先于用户确认", firstRecordingSavedAt <= finished.confirmedAt)
+        assertTrue("观察到就绪的时刻应晚于或等于包根", firstReadyObservedAt >= early.createdAtMillis)
+        assertEquals("本机保存修订应绑定首次冻结稿", firstNote.revision, early.document.revision)
+        assertEquals("包内编辑时刻应等于本机保存值", firstEditedAt, (early.note["updatedAtMillis"] as JsonPrimitive).long)
+        Log.i(TAG, "first-save note=$id version=$versionId revision=${firstNote.revision} archive=$firstRecordingSavedAt " +
+            "confirm=${finished.confirmedAt} edit=$firstEditedAt package=${early.createdAtMillis} readyObserved=$firstReadyObservedAt")
 
         scrollToRow(id)
         val editedToken = editToken(id)
         assertEquals(
-            "首次保存录音材料应把“最后编辑”固定在正式保存入口本次保存时间 ${minuteOf(finished.savedAt)}：$editedToken",
-            minuteOf(finished.savedAt),
+            "首次保存录音材料后应显示磁盘读回的编辑时间",
+            minuteOf(firstEditedAt),
             editedToken,
         )
         assertTrue(
@@ -179,51 +178,51 @@ class A02A04EditTimeAcceptanceRedTest {
         scrollToRow(id)
         assertEquals("材料 prepare 不得推进“最后编辑”", editedToken, editToken(id))
 
-        // 记录四个可区分时刻，并核“最后编辑”取的是整篇确认（本机用户保存）而不是首次落盘或包根。
-        // awaitReady 只记录首次就绪（首个 Worker 完成），刷新不会把它改写。
-        val firstWorkerReadyAt = readyAtMillis.get().takeIf { it > 0L }
-        assertNotNull("首个 Worker 完成时刻应可观察", firstWorkerReadyAt)
-        assertTrue(
-            "首次录音落盘应早于整篇确认（落盘 $firstRecordingSavedAt，确认 ${finished.savedAt}）",
-            firstRecordingSavedAt <= finished.savedAt,
-        )
-        // 首次包根：冻结输入落盘的实际时刻。
-        val firstPackageRootAt = early.createdAtMillis
-        assertTrue(
-            "首次包根应不早于整篇确认（确认 ${finished.savedAt}，包根 $firstPackageRootAt）",
-            firstPackageRootAt >= finished.savedAt,
-        )
-        assertTrue(
-            "首个 Worker 应不早于包根（包根 $firstPackageRootAt，Worker $firstWorkerReadyAt）",
-            firstWorkerReadyAt!! >= firstPackageRootAt,
-        )
-        assertTrue(
-            "“最后编辑”应等于整篇确认分钟而不是首包/Worker 分钟：确认 ${minuteOf(finished.savedAt)}，" +
-                "包根 ${minuteOf(firstPackageRootAt)}，Worker ${minuteOf(firstWorkerReadyAt)}，显示 $editedToken",
-            editedToken == minuteOf(finished.savedAt),
-        )
-
         // 已有结束标记后，从正式入口再保存一段新录音：仍应推进到这次保存时刻。
         val secondEngine = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = id)
         repeat(10) { secondEngine.append(ShortArray(RecordingPolicy.SAMPLE_RATE), RecordingPolicy.SAMPLE_RATE) }
         secondEngine.finish()
         seededRecordings += secondEngine.session.id
-        awaitNextMinute()
         val secondFinished = finishThroughProductionEntry(id)
         seededMaterials += secondFinished.versionId
         awaitReady(secondFinished.versionId)
+        val secondNote = NoteFileStore(notesRoot).read(id)
+        val secondEditedAt = requireNotNull(secondNote.lastEditedAtMillis)
+        val secondInput = store.read(secondFinished.versionId)
+        val secondSnapshot = store.uploadSnapshot(secondFinished.versionId)
+        assertEquals("R2 冻结稿应对应本篇", id, secondSnapshot.noteId)
+        assertEquals(
+            "R2 冻结稿应包含本篇两次录音",
+            setOf(engine.session.id, secondEngine.session.id),
+            secondInput.recordings.map { it.id }.toSet(),
+        )
+        assertEquals("R2 冻结正文应保留原正文", bodyBefore, secondInput.document.blocks)
+        assertEquals(
+            "R2 冻结稿修订应与本次材料保存后的现稿一致",
+            secondNote.revision,
+            secondSnapshot.revision,
+        )
+        assertTrue("第二次保存应推进编辑时刻", secondEditedAt > firstEditedAt)
+        assertTrue("第二次编辑值应来自本次正式保存", secondEditedAt in secondFinished.confirmedAt..secondInput.createdAtMillis)
+        assertEquals("R2 现稿应推进一次材料保存修订", snapshot.revision + 1, secondNote.revision)
         scrollToRow(id)
         val afterSecondSave = editToken(id)
         assertEquals(
-            "已有 endedAtMillis 后再保存新录音，仍应推进到最后一次内容保存 ${minuteOf(secondFinished.savedAt)}：$afterSecondSave",
-            minuteOf(secondFinished.savedAt),
+            "再次保存新录音后应显示本次编辑时间",
+            minuteOf(secondEditedAt),
             afterSecondSave,
         )
 
-        // 稍后以空录音再组包同一篇：仍是另一个输入，编辑时间保持首次保存时刻、不随再次组包推进。
+        // 跨显示分钟后另组空录音包，检验组包时钟不会替换第二次保存时钟。
+        awaitNextMinute(secondEditedAt)
         val repackVersion = runBlocking { materials.freeze(notes.state.value.documents.getValue(id), emptyList()) }
         seededMaterials += repackVersion
         awaitReady(repackVersion)
+        val repacked = store.read(repackVersion)
+        assertTrue("空录音包应有独立版本", repackVersion != versionId && repackVersion != secondFinished.versionId)
+        assertEquals("空录音包沿用第二次保存修订", secondNote.revision, repacked.document.revision)
+        assertTrue("空录音包应为空", repacked.recordings.isEmpty())
+        assertEquals("组包后的本机编辑值保持第二次保存值", secondEditedAt, persistedClockKeys(id).lastEditedAtMillis)
         scrollToRow(id)
         assertEquals("稍后组包不得推进“最后编辑”", afterSecondSave, editToken(id))
 
@@ -231,11 +230,10 @@ class A02A04EditTimeAcceptanceRedTest {
         val reread = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
         assertEquals("同一版本后续读回 input 不变", earlyInputJson, reread.inputJson)
         assertEquals("同一版本后续读回 manifest 不变", snapshot.manifestJson, reread.manifestJson)
+        assertEquals("R1 冻结版本读回仍绑定首次冻结修订", snapshot.revision, reread.revision)
 
-        // 读回磁盘并重开：最后编辑保持最后一次内容保存时刻。
-        val frozenRevision = notes.state.value.documents.getValue(id).revision
-        assertEquals("同一快照 revision 不变", frozenRevision, snapshot.revision)
         runBlocking { notes.reload() }
+        assertEquals("磁盘重读保持 R2 修订", secondNote.revision, notes.state.value.documents.getValue(id).revision)
         scrollToRow(id)
         assertEquals("读回同一快照后“最后编辑”不得变化", afterSecondSave, editToken(id))
 
@@ -267,6 +265,7 @@ class A02A04EditTimeAcceptanceRedTest {
         // 甲二落在两次真实保存之间：编辑时间未知时按创建值参与比较，三个排序键严格交错。
         val jiaErCreated = sanEditDone + 2
         val jiaEr = createNote("甲二", createdMillis = jiaErCreated, body = "编辑时间不可知的旧笔记。")
+        compose.waitUntil(5_000) { System.currentTimeMillis() > jiaErCreated }
         val yiEditStart = System.currentTimeMillis()
         editNote(jiaYi, "甲一", "9 月 18 日补写的正文。") // 晚于甲二创建，最近编辑应为甲一在前。
         assertTrue(
@@ -299,11 +298,12 @@ class A02A04EditTimeAcceptanceRedTest {
         assertTrue(
             "甲三编辑($sanEditDone) < 甲二创建($jiaErCreated) < 甲一编辑($yiEditStart) 的实际键：" +
                 "甲三=${compared[jiaSan]} 甲二=${compared[jiaEr]} 甲一=${compared[jiaYi]}",
-            compared.getValue(jiaSan) <= compared.getValue(jiaEr) &&
-                compared.getValue(jiaEr) <= compared.getValue(jiaYi),
+            compared.getValue(jiaSan) < compared.getValue(jiaEr) &&
+                compared.getValue(jiaEr) < compared.getValue(jiaYi),
         )
 
-        // 甲三“稍后仅补传同一版本”：无新录音/照片的本机组包与快照读回不得推进编辑时间（不含 HTTP）。
+        // 甲三组包和本机快照读回后的编辑键应保持不变。
+        scrollToRow(jiaSan)
         val jiaSanBefore = editToken(jiaSan)
         val emptyVersion = runBlocking { materials.freeze(notes.state.value.documents.getValue(jiaSan), emptyList()) }
         seededMaterials += emptyVersion
@@ -311,37 +311,20 @@ class A02A04EditTimeAcceptanceRedTest {
         NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(emptyVersion)
         scrollToRow(jiaSan)
         assertEquals(
-            "仅补传同一版本不得推进“最后编辑”：前=$jiaSanBefore 后=${editToken(jiaSan)}",
+            "本机组包和读回后应保留“最后编辑”",
             jiaSanBefore, editToken(jiaSan),
         )
+        assertEquals(persisted.getValue(jiaSan), persistedClockKeys(jiaSan))
 
-        scrollToRow(jiaYi)
-        scrollToRow(jiaEr)
-        assertTrue(
-            "编辑时间不可知的旧笔记应显示“编辑时间未知”：${rowTexts(jiaEr)}",
-            rowTexts(jiaEr).any { it.contains("编辑时间未知") },
-        )
-        assertTrue("甲一有已知编辑时间，不得显示为未知：${rowTexts(jiaYi)}", rowTexts(jiaYi).none { it.contains("编辑时间未知") })
-        assertTrue("甲三有已知编辑时间，不得显示为未知：${rowTexts(jiaSan)}", rowTexts(jiaSan).none { it.contains("编辑时间未知") })
-
-        selectSort("最近编辑")
-        assertEquals(
-            "最近编辑的完整行序应为 甲一、甲二、甲三",
-            listOf(jiaYi, jiaEr, jiaSan),
-            rowOrder(jiaYi, jiaEr, jiaSan),
-        )
-        assertRowAbove("最近编辑：甲一（编辑最晚）应在甲二上方", jiaYi, jiaEr)
-        assertRowAbove("最近编辑：甲二（按创建时间回落）应在甲三上方", jiaEr, jiaSan)
-        assertTrue("切换排序后甲二仍应标出编辑时间未知：${rowTexts(jiaEr)}", rowTexts(jiaEr).any { it.contains("编辑时间未知") })
-
-        selectSort("最近创建")
-        assertEquals(
-            "最近创建的完整行序应为 甲二、甲三、甲一",
-            listOf(jiaEr, jiaSan, jiaYi),
-            rowOrder(jiaYi, jiaEr, jiaSan),
-        )
-        assertRowAbove("最近创建：甲二（9/14）应在甲三（9/5）上方", jiaEr, jiaSan)
-        assertRowAbove("最近创建：甲三应在甲一（9/1）上方", jiaSan, jiaYi)
+        fun verifyOrders() {
+            assertSortOrder("notes-sort-edited", "最近编辑", listOf(jiaYi, jiaEr, jiaSan), compared)
+            assertEditVisibility(jiaEr, unknown = true)
+            assertSortOrder("notes-sort-created", "最近创建", listOf(jiaEr, jiaSan, jiaYi), compared)
+            assertEditVisibility(jiaEr, unknown = true)
+            assertEditVisibility(jiaYi, unknown = false)
+            assertEditVisibility(jiaSan, unknown = false)
+        }
+        verifyOrders()
 
         // 持久化读回与重开：未知仍可辨认，回落后顺序不变。
         runBlocking { notes.reload() }
@@ -350,16 +333,8 @@ class A02A04EditTimeAcceptanceRedTest {
             notes.state.value.loaded &&
                 compose.onAllNodes(hasTestTag("notes-library")).fetchSemanticsNodes().isNotEmpty()
         }
-        scrollToRow(jiaYi); scrollToRow(jiaEr); scrollToRow(jiaSan)
-        assertTrue("重开后甲二仍应标出编辑时间未知：${rowTexts(jiaEr)}", rowTexts(jiaEr).any { it.contains("编辑时间未知") })
-        selectSort("最近编辑")
-        assertEquals("重开后最近编辑仍为甲一、甲二、甲三", listOf(jiaYi, jiaEr, jiaSan), rowOrder(jiaYi, jiaEr, jiaSan))
-        assertRowAbove("重开后最近编辑仍为甲一、甲二、甲三", jiaYi, jiaEr)
-        assertRowAbove("重开后最近编辑仍为甲一、甲二、甲三", jiaEr, jiaSan)
-        selectSort("最近创建")
-        assertEquals("重开后最近创建仍为甲二、甲三、甲一", listOf(jiaEr, jiaSan, jiaYi), rowOrder(jiaYi, jiaEr, jiaSan))
-        assertRowAbove("重开后最近创建仍为甲二、甲三、甲一", jiaEr, jiaSan)
-        assertRowAbove("重开后最近创建仍为甲二、甲三、甲一", jiaSan, jiaYi)
+        assertEquals(persisted, persisted.keys.associateWith(::persistedClockKeys))
+        verifyOrders()
     }
 
     // --- 装配辅助 ---------------------------------------------------------------------------
@@ -422,64 +397,46 @@ class A02A04EditTimeAcceptanceRedTest {
         }
     }
 
-    private fun awaitReady(versionId: String) {
-        val manifest = File(File(materialsRoot, versionId), "manifest.json")
-        val deadline = System.currentTimeMillis() + 60_000
-        val store = NoteMaterialStore.at(context.noBackupFilesDir)
-        while (!manifest.isFile && System.currentTimeMillis() < deadline) {
-            runCatching { store.prepare(versionId) }
-            Thread.sleep(250)
+    private fun awaitReady(versionId: String): Long {
+        compose.waitUntil(60_000) {
+            materials.state.value.entries.any { it.id == versionId && it.phase == NoteMaterialPhase.Ready }
         }
-        assertTrue("材料包应完成准备（manifest 存在）", manifest.isFile)
-        readyAtMillis.compareAndSet(0L, System.currentTimeMillis())
+        return System.currentTimeMillis()
     }
 
-    private class FinishedMaterial(val versionId: String, val savedAt: Long)
+    private class FinishedMaterial(val versionId: String, val confirmedAt: Long)
 
-    /** 从生产列表打开本篇，按“结束 → 结束并保存”走正式 finishLocal 入口；prepare 留给调用方驱动。 */
+    /** 从生产列表打开本篇，等待本次“结束并保存”创建的新版本。 */
     private fun finishThroughProductionEntry(id: String): FinishedMaterial {
+        scrollToRow(id)
+        val previousVersions = materials.state.value.entries.filter { it.noteId == id }.map { it.id }.toSet()
         compose.onAllNodes(hasTestTag("note-open-$id") and hasClickAction())[0].performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-finish") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("note-finish").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1 }
-        val savedAt = System.currentTimeMillis()
+        val confirmedAt = System.currentTimeMillis()
         compose.onNodeWithTag("note-confirm-finish").performClick()
-        compose.waitUntil(30_000) { materials.state.value.entries.any { it.noteId == id } }
-        val versionId = materials.state.value.entries.filter { it.noteId == id }
-            .maxByOrNull { it.createdAtMillis ?: 0L }!!.id
+        compose.waitUntil(30_000) {
+            materials.state.value.entries.any { it.noteId == id && it.id !in previousVersions }
+        }
+        val versionId = materials.state.value.entries.single { it.noteId == id && it.id !in previousVersions }.id
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("note-completion").fetchSemanticsNodes().size == 1 }
         compose.onAllNodesWithText("返回笔记列表")[0].performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodes(hasTestTag("notes-library")).fetchSemanticsNodes().isNotEmpty()
         }
-        return FinishedMaterial(versionId, savedAt)
+        return FinishedMaterial(versionId, confirmedAt)
     }
 
-    /** 等到本显示分钟已过半，保证随后一次真实保存与下一次组包落在不同分钟。 */
-    private fun awaitStableMinute() {
-        val deadline = System.currentTimeMillis() + 65_000
-        while (minuteOf(System.currentTimeMillis()) == minuteOf(System.currentTimeMillis() + 20_000) &&
-            System.currentTimeMillis() < deadline) {
-            Thread.sleep(200)
-        }
-    }
-
-    /** 等待设备时钟跨过下一个显示分钟，使后续组包与首次保存可区分。 */
-    private fun awaitNextMinute() {
-        val deadline = System.currentTimeMillis() + 65_000
-        val startMinute = minuteOf(System.currentTimeMillis())
-        while (minuteOf(System.currentTimeMillis()) == startMinute && System.currentTimeMillis() < deadline) {
-            Thread.sleep(500)
-        }
-        assertTrue("等待跨分钟失败", minuteOf(System.currentTimeMillis()) != startMinute)
+    private fun awaitNextMinute(savedAt: Long) {
+        val savedMinute = minuteOf(savedAt)
+        compose.waitUntil(65_000) { minuteOf(System.currentTimeMillis()) != savedMinute }
     }
 
     private fun scrollToRow(id: String) {
-        val list = compose.onAllNodes(hasTestTag("notes-library"))
-        if (list.fetchSemanticsNodes().isEmpty()) return
-        runCatching { list[0].performScrollToNode(hasTestTag("note-open-$id")) }
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$id"))
         compose.waitForIdle()
     }
 
@@ -521,52 +478,31 @@ class A02A04EditTimeAcceptanceRedTest {
     private fun minuteOf(epochMillis: Long): String =
         SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(epochMillis))
 
-    private fun selectSort(label: String) {
-        val direct = firstClickable(label)
-        if (direct != null) {
-            direct.performClick(); compose.waitForIdle(); return
-        }
-        val opener = firstClickable("排序")
-        assertTrue("列表没有用户可见的排序选择（$label）；实际可点击文本：${clickableTexts()}", opener != null)
-        opener!!.performClick(); compose.waitForIdle()
-        val option = firstClickable(label)
-        assertTrue("排序菜单没有用户可见的“$label”选项；实际可点击文本：${clickableTexts()}", option != null)
-        option!!.performClick(); compose.waitForIdle()
+    private fun assertSortOrder(tag: String, label: String, expected: List<String>, compared: Map<String, Long>) {
+        compose.onNode(hasTestTag(tag) and hasText(label) and hasClickAction()).performClick()
+        val list = compose.onNodeWithTag("notes-library").fetchSemanticsNode()
+        val indexForKey = list.config[SemanticsProperties.IndexForKey]
+        val indexes = expected.associateWith { indexForKey(it) }
+        assertTrue(
+            "$label 的三篇笔记应各有一个列表位置 $indexes",
+            indexes.values.all { it >= 0 } && indexes.values.toSet().size == expected.size,
+        )
+        val actual = expected.sortedBy(indexes::getValue)
+        assertEquals("$label 的实际位置 $indexes，编辑比较键 $compared", expected, actual)
+        Log.i(TAG, "$label noteOrder=$actual positions=$indexes editedKeys=$compared")
     }
 
-    private fun assertRowAbove(message: String, upper: String, lower: String) {
-        val upperTop = compose.onAllNodes(hasTestTag("note-open-$upper"), useUnmergedTree = true)[0]
-            .fetchSemanticsNode().boundsInRoot.top
-        val lowerTop = compose.onAllNodes(hasTestTag("note-open-$lower"), useUnmergedTree = true)[0]
-            .fetchSemanticsNode().boundsInRoot.top
-        assertTrue("$message（上=$upperTop 下=$lowerTop）", upperTop < lowerTop)
+    private fun assertEditVisibility(id: String, unknown: Boolean) {
+        scrollToRow(id)
+        val visible = rowTexts(id)
+        assertTrue("本篇列表行应已挂载 $id", visible.isNotEmpty())
+        assertEquals("本篇的未知编辑标识 $id $visible", unknown, visible.any { it.contains("编辑时间未知") })
     }
-
-    /** 按真实布局位置返回给定行 id 的完整顺序；任一行未挂载就失败，而不是静默跳过。 */
-    private fun rowOrder(vararg ids: String): List<String> = ids.sortedBy { id ->
-        compose.onAllNodes(hasTestTag("note-open-$id"), useUnmergedTree = true)[0]
-            .fetchSemanticsNode().boundsInRoot.top
-    }
-
-    private fun firstClickable(text: String): SemanticsNodeInteraction? {
-        val matcher = hasText(text, substring = true) and hasClickAction()
-        return if (compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) null
-        else compose.onAllNodes(matcher)[0]
-    }
-
-    private fun clickableTexts(limit: Int = 24): List<String> =
-        compose.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes()
-            .flatMap { node ->
-                node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
-                    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-            }
-            .distinct()
-            .take(limit)
 
     private companion object {
+        const val TAG = "A02A04EditTime"
         const val AT_2026_09_01_09_00 = 1_788_224_400_000L
         const val AT_2026_09_05_09_00 = 1_788_570_000_000L
-        const val AT_2026_09_14_09_00 = 1_789_347_600_000L
         const val AT_2026_11_03_09_00 = 1_793_667_600_000L
     }
 }

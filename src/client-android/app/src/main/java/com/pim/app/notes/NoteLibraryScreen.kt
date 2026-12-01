@@ -258,22 +258,11 @@ internal fun NoteLibraryScreen(
                                 color = MaterialTheme.colorScheme.error)
                             NoteRowReadProblem(entry, busy) { onRetryReadNote(entry.id) }
                         } else {
-                            state.saveProblems[entry.id]?.let { problem ->
-                                // 右侧第一行：本机写盘异常。它只说明本地保存失败，不代表服务器同步结果。
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                                    Text(
-                                        "本机保存失败：$problem",
-                                        Modifier.testTag("note-save-problem-${entry.id}"),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                        textAlign = TextAlign.End,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                // 左侧时间/材料区；右侧是本篇录音状态行，右对齐。
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                                verticalAlignment = Alignment.Top,
+                            ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                                     Text(buildString {
                                         append("创建 ${note?.let(::noteDate).orEmpty()}")
@@ -294,7 +283,22 @@ internal fun NoteLibraryScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                NoteRecordingLine(entry.id, recording, modifier = Modifier.align(Alignment.End))
+                                Column(
+                                    Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                                ) {
+                                    state.saveProblems[entry.id]?.let { problem ->
+                                        Text(
+                                            "本机保存失败：$problem",
+                                            Modifier.testTag("note-save-problem-${entry.id}"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                            textAlign = TextAlign.End,
+                                        )
+                                    }
+                                    NoteRecordingLine(entry.id, recording)
+                                }
                             }
                         }
                         if (uploadNotice != null) {

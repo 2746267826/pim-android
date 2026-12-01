@@ -9,7 +9,6 @@ import com.pim.app.recording.RecordingSession
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
@@ -91,6 +90,7 @@ class NoteEditClockTest {
         assertTrue("重做后新编辑仍可撤销", repository.state.value.editHistory.getValue(id).canUndo)
         assertTrue("撤销回到第二步", repository.undo(id))
         assertEquals("第二步", repository.state.value.documents.getValue(id).title)
+        repository.checkpoint(id)
 
         // 重开（进程内重建仓库）后历史仍匹配，撤销不丢。
         val reopened = NoteRepository(app)
@@ -147,12 +147,15 @@ class NoteEditClockTest {
 
     @Test fun failedPreparationIsReportedEvenWhenTheMaterialVersionIsUnreadable() = runBlocking {
         val root = File(app.noBackupFilesDir, "note-material-versions")
-        seededVersionRoots += File(root, "not-a-version")
-        File(root, "not-a-version").mkdirs()
-        File(File(root, "not-a-version"), "input.json").writeText("{ broken }")
+        val brokenVersion = File(root, newNoteId())
+        seededVersionRoots += brokenVersion
+        check(brokenVersion.mkdirs())
+        File(brokenVersion, "input.json").writeText("{ broken }")
         val entries = NoteMaterialStore.at(app.noBackupFilesDir).entries()
-        assertTrue("不可读版本不得归属任何笔记", materializedRecordingIds(entries, newNoteId()).isEmpty())
-        assertNull("不可读版本没有 noteId", entries.single().noteId)
+        val broken = entries.single { it.id == brokenVersion.name }
+        assertNull("不可读版本没有 noteId", broken.noteId)
+        assertEquals(NoteMaterialPhase.Failed, broken.phase)
+        assertEquals(NoteMaterialProblem.Unreadable, broken.problem)
     }
 
     @Test fun frozenPackageCarriesTheEditClockAsUpdatedAtMillisAndStaysSelfConsistent() = runBlocking {
@@ -175,22 +178,23 @@ class NoteEditClockTest {
         assertEquals("创建值原样保留", note.createdAtMillis, (input.note["createdAtMillis"] as JsonPrimitive).long)
 
         // 包内 note.json 与 inputJson.note 必须逐字一致，清单摘要覆盖同一份字节。
+        store.prepare(input.id)
         val snapshot = store.uploadSnapshot(input.id)
         val decoded = NoteJson.decodeFromString<NoteMaterialInput>(snapshot.inputJson)
-        assertEquals("包内 note.json 应与 inputJson.note 一致", decoded.note.toString(), input.note.toString())
+        assertEquals(input.note, decoded.note)
         assertEquals(
             "清单摘要应覆盖同一份 input 字节",
             materialDigest(snapshot.inputJson),
             NoteJson.decodeFromString<NoteMaterialManifest>(snapshot.manifestJson).inputSha256,
         )
-        val packagedNoteJson = File(File(app.noBackupFilesDir, "note-material-versions/${input.id}"), "note.json").readText()
-        assertEquals("材料包内 note.json 必须与 input.note 一致", input.note.toString(), NoteJson.parseToJsonElement(packagedNoteJson).toString())
+        val documentIndex = snapshot.files.indexOfFirst { it.path == "note.json" }
+        assertTrue("清单应包含 note.json", documentIndex >= 0)
+        val packagedNoteJson = store.uploadPart(input.id, documentIndex, partIndex = 0, partSize = 1_048_576)
+            .toString(Charsets.UTF_8)
+        assertEquals("材料包内 note.json 必须与 input.note 一致", decoded.note.toString(), packagedNoteJson)
 
         // 未知编辑时间必须省略字段，而不是写 null 或 0。
-        val legacy = NoteDocument.create().copy(
-            source = JsonObject(NoteDocument.create().source +
-                ("createdAtMillis" to JsonPrimitive(AT))),
-        )
+        val legacy = NoteDocument.create()
         val legacyInput = store.create(legacy, emptyList()).also { seededMaterials += it.id }
         assertNull("未知编辑时间应省略 updatedAtMillis", legacyInput.note["updatedAtMillis"])
         assertNull("未知编辑时间不得带本机字段", legacyInput.note["lastEditedAtMillis"])
@@ -221,6 +225,4 @@ class NoteEditClockTest {
         currentSegment = 1,
         chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = RecordingPolicy.SAMPLE_RATE.toLong())),
     )
-
-    private companion object { const val AT = 1_735_689_600_000L }
 }

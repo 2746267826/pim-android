@@ -44,6 +44,7 @@ public sealed class TemporaryAndroidUploadHostTests
         var heldCalls = 0; var releasedCalls = 0;
         var searches = new List<object>();
         var seeds = new List<object>();
+        var nativeNoteReads = new List<object>();
         var eventsFile = Path.Combine(root, "events.jsonl");
         void WriteEvent(string line)
         {
@@ -57,7 +58,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 {
                     receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
                     holdVersionId, nextFault, faultCount, faultVersionId,
-                    searches, seeds,
+                    searches, seeds, nativeNoteReads,
                     events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
                 };
             }
@@ -330,6 +331,110 @@ public sealed class TemporaryAndroidUploadHostTests
                 if (header.Key is not ("Host" or "Transfer-Encoding"))
                     if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray())) request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
+            var isNativeNoteList = path == "/api/v1/native-notes" && context.Request.Method == "GET";
+            var isNativeNoteCurrent = context.Request.Method == "GET" &&
+                path.StartsWith("/api/v1/native-notes/", StringComparison.Ordinal) &&
+                path.EndsWith("/current", StringComparison.Ordinal);
+            if (isNativeNoteList || isNativeNoteCurrent)
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
+                var errorCode = (int?)null;
+                string? errorMessage = null;
+                var total = (int?)null;
+                var offset = (int?)null;
+                object? upload = null;
+                var items = Array.Empty<object>();
+                if (response.Content.Headers.ContentType?.MediaType == "application/json")
+                {
+                    try
+                    {
+                        using var document = JsonDocument.Parse(bytes);
+                        if (JsonOrNull(document.RootElement, "code") is { } code &&
+                            code.TryGetInt32(out var parsedCode))
+                            errorCode = parsedCode;
+                        errorMessage = TextOrNull(document.RootElement, "message");
+                        if (document.RootElement.TryGetProperty("data", out var data) &&
+                            data.ValueKind == JsonValueKind.Object)
+                        {
+                            if (JsonOrNull(data, "total") is { } totalValue &&
+                                totalValue.ValueKind == JsonValueKind.Number && totalValue.TryGetInt32(out var parsedTotal))
+                                total = parsedTotal;
+                            if (JsonOrNull(data, "offset") is { } offsetValue &&
+                                offsetValue.ValueKind == JsonValueKind.Number && offsetValue.TryGetInt32(out var parsedOffset))
+                                offset = parsedOffset;
+                            if (JsonOrNull(data, "items") is { } itemArray &&
+                                itemArray.ValueKind == JsonValueKind.Array)
+                            {
+                                items = itemArray.EnumerateArray().Select(item => (object)new
+                                {
+                                    noteId = TextOrNull(item, "noteId"),
+                                    title = TextOrNull(item, "title"),
+                                    currentVersionId = TextOrNull(item, "currentVersionId"),
+                                    hasConflict = JsonOrNull(item, "hasConflict") is { } conflict &&
+                                        conflict.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+                                        conflict.GetBoolean(),
+                                    createdAt = TextOrNull(item, "createdAt"),
+                                    lastModifiedAt = TextOrNull(item, "lastModifiedAt"),
+                                }).ToArray();
+                            }
+                            if (JsonOrNull(data, "upload") is { } versionUpload &&
+                                versionUpload.ValueKind == JsonValueKind.Object)
+                            {
+                                upload = new
+                                {
+                                    noteId = TextOrNull(versionUpload, "noteId"),
+                                    versionId = TextOrNull(versionUpload, "versionId"),
+                                    baseVersionId = TextOrNull(versionUpload, "baseVersionId"),
+                                    phase = TextOrNull(versionUpload, "phase"),
+                                    isCurrent = JsonOrNull(versionUpload, "isCurrent") is { } current &&
+                                        current.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+                                        current.GetBoolean(),
+                                    hasConflict = JsonOrNull(versionUpload, "hasConflict") is { } uploadConflict &&
+                                        uploadConflict.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+                                        uploadConflict.GetBoolean(),
+                                };
+                            }
+                        }
+                    }
+                    catch (JsonException error)
+                    {
+                        WriteEvent($"native-note-parse-error {error.GetType().Name}");
+                    }
+                }
+                var correlation = response.Headers.TryGetValues("X-Correlation-Id", out var values)
+                    ? values.FirstOrDefault()
+                    : null;
+                var read = new
+                {
+                    kind = isNativeNoteList ? "list" : "current",
+                    path,
+                    query = context.Request.QueryString.ToString(),
+                    status = (int)response.StatusCode,
+                    authenticated = context.Request.Headers.Authorization.ToString()
+                        .StartsWith("Bearer ", StringComparison.Ordinal),
+                    correlationId = correlation,
+                    errorCode,
+                    errorMessage,
+                    total,
+                    offset,
+                    items,
+                    upload,
+                    bodyPrefix = (int)response.StatusCode == 200
+                        ? null
+                        : Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 800)),
+                };
+                lock (gate) nativeNoteReads.Add(read);
+                WriteEvent(
+                    $"native-note-{read.kind} path={path} status={(int)response.StatusCode} " +
+                    $"auth={read.authenticated} total={total?.ToString() ?? "null"} " +
+                    $"items={items.Length} error={errorCode?.ToString() ?? "null"}");
+                context.Response.StatusCode = (int)response.StatusCode;
+                foreach (var header in response.Headers.Concat(response.Content.Headers))
+                    if (header.Key is not ("Transfer-Encoding" or "Content-Length"))
+                        context.Response.Headers[header.Key] = header.Value.ToArray();
+                await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+                return;
+            }
             if (path == "/api/v1/search" && context.Request.Method == "GET")
             {
                 var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);

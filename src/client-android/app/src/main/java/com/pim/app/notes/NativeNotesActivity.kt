@@ -104,8 +104,14 @@ class NativeNotesActivity : ComponentActivity() {
                 if (id == editorNoteId) return@collect
                 val previous = editorNoteId
                 editorHold?.close()
-                editorHold = id?.let { usage.acquire("note:$it") }
+                editorHold = id?.let { runCatching { usage.acquire("note:$it") }.getOrNull() }
                 editorNoteId = id
+                if (id != null && editorHold == null) {
+                    model.tell("该笔记正在完成本机清理；请稍后重新打开")
+                    if (previous != null) model.retention.requestRetryForNote(previous)
+                    model.open(null)
+                    return@collect
+                }
                 if (previous != null) model.retention.requestRetryForNote(previous)
             }
         }
@@ -473,7 +479,11 @@ class NativeNotesActivity : ComponentActivity() {
         stopPlayback()
         val files = model.recordings.audioFiles(session).filter { file -> session.chunks.any { it.segment == segment && it.fileName == file.name } }
         playing = key
-        playbackHold = usage.acquire("recording:${session.id}")
+        playbackHold = runCatching { usage.acquire("recording:${session.id}") }.getOrElse {
+            playing = null
+            model.tell("该录音正在完成本机清理；请稍后重试")
+            return
+        }
         fun next(index: Int) {
             if (playing != key || index >= files.size) { stopPlayback(); return }
             try {

@@ -12,6 +12,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
+internal data class BlobCleanupResult(
+    val failures: List<String> = emptyList(),
+    val failedHashes: List<String> = emptyList(),
+    val deletedHashes: List<String> = emptyList(),
+    val deletedBytes: Long = 0,
+)
+
 class NoteMaterialStore(
     private val root: File,
     private val notes: NoteFileStore,
@@ -115,17 +122,6 @@ class NoteMaterialStore(
         problems
     }
 
-    fun localVersionBytes(id: String): Long = synchronized(diskLock) {
-        val folder = directory(id)
-        if (!folder.isDirectory) return@synchronized 0L
-        val committed = runCatching { manifest(read(id)) }.getOrNull()
-        val directoryBytes = folder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        val blobBytes = committed?.files?.map { it.sha256 }?.distinct()?.sumOf { hash ->
-            blobs.file(hash).takeIf { it.isFile }?.length() ?: 0L
-        } ?: 0L
-        directoryBytes + blobBytes
-    }
-
     /** 本机固定材料目录（含 Blob）的实际占用，用于设置页的当前设备占用。 */
     fun storeBytes(): Long = synchronized(diskLock) {
         if (!root.isDirectory) return@synchronized 0L
@@ -133,6 +129,10 @@ class NoteMaterialStore(
     }
 
     fun blobHashesReferencedElsewhere(excludedVersionId: String): Set<String> = synchronized(diskLock) {
+        referencedBlobHashesLocked(excludedVersionId)
+    }
+
+    private fun referencedBlobHashesLocked(excludedVersionId: String): Set<String> {
         folders().filter { it.name != excludedVersionId }.flatMap { folder ->
             val hashes = mutableSetOf<String>()
             runCatching {
@@ -156,14 +156,36 @@ class NoteMaterialStore(
         }.toSet()
     }
 
-    fun deleteUnreferencedBlobs(candidates: Collection<String>): List<String> = synchronized(diskLock) {
+    /**
+     * 引用复核与删除必须在同一临界区完成。准备任务会在 [prepare] 中复用同一 SHA-256 并把
+     * 新引用写入 `files.json`/`manifest.json`；若先扫描后删除，旧候选会删掉新版仍需的 Blob。
+     * 这里在删除前重新扫描所有其他固定版本，只回收仍无人引用且删除成功的文件。
+     */
+    internal fun deleteUnreferencedBlobsForVersion(
+        excludedVersionId: String,
+        candidates: Collection<String>,
+        delete: (File) -> Boolean = { it.delete() },
+    ): BlobCleanupResult = synchronized(diskLock) {
+        val keep = referencedBlobHashesLocked(excludedVersionId)
         val failures = mutableListOf<String>()
+        val failedHashes = mutableListOf<String>()
+        val deletedHashes = mutableListOf<String>()
+        var deletedBytes = 0L
         candidates.distinct().forEach { hash ->
             if (!validMaterialDigest(hash)) return@forEach
+            if (hash in keep) return@forEach
             val file = blobs.file(hash)
-            if (file.isFile && !file.delete()) failures += "共享材料 $hash 暂未删除"
+            if (!file.isFile) return@forEach
+            val size = file.length()
+            if (delete(file)) {
+                deletedHashes += hash
+                deletedBytes += size
+            } else {
+                failures += "共享材料 $hash 暂未删除"
+                failedHashes += hash
+            }
         }
-        failures
+        BlobCleanupResult(failures, failedHashes, deletedHashes, deletedBytes)
     }
 
     fun hasUnreadySibling(noteId: String, excludedVersionId: String): Boolean = synchronized(diskLock) {

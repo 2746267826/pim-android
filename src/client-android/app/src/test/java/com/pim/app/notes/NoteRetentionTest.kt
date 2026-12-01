@@ -9,6 +9,7 @@ import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
 import com.pim.core.network.ApiService
 import com.pim.core.network.BoundUploadSession
 import java.io.File
+import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -283,6 +284,145 @@ class NoteRetentionTest {
         assertEquals(NoteRetentionState.Cleaned, local.retention.state)
     }
 
+    @Test fun blobReferenceRegisteredAfterOldScanSurvivesAtomicCleanup() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val materials = NoteMaterialStore.at(temp.root)
+        // 旧实现先扫描、后删除；这里保留扫描时刻的视图，随后才让第二个版本登记同一 SHA-256。
+        val staleScan = materials.blobHashesReferencedElsewhere(fixture.snapshot.versionId)
+        val secondNote = fixture.note.nextRevision()
+        val second = materials.create(secondNote, listOf(fixture.session))
+        materials.prepare(second.id)
+        val secondSnapshot = materials.uploadSnapshot(second.id)
+        val shared = fixture.snapshot.files.map { it.sha256 }.toSet()
+            .intersect(secondSnapshot.files.map { it.sha256 }.toSet())
+        assertTrue("夹具的两个固定版本应共享照片、手写或录音 Blob", shared.isNotEmpty())
+        assertTrue("旧扫描必须发生在第二个版本登记引用之前", shared.none { it in staleScan })
+
+        val cleanup = materials.deleteUnreferencedBlobsForVersion(
+            fixture.snapshot.versionId,
+            fixture.snapshot.files.map { it.sha256 },
+        )
+
+        assertTrue("原子复核后共享 Blob 不应报告删除失败：${cleanup.failures}", cleanup.failures.isEmpty())
+        assertEquals(emptyList<String>(), cleanup.failedHashes)
+        shared.forEach { hash ->
+            assertTrue("并发登记引用的 Blob 必须保留：$hash",
+                File(temp.root, "note-material-versions/blobs/$hash").isFile)
+        }
+        secondSnapshot.files.forEachIndexed { index, file ->
+            if (file.sha256 in shared) {
+                assertEquals("第二个版本必须仍能逐块读回共享材料：${file.path}",
+                    minOf(file.sizeBytes, 1_048_576L),
+                    materials.uploadPart(second.id, index, 0, 1_048_576).size.toLong())
+            }
+        }
+    }
+
+    @Test fun retirementGateRejectsLateAcquireUntilReleased() {
+        val usage = NoteMaterialUsage()
+        val held = usage.acquire("note:gate")
+        assertNull("已有占用时不能开始退出", usage.beginRetirement(listOf("note:gate")))
+        held.close()
+
+        val retirement = usage.beginRetirement(listOf("note:gate"))
+        assertNotNull(retirement)
+        try {
+            usage.acquire("note:gate")
+            org.junit.Assert.fail("退出期间新的占用登记必须失败")
+        } catch (_: NoteMaterialBusyException) {
+            // 预期：不能拿到即将删除的原件。
+        }
+        retirement!!.close()
+        usage.acquire("note:gate").close()
+    }
+
+    @Test fun lateHoldAtFinalGateProtectsOriginalsUntilNextAttempt() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+        val api = FakeVersionServer(versionDto(fixture.snapshot)).api
+        val usage = NoteMaterialUsage()
+        var late: java.io.Closeable? = null
+
+        val protected = engine(
+            fixture, jobs, api, usage = usage,
+            beforeRetirement = { late = usage.acquire("note:${fixture.note.id}") },
+        ).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Protected, protected.retention.state)
+        assertNotNull("最终复核边界仍应允许登记占用", late)
+        assertTrue(protected.retention.reason.orEmpty().contains("占用"))
+        assertTrue(File(temp.root, "notes/${fixture.note.id}").isDirectory)
+        assertTrue(File(temp.root, "note-material-versions/${fixture.snapshot.versionId}").isDirectory)
+
+        late!!.close()
+        val cleaned = engine(fixture, jobs, api, usage = usage).attempt(job.id)
+        assertEquals(NoteRetentionState.Cleaned, cleaned.retention.state)
+        assertFalse(File(temp.root, "notes/${fixture.note.id}").exists())
+        assertFalse(File(temp.root, "note-material-versions/${fixture.snapshot.versionId}").exists())
+    }
+
+    @Test fun partialBlobDeletionStaysFailedAndManualRetryFinishes() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+        val api = FakeVersionServer(versionDto(fixture.snapshot)).api
+        val blobBytes = fixture.snapshot.files.map { it.sha256 }.distinct().sumOf { hash ->
+            File(temp.root, "note-material-versions/blobs/$hash").length()
+        }
+
+        val failed = engine(fixture, jobs, api, deleteBlobFile = { false }).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Failed, failed.retention.state)
+        assertTrue(failed.retention.versionCopyReleased)
+        assertTrue("失败必须持久化待删 Blob", failed.retention.pendingBlobHashes.isNotEmpty())
+        assertTrue(failed.retention.failures.any { it.contains("共享材料") })
+        assertFalse("固定版本目录已释放", File(temp.root, "note-material-versions/${fixture.snapshot.versionId}").exists())
+        assertFalse("本机正文已删除", File(temp.root, "notes/${fixture.note.id}").exists())
+        assertFalse("本机录音已删除", File(temp.root, "recordings/${fixture.session.id}").exists())
+        fixture.snapshot.files.map { it.sha256 }.distinct().forEach { hash ->
+            assertTrue("删除失败的 Blob 仍在：$hash", File(temp.root, "note-material-versions/blobs/$hash").isFile)
+        }
+        val firstReleased = failed.retention.releasedBytes
+        assertTrue("已释放字节只应计实际删除项", firstReleased > 0)
+
+        val cleaned = engine(fixture, jobs, api).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Cleaned, cleaned.retention.state)
+        assertEquals("重试只追加本次实际删除的 Blob 字节", blobBytes, cleaned.retention.releasedBytes - firstReleased)
+        fixture.snapshot.files.map { it.sha256 }.distinct().forEach { hash ->
+            assertFalse("重试后 Blob 应回收：$hash", File(temp.root, "note-material-versions/blobs/$hash").exists())
+        }
+    }
+
+    @Test fun historyDeletionFailureStaysFailedAndManualRetryFinishes() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+        val api = FakeVersionServer(versionDto(fixture.snapshot)).api
+        val history = NoteEditHistoryStore(File(temp.root, "notes/.edit-history"))
+        history.save(NoteEditHistory.initial(fixture.note))
+
+        val failed = engine(
+            fixture, jobs, api,
+            deleteHistoryFile = { throw IOException("模拟历史文件暂不可删") },
+        ).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Failed, failed.retention.state)
+        assertTrue(failed.retention.pendingHistoryDelete)
+        assertTrue(failed.retention.failures.any { it.contains("编辑历史") })
+        assertTrue(failed.retention.versionCopyReleased)
+        assertFalse(File(temp.root, "note-material-versions/${fixture.snapshot.versionId}").exists())
+        assertFalse(File(temp.root, "notes/${fixture.note.id}").exists())
+
+        val cleaned = engine(fixture, jobs, api).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Cleaned, cleaned.retention.state)
+        assertFalse(cleaned.retention.pendingHistoryDelete)
+        assertFalse("重试后编辑历史应删除",
+            File(temp.root, "notes/.edit-history/${fixture.note.id}.json").exists())
+    }
+
     private fun uploadedJob(
         snapshot: NoteUploadSnapshot,
         jobs: NoteUploadStore,
@@ -350,17 +490,26 @@ class NoteRetentionTest {
         usage: NoteMaterialUsage = NoteMaterialUsage(),
         target: BoundUploadSession? = binding,
         discard: ((File) -> NoteRetentionStaging.DiscardOutcome)? = null,
-    ) = NoteRetentionEngine(
-        jobs = jobs,
-        materials = NoteMaterialStore.at(fixture.root),
-        notes = NoteFileStore(File(fixture.root, "notes")),
-        recordings = RecordingFileStore(File(fixture.root, "recordings")),
-        history = NoteEditHistoryStore(File(fixture.root, "notes/.edit-history")),
-        usage = usage,
-        api = api,
-        boundTarget = { target },
-        discardStagedCopy = discard ?: { NoteRetentionStaging.discard(it) },
-    )
+        deleteBlobFile: (File) -> Boolean = { it.delete() },
+        deleteHistoryFile: ((String) -> Unit)? = null,
+        beforeRetirement: () -> Unit = {},
+    ): NoteRetentionEngine {
+        val history = NoteEditHistoryStore(File(fixture.root, "notes/.edit-history"))
+        return NoteRetentionEngine(
+            jobs = jobs,
+            materials = NoteMaterialStore.at(fixture.root),
+            notes = NoteFileStore(File(fixture.root, "notes")),
+            recordings = RecordingFileStore(File(fixture.root, "recordings")),
+            history = history,
+            usage = usage,
+            api = api,
+            boundTarget = { target },
+            discardStagedCopy = discard ?: { NoteRetentionStaging.discard(it) },
+            deleteBlobFile = deleteBlobFile,
+            deleteHistoryFile = deleteHistoryFile ?: { history.delete(it) },
+            beforeRetirement = beforeRetirement,
+        )
+    }
 
     private class FakeVersionServer(
         private var dto: NoteMaterialVersionDto,

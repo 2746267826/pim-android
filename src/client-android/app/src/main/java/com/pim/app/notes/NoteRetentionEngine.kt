@@ -30,6 +30,10 @@ internal class NoteRetentionEngine(
     private val recordingProtection: (String) -> NoteRecordingProtection = { NoteRecordingProtection() },
     private val discardStagedCopy: (File) -> NoteRetentionStaging.DiscardOutcome =
         { NoteRetentionStaging.discard(it) },
+    private val deleteBlobFile: (File) -> Boolean = { it.delete() },
+    private val deleteHistoryFile: (String) -> Unit = { history.delete(it) },
+    /** 隔离验收探针：在最终占用复核之前登记一份晚到占用。 */
+    private val beforeRetirement: () -> Unit = {},
 ) {
     suspend fun attempt(jobId: String): NoteUploadJob = NoteRetentionStaging.withCleanupLock {
         NoteUploadJobLocks.withLock(jobId) {
@@ -87,9 +91,16 @@ internal class NoteRetentionEngine(
         val snapshot = runCatching { materials.uploadSnapshot(job.versionId) }.getOrNull()
         if (snapshot == null) {
             if (!materials.hasVersion(job.versionId)) {
-                if (!notes.exists(job.noteId) && job.retention.pendingRecordingIds.isEmpty()) {
-                    return markCleaned(job, "本机固定副本已不存在", deleted = 0, releasedBytes = 0,
-                        failures = emptyList(), cloudVerified = null)
+                if (!notes.exists(job.noteId) && job.retention.pendingRecordingIds.isEmpty() &&
+                    job.retention.pendingBlobHashes.isEmpty() && !job.retention.pendingHistoryDelete) {
+                    return markCleaned(
+                        job,
+                        "本机固定副本已不存在",
+                        deleted = job.retention.deletedPaths,
+                        releasedBytes = job.retention.releasedBytes,
+                        failures = emptyList(),
+                        cloudVerified = job.retention.cloudVerifiedAtMillis,
+                    )
                 }
                 // 上一次已经删除固定版本目录，只剩正文或录音副本没有删成功；继续按
                 // 已核对过的同一任务身份完成剩余副本，不重新猜测版本归属。
@@ -149,7 +160,14 @@ internal class NoteRetentionEngine(
             )
         }
 
-        return deleteLocalCopies(job, snapshot, localNote)
+        beforeRetirement()
+        val retirement = usage.beginRetirement(usedKeys)
+            ?: return protect(job, "最终复核时出现播放、导出或编辑占用；本机原件保留")
+        return try {
+            deleteLocalCopies(job, snapshot, localNote)
+        } finally {
+            retirement.close()
+        }
     }
 
     /**
@@ -192,48 +210,99 @@ internal class NoteRetentionEngine(
             }
         if (!cloud) return protect(job, "服务器重新读回与完整 Uploaded 回执不一致；本机原件保留")
 
+        beforeRetirement()
+        val retirement = usage.beginRetirement(usedKeys)
+            ?: return protect(job, "最终复核时出现播放、导出或编辑占用；本机原件保留")
+        return try {
+            finishRemainder(job, localNote, pendingRecordings)
+        } finally {
+            retirement.close()
+        }
+    }
+
+    /**
+     * 固定版本目录已释放后的续清理。除了正文/录音，还必须继续处理上次未删成功的
+     * Blob 与编辑历史，全部成功才进入 `Cleaned`。
+     */
+    private fun finishRemainder(
+        job: NoteUploadJob,
+        localNote: NoteDocument?,
+        pendingRecordings: List<String>,
+    ): NoteUploadJob {
         val shared = materials.recordingIdsReferencedElsewhere(job.versionId)
         val removableRecordings = pendingRecordings.filter { it !in shared }
-        val noteBytes = localNote?.let { notes.localBytes(job.noteId) } ?: 0L
-        val recordingBytes = removableRecordings.sumOf { recordings.localBytes(it) }
         val staged = mutableListOf<StagedCopy>()
+        val measures = mutableMapOf<StagedCopy, CopyMeasure>()
         try {
             removableRecordings.forEach { id ->
-                recordings.stageForCleanup(id)?.let { staged += StagedCopy(it, CopyKind.Recording, id) }
+                recordings.stageForCleanup(id)?.let { stagedFile ->
+                    val copy = StagedCopy(stagedFile, CopyKind.Recording, id)
+                    staged += copy
+                    measures[copy] = measure(stagedFile)
+                }
             }
-            if (localNote != null) notes.stageForCleanup(job.noteId)?.let {
-                staged += StagedCopy(it, CopyKind.Note, job.noteId)
+            if (localNote != null) notes.stageForCleanup(job.noteId)?.let { stagedFile ->
+                val copy = StagedCopy(stagedFile, CopyKind.Note, job.noteId)
+                staged += copy
+                measures[copy] = measure(stagedFile)
             }
             val blocker = remainderBlocker(job, pendingRecordings, staged)
             if (blocker != null) {
                 val restoreIssues = restore(staged)
                 return protect(job, blocker + restoreSuffix(restoreIssues))
             }
-            val deletedPaths = staged.sumOf { copy -> copy.file.walkTopDown().count { it.isFile } }
-            val failed = firstDiscardFailure(staged)
-            if (failed != null) {
-                val restoreIssues = restore(staged.drop(failed.index))
-                val failedCopy = staged[failed.index]
-                val remainder = staged.drop(failed.index + 1)
-                val pendingRecordings = buildList {
-                    if (failedCopy.kind == CopyKind.Recording && !failed.committed) add(failedCopy.id)
+            val deletion = discardStaged(staged)
+            val failure = deletion.failure
+            if (failure != null) {
+                val restoreIssues = restore(staged.drop(failure.index))
+                val failedCopy = staged[failure.index]
+                val remainder = staged.drop(failure.index + 1)
+                val pending = buildList {
+                    if (failedCopy.kind == CopyKind.Recording && !failure.committed) add(failedCopy.id)
                     addAll(remainder.filter { it.kind == CopyKind.Recording }.map { it.id })
                 }
+                val noteRemoved = staged.take(failure.index).any { it.kind == CopyKind.Note } ||
+                    (failedCopy.kind == CopyKind.Note && failure.committed)
+                val history = finishHistory(job, noteRemoved)
+                val blobs = deletePendingVersionBlobs(job)
                 return markFailed(
                     job,
-                    "本机剩余副本清理未完成：${failed.message}；已提交删除项不回滚，" +
+                    "本机剩余副本清理未完成：${failure.message}；已提交删除项不回滚，" +
                         "可回滚项已恢复${restoreSuffix(restoreIssues)}；可再次检查",
-                    listOf(failed.message) + restoreIssues,
+                    listOf(failure.message) + restoreIssues + listOfNotNull(history.failure) + blobs.failures,
                     versionCopyReleased = true,
-                    pendingRecordingIds = pendingRecordings,
+                    pendingRecordingIds = pending,
+                    pendingBlobHashes = blobs.failedHashes,
+                    pendingHistoryDelete = history.pending,
+                    deletedPaths = job.retention.deletedPaths + deletion.deleted.sumOf { measures.getValue(it).files },
+                    releasedBytes = job.retention.releasedBytes +
+                        deletion.deleted.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
                 )
             }
-            if (staged.any { it.kind == CopyKind.Note }) runCatching { history.delete(job.noteId) }
+            val noteRemoved = staged.any { it.kind == CopyKind.Note }
+            val history = finishHistory(job, noteRemoved)
+            val blobs = deletePendingVersionBlobs(job)
+            val failures = listOfNotNull(history.failure) + blobs.failures
+            if (failures.isNotEmpty()) {
+                return markFailed(
+                    job,
+                    "服务器已确认整版；本机剩余副本已删除，但部分共享材料或编辑历史暂未清理；可再次检查",
+                    failures,
+                    versionCopyReleased = true,
+                    pendingRecordingIds = emptyList(),
+                    pendingBlobHashes = blobs.failedHashes,
+                    pendingHistoryDelete = history.pending,
+                    deletedPaths = job.retention.deletedPaths + staged.sumOf { measures.getValue(it).files },
+                    releasedBytes = job.retention.releasedBytes +
+                        staged.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
+                )
+            }
             return markCleaned(
                 job,
-                "服务器已确认整版；上次遗留的正文或录音副本已清理",
-                deletedPaths,
-                noteBytes + recordingBytes,
+                "服务器已确认整版；上次遗留的正文、录音、共享材料或编辑历史已清理",
+                job.retention.deletedPaths + staged.sumOf { measures.getValue(it).files },
+                job.retention.releasedBytes +
+                    staged.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
                 emptyList(),
                 cloudVerified = System.currentTimeMillis(),
             )
@@ -302,26 +371,30 @@ internal class NoteRetentionEngine(
         localNote: NoteDocument?,
     ): NoteUploadJob {
         val sharedRecordings = materials.recordingIdsReferencedElsewhere(job.versionId)
-        val noteBytes = localNote?.let { notes.localBytes(job.noteId) } ?: 0L
-        val versionBytes = materials.localVersionBytes(job.versionId)
-        val recordingBytes = snapshot.recordings
-            .filter { it.id !in sharedRecordings }
-            .sumOf { session -> recordings.localBytes(session.id) }
         val staged = mutableListOf<StagedCopy>()
+        val measures = mutableMapOf<StagedCopy, CopyMeasure>()
         try {
             // 先暂存固定版本和录音，正文最后暂存/删除；任何一步失败时优先保住正文原件。
-            materials.stageVersionForCleanup(job.versionId)?.let {
-                staged += StagedCopy(it, CopyKind.Version, job.versionId)
+            materials.stageVersionForCleanup(job.versionId)?.let { stagedFile ->
+                val copy = StagedCopy(stagedFile, CopyKind.Version, job.versionId)
+                staged += copy
+                measures[copy] = measure(stagedFile)
             }
             snapshot.recordings
                 .filter { it.id !in sharedRecordings && it.id !in recordingProtection(job.noteId).activeSessionIds }
                 .forEach { session ->
-                    recordings.stageForCleanup(session.id)?.let {
-                        staged += StagedCopy(it, CopyKind.Recording, session.id)
+                    recordings.stageForCleanup(session.id)?.let { stagedFile ->
+                        val copy = StagedCopy(stagedFile, CopyKind.Recording, session.id)
+                        staged += copy
+                        measures[copy] = measure(stagedFile)
                     }
                 }
             if (localNote != null) {
-                notes.stageForCleanup(job.noteId)?.let { staged += StagedCopy(it, CopyKind.Note, job.noteId) }
+                notes.stageForCleanup(job.noteId)?.let { stagedFile ->
+                    val copy = StagedCopy(stagedFile, CopyKind.Note, job.noteId)
+                    staged += copy
+                    measures[copy] = measure(stagedFile)
+                }
             }
             // 改名之后再做一次占用/冲突检查。发现变化就完整恢复，不赌竞态窗口。
             val blocker = remainderBlocker(job, snapshot.recordings.map { it.id }, staged) ?: run {
@@ -332,37 +405,63 @@ internal class NoteRetentionEngine(
                 val restoreIssues = restore(staged)
                 return protect(job, blocker + restoreSuffix(restoreIssues))
             }
-            val deletedPaths = staged.sumOf { copy -> copy.file.walkTopDown().count { it.isFile } }
-            val failed = firstDiscardFailure(staged)
-            if (failed != null) {
-                val remaining = staged.drop(failed.index)
-                val restoreIssues = restore(remaining)
-                val failedCopy = staged[failed.index]
+            val deletion = discardStaged(staged)
+            val failure = deletion.failure
+            if (failure != null) {
+                val restoreIssues = restore(staged.drop(failure.index))
+                val failedCopy = staged[failure.index]
                 val versionReleased = staged.take(failed.index).any { it.kind == CopyKind.Version } ||
-                    (failedCopy.kind == CopyKind.Version && failed.committed)
+                    (failedCopy.kind == CopyKind.Version && failure.committed)
                 val pendingRecordings = buildList {
-                    if (failedCopy.kind == CopyKind.Recording && !failed.committed) add(failedCopy.id)
-                    addAll(staged.drop(failed.index + 1).filter { it.kind == CopyKind.Recording }.map { it.id })
+                    if (failedCopy.kind == CopyKind.Recording && !failure.committed) add(failedCopy.id)
+                    addAll(staged.drop(failure.index + 1).filter { it.kind == CopyKind.Recording }.map { it.id })
                 }
-                val blobFailures = if (versionReleased) deleteVersionBlobs(job, snapshot) else emptyList()
+                val noteRemoved = staged.take(failure.index).any { it.kind == CopyKind.Note } ||
+                    (failedCopy.kind == CopyKind.Note && failure.committed)
+                val history = finishHistory(job, noteRemoved)
+                val blobs = if (versionReleased) deleteVersionBlobs(job, snapshot) else BlobCleanupResult()
                 return markFailed(
                     job,
-                    "本机清理未完成：${failed.message}；已提交删除项不回滚，" +
+                    "本机清理未完成：${failure.message}；已提交删除项不回滚，" +
                         "可回滚项已恢复${restoreSuffix(restoreIssues)}；可再次检查",
-                    listOf(failed.message) + restoreIssues + blobFailures,
+                    listOf(failure.message) + restoreIssues +
+                        listOfNotNull(history.failure) + blobs.failures,
                     versionCopyReleased = versionReleased,
                     pendingRecordingIds = pendingRecordings,
+                    pendingBlobHashes = blobs.failedHashes,
+                    pendingHistoryDelete = history.pending,
+                    deletedPaths = job.retention.deletedPaths +
+                        deletion.deleted.sumOf { measures.getValue(it).files },
+                    releasedBytes = job.retention.releasedBytes +
+                        deletion.deleted.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
                 )
             }
-            if (staged.any { it.kind == CopyKind.Note }) runCatching { history.delete(job.noteId) }
-            val failures = deleteVersionBlobs(job, snapshot)
+            val noteRemoved = staged.any { it.kind == CopyKind.Note }
+            val history = finishHistory(job, noteRemoved)
+            val blobs = deleteVersionBlobs(job, snapshot)
+            val failures = listOfNotNull(history.failure) + blobs.failures
+            if (failures.isNotEmpty()) {
+                return markFailed(
+                    job,
+                    "服务器已确认整版；本机固定副本已删除，但部分共享材料或编辑历史暂未清理；可再次检查",
+                    failures,
+                    versionCopyReleased = true,
+                    pendingRecordingIds = emptyList(),
+                    pendingBlobHashes = blobs.failedHashes,
+                    pendingHistoryDelete = history.pending,
+                    deletedPaths = job.retention.deletedPaths +
+                        staged.sumOf { measures.getValue(it).files },
+                    releasedBytes = job.retention.releasedBytes +
+                        staged.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
+                )
+            }
             return markCleaned(
                 job,
-                if (failures.isEmpty()) "服务器已确认整版；本机固定副本已清理"
-                else "服务器已确认整版；本机固定副本已清理，部分共享材料暂未回收",
-                deletedPaths,
-                noteBytes + versionBytes + recordingBytes,
-                failures,
+                "服务器已确认整版；本机固定副本已清理",
+                job.retention.deletedPaths + staged.sumOf { measures.getValue(it).files },
+                job.retention.releasedBytes +
+                    staged.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
+                emptyList(),
                 cloudVerified = System.currentTimeMillis(),
             )
         } catch (error: CancellationException) {
@@ -374,10 +473,34 @@ internal class NoteRetentionEngine(
         }
     }
 
-    private fun deleteVersionBlobs(job: NoteUploadJob, snapshot: NoteUploadSnapshot): List<String> {
-        val keep = materials.blobHashesReferencedElsewhere(job.versionId)
-        val candidates = snapshot.files.map { it.sha256 }.filter { it !in keep }
-        return materials.deleteUnreferencedBlobs(candidates)
+    private fun deleteVersionBlobs(job: NoteUploadJob, snapshot: NoteUploadSnapshot): BlobCleanupResult {
+        return materials.deleteUnreferencedBlobsForVersion(
+            job.versionId,
+            snapshot.files.map { it.sha256 },
+            deleteBlobFile,
+        )
+    }
+
+    private fun deletePendingVersionBlobs(job: NoteUploadJob): BlobCleanupResult {
+        if (job.retention.pendingBlobHashes.isEmpty()) return BlobCleanupResult()
+        return materials.deleteUnreferencedBlobsForVersion(
+            job.versionId,
+            job.retention.pendingBlobHashes,
+            deleteBlobFile,
+        )
+    }
+
+    private data class HistoryCleanup(val failure: String?, val pending: Boolean)
+
+    /** 只有正文已不再是完整本机副本时才删除编辑历史；失败保持可重试标记。 */
+    private fun finishHistory(job: NoteUploadJob, noteRemoved: Boolean): HistoryCleanup {
+        if (!noteRemoved && !job.retention.pendingHistoryDelete) return HistoryCleanup(null, false)
+        val error = runCatching { deleteHistoryFile(job.noteId) }.exceptionOrNull()
+            ?: return HistoryCleanup(null, false)
+        return HistoryCleanup(
+            "编辑历史暂未清理：${error.message ?: error.javaClass.simpleName}",
+            pending = true,
+        )
     }
 
     private data class DiscardFailure(
@@ -387,18 +510,44 @@ internal class NoteRetentionEngine(
         val kind: CopyKind,
     )
 
-    /** 按暂存顺序删除；返回第一个失败项的下标、是否已提交删除和可读原因。 */
-    private fun firstDiscardFailure(staged: List<StagedCopy>): DiscardFailure? {
+    private data class DiscardAttempt(
+        val failure: DiscardFailure?,
+        val deleted: List<StagedCopy>,
+    )
+
+    /** 按暂存顺序删除；返回已完整删除的副本和第一个失败项。 */
+    private fun discardStaged(staged: List<StagedCopy>): DiscardAttempt {
+        val deleted = mutableListOf<StagedCopy>()
         staged.forEachIndexed { index, copy ->
             when (val outcome = discardStagedCopy(copy.file)) {
-                NoteRetentionStaging.DiscardOutcome.Deleted -> Unit
+                NoteRetentionStaging.DiscardOutcome.Deleted -> deleted += copy
                 is NoteRetentionStaging.DiscardOutcome.NotDeleted ->
-                    return DiscardFailure(index, "${copyLabel(copy.kind)}删除未提交：${outcome.reason}", false, copy.kind)
+                    return DiscardAttempt(
+                        DiscardFailure(index, "${copyLabel(copy.kind)}删除未提交：${outcome.reason}", false, copy.kind),
+                        deleted,
+                    )
                 is NoteRetentionStaging.DiscardOutcome.Incomplete ->
-                    return DiscardFailure(index, "${copyLabel(copy.kind)}删除已提交但未完成：${outcome.reason}", true, copy.kind)
+                    return DiscardAttempt(
+                        DiscardFailure(index, "${copyLabel(copy.kind)}删除已提交但未完成：${outcome.reason}", true, copy.kind),
+                        deleted,
+                    )
             }
         }
-        return null
+        return DiscardAttempt(null, deleted)
+    }
+
+    private data class CopyMeasure(val bytes: Long, val files: Int)
+
+    private fun measure(root: File): CopyMeasure {
+        var bytes = 0L
+        var files = 0
+        root.walkTopDown().forEach { file ->
+            if (file.isFile) {
+                files++
+                bytes += runCatching { file.length() }.getOrDefault(0L)
+            }
+        }
+        return CopyMeasure(bytes, files)
     }
 
     private data class CloudCheck(val matches: Boolean, val currentChanged: Boolean = false)
@@ -476,13 +625,21 @@ internal class NoteRetentionEngine(
         failures: List<String>,
         versionCopyReleased: Boolean = job.retention.versionCopyReleased,
         pendingRecordingIds: List<String> = job.retention.pendingRecordingIds,
+        pendingBlobHashes: List<String> = job.retention.pendingBlobHashes,
+        pendingHistoryDelete: Boolean = job.retention.pendingHistoryDelete,
+        deletedPaths: Int = job.retention.deletedPaths,
+        releasedBytes: Long = job.retention.releasedBytes,
     ): NoteUploadJob = updateRetention(
         job,
         NoteRetentionState.Failed,
         reason,
+        deletedPaths = deletedPaths,
+        releasedBytes = releasedBytes,
         failures = failures,
         versionCopyReleased = versionCopyReleased,
         pendingRecordingIds = pendingRecordingIds,
+        pendingBlobHashes = pendingBlobHashes,
+        pendingHistoryDelete = pendingHistoryDelete,
     )
 
     private fun markCleaned(
@@ -502,6 +659,8 @@ internal class NoteRetentionEngine(
         failures = failures,
         versionCopyReleased = false,
         pendingRecordingIds = emptyList(),
+        pendingBlobHashes = emptyList(),
+        pendingHistoryDelete = false,
     )
 
     private fun updateRetention(
@@ -515,6 +674,8 @@ internal class NoteRetentionEngine(
         crossDeviceBlocked: Boolean = job.retention.crossDeviceResolutionBlocked,
         versionCopyReleased: Boolean = job.retention.versionCopyReleased,
         pendingRecordingIds: List<String> = job.retention.pendingRecordingIds,
+        pendingBlobHashes: List<String> = job.retention.pendingBlobHashes,
+        pendingHistoryDelete: Boolean = job.retention.pendingHistoryDelete,
     ): NoteUploadJob = jobs.update(job.id) {
         it.copy(
             retention = NoteRetentionInfo(
@@ -529,6 +690,8 @@ internal class NoteRetentionEngine(
                 crossDeviceResolutionBlocked = crossDeviceBlocked,
                 versionCopyReleased = versionCopyReleased,
                 pendingRecordingIds = pendingRecordingIds.take(64),
+                pendingBlobHashes = pendingBlobHashes.take(2_000),
+                pendingHistoryDelete = pendingHistoryDelete,
             ),
         )
     }.also { updated ->

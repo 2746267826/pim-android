@@ -36,6 +36,23 @@
 `pendingRecordingIds`，下次检查继续清理剩余副本。成功/失败日志只包含任务、版本、笔记、
 字节、原因和失败项，不含正文、音频、令牌或私有标识。
 
+### 并发与失败边界
+
+- **Blob 引用复核与删除同一临界区**：`NoteMaterialStore.deleteUnreferencedBlobsForVersion`
+  在 `diskLock` 内重新扫描所有其他固定版本的 `manifest.json`/`files.json` 后再删除候选。
+  准备任务在旧候选集合确定后复用同一 SHA-256 并登记新引用时，旧候选不会删掉新版仍需的
+  Blob。`NoteRetentionEngine` 不再分开调用引用扫描与删除。
+- **占用退出闸门**：最终云端复核通过后，`NoteMaterialUsage.beginRetirement` 在同一把锁内
+  复核 `note:`/`version:`/`recording:` 键并把它们标为正在退出。此后新的编辑、播放、导出
+  登记会收到 `NoteMaterialBusyException`，不能在删除提交窗口拿到即将删除的原件；复核
+  失败或清理回滚时关闭 `Retiring` 恢复登记。编辑页/播放入口会提示稍后重试，导出失败
+  保留原件和固定材料。
+- **部分失败可续清**：只有全部副本、Blob 与编辑历史都成功才写 `Cleaned`。Blob 删除失败
+  进入 `Failed` 并持久化 `pendingBlobHashes`；编辑历史失败进入 `Failed` 并持久化
+  `pendingHistoryDelete`。固定版本目录已释放时仍可由“检查当前保留项”重试剩余项。
+  `releasedBytes` 只累计实际删除的暂存文件字节与成功删除的 Blob 字节；仍被其他版本
+  引用或删除失败的 Blob 不计入。
+
 ## 保护矩阵
 
 | 场景 | 状态 | 行为 |
@@ -45,9 +62,12 @@
 | 只看到另一个 current / 回执过期 | `Protected` | 保留本机原件，等待重新读回 |
 | 本机修订已更新或正文摘要不一致 | `Protected` | 不删除可能包含新编辑的正文 |
 | 编辑、播放、导出、上传重试占用 | `Protected` | 进程内占用消失后可再次检查 |
+| 最终复核后才登记占用 | `Protected`/拒绝登记 | 闸门内已登记的占用保留原件；闸门后的新登记快速失败并提示重试 |
 | 共享 Blob/录音仍被其他版本引用 | 保留共享项 | 只回收无引用的 Blob/录音 |
+| Blob 引用在旧候选确定后才登记 | 保留共享项 | 原子复核与删除在同一临界区完成 |
 | 账号或服务器切换 | `Protected` | 回到原目标后重试 |
 | 暂存/删除失败 | `Failed` | 保留仍存在的原件，记录原因并支持再次检查 |
+| Blob 或编辑历史部分失败 | `Failed` | 固定版本已释放时仍保留待删 Blob/历史标记，手动入口继续清理 |
 | 全局解决回执缺失 | `BLOCKED` | 已发布 OpenAPI 无解决回执字段；不得用本机 `resolutionVersionId` 推断远端解析 |
 
 ## Q07 设置入口
@@ -79,9 +99,16 @@
 
 - 单元/隔离：`NoteRetentionTest`（Robolectric）覆盖普通清理、完整冲突保护、另一个 current、
   过期摘要、修订变化、共享 Blob/录音、编辑/导出/账号切换占用、暂存失败重试、
-  远端 current 无本机解决回执保护。
+  远端 current 无本机解决回执保护、旧候选之后登记 Blob 引用、最终闸门晚到占用、
+  Blob 删除失败续清与编辑历史删除失败续清；`NoteRetentionStagingTest` 覆盖暂存回滚、
+  已提交删除不恢复、同名双留和恢复与清理串行。
 - 仪器：`NativeNoteUploadTest#uploadedVersionCleansLocalCopiesAndCloudVersionRemainsReadable`
-  与 `NativeNoteUploadTest#completeConflictKeepsBothCopiesAndExplicitLocalResolutionCleansOnlyResolvedCandidate`，
+  与 `NativeNoteUploadTest#completeConflictKeepsBothCopiesAndExplicitLocalResolutionCleansOnlyResolvedCandidate`；
+  新增 `#lateBlobReferenceAtCleanupGateKeepsSharedMaterial`（真实隔离服务上传后，在旧候选
+  之后登记共享 Blob 引用并逐块读回）、`#lateEditorHoldAtCleanupGateProtectsUntilManualRetry`
+  （最终闸门登记占用后保留原件并由正式手动入口完成清理）与
+  `#partialBlobDeletionStaysFailedAndManualEntryFinishes`（Blob 删除失败后保持 `Failed`
+  与待删清单，手动入口只追加实际删除字节并完成），
   只在隔离 loopback Test API 作业运行；固定账号 `notes-qa-alice`，固定 API SHA
   `20edae19b56d86711a135655faf4f89dcfe9ed13`。
 - 所有 Android 构建/测试只走 GitHub Actions；本机不运行 Gradle、AVD 或真机。

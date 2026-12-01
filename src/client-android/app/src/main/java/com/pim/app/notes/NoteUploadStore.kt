@@ -37,6 +37,10 @@ data class NoteRetentionInfo(
     /** 固定版本目录已经删除，但正文或录音副本上次删除失败仍需继续清理。 */
     val versionCopyReleased: Boolean = false,
     val pendingRecordingIds: List<String> = emptyList(),
+    /** 固定版本目录已删除，但上次未删成功的 Blob；手动入口会重新原子复核引用后重试。 */
+    val pendingBlobHashes: List<String> = emptyList(),
+    /** 正文副本已不再完整，但编辑历史上次删除失败仍需重试。 */
+    val pendingHistoryDelete: Boolean = false,
 )
 
 /** Private queue metadata. Tokens never enter this record, WorkData, or material archives. */
@@ -135,6 +139,9 @@ class NoteUploadStore(private val root: File) {
         require(job.retention.pendingRecordingIds.size <= 64 &&
             job.retention.pendingRecordingIds.distinct().size == job.retention.pendingRecordingIds.size &&
             job.retention.pendingRecordingIds.all(::validNoteId))
+        require(job.retention.pendingBlobHashes.size <= 2_000 &&
+            job.retention.pendingBlobHashes.distinct().size == job.retention.pendingBlobHashes.size &&
+            job.retention.pendingBlobHashes.all(::validMaterialDigest))
         job.serverUpload?.let {
             require(it.versionId == job.versionId && it.noteId == job.noteId && it.baseVersionId == job.baseVersionId)
             require(it.phase in setOf("Uploading", "Uploaded", "Conflict"))

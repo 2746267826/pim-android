@@ -181,6 +181,12 @@ private fun RetentionItemRow(item: NoteRetentionItem, context: android.content.C
         }
         item.reason?.takeIf { it.isNotBlank() }?.let { append("：$it") }
         if (item.crossDeviceResolutionBlocked) append("（跨设备解决回执缺失，按 BLOCKED 保留）")
+        if (item.state == NoteRetentionState.Failed) {
+            item.failures.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
+                append(" · ")
+                append(it.take(120))
+            }
+        }
         if (item.state == NoteRetentionState.Cleaned && item.releasedBytes > 0) {
             append(" · 释放约 ")
             append(android.text.format.Formatter.formatShortFileSize(context, item.releasedBytes))

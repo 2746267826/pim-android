@@ -70,7 +70,11 @@ class NoteMaterialRepository @Inject constructor(
 
     suspend fun export(id: String, open: () -> OutputStream) = withContext(Dispatchers.IO) {
         val job = currentCoroutineContext()
-        val hold = usage.acquire("version:$id")
+        val hold = try {
+            usage.acquire("version:$id")
+        } catch (_: NoteMaterialBusyException) {
+            throw IOException("固定版本正在完成本机清理；请稍后重新导出")
+        }
         try { open().use { store.export(id, it) { job.ensureActive() } } }
         catch (error: CancellationException) { throw error }
         catch (error: Exception) {

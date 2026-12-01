@@ -691,6 +691,155 @@ class NativeNoteUploadTest {
         shot("conflict-resolution-cleaned")
     }
 
+    // Q07 隔离：旧候选集合确定后，另一固定版本才登记相同 SHA-256；清理的最终引用
+    // 复核与删除必须在同一临界区完成，保留新版本仍需要的 Blob 并支持逐块读回。
+    @Test fun lateBlobReferenceAtCleanupGateKeepsSharedMaterial() {
+        login("notes-qa-alice")
+        val uniquePhotoColor = 0xFF000000.toInt() or (System.nanoTime().toInt() and 0x00FFFFFF)
+        val (_, versionA) = prepare(false, audioSeconds = 1, photoColor = uniquePhotoColor)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshotA = store.uploadSnapshot(versionA)
+        val noteId = snapshotA.noteId
+        submit(versionA)
+        val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
+        // 编辑页占用仍在，自动清理被挡住；这里固定清理入口拿到的旧候选集合。
+        val staleCandidates = snapshotA.files.map { it.sha256 }
+        val oldScan = store.blobHashesReferencedElsewhere(versionA)
+        val later = NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId).nextRevision()
+        val input = store.create(later, snapshotA.recordings)
+        store.prepare(input.id)
+        val late = input.id
+        val snapshotLate = store.uploadSnapshot(late)
+        val shared = snapshotA.files.map { it.sha256 }.toSet()
+            .intersect(snapshotLate.files.map { it.sha256 }.toSet())
+        assertTrue("晚到固定版本必须与已清理版本共享材料", shared.isNotEmpty())
+        val uniquePhoto = snapshotA.files.first { it.kind == NoteMaterialKind.Photo }.sha256
+        assertTrue("晚到固定版本必须共享本次唯一照片：$uniquePhoto", uniquePhoto in shared)
+        assertTrue("旧引用扫描必须发生在晚到版本登记之前", uniquePhoto !in oldScan)
+        event("late-blob-registered version=$late note=$noteId shared=${shared.size}")
+
+        val cleanup = store.deleteUnreferencedBlobsForVersion(versionA, staleCandidates)
+
+        assertTrue("原子复核后共享 Blob 不应报告删除失败：${cleanup.failures}", cleanup.failures.isEmpty())
+        assertEquals(emptyList<String>(), cleanup.failedHashes)
+        shared.forEach { hash ->
+            assertTrue("晚到登记引用的 Blob 必须保留：$hash",
+                File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").isFile)
+        }
+        snapshotLate.files.forEachIndexed { index, file ->
+            if (file.sha256 in shared) {
+                val part = store.uploadPart(late, index, 0, 1_048_576)
+                assertEquals("晚到固定版本应能读回共享材料：${file.path}",
+                    minOf(file.sizeBytes, 1_048_576L), part.size.toLong())
+            }
+        }
+        event("late-blob-kept a=$versionA late=$late shared=${shared.size} job=${job.id}")
+        shot("late-blob-kept")
+    }
+
+    // Q07 隔离：最终复核之后、删除提交之前仍允许登记编辑占用；该占用必须保留原件，
+    // 释放后同一任务的正式手动入口仍能完成清理。
+    @Test fun lateEditorHoldAtCleanupGateProtectsUntilManualRetry() {
+        login("notes-qa-alice")
+        val (_, versionA) = prepare(false, audioSeconds = 1)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = store.uploadSnapshot(versionA)
+        val noteId = snapshot.noteId
+        submit(versionA)
+        val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
+        finishEditorAndAwaitHoldRelease(noteId)
+        val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+        var late: java.io.Closeable? = null
+        val engine = retentionEngine(
+            usage = deps.usage(),
+            beforeRetirement = { late = deps.usage().acquire("note:$noteId") },
+        )
+
+        val protected = runBlocking { engine.attempt(job.id) }
+
+        assertEquals(NoteRetentionState.Protected, protected.retention.state)
+        assertNotNull("最终复核边界必须允许登记晚到占用", late)
+        assertTrue(protected.retention.reason.orEmpty().contains("占用"))
+        assertTrue(File(context.noBackupFilesDir, "notes/$noteId").isDirectory)
+        assertTrue(File(context.noBackupFilesDir, "note-material-versions/$versionA").isDirectory)
+        assertTrue(File(context.noBackupFilesDir, "recordings/${snapshot.recordings.first().id}").isDirectory)
+        event("late-hold-protected job=${job.id} version=$versionA reason=${protected.retention.reason}")
+
+        late!!.close()
+        runBlocking { deps.retention().retryNow() }
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Cleaned }
+        val cleaned = jobs.read(job.id)
+        assertFalse(File(context.noBackupFilesDir, "notes/$noteId").exists())
+        assertFalse(File(context.noBackupFilesDir, "note-material-versions/$versionA").exists())
+        val remote = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
+        assertEquals("Uploaded", remote.upload.phase)
+        assertEquals(snapshot.inputJson, remote.inputJson)
+        assertEquals(snapshot.manifestJson, remote.manifestJson)
+        event("late-hold-retry-cleaned job=${job.id} bytes=${cleaned.retention.releasedBytes}")
+        shot("late-hold-retry-cleaned")
+    }
+
+    // Q07 隔离：固定版本和本机副本已删、仅 Blob 删除失败时必须保持 Failed 与待删清单；
+    // 正式手动入口重试只追加实际删除的字节并完成。
+    @Test fun partialBlobDeletionStaysFailedAndManualEntryFinishes() {
+        login("notes-qa-alice")
+        val (_, versionA) = prepare(false, audioSeconds = 1)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = store.uploadSnapshot(versionA)
+        val noteId = snapshot.noteId
+        submit(versionA)
+        val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
+        finishEditorAndAwaitHoldRelease(noteId)
+        val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+        val engine = retentionEngine(usage = deps.usage(), deleteBlobFile = { false })
+
+        val failed = runBlocking { engine.attempt(job.id) }
+
+        assertEquals(NoteRetentionState.Failed, failed.retention.state)
+        assertTrue(failed.retention.versionCopyReleased)
+        assertTrue("失败必须保留待删 Blob 清单", failed.retention.pendingBlobHashes.isNotEmpty())
+        assertTrue(failed.retention.failures.any { it.contains("共享材料") })
+        assertFalse("固定版本目录已释放",
+            File(context.noBackupFilesDir, "note-material-versions/$versionA").exists())
+        assertFalse("本机正文已删除", File(context.noBackupFilesDir, "notes/$noteId").exists())
+        snapshot.recordings.forEach { session ->
+            assertFalse("本机录音已删除", File(context.noBackupFilesDir, "recordings/${session.id}").exists())
+        }
+        snapshot.files.map { it.sha256 }.distinct().forEach { hash ->
+            assertTrue("删除失败的 Blob 仍在：$hash",
+                File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").isFile)
+        }
+        val firstReleased = failed.retention.releasedBytes
+        assertTrue("部分失败仍按实际删除量记账", firstReleased > 0)
+        event("partial-blob-failed job=${job.id} pending=${failed.retention.pendingBlobHashes.size} " +
+            "bytes=$firstReleased failures=${failed.retention.failures.size}")
+
+        runBlocking { deps.retention().retryNow() }
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Cleaned }
+        val cleaned = jobs.read(job.id)
+        assertTrue("手动入口重试后释放字节增加：${cleaned.retention.releasedBytes}",
+            cleaned.retention.releasedBytes > firstReleased)
+        snapshot.files.map { it.sha256 }.distinct().forEach { hash ->
+            assertFalse("重试后 Blob 应回收：$hash",
+                File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").exists())
+        }
+        val remote = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
+        assertEquals("Uploaded", remote.upload.phase)
+        val api = reader()
+        snapshot.files.take(3).forEachIndexed { index, file ->
+            val response = runBlocking { api.downloadNoteMaterialFile(versionA, index) }
+            assertTrue("清理后云端文件仍可读回：${file.path}", response.isSuccessful)
+            val bytes = checkNotNull(response.body()).bytes()
+            assertEquals(file.sizeBytes, bytes.size.toLong())
+            assertEquals(file.sha256, digestBytes(bytes))
+        }
+        event("partial-blob-retried job=${job.id} bytes=${cleaned.retention.releasedBytes}")
+        shot("partial-blob-retried")
+    }
+
     /** 通过正式编辑页的 Markdown 源码输入面写入正文，等仓库把新修订保存到磁盘。 */
     private fun editBodyThroughProductionEditor(text: String) {
         val activity = checkNotNull(editor)
@@ -771,6 +920,35 @@ class NativeNoteUploadTest {
         if (previous != null && previous !== editor) instrumentation.runOnMainSync { previous.finish() }
     }
 
+    private fun finishEditorAndAwaitHoldRelease(noteId: String) {
+        instrumentation.runOnMainSync { checkNotNull(editor).finish() }
+        editor = null
+        compose.waitUntil(10_000) {
+            EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+                .usage().firstHeld(listOf("note:$noteId")) == null
+        }
+    }
+
+    private fun retentionEngine(
+        usage: NoteMaterialUsage,
+        deleteBlobFile: (File) -> Boolean = { it.delete() },
+        beforeRetirement: () -> Unit = {},
+    ): NoteRetentionEngine {
+        val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+        return NoteRetentionEngine(
+            jobs = jobs,
+            materials = NoteMaterialStore.at(context.noBackupFilesDir),
+            notes = NoteFileStore(File(context.noBackupFilesDir, "notes")),
+            recordings = RecordingFileStore(File(context.noBackupFilesDir, "recordings")),
+            history = NoteEditHistoryStore(File(context.noBackupFilesDir, "notes/.edit-history")),
+            usage = usage,
+            api = reader(),
+            boundTarget = { deps.uploads().target()?.binding },
+            deleteBlobFile = deleteBlobFile,
+            beforeRetirement = beforeRetirement,
+        )
+    }
+
     private fun readCurrent(noteId: String) = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
 
     private fun readListPointer(noteId: String) = runBlocking {
@@ -819,6 +997,7 @@ class NativeNoteUploadTest {
         includePhoto: Boolean = true,
         title: String = "上传验收固定稿A",
         audioSeconds: Int = if (largeAudio) 150 else 0,
+        photoColor: Int = android.graphics.Color.BLUE,
     ): Pair<NotesViewModel, String> {
         compose.onNodeWithTag("pim-nav-notes").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("notes-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
@@ -840,7 +1019,7 @@ class NativeNoteUploadTest {
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
         val blocks = buildList {
             add(markdownBlock("# 合成课堂\n\n保留全部原文和材料。"))
-            if (includePhoto) add(files.importPhoto(noteId, syntheticPhoto().inputStream()))
+            if (includePhoto) add(files.importPhoto(noteId, syntheticPhoto(photoColor).inputStream()))
             add(withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(10f, 20f), InkPoint(80f, 90f)))))))
         }
         compose.runOnUiThread {
@@ -859,9 +1038,9 @@ class NativeNoteUploadTest {
         return model to versionId
     }
 
-    private fun syntheticPhoto(): ByteArray = ByteArrayOutputStream().also { output ->
+    private fun syntheticPhoto(color: Int = android.graphics.Color.BLUE): ByteArray = ByteArrayOutputStream().also { output ->
         val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(android.graphics.Color.BLUE)
+        bitmap.eraseColor(color)
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
         bitmap.recycle()
     }.toByteArray()

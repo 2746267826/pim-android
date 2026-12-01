@@ -13,6 +13,9 @@ private val DarkText = Color(0xFFE8EEF8)
 
 internal fun pimColor(argb: Int): Color = Color(argb)
 
+internal val PimPhotoViewerBackground = Color(0xFF000000)
+internal val PimPhotoViewerForeground = Color(0xFFFFFFFF)
+
 internal val PimLightColorScheme = lightColorScheme(
     primary = LightPrimary,
     onPrimary = Paper,

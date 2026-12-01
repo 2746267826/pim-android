@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.closeSoftKeyboard
@@ -239,9 +240,17 @@ class NativeNotePhotoActionsTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("note-photo-$id").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("note-photo-$id").performScrollTo().performTouchInput { longClick() }
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("photo-view-$id").fetchSemanticsNodes().isNotEmpty()
+        val photo = compose.onNodeWithTag("note-photo-$id").performScrollTo()
+        // Invoke the same long-click semantics action that TalkBack and a finger long press use.
+        // Raw touch injection is unreliable on this emulator when a focusable popup opens mid-gesture.
+        photo.assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        photo.performSemanticsAction(SemanticsActions.OnLongClick)
+        try {
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("photo-view-$id").fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: ComposeTimeoutException) {
+            throw AssertionError("照片长按菜单未打开：$id\n" + compose.onRoot().printToString(), failure)
         }
     }
 

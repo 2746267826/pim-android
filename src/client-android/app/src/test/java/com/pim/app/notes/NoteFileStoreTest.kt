@@ -8,6 +8,7 @@ import android.util.AtomicFile
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import com.pim.app.resetFileProviderPathCache
 import com.pim.app.recording.RecordingEngine
 import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingProblem
@@ -20,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -35,6 +37,8 @@ import org.robolectric.annotation.GraphicsMode
 class NoteFileStoreTest {
     @get:Rule val temp = TemporaryFolder()
     private val store get() = NoteFileStore(temp.root)
+
+    @Before fun resetFileProviderCache() = resetFileProviderPathCache()
 
     @Test fun richInsertionSurvivesStoreRecreationOutsideActivityBundleAndRejectsTraversal() {
         val original = "**" + "中文原文".repeat(30_000) + "**"

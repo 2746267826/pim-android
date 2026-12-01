@@ -6,12 +6,14 @@ import android.graphics.Color
 import android.content.ClipboardManager
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import com.pim.app.resetFileProviderPathCache
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -26,6 +28,8 @@ import org.robolectric.annotation.GraphicsMode
 class PhotoEditTest {
     @get:Rule val temp = TemporaryFolder()
     private val store get() = NoteFileStore(temp.root)
+
+    @Before fun resetFileProviderCache() = resetFileProviderPathCache()
 
     @Test fun recipeRoundTripsUnknownFieldsAndRejectsOutOfRangeEdits() {
         val edit = PhotoEdit(
@@ -149,7 +153,7 @@ class PhotoEditTest {
             writeBytes(twoTonePng())
         }
         val result = copyPhotoToSystemClipboard(app, source)
-        assertTrue(result.isSuccess)
+        assertTrue(result.exceptionOrNull()?.stackTraceToString(), result.isSuccess)
         val uri = app.getSystemService(ClipboardManager::class.java)
             .primaryClip?.getItemAt(0)?.uri
         assertNotNull(uri)

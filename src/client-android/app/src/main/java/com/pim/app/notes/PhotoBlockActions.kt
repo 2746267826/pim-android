@@ -44,7 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import com.pim.app.ui.theme.PimPhotoViewerBackground
+import com.pim.app.ui.theme.PimPhotoViewerForeground
 import com.pim.app.ui.theme.PimTheme
+import com.pim.app.ui.theme.pimColor
 import java.io.File
 import java.util.UUID
 import kotlin.math.min
@@ -204,7 +207,10 @@ internal fun PhotoViewerDialog(displayFile: () -> File, onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black).testTag("photo-viewer")) {
+        Box(
+            Modifier.fillMaxSize().background(PimPhotoViewerBackground)
+                .testTag("photo-viewer"),
+        ) {
             val image = bitmap
             if (image != null) {
                 Image(
@@ -217,14 +223,18 @@ internal fun PhotoViewerDialog(displayFile: () -> File, onClose: () -> Unit) {
                     contentScale = ContentScale.Fit,
                 )
             } else {
-                Text("照片读取中或原文件不可读取；原材料仍保留", Modifier.align(Alignment.Center), color = Color.White)
+                Text(
+                    "照片读取中或原文件不可读取；原材料仍保留",
+                    Modifier.align(Alignment.Center),
+                    color = PimPhotoViewerForeground,
+                )
             }
             IconButton(
                 onClick = onClose,
                 modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                    .background(PimPhotoViewerBackground.copy(alpha = 0.45f), CircleShape)
                     .testTag("photo-viewer-close"),
-            ) { Icon(Icons.Default.Close, "关闭大图", tint = Color.White) }
+            ) { Icon(Icons.Default.Close, "关闭大图", tint = PimPhotoViewerForeground) }
         }
     }
 }
@@ -252,6 +262,8 @@ internal fun PhotoEditDialog(
     val handleRadius = with(LocalDensity.current) { 22.dp.toPx() }
     val extras = initialEdit?.extras ?: JsonObject(emptyMap())
     val cropHandleColor = MaterialTheme.colorScheme.primary
+    val cropShadeColor = PimPhotoViewerBackground.copy(alpha = 0.48f)
+    val cropHandleFill = PimPhotoViewerForeground
 
     fun save() {
         val edit = PhotoEdit(crop, strokes, extras)
@@ -279,7 +291,7 @@ internal fun PhotoEditDialog(
                     ) { Text("保存") }
                 }
                 Box(
-                    Modifier.weight(1f).fillMaxWidth().background(Color.Black)
+                    Modifier.weight(1f).fillMaxWidth().background(PimPhotoViewerBackground)
                         .onSizeChanged { boxSize = it }
                         .testTag("photo-editor-canvas"),
                 ) {
@@ -368,6 +380,8 @@ internal fun PhotoEditDialog(
                                 drawCropOverlay(
                                     crop, rect, handleRadius,
                                     cropHandleColor,
+                                    cropShadeColor,
+                                    cropHandleFill,
                                 )
                             }
                             if (rect != Rect.Zero) {
@@ -383,14 +397,21 @@ internal fun PhotoEditDialog(
                             Text(
                                 "拖动裁剪框或四角调整范围",
                                 Modifier.align(Alignment.BottomCenter).padding(12.dp)
-                                    .background(Color.Black.copy(alpha = 0.55f), MaterialTheme.shapes.small)
+                                    .background(
+                                        PimPhotoViewerBackground.copy(alpha = 0.55f),
+                                        MaterialTheme.shapes.small,
+                                    )
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
-                                color = Color.White,
+                                color = PimPhotoViewerForeground,
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         }
                     } else {
-                        Text("照片读取中或原文件不可读取；原材料仍保留", Modifier.align(Alignment.Center), color = Color.White)
+                        Text(
+                            "照片读取中或原文件不可读取；原材料仍保留",
+                            Modifier.align(Alignment.Center),
+                            color = PimPhotoViewerForeground,
+                        )
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(PimTheme.dimensions.spaceMedium)) {
@@ -439,7 +460,7 @@ internal fun PhotoEditDialog(
                                     leadingIcon = {
                                         Box(
                                             Modifier.size(12.dp).background(
-                                                Color(android.graphics.Color.parseColor(color)),
+                                                pimColor(android.graphics.Color.parseColor(color)),
                                                 CircleShape,
                                             )
                                         )
@@ -549,7 +570,7 @@ private fun dragCrop(kind: CropDrag, start: PhotoCrop, total: Offset, rect: Rect
 }
 
 private fun DrawScope.drawPhotoStroke(stroke: PhotoStroke, rect: Rect) {
-    val color = Color(android.graphics.Color.parseColor(stroke.color))
+    val color = pimColor(android.graphics.Color.parseColor(stroke.color))
     val width = (stroke.width * min(rect.width, rect.height)).coerceAtLeast(1f)
     val points = stroke.points.map { Offset(rect.left + it.x * rect.width, rect.top + it.y * rect.height) }
     if (points.size == 1) {
@@ -563,18 +584,24 @@ private fun DrawScope.drawPhotoStroke(stroke: PhotoStroke, rect: Rect) {
     drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-private fun DrawScope.drawCropOverlay(crop: PhotoCrop, rect: Rect, handleRadius: Float, color: Color) {
+private fun DrawScope.drawCropOverlay(
+    crop: PhotoCrop,
+    rect: Rect,
+    handleRadius: Float,
+    color: Color,
+    shade: Color,
+    handleFill: Color,
+) {
     val left = rect.left + crop.left * rect.width
     val top = rect.top + crop.top * rect.height
     val right = rect.left + crop.right * rect.width
     val bottom = rect.top + crop.bottom * rect.height
-    val shade = Color.Black.copy(alpha = 0.48f)
     drawRect(shade, Offset(rect.left, rect.top), Size(rect.width, top - rect.top))
     drawRect(shade, Offset(rect.left, bottom), Size(rect.width, rect.bottom - bottom))
     drawRect(shade, Offset(rect.left, top), Size(left - rect.left, bottom - top))
     drawRect(shade, Offset(right, top), Size(rect.right - right, bottom - top))
     drawRect(
-        Color.White,
+        handleFill,
         Offset(left, top),
         Size(right - left, bottom - top),
         style = Stroke(width = 2.dp.toPx()),
@@ -583,7 +610,7 @@ private fun DrawScope.drawCropOverlay(crop: PhotoCrop, rect: Rect, handleRadius:
         Offset(left, top), Offset(right, top),
         Offset(left, bottom), Offset(right, bottom),
     ).forEach { center ->
-        drawCircle(Color.White, radius = handleRadius * 0.55f, center = center)
+        drawCircle(handleFill, radius = handleRadius * 0.55f, center = center)
         drawCircle(color, radius = handleRadius * 0.55f, center = center, style = Stroke(width = 2.dp.toPx()))
     }
 }

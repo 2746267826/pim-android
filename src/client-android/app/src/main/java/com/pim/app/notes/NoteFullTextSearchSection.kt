@@ -1,16 +1,18 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+)
 
 package com.pim.app.notes
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
@@ -62,99 +64,83 @@ internal fun NoteFullTextSearchSection(
         sortName = state.sort.name
     }
 
-    OutlinedCard(Modifier.fillMaxWidth().testTag("note-fulltext-search-panel")) {
-        Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("搜索服务器笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = onClose, modifier = Modifier.testTag("note-fulltext-search-close")) {
-                    Icon(Icons.Default.Close, "关闭服务器全文搜索")
-                }
+    Column(
+        Modifier.fillMaxWidth().testTag("note-fulltext-search-panel"),
+        verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("搜索服务器笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = onClose, modifier = Modifier.testTag("note-fulltext-search-close")) {
+                Icon(Icons.Default.Close, "关闭服务器全文搜索")
             }
-            Text(
-                "检索服务器当前使用的标题、正文、转写、总结、概览和标签。本机未同步修改、离线缓存与冲突待确认内容不会由该接口返回。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text("标题、正文、转写、总结、概览或标签") },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-query"),
-            )
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
-            ) {
-                NoteSearchMatch.entries.forEach { option ->
-                    FilterChip(
-                        selected = match == option,
-                        onClick = { matchName = option.name },
-                        label = { Text(option.label) },
-                        modifier = Modifier.testTag("note-fulltext-match-${option.name}"),
-                    )
-                }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("搜索关键词") },
+            placeholder = { Text("多个关键词用空格分隔") },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-query"),
+        )
+        FlowRow(
+            Modifier.fillMaxWidth().testTag("note-fulltext-search-filters"),
+            horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
+            verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+        ) {
+            NoteSearchMatch.entries.forEach { option ->
+                FilterChip(
+                    selected = match == option,
+                    onClick = { matchName = option.name },
+                    label = { Text(option.label) },
+                    modifier = Modifier.testTag("note-fulltext-match-${option.name}"),
+                )
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("排序", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                NoteSearchSort.entries.forEach { option ->
-                    FilterChip(
-                        selected = sort == option,
-                        onClick = { sortName = option.name },
-                        label = { Text(option.label) },
-                        modifier = Modifier.testTag("note-fulltext-sort-${option.name}"),
-                    )
-                }
+            NoteSearchSort.entries.forEach { option ->
+                FilterChip(
+                    selected = sort == option,
+                    onClick = { sortName = option.name },
+                    label = { Text(option.label) },
+                    modifier = Modifier.testTag("note-fulltext-sort-${option.name}"),
+                )
             }
-            Button(
-                onClick = { if (query.isNotBlank()) onSearch(query, match, sort) },
-                enabled = !state.loading && query.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-submit"),
-            ) {
-                Icon(Icons.Default.Search, null); Spacer(Modifier.width(d.spaceSmall))
-                Text(if (state.loading) "正在搜索服务器" else "搜索")
-            }
-            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (state.items.isEmpty()) {
-                state.error?.let { failure ->
-                    NoteSearchFailureNotice(failure, retryLabel = "重试搜索", onRetry = onRetry)
-                }
-            }
-            when {
-                state.hasSearched && !state.loading && state.items.isEmpty() && state.error == null ->
-                    Text(
-                        "没有找到匹配内容。可减少关键词或切换为“任一包含”。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                state.items.isNotEmpty() -> Text(
+            if (state.items.isNotEmpty()) {
+                Text(
                     "已加载 ${state.items.size} / ${state.totalCount} 篇",
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            state.items.forEach { hit ->
-                NoteSearchResultCard(hit, onOpen = { onOpenResult(hit) })
-            }
-            if (state.items.isNotEmpty()) {
-                state.error?.let { failure ->
-                    NoteSearchFailureNotice(failure, retryLabel = "重试加载", onRetry = onRetry)
-                }
-            }
-            if (state.hasMore && state.error == null) {
-                TextButton(
-                    onClick = onLoadMore,
-                    enabled = !state.loadingMore && !state.loading,
-                    modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-more"),
-                ) {
-                    if (state.loadingMore) Text("正在加载更多…")
-                    else Text("加载更多搜索结果")
-                }
+        }
+        Button(
+            onClick = { if (query.isNotBlank()) onSearch(query, match, sort) },
+            enabled = !state.loading && query.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-submit"),
+        ) {
+            Icon(Icons.Default.Search, null)
+            Spacer(Modifier.width(d.spaceSmall))
+            Text(if (state.loading) "正在搜索服务器" else "搜索")
+        }
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.hasSearched && !state.loading && state.items.isEmpty() && state.error == null) {
+            Text("没有找到匹配内容", style = MaterialTheme.typography.bodyMedium)
+        }
+        state.items.forEach { hit ->
+            NoteSearchResultCard(hit, onOpen = { onOpenResult(hit) })
+        }
+        state.error?.let { failure ->
+            val retryLabel = if (state.items.isEmpty()) "重试搜索" else "重试加载"
+            NoteSearchFailureNotice(failure, retryLabel = retryLabel, onRetry = onRetry)
+        }
+        if (state.hasMore && state.error == null) {
+            TextButton(
+                onClick = onLoadMore,
+                enabled = !state.loadingMore && !state.loading,
+                modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-more"),
+            ) {
+                if (state.loadingMore) Text("正在加载更多…")
+                else Text("加载更多搜索结果")
             }
         }
     }

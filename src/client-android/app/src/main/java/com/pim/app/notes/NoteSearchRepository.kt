@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.SearchFieldLocation
 import com.pim.core.contract.SearchResult
@@ -10,8 +11,10 @@ import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -31,6 +34,7 @@ class NoteSearchRepository @Inject constructor(
     private val clients: ApiClientProvider,
     private val sessions: TokenManager,
     private val settings: ServerSettingsStore,
+    private val logs: StructuredLogRepository,
 ) {
     val sessionIdentityChanges = sessions.sessionIdentityChanges
 
@@ -58,6 +62,7 @@ class NoteSearchRepository @Inject constructor(
         page: Int,
         expected: BoundNoteSearchTarget,
         pageSize: Int = PAGE_SIZE,
+        retryOf: String? = null,
     ): NoteSearchPage = withContext(Dispatchers.IO) {
         val normalized = query.trim()
         require(normalized.isNotEmpty()) { "请输入搜索关键词" }
@@ -80,7 +85,7 @@ class NoteSearchRepository @Inject constructor(
                     retryable = false,
                 ))
             }
-            val data = response.data ?: throw IOException("搜索响应缺少结果")
+            val data = response.data ?: throw InvalidSearchResponseException("搜索响应缺少结果")
             if (data.query != normalized
                 || data.scope != "note"
                 || data.match != match.wireValue
@@ -112,47 +117,62 @@ class NoteSearchRepository @Inject constructor(
                 throw InvalidSearchResponseException("搜索响应中的总页数无效")
             }
             val hits = group.items.map(::toHit)
-            NoteSearchPage(
+            val result = NoteSearchPage(
                 items = hits,
                 totalCount = group.totalCount,
                 page = data.page,
                 pageSize = data.pageSize,
                 totalPages = data.totalPages,
             )
-        } catch (error: NoteSearchRequestException) {
-            throw error
-        } catch (error: NoteSearchSessionChangedException) {
-            throw error
-        } catch (error: InvalidSearchResponseException) {
+            if (retryOf != null) {
+                logs.info(SEARCH_RETRY_LOG, "笔记搜索重试成功", mapOf("retryOf" to retryOf, "page" to page))
+            }
+            result
+        } catch (error: Exception) {
+            when (error) {
+                is CancellationException, is NoteSearchSessionChangedException -> throw error
+                is UploadSessionChangedException -> throw NoteSearchSessionChangedException()
+            }
             checkCurrent(expected)
-            throw NoteSearchRequestException(NoteSearchFailure(
-                message = error.message ?: "搜索响应格式无效",
-                retryable = true,
-            ))
-        } catch (error: UploadSessionChangedException) {
-            throw NoteSearchSessionChangedException()
-        } catch (error: HttpException) {
-            checkCurrent(expected)
-            throw NoteSearchRequestException(httpFailure(error))
-        } catch (error: SocketTimeoutException) {
-            checkCurrent(expected)
-            throw NoteSearchRequestException(NoteSearchFailure(
-                message = "查询超时，未收到服务器响应",
-                retryable = true,
-            ))
-        } catch (error: SerializationException) {
-            checkCurrent(expected)
-            throw NoteSearchRequestException(NoteSearchFailure(
-                message = "搜索响应无法解析，请重试",
-                retryable = true,
-            ))
-        } catch (error: IOException) {
-            checkCurrent(expected)
-            throw NoteSearchRequestException(NoteSearchFailure(
-                message = "未连接到服务器或连接中断",
-                retryable = true,
-            ))
+            val (reason, failure) = when (error) {
+                is NoteSearchRequestException -> "business" to error.failure
+                is InvalidSearchResponseException -> "invalid_response" to
+                    NoteSearchFailure(error.message ?: "搜索响应格式无效")
+                is HttpException -> "http" to httpFailure(error)
+                is SocketTimeoutException -> "timeout" to NoteSearchFailure("查询超时，未收到服务器响应")
+                is SerializationException -> "parse" to NoteSearchFailure("搜索响应无法解析，请重试")
+                is IOException -> "connection" to NoteSearchFailure("未连接到服务器或连接中断")
+                else -> "client" to NoteSearchFailure("全文搜索失败，请重试")
+            }
+            recordFailure(failure, reason, page, retryOf)
         }
+    }
+
+    private suspend fun recordFailure(
+        failure: NoteSearchFailure,
+        reason: String,
+        page: Int,
+        retryOf: String?,
+    ): Nothing {
+        val diagnosticId = UUID.randomUUID().toString()
+        val correlationId = failure.correlationId?.takeIf(SERVER_CORRELATION_ID::matches)
+        val code = failure.code?.takeIf { it.toIntOrNull() != null }
+        logs.warn(SEARCH_FAILURE_LOG, "笔记搜索请求失败", mapOf(
+            "diagnosticId" to diagnosticId,
+            "phase" to if (page == 1) "first_page" else "next_page",
+            "page" to page,
+            "reason" to reason,
+            "errorCode" to code,
+            "httpStatus" to failure.httpStatus,
+            "correlationId" to correlationId,
+            "retryable" to failure.retryable,
+            "retryOf" to retryOf,
+        ))
+        throw NoteSearchRequestException(failure.copy(
+            code = code,
+            correlationId = correlationId,
+            diagnosticId = diagnosticId,
+        ))
     }
 
     private fun toHit(item: SearchResult): NoteSearchHit {
@@ -192,7 +212,7 @@ class NoteSearchRepository @Inject constructor(
         val correlationId = error.response()?.headers()?.get("X-Correlation-Id")
         val message = when (status) {
             401, 403 -> "登录已失效或当前账号无权搜索"
-            408, 504 -> "查询超时，未收到服务器响应"
+            408, 504 -> "搜索服务响应超时（$status）"
             503 -> "服务暂不可用（503）"
             else -> "搜索服务请求失败（$status）"
         }
@@ -200,6 +220,7 @@ class NoteSearchRepository @Inject constructor(
             message = message,
             correlationId = correlationId,
             retryable = status !in setOf(401, 403),
+            httpStatus = status,
         )
     }
 
@@ -209,7 +230,10 @@ class NoteSearchRepository @Inject constructor(
 
     companion object {
         const val PAGE_SIZE = 20
+        internal const val SEARCH_FAILURE_LOG = "notes.search.failure"
+        internal const val SEARCH_RETRY_LOG = "notes.search.retry"
         private const val MAX_PAGE_SIZE = 50
+        private val SERVER_CORRELATION_ID = Regex("[0-9a-fA-F]{32}")
         private val FIELD_PRIORITY = listOf(
             "title", "tags", "body", "summary", "overview",
             "record", "analysis", "transcript", "image", "handwriting",

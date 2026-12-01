@@ -632,6 +632,15 @@ class A02A04AcceptanceRedTest {
             "后页失败不得凭空显示第二页结果",
             compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId")).fetchSemanticsNodes().isEmpty(),
         )
+        compose.onNode(hasTestTag("note-fulltext-search-error-details")).performScrollTo().performClick()
+        val reference = hasTestTag("note-fulltext-search-error-reference")
+        val errorDetails = compose.onAllNodes(hasAnyAncestor(reference), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+            .map { it.text }
+        assertTrue(errorDetails.contains("HTTP 503"))
+        assertTrue(errorDetails.contains("服务端关联编号 $PAGE_TWO_CORRELATION"))
+        val diagnosticId = errorDetails.single { it.startsWith("本机诊断编号 ") }
+            .removePrefix("本机诊断编号 ")
 
         // 4) 重试只补第 2 页：按身份追加，不重复第一页，也不重发首页。
         compose.onAllNodes(hasTestTag("note-fulltext-search-retry") and hasClickAction())[0]
@@ -659,6 +668,22 @@ class A02A04AcceptanceRedTest {
             compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId")).fetchSemanticsNodes().size,
         )
         assertEquals("续页结果按身份追加至第一页之后", createdOrder + secondPageId, searchResultIds())
+        val logDir = File(context.filesDir, "logs")
+        val relatedLogs = logDir.listFiles().orEmpty()
+            .filter { it.isFile && it.extension == "jsonl" }
+            .flatMap { file -> file.useLines { rows -> rows.filter { diagnosticId in it }.toList() } }
+            .map(::JSONObject)
+        val failureLog = relatedLogs.single { it.getString("tag") == NoteSearchRepository.SEARCH_FAILURE_LOG }
+            .getJSONObject("details")
+        assertEquals(diagnosticId, failureLog.getString("diagnosticId"))
+        assertEquals(2, failureLog.getInt("page"))
+        assertEquals(503, failureLog.getInt("httpStatus"))
+        assertEquals(PAGE_TWO_CORRELATION, failureLog.getString("correlationId"))
+        val retryLog = relatedLogs.single { it.getString("tag") == NoteSearchRepository.SEARCH_RETRY_LOG }
+            .getJSONObject("details")
+        assertEquals(diagnosticId, retryLog.getString("retryOf"))
+        assertEquals(2, retryLog.getInt("page"))
+        assertFalse(relatedLogs.any { "梯度" in it.toString() })
 
         // 5) 打开第二页命中再返回：页码、排序、查询和滚动位置都要保留。
         val hit = compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId") and hasClickAction())[0]
@@ -770,6 +795,7 @@ class A02A04AcceptanceRedTest {
                     val sort = url.queryParameter("sort") ?: "relevance"
                     if (page >= 2 && pageTwoAttempts.incrementAndGet() == 1) {
                         return MockResponse().setResponseCode(503)
+                            .setHeader("X-Correlation-Id", PAGE_TWO_CORRELATION)
                             .setHeader("Content-Type", "application/json")
                             .setBody(
                                 """{"code":503,"data":null,"message":"合成服务暂不可用","timestamp":"2026-12-01T00:00:00Z"}""",
@@ -1292,6 +1318,7 @@ class A02A04AcceptanceRedTest {
         const val SEARCH_TOKEN = "synthetic-note-search-access-token"
         const val SEARCH_REFRESH_TOKEN = "synthetic-note-search-refresh-token"
         const val SEARCH_OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        const val PAGE_TWO_CORRELATION = "a4020000000000000000000000000503"
         const val AT_2026_11_01_09_00 = 1_793_523_600_000L
         const val AT_2026_11_13_08_00 = 1_794_556_800_000L
         const val AT_2026_11_14_08_00 = 1_794_643_200_000L

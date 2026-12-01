@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -165,14 +166,27 @@ private fun NoteSearchFailureNotice(
     retryLabel: String,
     onRetry: () -> Unit,
 ) {
+    var expanded by remember(failure) { mutableStateOf(false) }
     PimStatusBanner(
-        buildString {
-            append(failure.message)
-            failure.code?.let { append(" · 错误码 $it") }
-            failure.correlationId?.let { append(" · 关联编号 $it") }
-        },
+        failure.message,
         if (failure.retryable) PimStatusTone.Warning else PimStatusTone.Error,
     )
+    if (failure.diagnosticId != null) {
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.testTag("note-fulltext-search-error-details"),
+        ) {
+            Text(if (expanded) "收起错误详情" else "查看错误详情")
+        }
+        if (expanded) {
+            Column(Modifier.testTag("note-fulltext-search-error-reference")) {
+                failure.code?.let { Text("错误码 $it") }
+                failure.httpStatus?.let { Text("HTTP $it") }
+                failure.correlationId?.let { Text("服务端关联编号 $it") }
+                Text("本机诊断编号 ${failure.diagnosticId}")
+            }
+        }
+    }
     if (failure.retryable) {
         TextButton(onClick = onRetry, modifier = Modifier.testTag("note-fulltext-search-retry")) {
             Icon(Icons.Default.Refresh, null)

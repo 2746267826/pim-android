@@ -32,6 +32,8 @@ data class NoteSearchFailure(
     val code: String? = null,
     val correlationId: String? = null,
     val retryable: Boolean = true,
+    val httpStatus: Int? = null,
+    val diagnosticId: String? = null,
 )
 
 data class NoteSearchPage(

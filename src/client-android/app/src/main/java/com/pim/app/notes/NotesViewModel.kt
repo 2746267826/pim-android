@@ -221,7 +221,10 @@ class NotesViewModel @Inject constructor(
         mutableNoteSearch.value = pending
         noteSearchJob = viewModelScope.launch {
             try {
-                val response = noteSearch.search(state.query, state.match, state.sort, page, target)
+                val response = noteSearch.search(
+                    state.query, state.match, state.sort, page, target,
+                    retryOf = state.error?.diagnosticId,
+                )
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
                 mutableNoteSearch.value = pending.copy(

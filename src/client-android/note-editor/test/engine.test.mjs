@@ -7,6 +7,7 @@ import {
   documentBlocks,
   documentInsertion,
   documentNeedsSource,
+  documentStructureChange,
   insertionAtCaret,
   sourceOnlyReason,
 } from '../src/engine.mjs'
@@ -194,6 +195,52 @@ test('one text selection can span a native material without changing its identit
     { id: inkId, kind: 'ink' },
     { id: '55555555-5555-4555-8555-555555555552', kind: 'markdown', text: '后段' },
   ])
+})
+
+test('replacing a selection across a native material removes it and undo restores the same identity', () => {
+  const blocks = [
+    { id: '55555555-5555-4555-8555-555555555561', kind: 'markdown', text: '前段' },
+    { id: '55555555-5555-4555-8555-555555555562', kind: 'ink', label: '手写卡片 1' },
+    { id: '55555555-5555-4555-8555-555555555563', kind: 'markdown', text: '后段' },
+  ]
+  const editor = openDocument(blocks)
+  let first
+  let last
+  let material
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isText && node.text === '前段') first = pos
+    if (node.isText && node.text === '后段') last = pos + node.nodeSize
+    if (node.type.name === 'pimMaterial') material = { from: pos, to: pos + node.nodeSize }
+  })
+  assert.ok(first != null && last != null && material)
+  editor.commands.setTextSelection({ from: first, to: last })
+  editor.commands.insertContent('替换后')
+  const replaced = documentBlocks(editor)
+  assert.deepEqual(replaced.map(block => block.kind), ['markdown'],
+    `replacement must leave one Markdown region; actual ${JSON.stringify(replaced)}`)
+  assert.equal(replaced[0].id, blocks[0].id)
+  assert.match(replaced[0].text, /替换后/)
+  assert.equal(editor.commands.undo(), true)
+  assert.deepEqual(documentBlocks(editor), [
+    { id: blocks[0].id, kind: 'markdown', text: '前段' },
+    { id: blocks[1].id, kind: 'ink' },
+    { id: blocks[2].id, kind: 'markdown', text: '后段' },
+  ])
+})
+
+test('structure metadata names the material leaving and returning through one replacement', () => {
+  const first = { id: '55555555-5555-4555-8555-555555555571', kind: 'markdown', text: '前段' }
+  const ink = { id: '55555555-5555-4555-8555-555555555572', kind: 'ink' }
+  const last = { id: '55555555-5555-4555-8555-555555555573', kind: 'markdown', text: '后段' }
+  assert.deepEqual(documentStructureChange([first, ink, last], [{ ...first, text: '替换后' }]), {
+    type: 'replace',
+    removed: [{ id: ink.id, kind: 'ink' }, { id: last.id, kind: 'markdown' }],
+  })
+  assert.deepEqual(documentStructureChange([{ ...first, text: '替换后' }], [first, ink, last]), {
+    type: 'restore',
+    restored: [{ id: ink.id, kind: 'ink' }, { id: last.id, kind: 'markdown' }],
+  })
+  assert.equal(documentStructureChange([first, ink, last], [first, ink, last]), null)
 })
 
 test('one document history crosses both Markdown regions around a material', () => {

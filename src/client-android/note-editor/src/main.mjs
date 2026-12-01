@@ -4,8 +4,10 @@ import {
   documentBlocks,
   documentInsertion,
   documentNeedsSource,
+  documentStructureChange,
   insertionAtCaret,
   setDocumentBlocks,
+  setMaterialIssues,
   sourceOnlyReason,
 } from './engine.mjs'
 
@@ -20,6 +22,7 @@ let nativeToolbar = false
 let geometryFrame = 0
 let documentMode = false
 let documentSignature = ''
+let lastDocumentBlocks = []
 let materialPreviews = {}
 const markNames = ['bold', 'italic', 'heading', 'bulletList', 'taskList', 'blockquote', 'codeBlock', 'table']
 const tools = document.querySelector('#tools')
@@ -39,8 +42,10 @@ const snapshot = split => {
     const blocks = documentBlocks(editor)
     documentSignature = signature(blocks)
     const target = split ? documentInsertion(editor) : null
+    const change = documentStructureChange(lastDocumentBlocks, blocks)
     return { type: 'snapshot', blocks, sequence, focused: editor.isFocused,
-      caret, active: markNames.filter(name => editor.isActive(name)), ...(target ? { target } : {}) }
+      caret, active: markNames.filter(name => editor.isActive(name)), ...(target ? { target } : {}),
+      ...(change ? { documentChange: change } : {}) }
   }
   return { type: 'snapshot', text: source, sequence, focused: editor.isFocused,
     caret, active: markNames.filter(name => editor.isActive(name)), ...(split ? insertionAtCaret(editor, source) : {}) }
@@ -102,6 +107,7 @@ function configureDocument(config) {
   if (!editor) {
     documentMode = true
     documentSignature = nextSignature
+    lastDocumentBlocks = config.blocks
     editor = createDocumentEditor(document.querySelector('#editor'), config.blocks, {
       onUpdate() {
         sequence += 1
@@ -120,8 +126,14 @@ function configureDocument(config) {
   } else if (nextSignature !== documentSignature) {
     documentSignature = nextSignature
     setDocumentBlocks(editor, config.blocks)
+    lastDocumentBlocks = config.blocks
     applyMaterialPreviews()
+  } else {
+    setMaterialIssues(editor, Object.fromEntries(
+      config.blocks.filter(block => block.issue).map(block => [block.id, block.issue]),
+    ))
   }
+  lastDocumentBlocks = config.blocks
   editor.setEditable(enabled && !frozen, false)
   refreshTools()
 }

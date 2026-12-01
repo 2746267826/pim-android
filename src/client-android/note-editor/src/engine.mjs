@@ -60,6 +60,7 @@ const PimMaterial = Node.create({
       },
       kind: { default: 'material', parseHTML: element => element.getAttribute('data-pim-material-kind') },
       label: { default: '材料', parseHTML: element => element.getAttribute('data-pim-material-label') },
+      issue: { default: null, parseHTML: element => element.getAttribute('data-pim-material-issue') },
     }
   },
   parseHTML() { return [{ tag: 'div[data-pim-material]' }] },
@@ -68,13 +69,14 @@ const PimMaterial = Node.create({
       'data-pim-material': node.attrs.materialId,
       'data-pim-material-kind': node.attrs.kind,
       'data-pim-material-label': node.attrs.label,
+      ...(node.attrs.issue ? { 'data-pim-material-issue': node.attrs.issue } : {}),
       class: `pim-material pim-material-${node.attrs.kind}`,
       contenteditable: 'false',
     },
       ['div', { class: 'pim-material-preview' }, ['img', { class: 'pim-material-image', src: TRANSPARENT_PIXEL, alt: '' }]],
       ['div', { class: 'pim-material-copy' },
         ['span', { class: 'pim-material-label' }, node.attrs.label],
-        ['span', { class: 'pim-material-hint' }, '点击查看或编辑材料'],
+        ['span', { class: 'pim-material-hint' }, node.attrs.issue ?? '点击查看或编辑材料'],
       ],
     ]
   },
@@ -89,14 +91,62 @@ function documentLayout(doc) {
   return result
 }
 
+function topLevelBlocks(doc) {
+  const blocks = []
+  doc.forEach((node, offset) => {
+    if (node.type.name === 'pimRegion') {
+      blocks.push({ id: node.attrs.regionId, kind: 'markdown', from: offset, to: offset + node.nodeSize })
+    } else if (node.type.name === 'pimMaterial') {
+      blocks.push({ id: node.attrs.materialId, kind: node.attrs.kind, from: offset, to: offset + node.nodeSize })
+    }
+  })
+  return blocks
+}
+
+function layoutFromBlocks(blocks) {
+  return blocks.map(block => `${block.kind === 'markdown' ? 'region' : 'material'}:${block.id}${block.kind === 'markdown' ? '' : `:${block.kind}`}`)
+}
+
+function positionIsInsideRegion(doc, position) {
+  const resolved = doc.resolve(position)
+  for (let depth = resolved.depth; depth > 0; depth--) {
+    if (resolved.node(depth).type.name === 'pimRegion') return true
+  }
+  return false
+}
+
+function replacementCovers(transaction, beforeDoc, removed) {
+  const ranges = transaction.steps
+    .filter(step => Number.isInteger(step.from) && Number.isInteger(step.to) && step.from < step.to)
+    .map(step => ({ from: step.from, to: step.to }))
+  return ranges.some(({ from, to }) =>
+    positionIsInsideRegion(beforeDoc, from) &&
+    positionIsInsideRegion(beforeDoc, to - 1) &&
+    removed.every(block => block.from < to && block.to > from))
+}
+
 const PimDocumentGuard = Extension.create({
   name: 'pimDocumentGuard',
   addProseMirrorPlugins() {
+    const editor = this.editor
     return [new Plugin({
       filterTransaction: transaction => {
         if (allowDocumentReplacement) return true
         if (!transaction.docChanged) return true
-        return documentLayout(transaction.before).join('|') === documentLayout(transaction.doc).join('|')
+        const beforeDoc = transaction.before
+        const before = topLevelBlocks(beforeDoc)
+        const after = topLevelBlocks(transaction.doc)
+        const beforeIds = new Set(before.map(block => block.id))
+        const afterIds = new Set(after.map(block => block.id))
+        const added = after.filter(block => !beforeIds.has(block.id))
+        if (added.length > 0) {
+          // Undo may restore a material/region that a replacement removed. It is valid
+          // only when the complete layout returns to the document baseline.
+          const baseline = editor.__pimDocument?.blocks
+          return baseline != null && layoutFromBlocks(baseline).join('|') === layoutFromBlocks(after).join('|')
+        }
+        const removed = before.filter(block => !afterIds.has(block.id))
+        return removed.length === 0 || replacementCovers(transaction, beforeDoc, removed)
       },
     })]
   },
@@ -175,6 +225,7 @@ function documentFromBlocks(editor, blocks) {
         materialId: block.id,
         kind: block.kind,
         label: block.label ?? (block.kind === 'photo' ? '照片' : block.kind === 'ink' ? '手写卡片' : '材料'),
+        issue: block.issue ?? null,
       },
     }
   })
@@ -208,10 +259,43 @@ export function documentBlocks(editor) {
     if (node.type.name === 'pimRegion') {
       blocks.push({ id: node.attrs.regionId, kind: 'markdown', text: regionMarkdown(editor, node) })
     } else if (node.type.name === 'pimMaterial') {
-      blocks.push({ id: node.attrs.materialId, kind: node.attrs.kind })
+      blocks.push({
+        id: node.attrs.materialId,
+        kind: node.attrs.kind,
+        ...(node.attrs.issue ? { issue: node.attrs.issue } : {}),
+      })
     }
   })
   return blocks
+}
+
+export function setMaterialIssues(editor, issues = {}) {
+  let next = editor.state.tr
+  let changed = false
+  editor.state.doc.forEach((node, offset) => {
+    if (node.type.name !== 'pimMaterial') return
+    const issue = issues[node.attrs.materialId] ?? null
+    if ((node.attrs.issue ?? null) === issue) return
+    next = next.setNodeMarkup(offset, undefined, { ...node.attrs, issue })
+    changed = true
+  })
+  if (changed) {
+    editor.view.dispatch(next.setMeta('addToHistory', false).setMeta('preventUpdate', true))
+  }
+}
+
+export function documentStructureChange(previousBlocks, blocks) {
+  const previousIds = new Set(previousBlocks.map(block => block.id))
+  const currentIds = new Set(blocks.map(block => block.id))
+  const removed = previousBlocks
+    .filter(block => !currentIds.has(block.id))
+    .map(block => ({ id: block.id, kind: block.kind }))
+  const restored = blocks
+    .filter(block => !previousIds.has(block.id))
+    .map(block => ({ id: block.id, kind: block.kind }))
+  if (removed.length) return { type: 'replace', removed }
+  if (restored.length) return { type: 'restore', restored }
+  return null
 }
 
 function documentLength(editor) {

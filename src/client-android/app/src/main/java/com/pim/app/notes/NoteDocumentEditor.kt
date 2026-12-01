@@ -61,7 +61,9 @@ internal fun ContinuousMarkdownDocument(
     enabled: Boolean,
     coordinator: NoteEditorCoordinator,
     readCurrentBlocks: () -> List<JsonObject>?,
-    onBlocks: (List<JsonObject>) -> Unit,
+    onBlocks: (List<JsonObject>, DocumentStructureChange?) -> Unit,
+    materialHealth: Map<String, InkMaterialHealth>,
+    onRetryInk: (String) -> Unit,
     onMaterial: (String) -> Unit,
     onProblem: (String) -> Unit,
     onFallback: (String) -> Unit,
@@ -75,8 +77,11 @@ internal fun ContinuousMarkdownDocument(
     val documentId = note.blocks.firstOrNull { it.string("kind") == "markdown" }?.string("id") ?: note.id
     val materialSignature = remember(note.blocks) { note.blocks.filter { it.string("kind") != "markdown" }.joinToString("\u0001") { it.toString() } }
     val materials = remember(note.id, materialSignature) { note.blocks.filter { it.string("kind") != "markdown" } }
-    val previews by produceState<Map<String, String>>(emptyMap(), note.id, materialSignature) {
-        value = withContext(Dispatchers.IO) { buildMaterialPreviews(note.id, materials, photoFile) }
+    val previews by produceState<Map<String, String>>(emptyMap(), note.id, materialSignature, materialHealth) {
+        value = withContext(Dispatchers.IO) { buildMaterialPreviews(note.id, materials, photoFile, materialHealth) }
+    }
+    val materialIssues = remember(materialHealth) {
+        materialHealth.mapNotNull { (id, health) -> health.message.takeIf { health.degraded }?.let { id to it } }.toMap()
     }
     var height by remember(documentId) { mutableStateOf(minimumHeight) }
     var richView by remember { mutableStateOf<OfflineMarkdownView?>(null) }
@@ -92,6 +97,7 @@ internal fun ContinuousMarkdownDocument(
     val pinnable = LocalPinnableContainer.current
     val blocks = rememberUpdatedState(readCurrentBlocks)
     val previewState = rememberUpdatedState(previews)
+    val issueState = rememberUpdatedState(materialIssues)
     val fallback = rememberUpdatedState(onFallback)
     val problem = rememberUpdatedState(onProblem)
     val materialCallback = rememberUpdatedState(onMaterial)
@@ -175,6 +181,7 @@ internal fun ContinuousMarkdownDocument(
                     enabled && !preview,
                     theme,
                     previewState.value,
+                    issueState.value,
                 )
             },
         )
@@ -193,6 +200,8 @@ internal fun ContinuousSourceDocument(
     onAcknowledgeReview: () -> Unit,
     onChangeBlock: (String, String) -> Unit,
     onInkChange: (String, InkData) -> Unit,
+    materialHealth: Map<String, InkMaterialHealth>,
+    onRetryInk: (String) -> Unit,
     onSelection: (NoteInsertion) -> Unit,
     onProblem: (String) -> Unit,
     photoFile: (String, String) -> File,
@@ -223,8 +232,26 @@ internal fun ContinuousSourceDocument(
                     minimumHeight = if (note.blocks.size == 1) d.noteEditorMinHeight else d.minimumTouchTarget,
                 )
                 "photo" -> PhotoBlockView(photoFile(note.id, block.string("assetId")))
-                "ink" -> InkCard(block.string("id"), inkOf(block), preview || !enabled) { ink ->
-                    onInkChange(block.string("id"), ink)
+                "ink" -> {
+                    val id = block.string("id")
+                    val health = materialHealth[id]
+                    val ink = runCatching { inkOf(block) }.getOrNull()
+                    if (ink != null && health?.canEdit != false) {
+                        Column {
+                            if (health?.problem == InkCardProblem.PreviewDamaged) {
+                                InkPreviewRepairNotice(id, health, enabled && !preview) { onRetryInk(id) }
+                            }
+                            InkCard(id, ink, preview || !enabled) { inkChange -> onInkChange(id, inkChange) }
+                        }
+                    } else {
+                        InkRecoveryCard(id, health ?: InkMaterialHealth(
+                            blockId = id,
+                            problem = InkCardProblem.Unavailable,
+                            sourceAvailable = false,
+                            canEdit = false,
+                            message = "这张手写卡当前不可读取；原位占位，其他正文仍可编辑。",
+                        ), canRetry = enabled && !preview, onRetry = { onRetryInk(id) })
+                    }
                 }
                 "legacyQuickNote" -> LegacyQuickNoteSourceBlock(block)
                 else -> {
@@ -244,6 +271,8 @@ internal fun NoteMaterialSheet(
     readOnly: Boolean,
     photoFile: (String, String) -> File,
     onInk: (InkData) -> Unit,
+    inkHealth: InkMaterialHealth? = null,
+    onRetryInk: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val block = note.blocks.firstOrNull { it.string("id") == blockId } ?: return
@@ -259,8 +288,25 @@ internal fun NoteMaterialSheet(
                     Text("照片按原顺序保存在正文中；关闭后继续编辑文字。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                "ink" -> InkCard(block.string("id"), inkOf(block), readOnly) { ink ->
-                    onInk(ink)
+                "ink" -> {
+                    val id = block.string("id")
+                    val ink = runCatching { inkOf(block) }.getOrNull()
+                    if (ink != null && inkHealth?.canEdit != false) {
+                        Column {
+                            if (inkHealth?.problem == InkCardProblem.PreviewDamaged) {
+                                InkPreviewRepairNotice(id, inkHealth, !readOnly, onRetryInk)
+                            }
+                            InkCard(id, ink, readOnly || inkHealth?.canEdit == false) { ink -> onInk(ink) }
+                        }
+                    } else {
+                        InkRecoveryCard(id, inkHealth ?: InkMaterialHealth(
+                            blockId = id,
+                            problem = InkCardProblem.Unavailable,
+                            sourceAvailable = false,
+                            canEdit = false,
+                            message = "这张手写卡当前不可读取；原位占位，其他正文仍可编辑。",
+                        ), canRetry = !readOnly, onRetry = onRetryInk)
+                    }
                 }
                 "legacyQuickNote" -> LegacyQuickNoteSourceBlock(block)
                 else -> PimStatusBanner("该材料类型已保留，当前版本不能编辑。", PimStatusTone.Warning)
@@ -274,6 +320,7 @@ private fun buildMaterialPreviews(
     noteId: String,
     materials: List<JsonObject>,
     photoFile: (String, String) -> File,
+    materialHealth: Map<String, InkMaterialHealth>,
 ): Map<String, String> {
     var remaining = 900_000
     val result = linkedMapOf<String, String>()
@@ -286,7 +333,14 @@ private fun buildMaterialPreviews(
                     val bitmap = NoteFileStore.photoPreview(file, 720) ?: return@runCatching null
                     encodePreview(bitmap)
                 }
-                "ink" -> encodePreview(InkRendering.bitmap(inkOf(block)))
+                "ink" -> {
+                    val health = materialHealth[block.string("id")]
+                    when {
+                        health?.sourceAvailable == false || health?.problem == InkCardProblem.PairMismatch ->
+                            health.previewFile?.let(::filePreview)
+                        else -> encodePreview(InkRendering.bitmap(inkOf(block)))
+                    }
+                }
                 else -> null
             }
         }.getOrNull() ?: return@forEach
@@ -296,6 +350,11 @@ private fun buildMaterialPreviews(
         }
     }
     return result
+}
+
+private fun filePreview(file: File): String? {
+    val bitmap = android.graphics.BitmapFactory.decodeFile(file.path) ?: return null
+    return encodePreview(bitmap)
 }
 
 private fun encodePreview(source: Bitmap): String? {

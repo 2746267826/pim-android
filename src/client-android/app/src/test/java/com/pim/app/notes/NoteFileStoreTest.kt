@@ -279,6 +279,111 @@ class NoteFileStoreTest {
         assertEquals("broken", file.readText())
     }
 
+    @Test fun oneDamagedInkCardReadsRecoverablyWhileOtherTextAndMaterialsStayEditable() {
+        val first = markdownBlock("可编辑正文")
+        val healthyInk = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(20f, 30f))))))
+        val damagedInk = withInk(inkBlock(480f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(40f, 50f))))))
+        val last = markdownBlock("后段仍可写")
+        val note = NoteDocument.create().withBlocks(listOf(first, healthyInk, damagedInk, last))
+        store.save(note)
+        val damagedPreview = File(temp.root, "${note.id}/${NoteFileStore.inkPath(damagedInk)}")
+        val previewBytes = damagedPreview.readBytes()
+        val corruptedBlock = JsonObject(damagedInk + ("ink" to JsonPrimitive("broken")))
+        val corrupted = note.withBlocks(listOf(first, healthyInk, corruptedBlock, last))
+        File(temp.root, "${note.id}/note.json").writeText(corrupted.source.toString())
+
+        val entry = store.entries().single()
+        assertFalse("one bad ink payload must not mark the whole note unreadable", entry.damaged)
+        assertTrue(entry.degraded)
+        assertThrows(IllegalArgumentException::class.java) { store.read(note.id) }
+        val recovered = store.readRecoverable(note.id)
+        assertEquals(listOf("markdown", "ink", "ink", "markdown"), recovered.blocks.map { it.string("kind") })
+        assertEquals(corruptedBlock, recovered.blocks[2])
+
+        val health = store.inspectInkMaterials(recovered)
+        assertEquals(InkCardProblem.SourceDamaged, health.getValue(damagedInk.string("id")).problem)
+        assertFalse(health.getValue(damagedInk.string("id")).canEdit)
+        assertEquals(damagedPreview.canonicalPath, health.getValue(damagedInk.string("id")).previewFile?.canonicalPath)
+        assertNull(health.getValue(healthyInk.string("id")).problem)
+        assertTrue(health.getValue(healthyInk.string("id")).canEdit)
+        assertArrayEquals("a damaged source card must not rewrite its old preview", previewBytes, damagedPreview.readBytes())
+
+        val edited = recovered.replaceBlock(first.string("id")) {
+            JsonObject(it + ("text" to JsonPrimitive("其他正文已保存")))
+        }.nextRevision()
+        store.save(edited)
+        val persisted = store.readRecoverable(note.id)
+        assertEquals("其他正文已保存", persisted.blocks[0].string("text"))
+        assertEquals("the damaged card JSON must be preserved byte-for-byte", corruptedBlock, persisted.blocks[2])
+        assertEquals("the same note id must still be the read-back key", note.id, persisted.id)
+        assertArrayEquals(previewBytes, damagedPreview.readBytes())
+        assertThrows(IllegalArgumentException::class.java) { store.exportDocument(persisted, ByteArrayOutputStream()) }
+
+        val repaired = persisted.withBlocks(listOf(
+            persisted.blocks[0], healthyInk, damagedInk, persisted.blocks[3],
+        ))
+        File(temp.root, "${note.id}/note.json").writeText(repaired.source.toString())
+        val unlocked = NoteFileStore(temp.root).inspectInkMaterials(NoteFileStore(temp.root).readRecoverable(note.id))
+        assertNull(unlocked.getValue(damagedInk.string("id")).problem)
+        assertTrue(unlocked.getValue(damagedInk.string("id")).canEdit)
+    }
+
+    @Test fun inkHealthUsesOnlySameCardOldImagesAndRebuildsOnePreviewWithoutTouchingSource() {
+        val ink = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(30f, 40f))))))
+        val other = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(10f, 10f))))))
+        val note = NoteDocument.create().withBlocks(listOf(markdownBlock("正文"), ink, other))
+        store.save(note)
+        val sourceBefore = note.blocks[1]
+        val expected = File(temp.root, "${note.id}/${NoteFileStore.inkPath(ink)}")
+        val oldBytes = expected.readBytes()
+        val oldDifferentHash = File(temp.root, "${note.id}/${NoteFileStore.inkPreviewPath(ink.string("id"), "b".repeat(64))}")
+        oldDifferentHash.writeBytes(oldBytes)
+        expected.delete()
+
+        val mismatch = store.inspectInkMaterials(store.readRecoverable(note.id)).getValue(ink.string("id"))
+        assertEquals(InkCardProblem.PairMismatch, mismatch.problem)
+        assertFalse("a mismatched old image must remain read-only until verified", mismatch.canEdit)
+        assertEquals("b".repeat(64), mismatch.recoveredHash)
+        assertEquals(oldDifferentHash.canonicalPath, mismatch.previewFile?.canonicalPath)
+        assertFalse("a pair mismatch must not silently regenerate the current preview", expected.exists())
+        assertEquals(sourceBefore, store.readRecoverable(note.id).blocks[1])
+        assertEquals(oldBytes.size, oldDifferentHash.readBytes().size)
+
+        val rebuilt = store.rebuildInkPreview(note.id, sourceBefore)
+        assertTrue(rebuilt.isFile)
+        assertNotEquals(oldDifferentHash.canonicalPath, rebuilt.canonicalPath)
+        assertEquals("rebuild keeps the same card id and source-derived preview name",
+            NoteFileStore.inkPath(sourceBefore), "assets/${rebuilt.name}")
+        val healthy = store.inspectInkMaterials(store.readRecoverable(note.id)).getValue(ink.string("id"))
+        assertNull(healthy.problem)
+        assertTrue(healthy.canEdit)
+        assertEquals(sourceBefore, store.readRecoverable(note.id).blocks[1])
+        assertTrue("older preview bytes for the same card stay preserved", oldDifferentHash.isFile)
+    }
+
+    @Test fun inkWithoutSourceOrSameCardPreviewReportsAnInPlacePlaceholder() {
+        val ink = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(30f, 40f))))))
+        val note = NoteDocument.create().withBlocks(listOf(markdownBlock("其他正文"), ink))
+        store.save(note)
+        File(temp.root, "${note.id}/assets").listFiles().orEmpty().forEach { it.delete() }
+        val corruptedBlock = JsonObject(ink + ("ink" to buildJsonObject { put("width", 1) }))
+        val corrupted = note.withBlocks(listOf(note.blocks[0], corruptedBlock))
+        File(temp.root, "${note.id}/note.json").writeText(corrupted.source.toString())
+
+        val recovered = store.readRecoverable(note.id)
+        val health = store.inspectInkMaterials(recovered).getValue(ink.string("id"))
+        assertEquals(InkCardProblem.Unavailable, health.problem)
+        assertFalse(health.canEdit)
+        assertNull(health.previewFile)
+        assertEquals(corruptedBlock, store.readRecoverable(note.id).blocks[1])
+        val edited = recovered.replaceBlock(note.blocks[0].string("id")) {
+            JsonObject(it + ("text" to JsonPrimitive("其他正文仍可保存")))
+        }.nextRevision()
+        store.save(edited)
+        assertEquals("其他正文仍可保存", store.readRecoverable(note.id).blocks[0].string("text"))
+        assertEquals(corruptedBlock, store.readRecoverable(note.id).blocks[1])
+    }
+
     @Test fun missingPhotoBlocksCompleteExportAndOriginalAssociationIsRetained() {
         val block = buildJsonObject { put("id", newNoteId()); put("kind", "photo"); put("assetId", newNoteId()) }
         val note = NoteDocument.create().withBlocks(listOf(block))

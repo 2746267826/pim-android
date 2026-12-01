@@ -64,11 +64,12 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
     private var editorBlocks: List<JsonObject>? = null
     private var documentSignature: String? = null
     private var materialPreviews: Map<String, String> = emptyMap()
+    private var materialIssues: Map<String, String> = emptyMap()
     private var pendingMaterialScroll: String? = null
     var readCurrentText: () -> String? = { null }
     var readCurrentBlocks: () -> List<JsonObject>? = { null }
     var onText: (String) -> Unit = {}
-    var onBlocks: (List<JsonObject>) -> Unit = {}
+    var onBlocks: (List<JsonObject>, DocumentStructureChange?) -> Unit = { _, _ -> }
     var onInsertion: (NoteInsertion, Boolean, Set<String>) -> Unit = { _, _, _ -> }
     var onMaterial: (String) -> Unit = {}
     var onCaret: (Float, Float) -> Unit = { _, _ -> }
@@ -140,9 +141,15 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
         configure()
     }
 
-    fun bindDocument(blocks: List<JsonObject>, editable: Boolean, colors: Map<String, String>, previews: Map<String, String>) {
+    fun bindDocument(
+        blocks: List<JsonObject>,
+        editable: Boolean,
+        colors: Map<String, String>,
+        previews: Map<String, String>,
+        issues: Map<String, String> = materialIssues,
+    ) {
         if (released || failed || formatFallback) return
-        enabled = editable; theme = colors; materialPreviews = previews
+        enabled = editable; theme = colors; materialPreviews = previews; materialIssues = issues
         if (!bindingAllowed || committing || retiring) return
         val current = readCurrentBlocks() ?: blocks
         val nextSignature = blockSignature(current)
@@ -165,7 +172,7 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
         bindingAllowed = true
         if (released || retiring) return
         val blocks = editorBlocks
-        if (blocks != null) bindDocument(readCurrentBlocks() ?: blocks, enabled, theme, materialPreviews)
+        if (blocks != null) bindDocument(readCurrentBlocks() ?: blocks, enabled, theme, materialPreviews, materialIssues)
         else bind(readCurrentText().orEmpty(), enabled, theme)
     }
     fun requireSourceReview(reason: String) = fail(reason, true)
@@ -199,6 +206,7 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
                                 "ink" -> "手写卡片 ${++inks}"
                                 else -> "材料 ${++other}"
                             })
+                            materialIssues[block.string("id")]?.let { put("issue", it) }
                         }
                     }
                 })
@@ -263,13 +271,14 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
         val next = data.getValue("sequence").jsonPrimitive.long
         if (next < sequence) return false
         val blocks = data.getValue("blocks").jsonArray.map { it.jsonObject }
+        val change = data["documentChange"]?.jsonObject?.let { DocumentStructureChange.fromWire(it) }
         val nextSignature = blockSignature(blocks)
         if (next == sequence && documentSignature != null && documentSignature != nextSignature) return false
         val changed = documentSignature != nextSignature
         sequence = next
         editorBlocks = blocks
         documentSignature = nextSignature
-        if (changed) onBlocks(blocks)
+        if (changed) onBlocks(blocks, change)
         onPending(false)
         val focused = data.getValue("focused").jsonPrimitive.boolean
         val marks = data["active"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet().orEmpty()
@@ -363,7 +372,7 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
         if (!retiring && !released && !failed && !formatFallback) {
             frozen = false
             val blocks = editorBlocks
-            if (blocks != null) bindDocument(readCurrentBlocks() ?: blocks, enabled, theme, materialPreviews)
+            if (blocks != null) bindDocument(readCurrentBlocks() ?: blocks, enabled, theme, materialPreviews, materialIssues)
             else bind(readCurrentText() ?: source.orEmpty(), enabled, theme)
         }
     }

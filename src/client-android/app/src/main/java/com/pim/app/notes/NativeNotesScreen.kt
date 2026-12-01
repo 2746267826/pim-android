@@ -36,6 +36,9 @@ fun NativeNotesScreen(
     onCreate: () -> Unit, onOpen: (String?) -> Unit,
     readDocument: (String) -> NoteDocument?, onProblem: (String) -> Unit,
     onChange: (String, (NoteDocument) -> NoteDocument) -> Unit, onRetry: (String) -> Unit,
+    onDocumentBlocks: (String, List<JsonObject>, DocumentStructureChange?) -> Unit = { _, _, _ -> },
+    inspectMaterials: suspend (String) -> Map<String, InkMaterialHealth> = { emptyMap() },
+    retryInkMaterial: suspend (String, String) -> Unit = { _, _ -> },
     photoFile: (String, String) -> File,
     onInsertPhoto: (String, NoteInsertion, Boolean) -> Unit, onRecord: (String) -> Unit,
     onPauseResume: () -> Unit, onFinish: (String) -> Unit,
@@ -101,6 +104,12 @@ fun NativeNotesScreen(
                 var materialSheetId by rememberSaveable(note.id) { mutableStateOf<String?>(null) }
                 var materialScrollTarget by remember(note.id) { mutableStateOf<String?>(null) }
                 var sourceInsertion by remember(note.id) { mutableStateOf<NoteInsertion?>(null) }
+                var materialRefresh by remember(note.id) { mutableStateOf(0) }
+                val materialHealth by produceState<Map<String, InkMaterialHealth>>(
+                    emptyMap(), note.id, note.blocks, materialRefresh,
+                ) {
+                    value = runCatching { inspectMaterials(note.id) }.getOrDefault(emptyMap())
+                }
                 val sourceMode = sourceModeManual || sourceFallbackReason != null
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
@@ -144,6 +153,13 @@ fun NativeNotesScreen(
                         try { editor.withCommitted(before = ::leaveInput) { action(checkNotNull(readDocument(note.id))) } }
                         catch (_: Exception) { onProblem("尚未确认正文输入或操作完成，原材料保留；请核对内容后重试。") }
                         finally { committing = false }
+                    }
+                }
+                fun retryInkCard(id: String) {
+                    scope.launch {
+                        runCatching { retryInkMaterial(note.id, id) }
+                            .onFailure { onProblem("未能重新读取这张手写卡；原稿和旧图仍保留。") }
+                        materialRefresh++
                     }
                 }
                 val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
@@ -275,6 +291,8 @@ fun NativeNotesScreen(
                                             onInkChange = { id, ink ->
                                                 onChange(note.id) { doc -> doc.replaceBlock(id) { withInk(it, ink) } }
                                             },
+                                            materialHealth = materialHealth,
+                                            onRetryInk = ::retryInkCard,
                                             onSelection = { anchor -> sourceInsertion = anchor },
                                             onProblem = onProblem,
                                             photoFile = photoFile,
@@ -287,7 +305,9 @@ fun NativeNotesScreen(
                                             enabled = !busy && !committing,
                                             coordinator = editor,
                                             readCurrentBlocks = { readDocument(note.id)?.blocks },
-                                            onBlocks = { blocks -> onChange(note.id) { doc -> doc.withDocumentBlocks(blocks) } },
+                                            onBlocks = { blocks, change -> onDocumentBlocks(note.id, blocks, change) },
+                                            materialHealth = materialHealth,
+                                            onRetryInk = ::retryInkCard,
                                             onMaterial = { materialSheetId = it },
                                             onProblem = onProblem,
                                             onFallback = { reason -> sourceFallbackReason = reason },
@@ -413,6 +433,8 @@ fun NativeNotesScreen(
                         readOnly = preview || busy || committing,
                         photoFile = photoFile,
                         onInk = { ink -> onChange(note.id) { doc -> doc.replaceBlock(id) { withInk(it, ink) } } },
+                        inkHealth = materialHealth[id],
+                        onRetryInk = { retryInkCard(id) },
                         onDismiss = { materialSheetId = null },
                     )
                 }

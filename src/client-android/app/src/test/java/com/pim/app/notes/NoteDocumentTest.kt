@@ -57,6 +57,114 @@ class NoteDocumentTest {
         assertEquals("the first Markdown block identity must not be regenerated", first.string("id"), changed.blocks[0].string("id"))
     }
 
+    @Test fun crossMaterialSnapshotWithoutReplacementMetadataIsRejected() {
+        val first = markdownBlock("前段")
+        val ink = inkBlock(320f)
+        val last = markdownBlock("后段")
+        val note = NoteDocument.create().withBlocks(listOf(first, ink, last))
+        assertThrows(IllegalArgumentException::class.java) {
+            note.withDocumentBlocks(listOf(buildJsonObject {
+                put("id", first.string("id")); put("kind", "markdown"); put("text", "替换后")
+            }))
+        }
+    }
+
+    @Test fun crossMaterialReplacementRetiresBytesAndUndoRestoresTheSameFourMaterialsInOrder() {
+        val first = markdownBlock("前段")
+        val materials = listOf(
+            inkBlock(320f),
+            buildJsonObject {
+                put("id", newNoteId()); put("kind", "photo"); put("assetId", newNoteId())
+                put("mimeType", "image/png"); put("sha256", "a".repeat(64))
+            },
+            inkBlock(480f),
+            withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(20f, 30f)))))),
+        )
+        val last = markdownBlock("后段")
+        val note = NoteDocument.create().withBlocks(listOf(first) + materials + last)
+        val removedIds = (materials + last).map { it.string("id") }
+        val replaced = note.applyDocumentBlocks(
+            listOf(buildJsonObject {
+                put("id", first.string("id")); put("kind", "markdown"); put("text", "替换后")
+            }),
+            DocumentStructureChange("replace", removedIds = removedIds),
+        )
+
+        assertEquals(listOf(first.string("id")), replaced.document.blocks.map { it.string("id") })
+        assertEquals("替换后", replaced.document.blocks.single().string("text"))
+        assertEquals("every retired material keeps its exact original bytes",
+            removedIds.associateWith { id -> (materials + last).first { it.string("id") == id } },
+            replaced.displaced.blocks)
+
+        val restored = replaced.document.applyDocumentBlocks(
+            listOf(buildJsonObject {
+                put("id", first.string("id")); put("kind", "markdown"); put("text", "前段")
+            }) + materials.map { block ->
+                buildJsonObject { put("id", block.string("id")); put("kind", block.string("kind")) }
+            } + buildJsonObject {
+                put("id", last.string("id")); put("kind", "markdown"); put("text", "后段")
+            },
+            DocumentStructureChange("restore", restoredIds = removedIds),
+            replaced.displaced,
+        )
+
+        assertEquals("undo restores the original order and all four material identities",
+            note.blocks, restored.document.blocks)
+        assertEquals(note.blocks.filter { it.string("kind") != "markdown" },
+            restored.document.blocks.filter { it.string("kind") != "markdown" })
+        assertTrue(restored.displaced.isEmpty)
+    }
+
+    @Test fun crossMaterialRestoreCannotInventBlocksOrUseAnotherCardsBytes() {
+        val first = markdownBlock("前段")
+        val ink = inkBlock(320f)
+        val last = markdownBlock("后段")
+        val note = NoteDocument.create().withBlocks(listOf(first, ink, last))
+        val replaced = note.applyDocumentBlocks(
+            listOf(buildJsonObject {
+                put("id", first.string("id")); put("kind", "markdown"); put("text", "替换后")
+            }),
+            DocumentStructureChange("replace", removedIds = listOf(ink.string("id"), last.string("id"))),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            replaced.document.applyDocumentBlocks(
+                listOf(
+                    buildJsonObject { put("id", first.string("id")); put("kind", "markdown"); put("text", "替换后") },
+                    buildJsonObject { put("id", newNoteId()); put("kind", "ink") },
+                ),
+                DocumentStructureChange("restore", restoredIds = listOf(newNoteId())),
+                replaced.displaced,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            replaced.document.applyDocumentBlocks(
+                listOf(
+                    buildJsonObject { put("id", last.string("id")); put("kind", "markdown"); put("text", "后段") },
+                    buildJsonObject { put("id", first.string("id")); put("kind", "markdown"); put("text", "替换后") },
+                ),
+                DocumentStructureChange("restore", restoredIds = listOf(last.string("id"))),
+                replaced.displaced,
+            )
+        }
+    }
+
+    @Test fun recoverableDecodeKeepsOneDamagedInkCardAndStillEditsOtherMarkdown() {
+        val first = markdownBlock("可编辑正文")
+        val damaged = buildJsonObject { put("id", newNoteId()); put("kind", "ink"); put("ink", JsonPrimitive("broken")) }
+        val last = markdownBlock("仍在正文")
+        val note = NoteDocument.create().withBlocks(listOf(first, damaged, last))
+        note.validateForSave()
+        assertThrows(IllegalArgumentException::class.java) { note.validate() }
+        assertThrows(IllegalArgumentException::class.java) { NoteDocument.decode(note.source.toString()) }
+
+        val recovered = NoteDocument.decodeRecoverable(note.source.toString())
+        assertEquals(damaged, recovered.blocks[1])
+        val edited = recovered.replaceBlock(first.string("id")) { JsonObject(it + ("text" to JsonPrimitive("已保存"))) }
+        edited.validateForSave()
+        assertEquals("已保存", edited.blocks[0].string("text"))
+        assertEquals(damaged, edited.blocks[1])
+    }
+
     @Test fun completeDocumentRoundTripKeepsPhotoAndInkIdentityBetweenMarkdownRegions() {
         val first = JsonObject(markdownBlock("前段") + ("future" to JsonPrimitive("keep")))
         val photo = buildJsonObject {

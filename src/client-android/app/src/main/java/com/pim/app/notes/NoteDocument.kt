@@ -26,6 +26,67 @@ internal val InkColorOptions = listOf(INK_COLOR_INK, INK_COLOR_RED, INK_COLOR_BL
 internal val InkWidthOptions = listOf(INK_WIDTH_THIN, INK_WIDTH_MEDIUM, INK_WIDTH_COARSE)
 private val InkColorPattern = Regex("""#[0-9A-Fa-f]{6}""")
 
+/**
+ * Structural edit metadata emitted by the single-document editor. It only identifies which
+ * native blocks left the body; material bytes always come from the stored document.
+ */
+data class DocumentStructureChange(
+    val type: String,
+    val removedIds: List<String> = emptyList(),
+    val restoredIds: List<String> = emptyList(),
+) {
+    init {
+        require(type == "replace" || type == "restore")
+        require(removedIds.all(::validNoteId) && restoredIds.all(::validNoteId))
+        require(removedIds.distinct().size == removedIds.size && restoredIds.distinct().size == restoredIds.size)
+        require(removedIds.isEmpty() || restoredIds.isEmpty())
+    }
+
+    companion object {
+        fun fromWire(value: JsonObject): DocumentStructureChange? {
+            val type = value["type"]?.jsonPrimitive?.content ?: return null
+            val removed = value["removed"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+            val restored = value["restored"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+            return DocumentStructureChange(type, removed, restored)
+        }
+    }
+}
+
+/**
+ * Blocks that left the body through an allowed cross-region replacement. The layout is the
+ * last complete native layout before the first replacement, so undo can only put blocks back
+ * into their original positions and identities.
+ */
+data class DisplacedDocumentBlocks(
+    val blocks: Map<String, JsonObject> = emptyMap(),
+    val layout: List<Pair<String, String>> = emptyList(),
+) {
+    val isEmpty: Boolean get() = blocks.isEmpty()
+}
+
+data class DocumentBlocksUpdate(
+    val document: NoteDocument,
+    val displaced: DisplacedDocumentBlocks,
+)
+
+/**
+ * Only a card that was already damaged on disk may keep an invalid payload. A normal card
+ * cannot regress into an invalid write, and a damaged card can only be preserved or repaired.
+ */
+internal fun NoteDocument.validateInkTransitionFrom(previous: NoteDocument?) {
+    val previousById = previous?.blocks?.associateBy { it.string("id") }.orEmpty()
+    blocks.filter { it.string("kind") == "ink" }.forEach { block ->
+        val old = previousById[block.string("id")]
+        if (old == null || runCatching { inkOf(old) }.isSuccess) {
+            require(runCatching { inkOf(block) }.isSuccess) { "Editable ink payload is invalid" }
+        } else {
+            require(block == old || runCatching { inkOf(block) }.isSuccess) {
+                "A damaged ink payload may only be preserved or repaired"
+            }
+        }
+    }
+}
+
 /** Blocks remain JSON objects so unrecognized extension payloads survive edits verbatim. */
 data class NoteDocument(val source: JsonObject) {
     val id: String get() = source.string("id")
@@ -59,30 +120,86 @@ data class NoteDocument(val source: JsonObject) {
      * material identity or opaque extension payloads. Markdown blocks keep their extra
      * fields; material blocks are always taken verbatim from the stored document.
      */
-    fun withDocumentBlocks(edited: List<JsonObject>): NoteDocument {
+    fun withDocumentBlocks(edited: List<JsonObject>): NoteDocument =
+        applyDocumentBlocks(edited, null, DisplacedDocumentBlocks()).document
+
+    /**
+     * Applies the editor projection while allowing only a replacement selected across a native
+     * material to remove blocks. Removed blocks are retained verbatim so an editor undo can put
+     * the same identities back at the same positions.
+     */
+    fun applyDocumentBlocks(
+        edited: List<JsonObject>,
+        change: DocumentStructureChange?,
+        displaced: DisplacedDocumentBlocks = DisplacedDocumentBlocks(),
+    ): DocumentBlocksUpdate {
         require(edited.isNotEmpty() && edited.map { it.string("id") }.distinct().size == edited.size)
         require(edited.any { it.string("kind") == "markdown" }) { "A note requires an editable Markdown block" }
         val originalById = blocks.associateBy { it.string("id") }
         val originalLayout = blocks.map { it.string("kind") to it.string("id") }
-        val editedLayout = edited.map { it.string("kind") to it.string("id") }
-        require(editedLayout == originalLayout) {
-            "Block order, material position and identity belong to the native document, not the editor"
+        val editedIds = edited.map { it.string("id") }.toSet()
+        val removed = blocks.filter { it.string("id") !in editedIds }
+        val added = edited.filter { it.string("id") !in originalById }
+
+        var nextDisplaced = displaced
+        if (removed.isNotEmpty()) {
+            val structure = change ?: throw IllegalArgumentException(
+                "Block order, material position and identity belong to the native document, not the editor",
+            )
+            require(structure.type == "replace") {
+                "Block order, material position and identity belong to the native document, not the editor"
+            }
+            require(structure.removedIds.toSet() == removed.map { it.string("id") }.toSet()) {
+                "Editor structure change does not match the material projection"
+            }
+            require(removed.any { it.string("kind") != "markdown" }) {
+                "Only a replacement selected across a native material may remove material identities"
+            }
+            val original = LinkedHashMap(nextDisplaced.blocks)
+            removed.forEach { original[it.string("id")] = it }
+            nextDisplaced = DisplacedDocumentBlocks(
+                blocks = original,
+                layout = nextDisplaced.layout.ifEmpty { originalLayout },
+            )
         }
+        if (added.isNotEmpty()) {
+            added.forEach { candidate ->
+                val stored = nextDisplaced.blocks[candidate.string("id")]
+                    ?: throw IllegalArgumentException(
+                        "Block order, material position and identity belong to the native document, not the editor",
+                    )
+                require(stored.string("kind") == candidate.string("kind")) {
+                    "Editor cannot change a restored block type"
+                }
+            }
+        }
+
         val next = edited.map { candidate ->
             val id = candidate.string("id")
             val kind = candidate.string("kind")
-            val previous = checkNotNull(originalById[id])
-            if (kind != "markdown") {
-                previous
-            } else {
-                require(previous.string("kind") == "markdown")
+            val previous = originalById[id] ?: nextDisplaced.blocks.getValue(id)
+            if (previous.string("kind") != kind) {
+                throw IllegalArgumentException("Editor cannot change a block type")
+            }
+            if (kind == "markdown") {
                 JsonObject(previous + ("text" to JsonPrimitive(candidate.string("text"))))
+            } else {
+                previous
             }
         }
-        return withBlocks(next).also(NoteDocument::validate)
+
+        val baseline = nextDisplaced.layout.ifEmpty { originalLayout }
+        val expectedLayout = baseline.filter { (_, id) -> id in editedIds }
+        require(next.map { it.string("kind") to it.string("id") } == expectedLayout) {
+            "Block order, material position and identity belong to the native document, not the editor"
+        }
+        val remaining = LinkedHashMap(nextDisplaced.blocks).apply { keys.removeAll(editedIds) }
+        val resultingDisplaced = if (remaining.isEmpty()) DisplacedDocumentBlocks()
+        else DisplacedDocumentBlocks(remaining, nextDisplaced.layout)
+        return DocumentBlocksUpdate(withBlocks(next).also(NoteDocument::validateForSave), resultingDisplaced)
     }
 
-    fun validate() {
+    fun validateForSave() {
         require(source.getValue("schemaVersion").jsonPrimitive.int == 1) { "Unsupported note version" }
         require(validNoteId(id) && revision >= 0 && title.length <= 500)
         require(blocks.isNotEmpty() && blocks.map { it.string("id") }.distinct().size == blocks.size)
@@ -91,9 +208,17 @@ data class NoteDocument(val source: JsonObject) {
             when (it.string("kind")) {
                 "markdown" -> it.string("text")
                 "photo" -> require(validNoteId(it.string("assetId")))
-                "ink" -> inkOf(it).validate()
+                // A damaged ink payload is preserved verbatim so one card cannot block the rest
+                // of the document from being read or saved. Editable ink writes are validated by
+                // the UI and by export/import/upload paths that require a complete document.
+                "ink" -> Unit
             }
         }
+    }
+
+    fun validate() {
+        validateForSave()
+        blocks.filter { it.string("kind") == "ink" }.forEach { inkOf(it).validate() }
     }
 
     companion object {
@@ -103,6 +228,8 @@ data class NoteDocument(val source: JsonObject) {
             put("blocks", JsonArray(listOf(markdownBlock(""))))
         })
         fun decode(text: String) = NoteDocument(NoteJson.parseToJsonElement(text).jsonObject).also { it.validate() }
+        fun decodeRecoverable(text: String) =
+            NoteDocument(NoteJson.parseToJsonElement(text).jsonObject).also { it.validateForSave() }
     }
 }
 

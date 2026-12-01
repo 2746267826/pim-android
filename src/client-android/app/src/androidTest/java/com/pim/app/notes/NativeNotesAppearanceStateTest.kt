@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -102,10 +103,10 @@ class NativeNotesAppearanceStateTest {
 
         eval(
             web(targetId),
-            "const e=document.querySelector('.tiptap');const n=e.querySelector('p').firstChild;" +
+            "(()=>{const e=document.querySelector('.tiptap');const n=e.querySelector('p').firstChild;" +
                 "const r=document.createRange();r.setStart(n,n.textContent.length);r.collapse(true);" +
                 "const s=getSelection();s.removeAllRanges();s.addRange(r);e.focus();" +
-                "document.execCommand('insertText',false,'切换前输入');true",
+                "document.execCommand('insertText',false,'切换前输入');return true})()",
         )
         try {
             compose.waitUntil(15_000) { note().blocks[4].string("text").contains("切换前输入") }
@@ -122,12 +123,12 @@ class NativeNotesAppearanceStateTest {
 
         val selectionBefore = eval(
             web(targetId),
-            "const e=document.querySelector('.tiptap');const n=e.querySelector('p').firstChild;" +
+            "(()=>{const e=document.querySelector('.tiptap');const n=e.querySelector('p').firstChild;" +
                 "const r=document.createRange();r.setStart(n,2);r.setEnd(n,6);" +
                 "const s=getSelection();s.removeAllRanges();s.addRange(r);e.focus();" +
-                "JSON.stringify({active:document.activeElement.className,anchor:s.anchorOffset," +
+                "return JSON.stringify({active:document.activeElement.className,anchor:s.anchorOffset," +
                 "focus:s.focusOffset,text:s.toString()," +
-                "focused:JSON.parse(window.PimEditor.snapshot(true)).focused})",
+                "focused:JSON.parse(window.PimEditor.snapshot(true)).focused})})()",
         )
         assertTrue("expected the real editor to keep focus: $selectionBefore", selectionBefore.contains("\"focused\":true"))
         compose.waitForIdle()
@@ -162,6 +163,55 @@ class NativeNotesAppearanceStateTest {
         assertNoteState(activityBefore, noteId, blocksBefore, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
     }
 
+    @Test
+    fun themeSwitchKeepsSameNoteAndPreviewTab() {
+        compose.waitUntil(15_000) { model.notes.state.value.loaded && model.materials.state.value.loaded }
+        compose.onNodeWithTag("notes-create").performClick()
+        compose.waitUntil(5_000) { model.selectedId.value != null }
+        val noteId = model.selectedId.value!!
+        val blocks = (0 until 6).map { index ->
+            markdownBlock("第${index + 1}段：L11 预览页签保全标记。")
+        }
+        compose.runOnUiThread {
+            model.notes.update(noteId) { it.withTitle("L11 预览页签").withBlocks(blocks) }
+        }
+        compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[noteId] == note().revision }
+
+        compose.onNodeWithTag("note-preview").performClick()
+        compose.waitUntil(5_000) {
+            compose.onNodeWithTag("note-preview").fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.contains("编辑笔记") == true
+        }
+        val scrollBefore = scrollOffset()
+        val activityBefore = compose.activity
+
+        compose.runOnUiThread {
+            compose.activity.appearancePreference.select(AppearanceMode.Dark)
+        }
+        waitForNotesSurface(Color(0xFF000000))
+        assertPreviewTab(activityBefore, noteId, blocks, scrollBefore)
+
+        compose.runOnUiThread {
+            compose.activity.appearancePreference.select(AppearanceMode.FollowSystem)
+        }
+        waitForNotesSurface(PimLightColorScheme.surface)
+        assertPreviewTab(activityBefore, noteId, blocks, scrollBefore)
+    }
+
+    private fun assertPreviewTab(
+        activityBefore: NativeNotesActivity,
+        noteId: String,
+        blocksBefore: List<JsonObject>,
+        scrollBefore: Float,
+    ) {
+        assertSame("theme switch must not replace the Activity", activityBefore, compose.activity)
+        assertEquals(noteId, model.selectedId.value)
+        assertEquals(blocksBefore, note().blocks)
+        compose.onNodeWithTag("note-preview").assertContentDescriptionEquals("编辑笔记")
+        assertEquals("reading position", scrollBefore, scrollOffset(), 1f)
+        Log.i("PimL11Evidence", "preview-tab note=$noteId scroll=$scrollBefore")
+    }
+
     private fun assertNoteState(
         activityBefore: NativeNotesActivity,
         noteId: String,
@@ -180,9 +230,9 @@ class NativeNotesAppearanceStateTest {
         assertEquals("reading position", scrollBefore, scrollOffset(), 1f)
         val selectionAfter = eval(
             currentWeb,
-            "const s=getSelection();JSON.stringify({active:document.activeElement.className," +
+            "(()=>{const s=getSelection();return JSON.stringify({active:document.activeElement.className," +
                 "anchor:s.anchorOffset,focus:s.focusOffset,text:s.toString()," +
-                "focused:JSON.parse(window.PimEditor.snapshot(true)).focused})",
+                "focused:JSON.parse(window.PimEditor.snapshot(true)).focused})})()",
         )
         assertEquals("focus and selection", selectionBefore, selectionAfter)
         val snapshotAfter = editorSnapshot(currentWeb)

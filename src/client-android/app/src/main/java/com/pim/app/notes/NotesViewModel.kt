@@ -87,6 +87,29 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    /** In-place retry of whichever list read failed; recorded failures are never cleared here. */
+    fun retryLibraryLoad() {
+        viewModelScope.launch { notes.retryLoad() }
+    }
+
+    /** Re-reads one damaged row only; every other row and the browsing position stay untouched. */
+    fun retryReadNote(noteId: String) {
+        viewModelScope.launch { notes.retryReadNote(noteId) }
+    }
+
+    /**
+     * Explicit refresh of the displayed list. On failure the repository keeps the existing rows
+     * and only attaches [com.pim.app.notes.NotesState.refreshFailure], so the library surfaces the
+     * error without replacing content.
+     */
+    fun refreshLibrary() {
+        viewModelScope.launch {
+            runCatching { notes.reload() }.onFailure { failure ->
+                tell("更新本机记录失败：${noteLibraryReadFailureText(failure)}，已显示的列表保持不变")
+            }
+        }
+    }
+
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
         viewModelScope.launch {

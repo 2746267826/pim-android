@@ -41,6 +41,8 @@ internal fun NoteLibraryScreen(
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
+    onRetryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
+    onRefreshNotes: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -58,6 +60,31 @@ internal fun NoteLibraryScreen(
     val entries = state.entries.filter { entry -> search.isBlank() || entry.title.contains(search, true) ||
         state.documents[entry.id]?.blocks?.any { it.string("kind") == "markdown" && it.string("text").contains(search, true) } == true }
     Column(modifier.fillMaxSize()) {
+        // List read failures are rendered outside the LazyColumn so a compact notice can never
+        // insert an item above the rows: the list's item indices and scroll offset stay stable and
+        // the browsing position survives an update failure.
+        state.loadFailure?.let { failure ->
+            Box(Modifier.fillMaxWidth().padding(horizontal = d.spaceLarge)) {
+                NoteLibraryFirstReadFailure(failure, busy, onRetryLoad)
+            }
+        }
+        if (state.loadFailure == null && state.loadFailed) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = d.spaceLarge)) {
+                NoteLibraryFirstReadFailure(
+                    NoteLibraryLoadFailure(
+                        scope = NoteLibraryReadScope.FirstRead,
+                        reason = state.readFailures.lastOrNull()?.reason ?: "本机记录读取失败",
+                    ),
+                    busy,
+                    onRetryLoad,
+                )
+            }
+        }
+        state.refreshFailure?.let { failure ->
+            Box(Modifier.fillMaxWidth().padding(horizontal = d.spaceLarge)) {
+                NoteLibraryRefreshFailure(failure, busy, onRetryLoad)
+            }
+        }
         LazyColumn(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = d.noteDocumentMaxWidth).weight(1f).fillMaxWidth().testTag("notes-library"),
             contentPadding = PaddingValues(start = d.spaceLarge, end = d.spaceLarge, bottom = d.spaceLarge),
@@ -75,6 +102,16 @@ internal fun NoteLibraryScreen(
                             modifier = Modifier.testTag("notes-top-more"),
                         ) { Icon(Icons.Default.MoreHoriz, "更多") }
                         DropdownMenu(expanded = showTopMore, onDismissRequest = { showTopMore = false }) {
+                            DropdownMenuItem(
+                                text = { Text("刷新本机记录") },
+                                leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                modifier = Modifier.testTag("notes-refresh"),
+                                enabled = state.loaded && !busy,
+                                onClick = {
+                                    showTopMore = false
+                                    onRefreshNotes()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -111,7 +148,6 @@ internal fun NoteLibraryScreen(
                 OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
             }
-            if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
             recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"
@@ -166,7 +202,7 @@ internal fun NoteLibraryScreen(
                             ?.string("text")?.replace('\n', ' ')?.take(180)
                         if (snippet != null) Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (entry.damaged) "无法读取，原材料保留" else buildString {
+                        Text(if (entry.damaged) entry.readProblem ?: "无法读取，原材料保留" else buildString {
                             append(note?.let(::noteDate).orEmpty())
                             val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
                             val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
@@ -174,6 +210,9 @@ internal fun NoteLibraryScreen(
                             if (inks > 0) append(" · $inks 张手写")
                         }, style = MaterialTheme.typography.bodySmall,
                             color = if (entry.damaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (entry.damaged) {
+                            NoteRowReadProblem(entry, busy) { onRetryReadNote(entry.id) }
+                        }
                         if (uploadNotice != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(

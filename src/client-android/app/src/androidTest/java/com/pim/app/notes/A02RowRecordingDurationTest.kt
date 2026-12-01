@@ -2,12 +2,21 @@ package com.pim.app.notes
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.recording.RecordingEngine
 import com.pim.app.recording.RecordingFileStore
@@ -189,6 +198,36 @@ class A02RowRecordingDurationTest {
 
         val notYetRead = noteRecordingSummary(silent, RecordingState())
         assertEquals("录音信息读取中", notYetRead.line)
+    }
+
+    /**
+     * 列表滚动/重读的组件级证据：宿主是测试内的 LazyColumn，生产 `NoteLibraryScreen` 的列表接线
+     * 由 #118 原岗完成；接线后同一组件进入真实列表。
+     */
+    @Test
+    fun libraryRowKeepsTheSameSummaryAfterScrollingAwayAndBack() {
+        val target = UUID.randomUUID().toString()
+        seed(target, 45)
+        seed(target, 20)
+        val repository = openRepository()
+        val state = mutableStateOf(repository.state.value)
+        compose.setContent {
+            PimTheme {
+                LazyColumn(Modifier.testTag("recording-scroll-host")) {
+                    repeat(40) { index ->
+                        item { Text("滚动填充行 $index", Modifier.padding(24.dp)) }
+                    }
+                    item { NoteRecordingLine(target, state.value) }
+                }
+            }
+        }
+
+        val list = compose.onNodeWithTag("recording-scroll-host")
+        list.performScrollToNode(hasTestTag("note-duration-$target"))
+        assertLine(target, "录音 00:01:05")
+        list.performScrollToIndex(0)
+        list.performScrollToNode(hasTestTag("note-duration-$target"))
+        assertLine(target, "录音 00:01:05")
     }
 
     private fun openRepository(): RecordingRepository {

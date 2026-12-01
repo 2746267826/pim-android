@@ -56,6 +56,7 @@ NoteRecordingLine(entry.id, recording, noteReadable = !entry.damaged)
 | `libraryRowSumsThisNotesSessionsAt65SecondsAndIgnoresOtherNotesAfterReopen` | 45 s + 20 s = 65 s；另一篇 10 s 不串入（不得 75 s）；新仓库实例只读本机归档，65 s 不变。 |
 | `libraryRowGrowsWhileRecordingFreezesOnPauseAndContinuesAfterResume` | 65 s → 录制中 85 s → 暂停 2.5 s 保持 85 s → 恢复 90 s → 结束 90 s（不得 115 s）。 |
 | `libraryRowDistinguishesNoRecordingFromUnreadableAndMeasured` | 「无录音」/「录音读取失败，原始文件保留」/90 s/部分失败 45 s 四态可区分；未初始化显示「录音信息读取中」。 |
+| `libraryRowKeepsTheSameSummaryAfterScrollingAwayAndBack` | 滚动离开再滚回后同一篇仍为 65 s；宿主为测试内 LazyColumn，生产列表接线归原岗。 |
 
 JVM（`build-android` 的 `:app:testDebugUnitTest`）：
 

@@ -93,10 +93,13 @@ public sealed class TemporaryAndroidUploadHostTests
             string body,
             string? summary,
             string? overview,
-            IReadOnlyList<string>? tags)
+            IReadOnlyList<string>? tags,
+            IReadOnlyList<SeededBlock>? blocks)
         {
-            var blockId = Guid.NewGuid().ToString("D");
-            var block = new { id = blockId, kind = "markdown", text = body };
+            var blockId = blocks is { Count: > 0 } ? blocks[0].Id : Guid.NewGuid().ToString("D");
+            var noteBlocks = blocks is { Count: > 0 }
+                ? blocks.Select(block => (object)new { id = block.Id, kind = block.Kind, text = block.Text }).ToArray()
+                : new object[] { new { id = blockId, kind = "markdown", text = body } };
             var note = new Dictionary<string, object?>
             {
                 ["schemaVersion"] = 1,
@@ -104,14 +107,16 @@ public sealed class TemporaryAndroidUploadHostTests
                 ["title"] = title,
                 ["revision"] = revision,
                 ["createdAtMillis"] = createdAtMillis,
-                ["blocks"] = new[] { block },
+                ["blocks"] = noteBlocks,
             };
             if (updatedAtMillis is { } updatedAt) note["updatedAtMillis"] = updatedAt;
             if (!string.IsNullOrWhiteSpace(summary)) note["summary"] = summary;
             if (!string.IsNullOrWhiteSpace(overview)) note["overview"] = overview;
             if (tags is { Count: > 0 }) note["tags"] = tags;
             var noteJson = JsonSerializer.Serialize(note);
-            var markdown = body;
+            var markdown = blocks is { Count: > 0 }
+                ? string.Join("\n\n", blocks.Where(block => block.Kind == "markdown").Select(block => block.Text))
+                : body;
             var inputJson = JsonSerializer.Serialize(new
             {
                 schemaVersion = 1,
@@ -200,10 +205,27 @@ public sealed class TemporaryAndroidUploadHostTests
                 IReadOnlyList<string>? tags = explicitTags.Length > 0
                     ? explicitTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     : kind == "tags" ? new[] { token } : null;
+                var blocksJson = context.Request.Query["blocks"].ToString();
+                IReadOnlyList<SeededBlock>? blocks = null;
+                if (!string.IsNullOrWhiteSpace(blocksJson))
+                {
+                    using var document = JsonDocument.Parse(blocksJson);
+                    blocks = document.RootElement.EnumerateArray().Select(block => new SeededBlock(
+                        block.GetProperty("id").GetString() ?? "",
+                        TextOrNull(block, "kind") ?? "markdown",
+                        block.GetProperty("text").GetString() ?? "")).ToArray();
+                    if (blocks.Count == 0 || blocks.Any(block =>
+                            !Guid.TryParse(block.Id, out _) ||
+                            block.Kind != "markdown"))
+                        throw new InvalidOperationException("blocks must be markdown with GUID identities");
+                    if (blocks.Select(block => block.Id).Distinct().Count() != blocks.Count)
+                        throw new InvalidOperationException("block ids must be unique");
+                    body = string.Join("\n\n", blocks.Select(block => block.Text));
+                }
                 try
                 {
                     var hashes = await WriteNoteAsync(factory, owner, noteId, seededVersionId, baseVersionId,
-                        revision, createdAt, hasUpdatedAt ? updatedAt : null, title, body, summary, overview, tags);
+                        revision, createdAt, hasUpdatedAt ? updatedAt : null, title, body, summary, overview, tags, blocks);
                     var seeded = new
                     {
                         owner = ownerName,
@@ -211,6 +233,8 @@ public sealed class TemporaryAndroidUploadHostTests
                         versionId = seededVersionId.ToString("D"),
                         baseVersionId = baseVersionId?.ToString("D"),
                         blockId = hashes.BlockId,
+                        blockIds = blocks?.Select(block => block.Id).ToArray(),
+                        blockTexts = blocks?.Select(block => block.Text).ToArray(),
                         kind,
                         revision,
                         createdAtMillis = createdAt,
@@ -575,4 +599,6 @@ public sealed class TemporaryAndroidUploadHostTests
         await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), summary);
         await app.StopAsync();
     }
+
+    private sealed record SeededBlock(string Id, string Kind, string Text);
 }

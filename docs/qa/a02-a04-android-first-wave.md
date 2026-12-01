@@ -264,3 +264,9 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 ```
 
 本次跑的是 **1304 标签源码加装测试探针**，不是正式 APK：正式 APK `pim-android-v26.11.1304.apk` 已取得 15,364,608 B、`sha256:84c559b19eb7416ceaff2778dc52e5201e8031fa574ec25f5c7b664510b37ea0`（缓存在本机 `/tmp/old1304/`，不入仓），但现有仪器通道只安装本分支构建的 APK，**尚未安装运行正式 APK**。该探针的“空材料快照”用例通过同版 `uploadSnapshot` 读回，比较的是解析后 JSON 而非原始字节；同版无独立正文编辑时钟的结论与上表静态核对一致，但不代表 APK 已实跑。
+
+## 已知 RED 清单与逐例迁回
+
+`b19c37d3` 的 API 34 作业（run `46557328134` / job `142335672421` / artifact `15444476797`）共 196 例：174 通过、8 已知业务失败、0 errors、14 跳过，原始 XML 已入仓为 `docs/qa/evidence/a02-a04-known-red/TEST-api34-app-b19c37d3.xml`（sha256 `36359d08ad85a86a4b84e086e6f27d0c523bd6ff0972fccf43878564341d639a`）。
+
+八条失败已按全限定类名 + 方法名 + 失败锚点登记在 `src/client-android/qa/known-red/a02-a04-known-red.json`，机制、双通道与迁回规则见 [`a02-a04-known-red.md`](a02-a04-known-red.md)。旧 `61a637db`（artifact `15425078218`）的 193 例中，六条 `A02A04AcceptanceRedTest` 失败的类名、方法名和首差消息与本基线逐字一致；193→196 的增量是 e139 两例失败加一例 `A02A04TimeFieldSerializationTest` 通过，旧用例没有状态翻转。这八条**当前仍没有通过证据**，不能计入正式回归。

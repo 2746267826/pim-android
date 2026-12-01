@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "inventoryId": "a02-a04-known-red",
+  "workOrders": [
+    "WO-A02-LIBRARY",
+    "WO-A04-CLIENTS"
+  ],
+  "purpose": "A02/A04 首批未交付业务场景的已知 RED 清单。清单按全限定类名#方法名精确到单个用例；稳定通道只排除本清单中 status=known-red 的用例，其余用例仍是正式必过回归。已通过项必须把 status 改为 promoted 才能解除排除并回到正式回归。",
+  "baseline": {
+    "commit": "b19c37d3c4c991bdb52d3d51e889dcc9ca4f441d",
+    "checkedOutCommit": "debde81efd71b1648003b1a421a681e952b51dd2",
+    "tree": "1c21a3f7ae0b80b00c7047d6a09b0095ed8aa4ad",
+    "workflow": "CI",
+    "run": 46557328134,
+    "job": 142335672421,
+    "artifact": 15444476797,
+    "artifactDigest": "sha256:4c3ee06769832c132f185c6e3bae636ba9e4b7e13a8f3a2d8c6441f2507000b9",
+    "xml": "outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_app-.xml",
+    "xmlSha256": "36359d08ad85a86a4b84e086e6f27d0c523bd6ff0972fccf43878564341d639a",
+    "xmlEvidence": "docs/qa/evidence/a02-a04-known-red/TEST-api34-app-b19c37d3.xml",
+    "device": "emulator-5554 - API 34 (google_apis x86_64)",
+    "filter": "notAnnotation=com.pim.app.RequiresDevice",
+    "counts": {
+      "tests": 196,
+      "passed": 174,
+      "failed": 8,
+      "errors": 0,
+      "skipped": 14
+    },
+    "legacyComparison": {
+      "commit": "61a637db14f12c6bacd5d92699e552f447f95b8e",
+      "run": 46516564677,
+      "job": 142193753342,
+      "artifact": 15425078218,
+      "counts": {
+        "tests": 193,
+        "passed": 173,
+        "failed": 6,
+        "errors": 0,
+        "skipped": 14
+      },
+      "intersection": "六条 A02A04AcceptanceRedTest 失败的全限定类名、方法名和首差消息与 b19c37d3 逐字一致；196−193=3 为新增两例 A02A04EditTimeAcceptanceRedTest 失败与一例 A02A04TimeFieldSerializationTest 通过，旧用例无状态翻转。"
+    }
+  },
+  "cases": [
+    {
+      "id": "A02-01-02-dual-time",
+      "class": "com.pim.app.notes.A02A04AcceptanceRedTest",
+      "method": "libraryShowsCreatedAndEditedTimesAndBothSortChoices",
+      "ticket": "WO-A02-LIBRARY",
+      "acceptance": "A02-01 / A02-02（e139）",
+      "expected": "列表行同时标出创建与最后编辑的时间值，可切换“最近编辑/最近创建”两种排序，切换排序不改变时间值。",
+      "actual_first_difference": "行内只有创建时刻 11月1日 09:00，没有“创建/最后编辑”标签，也没有排序选择；可见文本 [梯度推导练习, 补写一段推导过程。, 11月1日 09:00]。",
+      "failure_anchor": "甲行应同时标出创建与最后编辑",
+      "first_failure_line": "A02A04AcceptanceRedTest.kt:123",
+      "adjudication": "61a637db 独立复验 §3.1",
+      "review_note": "首失败是用户可见缺口；本用例不能单独证明最后编辑时间的真实来源，正文编辑时钟仍按 e139 与 API 证据核验。",
+      "status": "known-red"
+    },
+    {
+      "id": "A02-03-recording-duration",
+      "class": "com.pim.app.notes.A02A04AcceptanceRedTest",
+      "method": "libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause",
+      "ticket": "WO-A02-LIBRARY",
+      "acceptance": "A02-03",
+      "expected": "本篇累计实际录音时长：45 秒 + 20 秒 = 65 秒；录制中增长、暂停保持、恢复继续，同一录音身份不重复累加。",
+      "actual_first_difference": "目标行只有标题、摘要与创建时刻，没有任何时长文本；可见文本 [课堂录音, 本篇有两段录音。, 11月18日 08:00]。",
+      "failure_anchor": "目标笔记行应显示本篇累计录音时长 65 秒",
+      "first_failure_line": "A02A04AcceptanceRedTest.kt:171",
+      "adjudication": "61a637db 独立复验 §3.2",
+      "review_note": "65 秒是原文 65 分钟的合法量纲缩放；首失败后跨会话去重、暂停/恢复与结束后不重复计数均未执行。",
+      "status": "known-red"
+    },
+    {
+      "id": "A02-04-recording-tri-state",
+      "class": "com.pim.app.notes.A02A04AcceptanceRedTest",
+      "method": "libraryKeepsNoRecordingDistinctFromUnreadableNote",
+      "ticket": "WO-A02-LIBRARY",
+      "acceptance": "A02-04",
+      "expected": "确认没有录音的笔记保留“无录音”提示，并与录音读取失败、已有实际时长、笔记文件损坏四种状态可区分。",
+      "actual_first_difference": "纯文字笔记行没有“无录音”提示；可见文本 [纯文字笔记, 第一段文字。, 11月17日 08:00]。",
+      "failure_anchor": "确认没有录音的笔记应保留“无录音”提示",
+      "first_failure_line": "A02A04AcceptanceRedTest.kt:219",
+      "adjudication": "61a637db 独立复验 §3.3",
+      "review_note": "读取失败/损坏与 90 秒对照断言均在首失败之后；未知态文案原文未定，修复时不得把“无录音”填给读取失败。",
+      "status": "known-red"
+    },
+    {
+      "id": "A02-05-06-row-status",
+      "class": "com.pim.app.notes.A02A04AcceptanceRedTest",
+      "method": "libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible",
+      "ticket": "WO-A02-LIBRARY",
+      "acceptance": "A02-05 / A02-06（A02-07 同步来源仍 BLOCKED）",
+      "expected": "同一行右侧两行：同步信息/异常在上、状态标签在下，两者右对齐并位于左侧时间区右侧；录音中与异常并存。",
+      "actual_first_difference": "行内没有已发生的本机保存失败原因，也没有行内录音状态；可见文本 [同步异常的录音笔记, 保存失败后的正文。, 11月16日 08:00]。",
+      "failure_anchor": "该笔记行内应显示异常原因（本机文件写入失败）",
+      "first_failure_line": "A02A04AcceptanceRedTest.kt:262",
+      "adjudication": "61a637db 独立复验 §3.4",
+      "review_note": "本用例驱动的是本机保存失败，不是 A02-07 的真实同步状态；真实同步字段仍缺，不得用静态“同步需重试”标签替代。",
+      "status": "known-red"
+    },
+    {
+      "id": "A10-01-02-in-place-retry",
+      "class": "com.pim.app.notes.A02A04AcceptanceRedTest",
+      "method": "libraryLoadFailureOffersInPlaceRetry",
+      "ticket": "WO-A02-LIBRARY",
+      "acceptance": "A10-01 / A10-02（A10 L45–51、L123–127）",
+      "expected": "读取失败显示具体原因并提供就地“重试”，成功重读与失败态可区分；不得只提示“重新打开页面”。",
+      "actual_first_difference": "损坏记录已显示“无法读取”，但没有可点的就地“重试”入口（页面级“重新打开页面”不算）；实际可点击文本为空。",
+      "failure_anchor": "读取失败应提供就地“重试”入口",
+      "first_failure_line": "A02A04AcceptanceRedTest.kt:293",
+      "adjudication": "61a637db 独立复验 §3.5",
+      "review_note": "当前证据只覆盖单篇损坏读取，不等于列表首读失败或已有列表刷新失败；首读失败注入点仍缺。",
+      "status": "known-red"
+    },
+    {
+      "id": "A04-fulltext-entry",
+      "class": "com.pim.app.notes.A02A04AcceptanceRedTest",
+      "method": "libraryOpensFullTextSearchFromTheNoteList",
+      "ticket": "WO-A04-CLIENTS",
+      "acceptance": "A04-04 / A04-12a（列表进入全文搜索的入口切片）",
+      "expected": "笔记列表提供“全文搜索”入口，进入真实搜索面并可切换“全部包含/任一包含”。",
+      "actual_first_difference": "列表没有任何“全文搜索”文本或入口；生产源码也不存在该入口。",
+      "failure_anchor": "笔记列表应提供“全文搜索”入口",
+      "first_failure_line": "A02A04AcceptanceRedTest.kt:339",
+      "adjudication": "61a637db 独立复验 §3.6",
+      "review_note": "首失败只证明入口文字缺失，不构成真实路由/输入面证据；点击、查询、归组、定位与返回保留条件均未执行。",
+      "status": "known-red"
+    },
+    {
+      "id": "A02-02-e139-first-material-save",
+      "class": "com.pim.app.notes.A02A04EditTimeAcceptanceRedTest",
+      "method": "libraryMarksFirstNoteMaterialSaveAsLastEditWithoutChangingCreation",
+      "ticket": "WO-A02-LIBRARY",
+      "acceptance": "A02-02（e139 首次材料保存）",
+      "expected": "首次把新录音/照片保存到本篇材料列表时，“最后编辑”推进到本次保存时刻，创建时间不变；读回与重开保持。",
+      "actual_first_difference": "列表行仍只有创建时刻，没有“最后编辑”标签及时间值；可见文本 [材料首存笔记, 11 月 3 日保存的正文。, 11月3日 01:00]（首失败在 editToken → labeledToken）。",
+      "failure_anchor": "行内缺少“最后编辑”及其时间值",
+      "first_failure_line": "A02A04EditTimeAcceptanceRedTest.kt:282（editToken 在 :276 调用）",
+      "adjudication": "b19c37d3 独立裁决 §A02-02",
+      "review_note": "独立裁决指出首存前“禁止出现最后编辑”的断言会误拒合法未知态/已知编辑；该断言返修归原岗，本清单只记录实际首差。",
+      "status": "known-red"
+    },
+    {
+      "id": "A02-01-e139-unknown-edit-time",
+      "class": "com.pim.app.notes.A02A04EditTimeAcceptanceRedTest",
+      "method": "libraryShowsUnknownEditTimeForLegacyNotesAndSortsByCreation",
+      "ticket": "WO-A02-LIBRARY",
+      "acceptance": "A02-01 / A04-03（e139 旧记录未知与混排）",
+      "expected": "编辑时间不可知的旧笔记显示“编辑时间未知”；最近编辑排序按创建时间回落，最近创建仍按创建时间；读回与重开保持。",
+      "actual_first_difference": "甲三行只有创建时刻，没有“最后编辑”标签或“编辑时间未知”；可见文本 [甲三, 9 月 12 日补写的正文。, 9月5日 01:00]。",
+      "failure_anchor": "行内缺少“最后编辑”及其时间值",
+      "first_failure_line": "A02A04EditTimeAcceptanceRedTest.kt:282（editToken 在 :169 调用）",
+      "adjudication": "b19c37d3 独立裁决 §A02-01 与 A04-03",
+      "review_note": "未知标识、两种混排、同版补传与重开均在首失败之后；排序时钟需与 API/搜索共同证据对照。",
+      "status": "known-red"
+    }
+  ],
+  "baselineSkips": [
+    {
+      "class": "com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest",
+      "method": "liveUpdateNotificationHasPromotableCharacteristics",
+      "reason": "assumeTrue：LocationLiveUpdateCapability 在当前模拟器不满足"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteAsrTest",
+      "method": "failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts",
+      "reason": "assumeTrue：未提供隔离 ASR QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteAsrTest",
+      "method": "syntheticUnknownSliceStaysNeedsAttentionAcrossRefreshAndRunUntilExplicitRecovery",
+      "reason": "assumeTrue：未提供隔离 ASR QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteAsrTest",
+      "method": "localEditorHandoffFromFrozenAEditsBAndReturnsWithoutLosingOriginal",
+      "reason": "assumeTrue：未提供隔离 ASR QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteAsrTest",
+      "method": "lostCreateAcknowledgementKeepsOneServerTaskAndNeverAutoResendsOrCreatesAnother",
+      "reason": "assumeTrue：未提供隔离 ASR QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteAsrTest",
+      "method": "ordinaryAccountUsesPinnedOlderVersionForThreeSegmentsAndTaskSurvivesRebuildAndAccountSwitch",
+      "reason": "assumeTrue：未提供隔离 ASR QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteAsrTest",
+      "method": "stopDuringSecondSyntheticCallKeepsCompletedTextAndDoesNotSendThirdSlice",
+      "reason": "assumeTrue：未提供隔离 ASR QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteDerivedE2ETest",
+      "method": "ordinaryAccountGeneratesBothKindsSavesHumanAndRegeneratesWithoutLosingHuman",
+      "reason": "assumeTrue：未提供隔离派生 QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteDerivedE2ETest",
+      "method": "concurrentServerWriteKeepsBothVersionsAndTheLocalDraft",
+      "reason": "assumeTrue：未提供隔离派生 QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteDerivedE2ETest",
+      "method": "lostCreateReceiptRequiresExplicitSameTaskRecoveryAndNeverAutoResends",
+      "reason": "assumeTrue：未提供隔离派生 QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteUploadTest",
+      "method": "ordinaryAccountUploadsAllMixedMaterialBeyondFourMiBWhileEditingNewDraft",
+      "reason": "assumeTrue：未提供隔离上传 QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteUploadTest",
+      "method": "accountSwitchPausesOldIntentThenOriginalOwnerCanExplicitlyResumeSameVersion",
+      "reason": "assumeTrue：未提供隔离上传 QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteUploadTest",
+      "method": "recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself",
+      "reason": "assumeTrue：未提供隔离上传 QA 服务"
+    },
+    {
+      "class": "com.pim.app.notes.NativeNoteUploadTest",
+      "method": "lostCompletionAcknowledgementReconcilesAfterLeavingEditorWithoutDuplicateCompletion",
+      "reason": "assumeTrue：未提供隔离上传 QA 服务"
+    }
+  ]
+}

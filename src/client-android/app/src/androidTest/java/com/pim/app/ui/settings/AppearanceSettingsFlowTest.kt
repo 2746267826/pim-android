@@ -24,6 +24,7 @@ import com.pim.app.ui.theme.AppearanceMode
 import com.pim.app.ui.theme.AppearanceQaEntryPoint
 import com.pim.app.ui.theme.PimLightColorScheme
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,7 +34,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import timber.log.Timber
 
 /**
  * First evidence path: the real launcher Activity, the real settings list and the real
@@ -197,14 +197,9 @@ class AppearanceSettingsFlowTest {
         setSystemNightMode("no")
         openAppearance()
         val preference = appearancePreference()
+        val logs = structuredLogs()
+        assertTrue("could not clear the production diagnostic log", runBlocking { logs.clear() })
         val originalPersist = preference.persistMode
-        val messages = mutableListOf<String>()
-        val tree = object : Timber.Tree() {
-            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-                messages += message
-            }
-        }
-        Timber.plant(tree)
         try {
             preference.persistMode = { false }
             compose.onNodeWithTag("appearance-dark").performClick()
@@ -212,23 +207,28 @@ class AppearanceSettingsFlowTest {
             compose.onNodeWithTag("appearance-dark").assertIsSelected()
             compose.onNodeWithTag("appearance-save-error").assertIsDisplayed()
             assertNull(preferences().getString("mode", null))
-            assertTrue(
-                "expected a visible save-failure log entry, got $messages",
-                messages.any { it.contains("外观偏好写入失败") },
-            )
+            compose.waitUntil(10_000) {
+                runBlocking {
+                    logs.recent(20).any { entry ->
+                        entry.level == "error" &&
+                            entry.tag == "appearance.preference.save" &&
+                            entry.message.contains("外观偏好写入失败") &&
+                            entry.message.contains("Dark")
+                    }
+                }
+            }
 
             preference.persistMode = originalPersist
-            compose.onNodeWithTag("appearance-light").performClick()
+            compose.onNodeWithTag("appearance-dark").performClick()
             compose.waitForIdle()
-            compose.onNodeWithTag("appearance-light").assertIsSelected()
-            assertEquals("Light", preferences().getString("mode", null))
+            compose.onNodeWithTag("appearance-dark").assertIsSelected()
+            assertEquals("Dark", preferences().getString("mode", null))
             assertEquals(
                 0,
                 compose.onAllNodesWithTag("appearance-save-error").fetchSemanticsNodes().size,
             )
         } finally {
             preference.persistMode = originalPersist
-            Timber.uproot(tree)
         }
     }
 
@@ -368,4 +368,8 @@ class AppearanceSettingsFlowTest {
     private fun appearancePreference() =
         EntryPointAccessors.fromApplication(context, AppearanceQaEntryPoint::class.java)
             .appearancePreference()
+
+    private fun structuredLogs() =
+        EntryPointAccessors.fromApplication(context, AppearanceQaEntryPoint::class.java)
+            .structuredLogRepository()
 }

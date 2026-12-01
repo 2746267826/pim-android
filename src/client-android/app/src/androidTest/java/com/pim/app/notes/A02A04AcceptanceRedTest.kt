@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -509,6 +510,35 @@ class A02A04AcceptanceRedTest {
             "返回列表后应保留结果与笔记身份",
             compose.onAllNodes(hasTestTag(targetTag)).fetchSemanticsNodes().isNotEmpty(),
         )
+    }
+
+    @Test
+    fun libraryClearsSearchResultsWhenTheAccountChanges() {
+        val local = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
+        val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        startSyntheticSearchSession(local, serverNoteId)
+
+        compose.onNode(hasTestTag("notes-fulltext-open")).performScrollTo().performClick()
+        compose.onNode(hasTestTag("note-fulltext-search-query") and hasSetTextAction())
+            .performScrollTo().performTextReplacement("梯度")
+        compose.onNode(hasTestTag("note-fulltext-search-submit")).performScrollTo().performClick()
+        val previousResult = hasTestTag("note-fulltext-result-$serverNoteId")
+        compose.waitUntil(20_000) { compose.onAllNodes(previousResult).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(previousResult).performScrollTo().assertIsDisplayed()
+        assertEquals(1, searchRequests.size)
+
+        check(checkNotNull(searchTokens).saveTokens(
+            accessToken = "synthetic-second-account-access-token",
+            refreshToken = "synthetic-second-account-refresh-token",
+            expiresAt = "2099-01-01T00:00:00Z",
+            serverUrl = checkNotNull(searchSettings).getBaseUrl(),
+            ownerId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            ownerName = "合成搜索账号乙",
+        ))
+        compose.waitForIdle()
+
+        compose.onNode(previousResult).assertDoesNotExist()
+        assertEquals("换账号后不得自动提交上一账号的查询", 1, searchRequests.size)
     }
 
     // --- 装配辅助 ---------------------------------------------------------------------------

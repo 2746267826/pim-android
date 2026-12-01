@@ -52,9 +52,9 @@ internal fun NoteFullTextSearchSection(
     onOpenResult: (NoteSearchHit) -> Unit,
 ) {
     val d = PimTheme.dimensions
-    var query by rememberSaveable { mutableStateOf(state.query) }
-    var matchName by rememberSaveable { mutableStateOf(state.match.name) }
-    var sortName by rememberSaveable { mutableStateOf(state.sort.name) }
+    var query by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.query) }
+    var matchName by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.match.name) }
+    var sortName by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.sort.name) }
     val match = NoteSearchMatch.entries.firstOrNull { it.name == matchName } ?: NoteSearchMatch.All
     val sort = NoteSearchSort.entries.firstOrNull { it.name == sortName } ?: NoteSearchSort.Relevance
 
@@ -69,15 +69,31 @@ internal fun NoteFullTextSearchSection(
         verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("搜索服务器笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (state.cacheOnly) "搜索本机缓存" else "搜索服务器笔记",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+            )
             IconButton(onClick = onClose, modifier = Modifier.testTag("note-fulltext-search-close")) {
-                Icon(Icons.Default.Close, "关闭服务器全文搜索")
+                Icon(Icons.Default.Close, "关闭全文搜索")
             }
+        }
+        when {
+            state.offline -> PimStatusBanner(
+                OFFLINE_SEARCH_BANNER,
+                PimStatusTone.Info,
+                Modifier.testTag("note-fulltext-offline-banner"),
+            )
+            state.cacheOnly -> PimStatusBanner(
+                SERVER_UNREACHABLE_SEARCH_BANNER,
+                PimStatusTone.Warning,
+                Modifier.testTag("note-fulltext-offline-banner"),
+            )
         }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("搜索关键词") },
+            label = { Text(if (state.cacheOnly) "标题或正文" else "搜索关键词") },
             placeholder = { Text("多个关键词用空格分隔") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -120,11 +136,21 @@ internal fun NoteFullTextSearchSection(
         ) {
             Icon(Icons.Default.Search, null)
             Spacer(Modifier.width(d.spaceSmall))
-            Text(if (state.loading) "正在搜索服务器" else "搜索")
+            Text(
+                when {
+                    state.loading && state.cacheOnly -> "正在搜索本机缓存"
+                    state.loading -> "正在搜索服务器"
+                    state.cacheOnly -> "搜索本机缓存"
+                    else -> "搜索"
+                },
+            )
         }
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.hasSearched && !state.loading && state.items.isEmpty() && state.error == null) {
-            Text("没有找到匹配内容", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (state.cacheOnly) "本机标题与正文缓存没有匹配内容" else "没有找到匹配内容",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         state.items.forEach { hit ->
             NoteSearchResultCard(hit, onOpen = { onOpenResult(hit) })
@@ -206,6 +232,34 @@ private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit) {
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            when (hit.syncState) {
+                NoteSearchSyncState.Syncing -> Text(
+                    "正在同步",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("note-fulltext-sync-${hit.noteId}"),
+                )
+                NoteSearchSyncState.Synced -> Text(
+                    "已同步",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.testTag("note-fulltext-sync-${hit.noteId}"),
+                )
+                NoteSearchSyncState.Conflict -> Text(
+                    "冲突待确认",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("note-fulltext-sync-${hit.noteId}"),
+                )
+                NoteSearchSyncState.None -> Unit
+            }
+            if (hit.localCache && hit.syncState == NoteSearchSyncState.None) {
+                Text(
+                    "本机缓存",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

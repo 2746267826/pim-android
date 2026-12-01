@@ -414,7 +414,7 @@ class A02A04AcceptanceRedTest {
         // 正文刻意不含“全文搜索”，避免点到的其实是笔记卡片而不是搜索入口。
         val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
         val otherLocal = createNote("另一篇本机笔记", createdMillis = AT_2026_11_13_08_00, body = "另一篇正文。")
-        // 先建立合成会话。切换账号或服务器会按产品要求关闭旧搜索面。
+        // 先建立合成会话。切换账号或服务器时旧查询应被清空。
         val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
         startSyntheticSearchSession(note, serverNoteId, localHitIndex = 3)
         val firstBlock = markdownBlock("第一段没有命中词。")
@@ -424,15 +424,10 @@ class A02A04AcceptanceRedTest {
         scrollToRow(note)
         scrollToRow(otherLocal)
 
-        // 1) 入口必须是列表内真实可点的“全文搜索”，不是本地过滤框“搜索本机笔记”。
-        //    先按文字找可点节点并滚到它；找不到时按文字标出缺口。
-        val entryMatcher = hasText("全文搜索", substring = true) and hasClickAction()
-        val entries = compose.onAllNodes(entryMatcher).fetchSemanticsNodes()
-        assertTrue(
-            "笔记列表应提供可点击的“全文搜索”入口；实际可点击文本：${clickableTexts()}",
-            entries.isNotEmpty(),
-        )
-        compose.onAllNodes(entryMatcher)[0].performScrollTo().performClick()
+        // 1) 点击列表内的正式入口，并核对用户实际可见的标签。
+        val entryMatcher = hasTestTag("notes-fulltext-open") and hasText("全文搜索") and hasClickAction()
+        compose.onNodeWithTag("notes-library").performScrollToNode(entryMatcher)
+        compose.onNode(entryMatcher).assertIsDisplayed().performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
         }

@@ -139,9 +139,11 @@ class NoteSearchRepository @Inject constructor(
                 is InvalidSearchResponseException -> "invalid_response" to
                     NoteSearchFailure(error.message ?: "搜索响应格式无效")
                 is HttpException -> "http" to httpFailure(error)
-                is SocketTimeoutException -> "timeout" to NoteSearchFailure("查询超时，未收到服务器响应")
+                is SocketTimeoutException -> "timeout" to
+                    NoteSearchFailure("查询超时，未收到服务器响应", network = true)
                 is SerializationException -> "parse" to NoteSearchFailure("搜索响应无法解析，请重试")
-                is IOException -> "connection" to NoteSearchFailure("未连接到服务器或连接中断")
+                is IOException -> "connection" to
+                    NoteSearchFailure("未连接到服务器或连接中断", network = true)
                 else -> "client" to NoteSearchFailure("全文搜索失败，请重试")
             }
             recordFailure(failure, reason, page, retryOf)

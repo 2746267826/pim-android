@@ -1,6 +1,8 @@
 package com.pim.app.ui.root
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import com.pim.app.MainActivity
 import com.pim.core.auth.TokenManager
 import dagger.hilt.android.EntryPointAccessors
@@ -121,7 +124,9 @@ class L09FirstRunLoginFlowTest {
 
         compose.onNodeWithTag("login-username").performTextReplacement("bob")
         compose.onNodeWithTag("login-password").performTextReplacement("bob-pass")
-        compose.onNodeWithTag("login-submit").performClick()
+        compose.waitForIdle()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("login-submit").performScrollTo().performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("pim-nav-today").fetchSemanticsNodes().isNotEmpty() &&
                 freshTokens().snapshot().ownerName == "bob"
@@ -193,12 +198,23 @@ class L09FirstRunLoginFlowTest {
             compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("first-run-server")
-            .performTextReplacement(server.url("/api/v1/").toString())
-        compose.onNodeWithTag("first-run-connect").performClick()
+            .performTextReplacement(mockBaseUrl())
+        compose.onNodeWithTag("first-run-server").assertTextContains(mockBaseUrl())
+        compose.waitForIdle()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("first-run-connect").performScrollTo().performClick()
 
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+        runCatching {
+            compose.waitUntil(30_000) {
+                compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithTag("first-run-error").fetchSemanticsNodes().isNotEmpty()
+            }
         }
+        assertTrue(
+            "first-run connect failed: ${firstRunError()}; " +
+                "persisted=${persistedBaseUrl()}; requests=${dispatcher.requestsSnapshot()}",
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+        )
         assertTrue(
             "Android first-run/login must not expose a registration entry",
             compose.onAllNodesWithText("注册").fetchSemanticsNodes().isEmpty()
@@ -207,7 +223,9 @@ class L09FirstRunLoginFlowTest {
         compose.onNodeWithTag("login-password").performTextReplacement(password)
         compose.onNodeWithTag("login-password-toggle").performClick()
         compose.onNodeWithTag("login-password-toggle").performClick()
-        compose.onNodeWithTag("login-submit").performClick()
+        compose.waitForIdle()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("login-submit").performScrollTo().performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("pim-nav-today").fetchSemanticsNodes().isNotEmpty() &&
                 freshTokens().snapshot().ownerName == username
@@ -228,9 +246,24 @@ class L09FirstRunLoginFlowTest {
     private fun freshTokens(): TokenManager =
         TokenManager(ApplicationProvider.getApplicationContext<Context>())
 
+    private fun persistedBaseUrl(): String = EntryPointAccessors.fromApplication(
+        ApplicationProvider.getApplicationContext<Context>(),
+        RootSessionTestEntryPoint::class.java
+    ).serverSettingsStore().getBaseUrl()
+
+    private fun mockBaseUrl(): String = "http://127.0.0.1:${server.port}/api/v1/"
+
+    private fun firstRunError(): String {
+        val node = compose.onAllNodesWithTag("first-run-error").fetchSemanticsNodes().firstOrNull()
+            ?: return "no first-run error text"
+        return node.config.getOrNull(SemanticsProperties.Text)
+            ?.joinToString(separator = " ") { it.text }
+            .orEmpty()
+    }
+
     private fun directNotes(accessToken: String): Pair<Int, String> {
         val request = Request.Builder()
-            .url(server.url("/api/v1/native-notes?offset=0&limit=20"))
+            .url("${mockBaseUrl()}native-notes?offset=0&limit=20")
             .header("Authorization", "Bearer $accessToken")
             .get()
             .build()
@@ -241,6 +274,7 @@ class L09FirstRunLoginFlowTest {
 }
 
 private class IsolatedAuthDispatcher : Dispatcher() {
+    private val requests = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val accessToAccount = mutableMapOf<String, String>()
     private val revokedAccess = mutableSetOf<String>()
     private val refreshToAccount = mutableMapOf<String, String>()
@@ -260,6 +294,7 @@ private class IsolatedAuthDispatcher : Dispatcher() {
         private set
 
     override fun dispatch(request: RecordedRequest): MockResponse {
+        requests += "${request.method} ${request.requestUrl?.encodedPath}"
         val path = request.requestUrl?.encodedPath ?: return notFound()
         return when {
             request.method == "GET" && path == "/api/version" -> json(
@@ -278,6 +313,8 @@ private class IsolatedAuthDispatcher : Dispatcher() {
     fun expireAccess(accessToken: String) {
         revokedAccess += accessToken
     }
+
+    fun requestsSnapshot(): List<String> = synchronized(requests) { requests.toList() }
 
     private fun login(request: RecordedRequest): MockResponse {
         loginCalls++

@@ -27,11 +27,11 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         val oldTitle = "A04更新 旧版标题"
         val oldBody = "旧版正文包含 $token。"
         val old = seed(
-            "notes-qa-alice", token, "body", "旧版", createdAt, createdAt + 60_000L,
+            "notes-qa-carol", token, "body", "旧版", createdAt, createdAt + 60_000L,
             title = oldTitle, body = oldBody,
         )
 
-        login("notes-qa-alice")
+        login("notes-qa-carol")
         openSearch()
         val before = searchCalls().size
         submit(token)
@@ -53,7 +53,7 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         val newTitle = "A04更新 新版标题"
         val newBody = "新版正文包含 $token。"
         val updated = seed(
-            "notes-qa-alice", token, "none", "新版", createdAt, createdAt + 120_000L,
+            "notes-qa-carol", token, "none", "新版", createdAt, createdAt + 120_000L,
             noteId = old.noteId,
             versionId = UUID.randomUUID().toString(),
             baseVersionId = old.versionId,
@@ -96,11 +96,11 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         val token = newToken("A04撤销")
         val createdAt = at("2026-11-26T08:00:00Z")
         val old = seed(
-            "notes-qa-alice", token, "body", "撤销旧版", createdAt, createdAt,
+            "notes-qa-carol", token, "body", "撤销旧版", createdAt, createdAt,
             title = "A04撤销 旧版标题", body = "旧版正文包含 $token。",
         )
 
-        login("notes-qa-alice")
+        login("notes-qa-carol")
         openSearch()
         submit(token)
         awaitResults(setOf(old.noteId))
@@ -112,7 +112,7 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         val newTitle = "A04撤销 新版标题"
         val newBody = "新版正文已经移除目标词。"
         val updated = seed(
-            "notes-qa-alice", token, "none", "撤销新版", createdAt, createdAt + 120_000L,
+            "notes-qa-carol", token, "none", "撤销新版", createdAt, createdAt + 120_000L,
             noteId = old.noteId,
             versionId = UUID.randomUUID().toString(),
             baseVersionId = old.versionId,
@@ -146,17 +146,17 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         val fillerBase = at("2026-02-01T08:00:00Z")
         val fillers = (1..20).map { index ->
             seed(
-                "notes-qa-alice", token, "body", "分页$index",
+                "notes-qa-carol", token, "body", "分页$index",
                 fillerBase + index.toLong() * 86_400_000L, fillerBase + index.toLong() * 86_400_000L,
             )
         }
         val oldHit = seed(
-            "notes-qa-alice", token, "body", "旧命中",
+            "notes-qa-carol", token, "body", "旧命中",
             at("2026-01-01T08:00:00Z"), at("2026-01-01T08:00:00Z"),
             title = "A04分页 旧命中标题", body = "旧分页正文包含 $token。",
         )
 
-        login("notes-qa-alice")
+        login("notes-qa-carol")
         openSearch()
         submit(token, sortTag = "note-fulltext-sort-RecentCreated")
         val firstPage = fillers.reversed().map { it.noteId }
@@ -168,7 +168,7 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         awaitTag("note-search-hit-block-${oldHit.blockId}")
 
         seed(
-            "notes-qa-alice", token, "none", "旧命中新版",
+            "notes-qa-carol", token, "none", "旧命中新版",
             at("2026-01-01T08:00:00Z"), at("2026-01-01T08:00:00Z") + 120_000L,
             noteId = oldHit.noteId,
             versionId = UUID.randomUUID().toString(),
@@ -178,7 +178,7 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
             body = "新版正文已经移除目标词。",
         )
         val newHit = seed(
-            "notes-qa-alice", token, "body", "新命中",
+            "notes-qa-carol", token, "body", "新命中",
             at("2026-03-01T08:00:00Z"), at("2026-03-01T08:00:00Z"),
             title = "A04分页 新命中标题", body = "新分页正文包含 $token。",
         )

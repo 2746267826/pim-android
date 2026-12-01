@@ -200,10 +200,13 @@ abstract class A04IsolatedSearchTestBase {
         }
 
     protected fun textsUnderTag(tag: String): List<String> =
-        compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true)
+        compose.onAllNodes(
+            hasTestTag(tag) or hasAnyAncestor(hasTestTag(tag)),
+            useUnmergedTree = true,
+        )
             .fetchSemanticsNodes().flatMap { node ->
                 node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-            }
+            }.distinct()
 
     protected fun tagsWithPrefix(prefix: String): List<String> =
         compose.onAllNodes(SemanticsMatcher("A04 tags $prefix") {

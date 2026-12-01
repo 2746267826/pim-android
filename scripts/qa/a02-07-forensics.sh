@@ -11,6 +11,14 @@ adb reverse "tcp:${QA_PORT}" "tcp:${QA_PORT}" || true
 adb reverse --list || true
 echo "QA base: ${QA_BASE} port: ${QA_PORT}"
 
+# The cached AVD snapshot can keep APKs signed by a previous runner's debug keystore.
+# Remove both packages before each install so a fresh debug keystore does not fail with
+# INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+reset_packages() {
+  adb uninstall com.pim.app.test >/dev/null 2>&1 || true
+  adb uninstall com.pim.app >/dev/null 2>&1 || true
+}
+
 copy_results() {
   local name="$1"
   local target="$QA_RESULTS/results-$name"
@@ -61,9 +69,11 @@ ET.ElementTree(suite).write(target, encoding="utf-8", xml_declaration=True)
 PY
 }
 
+reset_packages
 run_gradle_phase a01 com.pim.app.notes.NativeNoteA01OfflineReadbackTest
 
 echo "=== install app and test APKs for two-phase C22 ==="
+reset_packages
 ./gradlew :app:installDebug :app:installDebugAndroidTest --no-daemon \
   > "$QA_RESULTS/gradle-c22-install.log" 2>&1
 INSTALL_EXIT=$?

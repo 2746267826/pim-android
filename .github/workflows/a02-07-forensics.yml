@@ -117,6 +117,19 @@ jobs:
         run: |
           mkdir -p pim-api/tests/Pim.UnitTests/Notes
           cp qa-harness/scripts/qa/AndroidUploadApiHost.cs pim-api/tests/Pim.UnitTests/Notes/TemporaryAndroidUploadHostTests.cs
+          # ae400fa9's unrelated Search/NoteSearchSourcesTests.cs does not compile against
+          # this API tree (stale NoteWrite tuple and removed DbSet). Exclude only that test
+          # file in the ephemeral checkout so the fixed API product code can host the
+          # real endpoint; no product source is changed.
+          python3 - <<'PY'
+          from pathlib import Path
+          project = Path('pim-api/tests/Pim.UnitTests/Pim.UnitTests.csproj')
+          text = project.read_text()
+          marker = '  <ItemGroup>\n  </ItemGroup>\n'
+          assert marker in text, 'empty ItemGroup marker not found'
+          project.write_text(text.replace(marker,
+              '  <ItemGroup>\n    <Compile Remove="Search/NoteSearchSourcesTests.cs" />\n  </ItemGroup>\n', 1))
+          PY
 
       - name: Start isolated loopback Test API
         working-directory: ${{ github.workspace }}

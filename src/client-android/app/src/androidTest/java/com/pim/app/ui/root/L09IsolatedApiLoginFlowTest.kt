@@ -48,9 +48,10 @@ import org.junit.rules.RuleChain
  *
  * 与 [L09FirstRunLoginFlowTest] 的 MockWebServer 用例分开：这里走正式首启地址配置、
  * 正式登录页和正式云端笔记列表，所有登录、续期、列表读回都由同一隔离 Test API 产生。
- * 账号只使用宿主预置的合成账号；测试不注入替代 access/refresh，只把本机保存的真实
- * access 到期时间改到数秒后以引导正式 [com.pim.core.network.AuthRefreshCoordinator]
- * 发起真实续期。日志与断言不打印密码、令牌或 Authorization。
+ * 账号只使用宿主预置的合成账号；测试先确认正式列表可用，再把本机保存的真实 access
+ * 到期时间改到数秒后，并在已加载的正式页面点击刷新，以引导
+ * [com.pim.core.network.AuthRefreshCoordinator] 发起真实续期。日志与断言不打印密码、
+ * 令牌或 Authorization。
  */
 class L09IsolatedApiLoginFlowTest {
     private val compose = createAndroidComposeRule<MainActivity>()
@@ -93,13 +94,49 @@ class L09IsolatedApiLoginFlowTest {
         assertTrue("首启登录必须拿到真实 access", loginTokens.accessToken.isNotBlank())
         assertTrue("首启登录必须拿到真实 refresh", loginTokens.refreshToken.isNotBlank())
         assertTrue("首启登录必须绑定隔离服务器", login.serverIdentity == origin())
+        listOf("pim-nav-today", "pim-nav-notes", "pim-nav-more", "pim-nav-settings").forEach { tag ->
+            assertTrue(
+                "正式主导航必须可达 $tag",
+                compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty(),
+            )
+        }
+
+        // 先用登录回执直连固定 API，确认宿主上的合成数据与正式契约一致。
+        val loginItems = listNotes(loginTokens.accessToken)
+        assertEquals("甲账号登录回执直连列表", 0, loginItems.envelopeCode)
+        assertTrue(
+            "甲账号登录回执必须读回同一笔记",
+            loginItems.items.any { it.getString("noteId") == alice.noteId },
+        )
+        assertFalse(
+            "甲账号登录回执不得读到乙的笔记",
+            loginItems.items.any { it.getString("noteId") == bob.noteId },
+        )
+
+        // 第一次进入正式笔记页时令牌仍有效，先确认自动列表本身可用。
+        openNotesAndAwait(aliceTitle)
+        assertNoText(bobTitle)
+        assertEquals(
+            "合法首屏列表不得替换本机会话",
+            loginTokens.accessToken,
+            tokenManager().snapshot().tokens?.accessToken,
+        )
+
+        // 服务器在首屏之后新增甲的数据；正式页面只有重新请求后才会显示它。
+        val aliceRefreshedTitle = "合成甲续期后笔记 $marker"
+        seed("notes-qa-alice", aliceRefreshedTitle, "续期后读回的正文 $marker", marker)
+        assertNoText(aliceRefreshedTitle)
 
         // 只缩短本机保存的同一组真实令牌的到期时间；不改写令牌来源，也不绕过登录。
         shortenLocalExpiry(login, loginTokens)
         assertTrue("本机 access 必须已经过期", tokenManager().isExpiredForServer(base))
 
-        // 这是第一次进入正式笔记页：云列表请求会先触发正式 AuthRefreshCoordinator。
-        openNotesAndAwait(aliceTitle)
+        // 在已登录的正式页面点击刷新，由 AuthRefreshCoordinator 用真实 refresh 续期，
+        // 再用续期后的 access 重新读取正式云端列表。
+        clickCloudRefresh()
+        awaitTokenRotation(loginTokens)
+        awaitText(aliceRefreshedTitle, 120_000)
+        awaitText(aliceTitle, 120_000)
 
         val refreshed = tokenManager().snapshot()
         val refreshedTokens = checkNotNull(refreshed.tokens) { "真实续期后必须仍有会话" }
@@ -122,6 +159,10 @@ class L09IsolatedApiLoginFlowTest {
         assertTrue(
             "甲账号必须读回同一标题",
             aliceItems.items.any { it.getString("noteId") == alice.noteId && it.getString("title") == aliceTitle },
+        )
+        assertTrue(
+            "甲账号必须读回续期请求之后的新笔记",
+            aliceItems.items.any { it.getString("title") == aliceRefreshedTitle },
         )
         assertFalse("甲账号不得读到乙的笔记", aliceItems.items.any { it.getString("noteId") == bob.noteId })
         assertNoText(bobTitle)
@@ -162,6 +203,7 @@ class L09IsolatedApiLoginFlowTest {
         clickCloudRefresh()
         awaitText(bobTitle, 120_000)
         assertNoText(aliceTitle)
+        assertNoText(aliceRefreshedTitle)
         assertNoText(aliceAfterRestartTitle)
         val bobItems = listNotes(bobTokens.accessToken)
         assertEquals("乙账号直连列表回执", 0, bobItems.envelopeCode)
@@ -235,7 +277,18 @@ class L09IsolatedApiLoginFlowTest {
 
     private fun openNotesAndAwait(title: String) {
         openNotes()
+        clickCloudRefresh()
         awaitText(title, 120_000)
+    }
+
+    private fun awaitTokenRotation(before: com.pim.core.auth.AuthTokens) {
+        compose.waitUntil(90_000) {
+            val current = tokenManager().snapshot()
+            val tokens = current.tokens
+            tokens != null &&
+                tokens.accessToken != before.accessToken &&
+                tokens.refreshToken != before.refreshToken
+        }
     }
 
     private fun openNotes() {

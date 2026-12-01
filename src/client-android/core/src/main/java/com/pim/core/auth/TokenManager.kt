@@ -7,6 +7,9 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.pim.core.settings.PimServerEndpoints
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 interface SecurePreferencesFactory {
     fun open(): SharedPreferences
@@ -65,6 +68,10 @@ class TokenManager(
     private var prefs: SharedPreferences?
     private var currentSnapshot: AuthSessionSnapshot
     private var identityGeneration: Long = 0L
+    private val sessionChanges = MutableStateFlow(0L)
+
+    /** Bumped whenever the in-memory/persisted session identity or tokens change. */
+    val sessionRevision: StateFlow<Long> = sessionChanges.asStateFlow()
 
     init {
         val (p, snapshot) = try {
@@ -163,6 +170,7 @@ class TokenManager(
                 )
                 advanceIdentityGeneration(currentSnapshot, nextSnapshot)
                 currentSnapshot = nextSnapshot
+                sessionChanges.value += 1
                 true
             } catch (failure: Exception) {
                 reportStorageError("Token save failed", failure)
@@ -172,6 +180,7 @@ class TokenManager(
                 )
                 currentSnapshot = AuthSessionSnapshot(null)
                 prefs = null
+                sessionChanges.value += 1
                 false
             }
         }
@@ -188,6 +197,7 @@ class TokenManager(
                     AuthSessionSnapshot(null)
                 )
                 currentSnapshot = AuthSessionSnapshot(null)
+                sessionChanges.value += 1
                 true
             } catch (failure: Exception) {
                 reportStorageError("Token clear failed", failure)
@@ -197,6 +207,7 @@ class TokenManager(
                 )
                 currentSnapshot = AuthSessionSnapshot(null)
                 prefs = null
+                sessionChanges.value += 1
                 false
             }
         }

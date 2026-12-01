@@ -58,7 +58,7 @@ class ServerSettingsSecurityTest {
     }
 
     @Test
-    fun setBaseUrlCommitFailureClearsSessionAndThrows() {
+    fun setBaseUrlCommitFailureKeepsOldSessionAndThrows() {
         val scriptedPreferences = ScriptedCommitSharedPreferences(
             context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
         )
@@ -74,8 +74,9 @@ class ServerSettingsSecurityTest {
             settings.setBaseUrl(SERVER_B_URL)
         }
 
-        assertEquals(1, sessions.clearCalls)
-        assertNull(sessions.snapshot().tokens)
+        assertEquals(0, sessions.clearCalls)
+        assertEquals("access-a", sessions.snapshot().tokens?.accessToken)
+        assertEquals(SERVER_A_IDENTITY, sessions.snapshot().serverIdentity)
     }
 
     @Test
@@ -166,7 +167,7 @@ class ServerSettingsSecurityTest {
     }
 
     @Test
-    fun urlCommitFailureAfterSessionClearPreservesOldUrlWithTokenCleared() {
+    fun urlCommitFailurePreservesOldUrlAndToken() {
         val scriptedPreferences = ScriptedCommitSharedPreferences(
             context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
         )
@@ -185,8 +186,8 @@ class ServerSettingsSecurityTest {
         }
 
         assertEquals(SERVER_A_URL, settings.getBaseUrl())
-        assertNull(sessions.snapshot().serverIdentity)
-        assertNull(sessions.accessTokenForServerIdentity(SERVER_A_IDENTITY))
+        assertEquals(SERVER_A_IDENTITY, sessions.snapshot().serverIdentity)
+        assertEquals("access-a", sessions.accessTokenForServerIdentity(SERVER_A_IDENTITY))
         assertNull(sessions.accessTokenForServerIdentity(SERVER_B_IDENTITY))
     }
 

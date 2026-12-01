@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pim.app.ui.location.LocationScreen
 import com.pim.app.nativework.NativeWorkbenchScreen
 import com.pim.app.ui.schedule.SchedulePolicyScreen
@@ -32,15 +38,43 @@ import com.pim.app.ui.today.TodayScreen
 import com.pim.app.ui.tracks.TracksScreen
 
 @Composable
-fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
+fun PimRootScreen(
+    initialDestination: PimDestination = PimDestination.Today,
+    sessionViewModel: RootSessionViewModel = hiltViewModel()
+) {
+    val gateState by sessionViewModel.state.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, sessionViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) sessionViewModel.onResume()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    PimTheme {
+        when (val state = gateState) {
+            RootGateState.NeedsServer -> FirstRunServerScreen(
+                onConnected = sessionViewModel::onServerConnected,
+                onBackToLogin = sessionViewModel::cancelServerSetup
+            )
+            is RootGateState.NeedsLogin -> LoginScreen(
+                onChangeServer = sessionViewModel::requestServerSetup
+            )
+            RootGateState.Ready -> PimMainScaffold(initialDestination)
+        }
+    }
+}
+
+@Composable
+internal fun PimMainScaffold(initialDestination: PimDestination = PimDestination.Today) {
     var selected by rememberSaveable(initialDestination.name) { mutableStateOf(initialDestination) }
     var savedTracksUrl by rememberSaveable { mutableStateOf<String?>(null) }
     // WO-ANDROID-POLICY-TRANSITION-20260928 REQ-3（D-10）：状态页写入失败告警的动作按钮
     // 要把用户带到设置页「策略切换历史」板块（不新建二级页面）。
     var scrollToPolicyHistory by rememberSaveable { mutableStateOf(false) }
 
-    PimTheme {
-      BoxWithConstraints {
+    BoxWithConstraints {
         val wide = maxWidth >= 600.dp
         if (selected in PimDestination.more) BackHandler { selected = PimDestination.More }
         if (selected == PimDestination.Notes || selected == PimDestination.More) BackHandler { selected = PimDestination.Today }
@@ -102,7 +136,6 @@ fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
             }
           }
         }
-      }
     }
 }
 

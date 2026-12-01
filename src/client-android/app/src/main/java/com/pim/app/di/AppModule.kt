@@ -8,6 +8,7 @@ import com.pim.app.data.AppUsageDao
 import com.pim.app.data.PimDatabaseMigrations
 import com.pim.app.schedule.ScheduleCacheStore
 import com.pim.app.settings.TrackingSettingsStore
+import com.pim.app.status.ConnectionProbe
 import com.pim.app.status.ConnectionProbeService
 import com.pim.app.status.ConnectionProbeStore
 import com.pim.app.status.ProbeTokenSource
@@ -45,6 +46,11 @@ abstract class AppModuleBinds {
     abstract fun bindWebViewSiteDataCleaner(
         impl: RealWebViewSiteDataCleaner
     ): WebViewSiteDataCleaner
+
+    @Binds
+    abstract fun bindConnectionProbe(
+        impl: ConnectionProbeService
+    ): ConnectionProbe
 }
 
 @Module

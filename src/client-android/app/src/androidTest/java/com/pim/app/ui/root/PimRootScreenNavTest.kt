@@ -18,15 +18,40 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.pim.app.MainActivity
 import com.pim.app.ui.theme.PimTheme
+import android.content.Context
+import dagger.hilt.android.EntryPointAccessors
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 
 class PimRootScreenNavTest {
+    private val composeTestRule = createAndroidComposeRule<MainActivity>()
+
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<MainActivity>()
+    val rules: RuleChain = RuleChain
+        .outerRule(object : ExternalResource() {
+            override fun before() {
+                val context = ApplicationProvider.getApplicationContext<Context>()
+                context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .commit()
+                val entryPoint = EntryPointAccessors.fromApplication(
+                    context,
+                    RootSessionTestEntryPoint::class.java
+                )
+                val tokens = entryPoint.tokenManager()
+                tokens.clear()
+                entryPoint.serverSettingsStore().setBaseUrl(NAV_SERVER_URL)
+                check(tokens.save("nav-access", "nav-refresh", Long.MAX_VALUE, NAV_SERVER_IDENTITY))
+            }
+        })
+        .around(composeTestRule)
 
     private val allTags = listOf(
         "pim-nav-today", "pim-nav-notes", "pim-nav-more", "pim-nav-settings"
@@ -52,6 +77,11 @@ class PimRootScreenNavTest {
         for (tag in listOf("location", "tracks", "schedule", "status")) composeTestRule.onNodeWithTag("pim-more-$tag").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("pim-more-location").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("location-status-section").assertIsDisplayed()
+    }
+
+    private companion object {
+        const val NAV_SERVER_URL = "https://nav.example/api/v1/"
+        const val NAV_SERVER_IDENTITY = "https://nav.example"
     }
 }
 

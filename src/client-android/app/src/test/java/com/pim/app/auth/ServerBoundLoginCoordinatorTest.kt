@@ -90,6 +90,23 @@ class ServerBoundLoginCoordinatorTest {
             PimServerEndpoints.from(SERVER_A_URL).trustedOrigin,
             tokenManager.snapshot().serverIdentity
         )
+        assertEquals("alice", settings.getLastLoginUsername())
+    }
+
+    @Test
+    fun rememberedUsernameIsScopedToTheLoginServer() = runBlocking {
+        val tokenManager = tokenManager()
+        val settings = ServerSettingsStore(context, tokenManager)
+        settings.setBaseUrl(SERVER_A_URL)
+        val transport = ServerBoundLoginTransport { _, _ -> successfulResponse() }
+        val coordinator = ServerBoundLoginCoordinator(settings, tokenManager, transport)
+
+        assertEquals(ServerBoundLoginResult.Success, coordinator.login("alice", "secret"))
+        assertEquals("alice", settings.getLastLoginUsername())
+
+        settings.setBaseUrl(SERVER_B_URL)
+
+        assertNull(settings.getLastLoginUsername())
     }
 
     @Test

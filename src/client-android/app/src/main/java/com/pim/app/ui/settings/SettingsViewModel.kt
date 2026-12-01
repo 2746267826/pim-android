@@ -30,6 +30,7 @@ import com.pim.core.contract.ClientShellLatestResponse
 import com.pim.core.network.ApiService
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerUrlValidator
+import com.pim.core.settings.ServerSessionClearException
 import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginResult
 import com.pim.core.auth.TokenManager
@@ -52,6 +53,7 @@ enum class DiagnosticClearFeedback {
 
 data class SettingsUiState(
     val apiAddress: String = "",
+    val savedApiAddress: String = "",
     val apiWarnings: Set<String> = emptySet(),
     val apiError: String? = null,
     val apiStatus: String? = null,
@@ -168,6 +170,7 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     apiAddress = address,
+                    savedApiAddress = address,
                     apiWarnings = validation.warnings,
                     apiError = validation.reasonCode?.takeUnless { validation.isValid },
                     isLoggedIn = hasCurrentServerSession(),
@@ -191,6 +194,14 @@ class SettingsViewModel @Inject constructor(
                 apiStatus = null
             )
         }
+    }
+
+    /** Drops the uncommitted text edit and keeps the persisted server/session unchanged. */
+    fun cancelApiAddressEdit() {
+        reloadPersistedServerState(
+            apiError = null,
+            apiStatus = "已取消未保存的地址修改。"
+        )
     }
 
     fun saveApiAddress(): Boolean {
@@ -237,7 +248,12 @@ class SettingsViewModel @Inject constructor(
             _state.update { it.copy(apiError = validation.reasonCode, apiStatus = "请先输入有效的 API 地址。") }
             return
         }
+        val originBeforeSave = extractOrigin(serverSettingsStore.getBaseUrl())
         if (!saveApiAddress()) return
+        if (extractOrigin(serverSettingsStore.getBaseUrl()) != originBeforeSave) {
+            _state.update { it.copy(apiStatus = "服务器已更换，请重新登录。") }
+            return
+        }
         viewModelScope.launch {
             _state.update {
                 it.copy(
@@ -260,7 +276,12 @@ class SettingsViewModel @Inject constructor(
             return
         }
 
+        val originBeforeSave = extractOrigin(serverSettingsStore.getBaseUrl())
         if (!saveApiAddress()) return
+        if (extractOrigin(serverSettingsStore.getBaseUrl()) != originBeforeSave) {
+            _state.update { it.copy(loginStatus = "服务器已更换，请重新登录。") }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true, loginStatus = "正在登录...") }
             runCatching {
@@ -760,33 +781,28 @@ class SettingsViewModel @Inject constructor(
         val newOrigin = extractOrigin(newUrl)
         val oldIdentity = serverIdentityFor(serverSettingsStore.getBaseUrl())
 
-        var clearedOldSession = false
-        if (newOrigin != oldOrigin && newOrigin != null) {
-            val snapshot = tokenManager.snapshot()
-            if (snapshot.tokens != null && snapshot.serverIdentity != newOrigin) {
-                clearedOldSession = tokenManager.clear()
-                if (!clearedOldSession) return SaveServerUrlResult.SessionClearFailed
+        // Persist first, then invalidate a session bound to another server. If the
+        // address cannot be written, the old session must survive untouched.
+        val commit = runCatching { serverSettingsStore.setBaseUrl(newUrl) }
+        if (commit.isFailure) {
+            return if (commit.exceptionOrNull() is ServerSessionClearException) {
+                SaveServerUrlResult.SessionClearFailed
+            } else {
+                SaveServerUrlResult.CommitFailed
             }
         }
 
-        val success = runCatching {
-            serverSettingsStore.setBaseUrl(newUrl)
-        }.isSuccess
-
         val shouldClearSiteData = oldOrigin != null && newOrigin != oldOrigin
-            && (clearedOldSession || success)
         if (shouldClearSiteData) {
             runCatching { webViewSiteDataCleaner.clearOrigin(oldOrigin!!) }
         }
 
-        if (success) {
-            val newIdentity = serverIdentityFor(newUrl)
-            if (oldIdentity != null && newIdentity != null && oldIdentity != newIdentity) {
-                scheduleCacheStore.clear(oldIdentity)
-            }
+        val newIdentity = serverIdentityFor(newUrl)
+        if (oldIdentity != null && newIdentity != null && oldIdentity != newIdentity) {
+            scheduleCacheStore.clear(oldIdentity)
         }
 
-        return if (success) SaveServerUrlResult.Success else SaveServerUrlResult.CommitFailed
+        return SaveServerUrlResult.Success
     }
 
     private fun extractOrigin(url: String): String? {
@@ -948,6 +964,7 @@ class SettingsViewModel @Inject constructor(
         _state.update {
             it.copy(
                 apiAddress = address,
+                savedApiAddress = address,
                 apiWarnings = validation.warnings,
                 apiError = apiError ?: validation.reasonCode?.takeUnless { validation.isValid },
                 apiStatus = apiStatus,

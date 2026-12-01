@@ -205,7 +205,11 @@ internal fun NoteLibraryScreen(
                 Spacer(Modifier.height(d.spaceMedium))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("云端笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onRefreshCloudNotes, enabled = !cloudNotes.loading && !busy) {
+                    TextButton(
+                        onClick = onRefreshCloudNotes,
+                        enabled = !cloudNotes.loading && !busy,
+                        modifier = Modifier.testTag("notes-cloud-refresh")
+                    ) {
                         Text(if (cloudNotes.loading) "正在刷新" else "刷新")
                     }
                 }

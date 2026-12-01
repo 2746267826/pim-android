@@ -6,6 +6,9 @@ import com.pim.core.auth.AuthSessionStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 enum class ServerSessionCommitResult {
     Committed,
@@ -14,12 +17,24 @@ enum class ServerSessionCommitResult {
     InvalidServer
 }
 
+class ServerSessionClearException(
+    message: String,
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)
+
 @Singleton
 class ServerSettingsStore @Inject constructor(
     @ApplicationContext context: Context,
     private val authSessionStore: AuthSessionStore
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val revisions = MutableStateFlow(0L)
+
+    /**
+     * Bumped whenever the persisted server address changes. The root session gate
+     * uses it to leave/enter the first-run and login screens without a restart.
+     */
+    val changeFlow: StateFlow<Long> = revisions.asStateFlow()
 
     @Synchronized
     fun getBaseUrl(): String {
@@ -34,14 +49,65 @@ class ServerSettingsStore @Inject constructor(
         }
         val normalized = validation.normalizedUrl
         val serverIdentity = PimServerEndpoints.from(normalized).trustedOrigin
-        invalidateSessionBoundToAnotherServer(serverIdentity)
+        val previousUrl = getBaseUrl()
         val committed = prefs.edit()
             .putString(KEY_SERVER_BASE_URL, normalized)
             .commit()
         if (!committed) {
             throw IllegalStateException("API address could not be persisted")
         }
+
+        val session = authSessionStore.snapshot()
+        if (session.tokens != null && session.serverIdentity != serverIdentity) {
+            val cleared = runCatching {
+                invalidateSessionBoundToAnotherServer(serverIdentity)
+            }
+            if (cleared.isFailure) {
+                val rolledBack = prefs.edit()
+                    .apply {
+                        if (previousUrl.isBlank()) remove(KEY_SERVER_BASE_URL)
+                        else putString(KEY_SERVER_BASE_URL, previousUrl)
+                    }
+                    .commit()
+                revisions.value += 1
+                if (!rolledBack) {
+                    throw ServerSessionClearException(
+                        "API address changed but the previous session could not be cleared; rollback failed",
+                        cleared.exceptionOrNull()
+                    )
+                }
+                throw ServerSessionClearException(
+                    "Existing authentication session could not be cleared",
+                    cleared.exceptionOrNull()
+                )
+            }
+        }
+        revisions.value += 1
         return normalized
+    }
+
+    @Synchronized
+    fun getLastLoginUsername(): String? {
+        val serverIdentity = runCatching {
+            PimServerEndpoints.from(getBaseUrl()).trustedOrigin
+        }.getOrNull() ?: return null
+        if (prefs.getString(KEY_LAST_LOGIN_SERVER, null) != serverIdentity) return null
+        return prefs.getString(KEY_LAST_LOGIN_USERNAME, null)?.takeIf(String::isNotBlank)
+    }
+
+    /**
+     * Keeps the last known account name for the same server so a real expiry can
+     * show "已知账号 + 空密码" without keeping the password or token around.
+     */
+    @Synchronized
+    fun rememberLoginUsername(username: String, serverIdentity: String) {
+        val normalizedIdentity = runCatching {
+            PimServerEndpoints.normalizeTrustedOrigin(serverIdentity)
+        }.getOrNull() ?: return
+        prefs.edit()
+            .putString(KEY_LAST_LOGIN_USERNAME, username)
+            .putString(KEY_LAST_LOGIN_SERVER, normalizedIdentity)
+            .apply()
     }
 
     @Synchronized
@@ -85,6 +151,8 @@ class ServerSettingsStore @Inject constructor(
     companion object {
         const val DEFAULT_BASE_URL = ""
         const val KEY_SERVER_BASE_URL = "server_base_url"
+        private const val KEY_LAST_LOGIN_USERNAME = "last_login_username"
+        private const val KEY_LAST_LOGIN_SERVER = "last_login_server"
         private const val PREFS_NAME = "pim_server_settings"
 
         fun normalizeBaseUrl(value: String?): String {

@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -113,6 +116,7 @@ fun SettingsScreen(
     var showGuidance by rememberSaveable { mutableStateOf(false) }
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var showPassword by rememberSaveable { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -243,7 +247,7 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = state.apiAddress,
                 onValueChange = viewModel::updateApiAddress,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("settings-api-address"),
                 label = { Text("API 地址") },
                 placeholder = { Text("https://pim.example.com/api/v1/") },
                 singleLine = true,
@@ -280,6 +284,14 @@ fun SettingsScreen(
                     Text("测试连接")
                 }
             }
+            if (state.apiAddress != state.savedApiAddress) {
+                TextButton(
+                    onClick = viewModel::cancelApiAddressEdit,
+                    modifier = Modifier.testTag("settings-api-cancel")
+                ) {
+                    Text("取消未保存的地址修改")
+                }
+            }
         }
 
         PimSection("账号") {
@@ -295,7 +307,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("settings-login-username"),
                     label = { Text("用户名") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
@@ -303,15 +315,33 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("settings-login-password"),
                     label = { Text("密码") },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
+                    visualTransformation = if (showPassword) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        keyboardType = KeyboardType.Password
+                    ),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { showPassword = !showPassword },
+                            modifier = Modifier.testTag("settings-login-password-toggle")
+                        ) {
+                            Icon(
+                                if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showPassword) "隐藏密码" else "显示密码"
+                            )
+                        }
+                    }
                 )
                 Button(
                     onClick = { viewModel.login(username, password) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("settings-login-submit"),
                     enabled = !state.isBusy && username.isNotBlank() && password.isNotBlank()
                 ) {
                     Icon(Icons.Default.Login, contentDescription = null)
@@ -319,7 +349,7 @@ fun SettingsScreen(
                     Text(if (state.isBusy) "登录中" else "登录")
                 }
             }
-            state.loginStatus?.let { Text(it) }
+            state.loginStatus?.let { Text(it, modifier = Modifier.testTag("settings-login-status")) }
         }
 
         PimSection("持续采集") {

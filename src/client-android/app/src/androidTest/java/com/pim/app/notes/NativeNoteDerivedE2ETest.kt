@@ -1111,24 +1111,58 @@ class NativeNoteDerivedE2ETest {
         closeAsrSurface()
         closeEditor()
         showMain()
+        completeServerSetupIfNeeded()
+        if (loginGateVisible()) {
+            submitLoginGate(username)
+            return
+        }
         compose.onNodeWithTag("pim-nav-settings").performClick()
         val logouts = compose.onAllNodesWithText("退出登录").fetchSemanticsNodes()
-        if (logouts.isNotEmpty()) compose.onNodeWithText("退出登录").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction() and hasText("API 地址"))
-            .performScrollTo()
-            .performTextReplacement(base)
+        if (logouts.isNotEmpty()) {
+            compose.onNodeWithText("退出登录").performScrollTo().performClick()
+            compose.waitUntil(20_000) { loginGateVisible() }
+            completeServerSetupIfNeeded()
+            submitLoginGate(username)
+            return
+        }
+        compose.onNodeWithTag("settings-api-address").performScrollTo().performTextReplacement(base)
         compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
-        compose.onNode(hasSetTextAction() and hasText("用户名"))
+        compose.onNodeWithTag("settings-login-username")
             .performScrollTo()
             .performTextReplacement(username)
-        compose.onNode(hasSetTextAction() and hasText("密码"))
+        compose.onNodeWithTag("settings-login-password")
             .performScrollTo()
             .performTextReplacement("password123")
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("登录") and hasClickAction() and isEnabled())
-                .fetchSemanticsNodes().isNotEmpty()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("settings-login-submit").performScrollTo().performClick()
+        compose.waitUntil(25_000) { freshTokens().snapshot().ownerName == username }
+    }
+
+    private fun completeServerSetupIfNeeded() {
+        if (compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isEmpty()) {
+            if (!loginGateVisible()) return
+            val configured = ServerSettingsStore(context, freshTokens()).getBaseUrl()
+            val expected = PimServerEndpoints.from(base).apiBaseUrl.toString()
+            if (configured == expected) return
+            compose.onNodeWithTag("login-change-server").performScrollTo().performClick()
+            compose.waitUntil(20_000) {
+                compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isNotEmpty()
+            }
         }
-        compose.onNodeWithText("登录", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithTag("first-run-server").performTextReplacement(base)
+        closeSoftKeyboard()
+        compose.onNodeWithTag("first-run-connect").performClick()
+        compose.waitUntil(30_000) { loginGateVisible() }
+    }
+
+    private fun loginGateVisible(): Boolean =
+        compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+
+    private fun submitLoginGate(username: String) {
+        compose.onNodeWithTag("login-username").performTextReplacement(username)
+        compose.onNodeWithTag("login-password").performTextReplacement("password123")
+        closeSoftKeyboard()
+        compose.onNodeWithTag("login-submit").performClick()
         compose.waitUntil(25_000) { freshTokens().snapshot().ownerName == username }
     }
 

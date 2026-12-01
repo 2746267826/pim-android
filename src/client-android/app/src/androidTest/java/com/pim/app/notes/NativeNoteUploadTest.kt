@@ -1147,7 +1147,8 @@ class NativeNoteUploadTest {
     private fun refreshLibraryProcessing(noteId: String) {
         val details = "note-list-status-details-$noteId"
         expandLibraryStatus(noteId)
-        val refresh = hasText("刷新处理状态") and hasAnyAncestor(hasTestTag(details))
+        val refresh = (hasText("刷新处理状态") or hasText("重试读取处理状态")) and
+            hasAnyAncestor(hasTestTag(details))
         compose.onNode(refresh, useUnmergedTree = true).performScrollTo().performClick()
     }
 
@@ -1204,8 +1205,9 @@ class NativeNoteUploadTest {
             return apiJsonAs(admin, "POST", "ai/models", body)
                 .getValue("data").jsonObject.getValue("id").jsonPrimitive.content
         }
-        val textId = saveModel("e139 Android processing", "e139-android-vision", listOf("Text", "Vision"))
-        val asrId = saveModel("e139 Android transcription", "mimo-v2.5-asr", listOf("Transcription"), "mimo-asr")
+        val suffix = newNoteId().take(8)
+        val textId = saveModel("e139 Android processing $suffix", "e139-android-vision", listOf("Text", "Vision"))
+        val asrId = saveModel("e139 Android transcription $suffix", "mimo-v2.5-asr", listOf("Transcription"), "mimo-asr")
         val revision = apiJsonAs(admin, "GET", "ai/model-settings")
             .getValue("data").jsonObject.getValue("revision").jsonPrimitive.content
         apiJsonAs(admin, "PUT", "ai/model-settings", buildJsonObject {

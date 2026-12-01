@@ -482,6 +482,10 @@ class NativeNoteUploadTest {
         val manifestSha256 = digest(snapshot.manifestJson)
         val history = File(context.noBackupFilesDir, "notes/.edit-history/$noteId.json")
         val historyWasPresent = history.isFile
+        event(
+            "ordinary-identity account=notes-qa-alice server=${PimServerEndpoints.from(base).trustedOrigin} " +
+                "note=$noteId version=$versionId input=$inputSha256 manifest=$manifestSha256",
+        )
 
         submit(versionId)
         val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
@@ -561,21 +565,33 @@ class NativeNoteUploadTest {
         val store = NoteMaterialStore.at(context.noBackupFilesDir)
         val snapshotA = store.uploadSnapshot(versionA)
         val noteId = snapshotA.noteId
+        val inputA = digest(snapshotA.inputJson)
+        val manifestA = digest(snapshotA.manifestJson)
         submit(versionA)
         awaitPhase(versionA, NoteUploadPhase.Uploaded)
 
         editBodyThroughProductionEditor("B 版本正文，用于制造另一当前版本。")
         val versionB = finishThroughProductionPage(noteId)
         val snapshotB = store.uploadSnapshot(versionB)
+        val inputB = digest(snapshotB.inputJson)
+        val manifestB = digest(snapshotB.manifestJson)
         editBodyThroughProductionEditor("C 版本正文，冲突候选保留本机原件。")
         val versionC = finishThroughProductionPage(noteId)
         val snapshotC = store.uploadSnapshot(versionC)
+        val inputC = digest(snapshotC.inputJson)
+        val manifestC = digest(snapshotC.manifestJson)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         val target = checkNotNull(deps.uploads().target())
         val jobs = NoteUploadStore.at(context.noBackupFilesDir)
         // 在 B 成为当前版之前固定 C 的 stale base=A，之后才启动 C，服务端必须判为 Conflict。
         val conflictJob = jobs.create(snapshotC, target.binding.serverIdentity, target.binding.ownerId, target.name)
         assertEquals(versionA, conflictJob.baseVersionId)
+        event(
+            "conflict-identity account=notes-qa-alice server=${target.binding.serverIdentity} note=$noteId " +
+                "a=$versionA inputA=$inputA manifestA=$manifestA " +
+                "b=$versionB inputB=$inputB manifestB=$manifestB " +
+                "c=$versionC inputC=$inputC manifestC=$manifestC job=${conflictJob.id}",
+        )
 
         submit(versionB)
         awaitPhase(versionB, NoteUploadPhase.Uploaded)

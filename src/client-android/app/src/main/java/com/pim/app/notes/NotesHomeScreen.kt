@@ -50,9 +50,6 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 launchingNote = false
                 model.finishLibraryLaunch()
-                // 清理掉本机正文后，云端列表可能已有同一笔记；回到笔记库时主动取一次，
-                // 否则只剩启动时的旧空列表，用户看不到可恢复的原位入口。
-                model.refreshCloudNotes()
             }
         }
         lifecycle.addObserver(observer)

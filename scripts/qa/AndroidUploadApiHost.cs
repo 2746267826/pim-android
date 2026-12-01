@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Pim.Core.Exceptions;
 using Pim.Core.Modules;
@@ -37,6 +38,11 @@ public sealed class TemporaryAndroidUploadHostTests
             {
                 services.AddSingleton(searchFaults);
                 services.AddSingleton<ILoggerProvider>(new SearchServiceLogProvider(searchFaults));
+                // Program.cs installs Serilog as the host logger and UseSerilog() ignores
+                // Microsoft.Extensions.Logging providers unless WriteTo.Providers() is used.
+                // Start a hosted service so the already-configured static Serilog logger is
+                // wrapped only after Program.cs has assigned it.
+                services.AddSingleton<IHostedService>(new SearchLogCaptureHostedService(searchFaults));
                 // The host's only search domain is native notes. Keep the real provider,
                 // but let a one-shot isolated test fault pass through RunDomainAsync.
                 services.RemoveAll<ISearchProvider>();
@@ -376,6 +382,24 @@ public sealed class TemporaryAndroidUploadHostTests
                 using (var reader = new StreamReader(context.Request.Body)) body = await reader.ReadToEndAsync();
                 WriteEvent("test " + Regex.Replace(body, "[\\r\\n]+", " "));
                 await context.Response.WriteAsync("ok"); return;
+            }
+            if (path == "/__qa/device-log" && context.Request.Method == "POST")
+            {
+                using var reader = new StreamReader(context.Request.Body);
+                var body = await reader.ReadToEndAsync();
+                try
+                {
+                    searchFaults.RecordDeviceLog(body);
+                }
+                catch (JsonException)
+                {
+                    context.Response.StatusCode = 400;
+                    await context.Response.WriteAsJsonAsync(new { error = "structured log row must be JSON" });
+                    return;
+                }
+                WriteEvent("device-log archived");
+                await context.Response.WriteAsync("ok");
+                return;
             }
             if (path == "/__qa/summary")
             {
@@ -768,6 +792,7 @@ internal sealed class SearchFaultState
     private readonly List<object> proxyDisconnects = [];
     private readonly List<object> businessAttempts = [];
     private readonly List<object> serviceLogs = [];
+    private readonly List<object> deviceLogs = [];
 
     public SearchFaultReceipt Arm(
         string kind,
@@ -875,6 +900,21 @@ internal sealed class SearchFaultState
         }
     }
 
+    public void RecordDeviceLog(string rawJson)
+    {
+        using var document = JsonDocument.Parse(rawJson);
+        var row = document.RootElement.Clone();
+        lock (gate)
+        {
+            deviceLogs.Add(new
+            {
+                source = "android-structured-log",
+                row,
+                observedAt = DateTimeOffset.UtcNow,
+            });
+        }
+    }
+
     public object Snapshot()
     {
         lock (gate)
@@ -894,6 +934,7 @@ internal sealed class SearchFaultState
                 proxyDisconnects,
                 businessAttempts,
                 serviceLogs,
+                deviceLogs,
             };
         }
     }
@@ -963,5 +1004,45 @@ internal sealed class SearchServiceLogProvider(SearchFaultState faults) : ILogge
                 exception?.GetType().FullName,
                 exception?.Message);
         }
+    }
+}
+
+internal sealed class SearchLogCaptureHostedService(SearchFaultState faults) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        // SerilogLoggerFactory holds a null logger and resolves Log.Logger when the endpoint
+        // creates its category logger per request. Wrapping the static logger at host start
+        // therefore captures RunDomainAsync without changing the real API logging pipeline.
+        var existing = Serilog.Log.Logger;
+        Serilog.Log.Logger = new Serilog.LoggerConfiguration()
+            .MinimumLevel.Verbose()
+            .WriteTo.Sink(new SearchLogForwardingSink(existing, faults))
+            .CreateLogger();
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
+internal sealed class SearchLogForwardingSink(
+    Serilog.ILogger inner,
+    SearchFaultState faults) : Serilog.Core.ILogEventSink
+{
+    public void Emit(Serilog.Events.LogEvent logEvent)
+    {
+        if (logEvent.Level >= Serilog.Events.LogEventLevel.Warning &&
+            logEvent.Properties.TryGetValue("SourceContext", out var source) &&
+            source is Serilog.Events.ScalarValue { Value: string category } &&
+            category == "Pim.Api.Search")
+        {
+            faults.RecordServiceLog(
+                category,
+                logEvent.Level.ToString(),
+                logEvent.RenderMessage(),
+                logEvent.Exception?.GetType().FullName,
+                logEvent.Exception?.Message);
+        }
+        inner.Write(logEvent);
     }
 }

@@ -17,18 +17,21 @@ GRADLE_EXIT=${PIPESTATUS[0]}
 echo "gradle-exit=${GRADLE_EXIT}"
 
 mkdir -p app/build/outputs/qa
-if adb exec-out run-as com.pim.app tar -C files -cf - native-note-upload-qa \
-  > app/build/outputs/qa/screenshots.tar.tmp; then
-  mv app/build/outputs/qa/screenshots.tar.tmp app/build/outputs/qa/screenshots.tar
-else
-  rm -f app/build/outputs/qa/screenshots.tar.tmp
-fi
-if adb exec-out run-as com.pim.app tar -C files -cf - logs \
-  > app/build/outputs/qa/app-logs.tar.tmp; then
-  mv app/build/outputs/qa/app-logs.tar.tmp app/build/outputs/qa/app-logs.tar
-else
-  rm -f app/build/outputs/qa/app-logs.tar.tmp
-fi
+# connectedDebugAndroidTest uninstalls the app after the run, so run-as usually fails.
+# Validate the stream before publishing; never upload a tar that only contains a
+# run-as error string. The instrumentation archives its verified redacted log rows
+# through /__qa/device-log, which is captured in summary.json.
+archive_app_dir() {
+  local source_dir="$1" target="$2"
+  if adb exec-out run-as com.pim.app tar -C files -cf - "$source_dir" > "${target}.tmp" 2>/dev/null \
+    && tar -tf "${target}.tmp" >/dev/null 2>&1; then
+    mv "${target}.tmp" "$target"
+  else
+    rm -f "${target}.tmp"
+  fi
+}
+archive_app_dir native-note-upload-qa app/build/outputs/qa/screenshots.tar
+archive_app_dir logs app/build/outputs/qa/app-logs.tar
 {
   adb shell getprop ro.build.version.sdk
   adb shell getprop ro.product.cpu.abi

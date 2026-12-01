@@ -36,6 +36,8 @@ import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -822,7 +824,106 @@ class A02A04AcceptanceRedTest {
         assertTrue((0..4).all { params(it).queryParameter("q") == "梯度" })
     }
 
+    @Test
+    fun cloudLibrarySortStartsAtTheFirstCursorAndKeepsUnknownEditTime() {
+        val jiaOne = syntheticServerNoteId(101)
+        val jiaTwo = syntheticServerNoteId(102)
+        val jiaThree = syntheticServerNoteId(103)
+        val editedOrder = listOf(jiaOne, jiaTwo, jiaThree)
+        val createdOrder = listOf(jiaTwo, jiaThree, jiaOne)
+        val rows = mapOf(
+            jiaOne to cloudLibraryRow(jiaOne, "甲一", "2026-11-05", "2026-11-20"),
+            jiaTwo to cloudLibraryRow(jiaTwo, "甲二", "2026-11-15", null),
+            jiaThree to cloudLibraryRow(jiaThree, "甲三", "2026-11-10", "2026-11-12"),
+        )
+        val requests = Collections.synchronizedList(mutableListOf<RecordedRequest>())
+        val requestedCreated = CountDownLatch(1)
+        installSyntheticSearchServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl
+                if (url?.encodedPath != "/api/v1/native-notes") {
+                    return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
+                }
+                requests += request
+                val sort = url.queryParameter("sort")
+                val offset = url.queryParameter("offset")?.toIntOrNull() ?: 0
+                val cursor = url.queryParameter("cursor")
+                val order = when (sort) {
+                    "recent_edited" -> editedOrder
+                    "recent_created" -> {
+                        requestedCreated.countDown()
+                        createdOrder
+                    }
+                    else -> return MockResponse().setResponseCode(400)
+                }
+                val nextCursor = "$sort-page-2"
+                val ids = when {
+                    offset != 0 -> return MockResponse().setResponseCode(400)
+                    cursor == null -> order.take(2)
+                    cursor == nextCursor -> order.drop(2)
+                    else -> return MockResponse().setResponseCode(400)
+                }
+                val data = JSONObject()
+                    .put("items", JSONArray(ids.map(rows::getValue)))
+                    .put("nextCursor", if (cursor == null) nextCursor else JSONObject.NULL)
+                    .put("offset", offset)
+                    .put("total", order.size)
+                return jsonMock(JSONObject().put("code", 0).put("data", data)
+                    .put("message", "ok").put("timestamp", "2026-12-01T00:00:00Z").toString())
+            }
+        })
+
+        val library = compose.onNodeWithTag("notes-library")
+        compose.waitUntil(20_000) {
+            runCatching { library.performScrollToNode(hasTestTag("cloud-note-open-$jiaOne")) }.isSuccess
+        }
+        fun cloudOrder(): List<String> = compose.onAllNodes(SemanticsMatcher("云端笔记行") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("cloud-note-open-") == true
+        }, useUnmergedTree = true).fetchSemanticsNodes().map {
+            it.config[SemanticsProperties.TestTag].removePrefix("cloud-note-open-")
+        }
+        assertEquals("最近编辑跨页混排", editedOrder, cloudOrder())
+        val editedRequests = synchronized(requests) { requests.mapNotNull { it.requestUrl } }
+        assertEquals(listOf("recent_edited", "recent_edited"), editedRequests.map { it.queryParameter("sort") })
+        assertEquals(listOf(null, "recent_edited-page-2"), editedRequests.map { it.queryParameter("cursor") })
+        fun editTimeText(noteId: String): List<String> = compose.onAllNodes(
+            hasAnyAncestor(hasTestTag("cloud-note-open-$noteId")) and
+                (hasText("最后编辑", substring = true) or hasText("编辑时间未知", substring = true)),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().flatMap { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        }
+        val firstEditText = editTimeText(jiaOne)
+
+        compose.onNodeWithTag("notes-sort-created").performClick()
+        assertTrue("正式列表选择最近创建后应请求 recent_created",
+            requestedCreated.await(10, TimeUnit.SECONDS))
+        compose.waitUntil(20_000) { cloudOrder() == createdOrder }
+        val createdRequests = synchronized(requests) {
+            requests.mapNotNull { it.requestUrl }.filter { it.queryParameter("sort") == "recent_created" }
+        }
+        assertEquals(listOf(null, "recent_created-page-2"), createdRequests.map { it.queryParameter("cursor") })
+        assertEquals(listOf("0", "0"), createdRequests.map { it.queryParameter("offset") })
+        assertTrue("新旧两序都应保留甲一的最后编辑时间", firstEditText.any { "最后编辑" in it })
+        assertEquals(firstEditText, editTimeText(jiaOne))
+        assertTrue("甲二比较时回落创建时间，显示仍为编辑时间未知",
+            editTimeText(jiaTwo).any { "编辑时间未知" in it })
+    }
+
     // --- 装配辅助 ---------------------------------------------------------------------------
+
+    private fun cloudLibraryRow(id: String, title: String, createdAt: String, editedAt: String?) = JSONObject()
+        .put("noteId", id)
+        .put("title", title)
+        .put("currentVersionId", syntheticServerNoteId(200))
+        .put("createdAt", "${createdAt}T09:00:00Z")
+        .put("lastModifiedAt", editedAt?.let { "${it}T09:00:00Z" } ?: JSONObject.NULL)
+        .put("hasConflict", false)
+        .put("audio", JSONObject().put("recordingCount", 0).put("sampleRate", 16_000)
+            .put("totalDurationMilliseconds", 0).put("totalSamples", 0))
+        .put("processing", JSONObject().put("state", "Completed").put("transcriptionState", "NotApplicable")
+            .put("organizationState", "NotApplicable").put("uploadPhase", "Completed")
+            .put("uploadCreatedAt", "2026-11-25T09:00:00Z"))
 
     private fun assertSearchRequest(request: RecordedRequest, expectedSort: String, expectedPage: String) {
         val url = checkNotNull(request.requestUrl) { "搜索请求缺少 URL" }

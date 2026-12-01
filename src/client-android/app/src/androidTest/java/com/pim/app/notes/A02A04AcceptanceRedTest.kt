@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -554,6 +555,71 @@ class A02A04AcceptanceRedTest {
             "返回列表后应保留结果与笔记身份",
             compose.onAllNodes(hasTestTag(targetTag)).fetchSemanticsNodes().isNotEmpty(),
         )
+    }
+
+    @Test
+    fun readingUpdatesTheOriginalBodyHitAndKeepsItsContextAfterDeletion() {
+        val note = createNote("阅读中更新", createdMillis = AT_2026_11_14_08_00, body = "开头段落。")
+        val firstBlock = markdownBlock("开头段落。")
+        val hitBlock = markdownBlock("原段落中的梯度。")
+        val followingBlock = markdownBlock("下一段中的梯度。")
+        val hitId = hitBlock.string("id")
+        val followingId = followingBlock.string("id")
+        editNoteRaw(note) { it.withBlocks(listOf(firstBlock, hitBlock, followingBlock)) }
+        startSyntheticSearchSession(note, syntheticServerNoteId(93), localHitIndex = 2)
+
+        val entry = hasTestTag("notes-fulltext-open") and hasClickAction()
+        compose.onNodeWithTag("notes-library").performScrollToNode(entry)
+        compose.onNode(entry).performClick()
+        val query = hasTestTag("note-fulltext-search-query") and hasSetTextAction()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(query, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(query, useUnmergedTree = true).performScrollTo().performTextReplacement("梯度")
+        compose.onNode(hasTestTag("note-fulltext-search-submit") and hasClickAction())
+            .performScrollTo().performClick()
+        val row = hasTestTag("note-fulltext-result-$note") and hasClickAction()
+        compose.waitUntil(20_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row).performScrollTo().performClick()
+        val editor = awaitResumedActivity(NativeNotesActivity::class.java)
+        assertEquals(note, editor.intent.data?.lastPathSegment)
+        val hitExcerpt = hasTestTag("note-search-excerpt-$hitId")
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hitExcerpt, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hitExcerpt, useUnmergedTree = true).assertTextContains("原段落中的梯度", substring = true)
+        compose.onNodeWithTag("note-preview").performClick()
+        val preview = hasContentDescription("编辑笔记")
+        compose.waitUntil(20_000) { compose.onAllNodes(preview).fetchSemanticsNodes().isNotEmpty() }
+
+        val insertedBlock = markdownBlock("插入段落也包含梯度。")
+        val updatedHit = JsonObject(hitBlock + ("text" to JsonPrimitive("更新后的原段落仍包含梯度。")))
+        editNoteRaw(note) { it.withBlocks(listOf(firstBlock, insertedBlock, updatedHit, followingBlock)) }
+        assertEquals(
+            "移动后应高亮原段落的新正文。实际文案=${visibleTexts()}",
+            1,
+            compose.onAllNodes(hitExcerpt and hasText("更新后的原段落仍包含梯度", substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes().size,
+        )
+        compose.onAllNodes(hasTestTag("note-search-excerpt-${insertedBlock.string("id")}"), useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onNode(preview).assertIsDisplayed()
+
+        editNoteRaw(note) { document ->
+            document.replaceBlock(hitId) { JsonObject(it + ("text" to JsonPrimitive("原段落换成了新内容。"))) }
+        }
+        compose.onNodeWithTag("note-document").performScrollToNode(hasText("该处已更新"))
+        compose.onNode(hasText("该处已更新")).assertIsDisplayed()
+        compose.onAllNodes(hitExcerpt, useUnmergedTree = true).assertCountEquals(0)
+        compose.onNode(preview).assertIsDisplayed()
+
+        editNoteRaw(note) { it.withBlocks(listOf(firstBlock, insertedBlock, followingBlock)) }
+        val deletedNotice = hasText("该段已删除") and hasAnyAncestor(hasTestTag("note-search-context-$followingId"))
+        compose.onNodeWithTag("note-document").performScrollToNode(deletedNotice)
+        compose.onNode(deletedNotice).assertIsDisplayed()
+        compose.onAllNodes(hitExcerpt or hasTestTag("note-search-excerpt-$followingId"), useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onNode(preview).assertIsDisplayed()
     }
 
     @Test

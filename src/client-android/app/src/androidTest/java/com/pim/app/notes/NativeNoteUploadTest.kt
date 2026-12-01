@@ -25,6 +25,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -37,6 +38,7 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
 /** Run only on the dedicated QA emulator with the isolated loopback Test API harness. */
@@ -371,9 +373,58 @@ class NativeNoteUploadTest {
     // job/version; /current reads back R2's body, revision and material digests.
     @Test fun pausedFailureResumesSameJobAndVersionAndReadsBackCurrent() {
         login("notes-qa-alice")
-        val (_, r2) = prepare(false)
-        val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(r2)
+        val term = "materialphoto${newNoteId().take(8)}"
+        val title = "照片首存 $term"
+        val (model, initialVersion) = prepare(false, includePhoto = false, title = title)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val before = store.read(initialVersion).document
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val beforeDisk = files.read(before.id)
+        val text = beforeDisk.blocks.first { it.string("kind") == "markdown" }
+        val bytes = syntheticPhoto()
+        val photoImportStartedAt = System.currentTimeMillis()
+        // Supply deterministic picker-result bytes to the same import callback used by the editor.
+        compose.runOnUiThread {
+            model.prepareMaterial(before.id, NoteInsertion(text.string("id"), text.string("text").length))
+            model.importPhoto({ bytes.inputStream() })
+        }
+        compose.waitUntil(20_000) {
+            model.notes.state.value.let { state ->
+                val note = state.documents[before.id]
+                note != null && state.savedRevisions[note.id] == note.revision &&
+                    note.blocks.any { it.string("kind") == "photo" }
+            }
+        }
+        val imported = files.read(before.id)
+        val editedAt = checkNotNull(imported.lastEditedAtMillis)
+        assertTrue(editedAt > checkNotNull(beforeDisk.lastEditedAtMillis))
+        assertTrue(editedAt in photoImportStartedAt..System.currentTimeMillis())
+        assertEquals(beforeDisk.createdAtMillis, imported.createdAtMillis)
+        val photo = imported.blocks.single { it.string("kind") == "photo" }
+        assertArrayEquals(bytes, model.notes.photoFile(imported.id, photo.string("assetId")).readBytes())
+        event("photo-saved note=${imported.id} block=${photo.string("id")} created=${imported.createdAtMillis} edited=$editedAt")
+        val activity = checkNotNull(editor)
+        instrumentation.runOnMainSync { activity.finish() }
+        editor = null
+        runBlocking { model.notes.reload() }
+        showLibrary()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-${imported.id}"))
+        awaitText("note-open-${imported.id}", "最后编辑 ${noteTime(editedAt)}")
+        openFromLibrary(imported.id)
+        assertEquals(imported, checkNotNull(editor).model.notes.state.value.documents[imported.id])
+        val r2 = finishThroughProductionPage(imported.id)
+        val snapshot = store.uploadSnapshot(r2)
         val noteId = snapshot.noteId
+        assertEquals(imported.id, noteId)
+        assertNotEquals(initialVersion, r2)
+        val packagedNote = Json.parseToJsonElement(snapshot.inputJson).jsonObject.getValue("note").jsonObject
+        assertEquals(editedAt, packagedNote.getValue("updatedAtMillis").jsonPrimitive.long)
+        assertEquals(imported.createdAtMillis, packagedNote.getValue("createdAtMillis").jsonPrimitive.long)
+        val manifest = Json.decodeFromString(NoteMaterialManifest.serializer(), snapshot.manifestJson)
+        assertEquals(digest(snapshot.inputJson), manifest.inputSha256)
+        val photoFile = manifest.files.single { it.kind == NoteMaterialKind.Photo }
+        assertEquals(photo.string("id"), photoFile.blockId)
+        assertEquals(photo.string("sha256"), photoFile.sha256)
         qa("fault?kind=part&versionId=$r2&count=0")
         submit(r2)
         showLibrary()
@@ -398,7 +449,24 @@ class NativeNoteUploadTest {
         assertEquals("冻结稿与页面继续任务应共享同一输入摘要", digest(snapshot.inputJson), uploaded.inputSha256)
         assertEquals(digest(snapshot.inputJson), digest(current.inputJson))
         assertEquals(digest(snapshot.manifestJson), digest(current.manifestJson))
-        assertEquals("上传验收固定稿A", Json.parseToJsonElement(current.inputJson).jsonObject.getValue("note").jsonObject.string("title"))
+        assertEquals(title, Json.parseToJsonElement(current.inputJson).jsonObject.getValue("note").jsonObject.string("title"))
+        val listRow = runBlocking {
+            reader().listNativeNotes(offset = 0, limit = 50, sort = "recent_edited").data!!.items
+                .single { it.noteId == noteId }
+        }
+        val searchRow = runBlocking {
+            reader(forSearch = true).search(query = term, scope = "note", sort = "recent_edited").data!!.items
+                .single { it.id == noteId }
+        }
+        fun String?.millis() = OffsetDateTime.parse(checkNotNull(this)).toInstant().toEpochMilli()
+        assertEquals(r2, listRow.currentVersionId)
+        assertEquals(imported.createdAtMillis, listRow.createdAt.millis())
+        assertEquals(imported.createdAtMillis, searchRow.createdAt.millis())
+        assertEquals(editedAt, listRow.lastModifiedAt.millis())
+        assertEquals(editedAt, searchRow.updatedAt.millis())
+        assertEquals(editedAt, files.read(noteId).lastEditedAtMillis)
+        assertEquals(snapshot.manifestJson, store.uploadSnapshot(r2).manifestJson)
+        event("photo-replayed note=$noteId version=$r2 job=${uploaded.id} edited=$editedAt")
         shot("uploaded-after-pause-resume")
     }
 
@@ -518,7 +586,11 @@ class NativeNoteUploadTest {
         compose.waitUntil(20_000) { freshTokens().snapshot().ownerName == username }
     }
 
-    private fun prepare(largeAudio: Boolean): Pair<NotesViewModel, String> {
+    private fun prepare(
+        largeAudio: Boolean,
+        includePhoto: Boolean = true,
+        title: String = "上传验收固定稿A",
+    ): Pair<NotesViewModel, String> {
         compose.onNodeWithTag("pim-nav-notes").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("notes-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("notes-create").performClick()
@@ -533,14 +605,13 @@ class NativeNoteUploadTest {
         compose.waitUntil(10_000) { model.selectedId.value != null }
         val noteId = model.selectedId.value!!
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
-        val png = ByteArrayOutputStream().also { out ->
-            val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888); bitmap.eraseColor(android.graphics.Color.BLUE)
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out); bitmap.recycle()
-        }.toByteArray()
-        val photo = files.importPhoto(noteId, png.inputStream())
+        val blocks = buildList {
+            add(markdownBlock("# 合成课堂\n\n保留全部原文和材料。"))
+            if (includePhoto) add(files.importPhoto(noteId, syntheticPhoto().inputStream()))
+            add(withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(10f, 20f), InkPoint(80f, 90f)))))))
+        }
         compose.runOnUiThread {
-            model.notes.update(noteId) { it.withTitle("上传验收固定稿A").withBlocks(listOf(markdownBlock("# 合成课堂\n\n保留全部原文和材料。"), photo,
-                withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(10f, 20f), InkPoint(80f, 90f)))))))) }
+            model.notes.update(noteId) { it.withTitle(title).withBlocks(blocks) }
         }
         compose.waitUntil(10_000) { val note = model.notes.state.value.documents[noteId]; note != null && model.notes.state.value.savedRevisions[noteId] == note.revision }
         val sessions = if (largeAudio) {
@@ -551,6 +622,13 @@ class NativeNoteUploadTest {
         compose.waitUntil(30_000) { model.materials.state.value.entries.any { it.id == versionId && it.phase == NoteMaterialPhase.Ready } }
         return model to versionId
     }
+
+    private fun syntheticPhoto(): ByteArray = ByteArrayOutputStream().also { output ->
+        val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.BLUE)
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        bitmap.recycle()
+    }.toByteArray()
 
     private fun submit(versionId: String) {
         compose.onNodeWithContentDescription("更多文档操作").performClick()
@@ -576,11 +654,12 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("notes-upload-history-open").performClick()
     }
     private fun freshTokens() = TokenManager(context)
-    private fun reader(): ApiService {
+    private fun reader(forSearch: Boolean = false): ApiService {
         val tokens = freshTokens(); val settings = ServerSettingsStore(context, tokens)
         val identity = tokens.snapshot(); val binding = BoundUploadSession(checkNotNull(identity.serverIdentity), checkNotNull(identity.ownerId))
         val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(tokens, AuthRefreshCoordinator(tokens, AuthRefreshOperation { _, _ -> AuthRefreshResult.Rejected }), settings)).build()
-        return ApiClientProvider(client, Json { ignoreUnknownKeys = true }, settings).noteUploadApiService(binding)
+        val provider = ApiClientProvider(client, Json { ignoreUnknownKeys = true }, settings)
+        return if (forSearch) provider.noteSearchApiService(binding) else provider.noteUploadApiService(binding)
     }
     private fun summary() = Json.parseToJsonElement(qa("summary")).jsonObject
 

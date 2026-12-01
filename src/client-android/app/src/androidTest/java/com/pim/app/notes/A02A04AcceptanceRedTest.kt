@@ -6,12 +6,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -49,6 +49,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -349,19 +350,29 @@ class A02A04AcceptanceRedTest {
             repaired.revision,
             notes.state.value.savedRevisions[kept],
         )
-        compose.waitUntil(30_000) { rowTexts(kept).any { it.contains("失败前已加载的笔记") } }
+        mountRow(kept)
+        compose.waitUntil(30_000) {
+            rowTexts(kept).any { it.contains("重试后恢复的正文。") }
+        }
+        val retry = compose.onAllNodes(hasTestTag("note-read-retry-$kept"), useUnmergedTree = true)
+        assertTrue("同一篇笔记恢复后应移除行内重试", retry.fetchSemanticsNodes().isEmpty())
 
-        // 成功重读与读取失败必须是两种状态：删掉该笔记后重读，不得再出现失败原因。
+        // 从正式列表刷新，验证磁盘删除也能传递到列表。
         deleteNote(kept)
         assertFalse("测试删除必须真实删掉磁盘目录，才可核读回", File(notesRoot, kept).exists())
-        runBlocking { notes.reload() }
+        val library = compose.onAllNodes(hasTestTag("notes-library"))[0]
+        library.performScrollToNode(hasTestTag("notes-top-more"))
+        compose.onAllNodes(hasTestTag("notes-top-more"))[0].performClick()
+        compose.onAllNodes(hasTestTag("notes-refresh"))[0].performClick()
+        compose.waitUntil(20_000) { notes.state.value.entries.none { it.id == kept } }
         assertFalse("成功重读不得进入读取失败状态", notes.state.value.loadFailed)
-        assertTrue("读回后仓库不得再有该笔记行：${notes.state.value.entries.map { it.id }}",
-            notes.state.value.entries.none { it.id == kept })
-        assertTrue("读回后仓库不得再有该笔记文档", notes.state.value.documents[kept] == null)
-        val removedRow = compose.onAllNodesWithTag("note-open-$kept", useUnmergedTree = true)
-        compose.waitUntil(20_000) { removedRow.fetchSemanticsNodes().isEmpty() }
-        assertTrue("成功重读后不得残留该笔记的失败行", removedRow.fetchSemanticsNodes().isEmpty())
+        assertNull("成功重读不得留下刷新失败状态", notes.state.value.refreshFailure)
+        assertNull("读回后仓库不得再有该笔记文档", notes.state.value.documents[kept])
+        compose.waitUntil(20_000) {
+            val indexForKey = library.fetchSemanticsNode().config[SemanticsProperties.IndexForKey]
+            indexForKey(kept) == -1
+        }
+        compose.onNode(hasTestTag("note-open-$kept"), useUnmergedTree = true).assertIsNotDisplayed()
         if (notes.state.value.entries.isEmpty()) {
             compose.waitUntil(20_000) {
                 compose.onAllNodes(hasText("从一页空白开始")).fetchSemanticsNodes().isNotEmpty()

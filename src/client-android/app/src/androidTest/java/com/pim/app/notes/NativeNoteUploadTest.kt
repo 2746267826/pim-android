@@ -18,15 +18,23 @@ import androidx.work.WorkManager
 import com.pim.app.MainActivity
 import com.pim.app.recording.*
 import com.pim.core.auth.*
+import com.pim.core.contract.NoteProcessingChainState
+import com.pim.core.contract.NoteProcessingState
 import com.pim.core.network.*
 import com.pim.core.settings.*
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -40,6 +48,7 @@ import org.junit.rules.RuleChain
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.OffsetDateTime
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Run only on the dedicated QA emulator with the isolated loopback Test API harness. */
@@ -562,6 +571,228 @@ class NativeNoteUploadTest {
         assertEquals(stoppedAt, searchRow.updatedAt.millis())
         assertEquals(stoppedAt, files.read(noteId).lastEditedAtMillis)
         event("recording-replayed note=$noteId session=${session.id} version=$versionId job=${uploaded.id} sha256=${audio.sha256}")
+    }
+
+    // A02-09/e139 §10: the first save of a new recording owns the note's edit clock. The real
+    // processing entry points may only advance the transcription and organization task clocks;
+    // the creation clock, first-save clock, original body and frozen manifest stay unchanged.
+    @Test fun processedRecordingAdvancesOnlyTheTwoTaskClocks() {
+        login("notes-qa-alice")
+        val term = "e139process${newNoteId().take(8)}"
+        val (_, initialVersion) = prepare(false, includePhoto = false, title = "处理后读回 $term")
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val noteId = store.read(initialVersion).document.id
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val before = files.read(noteId)
+        val recordings = checkNotNull(editor).model.recordings
+
+        val samples = ShortArray(RecordingPolicy.SAMPLE_RATE) { (it % 1024 - 512).toShort() }
+        val session = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            recordings.start(noteId)
+            recordings.append(samples, samples.size)
+            recordings.finish()
+            checkNotNull(recordings.state.value.session)
+        }
+        val stoppedAt = System.currentTimeMillis()
+        val materialSaves = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java).materialSaves()
+        assertTrue("首次停止录音应记账一次", runBlocking { materialSaves.accountStopped(noteId, session.id, stoppedAt) })
+        val versionId = finishThroughProductionPage(noteId)
+        val frozen = store.read(versionId)
+        val snapshot = store.uploadSnapshot(versionId)
+        assertEquals(listOf(session.id), frozen.recordings.map { it.id })
+        assertEquals(before.createdAtMillis, frozen.document.createdAtMillis)
+        assertEquals(before.blocks, frozen.document.blocks)
+        assertEquals(stoppedAt, frozen.note.getValue("updatedAtMillis").jsonPrimitive.long)
+
+        val models = configureLoopbackModels()
+        event("processing-models note=$noteId text=${models.getValue("textModelId").jsonPrimitive.content} asr=${models.getValue("transcriptionModelId").jsonPrimitive.content}")
+        submit(versionId)
+        val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        val currentBefore = readCurrent(noteId)
+        assertEquals(versionId, currentBefore.upload.versionId)
+        assertEquals(snapshot.inputJson, currentBefore.inputJson)
+        assertEquals(snapshot.manifestJson, currentBefore.manifestJson)
+        val listBefore = runBlocking { reader().listNativeNotes(offset = 0, limit = 50).data!!.items.single { it.noteId == noteId } }
+        val searchBefore = runBlocking { reader(forSearch = true).search(query = term, scope = "note").data!!.items.single { it.id == noteId } }
+        fun String?.millis() = OffsetDateTime.parse(checkNotNull(this)).toInstant().toEpochMilli()
+        assertEquals(before.createdAtMillis, listBefore.createdAt.millis())
+        assertEquals(before.createdAtMillis, searchBefore.createdAt.millis())
+        assertEquals(stoppedAt, listBefore.lastModifiedAt.millis())
+        assertEquals(stoppedAt, searchBefore.updatedAt.millis())
+
+        val accepted = apiJson("POST", "native-notes/processing/start", buildJsonObject {
+            put("noteId", noteId)
+            put("versionId", versionId)
+        }).getValue("data").jsonObject
+        val processingId = accepted.getValue("processingId").jsonPrimitive.content
+        val asrTaskId = accepted.getValue("asr").jsonObject.getValue("taskId").jsonPrimitive.content
+        val derivedTaskId = accepted.getValue("derived").jsonObject.getValue("taskId").jsonPrimitive.content
+        assertEquals(noteId, accepted.getValue("noteId").jsonPrimitive.content)
+        assertEquals(versionId, accepted.getValue("versionId").jsonPrimitive.content)
+        val owner = checkNotNull(freshTokens().snapshot().ownerId)
+        event("processing-accepted note=$noteId version=$versionId processing=$processingId asr=$asrTaskId derived=$derivedTaskId")
+
+        var status = runBlocking { reader().getNoteProcessingStatus(noteId, versionId).data!! }
+        val deadline = System.currentTimeMillis() + 180_000
+        while (status.state != NoteProcessingState.COMPLETED && System.currentTimeMillis() < deadline) {
+            val receipt = driveProcessing(owner, asrTaskId, derivedTaskId)
+            event("processing-drive note=$noteId receipt=$receipt")
+            status = runBlocking { reader().getNoteProcessingStatus(noteId, versionId).data!! }
+            if (status.state == NoteProcessingState.COMPLETED) break
+            Thread.sleep(1_000)
+        }
+        assertEquals("处理应以两条链路成功结束：$status", NoteProcessingState.COMPLETED, status.state)
+        assertEquals(NoteProcessingChainState.SUCCEEDED, status.asr.state)
+        assertEquals(NoteProcessingChainState.SUCCEEDED, status.derived.state)
+        assertEquals(asrTaskId, status.asr.taskId)
+        assertEquals(derivedTaskId, status.derived.taskId)
+
+        val asr = runBlocking { reader().getNoteAsrTask(asrTaskId).data!! }
+        assertEquals("Succeeded", asr.phase)
+        assertEquals(noteId, asr.noteId)
+        assertEquals(versionId, asr.versionId)
+        assertTrue("转写应处理实际录音分片", asr.totalSamples > 0)
+        assertEquals(asr.totalSamples, asr.completedSamples)
+        val segments = runBlocking { reader().getNoteAsrSegments(asrTaskId, offset = 0, limit = 20).data!!.items }
+        assertTrue(
+            "同一 recordingId 的转写分片应成功并带固定回环文本",
+            segments.any {
+                it.recordingId == session.id && it.status == "Succeeded" &&
+                    (it.transcript ?: "").contains("真实浏览器核对")
+            }
+        )
+        val derived = runBlocking { reader().getNoteDerivedTask(derivedTaskId).data!! }
+        assertEquals("Succeeded", derived.phase)
+        assertEquals(noteId, derived.noteId)
+        assertEquals(versionId, derived.sourceVersionId)
+        assertEquals(asrTaskId, derived.asrTaskId)
+        assertNotEquals(stoppedAt, asr.updatedAt.millis())
+        assertNotEquals(stoppedAt, derived.updatedAt.millis())
+        assertNotEquals(stoppedAt, status.updatedAt.millis())
+
+        val currentAfter = readCurrent(noteId)
+        assertEquals(versionId, currentAfter.upload.versionId)
+        assertEquals(snapshot.inputJson, currentAfter.inputJson)
+        assertEquals(snapshot.manifestJson, currentAfter.manifestJson)
+        assertEquals(digest(snapshot.manifestJson), digest(currentAfter.manifestJson))
+        val localAfter = files.read(noteId)
+        assertEquals(before.createdAtMillis, localAfter.createdAtMillis)
+        assertEquals(stoppedAt, localAfter.lastEditedAtMillis)
+        assertEquals(before.blocks, localAfter.blocks)
+        val listAfter = runBlocking { reader().listNativeNotes(offset = 0, limit = 50).data!!.items.single { it.noteId == noteId } }
+        val searchAfter = runBlocking {
+            reader(forSearch = true).search(query = "真实浏览器核对", scope = "note").data!!.items.single { it.id == noteId }
+        }
+        assertEquals(versionId, listAfter.currentVersionId)
+        assertEquals(before.createdAtMillis, listAfter.createdAt.millis())
+        assertEquals(before.createdAtMillis, searchAfter.createdAt.millis())
+        assertEquals(stoppedAt, listAfter.lastModifiedAt.millis())
+        assertEquals(stoppedAt, searchAfter.updatedAt.millis())
+        assertTrue(
+            "全文搜索应命中转写字段而不是只回写终态",
+            searchAfter.fieldLocations.orEmpty().any { it.field == "transcript" }
+        )
+        event(
+            "processing-readback note=$noteId version=$versionId job=${uploaded.id} processing=$processingId " +
+                "asr=$asrTaskId@${asr.updatedAt} derived=$derivedTaskId@${derived.updatedAt} " +
+                "created=${before.createdAtMillis} edited=$stoppedAt transcriptHit=${searchAfter.snippet.take(80)}"
+        )
+    }
+
+    private fun configureLoopbackModels(): JsonObject {
+        val modelUrl = InstrumentationRegistry.getArguments().getString("nativeNotesQaModelUrl")
+        require(!modelUrl.isNullOrBlank()) { "No isolated loopback model URL supplied" }
+        val admin = rawLogin("notes-qa-root")
+        fun saveModel(name: String, model: String, capabilities: List<String>, preset: String? = null): String {
+            val body = buildJsonObject {
+                put("name", name)
+                put("baseUrl", "$modelUrl/v1/")
+                put("model", model)
+                put("enabled", true)
+                putJsonArray("capabilities") { capabilities.forEach { add(JsonPrimitive(it)) } }
+                put("timeoutSeconds", 30)
+                put("maxOutputTokens", 1024)
+                put("apiKey", UUID.randomUUID().toString())
+                if (preset != null) put("asrPresetId", preset)
+            }
+            return apiJsonAs(admin, "POST", "ai/models", body)
+                .getValue("data").jsonObject.getValue("id").jsonPrimitive.content
+        }
+        val textId = saveModel("e139 Android processing", "e139-android-vision", listOf("Text", "Vision"))
+        val asrId = saveModel("e139 Android transcription", "mimo-v2.5-asr", listOf("Transcription"), "mimo-asr")
+        val revision = apiJsonAs(admin, "GET", "ai/model-settings")
+            .getValue("data").jsonObject.getValue("revision").jsonPrimitive.content
+        apiJsonAs(admin, "PUT", "ai/model-settings", buildJsonObject {
+            put("expectedRevision", revision)
+            put("enabled", true)
+            put("textModelId", textId)
+            put("visionModelId", textId)
+            put("transcriptionModelId", asrId)
+            put("noteOrganizationModelId", textId)
+        })
+        val configured = apiJsonAs(admin, "GET", "ai/model-settings").getValue("data").jsonObject
+        assertEquals(asrId, configured.getValue("transcriptionModelId").jsonPrimitive.content)
+        assertEquals(textId, configured.getValue("noteOrganizationModelId").jsonPrimitive.content)
+        return buildJsonObject {
+            put("textModelId", textId)
+            put("transcriptionModelId", asrId)
+        }
+    }
+
+    private fun rawLogin(username: String): String {
+        val origin = PimServerEndpoints.from(base).trustedOrigin
+        val request = Request.Builder()
+            .url("$origin/api/v1/auth/login")
+            .post(buildJsonObject {
+                put("username", username)
+                put("password", "password123")
+            }.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        return qaClient.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "login $username -> HTTP ${response.code}: $text" }
+            val root = Json.parseToJsonElement(text).jsonObject
+            check(root.getValue("code").jsonPrimitive.int == 0) { "login $username -> $text" }
+            root.getValue("data").jsonObject.getValue("accessToken").jsonPrimitive.content
+        }
+    }
+
+    private fun apiJson(method: String, path: String, body: JsonObject? = null): JsonObject =
+        apiJsonAs(checkNotNull(freshTokens().getAccessToken()), method, path, body)
+
+    private fun apiJsonAs(token: String, method: String, path: String, body: JsonObject? = null): JsonObject {
+        val origin = PimServerEndpoints.from(base).trustedOrigin
+        val builder = Request.Builder().url("$origin/api/v1/$path").header("Authorization", "Bearer $token")
+        when (method) {
+            "GET" -> builder.get()
+            "POST" -> builder.post((body ?: buildJsonObject { }).toString().toRequestBody("application/json".toMediaType()))
+            "PUT" -> builder.put((body ?: buildJsonObject { }).toString().toRequestBody("application/json".toMediaType()))
+            else -> error("Unsupported API method $method")
+        }
+        return qaClient.newCall(builder.build()).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "$method $path -> HTTP ${response.code}: $text" }
+            val root = Json.parseToJsonElement(text).jsonObject
+            check(root.getValue("code").jsonPrimitive.int == 0) { "$method $path -> $text" }
+            root
+        }
+    }
+
+    private fun driveProcessing(owner: String, asrTaskId: String, derivedTaskId: String): String {
+        val origin = PimServerEndpoints.from(base).trustedOrigin
+        val request = Request.Builder()
+            .url("$origin/__qa/processing-run?owner=$owner&asrTaskId=$asrTaskId&derivedTaskId=$derivedTaskId")
+            .get()
+            .build()
+        val client = qaClient.newBuilder()
+            .readTimeout(5, TimeUnit.MINUTES)
+            .callTimeout(6, TimeUnit.MINUTES)
+            .build()
+        return client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "processing-run -> HTTP ${response.code}: $text" }
+            text
+        }
     }
 
     /** 通过正式编辑页的 Markdown 源码输入面写入正文，等仓库把新修订保存到磁盘。 */

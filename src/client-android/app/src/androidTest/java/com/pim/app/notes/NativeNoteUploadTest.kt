@@ -829,7 +829,7 @@ class NativeNoteUploadTest {
         val noteId = model.selectedId.value!!
         compose.waitUntil(10_000) {
             EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
-                .usage().firstHeld("note:$noteId") != null
+                .usage().firstHeld(listOf("note:$noteId")) != null
         }
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
         val blocks = buildList {

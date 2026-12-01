@@ -65,7 +65,10 @@ class NativeNotesRecordingRecoveryUiTest {
         compose.waitUntil(5_000) { model.selectedId.value == null }
         compose.onNodeWithTag("notes-library")
             .performScrollToNode(hasTestTag("note-open-$noteId"))
-        compose.onNodeWithTag("note-interrupted-recording-$noteId")
+        compose.onNodeWithTag("note-open-$noteId")
+            .assertIsDisplayed()
+            .assertTextContains("录音已中断", substring = true)
+        compose.onNodeWithTag("note-interrupted-recording-$noteId", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("录音已中断", substring = true)
 

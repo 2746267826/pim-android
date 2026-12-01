@@ -862,7 +862,9 @@ class NativeNoteUploadTest {
 
         val deadline = SystemClock.uptimeMillis() + 15_000
         while (SystemClock.uptimeMillis() < deadline) {
-            var control = automation.rootInActiveWindow?.let(::findLabel)
+            val roots = automation.windows.mapNotNull { it.root }
+            val match = roots.firstNotNullOfOrNull(::findLabel)
+            var control = match
             while (control != null && !control.isClickable) control = control.parent
             if (control != null && control.isVisibleToUser && control.isEnabled) {
                 val clickedAt = System.currentTimeMillis()
@@ -870,7 +872,19 @@ class NativeNoteUploadTest {
             }
             SystemClock.sleep(100)
         }
-        error("录音期间未能点击可见控件：$label")
+        val visibleLabels = automation.windows.mapNotNull { it.root }.flatMap { root ->
+            buildList {
+                fun collect(node: AccessibilityNodeInfo) {
+                    if (node.isVisibleToUser && node.packageName?.toString() == appPackage) {
+                        node.text?.toString()?.takeIf(String::isNotBlank)?.let(::add)
+                        node.contentDescription?.toString()?.takeIf(String::isNotBlank)?.let(::add)
+                    }
+                    for (index in 0 until node.childCount) node.getChild(index)?.let(::collect)
+                }
+                collect(root)
+            }
+        }.distinct().take(80)
+        error("录音期间未能点击可见控件：$label；当前窗口可见文本：$visibleLabels")
     }
 
     private fun finishThroughProductionPage(noteId: String): String {

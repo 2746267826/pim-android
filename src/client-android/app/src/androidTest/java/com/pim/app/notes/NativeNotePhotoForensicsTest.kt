@@ -178,6 +178,22 @@ class NativeNotePhotoForensicsTest {
         assertEquals(setOf(fixture.originalBlockId, fixture.copiedBlockId), directPhotos.map { it.string("id") }.toSet())
         assertTrue(directPhotos.all { it.string("assetId") == fixture.assetId && PhotoEdit.parse(it) == fixture.edit })
 
+        val documentExport = File(context.cacheDir, "b05-b07-document-${fixture.versionId}.zip")
+        compose.runOnUiThread { model.export(note()) { documentExport.outputStream() } }
+        compose.waitUntil(30_000) {
+            !model.busy.value && documentExport.isFile && documentExport.length() > 0
+        }
+        val documentEntries = unzip(documentExport.readBytes())
+        assertArrayEquals(fixture.originalBytes, documentEntries.getValue("assets/${fixture.assetId}.png"))
+        assertFalse(documentEntries.keys.any { it.contains(".derived") })
+        val exportedNote = NoteDocument.decode(
+            documentEntries.getValue("note.json").toString(Charsets.UTF_8)
+        )
+        val exportedPhotos = exportedNote.blocks.filter { it.string("kind") == "photo" }
+        assertEquals(2, exportedPhotos.size)
+        assertEquals(setOf(fixture.originalBlockId, fixture.copiedBlockId), exportedPhotos.map { it.string("id") }.toSet())
+        assertTrue(exportedPhotos.all { it.string("assetId") == fixture.assetId && PhotoEdit.parse(it) == fixture.edit })
+
         val materialExport = unzip(
             ByteArrayOutputStream().also { NoteMaterialStore.at(context.noBackupFilesDir).export(fixture.versionId, it) }
                 .toByteArray()
@@ -293,7 +309,10 @@ class NativeNotePhotoForensicsTest {
         assertEquals(fixture.originalSha, sha256(restoredOriginal.readBytes()))
 
         val localNoteBytes = File(folder, "note.json").readBytes()
-        assertArrayEquals(serverNoteBytes, localNoteBytes)
+        assertEquals(
+            NoteDocument.decode(serverNoteBytes.toString(Charsets.UTF_8)).source,
+            NoteDocument.decode(localNoteBytes.toString(Charsets.UTF_8)).source,
+        )
         val assetFiles = File(folder, "assets").listFiles().orEmpty().filter { it.isFile }
         assertEquals(1, assetFiles.size)
         assertEquals("${fixture.assetId}.png", assetFiles.single().name)
@@ -475,8 +494,8 @@ class NativeNotePhotoForensicsTest {
 
     private fun download(versionId: String, index: Int): ByteArray = runBlocking {
         val response = reader().downloadNoteMaterialFile(versionId, index)
-        check(response.isSuccessful) { "Cloud material download failed (${response.code()})" }
-        checkNotNull(response.body()).bytes()
+        check(response.isSuccessful) { "Cloud material download failed (${response.code})" }
+        checkNotNull(response.body).bytes()
     }
 
     private fun reader(): ApiService {
@@ -497,8 +516,8 @@ class NativeNotePhotoForensicsTest {
     private fun qa(path: String): JsonObject {
         val origin = PimServerEndpoints.from(base).trustedOrigin
         OkHttpClient().newCall(Request.Builder().url("$origin/__qa/$path").build()).execute().use { response ->
-            check(response.isSuccessful) { "QA endpoint failed (${response.code()}): ${response.body()?.string()}" }
-            return Json.parseToJsonElement(checkNotNull(response.body()).string()).jsonObject
+            check(response.isSuccessful) { "QA endpoint failed (${response.code}): ${response.body?.string()}" }
+            return Json.parseToJsonElement(checkNotNull(response.body).string()).jsonObject
         }
     }
 

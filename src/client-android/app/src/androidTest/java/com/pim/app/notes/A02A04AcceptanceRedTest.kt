@@ -309,7 +309,8 @@ class A02A04AcceptanceRedTest {
 
     @Test
     fun libraryLoadFailureOffersInPlaceRetry() {
-        val kept = createNote("失败前已加载的笔记", createdMillis = AT_2026_11_15_08_00, body = "失败时必须保留。")
+        val title = "原位重试 ${newNoteId()}"
+        val kept = createNote(title, createdMillis = AT_2026_11_15_08_00, body = "失败时必须保留。")
         scrollToRow(kept)
 
         // 可追溯的本机读取失败：损坏一篇笔记文件，经真实仓库重新读取。
@@ -331,7 +332,7 @@ class A02A04AcceptanceRedTest {
                 source = JsonObject(
                     doc.source + mapOf(
                         "id" to JsonPrimitive(kept),
-                        "title" to JsonPrimitive("失败前已加载的笔记"),
+                        "title" to JsonPrimitive(title),
                         "blocks" to JsonArray(listOf(markdownBlock("重试后恢复的正文。"))),
                     ),
                 ),
@@ -358,10 +359,14 @@ class A02A04AcceptanceRedTest {
         val retry = compose.onAllNodes(hasTestTag("note-read-retry-$kept"), useUnmergedTree = true)
         assertTrue("同一篇笔记恢复后应移除行内重试", retry.fetchSemanticsNodes().isEmpty())
 
-        // 从正式列表刷新，验证磁盘删除也能传递到列表。
+        // 缩到只有目标笔记的本机搜索结果，再从正式列表刷新。
+        val library = compose.onAllNodes(hasTestTag("notes-library"))[0]
+        library.performScrollToNode(hasTestTag("notes-search"))
+        compose.onNode(hasTestTag("notes-search") and hasSetTextAction()).performTextReplacement(title)
+        mountRow(kept)
+        compose.onNode(hasTestTag("note-open-$kept"), useUnmergedTree = true).assertIsDisplayed()
         deleteNote(kept)
         assertFalse("测试删除必须真实删掉磁盘目录，才可核读回", File(notesRoot, kept).exists())
-        val library = compose.onAllNodes(hasTestTag("notes-library"))[0]
         library.performScrollToNode(hasTestTag("notes-top-more"))
         compose.onAllNodes(hasTestTag("notes-top-more"))[0].performClick()
         compose.onAllNodes(hasTestTag("notes-refresh"))[0].performClick()
@@ -369,16 +374,10 @@ class A02A04AcceptanceRedTest {
         assertFalse("成功重读不得进入读取失败状态", notes.state.value.loadFailed)
         assertNull("成功重读不得留下刷新失败状态", notes.state.value.refreshFailure)
         assertNull("读回后仓库不得再有该笔记文档", notes.state.value.documents[kept])
-        compose.waitUntil(20_000) {
-            val indexForKey = library.fetchSemanticsNode().config[SemanticsProperties.IndexForKey]
-            indexForKey(kept) == -1
-        }
+        val emptyLabel = if (notes.state.value.entries.isEmpty()) "从一页空白开始" else "没有匹配的本机笔记"
+        library.performScrollToNode(hasText(emptyLabel))
+        compose.onNode(hasText(emptyLabel)).assertIsDisplayed()
         compose.onNode(hasTestTag("note-open-$kept"), useUnmergedTree = true).assertIsNotDisplayed()
-        if (notes.state.value.entries.isEmpty()) {
-            compose.waitUntil(20_000) {
-                compose.onAllNodes(hasText("从一页空白开始")).fetchSemanticsNodes().isNotEmpty()
-            }
-        }
     }
 
     // --- A04 从列表进入全文搜索输入面 ---------------------------------------------------------

@@ -112,6 +112,28 @@ jobs:
           test "$(git rev-parse HEAD)" = "$PIM_API_SHA"
           git log -1 --format='%H %s'
 
+      - name: Start loopback model host
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p qa-root
+          QA_MODEL_PORT=$(python3 - <<'PY'
+          import socket
+          probe = socket.socket()
+          probe.bind(("127.0.0.1", 0))
+          print(probe.getsockname()[1])
+          probe.close()
+          PY
+          )
+          FAKE_AI_PORT="$QA_MODEL_PORT" FAKE_AI_LOG="$PWD/qa-root/model-calls.jsonl" \
+            node pim-api/scripts/ci/fake-ai-server.mjs > qa-root/model.log 2>&1 &
+          echo $! > qa-root/model.pid
+          for i in $(seq 1 50); do
+            if curl -fsS "http://127.0.0.1:${QA_MODEL_PORT}/health"; then break; fi
+            sleep 0.2
+          done
+          curl -fsS "http://127.0.0.1:${QA_MODEL_PORT}/health"
+          echo "QA_MODEL_URL=http://127.0.0.1:${QA_MODEL_PORT}" >> "$GITHUB_ENV"
+
       - name: Install temporary isolated host
         working-directory: ${{ github.workspace }}
         run: |
@@ -197,13 +219,18 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           curl -s "http://127.0.0.1:$QA_PORT/__qa/summary" > qa-root/summary-http.json || true
+          curl -s "http://127.0.0.1:${QA_MODEL_URL##*:}/__calls" > qa-root/model-calls.json || true
+          kill "$(cat qa-root/model.pid)" 2>/dev/null || true
           touch qa-root/stop
           sleep 5
           cat qa-root/summary-http.json || true
           cat qa-root/summary.json || true
           tail -80 qa-root/host.log || true
+          tail -40 qa-root/model.log || true
           mkdir -p src/client-android/app/build/outputs/qa
-          cp qa-root/checkout.json qa-root/summary-http.json qa-root/summary.json qa-root/host.log src/client-android/app/build/outputs/qa/ 2>/dev/null || true
+          cp qa-root/checkout.json qa-root/summary-http.json qa-root/summary.json qa-root/host.log \
+            qa-root/model.log qa-root/model-calls.json qa-root/model-calls.jsonl \
+            src/client-android/app/build/outputs/qa/ 2>/dev/null || true
 
       - name: Parse instrumented result
         if: always()

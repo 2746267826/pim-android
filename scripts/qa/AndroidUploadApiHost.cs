@@ -3,6 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Hangfire;
+using Hangfire.Common;
+using Hangfire.States;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -27,7 +30,8 @@ public sealed class TemporaryAndroidUploadHostTests
         await using var factory = AuthRegistrationTestHost.Create(AuthRegistrationTestHost.NewDbName("android-note-upload"))
             .WithWebHostBuilder(b => b.UseEnvironment("Test").UseSetting("DataProtection:KeysPath", Path.Combine(root, "keys"))
                 .UseSetting("Jwt:PrivateKeyPath", Path.Combine(root, "missing-isolated-jwt.pem"))
-                .UseSetting("NativeNotes:StorageRoot", Path.Combine(root, "materials")).UseSetting("ManagedStorage:Root", Path.Combine(root, "binary")));
+                .UseSetting("NativeNotes:StorageRoot", Path.Combine(root, "materials")).UseSetting("ManagedStorage:Root", Path.Combine(root, "binary"))
+                .ConfigureServices(services => services.AddSingleton<IBackgroundJobClient, NoopBackgroundJobs>()));
         var users = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
             ["notes-qa-root"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-root", "admin"),
@@ -258,6 +262,76 @@ public sealed class TemporaryAndroidUploadHostTests
                 WriteEvent("test " + Regex.Replace(body, "[\\r\\n]+", " "));
                 await context.Response.WriteAsync("ok"); return;
             }
+            if (path == "/__qa/processing-run")
+            {
+                static Guid RequiredGuid(HttpRequest request, string name)
+                    => Guid.TryParse(request.Query[name].ToString(), out var value) && value != Guid.Empty
+                        ? value
+                        : throw new InvalidOperationException($"Missing or invalid {name}");
+                var owner = RequiredGuid(context.Request, "owner");
+                var asrTaskId = RequiredGuid(context.Request, "asrTaskId");
+                var derivedTaskId = RequiredGuid(context.Request, "derivedTaskId");
+                var trace = new List<string>();
+                var asrPhase = "unknown"; var derivedPhase = "not-run";
+                DateTimeOffset? asrUpdatedAt = null; DateTimeOffset? derivedUpdatedAt = null;
+                try
+                {
+                    // Hangfire is disabled on this isolated host. Invoke the same durable job bodies
+                    // that the recurring dispatchers enqueue, with the real stores and model clients.
+                    using var scope = factory.Services.CreateScope();
+                    var services = scope.ServiceProvider;
+                    var asrStore = services.GetRequiredService<NoteAsrTaskStore>();
+                    var derivedStore = services.GetRequiredService<NoteDerivedStore>();
+                    var asrJob = services.GetRequiredService<NoteAsrJob>();
+                    var derivedJob = services.GetRequiredService<NoteDerivedJob>();
+                    for (var attempt = 0; attempt < 8; attempt++)
+                    {
+                        var described = NoteAsrTaskStore.Describe(
+                            await asrStore.ReadAsync(owner, asrTaskId, context.RequestAborted));
+                        asrPhase = described.Phase; asrUpdatedAt = described.UpdatedAt;
+                        trace.Add($"asr-{attempt}:{asrPhase}");
+                        if (asrPhase is "Succeeded" or "NeedsAttention" or "Stopped") break;
+                        await asrJob.RunAsync(owner, asrTaskId, context.RequestAborted);
+                    }
+                    var finalAsr = NoteAsrTaskStore.Describe(
+                        await asrStore.ReadAsync(owner, asrTaskId, context.RequestAborted));
+                    asrPhase = finalAsr.Phase; asrUpdatedAt = finalAsr.UpdatedAt;
+                    trace.Add($"asr-final:{asrPhase}");
+                    if (asrPhase == "Succeeded")
+                    {
+                        for (var attempt = 0; attempt < 12; attempt++)
+                        {
+                            var state = await derivedStore.ReadTaskAsync(owner, derivedTaskId, context.RequestAborted);
+                            derivedPhase = NoteDerivedStore.DescribePhase(state);
+                            derivedUpdatedAt = state.UpdatedAt;
+                            trace.Add($"derived-{attempt}:{derivedPhase}");
+                            if (derivedPhase is "Succeeded" or "NeedsAttention" or "Blocked" or "Stopped") break;
+                            await derivedJob.RunAsync(owner, derivedTaskId, context.RequestAborted);
+                        }
+                        var finalDerived = await derivedStore.ReadTaskAsync(owner, derivedTaskId, context.RequestAborted);
+                        derivedPhase = NoteDerivedStore.DescribePhase(finalDerived);
+                        derivedUpdatedAt = finalDerived.UpdatedAt;
+                        trace.Add($"derived-final:{derivedPhase}");
+                    }
+                }
+                catch (Exception error)
+                {
+                    WriteEvent($"processing-run-error owner={owner} asr={asrTaskId} derived={derivedTaskId} {error.GetType().Name}: {error.Message}");
+                    context.Response.StatusCode = 500;
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        owner, asrTaskId, derivedTaskId, asrPhase, derivedPhase, asrUpdatedAt, derivedUpdatedAt, trace,
+                        error = $"{error.GetType().Name}: {error.Message}",
+                    });
+                    return;
+                }
+                WriteEvent($"processing-run owner={owner} asr={asrTaskId}:{asrPhase} derived={derivedTaskId}:{derivedPhase} trace={string.Join('|', trace)}");
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    owner, asrTaskId, derivedTaskId, asrPhase, derivedPhase, asrUpdatedAt, derivedUpdatedAt, trace,
+                });
+                return;
+            }
             if (path == "/__qa/summary")
             {
                 await context.Response.WriteAsJsonAsync(Summary());
@@ -427,5 +501,11 @@ public sealed class TemporaryAndroidUploadHostTests
         var summary = JsonSerializer.Serialize(Summary());
         await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), summary);
         await app.StopAsync();
+    }
+
+    private sealed class NoopBackgroundJobs : IBackgroundJobClient
+    {
+        public string Create(Job job, IState state) => Guid.NewGuid().ToString("N");
+        public bool ChangeState(string jobId, IState state, string expectedState) => true;
     }
 }

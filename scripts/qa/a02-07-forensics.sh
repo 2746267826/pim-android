@@ -3,15 +3,17 @@
 # 模拟器 runner 会把 script 按行交给 sh，因此这里保留完整脚本与真实退出码。
 set -uo pipefail
 
-CLASSES="com.pim.app.notes.NativeNoteUploadTest#heldCompletionForOlderVersionLeavesNewerDraftPending,com.pim.app.notes.NativeNoteUploadTest#recoverableFailureShowsReasonAndInPlaceRetry,com.pim.app.notes.NativeNoteUploadTest#pausedFailureResumesSameJobAndVersionAndReadsBackCurrent"
+CLASSES="com.pim.app.notes.NativeNoteUploadTest#heldCompletionForOlderVersionLeavesNewerDraftPending,com.pim.app.notes.NativeNoteUploadTest#recoverableFailureShowsReasonAndInPlaceRetry,com.pim.app.notes.NativeNoteUploadTest#pausedFailureResumesSameJobAndVersionAndReadsBackCurrent,com.pim.app.notes.NativeNoteUploadTest#processedRecordingAdvancesOnlyTheTwoTaskClocks"
 
 adb reverse "tcp:${QA_PORT}" "tcp:${QA_PORT}"
 echo "QA base: ${QA_BASE} port: ${QA_PORT}"
+echo "QA model base: ${QA_MODEL_URL:-<unset>}"
 adb reverse --list
 
 ./gradlew :app:connectedDebugAndroidTest --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=${CLASSES}" \
   "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}" \
+  "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaModelUrl=${QA_MODEL_URL:-}" \
   2>&1 | tee gradle-connected.log
 GRADLE_EXIT=${PIPESTATUS[0]}
 echo "gradle-exit=${GRADLE_EXIT}"

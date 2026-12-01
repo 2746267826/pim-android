@@ -369,6 +369,56 @@ class NativeNoteUploadTest {
         assertEquals(digest(snapshot.inputJson), uploaded.inputSha256)
     }
 
+    // A03/E02: the same-note sync detail must open only this note's upload records, and its retry
+    // entry must reuse the existing job/version while the original failure reason stays visible.
+    @Test fun sameNoteFailureOpensAssociatedUploadHistoryAndRetriesTheSameJob() {
+        login("notes-qa-alice")
+        val (_, versionId) = prepare(false)
+        val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
+        val noteId = snapshot.noteId
+        qa("fault?kind=part&versionId=$versionId&count=0")
+        submit(versionId)
+        showLibrary()
+        val waiting = awaitPhase(versionId, NoteUploadPhase.WaitingForNetwork)
+        assertEquals(noteId, waiting.noteId)
+
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        awaitText("note-sync-line-$noteId", "同步需重试")
+        expandLibraryStatus(noteId)
+        val details = "note-list-status-details-$noteId"
+        awaitText(details, "上传：等待网络或服务器确认")
+        awaitText(details, "服务器暂时未确认保存")
+        compose.onNodeWithTag("note-list-status-upload-history-$noteId")
+            .performScrollTo().performClick()
+
+        compose.onNodeWithTag("note-upload-history-note-$noteId").assertIsDisplayed()
+        compose.onNodeWithText("仅显示《上传验收固定稿A》关联的上传任务").assertExists()
+        compose.onNodeWithTag("note-upload-${waiting.id}").performScrollTo().assertIsDisplayed()
+        val jobsForNote = jobs.jobs().filter { it.noteId == noteId }
+        assertEquals("关联记录应只包含本篇任务", listOf(waiting.id), jobsForNote.map { it.id })
+
+        qa("fault?kind=none")
+        compose.onNodeWithTag("note-upload-resume-${waiting.id}")
+            .performScrollTo().assertIsEnabled().performClick()
+        val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        assertEquals("重试必须沿用同一 noteId", noteId, uploaded.noteId)
+        assertEquals("重试必须沿用同一 jobId", waiting.id, uploaded.id)
+        assertEquals("重试必须沿用同一 versionId", versionId, uploaded.versionId)
+        assertEquals(snapshot.revision, uploaded.revision)
+        assertEquals(listOf(waiting.id), jobs.jobs().filter { it.versionId == versionId }.map { it.id })
+
+        val current = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
+        assertEquals(noteId, current.upload.noteId)
+        assertEquals(versionId, current.upload.versionId)
+        assertEquals(versionId, current.upload.currentVersionId)
+        assertEquals(snapshot.inputJson, current.inputJson)
+        assertEquals(snapshot.manifestJson, current.manifestJson)
+        assertEquals(digest(snapshot.inputJson), uploaded.inputSha256)
+        assertEquals(digest(snapshot.manifestJson), uploaded.manifestSha256)
+        event("same-note-retry note=$noteId job=${uploaded.id} version=$versionId revision=${uploaded.revision}")
+        shot("same-note-associated-retry")
+    }
+
     // A02-07: pause during the recoverable failure, clear it, then resume from the page with the same
     // job/version; /current reads back R2's body, revision and material digests.
     @Test fun pausedFailureResumesSameJobAndVersionAndReadsBackCurrent() {

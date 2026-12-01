@@ -35,6 +35,33 @@ class RecordingFileStore(private val root: File) {
         return File(directory(id), chunk.fileName)
     }
 
+    /**
+     * Records that this session was already counted as the first material save for the note.
+     * The marker is separate from the recording manifest so the session identity and package
+     * remain unchanged; stopping a recording must not freeze the whole note material set.
+     */
+    fun markMaterialSaved(noteId: String, sessionId: String) {
+        require(validId(noteId) && validId(sessionId))
+        val archive = archives(recover = false).firstOrNull { it.id == sessionId }
+            ?: throw IllegalArgumentException("Recording session not found")
+        require(archive.session?.noteId == noteId) { "Recording belongs to another note" }
+        File(directory(sessionId), MATERIAL_SAVED_MARKER).writeText(noteId, Charsets.UTF_8)
+    }
+
+    /** Sessions whose first material save has already advanced the note edit clock. */
+    fun materialSavedSessionIds(noteId: String): Set<String> {
+        require(validId(noteId))
+        return root.listFiles().orEmpty().asSequence()
+            .filter { it.isDirectory && validId(it.name) }
+            .filter { folder ->
+                runCatching {
+                    File(folder, MATERIAL_SAVED_MARKER).readText(Charsets.UTF_8).trim() == noteId
+                }.getOrDefault(false)
+            }
+            .map { it.name }
+            .toSet()
+    }
+
     fun archives(recover: Boolean): List<RecordingArchive> = root.listFiles().orEmpty()
         .filter { it.isDirectory && validId(it.name) }
         .sortedByDescending { it.lastModified() }
@@ -93,6 +120,7 @@ class RecordingFileStore(private val root: File) {
     }
 
     companion object {
+        private const val MATERIAL_SAVED_MARKER = "material-saved"
         private val CHUNK_NAME = Regex("s([0-9]{4,})-c([0-9]{6,})\\.wav")
         private fun validId(id: String): Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     }

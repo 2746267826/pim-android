@@ -357,14 +357,11 @@ class NativeNoteUploadTest {
         assertTrue("任务卡片应显示失败原因，实际内容为 $problem", problem.contains("服务器暂时未确认保存"))
         assertTrue("等待期间应记录失败尝试：${waiting.consecutiveFailures}", waiting.consecutiveFailures >= 1)
         shot("waiting-before-user-action")
-        val workManager = WorkManager.getInstance(context)
-        fun workIds() = workManager.getWorkInfosForUniqueWork("note-upload-${waiting.id}")
-            .get(5, TimeUnit.SECONDS).map { it.id }.toSet()
-        val originalWork = workIds()
+        val originalWork = uploadWorkIds(waiting.id)
         assertTrue(originalWork.isNotEmpty())
         compose.onNodeWithTag("note-upload-resume-${waiting.id}")
             .performScrollTo().assertIsEnabled().performClick()
-        compose.waitUntil(20_000) { (workIds() - originalWork).isNotEmpty() }
+        compose.waitUntil(20_000) { (uploadWorkIds(waiting.id) - originalWork).isNotEmpty() }
         event("direct-retry job=${waiting.id} version=$r2 revision=${snapshot.revision}")
         qa("fault?kind=none")
 
@@ -410,9 +407,12 @@ class NativeNoteUploadTest {
         val jobsForNote = jobs.jobs().filter { it.noteId == noteId }
         assertEquals("关联记录应只包含本篇任务", listOf(waiting.id), jobsForNote.map { it.id })
 
-        qa("fault?kind=none")
+        val originalWork = uploadWorkIds(waiting.id)
+        assertTrue("等待重试时应存在原工作请求", originalWork.isNotEmpty())
         compose.onNodeWithTag("note-upload-resume-${waiting.id}")
             .performScrollTo().assertIsEnabled().performClick()
+        compose.waitUntil(20_000) { (uploadWorkIds(waiting.id) - originalWork).isNotEmpty() }
+        qa("fault?kind=none")
         val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
         assertEquals("重试必须沿用同一 noteId", noteId, uploaded.noteId)
         assertEquals("重试必须沿用同一 jobId", waiting.id, uploaded.id)
@@ -615,13 +615,10 @@ class NativeNoteUploadTest {
         assertEquals(beforeUpload.getValue("completedCalls"), blocked.getValue("completedCalls"))
         assertTrue(blocked.getValue("faultedCalls").jsonPrimitive.int > beforeUpload.getValue("faultedCalls").jsonPrimitive.int)
         showUploadHistory()
-        val workManager = WorkManager.getInstance(context)
-        fun workIds() = workManager.getWorkInfosForUniqueWork("note-upload-${waiting.id}")
-            .get(5, TimeUnit.SECONDS).map { it.id }.toSet()
-        val originalWork = workIds()
+        val originalWork = uploadWorkIds(waiting.id)
         assertTrue(originalWork.isNotEmpty())
         compose.onNodeWithTag("note-upload-resume-${waiting.id}").performScrollTo().assertIsEnabled().performClick()
-        compose.waitUntil(20_000) { (workIds() - originalWork).isNotEmpty() }
+        compose.waitUntil(20_000) { (uploadWorkIds(waiting.id) - originalWork).isNotEmpty() }
         qa("fault?kind=none")
         val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
         assertEquals(waiting.id, uploaded.id)
@@ -1094,6 +1091,10 @@ class NativeNoteUploadTest {
         compose.waitUntil(120_000) { jobs.jobs().any { it.versionId == version && it.phase == phase } }
         return jobs.jobs().first { it.versionId == version && it.phase == phase }
     }
+    private fun uploadWorkIds(jobId: String): Set<UUID> =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork("note-upload-$jobId")
+            .get(5, TimeUnit.SECONDS).map { it.id }.toSet()
+
     private fun showMain() {
         instrumentation.runOnMainSync { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
         compose.waitForIdle()

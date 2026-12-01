@@ -20,6 +20,7 @@ import java.util.concurrent.CancellationException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
@@ -34,6 +35,14 @@ data class NoteEntry(
 data class NoteImportQuarantineSummary(
     val retainedCount: Int = 0,
     val retainedBytes: Long = 0,
+)
+
+@Serializable
+internal data class CloudStagingTransaction(
+    val schemaVersion: Int = 1,
+    val noteId: String,
+    val staging: String,
+    val backup: String,
 )
 
 class NoteFileStore(private val root: File) {
@@ -160,15 +169,135 @@ class NoteFileStore(private val root: File) {
         }
         val folder = directory(noteId)
         require(folder.isDirectory) { "Local cloud note is missing; refusing to publish a replacement" }
-        val backup = File(root, ".cloud-staging/${noteId}-backup-${newNoteId()}")
-        check(folder.renameTo(backup)) { "Cannot keep the previous local cloud note before replacement" }
+        val transaction = prepareCloudPublish(staging, noteId)
+        val backup = File(root, ".cloud-staging/${transaction.backup}")
+        val marker = cloudStagingMarker(noteId)
+        try {
+            check(folder.renameTo(backup)) { "Cannot keep the previous local cloud note before replacement" }
+        } catch (error: Exception) {
+            marker.delete()
+            throw error
+        }
         try {
             check(staging.renameTo(folder)) { "Cannot atomically publish the updated cloud note" }
         } catch (error: Exception) {
-            check(backup.renameTo(folder)) { "Cannot restore the previous local cloud note" }
+            if (!folder.exists() && backup.exists() && backup.renameTo(folder)) {
+                marker.delete()
+            }
             throw error
         }
         backup.deleteRecursively()
+        marker.delete()
+    }
+
+    /** Writes the point-in-time transaction record for a directory swap without moving anything. */
+    internal fun prepareCloudPublish(staging: File, noteId: String): CloudStagingTransaction {
+        require(staging.parentFile == File(root, ".cloud-staging") && staging.name.startsWith("$noteId-")) {
+            "Cloud staging directory does not belong to this note"
+        }
+        return CloudStagingTransaction(
+            noteId = noteId,
+            staging = staging.name,
+            backup = "${noteId}-backup-${newNoteId()}",
+        ).also { transaction ->
+            writeCloudStagingTransaction(transaction)
+        }
+    }
+
+    /**
+     * Completes a directory swap interrupted by process death. The visible note is never
+     * deleted without a verified complete copy: if the new staging is intact it is published,
+     * otherwise the previous verified backup is restored. Both are validated as full note
+     * packages (body plus every referenced photo/ink file) before use.
+     */
+    @Synchronized
+    internal fun recoverCloudStaging() {
+        val stagingRoot = File(root, ".cloud-staging")
+        if (!stagingRoot.isDirectory) return
+        stagingRoot.listFiles().orEmpty()
+            .filter { it.isFile && it.name.endsWith(".txn.json") }
+            .forEach { marker -> runCatching { recoverCloudTransaction(stagingRoot, marker) } }
+    }
+
+    private fun recoverCloudTransaction(stagingRoot: File, marker: File) {
+        val transaction = runCatching {
+            NoteJson.decodeFromString<CloudStagingTransaction>(
+                AtomicFile(marker).readFully().toString(Charsets.UTF_8),
+            )
+        }.getOrNull() ?: return
+        if (transaction.schemaVersion != 1 || !validNoteId(transaction.noteId)) return
+        if (marker.name != "${transaction.noteId}.txn.json") return
+        val staging = File(stagingRoot, transaction.staging)
+        val backup = File(stagingRoot, transaction.backup)
+        if (staging.parentFile != stagingRoot || backup.parentFile != stagingRoot) return
+        if (!transaction.staging.startsWith("${transaction.noteId}-") ||
+            !transaction.backup.startsWith("${transaction.noteId}-backup-")
+        ) return
+        val folder = directory(transaction.noteId)
+        if (validateCloudCopy(folder, transaction.noteId) != null) {
+            staging.deleteRecursively()
+            backup.deleteRecursively()
+            marker.delete()
+            return
+        }
+        val staged = validateCloudCopy(staging, transaction.noteId)
+        val saved = validateCloudCopy(backup, transaction.noteId)
+        when {
+            staged != null -> {
+                if (folder.exists()) {
+                    val invalid = File(stagingRoot, "${transaction.noteId}-invalid-${newNoteId()}")
+                    if (!folder.renameTo(invalid)) return
+                }
+                if (!staging.renameTo(folder)) return
+                backup.deleteRecursively()
+                marker.delete()
+            }
+            saved != null -> {
+                if (folder.exists()) {
+                    val invalid = File(stagingRoot, "${transaction.noteId}-invalid-${newNoteId()}")
+                    if (!folder.renameTo(invalid)) return
+                }
+                if (!backup.renameTo(folder)) return
+                staging.deleteRecursively()
+                marker.delete()
+            }
+        }
+    }
+
+    /** Verifies a complete local cloud package without publishing anything. */
+    private fun validateCloudCopy(folder: File, noteId: String): NoteDocument? = runCatching {
+        require(folder.isDirectory)
+        val note = NoteDocument.decode(
+            AtomicFile(File(folder, "note.json")).readFully().toString(Charsets.UTF_8),
+        )
+        require(note.id == noteId)
+        note.validate()
+        note.blocks.filter { it.string("kind") == "photo" }.forEach { block ->
+            val photo = File(folder, photoPath(block))
+            require(photo.isFile && photo.length() > 0 && photo.length() <= MAX_PHOTO_BYTES)
+            require(validMaterialDigest(block.string("sha256")))
+            require(photo.inputStream().use(::hashStream) == block.string("sha256"))
+            require(block.string("mimeType") in setOf("image/jpeg", "image/png", "image/webp"))
+        }
+        note.blocks.filter { it.string("kind") == "ink" }.forEach { block ->
+            val preview = File(folder, inkPath(block))
+            require(preview.isFile && preview.length() <= MAX_INK_PREVIEW_BYTES)
+            require(preview.inputStream().use { it.readNBytesCompat(8) }.contentEquals(PNG_SIGNATURE))
+        }
+        note
+    }.getOrNull()
+
+    private fun writeCloudStagingTransaction(transaction: CloudStagingTransaction) {
+        val stagingRoot = File(root, ".cloud-staging")
+        check(stagingRoot.isDirectory || stagingRoot.mkdirs())
+        atomicWrite(cloudStagingMarker(transaction.noteId)) {
+            it.write(NoteJson.encodeToString(transaction).toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    private fun cloudStagingMarker(noteId: String): File {
+        require(validNoteId(noteId))
+        return File(root, ".cloud-staging/$noteId.txn.json")
     }
 
     /** Returns null only when the entire stable-ID directory is definitely absent. */

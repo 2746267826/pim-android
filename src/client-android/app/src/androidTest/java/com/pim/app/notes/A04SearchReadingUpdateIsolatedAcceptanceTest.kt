@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import com.pim.app.notes.A04IsolatedSearchTestBase.SeedBlock
 import java.util.UUID
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject

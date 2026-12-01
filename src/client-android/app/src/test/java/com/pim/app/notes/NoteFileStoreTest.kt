@@ -110,6 +110,60 @@ class NoteFileStoreTest {
         assertTrue(store.entries().none { it.damaged })
     }
 
+    @Test fun cloudPublishRecoversTheNewPackageAfterAProcessStopBetweenDirectorySwaps() {
+        val id = newNoteId()
+        val original = NoteDocument(JsonObject(NoteDocument.create().source + mapOf(
+            "id" to JsonPrimitive(id),
+            "title" to JsonPrimitive("崩溃前旧版"),
+            "blocks" to JsonArray(listOf(markdownBlock("崩溃前旧正文"))),
+        )))
+        store.installCloudDocument(original, emptyMap())
+        val updated = NoteDocument(JsonObject(original.source + mapOf(
+            "revision" to JsonPrimitive(1L),
+            "title" to JsonPrimitive("崩溃后新版"),
+            "blocks" to JsonArray(listOf(markdownBlock("崩溃后新正文"))),
+        )))
+        val staging = store.stageCloudDocument(updated, emptyMap())
+        val transaction = store.prepareCloudPublish(staging, id)
+        assertTrue(
+            "模拟旧目录已移走、进程在第二次 rename 前结束",
+            File(temp.root, id).renameTo(File(temp.root, ".cloud-staging/${transaction.backup}")),
+        )
+
+        val reopened = NoteFileStore(temp.root)
+        reopened.recoverCloudStaging()
+        assertEquals("启动后应完成已完整校验的新版发布", updated, reopened.read(id))
+        assertFalse(File(temp.root, ".cloud-staging/${transaction.staging}").exists())
+        assertFalse(File(temp.root, ".cloud-staging/${transaction.backup}").exists())
+    }
+
+    @Test fun cloudPublishRestoresThePreviousVerifiedPackageWhenTheNewStageIsGone() {
+        val id = newNoteId()
+        val original = NoteDocument(JsonObject(NoteDocument.create().source + mapOf(
+            "id" to JsonPrimitive(id),
+            "title" to JsonPrimitive("可读旧版"),
+            "blocks" to JsonArray(listOf(markdownBlock("可读旧正文"))),
+        )))
+        store.installCloudDocument(original, emptyMap())
+        val updated = NoteDocument(JsonObject(original.source + mapOf(
+            "revision" to JsonPrimitive(1L),
+            "title" to JsonPrimitive("未能完成的新版"),
+            "blocks" to JsonArray(listOf(markdownBlock("未能完成的新正文"))),
+        )))
+        val staging = store.stageCloudDocument(updated, emptyMap())
+        val transaction = store.prepareCloudPublish(staging, id)
+        assertTrue(
+            "模拟旧目录已移走、暂存新版已丢失",
+            File(temp.root, id).renameTo(File(temp.root, ".cloud-staging/${transaction.backup}")),
+        )
+        staging.deleteRecursively()
+
+        val reopened = NoteFileStore(temp.root)
+        reopened.recoverCloudStaging()
+        assertEquals("没有完整新版时必须恢复已验证旧版", original, reopened.read(id))
+        assertFalse(File(temp.root, ".cloud-staging/${transaction.backup}").exists())
+    }
+
     @Test fun documentPackageContainsExactEditableSourceRelativePhotoAndRealInkPng() {
         var note = NoteDocument.create()
         val photo = ByteArrayOutputStream().also { output ->

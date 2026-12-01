@@ -53,6 +53,28 @@ class NoteCloudReplacementTest {
         assertEquals("本机待同步标题", NoteFileStore(java.io.File(app.noBackupFilesDir, "notes")).read(id).title)
     }
 
+    @Test fun aRejectedCommitGuardKeepsTheReadableOriginal() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repository = NoteRepository(app)
+        repository.initialize()
+        val id = repository.create()
+        repository.checkpoint(id)
+        val original = repository.state.value.documents.getValue(id)
+        val updated = revised(original, revision = 1L, title = "不应发布的新版", body = "不应发布的新正文")
+        var guardChecked = false
+
+        assertFalse(
+            repository.replaceCloudDocument(updated, emptyMap(), expectedRevision = 0L) {
+                guardChecked = true
+                false
+            },
+        )
+        assertTrue("提交点必须实际执行最终来源/输入复核", guardChecked)
+        assertEquals(original, repository.state.value.documents.getValue(id))
+        assertEquals(0L, repository.state.value.savedRevisions.getValue(id))
+        assertEquals(original.title, NoteFileStore(java.io.File(app.noBackupFilesDir, "notes")).read(id).title)
+    }
+
     private fun revised(original: NoteDocument, revision: Long, title: String, body: String): NoteDocument =
         NoteDocument(
             JsonObject(

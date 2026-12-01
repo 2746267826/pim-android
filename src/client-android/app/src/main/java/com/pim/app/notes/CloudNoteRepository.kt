@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.AtomicFile
 import com.pim.app.recording.RecordingSession
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.NativeNoteSummaryDto
@@ -24,6 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -51,6 +55,16 @@ data class CloudReadingUpdate(
     val versionId: String,
     val note: NoteDocument,
     val files: Map<String, ByteArray>,
+    val recordings: Map<String, ByteArray>,
+)
+
+@Serializable
+internal data class CloudReadingArchiveTransaction(
+    val schemaVersion: Int = 1,
+    val noteId: String,
+    val newRevision: Long,
+    val staging: String,
+    val backup: String,
 )
 
 @Singleton
@@ -64,6 +78,7 @@ class CloudNoteRepository @Inject constructor(
     private val store = NoteFileStore(File(context.noBackupFilesDir, "notes"))
     private val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
     private val mutex = Mutex()
+    private val archiveLock = Any()
     private val mutableState = MutableStateFlow(CloudNotesState())
     val state = mutableState.asStateFlow()
 
@@ -150,6 +165,82 @@ class CloudNoteRepository @Inject constructor(
 
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory
 
+    /** Re-runs archive recovery after the local note library has restored its own directories. */
+    internal suspend fun recoverReadingArchives() = withContext(Dispatchers.IO) {
+        synchronized(archiveLock) { recoverReadingArchiveTransactionsLocked() }
+    }
+
+    /**
+     * Stages the recording files returned with a newer `/current` package. The visible archive
+     * stays untouched until [commitReadingArchive] is called after the note body is published.
+     * A marker records the target note revision so startup can either finish or drop the swap.
+     */
+    internal suspend fun stageReadingArchive(update: CloudReadingUpdate): CloudReadingArchiveTransaction? =
+        withContext(Dispatchers.IO) {
+            synchronized(archiveLock) {
+                recoverReadingArchiveTransactionsLocked()
+                val target = File(archiveRoot, update.noteId)
+                if (update.recordings.isEmpty() || archiveMatches(target, update.recordings)) {
+                    null
+                } else {
+                    val transactionRoot = archiveTransactionRoot()
+                    val token = newNoteId()
+                    val staging = File(transactionRoot, "${update.noteId}-$token.staging")
+                    check(staging.mkdirs()) { "无法创建录音归档暂存目录" }
+                    try {
+                        update.recordings.forEach { (path, bytes) ->
+                            require(safeMaterialPath(path) && path.startsWith("recordings/"))
+                            val output = File(staging, path)
+                            check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
+                            output.writeBytes(bytes)
+                        }
+                        val transaction = CloudReadingArchiveTransaction(
+                            noteId = update.noteId,
+                            newRevision = update.note.revision,
+                            staging = staging.name,
+                            backup = "${update.noteId}-$token.backup",
+                        )
+                        atomicWriteArchiveTransaction(transaction)
+                        transaction
+                    } catch (error: Exception) {
+                        staging.deleteRecursively()
+                        throw error
+                    }
+                }
+            }
+        }
+
+    internal fun commitReadingArchive(transaction: CloudReadingArchiveTransaction) {
+        synchronized(archiveLock) {
+            recoverReadingArchiveTransactionsLocked()
+            val transactionRoot = File(archiveRoot, ".transactions")
+            val staging = File(transactionRoot, transaction.staging)
+            val backup = File(transactionRoot, transaction.backup)
+            val marker = archiveTransactionMarker(transaction.noteId)
+            val target = File(archiveRoot, transaction.noteId)
+            if (!staging.isDirectory) {
+                marker.delete()
+                return
+            }
+            if (target.exists()) {
+                check(target.renameTo(backup)) { "无法保留旧录音归档" }
+            }
+            if (!staging.renameTo(target)) {
+                if (!target.exists() && backup.exists()) backup.renameTo(target)
+                throw IOException("无法发布新录音归档")
+            }
+            backup.deleteRecursively()
+            marker.delete()
+        }
+    }
+
+    internal fun discardReadingArchive(transaction: CloudReadingArchiveTransaction) {
+        synchronized(archiveLock) {
+            File(File(archiveRoot, ".transactions"), transaction.staging).deleteRecursively()
+            archiveTransactionMarker(transaction.noteId).delete()
+        }
+    }
+
     /**
      * Reads `/current` for one already-restored clean cloud copy. The caller must still hold
      * the exact binding and local revision that was opened from search. All files are verified
@@ -193,6 +284,7 @@ class CloudNoteRepository @Inject constructor(
                 versionId = current.upload.versionId,
                 note = restored.first,
                 files = restored.second,
+                recordings = restored.third,
             )
         }
     }
@@ -331,6 +423,92 @@ class CloudNoteRepository @Inject constructor(
         } finally { if (staging.exists()) staging.deleteRecursively() }
     }
 
+    private fun archiveTransactionRoot(): File = File(archiveRoot, ".transactions").apply {
+        check(isDirectory || mkdirs()) { "无法创建录音归档事务目录" }
+    }
+
+    private fun archiveTransactionMarker(noteId: String): File {
+        require(validNoteId(noteId))
+        return File(archiveTransactionRoot(), "$noteId.txn.json")
+    }
+
+    private fun atomicWriteArchiveTransaction(transaction: CloudReadingArchiveTransaction) {
+        val atomic = AtomicFile(archiveTransactionMarker(transaction.noteId))
+        val stream = atomic.startWrite()
+        try {
+            stream.write(NoteJson.encodeToString(transaction).toByteArray(Charsets.UTF_8))
+            stream.fd.sync()
+            atomic.finishWrite(stream)
+        } catch (error: Exception) {
+            atomic.failWrite(stream)
+            throw error
+        }
+    }
+
+    private fun archiveMatches(target: File, files: Map<String, ByteArray>): Boolean {
+        if (!target.isDirectory) return false
+        val actual = target.walkTopDown().filter { it.isFile }.mapNotNull { file ->
+            runCatching { file.relativeTo(target).invariantSeparatorsPath }.getOrNull()
+        }.toSet()
+        if (actual != files.keys) return false
+        return files.all { (path, bytes) ->
+            runCatching {
+                val file = File(target, path)
+                file.length() == bytes.size.toLong() && sha256(file) == sha256(bytes)
+            }.getOrDefault(false)
+        }
+    }
+
+    /**
+     * A body publish is the commit point for its recording archive. If the process died after
+     * the body became current, finish staging the archive; otherwise drop the unused stage and
+     * keep the previous archive intact.
+     */
+    private fun recoverReadingArchiveTransactionsLocked() {
+        val transactionRoot = File(archiveRoot, ".transactions")
+        if (!transactionRoot.isDirectory) return
+        transactionRoot.listFiles().orEmpty()
+            .filter { it.isFile && it.name.endsWith(".txn.json") }
+            .forEach { marker ->
+                runCatching {
+                    val transaction = NoteJson.decodeFromString<CloudReadingArchiveTransaction>(
+                        AtomicFile(marker).readFully().toString(Charsets.UTF_8),
+                    )
+                    if (transaction.schemaVersion != 1 || !validNoteId(transaction.noteId)) return@runCatching
+                    val staging = File(transactionRoot, transaction.staging)
+                    val backup = File(transactionRoot, transaction.backup)
+                    if (staging.parentFile != transactionRoot || backup.parentFile != transactionRoot) return@runCatching
+                    if (!staging.name.startsWith("${transaction.noteId}-") ||
+                        !backup.name.startsWith("${transaction.noteId}-")
+                    ) return@runCatching
+                    val target = File(archiveRoot, transaction.noteId)
+                    val noteRevision = runCatching { store.read(transaction.noteId).revision }.getOrNull()
+                    if (noteRevision != null && noteRevision >= transaction.newRevision) {
+                        if (staging.isDirectory) {
+                            val displaced = if (backup.exists()) {
+                                File(transactionRoot, "${transaction.noteId}-${newNoteId()}.backup")
+                            } else {
+                                backup
+                            }
+                            if (target.exists() && !target.renameTo(displaced)) return@runCatching
+                            if (!staging.renameTo(target)) {
+                                if (!target.exists() && displaced.exists()) displaced.renameTo(target)
+                                return@runCatching
+                            }
+                            displaced.deleteRecursively()
+                        }
+                        backup.deleteRecursively()
+                        marker.delete()
+                    } else {
+                        if (!target.exists() && backup.exists()) backup.renameTo(target)
+                        if (target.exists()) backup.deleteRecursively()
+                        staging.deleteRecursively()
+                        marker.delete()
+                    }
+                }
+            }
+    }
+
     private fun checkCurrent(expected: CloudNoteTarget) {
         check(target() == expected) { "账号或服务器已切换，已取消云端操作" }
     }
@@ -345,6 +523,17 @@ class CloudNoteRepository @Inject constructor(
 
     private fun sha256(value: String) = sha256(value.toByteArray(Charsets.UTF_8))
     private fun sha256(value: ByteArray) = MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it) }
+    private fun sha256(file: File) = MessageDigest.getInstance("SHA-256").let { digest ->
+        file.inputStream().use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     companion object {
         private const val PAGE_SIZE = 50

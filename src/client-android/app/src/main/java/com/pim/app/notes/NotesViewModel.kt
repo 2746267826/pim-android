@@ -10,6 +10,7 @@ import com.pim.core.contract.NoteAsrDestinationDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
 
 data class NoteCompletion(
     val noteId: String,
@@ -92,7 +94,10 @@ class NotesViewModel @Inject constructor(
     private var noteSearchReadHit: NoteSearchHit? = null
     private var readingJob: Job? = null
     private var readingNoteId: String? = null
-    private var readingInputPending = false
+    @Volatile
+    private var readingActive = false
+    @Volatile
+    private var readingInputPendingNoteId: String? = null
 
     init {
         viewModelScope.launch {
@@ -106,6 +111,7 @@ class NotesViewModel @Inject constructor(
         }
         viewModelScope.launch {
             notes.initialize()
+            runCatching { cloudNotes.recoverReadingArchives() }
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
             materials.initialize()
@@ -193,7 +199,7 @@ class NotesViewModel @Inject constructor(
         if (readingBaseline(target.noteId, account) == null) return
         readingJob?.cancel()
         readingNoteId = target.noteId
-        readingInputPending = false
+        readingActive = true
         readingJob = viewModelScope.launch {
             delay(READING_REFRESH_FIRST_DELAY_MS)
             var pollDelay = READING_REFRESH_INTERVAL_MS
@@ -222,8 +228,24 @@ class NotesViewModel @Inject constructor(
                         READING_REFRESH_INTERVAL_MS
                     }
                     if (update != null && canApplyReadingUpdate(noteId, baseline, account)) {
+                        var archiveFailed = false
+                        val archive = try {
+                            cloudNotes.stageReadingArchive(update)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            archiveFailed = true
+                            null
+                        }
+                        if (archiveFailed) {
+                            pollDelay = (pollDelay * 2).coerceAtMost(READING_REFRESH_MAX_INTERVAL_MS)
+                            delay(pollDelay)
+                            continue
+                        }
                         val applied = try {
-                            notes.replaceCloudDocument(update.note, update.files, baseline)
+                            notes.replaceCloudDocument(update.note, update.files, baseline) {
+                                canApplyReadingUpdate(noteId, baseline, account)
+                            }
                         } catch (error: CancellationException) {
                             throw error
                         } catch (_: Exception) {
@@ -231,7 +253,23 @@ class NotesViewModel @Inject constructor(
                         }
                         if (applied) {
                             runCatching { searchBindings.markSynced(noteId, account.binding, update.note.revision) }
-                            readingInputPending = false
+                            if (archive != null) {
+                                try {
+                                    withContext(Dispatchers.IO) { cloudNotes.commitReadingArchive(archive) }
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    tell("云端新正文已采用，但只读录音归档未能切换；旧归档已保留，请重新打开笔记核对。")
+                                }
+                            }
+                        } else if (archive != null) {
+                            try {
+                                withContext(Dispatchers.IO) { cloudNotes.discardReadingArchive(archive) }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                // The old visible archive is intact; a later startup drops the stage.
+                            }
                         }
                     }
                 } else {
@@ -246,12 +284,14 @@ class NotesViewModel @Inject constructor(
         readingJob?.cancel()
         readingJob = null
         readingNoteId = null
-        readingInputPending = false
+        readingActive = false
     }
 
     /** The editor reports IME/review ownership here so a remote body never lands under input. */
     fun setReadingEditorPending(noteId: String, pending: Boolean) {
-        if (mutableSearchTarget.value?.noteId == noteId) readingInputPending = pending
+        if (mutableSearchTarget.value?.noteId != noteId) return
+        if (pending) readingInputPendingNoteId = noteId
+        else if (readingInputPendingNoteId == noteId) readingInputPendingNoteId = null
     }
 
     private fun readingBaseline(noteId: String, account: CloudNoteTarget): Long? {
@@ -265,7 +305,7 @@ class NotesViewModel @Inject constructor(
     }
 
     private fun canApplyReadingUpdate(noteId: String, baseline: Long, account: CloudNoteTarget): Boolean {
-        if (busy.value || readingInputPending) return false
+        if (!readingActive || busy.value || readingInputPendingNoteId == noteId) return false
         if (readingBaseline(noteId, account) != baseline) return false
         if (cloudNotes.target() != account) return false
         val recording = recordings.state.value

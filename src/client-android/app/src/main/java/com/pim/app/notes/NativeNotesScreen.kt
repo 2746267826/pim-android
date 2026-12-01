@@ -101,9 +101,18 @@ fun NativeNotesScreen(
                 val scope = rememberCoroutineScope()
                 val editor = rememberSaveable(saver = remember(scope) { NoteEditorCoordinator.saver(scope) }) { NoteEditorCoordinator(scope) }
                 var committing by remember { mutableStateOf(false) }
-                LaunchedEffect(note.id, searchTarget?.noteId, editor.pending, committing) {
+                LaunchedEffect(
+                    note.id,
+                    searchTarget?.noteId,
+                    editor.pending,
+                    editor.reviewIds,
+                    committing,
+                ) {
                     if (searchTarget?.noteId == note.id) {
-                        onSearchReadingInputPending(note.id, editor.pending || committing)
+                        onSearchReadingInputPending(
+                            note.id,
+                            editor.pending || editor.reviewIds.isNotEmpty() || committing,
+                        )
                     }
                 }
                 DisposableEffect(note.id, searchTarget?.noteId) {

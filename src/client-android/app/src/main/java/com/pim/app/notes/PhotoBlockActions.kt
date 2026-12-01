@@ -496,7 +496,9 @@ internal fun copyPhotoToSystemClipboard(context: Context, source: File): Result<
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.note-camera", target)
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         ?: error("Clipboard service is unavailable")
-    clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "PIM 笔记照片", uri))
+    val clip = runCatching { ClipData.newUri(context.contentResolver, "PIM 笔记照片", uri) }
+        .getOrElse { ClipData.newRawUri("PIM 笔记照片", uri) }
+    clipboard.setPrimaryClip(clip)
 }
 
 private enum class PhotoEditMode { Crop, Draw }

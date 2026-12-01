@@ -289,7 +289,6 @@ class NativeNoteUploadTest {
 
     private fun descendants(view: android.view.View): List<android.view.View> = listOf(view) +
         if (view is android.view.ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
-    }
 
     private fun awaitHeld(version: String) {
         val deadline = System.currentTimeMillis() + 90_000

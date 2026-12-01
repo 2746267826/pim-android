@@ -866,10 +866,11 @@ class NativeNoteUploadTest {
         val cleaned = jobs.read(job.id)
         assertTrue("手动入口重试后释放字节增加：${cleaned.retention.releasedBytes}",
             cleaned.retention.releasedBytes > firstReleased)
-        snapshot.files.map { it.sha256 }.distinct().forEach { hash ->
-            assertFalse("重试后 Blob 应回收：$hash",
+        failed.retention.pendingBlobHashes.forEach { hash ->
+            assertFalse("重试后待删 Blob 应回收：$hash",
                 File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").exists())
         }
+        assertTrue("重试完成后不应残留待删 Blob", cleaned.retention.pendingBlobHashes.isEmpty())
         val remote = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
         assertEquals("Uploaded", remote.upload.phase)
         val api = reader()

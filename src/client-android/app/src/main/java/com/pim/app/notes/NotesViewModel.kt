@@ -7,6 +7,7 @@ import com.pim.app.recording.RecordingRepository
 import com.pim.app.status.NetworkAvailability
 import com.pim.app.status.NetworkStatusProvider
 import com.pim.core.contract.NoteAsrDestinationDto
+import com.pim.core.network.BoundUploadSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -94,6 +95,7 @@ class NotesViewModel @Inject constructor(
     private var noteSearchReadHit: NoteSearchHit? = null
     private var readingJob: Job? = null
     private var readingNoteId: String? = null
+    private var readingRequested = false
     @Volatile
     private var readingActive = false
     @Volatile
@@ -107,6 +109,13 @@ class NotesViewModel @Inject constructor(
             uploads.state.collect { state ->
                 // Upload progress can emit many times; only re-read local proofs after a job settles.
                 if (state.busyJobIds.isEmpty()) refreshSyncedSearchHits()
+            }
+        }
+        viewModelScope.launch {
+            notes.state.collect {
+                // A cold-start intent or a delayed repository initialization must not lose the
+                // search-reading request before the selected note and its binding are readable.
+                if (readingRequested && readingJob?.isActive != true) startSearchReading()
             }
         }
         viewModelScope.launch {
@@ -192,7 +201,11 @@ class NotesViewModel @Inject constructor(
      */
     fun startSearchReading() {
         val target = mutableSearchTarget.value ?: return
-        if (selectedId.value != target.noteId) return
+        if (selectedId.value != target.noteId) {
+            readingRequested = false
+            return
+        }
+        readingRequested = true
         if (readingJob?.isActive == true && readingNoteId == target.noteId) return
         val account = cloudNotes.target() ?: return
         if (noteSearch.target()?.binding != account.binding) return
@@ -228,54 +241,59 @@ class NotesViewModel @Inject constructor(
                         READING_REFRESH_INTERVAL_MS
                     }
                     if (update != null && canApplyReadingUpdate(noteId, baseline, account)) {
-                        var archiveFailed = false
-                        val archive = try {
-                            cloudNotes.stageReadingArchive(update)
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Exception) {
-                            archiveFailed = true
-                            null
-                        }
-                        if (archiveFailed) {
-                            pollDelay = (pollDelay * 2).coerceAtMost(READING_REFRESH_MAX_INTERVAL_MS)
-                            delay(pollDelay)
-                            continue
-                        }
-                        val applied = try {
-                            notes.replaceCloudDocument(update.note, update.files, baseline) {
-                                canApplyReadingUpdate(noteId, baseline, account)
-                            }
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Exception) {
-                            false
-                        }
-                        if (applied) {
-                            runCatching {
-                                searchBindings.markSynced(
-                                    noteId,
-                                    account.binding,
-                                    update.note.revision,
-                                    update.versionId,
-                                )
-                            }
-                            if (archive != null) {
-                                try {
-                                    withContext(Dispatchers.IO) { cloudNotes.commitReadingArchive(archive) }
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    tell("云端新正文已采用，但只读录音归档未能切换；旧归档已保留，请重新打开笔记核对。")
-                                }
-                            }
-                        } else if (archive != null) {
-                            try {
-                                withContext(Dispatchers.IO) { cloudNotes.discardReadingArchive(archive) }
+                        var archive: CloudReadingArchiveTransaction? = null
+                        var archiveSettled = false
+                        try {
+                            var archiveFailed = false
+                            archive = try {
+                                cloudNotes.stageReadingArchive(update)
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
-                                // The old visible archive is intact; a later startup drops the stage.
+                                archiveFailed = true
+                                null
+                            }
+                            if (archiveFailed) {
+                                pollDelay = (pollDelay * 2).coerceAtMost(READING_REFRESH_MAX_INTERVAL_MS)
+                                delay(pollDelay)
+                                continue
+                            }
+                            val stagedArchive = archive
+                            val applied = try {
+                                notes.replaceCloudDocument(update.note, update.files, baseline) {
+                                    canApplyReadingUpdate(noteId, baseline, account)
+                                }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                false
+                            }
+                            if (applied) {
+                                // The body is the commit point. From here a later startup must
+                                // finish the archive, even if this coroutine is cancelled.
+                                archiveSettled = true
+                                runCatching {
+                                    searchBindings.markSynced(
+                                        noteId,
+                                        account.binding,
+                                        update.note.revision,
+                                        update.versionId,
+                                    )
+                                }
+                                if (stagedArchive != null) {
+                                    try {
+                                        withContext(Dispatchers.IO) { cloudNotes.commitReadingArchive(stagedArchive) }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        tell("云端新正文已采用，但只读录音归档未能切换；旧归档已保留，请重新打开笔记核对。")
+                                    }
+                                }
+                            }
+                        } finally {
+                            val pendingArchive = archive
+                            if (!archiveSettled && pendingArchive != null) {
+                                runCatching { cloudNotes.discardReadingArchive(pendingArchive) }
                             }
                         }
                     }
@@ -291,6 +309,7 @@ class NotesViewModel @Inject constructor(
         readingJob?.cancel()
         readingJob = null
         readingNoteId = null
+        readingRequested = false
         readingActive = false
     }
 
@@ -316,17 +335,24 @@ class NotesViewModel @Inject constructor(
         if (readingBaseline(noteId, account) != baseline) return false
         if (cloudNotes.target() != account) return false
         val recording = recordings.state.value
+        if (!recording.initialized) return false
         if (recording.preparing) return false
         if (recording.session?.let { it.active && it.noteId == noteId } == true) return false
         val upload = uploads.state.value
-        if (upload.jobs.any { job ->
-                job.noteId == noteId && (
-                    job.id in upload.busyJobIds ||
-                        job.phase != NoteUploadPhase.Uploaded ||
-                        job.serverUpload?.hasConflict == true
-                    )
-            }) return false
-        if (materials.state.value.entries.any { it.noteId == noteId && it.phase == NoteMaterialPhase.Preparing }) {
+        if (!upload.loaded || upload.loadFailed) return false
+        val marker = searchBindings.readRecord(noteId) ?: return false
+        if (noteHasBlockingReadingUpload(
+                upload.jobs,
+                upload.busyJobIds,
+                noteId,
+                baseline,
+                account.binding,
+                marker.syncedVersionId,
+            )
+        ) return false
+        val materialState = materials.state.value
+        if (!materialState.loaded || materialState.loadFailed) return false
+        if (materialState.entries.any { it.noteId == noteId && it.phase == NoteMaterialPhase.Preparing }) {
             return false
         }
         return true
@@ -1305,4 +1331,28 @@ class NotesViewModel @Inject constructor(
         const val READING_REFRESH_INTERVAL_MS = 2_000L
         const val READING_REFRESH_MAX_INTERVAL_MS = 30_000L
     }
+}
+
+/**
+ * A reading refresh only cares about upload work that still describes this clean cloud copy.
+ * Jobs below the local baseline, jobs for the exact synced version, and jobs whose own fixed
+ * material is already published are history, not an unpublished local edit. A busy job, a
+ * newer unpublished draft, or a conflict that the server still reports as current must keep
+ * the visible copy while the user resolves it.
+ */
+internal fun noteHasBlockingReadingUpload(
+    jobs: List<NoteUploadJob>,
+    busyJobIds: Set<String>,
+    noteId: String,
+    baseline: Long,
+    binding: BoundUploadSession,
+    syncedVersionId: String?,
+): Boolean = jobs.any { job ->
+    job.noteId == noteId &&
+        BoundUploadSession(job.serverIdentity, job.ownerId) == binding &&
+        (job.id in busyJobIds ||
+            (job.versionId != syncedVersionId &&
+                job.resolutionVersionId == null &&
+                ((job.revision > baseline && job.phase != NoteUploadPhase.Uploaded) ||
+                    (job.serverUpload?.let { it.hasConflict && it.isCurrent } == true))))
 }

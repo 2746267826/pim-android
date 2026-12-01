@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -171,7 +172,14 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         awaitServiceTotal(token, 0)
 
         awaitReadingDocument(editor, old.noteId, newTitle, newBlocks)
-        compose.waitUntil(60_000) { tagsWithPrefix("note-search-hit-block-").isEmpty() }
+        try {
+            compose.waitUntil(60_000) { tagsWithPrefix("note-search-hit-block-").isEmpty() }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError(
+                "服务端新版已撤销命中，阅读页仍保留过期高亮；${readingDiagnostics(editor, old.noteId)}",
+                error,
+            )
+        }
         val stillReading = awaitResumedActivity(NativeNotesActivity::class.java)
         val document = stillReading.model.notes.state.value.documents[old.noteId]
         assertNotNull("阅读页必须仍打开同一笔记才能判断实时高亮", document)
@@ -298,16 +306,33 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         assertFrozenVersion(updated, 2L, true, newTitle, newBody, expectedBaseVersionId = old.versionId)
 
         awaitReadingDocument(editor, old.noteId, newTitle, newBlocks)
-        compose.waitUntil(60_000) { tagsWithPrefix("note-search-hit-block-").isEmpty() }
+        compose.waitForIdle()
+        try {
+            compose.waitUntil(45_000) {
+                compose.onAllNodes(hasTestTag("note-search-context-$neighbourId"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError(
+                "删除段落并读回新版后，邻近段落没有承接原命中位置；${readingDiagnostics(editor, old.noteId)}",
+                error,
+            )
+        }
         compose.onNodeWithTag("note-document")
             .performScrollToNode(hasTestTag("note-search-context-$neighbourId"))
         compose.onNodeWithTag("note-search-context-$neighbourId").assertIsDisplayed()
         assertTrue("原段删除后应在邻近段落显示该段已删除",
             textsUnderTag("note-search-context-$neighbourId").any { it == "该段已删除" })
+        val residualHits = tagsWithPrefix("note-search-hit-block-")
+        assertTrue(
+            "原段删除后旧块高亮必须退出，实际残留块=$residualHits；${readingDiagnostics(editor, old.noteId, residualHits)}",
+            residualHits.isEmpty(),
+        )
         assertFalse("原段删除后不得继续高亮旧块",
-            tagsWithPrefix("note-search-hit-block-").contains("note-search-hit-block-$hitBlockId"))
+            residualHits.contains("note-search-hit-block-$hitBlockId"))
         assertTrue("删除更新后阅读页签必须保持预览模式",
-            compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty())
+            compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty(),
+        )
     }
 
     @Test
@@ -478,5 +503,28 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /**
+     * A timeout must identify the actual residual highlight and the visible document instead
+     * of only saying that a condition stayed false for a minute.
+     */
+    private fun readingDiagnostics(
+        editor: NativeNotesActivity,
+        noteId: String,
+        residual: List<String> = tagsWithPrefix("note-search-hit-block-"),
+    ): String {
+        val document = editor.model.notes.state.value.documents[noteId]
+        val blocks = document?.blocks?.map { block ->
+            block.getValue("id").jsonPrimitive.content to block["kind"]?.jsonPrimitive?.content
+        }
+        val residualDetails = residual.associateWith { tag -> textsUnderTag(tag) }
+        val preview = compose.onAllNodes(hasContentDescription("编辑笔记"))
+            .fetchSemanticsNodes().isNotEmpty()
+        val savedRevision = editor.model.notes.state.value.savedRevisions[noteId]
+        return "残余高亮=$residual，残余文本=$residualDetails，当前标题=${document?.title}，" +
+            "当前修订=${document?.revision}/$savedRevision，当前块=$blocks，" +
+            "搜索目标=${editor.model.searchTarget.value}，预览页签=$preview，" +
+            "选中笔记=${editor.model.selectedId.value}"
     }
 }

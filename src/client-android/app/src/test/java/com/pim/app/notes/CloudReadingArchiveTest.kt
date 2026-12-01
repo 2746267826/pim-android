@@ -74,10 +74,11 @@ class CloudReadingArchiveTest {
         assertTrue("仅 revision 更高不能证明新正文已经发布，旧归档必须保留",
             repository.hasReadOnlyRecordingArchive(id))
 
-        checkNotNull(repository.stageReadingArchive(update(new, emptyMap())))
+        val restarted = repository(context)
+        checkNotNull(restarted.stageReadingArchive(update(new, emptyMap())))
         val staging = store.stageCloudDocument(new, emptyMap())
         store.publishStagedCloudDocument(staging, id)
-        repository.recoverReadingArchives()
+        repository(context).recoverReadingArchives()
         assertFalse("启动恢复必须在精确新正文读回后撤下旧归档",
             repository.hasReadOnlyRecordingArchive(id))
     }
@@ -114,7 +115,75 @@ class CloudReadingArchiveTest {
         assertFalse(File(context.noBackupFilesDir, "cloud-recording-archives/$id/$oldRecording").exists())
     }
 
-    private fun repository(context: Context): CloudNoteRepository {
+    @Test
+    fun startupRecoveryCannotStealAnActiveSameNoteTransaction() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = newNoteId()
+        val old = note(id, revision = 1, body = "活动事务旧正文")
+        val repository = repository(context)
+        val store = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        clean(context, id)
+        store.installCloudDocument(old, emptyMap())
+
+        val new = note(id, revision = 2, body = "活动事务新正文")
+        val newRecording = "recordings/${newNoteId()}/manifest.json"
+        val transaction = checkNotNull(
+            repository.stageReadingArchive(update(new, mapOf(newRecording to "active".toByteArray()))),
+        )
+        val stagingName = checkNotNull(transaction.staging)
+        repository.recoverReadingArchives()
+        assertTrue(
+            "全量恢复不得删除仍在等待正文提交的同篇暂存",
+            File(context.noBackupFilesDir, "cloud-recording-archives/.transactions/$stagingName").isDirectory,
+        )
+
+        val staging = store.stageCloudDocument(new, emptyMap())
+        store.publishStagedCloudDocument(staging, id)
+        repository.commitReadingArchive(transaction)
+        assertArrayEquals(
+            "活动事务应在正文提交后正常发布",
+            "active".toByteArray(),
+            File(context.noBackupFilesDir, "cloud-recording-archives/$id/$newRecording").readBytes(),
+        )
+    }
+
+    @Test
+    fun startupRecoveryRebindsOnlyAfterTheExactNewBodyIsPublished() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id = newNoteId()
+        val old = note(id, revision = 1, body = "绑定旧正文")
+        val bindings = NoteSearchBindingStore(
+            File(context.noBackupFilesDir, "reading-bindings-${System.nanoTime()}"),
+        )
+        val oldVersion = newNoteId()
+        val binding = BoundUploadSession("https://pim.example", newNoteId())
+        bindings.bind(id, binding, old.revision, oldVersion)
+        val repository = repository(context, bindings)
+        val store = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        clean(context, id)
+        store.installCloudDocument(old, emptyMap())
+
+        val new = note(id, revision = 2, body = "绑定新正文")
+        val update = update(new, emptyMap(), binding)
+        checkNotNull(repository.stageReadingArchive(update))
+        repository(context, bindings).recoverReadingArchives()
+        val beforePublish = checkNotNull(bindings.readRecord(id))
+        assertTrue("正文尚未发布时启动恢复不得改绑", beforePublish.syncedRevision == old.revision)
+        assertTrue(beforePublish.syncedVersionId == oldVersion)
+
+        checkNotNull(repository(context, bindings).stageReadingArchive(update))
+        val staging = store.stageCloudDocument(new, emptyMap())
+        store.publishStagedCloudDocument(staging, id)
+        repository(context, bindings).recoverReadingArchives()
+        val afterPublish = checkNotNull(bindings.readRecord(id))
+        assertTrue("正文落盘后启动恢复必须绑定同一新版", afterPublish.syncedRevision == new.revision)
+        assertTrue(afterPublish.syncedVersionId == update.versionId)
+    }
+
+    private fun repository(
+        context: Context,
+        bindings: NoteSearchBindingStore? = null,
+    ): CloudNoteRepository {
         val auth = TokenManager(object : SecurePreferencesFactory {
             override fun open() = context.getSharedPreferences(
                 "cloud-archive-${System.nanoTime()}",
@@ -127,11 +196,16 @@ class CloudReadingArchiveTest {
             ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings),
             auth,
             settings,
+            bindings,
         )
     }
 
-    private fun update(note: NoteDocument, recordings: Map<String, ByteArray>) = CloudReadingUpdate(
-        target = CloudNoteTarget(BoundUploadSession("https://pim.example", newNoteId()), 1),
+    private fun update(
+        note: NoteDocument,
+        recordings: Map<String, ByteArray>,
+        binding: BoundUploadSession = BoundUploadSession("https://pim.example", newNoteId()),
+    ) = CloudReadingUpdate(
+        target = CloudNoteTarget(binding, 1),
         expectedRevision = note.revision,
         versionId = newNoteId(),
         note = note,

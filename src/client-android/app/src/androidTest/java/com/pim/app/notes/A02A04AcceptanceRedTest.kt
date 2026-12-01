@@ -388,6 +388,9 @@ class A02A04AcceptanceRedTest {
         // 正文刻意不含“全文搜索”，避免点到的其实是笔记卡片而不是搜索入口。
         val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
         val otherLocal = createNote("另一篇本机笔记", createdMillis = AT_2026_11_13_08_00, body = "另一篇正文。")
+        // 先建立合成会话。切换账号或服务器会按产品要求关闭旧搜索面。
+        val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        startSyntheticSearchSession(note, serverNoteId)
         scrollToRow(note)
         scrollToRow(otherLocal)
 
@@ -426,8 +429,6 @@ class A02A04AcceptanceRedTest {
         )
 
         // 合成服务器只返回正文命中；本机有两篇笔记，结果身份必须来自服务器返回。
-        val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-        startSyntheticSearchSession(note, serverNoteId)
         compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasSetTextAction())[0]
             .performScrollTo()
             .performTextReplacement("梯度")

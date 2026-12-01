@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -739,6 +740,83 @@ class A02A04AcceptanceRedTest {
             kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
         )
         assertEquals("返回不应重新发起搜索", 5, searchRequests.size)
+    }
+
+    @Test
+    fun noteSearchRefreshesLoadedPagesWhenAReadHitStopsMatching() {
+        val hit = createNote("末页梯度笔记", createdMillis = AT_2026_11_14_08_00, body = "梯度段落。")
+        val firstPage = (1..20).map(::syntheticServerNoteId)
+        val newHit = syntheticServerNoteId(21)
+        val newLastPage = syntheticServerNoteId(22)
+        val updated = java.util.concurrent.atomic.AtomicBoolean(false)
+        val initialRevision = "c".repeat(64)
+        val updatedRevision = "d".repeat(64)
+        installSyntheticSearchServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl
+                if (url?.encodedPath != "/api/v1/search") {
+                    return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
+                }
+                searchRequests += request
+                val revised = updated.get()
+                val page = checkNotNull(url.queryParameter("page")).toInt()
+                val ids = when {
+                    page == 2 -> listOf(if (revised) newLastPage else hit)
+                    revised -> listOf(newHit) + firstPage.dropLast(1)
+                    else -> firstPage
+                }
+                return jsonMock(pagedSearchResponse(
+                    query = url.queryParameter("q").orEmpty(),
+                    match = url.queryParameter("match").orEmpty(),
+                    sort = url.queryParameter("sort").orEmpty(),
+                    page = page,
+                    pageSize = 20,
+                    ids = ids,
+                    totalCount = 21,
+                    noteFields = url.queryParameter("noteFields"),
+                    resultSetRevision = if (revised) updatedRevision else initialRevision,
+                ))
+            }
+        })
+
+        fun click(tag: String) = compose.onNode(hasTestTag(tag) and hasClickAction()).performScrollTo().performClick()
+        val query = hasTestTag("note-fulltext-search-query") and hasSetTextAction()
+        click("notes-fulltext-open")
+        compose.onNode(query).performScrollTo().performTextReplacement("梯度")
+        click("note-fulltext-match-Any")
+        click("note-fulltext-sort-RecentCreated")
+        click("note-fulltext-scope-Tags")
+        click("note-fulltext-search-submit")
+        compose.waitUntil(20_000) { searchResultIds() == firstPage }
+        click("note-fulltext-search-more")
+        compose.waitUntil(20_000) { searchResultIds() == firstPage + hit }
+        click("note-fulltext-result-$hit")
+        val editor = awaitResumedActivity(NativeNotesActivity::class.java)
+        assertEquals(hit, editor.intent.data?.lastPathSegment)
+
+        updated.set(true)
+        Espresso.pressBack()
+        awaitResumedActivity(MainActivity::class.java)
+        val latestOrder = listOf(newHit) + firstPage.dropLast(1) + newLastPage
+        compose.waitUntil(20_000) { searchRequests.size >= 4 }
+        compose.waitUntil(20_000) { searchResultIds() == latestOrder }
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(query and isFocused()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(query and hasText("梯度")).assertIsDisplayed()
+        assertEquals(4, searchRequests.size)
+        val firstReadback = checkNotNull(searchRequests[2].requestUrl)
+        val nextReadback = checkNotNull(searchRequests[3].requestUrl)
+        assertEquals("1", firstReadback.queryParameter("page"))
+        assertNull(firstReadback.queryParameter("resultSetRevision"))
+        assertEquals("2", nextReadback.queryParameter("page"))
+        assertEquals(updatedRevision, nextReadback.queryParameter("resultSetRevision"))
+        for (request in listOf(firstReadback, nextReadback)) {
+            assertEquals("梯度", request.queryParameter("q"))
+            assertEquals("any", request.queryParameter("match"))
+            assertEquals("recent_created", request.queryParameter("sort"))
+            assertEquals("title,body,transcript,summary,overview", request.queryParameter("noteFields"))
+        }
     }
 
     @Test

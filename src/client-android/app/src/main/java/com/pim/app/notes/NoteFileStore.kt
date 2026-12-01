@@ -45,6 +45,14 @@ internal data class CloudStagingTransaction(
     val backup: String,
 )
 
+@Serializable
+internal data class CloudCommitRecord(
+    val schemaVersion: Int = 1,
+    val noteId: String,
+    val versionId: String,
+    val sourceSha256: String,
+)
+
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
 
@@ -96,17 +104,11 @@ class NoteFileStore(private val root: File) {
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }
 
-    /** Digest of the exact editable source bytes, used to identify one published cloud package. */
-    internal fun storedSourceSha256(id: String): String? = runCatching {
-        val bytes = AtomicFile(File(directory(id), "note.json")).readFully()
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-    }.getOrNull()
-
     @Synchronized
-    fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
+    fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>, cloudVersionId: String? = null) {
         val folder = directory(note.id)
         require(!folder.exists()) { "Local note already exists; refusing to replace it" }
-        val staging = stageCloudDocument(note, files)
+        val staging = stageCloudDocument(note, files, cloudVersionId)
         try {
             check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
             check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
@@ -120,7 +122,11 @@ class NoteFileStore(private val root: File) {
      * touching the visible note. A caller that later proves the local revision is still
      * clean can publish it with [publishStagedCloudDocument].
      */
-    internal fun stageCloudDocument(note: NoteDocument, files: Map<String, ByteArray>): File {
+    internal fun stageCloudDocument(
+        note: NoteDocument,
+        files: Map<String, ByteArray>,
+        cloudVersionId: String? = null,
+    ): File {
         note.validate()
         val expected = note.blocks.mapNotNull { block -> when (block.string("kind")) {
             "photo" -> photoPath(block)
@@ -160,6 +166,17 @@ class NoteFileStore(private val root: File) {
                 }
             }
             atomicWrite(File(staging, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
+            if (cloudVersionId != null) {
+                require(validNoteId(cloudVersionId)) { "Invalid cloud version identity" }
+                val record = CloudCommitRecord(
+                    noteId = note.id,
+                    versionId = cloudVersionId,
+                    sourceSha256 = hash(note.source.toString()),
+                )
+                atomicWrite(File(staging, CLOUD_COMMIT_FILE)) {
+                    it.write(NoteJson.encodeToString(record).toByteArray(Charsets.UTF_8))
+                }
+            }
             return staging
         } catch (error: Exception) {
             staging.deleteRecursively()
@@ -224,6 +241,26 @@ class NoteFileStore(private val root: File) {
             .filter { it.isFile && it.name.endsWith(".txn.json") }
             .forEach { marker -> runCatching { recoverCloudTransaction(stagingRoot, marker) } }
     }
+
+    /**
+     * Proves that the visible directory was atomically published from one exact cloud version.
+     * The recorded digest is checked against note.json as well as the caller's expected digest,
+     * so a concurrent directory swap cannot make an old record validate a different body.
+     */
+    internal fun cloudCommitMatches(noteId: String, versionId: String, sourceSha256: String): Boolean =
+        runCatching {
+            require(validNoteId(noteId) && validNoteId(versionId) && sourceSha256.matches(Regex("[0-9a-f]{64}")))
+            val folder = directory(noteId)
+            val record = NoteJson.decodeFromString<CloudCommitRecord>(
+                AtomicFile(File(folder, CLOUD_COMMIT_FILE)).readFully().toString(Charsets.UTF_8),
+            )
+            val visibleSource = AtomicFile(File(folder, "note.json")).readFully()
+            record.schemaVersion == 1 &&
+                record.noteId == noteId &&
+                record.versionId == versionId &&
+                record.sourceSha256 == sourceSha256 &&
+                hash(visibleSource) == sourceSha256
+        }.getOrDefault(false)
 
     private fun recoverCloudTransaction(stagingRoot: File, marker: File) {
         val transaction = runCatching {
@@ -290,6 +327,14 @@ class NoteFileStore(private val root: File) {
             require(preview.isFile && preview.length() <= MAX_INK_PREVIEW_BYTES)
             require(preview.inputStream().use { it.readNBytesCompat(8) }.contentEquals(PNG_SIGNATURE))
         }
+        val noteBytes = AtomicFile(File(folder, "note.json")).readFully()
+        val commit = File(folder, CLOUD_COMMIT_FILE).takeIf { it.isFile }?.let { file ->
+            NoteJson.decodeFromString<CloudCommitRecord>(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+        }
+        if (commit != null) {
+            require(commit.schemaVersion == 1 && commit.noteId == noteId && validNoteId(commit.versionId))
+            require(commit.sourceSha256 == hash(noteBytes))
+        }
         note
     }.getOrNull()
 
@@ -334,13 +379,20 @@ class NoteFileStore(private val root: File) {
         note.validate()
         val folder = directory(note.id).apply { check(isDirectory || mkdirs()) }
         val manifest = AtomicFile(File(folder, "note.json"))
-        if (manifest.baseFile.exists() || File(folder, "note.json.bak").exists()) {
-            val previous = read(note.id)
+        val previous = if (manifest.baseFile.exists() || File(folder, "note.json.bak").exists()) {
+            read(note.id)
+        } else {
+            null
+        }
+        if (previous != null) {
             require(previous.revision < note.revision || previous.source == note.source) { "Refusing stale document write" }
         }
         prepareInk(note)
         // The editable source is authoritative; previews are regenerable, version-specific projections.
         atomicWrite(File(folder, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
+        if (previous != null && previous.source != note.source) {
+            File(folder, CLOUD_COMMIT_FILE).delete()
+        }
     }
 
     private fun prepareInk(note: NoteDocument, regenerate: Boolean = false) {
@@ -619,6 +671,7 @@ class NoteFileStore(private val root: File) {
         const val MAX_CLOUD_RESTORE_BYTES = 192L * 1024 * 1024
         const val MAX_QUARANTINE_ENTRIES = 2
         const val MAX_QUARANTINE_BYTES = 224L * 1024 * 1024
+        internal const val CLOUD_COMMIT_FILE = ".cloud-commit.json"
         private const val MAX_MANIFEST_BYTES = 8 * 1024 * 1024
         private const val MAX_MARKDOWN_BYTES = 16 * 1024 * 1024
         private const val MAX_INK_PREVIEW_BYTES = 16 * 1024 * 1024
@@ -658,7 +711,8 @@ class NoteFileStore(private val root: File) {
             }
             return output.toByteArray()
         }
-        private fun hash(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        private fun hash(text: String) = hash(text.toByteArray(Charsets.UTF_8))
+        private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         private fun hashStream(input: InputStream): String {
             val hash = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(32 * 1024)

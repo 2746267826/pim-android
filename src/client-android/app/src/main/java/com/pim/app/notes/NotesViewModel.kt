@@ -13,6 +13,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,47 @@ data class NoteCompletion(
     val skippedRecordings: Int = 0,
     val unattributableArchives: Int = 0,
 )
+
+internal data class ReadingUpdateSettlement(
+    val bodyCommitted: Boolean,
+    val archiveSettled: Boolean,
+)
+
+/**
+ * The body directory swap is the commit point. Cancellation can be observed after that rename
+ * but before [NoteRepository.replaceCloudDocument] returns, so cleanup must first prove the
+ * exact version and digest from disk. If it is present, finish the binding and archive under
+ * NonCancellable; otherwise discard only the unpublished staging.
+ */
+internal suspend fun settleReadingUpdate(
+    update: CloudReadingUpdate,
+    archive: CloudReadingArchiveTransaction?,
+    bindings: NoteSearchBindingStore,
+    cloudNotes: CloudNoteRepository,
+): ReadingUpdateSettlement = withContext(NonCancellable + Dispatchers.IO) {
+    if (!cloudNotes.readingCommitMatches(update)) {
+        archive?.let { runCatching { cloudNotes.discardReadingArchive(it) } }
+        return@withContext ReadingUpdateSettlement(bodyCommitted = false, archiveSettled = true)
+    }
+    runCatching {
+        bindings.markSynced(
+            update.note.id,
+            update.target.binding,
+            update.note.revision,
+            update.versionId,
+        )
+    }
+    val pending = archive ?: return@withContext ReadingUpdateSettlement(
+        bodyCommitted = true,
+        archiveSettled = true,
+    )
+    val committed = runCatching { cloudNotes.commitReadingArchive(pending) }.isSuccess
+    if (!committed) runCatching { cloudNotes.recoverReadingArchives() }
+    ReadingUpdateSettlement(
+        bodyCommitted = true,
+        archiveSettled = !cloudNotes.hasPendingReadingArchive(update.note.id),
+    )
+}
 
 @HiltViewModel
 class NotesViewModel @Inject constructor(
@@ -242,7 +284,7 @@ class NotesViewModel @Inject constructor(
                     }
                     if (update != null && canApplyReadingUpdate(noteId, baseline, account)) {
                         var archive: CloudReadingArchiveTransaction? = null
-                        var archiveSettled = false
+                        var settlement = ReadingUpdateSettlement(bodyCommitted = false, archiveSettled = true)
                         try {
                             var archiveFailed = false
                             archive = try {
@@ -258,43 +300,26 @@ class NotesViewModel @Inject constructor(
                                 delay(pollDelay)
                                 continue
                             }
-                            val stagedArchive = archive
-                            val applied = try {
-                                notes.replaceCloudDocument(update.note, update.files, baseline) {
+                            try {
+                                notes.replaceCloudDocument(
+                                    update.note,
+                                    update.files,
+                                    baseline,
+                                    cloudVersionId = update.versionId,
+                                ) {
                                     canApplyReadingUpdate(noteId, baseline, account)
                                 }
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
-                                false
-                            }
-                            if (applied) {
-                                // The body is the commit point. From here a later startup must
-                                // finish the archive, even if this coroutine is cancelled.
-                                archiveSettled = true
-                                runCatching {
-                                    searchBindings.markSynced(
-                                        noteId,
-                                        account.binding,
-                                        update.note.revision,
-                                        update.versionId,
-                                    )
-                                }
-                                if (stagedArchive != null) {
-                                    try {
-                                        withContext(Dispatchers.IO) { cloudNotes.commitReadingArchive(stagedArchive) }
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (_: Exception) {
-                                        tell("云端新正文已采用，但只读录音归档未能切换；旧归档已保留，请重新打开笔记核对。")
-                                    }
-                                }
+                                // The exact on-disk commit record below decides whether the body
+                                // landed despite an exception while returning to the caller.
                             }
                         } finally {
-                            val pendingArchive = archive
-                            if (!archiveSettled && pendingArchive != null) {
-                                runCatching { cloudNotes.discardReadingArchive(pendingArchive) }
-                            }
+                            settlement = settleReadingUpdate(update, archive, searchBindings, cloudNotes)
+                        }
+                        if (settlement.bodyCommitted && !settlement.archiveSettled) {
+                            tell("云端新正文已采用，但只读录音归档未能切换；旧归档已保留，请重新打开笔记核对。")
                         }
                     }
                 } else {

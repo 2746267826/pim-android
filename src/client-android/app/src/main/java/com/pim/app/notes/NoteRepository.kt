@@ -337,9 +337,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         note: NoteDocument,
         files: Map<String, ByteArray>,
         expectedRevision: Long,
+        cloudVersionId: String? = null,
+        onPublished: (() -> Unit)? = null,
         canPublish: () -> Boolean = { true },
     ): Boolean = withContext(Dispatchers.IO) {
-        val staged = store.stageCloudDocument(note, files)
+        val staged = store.stageCloudDocument(note, files, cloudVersionId)
         try {
             writes.withLock {
                 synchronized(this@NoteRepository) {
@@ -367,6 +369,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                         errors = current.errors - note.id,
                         saveProblems = current.saveProblems - note.id,
                     )
+                    onPublished?.invoke()
                     true
                 }
             }

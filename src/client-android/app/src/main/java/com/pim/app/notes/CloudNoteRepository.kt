@@ -167,13 +167,13 @@ class CloudNoteRepository @Inject constructor(
             if (restored.third.isNotEmpty()) {
                 installRecordingArchive(noteId, restored.third)
                 try {
-                    store.installCloudDocument(restored.first, restored.second)
+                    store.installCloudDocument(restored.first, restored.second, current.upload.versionId)
                 } catch (error: Exception) {
                     File(archiveRoot, noteId).deleteRecursively()
                     throw error
                 }
             } else {
-                store.installCloudDocument(restored.first, restored.second)
+                store.installCloudDocument(restored.first, restored.second, current.upload.versionId)
             }
             // The note body alone cannot prove its owner; record the restored revision so
             // offline search and pending-edit overlays can fail closed after an identity switch.
@@ -193,21 +193,25 @@ class CloudNoteRepository @Inject constructor(
 
     /** Re-runs archive recovery after the local note library has restored its own directories. */
     internal suspend fun recoverReadingArchives() = withContext(Dispatchers.IO) {
-        synchronized(archiveLock) { recoverReadingArchiveTransactionsLocked() }
+        synchronized(archiveLock) { recoverReadingArchiveTransactionsLocked(allowActiveCommitted = true) }
+    }
+
+    internal fun hasPendingReadingArchive(noteId: String): Boolean = synchronized(archiveLock) {
+        validNoteId(noteId) && File(archiveRoot, ".transactions/$noteId.txn.json").isFile
     }
 
     /**
      * Stages the recording files returned with a newer `/current` package. The visible archive
      * stays untouched until [commitReadingArchive] is called after the note body is published.
-     * A marker records the exact source digest so startup can either finish or drop the swap,
-     * including when a legitimate current version carries the same or a lower revision.
+     * A marker records the exact source digest and cloud version so startup can either finish
+     * or drop the swap, including when another version carries the same body or a lower revision.
      */
     internal suspend fun stageReadingArchive(update: CloudReadingUpdate): CloudReadingArchiveTransaction? {
         var created: CloudReadingArchiveTransaction? = null
         try {
             return withContext(Dispatchers.IO) {
                 synchronized(archiveLock) {
-                    recoverReadingArchiveTransactionsLocked()
+                    recoverReadingArchiveTransactionsLocked(allowActiveCommitted = true)
                     stageArchiveReplacementLocked(update).also { created = it }
                 }
             }
@@ -290,7 +294,7 @@ class CloudNoteRepository @Inject constructor(
         synchronized(archiveLock) {
             if (activeArchiveTransactions[transaction.noteId] !== transaction) return
             try {
-                if (store.storedSourceSha256(transaction.noteId) != transaction.newSourceSha256) return
+                if (!readingBodyCommitted(transaction)) return
                 recoverReadingBindingLocked(transaction)
                 recoverReadingArchiveTransactionsLocked()
                 val transactionRoot = File(archiveRoot, ".transactions")
@@ -331,6 +335,17 @@ class CloudNoteRepository @Inject constructor(
             }
         }
     }
+
+    /**
+     * Returns true only when the visible note directory carries the exact cloud version and
+     * source digest returned for this read. A same digest from another version is not enough.
+     */
+    internal fun readingCommitMatches(update: CloudReadingUpdate): Boolean =
+        store.cloudCommitMatches(
+            update.note.id,
+            update.versionId,
+            sha256(update.note.source.toString()),
+        )
 
     internal fun discardReadingArchive(transaction: CloudReadingArchiveTransaction) {
         synchronized(archiveLock) {
@@ -554,7 +569,7 @@ class CloudNoteRepository @Inject constructor(
      * the body became current, finish staging the archive; otherwise drop the unused stage and
      * keep the previous archive intact.
      */
-    private fun recoverReadingArchiveTransactionsLocked() {
+    private fun recoverReadingArchiveTransactionsLocked(allowActiveCommitted: Boolean = false) {
         val transactionRoot = File(archiveRoot, ".transactions")
         if (!transactionRoot.isDirectory) return
         transactionRoot.listFiles().orEmpty()
@@ -569,7 +584,10 @@ class CloudNoteRepository @Inject constructor(
                         (transaction.newVersionId != null && !validNoteId(transaction.newVersionId)) ||
                         (transaction.bindingOwner != null && !validNoteId(transaction.bindingOwner))
                     ) return@runCatching
-                    if (activeArchiveTransactions.containsKey(transaction.noteId)) return@runCatching
+                    val active = activeArchiveTransactions[transaction.noteId]
+                    if (active != null &&
+                        (!allowActiveCommitted || active != transaction || !readingBodyCommitted(transaction))
+                    ) return@runCatching
                     val backup = File(transactionRoot, transaction.backup)
                     if (backup.parentFile != transactionRoot ||
                         !backup.name.startsWith("${transaction.noteId}-")
@@ -580,9 +598,9 @@ class CloudNoteRepository @Inject constructor(
                         } ?: return@runCatching
                     }
                     val target = File(archiveRoot, transaction.noteId)
-                    // The document digest, not a monotonic revision, decides whether this body
-                    // is the one the staged archive belongs to.
-                    val bodyIsNew = store.storedSourceSha256(transaction.noteId) == transaction.newSourceSha256
+                    // The exact cloud version identity, not a monotonic revision or a matching
+                    // body digest alone, proves that this archive transaction was committed.
+                    val bodyIsNew = readingBodyCommitted(transaction)
                     if (bodyIsNew) {
                         if (transaction.removeExisting) {
                             if (target.exists()) {
@@ -605,6 +623,9 @@ class CloudNoteRepository @Inject constructor(
                         backup.deleteRecursively()
                         recoverReadingBindingLocked(transaction)
                         marker.delete()
+                        if (active != null && activeArchiveTransactions[transaction.noteId] === active) {
+                            activeArchiveTransactions.remove(transaction.noteId)
+                        }
                     } else {
                         if (!target.exists() && backup.exists()) backup.renameTo(target)
                         if (target.exists()) backup.deleteRecursively()
@@ -632,6 +653,11 @@ class CloudNoteRepository @Inject constructor(
         runCatching {
             bindings.markSynced(transaction.noteId, binding, transaction.newRevision, versionId)
         }
+    }
+
+    private fun readingBodyCommitted(transaction: CloudReadingArchiveTransaction): Boolean {
+        val versionId = transaction.newVersionId ?: return false
+        return store.cloudCommitMatches(transaction.noteId, versionId, transaction.newSourceSha256)
     }
 
     private fun installRecordingArchive(noteId: String, files: Map<String, ByteArray>) {

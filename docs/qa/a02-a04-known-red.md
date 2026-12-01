@@ -76,6 +76,23 @@ known-red 排除），因此它同时是「清单外 192 条正式回归 + 清�
 合入产品提交的分支上因启动等待超时失败，两次 attempt 复现同一锚点，属顺序敏感而非
 一次性抖动。两者都不能按整类、忽略或 `continue-on-error` 吞掉。
 
+## 迁回后的双通道实跑（`b402cf5`）
+
+迁回提交 `b402cf58e89776f7e6152cabb57172257a9038d6`（树 `4a5e50c5…`）以
+`workflow_dispatch`（mode=stable）跑 run `46590477612`，两条通道都实际执行：
+
+| 通道 | 作业 | artifact | 计数 | 判定 | 原始 XML / 报告 |
+| --- | --- | --- | --- | --- | --- |
+| stable | `142446816758` | `15460330510`（ZIP sha256 `d9892d5a…bd295`） | 195 例：180 通过、1 失败、14 跳过 | **FAIL**：唯一阻塞项是清单外 `S65O48…` 的 `lastEditedAtMillis` 断言 | XML sha256 `e2641916…8982f` |
+| 报告 | `142446816158` | `15459143937`（ZIP sha256 `61359825…23a2`） | 清单内 8 例：3 通过、5 按锚点失败 | **PASS** | XML sha256 `062dbcb…bf771f5cda`，`known-red-report.md` |
+
+stable 的 195 = 集成基线 200 − 5 条 `known-red`；三条 `promoted` 都在 stable 实跑中通过
+（报告通道同样 3 通过）。stable 仍红的原因不在本清单八条，也不在本岗范围：清单外的
+序列化用例把「编辑后 note.json 只有 `createdAtMillis`」写成断言，而 #118 已落盘
+`lastEditedAtMillis`，需原岗/e139 按实际契约返修，不得以整类豁免、忽略或
+`continue-on-error` 吞掉。证据与两份判定报告已入仓
+`docs/qa/evidence/a02-a04-known-red/final-b402cf5/`。
+
 ## 八条具名失败（`b19c37d3` 基线首差）
 
 | 编号 | 用例 | 工单 / 验收 | 预期 | 实际首差（测试实际到达的用户可见结果） |

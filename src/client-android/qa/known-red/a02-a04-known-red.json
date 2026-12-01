@@ -308,6 +308,14 @@
     {
       "class": "com.pim.app.notes.A02A04TimeFieldSerializationTest",
       "method": "bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields",
+      "observed_at": "b402cf5 run 46590477612 / stable job 142446816758 / artifact 15460330510",
+      "result": "failed 0.946 s",
+      "first_line": "java.lang.AssertionError: 编辑后 note.json 仍不应出现新的时间字段 expected:<[createdAtMillis]> but was:<[createdAtMillis, lastEditedAt…]>",
+      "disposition": "迁回提交上实跑复核：同一旧契约断言（lastEditedAtMillis）仍失败，stable 唯一失败项，按正式回归红处理。"
+    },
+    {
+      "class": "com.pim.app.notes.A02A04TimeFieldSerializationTest",
+      "method": "bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields",
       "observed_at": "2038d73 run 46581463082 / job 142418626711 / artifact 15456270814",
       "result": "failed 0.555 s",
       "first_line": "java.lang.AssertionError: 编辑后 note.json 仍不应出现新的时间字段 expected:<[createdAtMillis]> but was:<[createdAtMillis, lastEditedAt…]>",
@@ -321,5 +329,54 @@
       "first_line": "androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 30000 ms（waitUntil(30_000) { notes.state.value.loaded }）",
       "disposition": "未合入产品提交的报告分支上以启动等待超时失败；attempt 1（job 142388473530，30.766 s）复现同一断言。与 2038d73 的断言失败分别记录，均按正式回归红处理。"
     }
-  ]
+  ],
+  "finalVerification": {
+    "commit": "b402cf58e89776f7e6152cabb57172257a9038d6",
+    "tree": "4a5e50c565110921eb7496f5060625e3b3d1552c",
+    "workflow": "android-instrumented.yml",
+    "mode": "stable",
+    "event": "workflow_dispatch",
+    "ref": "codex-linux/a02-red-report",
+    "run": 46590477612,
+    "connectedJob": 142446816758,
+    "knownRedJob": 142446816158,
+    "stable": {
+      "artifact": 15460330510,
+      "artifactName": "instrumented-test-reports-46590477612",
+      "zipSha256": "d9892d5afb2b22b559a9486aa347b11d42a8d678f29c497c4884d507de1bd295",
+      "xml": "docs/qa/evidence/a02-a04-known-red/final-b402cf5/TEST-api34-app-b402cf5-stable.xml",
+      "xmlSha256": "e2641916fc98fedfde2f61e3f3d8a47036271706ea0a3e00488f027b4e68982f",
+      "counts": {
+        "tests": 195,
+        "passed": 180,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 14
+      },
+      "verdict": "FAIL",
+      "unexpected": [
+        "com.pim.app.notes.A02A04TimeFieldSerializationTest#bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields"
+      ],
+      "report": "docs/qa/evidence/a02-a04-known-red/final-b402cf5/stable-report.md"
+    },
+    "report": {
+      "artifact": 15459143937,
+      "artifactName": "known-red-report-46590477612",
+      "zipSha256": "61359825605db7d2f8dec37cc2b1fe61858a0c3077ea5161949fb1793b1223a2",
+      "xml": "docs/qa/evidence/a02-a04-known-red/final-b402cf5/TEST-api34-app-b402cf5-report.xml",
+      "xmlSha256": "062dbcbd755ed48906c190c7c996035ad01514ad6394551d253289bf771f5cda",
+      "counts": {
+        "tests": 8,
+        "passed": 3,
+        "failed": 5,
+        "errors": 0,
+        "skipped": 0
+      },
+      "verdict": "PASS",
+      "promotedPassed": 3,
+      "expectedFailures": 5,
+      "unexpected": 0
+    },
+    "note": "stable 仍红，唯一阻塞项是清单外的 S65 序列化用例（编辑后 note.json 出现 lastEditedAtMillis 的旧契约断言），不属本岗返修范围；报告通道 8 条逐条执行，3 条 promoted 通过、5 条按登记锚点失败。"
+  }
 }

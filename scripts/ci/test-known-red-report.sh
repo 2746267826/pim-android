@@ -565,10 +565,10 @@ log "[24] 仓内基线 XML 与清单登记的 sha256/计数一致"
 import hashlib, json, sys, xml.etree.ElementTree as ET
 inv = json.load(open(sys.argv[1], encoding="utf-8"))
 problems = []
-for label, base in (("baseline", inv["baseline"]), ("integrationBaseline", inv.get("integrationBaseline") or {})):
+for label, base in (("baseline", inv["baseline"]), ("integrationBaseline", inv.get("integrationBaseline") or {}), ("finalVerification.stable", (inv.get("finalVerification") or {}).get("stable") or {})):
     if not base:
         continue
-    path = sys.argv[2] + "/" + base["xmlEvidence"]
+    path = sys.argv[2] + "/" + (base.get("xmlEvidence") or base["xml"])
     digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
     root = ET.parse(path).getroot()
     cases = list(root.iter("testcase"))
@@ -589,4 +589,4 @@ if problems:
     print("  ❌ " + "; ".join(problems))
     raise SystemExit(1)
 PY
-[ "$?" = "0" ] && ok "两份证据 XML 与清单绑定" || bad "证据 XML 与清单不一致"
+[ "$?" = "0" ] && ok "三份证据 XML（基线、#118、迁回实跑）与清单绑定" || bad "证据 XML 与清单不一致"

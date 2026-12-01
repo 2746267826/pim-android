@@ -50,6 +50,7 @@ internal fun NoteLibraryScreen(
     var uploadHistoryNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudBusyId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudRequestStarted by remember { mutableStateOf(false) }
+    var sortByCreated by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(busy, cloudBusyId) {
         if (cloudBusyId == null) cloudRequestStarted = false
         else if (busy) cloudRequestStarted = true
@@ -57,7 +58,27 @@ internal fun NoteLibraryScreen(
     }
     val entries = state.entries.filter { entry -> search.isBlank() || entry.title.contains(search, true) ||
         state.documents[entry.id]?.blocks?.any { it.string("kind") == "markdown" && it.string("text").contains(search, true) } == true }
+        .sortedWith(
+            if (sortByCreated) compareByDescending { entry -> state.documents[entry.id]?.createdAtMillis ?: 0L }
+            // 最近编辑：编辑时间未知的旧记录以创建时间参与同一组比较，仅用于排序。
+            else compareByDescending { entry ->
+                state.documents[entry.id]?.let { it.lastEditedAtMillis ?: it.createdAtMillis } ?: 0L
+            },
+        )
     Column(modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = PimTheme.dimensions.spaceLarge),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall),
+        ) {
+            Text("排序", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { sortByCreated = false }, modifier = Modifier.testTag("notes-sort-edited")) {
+                Text("最近编辑")
+            }
+            TextButton(onClick = { sortByCreated = true }, modifier = Modifier.testTag("notes-sort-created")) {
+                Text("最近创建")
+            }
+        }
         LazyColumn(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = d.noteDocumentMaxWidth).weight(1f).fillMaxWidth().testTag("notes-library"),
             contentPadding = PaddingValues(start = d.spaceLarge, end = d.spaceLarge, bottom = d.spaceLarge),
@@ -166,14 +187,30 @@ internal fun NoteLibraryScreen(
                             ?.string("text")?.replace('\n', ' ')?.take(180)
                         if (snippet != null) Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (entry.damaged) "无法读取，原材料保留" else buildString {
-                            append(note?.let(::noteDate).orEmpty())
-                            val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
-                            val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
-                            if (photos > 0) append(" · $photos 张照片")
-                            if (inks > 0) append(" · $inks 张手写")
-                        }, style = MaterialTheme.typography.bodySmall,
-                            color = if (entry.damaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (entry.damaged) {
+                            Text("无法读取，原材料保留", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text(buildString {
+                                append("创建 ${note?.let(::noteDate).orEmpty()}")
+                                val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
+                                val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
+                                if (photos > 0) append(" · $photos 张照片")
+                                if (inks > 0) append(" · $inks 张手写")
+                            }, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(buildString {
+                                append("最后编辑 ")
+                                append(note?.lastEditedAtMillis?.let(::noteTime) ?: "编辑时间未知")
+                            }, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            // 未知编辑时间只在比较时取创建值；单独标出，避免把它当成已确认的编辑时刻。
+                            if (note != null && note.lastEditedAtMillis == null) {
+                                Text("排序按创建时间 ${noteDate(note)}", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        NoteRecordingLine(entry.id, recording, noteReadable = !entry.damaged)
                         if (uploadNotice != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -287,6 +324,9 @@ internal fun NoteLibraryScreen(
 internal fun noteDate(note: NoteDocument): String = (note.source["createdAtMillis"] as? JsonPrimitive)?.longOrNull?.let {
     SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(it))
 }.orEmpty()
+
+internal fun noteTime(millis: Long): String =
+    SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(millis))
 
 internal fun noteDisplayTitle(state: NotesState, id: String): String =
     state.documents[id]?.title?.takeIf { it.isNotBlank() }

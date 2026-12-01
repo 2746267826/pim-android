@@ -360,6 +360,8 @@ class A02A04AcceptanceRedTest {
                 seed.source + mapOf(
                     "title" to JsonPrimitive(title),
                     "createdAtMillis" to JsonPrimitive(createdMillis),
+                    // 合成夹具给“创建后未再编辑”的笔记一个已知的最后编辑时刻（等于创建时刻）。
+                    "lastEditedAtMillis" to JsonPrimitive(createdMillis),
                     "blocks" to JsonArray(listOf(markdownBlock(body))),
                 ),
             ),

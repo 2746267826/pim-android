@@ -148,7 +148,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     @Synchronized fun create(): String {
         check(state.value.loaded)
-        val note = NoteDocument.create()
+        val now = System.currentTimeMillis()
+        val note = NoteDocument.create().withLastEditedAt(now)
         publish(note)
         return note.id
     }
@@ -157,7 +158,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
         val transformed = transform(old)
         if (transformed.source == old.source) return
-        val next = transformed.nextRevision()
+        // 内容变更按本次用户保存时刻推进“最后编辑”；后台组包、prepare、上传和处理不经过这里。
+        val next = transformed.withLastEditedAt(System.currentTimeMillis()).nextRevision()
         next.validate()
         publish(next)
     }

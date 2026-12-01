@@ -199,6 +199,16 @@ class A02ListReadRetryAcceptanceTest {
         assertEquals("9 篇都应在列表中", 9, orderBefore.size)
         assertEquals("每篇只出现一次", 9, orderBefore.distinct().size)
 
+        // 用户入口存在：列表顶部“更多”里确实有“刷新本机记录”。
+        compose.onAllNodes(hasTestTag("notes-top-more"))[0].performClick()
+        compose.waitForIdle()
+        assertTrue(
+            "列表应提供“刷新本机记录”入口，实际可点击：${clickableTexts()}",
+            compose.onAllNodes(hasTestTag("notes-refresh")).fetchSemanticsNodes().isNotEmpty(),
+        )
+        compose.onAllNodes(hasTestTag("notes-refresh"))[0].performClick()
+        compose.waitForIdle()
+
         // 先滚到列表底部，再取滚动后的首个可见行作为浏览位置锚点（不是列表第一行）。
         scrollToRow(orderBefore.last())
         val visibleBefore = composedRowIds()
@@ -206,6 +216,8 @@ class A02ListReadRetryAcceptanceTest {
         assertFalse("应先离开列表顶部再制造刷新失败", visibleBefore.first() == orderBefore.first())
         val anchor = visibleBefore.first()
 
+        // 刷新入口位于列表头，滚动后无法再次点开；这里调用它绑定的同一实现
+        // （NotesHomeScreen 的 onRefreshNotes = model::refreshLibrary），失败状态仍由生产仓库产生。
         val model = ViewModelProvider(compose.activity)[NotesViewModel::class.java]
         breakNotesRoot()
         compose.runOnUiThread { model.refreshLibrary() }

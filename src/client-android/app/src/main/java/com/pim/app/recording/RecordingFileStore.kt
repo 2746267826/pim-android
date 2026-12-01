@@ -24,10 +24,10 @@ class RecordingFileStore(private val root: File) {
 
     fun stageForCleanup(id: String): File? = com.pim.app.notes.NoteRetentionStaging.stage(root, id)
 
-    fun discardStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.DiscardOutcome =
+    internal fun discardStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.DiscardOutcome =
         com.pim.app.notes.NoteRetentionStaging.discard(staged)
 
-    fun restoreStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.RestoreOutcome =
+    internal fun restoreStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.RestoreOutcome =
         com.pim.app.notes.NoteRetentionStaging.restore(root, staged)
 
     fun create(now: Long, noteId: String? = null): RecordingSession {

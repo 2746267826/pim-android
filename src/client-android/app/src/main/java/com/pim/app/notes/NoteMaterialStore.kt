@@ -31,10 +31,10 @@ class NoteMaterialStore(
         NoteRetentionStaging.stage(root, id)
     }
 
-    fun discardStagedForCleanup(staged: File): NoteRetentionStaging.DiscardOutcome =
+    internal fun discardStagedForCleanup(staged: File): NoteRetentionStaging.DiscardOutcome =
         NoteRetentionStaging.discard(staged)
 
-    fun restoreStagedForCleanup(staged: File): NoteRetentionStaging.RestoreOutcome =
+    internal fun restoreStagedForCleanup(staged: File): NoteRetentionStaging.RestoreOutcome =
         NoteRetentionStaging.restore(root, staged)
 
     /**

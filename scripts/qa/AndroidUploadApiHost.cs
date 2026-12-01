@@ -44,6 +44,7 @@ public sealed class TemporaryAndroidUploadHostTests
         var gate = new object();
         string? nextFault = null; var faultCount = 0; string? faultVersionId = null;
         var receivedParts = 0; var completedCalls = 0; var faultedCalls = 0;
+        var offline = false; var offlineRejected = 0;
         string? holdVersionId = null; TaskCompletionSource<bool>? holdGate = null;
         var heldCalls = 0; var releasedCalls = 0;
         var searches = new List<object>();
@@ -59,7 +60,7 @@ public sealed class TemporaryAndroidUploadHostTests
             {
                 return new
                 {
-                    receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
+                    receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls, offlineRejected,
                     holdVersionId, nextFault, faultCount, faultVersionId,
                     searches, seeds,
                     events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
@@ -216,6 +217,11 @@ public sealed class TemporaryAndroidUploadHostTests
                 }
                 await context.Response.WriteAsync("armed"); return;
             }
+            if (path == "/__qa/offline")
+            {
+                lock (gate) offline = context.Request.Query["enabled"] == "1";
+                await context.Response.WriteAsync(offline ? "offline" : "online"); return;
+            }
             if (path == "/__qa/reset")
             {
                 TaskCompletionSource<bool>? pending = null;
@@ -335,6 +341,15 @@ public sealed class TemporaryAndroidUploadHostTests
             if (path == "/__qa/summary")
             {
                 await context.Response.WriteAsJsonAsync(Summary());
+                return;
+            }
+            bool offlineNow;
+            lock (gate) offlineNow = offline;
+            if (offlineNow)
+            {
+                Interlocked.Increment(ref offlineRejected);
+                context.Response.StatusCode = 503;
+                await context.Response.WriteAsJsonAsync(new { code = 50302, message = "Synthetic offline window" });
                 return;
             }
             var part = path.Contains("/parts/", StringComparison.Ordinal) && context.Request.Method == "PUT";

@@ -342,6 +342,12 @@ class A02A04AcceptanceRedTest {
         deleteNote(kept)
         runBlocking { notes.reload() }
         assertFalse("成功重读不得进入读取失败状态", notes.state.value.loadFailed)
+        // 读回状态先于重组落地：等仓库已无该行且界面也真正移除旧行节点，再判失败行是否残留。
+        compose.waitUntil(20_000) {
+            notes.state.value.entries.none { it.id == kept } &&
+                notes.state.value.documents[kept] == null &&
+                rowTexts(kept).isEmpty()
+        }
         assertTrue("成功重读后不得残留该笔记的失败行", rowTexts(kept).isEmpty())
         if (notes.state.value.entries.isEmpty()) {
             compose.waitUntil(20_000) {

@@ -104,10 +104,11 @@ class A04SearchIsolatedAcceptanceTest {
     @Test
     fun sameWordThreeSortOrdersUsePublishedApiForOneAccount() {
         val token = "A04发布同词" + UUID.randomUUID().toString().take(8)
-        val titleHit = seed("notes-qa-alice", token, "title", "标题", at("2026-11-30T08:00:00Z"),
+        val titleHit = seed("notes-qa-alice", token, "title", "标题", at("2026-11-27T08:00:00Z"),
             at("2026-11-30T08:00:00Z"))
+        // The unknown edit clock's creation time falls between the two known edit clocks.
         val bodyNullClock = seed("notes-qa-alice", token, "body", "空编辑时钟",
-            at("2026-11-20T08:00:00Z"), null)
+            at("2026-11-29T12:00:00Z"), null)
         val bodyEdited = seed("notes-qa-alice", token, "body", "后编辑",
             at("2026-11-10T08:00:00Z"), at("2026-11-29T08:00:00Z"))
 
@@ -148,9 +149,9 @@ class A04SearchIsolatedAcceptanceTest {
         val created = awaitSearch(changed, "最近创建没有返回服务端行序") {
             it.optString("sort") == "recent_created" && it.optInt("status") == 200
         }
-        awaitResults(listOf(titleHit.id, bodyNullClock.id, bodyEdited.id))
-        assertEquals("最近创建排序必须由 API 返回",
-            listOf(titleHit.id, bodyNullClock.id, bodyEdited.id), created.itemIds())
+        val creationOrder = listOf(bodyNullClock.id, titleHit.id, bodyEdited.id)
+        assertEquals("最近创建排序必须由 API 返回", creationOrder, created.itemIds())
+        awaitResults(creationOrder)
         assertPublishedContract(created)
 
         changed = searchCalls().size
@@ -159,9 +160,10 @@ class A04SearchIsolatedAcceptanceTest {
         val edited = awaitSearch(changed, "最近编辑没有返回服务端行序") {
             it.optString("sort") == "recent_edited" && it.optInt("status") == 200
         }
-        awaitResults(listOf(titleHit.id, bodyEdited.id, bodyNullClock.id))
-        assertEquals("最近编辑排序必须由 API 返回",
-            listOf(titleHit.id, bodyEdited.id, bodyNullClock.id), edited.itemIds())
+        val editOrder = listOf(titleHit.id, bodyNullClock.id, bodyEdited.id)
+        assertEquals("最近编辑排序应按空编辑时钟的创建值比较", editOrder, edited.itemIds())
+        assertTrue("回落后的结果仍应返回空编辑时间", checkNotNull(edited.item(bodyNullClock.id)).isNull("updatedAt"))
+        awaitResults(editOrder)
         assertPublishedContract(edited)
     }
 

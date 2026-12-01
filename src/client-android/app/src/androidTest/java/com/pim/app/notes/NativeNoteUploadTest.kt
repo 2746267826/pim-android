@@ -490,22 +490,42 @@ class NativeNoteUploadTest {
         val before = files.read(noteId)
         val recordings = model.recordings
 
-        // Persist deterministic PCM for this note and enter the same save coordinator as the stop action.
-        val samples = ShortArray(RecordingPolicy.SAMPLE_RATE) { (it % 1024 - 512).toShort() }
-        val session = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
-            recordings.start(noteId)
-            recordings.append(samples, samples.size)
-            recordings.finish()
-            checkNotNull(recordings.state.value.session)
+        val sessionId: String
+        val stopClickedAt: Long
+        try {
+            compose.onNodeWithTag("note-start-recording").assertIsEnabled().performClick()
+            compose.waitUntil(20_000) {
+                recordings.state.value.session?.let { it.noteId == noteId && it.active && it.samples >= 3200 } == true
+            }
+            sessionId = checkNotNull(recordings.state.value.session).id
+            compose.onNodeWithTag("note-recordings").performScrollTo().performClick()
+            val stop = compose.onNodeWithTag("note-stop-recording").performScrollTo().assertIsEnabled()
+            stopClickedAt = System.currentTimeMillis()
+            stop.performClick()
+            compose.waitUntil(20_000) {
+                val state = model.notes.state.value
+                val saved = state.documents[noteId]
+                !recordings.state.value.active && saved != null &&
+                    state.savedRevisions[noteId] == saved.revision && sessionId in saved.materialSavedRecordings
+            }
+            androidx.test.espresso.Espresso.pressBack()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("note-recordings-sheet").fetchSemanticsNodes().isEmpty()
+            }
+        } finally {
+            recordings.state.value.session?.takeIf { it.noteId == noteId && it.active }?.let { active ->
+                instrumentation.runOnMainSync { RecordingController.finish(context, active.id) }
+            }
         }
+        val session = checkNotNull(recordings.state.value.session)
+        assertEquals(sessionId, session.id)
         assertEquals(noteId, session.noteId)
         assertTrue("录音应已持久落盘并可纳入材料", session.materializable)
         val originalAudio = recordings.audioFiles(session).single().readBytes()
-        val stoppedAt = System.currentTimeMillis()
-        val materialSaves = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java).materialSaves()
-        assertTrue("首次停止应记账一次", runBlocking { materialSaves.accountStopped(noteId, session.id, stoppedAt) })
         val afterStop = files.read(noteId)
-        assertEquals(stoppedAt, afterStop.lastEditedAtMillis)
+        val stoppedAt = checkNotNull(afterStop.lastEditedAtMillis)
+        assertTrue("编辑时间应来自材料页停止操作", stoppedAt in stopClickedAt..System.currentTimeMillis())
+        assertFalse("停止录音阶段整篇尚未结束", afterStop.source.containsKey("endedAtMillis"))
         assertEquals(before.createdAtMillis, afterStop.createdAtMillis)
         assertEquals(before.blocks, afterStop.blocks)
         assertEquals(before.revision + 1, afterStop.revision)

@@ -214,7 +214,12 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 - `manifest.json` 无时间字段；上传队列 `NoteUploadJob.createdAtMillis` 是本地队列时间，不进入 `inputJson`/`manifestJson`。
 - 服务端把材料包根时间映射到列表 `lastModifiedAt`（见第 2、7 节），因此“仅新增录音材料/插入照片后再上传”都会推进该字段，而正文编辑时间在客户端从未被记录。
 
-未验证 / 待裁决：转写与整理步骤的实际写入（需受控 ASR 与派生任务，本轮未跑）；旧发行版的真实持久化运行（旧 tag 无可用运行产物，仅有静态字段核对）；仅保存到本篇材料列表而不插入正文是否应推进编辑时间；旧记录无编辑时间时的排序回落。以上均按原任务登记，等裁决后锁定预期。
+已由事项 5 主人答复 `e139` 锁定两项语义（原调查按冻结提交保留，不改写上面的观测值）：
+
+- 照片或新录音**首次保存到本篇材料列表**时，即使正文不变，「最后编辑」记为本次保存材料的时间；正文编辑与把卡片插入正文记为保存内容的时间。此后同一材料组包、离线补传、上传受理、转写与整理各用任务时间，笔记保留最近一次内容编辑时间。
+- 旧笔记有可信创建时间、编辑时间不可查明时，界面显示「编辑时间未知」；`最近编辑` 以创建时间参与同一组比较，`最近创建` 仍按创建时间；持久化读回与重开仍可辨认未知。
+
+按 e139 仍需的外部依赖与缺证：转写与整理步骤的实际写入（需受控 ASR 与派生任务）；旧发行版的真实持久化运行（见下节仅完成标签源码装配）；隔离真实 API 的列表与搜索读回（共同字段含义、未知值表示与整组排序待 API/Web 固定契约提交）。本机首次保存、重开与未知显示/排序已按下节新增断言取证。
 
 ### 取证口径（本轮比较的到底是什么）
 
@@ -227,3 +232,21 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 ### 旧发行版可运行资产
 
 已定位 release APK（`gh release view`）：`android-v26.11.1370` `pim-android-v26.11.1370.apk` 15,409,152 B `sha256:1c413db8b100de88f65f93030b8edafb774ec9c2310e62136d6ac4cd2ab04e7b`；`android-v26.11.1239` 15,297,504 B 等。缺的是**执行**：stable 仪器通道只安装本 PR 构建的 APK，本机又不允许起 AVD，所以旧 APK 的实跑（安装、离线编辑、仅上传、读回）尚无回执。缺证项：旧 APK 运行环境、可控受理端、受控 ASR。
+
+### 旧正式版 1304：标签源码 + 最小测试装配的实跑（不等于已发布 APK）
+
+独立取证工作树 `/home/coder/orca/workspaces/pim-android/a02-a04-legacy-1304-timefields`，分支 `codex-linux/a02-a04-legacy-1304-timefields`，基线 `dea4aaba21a27b91385fc12c909b75ed11410908`（= `android-v26.11.1304` 源码）。提交 `e975de9` 加入探针、debug EntryPoint 与仅手动触发的 job，`ed89cf7772771cafa3ce2339b358a1169ccda046` 等待材料准备完成。
+
+- run `46542178232`，`Connected tests (API 34)` job `142283449951` = **success**（00:05:01–00:15:41Z），仅执行 `Run A02 legacy time-field probe (tag source build)` 步骤；stable/full 两个常规步骤按该分支 workflow 设计 skipped。
+- artifact `instrumented-test-reports-46542178232`，id `15436903797`，18,012 B，`digest sha256:2994a7424563f0e5835d779619bf6c5e1ac1ff0d8fd1fa7711f915184345e520`。
+- app XML：`tests=1 / failures=0 / errors=0 / skipped=0`，套件 `time=1.373`；用例 `legacyReleaseWritesOnlyTheCreationClockAroundBodyEditsAndUploads` 单例 `time=0.689`（设备 `emulator-5554 - API 34`，google_apis x86_64）。
+- logcat（`TAG=A02LegacyTimeFields`，毫秒为 UTC epoch）：
+
+```text
+1304 创建: revision=0 timeKeys=[createdAtMillis] createdAtMillis=1796084112095 noteJsonMtime=1796084112094
+1304 离线改正文: revision=1 timeKeys=[createdAtMillis] createdAtMillis=1796084112095 noteJsonMtime=1796084112122
+1304 仅材料快照: revision=1 timeKeys=[createdAtMillis] createdAtMillis=1796084112095 noteJsonMtime=1796084112122
+1304 包根 createdAtMillis=1796084112177 包内 createdAtMillis=1796084112095 note.json mtime=1796084112122
+```
+
+本次跑的是 **1304 标签源码加装测试探针**，不是正式 APK：正式 APK `pim-android-v26.11.1304.apk` 已取得 15,364,608 B、`sha256:84c559b19eb7416ceaff2778dc52e5201e8031fa574ec25f5c7b664510b37ea0`（缓存在本机 `/tmp/old1304/`，不入仓），但现有仪器通道只安装本分支构建的 APK，**尚未安装运行正式 APK**。该探针的“空材料快照”用例通过同版 `uploadSnapshot` 读回，比较的是解析后 JSON 而非原始字节；同版无独立正文编辑时钟的结论与上表静态核对一致，但不代表 APK 已实跑。

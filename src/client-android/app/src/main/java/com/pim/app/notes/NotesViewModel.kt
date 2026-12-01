@@ -189,7 +189,7 @@ class NotesViewModel @Inject constructor(
         return false
     }
 
-    fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
+    fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort, scopes: Set<NoteSearchScope>) {
         val normalized = query.trim()
         if (normalized.isEmpty() || !keepCurrentNoteSearch() || !mutableNoteSearch.value.visible) return
         noteSearchJob?.cancel()
@@ -201,8 +201,13 @@ class NotesViewModel @Inject constructor(
             query = normalized,
             match = match,
             sort = sort,
+            scopes = scopes.toSet(),
             hasSearched = true,
         )
+        if (scopes.isEmpty()) {
+            mutableNoteSearch.value = state
+            return
+        }
         if (target == null) {
             mutableNoteSearch.value = state.copy(error = NoteSearchFailure("请登录后搜索服务器笔记", retryable = false))
             return
@@ -232,19 +237,32 @@ class NotesViewModel @Inject constructor(
         mutableNoteSearch.value = pending
         noteSearchJob = viewModelScope.launch {
             try {
-                val response = noteSearch.search(
+                var response = noteSearch.search(
                     state.query, state.match, state.sort, page, target,
                     retryOf = state.error?.diagnosticId,
+                    scopes = state.scopes,
+                    resultSetRevision = state.resultSetRevision.takeIf { page > 1 },
                 )
+                var items = if (page == 1) response.items else mergeNoteSearchHits(state.items, response.items)
+                // Rebuild the already visible window on a new revision before replacing it.
+                while (page == 1 && response.page < minOf(state.page, response.totalPages)) {
+                    response = noteSearch.search(
+                        state.query, state.match, state.sort, response.page + 1, target,
+                        scopes = state.scopes,
+                        resultSetRevision = response.resultSetRevision,
+                    )
+                    items = mergeNoteSearchHits(items, response.items)
+                }
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
                 mutableNoteSearch.value = pending.copy(
                     loading = false,
                     loadingMore = false,
-                    items = mergeNoteSearchHits(state.items, response.items),
+                    items = items,
                     totalCount = response.totalCount,
                     page = response.page,
                     totalPages = response.totalPages,
+                    resultSetRevision = response.resultSetRevision,
                 )
             } catch (error: CancellationException) {
                 throw error
@@ -260,7 +278,7 @@ class NotesViewModel @Inject constructor(
                     loading = false,
                     loadingMore = false,
                     error = failure,
-                    retryPage = page.takeIf { failure.retryable },
+                    retryPage = (if (failure.restartFromFirstPage) 1 else page).takeIf { failure.retryable },
                 )
             }
         }

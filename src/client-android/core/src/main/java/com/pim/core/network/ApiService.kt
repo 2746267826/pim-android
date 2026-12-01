@@ -440,6 +440,8 @@ interface ApiService {
         @Query("sort") sort: String? = null,
         @Query("page") page: Int? = null,
         @Query("pageSize") pageSize: Int? = null,
+        @Query("noteFields") noteFields: String? = null,
+        @Query("resultSetRevision") resultSetRevision: String? = null,
     ): GlobalSearchResultApiResponse
 
     // ICS 导入 —— 契约该 operation 是 multipart/form-data（`IcsImportForm`：`file` binary 必填、

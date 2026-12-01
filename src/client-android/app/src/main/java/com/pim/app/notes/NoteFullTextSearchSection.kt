@@ -46,7 +46,7 @@ import com.pim.app.ui.theme.PimTheme
 internal fun NoteFullTextSearchSection(
     state: NoteSearchUiState,
     onClose: () -> Unit,
-    onSearch: (String, NoteSearchMatch, NoteSearchSort) -> Unit,
+    onSearch: (String, NoteSearchMatch, NoteSearchSort, Set<NoteSearchScope>) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onOpenResult: (NoteSearchHit) -> Unit,
@@ -55,13 +55,16 @@ internal fun NoteFullTextSearchSection(
     var query by rememberSaveable { mutableStateOf(state.query) }
     var matchName by rememberSaveable { mutableStateOf(state.match.name) }
     var sortName by rememberSaveable { mutableStateOf(state.sort.name) }
+    var scopeNames by rememberSaveable { mutableStateOf(ArrayList(state.scopes.map { it.name })) }
     val match = NoteSearchMatch.entries.firstOrNull { it.name == matchName } ?: NoteSearchMatch.All
     val sort = NoteSearchSort.entries.firstOrNull { it.name == sortName } ?: NoteSearchSort.Relevance
+    val scopes = NoteSearchScope.entries.filter { it.name in scopeNames }.toSet()
 
-    LaunchedEffect(state.query, state.match, state.sort) {
+    LaunchedEffect(state.query, state.match, state.sort, state.scopes) {
         query = state.query
         matchName = state.match.name
         sortName = state.sort.name
+        scopeNames = ArrayList(state.scopes.map { it.name })
     }
 
     Column(
@@ -88,6 +91,18 @@ internal fun NoteFullTextSearchSection(
             horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
             verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
         ) {
+            NoteSearchScope.entries.forEach { option ->
+                FilterChip(
+                    selected = option in scopes,
+                    onClick = {
+                        val selected = if (option in scopes) scopes - option else scopes + option
+                        scopeNames = ArrayList(selected.map { it.name })
+                        if (state.hasSearched && query.isNotBlank()) onSearch(query, match, sort, selected)
+                    },
+                    label = { Text(option.label) },
+                    modifier = Modifier.testTag("note-fulltext-scope-${option.name}"),
+                )
+            }
             NoteSearchMatch.entries.forEach { option ->
                 FilterChip(
                     selected = match == option,
@@ -114,7 +129,7 @@ internal fun NoteFullTextSearchSection(
             }
         }
         Button(
-            onClick = { if (query.isNotBlank()) onSearch(query, match, sort) },
+            onClick = { if (query.isNotBlank()) onSearch(query, match, sort, scopes) },
             enabled = !state.loading && query.isNotBlank(),
             modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-submit"),
         ) {
@@ -124,13 +139,20 @@ internal fun NoteFullTextSearchSection(
         }
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.hasSearched && !state.loading && state.items.isEmpty() && state.error == null) {
-            Text("没有找到匹配内容", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (state.scopes.isEmpty()) "当前未选择搜索范围" else "没有找到匹配内容",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         state.items.forEach { hit ->
             NoteSearchResultCard(hit, onOpen = { onOpenResult(hit) })
         }
         state.error?.let { failure ->
-            val retryLabel = if (state.items.isEmpty()) "重试搜索" else "重试加载"
+            val retryLabel = when {
+                failure.restartFromFirstPage -> "从第一页重新搜索"
+                state.items.isEmpty() -> "重试搜索"
+                else -> "重试加载"
+            }
             NoteSearchFailureNotice(failure, retryLabel = retryLabel, onRetry = onRetry)
         }
         if (state.hasMore && state.error == null) {

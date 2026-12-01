@@ -11,6 +11,15 @@ enum class NoteSearchSort(val wireValue: String, val label: String) {
     RecentCreated("recent_created", "最近创建"),
 }
 
+enum class NoteSearchScope(val wireValue: String, val label: String) {
+    Title("title", "标题"),
+    Body("body", "原始笔记"),
+    Transcript("transcript", "转写"),
+    Summary("summary", "总结"),
+    Overview("overview", "概览"),
+    Tags("tags", "标签"),
+}
+
 data class NoteSearchField(
     val field: String,
     val label: String,
@@ -34,7 +43,9 @@ data class NoteSearchFailure(
     val retryable: Boolean = true,
     val httpStatus: Int? = null,
     val diagnosticId: String? = null,
-)
+) {
+    val restartFromFirstPage: Boolean get() = httpStatus == 409 && code == "40901"
+}
 
 data class NoteSearchPage(
     val items: List<NoteSearchHit>,
@@ -42,6 +53,7 @@ data class NoteSearchPage(
     val page: Int,
     val pageSize: Int,
     val totalPages: Int,
+    val resultSetRevision: String? = null,
 )
 
 data class NoteSearchUiState(
@@ -49,6 +61,7 @@ data class NoteSearchUiState(
     val query: String = "",
     val match: NoteSearchMatch = NoteSearchMatch.All,
     val sort: NoteSearchSort = NoteSearchSort.Relevance,
+    val scopes: Set<NoteSearchScope> = NoteSearchScope.entries.toSet(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
     val hasSearched: Boolean = false,
@@ -56,6 +69,7 @@ data class NoteSearchUiState(
     val totalCount: Int = 0,
     val page: Int = 0,
     val totalPages: Int = 0,
+    val resultSetRevision: String? = null,
     val error: NoteSearchFailure? = null,
     val retryPage: Int? = null,
 ) {

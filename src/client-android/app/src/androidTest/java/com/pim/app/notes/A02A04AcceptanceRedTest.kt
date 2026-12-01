@@ -727,6 +727,80 @@ class A02A04AcceptanceRedTest {
         assertEquals("返回不应重新发起搜索", 5, searchRequests.size)
     }
 
+    @Test
+    fun noteSearchRescopesAndRestartsAnExpiredResultSetInPlace() {
+        val initialIds = (1..20).map(::syntheticServerNoteId)
+        val revisedIds = (2..21).map(::syntheticServerNoteId)
+        val initialRevision = "a".repeat(64)
+        val revisedRevision = "b".repeat(64)
+        val allFields = "title,body,transcript,summary,overview,tags"
+        val narrowedFields = "body,transcript,summary,overview,tags"
+        val expired = java.util.concurrent.atomic.AtomicBoolean(false)
+        installSyntheticSearchServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl
+                if (url?.encodedPath != "/api/v1/search") {
+                    return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
+                }
+                searchRequests += request
+                val page = url.queryParameter("page")?.toIntOrNull() ?: 1
+                val fields = url.queryParameter("noteFields")
+                if (page == 2 && expired.compareAndSet(false, true)) {
+                    return MockResponse().setResponseCode(409).setHeader("Content-Type", "application/json")
+                        .setBody("""{"code":40901,"message":"搜索结果已更新"}""")
+                }
+                val revised = expired.get()
+                val ids = when {
+                    fields == allFields -> listOf(initialIds.first())
+                    page == 2 -> listOf(syntheticServerNoteId(22))
+                    revised -> revisedIds
+                    else -> initialIds
+                }
+                return jsonMock(pagedSearchResponse(
+                    query = url.queryParameter("q").orEmpty(),
+                    match = url.queryParameter("match").orEmpty(),
+                    sort = url.queryParameter("sort").orEmpty(),
+                    page = page,
+                    pageSize = 20,
+                    ids = ids,
+                    totalCount = if (fields == allFields) 1 else 21,
+                    noteFields = fields,
+                    resultSetRevision = if (revised) revisedRevision else initialRevision,
+                ))
+            }
+        })
+
+        fun click(tag: String) = compose.onNode(hasTestTag(tag) and hasClickAction()).performScrollTo().performClick()
+        fun resultOrder(ids: List<String>) = compose.waitUntil(20_000) { searchResultIds() == ids }
+        fun params(index: Int) = checkNotNull(searchRequests[index].requestUrl)
+        click("notes-fulltext-open")
+        compose.onNode(hasTestTag("note-fulltext-search-query") and hasSetTextAction())
+            .performScrollTo().performTextReplacement("梯度")
+        click("note-fulltext-search-submit")
+        resultOrder(listOf(initialIds.first()))
+        assertEquals(allFields, params(0).queryParameter("noteFields"))
+        click("note-fulltext-scope-Title")
+        resultOrder(initialIds)
+        assertEquals(narrowedFields, params(1).queryParameter("noteFields"))
+
+        click("note-fulltext-search-more")
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasText("从第一页重新搜索")).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(initialIds, searchResultIds())
+        assertEquals("2", params(2).queryParameter("page"))
+        assertEquals(initialRevision, params(2).queryParameter("resultSetRevision"))
+        click("note-fulltext-search-retry")
+        resultOrder(revisedIds)
+        assertEquals("1", params(3).queryParameter("page"))
+        assertNull(params(3).queryParameter("resultSetRevision"))
+        click("note-fulltext-search-more")
+        resultOrder(revisedIds + syntheticServerNoteId(22))
+        assertEquals(revisedRevision, params(4).queryParameter("resultSetRevision"))
+        assertTrue((1..4).all { params(it).queryParameter("noteFields") == narrowedFields })
+        assertTrue((0..4).all { params(it).queryParameter("q") == "梯度" })
+    }
+
     // --- 装配辅助 ---------------------------------------------------------------------------
 
     private fun assertSearchRequest(request: RecordedRequest, expectedSort: String, expectedPage: String) {
@@ -971,6 +1045,8 @@ class A02A04AcceptanceRedTest {
         pageSize: Int,
         ids: List<String>,
         totalCount: Int,
+        noteFields: String? = null,
+        resultSetRevision: String? = null,
     ): String {
         val items = JSONArray().also { array -> ids.forEach { array.put(searchItem(it)) } }
         val totalPages = if (totalCount == 0) 0 else (totalCount + pageSize - 1) / pageSize
@@ -983,6 +1059,8 @@ class A02A04AcceptanceRedTest {
             .put("pageSize", pageSize)
             .put("totalCount", totalCount)
             .put("totalPages", totalPages)
+            .putOpt("noteFields", noteFields)
+            .putOpt("resultSetRevision", resultSetRevision)
             .put("generatedAt", "2026-12-01T00:00:00Z")
             .put("items", items)
             .put(

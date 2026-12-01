@@ -63,12 +63,15 @@ class NoteSearchRepository @Inject constructor(
         expected: BoundNoteSearchTarget,
         pageSize: Int = PAGE_SIZE,
         retryOf: String? = null,
+        scopes: Set<NoteSearchScope> = NoteSearchScope.entries.toSet(),
+        resultSetRevision: String? = null,
     ): NoteSearchPage = withContext(Dispatchers.IO) {
         val normalized = query.trim()
         require(normalized.isNotEmpty()) { "请输入搜索关键词" }
         require(page >= 1 && pageSize in 1..MAX_PAGE_SIZE) { "搜索分页参数无效" }
         checkCurrent(expected)
         try {
+            val noteFields = NoteSearchScope.entries.filter(scopes::contains).joinToString(",") { it.wireValue }
             val response = clients.noteSearchApiService(expected.binding).search(
                 query = normalized,
                 scope = "note",
@@ -76,6 +79,8 @@ class NoteSearchRepository @Inject constructor(
                 sort = sort.wireValue,
                 page = page,
                 pageSize = pageSize,
+                noteFields = noteFields,
+                resultSetRevision = resultSetRevision,
             )
             checkCurrent(expected)
             if (response.code != 0) {
@@ -86,10 +91,17 @@ class NoteSearchRepository @Inject constructor(
                 ))
             }
             val data = response.data ?: throw InvalidSearchResponseException("搜索响应缺少结果")
+            if (data.noteFields == null && scopes.size != NoteSearchScope.entries.size) {
+                throw NoteSearchRequestException(NoteSearchFailure(
+                    message = "当前服务器暂不支持按笔记内容范围搜索",
+                    retryable = false,
+                ))
+            }
             if (data.query != normalized
                 || data.scope != "note"
                 || data.match != match.wireValue
                 || data.sort != sort.wireValue
+                || (data.noteFields != null && data.noteFields != noteFields)
                 || data.page != page
                 || data.pageSize != pageSize
                 || data.totalCount < 0
@@ -116,6 +128,11 @@ class NoteSearchRepository @Inject constructor(
             if (data.totalPages != expectedPages) {
                 throw InvalidSearchResponseException("搜索响应中的总页数无效")
             }
+            val revision = data.resultSetRevision
+            if ((revision != null && !SEARCH_REVISION.matches(revision))
+                || (resultSetRevision != null && resultSetRevision != revision)) {
+                throw InvalidSearchResponseException("搜索响应的结果版本与查询不一致")
+            }
             val hits = group.items.map(::toHit)
             val result = NoteSearchPage(
                 items = hits,
@@ -123,6 +140,7 @@ class NoteSearchRepository @Inject constructor(
                 page = data.page,
                 pageSize = data.pageSize,
                 totalPages = data.totalPages,
+                resultSetRevision = revision,
             )
             if (retryOf != null) {
                 logs.info(SEARCH_RETRY_LOG, "笔记搜索重试成功", mapOf("retryOf" to retryOf, "page" to page))
@@ -209,15 +227,18 @@ class NoteSearchRepository @Inject constructor(
 
     private fun httpFailure(error: HttpException): NoteSearchFailure {
         val status = error.code()
+        val code = noteHttpErrorCode(error)
         val correlationId = error.response()?.headers()?.get("X-Correlation-Id")
-        val message = when (status) {
-            401, 403 -> "登录已失效或当前账号无权搜索"
-            408, 504 -> "搜索服务响应超时（$status）"
-            503 -> "服务暂不可用（503）"
+        val message = when {
+            status == 409 && code == 40901 -> "搜索结果已更新，请从第一页重新搜索"
+            status == 401 || status == 403 -> "登录已失效或当前账号无权搜索"
+            status == 408 || status == 504 -> "搜索服务响应超时（$status）"
+            status == 503 -> "服务暂不可用（503）"
             else -> "搜索服务请求失败（$status）"
         }
         return NoteSearchFailure(
             message = message,
+            code = code?.toString(),
             correlationId = correlationId,
             retryable = status !in setOf(401, 403),
             httpStatus = status,
@@ -234,6 +255,7 @@ class NoteSearchRepository @Inject constructor(
         internal const val SEARCH_RETRY_LOG = "notes.search.retry"
         private const val MAX_PAGE_SIZE = 50
         private val SERVER_CORRELATION_ID = Regex("[0-9a-fA-F]{32}")
+        private val SEARCH_REVISION = Regex("[0-9a-fA-F]{64}")
         private val FIELD_PRIORITY = listOf(
             "title", "tags", "body", "summary", "overview",
             "record", "analysis", "transcript", "image", "handwriting",

@@ -500,8 +500,11 @@ class NativeNoteUploadTest {
 
     private fun finishThroughProductionPage(noteId: String): String {
         val model = checkNotNull(editor).model
-        compose.onNodeWithTag("note-finish").performClick()
-        compose.onNodeWithTag("note-confirm-finish").performClick()
+        compose.onNodeWithTag("note-finish").assertIsEnabled().performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithTag("note-confirm-finish").assertIsDisplayed().performClick()
         compose.waitUntil(30_000) {
             val completion = model.completion.value ?: return@waitUntil false
             model.materials.state.value.entries.any { it.id == completion.versionId && it.phase == NoteMaterialPhase.Ready }

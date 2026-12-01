@@ -91,11 +91,6 @@ internal fun NoteSaveStatusDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                Text(
-                    "这里只显示本机保存与材料上传的实际结果，不代表服务器已同步正文。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {

@@ -171,14 +171,19 @@ class NoteBodySyncStatusTest {
             uploadedBytes = 0,
         )
 
-        val status = noteBodySyncStatus(listOf(waiting), noteId, revision = 2, target = target)
+        val failed = noteBodySyncStatus(listOf(waiting), noteId, revision = 2, target = target)
+        val offline = noteBodySyncStatus(listOf(waiting), noteId, revision = 2, target = target, deviceOffline = true)
 
-        assertEquals(NoteBodySyncState.OfflinePending, status.state)
-        assertEquals("离线待同步", status.label)
-        assertEquals(waiting.problem, status.detail)
-        assertEquals(waiting.id, status.jobId)
-        assertEquals(versionId, status.versionId)
-        assertTrue(status.canRetrySameVersion)
+        assertEquals(NoteBodySyncState.NeedsRetry, failed.state)
+        assertEquals("同步需重试", failed.label)
+        assertEquals(NoteBodySyncState.OfflinePending, offline.state)
+        assertEquals("离线待同步", offline.label)
+        for (status in listOf(failed, offline)) {
+            assertEquals(waiting.problem, status.detail)
+            assertEquals(waiting.id, status.jobId)
+            assertEquals(versionId, status.versionId)
+            assertTrue(status.canRetrySameVersion)
+        }
     }
 
     @Test fun newestCurrentRevisionJobWinsAndACompletedOlderAttemptDoesNotHideARetry() {

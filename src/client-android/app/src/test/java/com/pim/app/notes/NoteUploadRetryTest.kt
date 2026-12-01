@@ -40,7 +40,7 @@ class NoteUploadRetryTest {
         assertEquals(waiting.uploadedBytes, queued.uploadedBytes)
         assertEquals(waiting.totalBytes, queued.totalBytes)
         assertNull(queued.problem)
-        assertEquals(0L, queued.retryNotBeforeMillis)
+        assertEquals(waiting.retryNotBeforeMillis, queued.retryNotBeforeMillis)
         assertEquals(0, queued.consecutiveFailures)
     }
 

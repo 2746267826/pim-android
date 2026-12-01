@@ -3,12 +3,18 @@ package com.pim.app.notes
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.Manifest
+import android.os.Build
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.test.rule.GrantPermissionRule
+import androidx.work.WorkManager
 import com.pim.app.MainActivity
 import com.pim.app.recording.*
 import com.pim.core.auth.*
@@ -16,9 +22,12 @@ import com.pim.core.network.*
 import com.pim.core.settings.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -28,15 +37,23 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /** Run only on the dedicated QA emulator with the isolated loopback Test API harness. */
 class NativeNoteUploadTest {
     private val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
-        override fun before() { isolatedServerOnly() }
-    }).around(compose)
+        // Each case owns its faults, holds, and upload jobs. The reset also releases a hold left by
+        // a crashed case so the isolated host never keeps a request parked across cases.
+        override fun before() { isolatedServerOnly(); qa("reset") }
+        override fun after() { cleanupIsolatedFaults() }
+    }).around(GrantPermissionRule.grant(*(
+        if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        else arrayOf(Manifest.permission.RECORD_AUDIO)
+    ))).around(compose)
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
-    private val context get() = compose.activity.applicationContext
+    private val context get() = instrumentation.targetContext.applicationContext
+    private val qaClient = OkHttpClient()
     private lateinit var base: String
     private var editor: NativeNotesActivity? = null
     private val jobs get() = NoteUploadStore.at(context.noBackupFilesDir)
@@ -49,6 +66,16 @@ class NativeNoteUploadTest {
         require(target.webOrigin.host == "127.0.0.1" && target.webOrigin.port != 5858) { "QA must use its own loopback port" }
     }
     @After fun closeOwnEditor() { editor?.let { activity -> instrumentation.runOnMainSync { activity.finish() } } }
+
+    private fun cleanupIsolatedFaults() {
+        if (!::base.isInitialized) return
+        try {
+            WorkManager.getInstance(context).cancelAllWorkByTag(NoteUploadWorker.TAG)
+                .result.get(10, TimeUnit.SECONDS)
+        } finally {
+            qa("reset")
+        }
+    }
 
     @Test fun ordinaryAccountUploadsAllMixedMaterialBeyondFourMiBWhileEditingNewDraft() {
         login("notes-qa-alice")
@@ -131,6 +158,314 @@ class NativeNoteUploadTest {
         assertTrue(jobs.jobs().none { it.versionId == versionId })
     }
 
+    // A02-07: hold the real /complete success for R1, save a different R2 body from the production
+    // editor, then release. R2 must remain unsynced and R1's success must stay attributable to R1.
+    @Test fun heldCompletionForOlderVersionLeavesNewerDraftPending() {
+        login("notes-qa-alice")
+        val (_, r1) = prepare(false)
+        val r1Snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(r1)
+        val noteId = r1Snapshot.noteId
+        val beforeHold = summary()
+        event("hold-arm version=$r1 note=$noteId")
+        qa("hold?versionId=$r1")
+        assertEquals(r1, summary().getValue("holdVersionId").jsonPrimitive.content)
+        event("r1-submit version=$r1")
+        submit(r1)
+        awaitHeld(r1, beforeHold.getValue("heldCalls").jsonPrimitive.int)
+        event("r1-complete-held version=$r1")
+        val heldCurrent = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
+        assertEquals("扣留成功应答时服务端当前版本应为 R1", r1, heldCurrent.upload.versionId)
+        assertEquals(noteId, heldCurrent.upload.noteId)
+        assertEquals(r1Snapshot.inputJson, heldCurrent.inputJson)
+        assertEquals(r1Snapshot.manifestJson, heldCurrent.manifestJson)
+        event("held-current version=${heldCurrent.upload.versionId} phase=${heldCurrent.upload.phase} current=${heldCurrent.upload.currentVersionId}")
+        shot("r1-held-current")
+
+        // 放行之前在正式编辑页输入不同正文，等本机磁盘保存完成后再冻结 R2。
+        event("r2-edit-start")
+        editBodyThroughProductionEditor("R2 正文与 R1 不同，由正式编辑页写入。")
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val edited = files.read(noteId)
+        assertTrue("R2 正文应已落盘", edited.blocks.any { it.string("text").contains("由正式编辑页写入") })
+        assertTrue("R2 磁盘修订应晚于 R1", edited.revision > r1Snapshot.revision)
+        event("r2-disk revision=${edited.revision} r1=${r1Snapshot.revision}")
+        val r2 = finishThroughProductionPage(noteId)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val r2Snapshot = store.uploadSnapshot(r2)
+        val r2Document = files.read(noteId)
+        assertEquals(noteId, r2Snapshot.noteId)
+        assertNotEquals(r1, r2)
+        assertTrue("R2 修订应晚于 R1", r2Snapshot.revision > r1Snapshot.revision)
+        assertEquals("结束并保存应保留刚输入的正文", edited.blocks, r2Document.blocks)
+        assertEquals("R2 冻结稿应取刚由正式编辑页落盘的正文", r2Document.blocks, store.read(r2).document.blocks)
+        assertEquals(r2Document.revision, r2Snapshot.revision)
+        event("r2-frozen version=$r2 revision=${r2Snapshot.revision} jobs=${jobs.jobs().count { it.versionId == r2 }}")
+        assertTrue("放行前 R2 不得已入上传队列", jobs.jobs().none { it.versionId == r2 })
+
+        event("r1-release-start")
+        qa("release?versionId=$r1")
+        assertEquals(beforeHold.getValue("releasedCalls").jsonPrimitive.int + 1,
+            summary().getValue("releasedCalls").jsonPrimitive.int)
+        val uploaded = awaitPhase(r1, NoteUploadPhase.Uploaded)
+        assertEquals(r1, uploaded.versionId)
+        assertEquals(r1Snapshot.revision, uploaded.revision)
+        event("r1-released job=${uploaded.id} version=${uploaded.versionId} phase=${uploaded.phase} failures=${uploaded.consecutiveFailures}")
+        assertTrue("R1 晚到成功不得覆盖 R2 的待同步状态", jobs.jobs().none { it.versionId == r2 })
+        val current = readCurrent(noteId)
+        assertEquals("服务端当前版本仍是 R1", r1, current.upload.versionId)
+        assertEquals(r1Snapshot.inputJson, current.inputJson)
+        assertEquals(r1Snapshot.manifestJson, current.manifestJson)
+        assertEquals(digest(r1Snapshot.inputJson), digest(current.inputJson))
+        assertEquals(digest(r1Snapshot.manifestJson), digest(current.manifestJson))
+
+        // 在保留 R1 历史回执的同时检查 R2 的列表和编辑页。
+        showLibrary()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        val listNotice = textOf("note-sync-line-$noteId")
+        event("library-notice '$listNotice'")
+        shot("r2-library-after-release")
+        showUploadHistory()
+        compose.onNodeWithTag("note-upload-${uploaded.id}").performScrollTo().assertIsDisplayed()
+        val historyText = textOf("note-upload-${uploaded.id}")
+        event("history-card job=${uploaded.id} version=${uploaded.versionId} text='$historyText'")
+        assertTrue("上传记录应把成功归属给 R1", historyText.contains("服务器已接收完整材料"))
+        assertTrue("上传记录不得出现 R2 任务", jobs.jobs().none { it.versionId == r2 })
+        shot("r1-history-after-release")
+        compose.onNodeWithTag("note-upload-history-close").performClick()
+        openFromLibrary(noteId)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasText("材料已备好 · 未上传", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        event("editor-material-status '${textOf("note-material-status")}'")
+        val editorNotice = textOf("note-body-sync-status")
+        event("editor-body-sync '$editorNotice'")
+        shot("r2-still-pending")
+        val localNow = files.read(noteId)
+        assertEquals("本机现稿仍是 R2", r2Document.revision, localNow.revision)
+        assertTrue(localNow.blocks.any { it.string("text").contains("由正式编辑页写入") })
+        assertEquals(r2Snapshot.inputJson, store.uploadSnapshot(r2).inputJson)
+        assertTrue("R1 晚到后，R2 列表行应显示待同步，实际内容为 $listNotice", listNotice.contains("待同步"))
+        assertTrue("R2 编辑页应显示正文待同步，实际内容为 $editorNotice", editorNotice.contains("待同步"))
+
+        qa("fault?kind=part-unavailable&versionId=$r2&count=0")
+        submit(r2)
+        val failed = awaitPhase(r2, NoteUploadPhase.WaitingForNetwork)
+        assertEquals(noteId, failed.noteId)
+        assertEquals(r2Snapshot.revision, failed.revision)
+        assertEquals(r1, readCurrent(noteId).upload.versionId)
+        assertEquals(r1, readListPointer(noteId))
+
+        showLibrary()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        awaitText("note-sync-line-$noteId", "同步需重试")
+        compose.onNodeWithTag("note-upload-issue-$noteId").performClick()
+        val card = "note-upload-${failed.id}"
+        compose.onNodeWithTag(card).performScrollTo().assertIsDisplayed()
+        assertTrue(textOf(card).contains("服务器暂时未确认保存"))
+        shot("r2-before-retry")
+
+        val workManager = WorkManager.getInstance(context)
+        fun workIds() = workManager.getWorkInfosForUniqueWork("note-upload-${failed.id}")
+            .get(5, TimeUnit.SECONDS).map { it.id }.toSet()
+        val originalWork = workIds()
+        assertTrue(originalWork.isNotEmpty())
+        compose.onNodeWithTag("note-upload-resume-${failed.id}")
+            .performScrollTo().assertIsEnabled().performClick()
+        compose.waitUntil(20_000) { (workIds() - originalWork).isNotEmpty() }
+        qa("fault?kind=none")
+        val confirmed = awaitPhase(r2, NoteUploadPhase.Uploaded)
+        assertEquals(failed.id, confirmed.id)
+        assertEquals(noteId, confirmed.noteId)
+        assertEquals(r2, confirmed.versionId)
+        assertEquals(r2Snapshot.revision, confirmed.revision)
+        assertEquals(listOf(failed.id), jobs.jobs().filter { it.versionId == r2 }.map { it.id })
+        val r2Current = readCurrent(noteId)
+        assertEquals(noteId, r2Current.upload.noteId)
+        assertEquals(r2, r2Current.upload.versionId)
+        assertEquals(r2, r2Current.upload.currentVersionId)
+        assertTrue(r2Current.upload.isCurrent)
+        assertEquals(r2Snapshot.inputJson, r2Current.inputJson)
+        assertEquals(r2Snapshot.manifestJson, r2Current.manifestJson)
+        assertEquals(digest(r2Current.inputJson), confirmed.inputSha256)
+        assertEquals(digest(r2Current.manifestJson), confirmed.manifestSha256)
+        assertEquals(r2, readListPointer(noteId))
+        event("r2-confirmed job=${confirmed.id} version=$r2 revision=${confirmed.revision} note=$noteId")
+        compose.onNodeWithTag("note-upload-history-close").performClick()
+        awaitText("note-sync-line-$noteId", "正文已同步")
+        shot("r2-confirmed-library")
+        openFromLibrary(noteId)
+        awaitText("note-body-sync-status", "正文已同步")
+        shot("r2-confirmed-editor")
+        assertEquals(r2Document.revision, files.read(noteId).revision)
+    }
+
+    // A02-07: retry from the affected upload card while the original failure is still active.
+    @Test fun recoverableFailureShowsReasonAndInPlaceRetry() {
+        login("notes-qa-alice")
+        val (_, r2) = prepare(false)
+        val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(r2)
+        // 持续 503 直到用例显式清除：避免自动退避重试在页面观察前把故障次数耗尽。
+        qa("fault?kind=part&versionId=$r2&count=0")
+        submit(r2)
+        showLibrary()
+        val waiting = awaitPhase(r2, NoteUploadPhase.WaitingForNetwork)
+        showUploadHistory()
+        val card = "note-upload-${waiting.id}"
+        compose.onNodeWithTag(card).performScrollTo().assertIsDisplayed()
+        val problem = textOf(card)
+        assertTrue("任务卡片应显示等待状态，实际内容为 $problem", problem.contains("等待网络或服务器确认"))
+        assertTrue("任务卡片应显示失败原因，实际内容为 $problem", problem.contains("服务器暂时未确认保存"))
+        assertTrue("等待期间应记录失败尝试：${waiting.consecutiveFailures}", waiting.consecutiveFailures >= 1)
+        shot("waiting-before-user-action")
+        val workManager = WorkManager.getInstance(context)
+        fun workIds() = workManager.getWorkInfosForUniqueWork("note-upload-${waiting.id}")
+            .get(5, TimeUnit.SECONDS).map { it.id }.toSet()
+        val originalWork = workIds()
+        assertTrue(originalWork.isNotEmpty())
+        compose.onNodeWithTag("note-upload-resume-${waiting.id}")
+            .performScrollTo().assertIsEnabled().performClick()
+        compose.waitUntil(20_000) { (workIds() - originalWork).isNotEmpty() }
+        event("direct-retry job=${waiting.id} version=$r2 revision=${snapshot.revision}")
+        qa("fault?kind=none")
+
+        val uploaded = awaitPhase(r2, NoteUploadPhase.Uploaded)
+        assertEquals(waiting.id, uploaded.id)
+        assertEquals(snapshot.noteId, uploaded.noteId)
+        assertEquals(snapshot.revision, uploaded.revision)
+        assertEquals(listOf(waiting.id), jobs.jobs().filter { it.versionId == r2 }.map { it.id })
+        val current = runBlocking { reader().getCurrentNativeNoteVersion(snapshot.noteId).data!! }
+        assertEquals(snapshot.noteId, current.upload.noteId)
+        assertEquals(r2, current.upload.versionId)
+        assertEquals(r2, current.upload.currentVersionId)
+        assertEquals(snapshot.inputJson, current.inputJson)
+        assertEquals(snapshot.manifestJson, current.manifestJson)
+        assertEquals(digest(snapshot.inputJson), uploaded.inputSha256)
+    }
+
+    // A02-07: pause during the recoverable failure, clear it, then resume from the page with the same
+    // job/version; /current reads back R2's body, revision and material digests.
+    @Test fun pausedFailureResumesSameJobAndVersionAndReadsBackCurrent() {
+        login("notes-qa-alice")
+        val (_, r2) = prepare(false)
+        val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(r2)
+        val noteId = snapshot.noteId
+        qa("fault?kind=part&versionId=$r2&count=0")
+        submit(r2)
+        showLibrary()
+        val waiting = awaitPhase(r2, NoteUploadPhase.WaitingForNetwork)
+        showUploadHistory()
+        compose.onNodeWithTag("note-upload-${waiting.id}").performScrollTo().assertIsDisplayed()
+        shot("waiting-before-pause")
+        compose.onNodeWithTag("note-upload-pause-${waiting.id}").performScrollTo().performClick()
+        awaitPhase(r2, NoteUploadPhase.Paused)
+        qa("fault?kind=none")
+        compose.onNodeWithTag("note-upload-resume-${waiting.id}").performScrollTo().performClick()
+        val uploaded = awaitPhase(r2, NoteUploadPhase.Uploaded)
+        assertEquals("页面继续必须沿用同一 jobId", waiting.id, uploaded.id)
+        assertEquals("页面继续必须沿用同一 versionId", r2, uploaded.versionId)
+
+        val current = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
+        assertEquals(noteId, current.upload.noteId)
+        assertEquals(r2, current.upload.versionId)
+        assertEquals(snapshot.revision, uploaded.revision)
+        assertEquals(snapshot.inputJson, current.inputJson)
+        assertEquals(snapshot.manifestJson, current.manifestJson)
+        assertEquals("冻结稿与页面继续任务应共享同一输入摘要", digest(snapshot.inputJson), uploaded.inputSha256)
+        assertEquals(digest(snapshot.inputJson), digest(current.inputJson))
+        assertEquals(digest(snapshot.manifestJson), digest(current.manifestJson))
+        assertEquals("上传验收固定稿A", Json.parseToJsonElement(current.inputJson).jsonObject.getValue("note").jsonObject.string("title"))
+        shot("uploaded-after-pause-resume")
+    }
+
+    /** 通过正式编辑页的 Markdown 源码输入面写入正文，等仓库把新修订保存到磁盘。 */
+    private fun editBodyThroughProductionEditor(text: String) {
+        val activity = checkNotNull(editor)
+        compose.waitUntil(10_000) { activity.model.selectedId.value != null }
+        val document = activity.model.notes.state.value.documents.getValue(activity.model.selectedId.value!!)
+        val blockId = document.blocks.first { it.string("kind") == "markdown" }.string("id")
+        val mode = "markdown-mode-$blockId"
+        if (compose.onAllNodes(hasTestTag(mode) and hasText("Markdown 源码")).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag(mode).performScrollTo().performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag(mode) and hasText("富文本")).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.runOnUiThread {
+            val target = descendants(activity.window.decorView).filterIsInstance<MarkdownEditText>().first()
+            target.requestFocus(); target.setText(text); target.setSelection(target.text.length)
+        }
+        compose.waitForIdle(); closeSoftKeyboard(); compose.waitForIdle()
+        compose.waitUntil(20_000) {
+            val note = activity.model.notes.state.value.documents.getValue(document.id)
+            val saved = activity.model.notes.state.value.savedRevisions[document.id]
+            saved == note.revision && note.blocks.any { it.string("text").contains(text) }
+        }
+    }
+
+    private fun descendants(view: android.view.View): List<android.view.View> = listOf(view) +
+        if (view is android.view.ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
+
+    private fun finishThroughProductionPage(noteId: String): String {
+        val model = checkNotNull(editor).model
+        compose.onNodeWithTag("note-finish").performClick()
+        compose.onNodeWithTag("note-confirm-finish").performClick()
+        compose.waitUntil(30_000) {
+            val completion = model.completion.value ?: return@waitUntil false
+            model.materials.state.value.entries.any { it.id == completion.versionId && it.phase == NoteMaterialPhase.Ready }
+        }
+        val completion = checkNotNull(model.completion.value)
+        assertEquals(noteId, completion.noteId)
+        compose.onNodeWithTag("note-continue-editing").performClick()
+        return completion.versionId
+    }
+
+    private fun textOf(tag: String): String {
+        val node = hasTestTag(tag)
+        return compose.onAllNodes(node or hasAnyAncestor(node), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+            .joinToString(" ") { it.text }
+    }
+
+    private fun awaitText(tag: String, text: String) {
+        compose.waitUntil(20_000) { textOf(tag).contains(text) }
+    }
+
+    private fun openFromLibrary(noteId: String) {
+        val previous = editor
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        compose.onNodeWithTag("note-open-$noteId").performClick()
+        compose.waitUntil(10_000) {
+            instrumentation.runOnMainSync {
+                editor = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<NativeNotesActivity>().firstOrNull()
+            }
+            editor?.model?.selectedId?.value == noteId
+        }
+        if (previous != null && previous !== editor) instrumentation.runOnMainSync { previous.finish() }
+    }
+
+    private fun readCurrent(noteId: String) = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
+
+    private fun readListPointer(noteId: String) = runBlocking {
+        reader().listNativeNotes(offset = 0, limit = 50).data!!.items.single { it.noteId == noteId }.currentVersionId
+    }
+
+    private fun awaitHeld(version: String, previousCalls: Int) {
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            val summary = summary()
+            val held = summary.getValue("heldCalls").jsonPrimitive.int
+            val heldVersion = summary.getValue("holdVersionId").let { if (it is kotlinx.serialization.json.JsonNull) null else it.jsonPrimitive.content }
+            if (held > previousCalls && heldVersion == version) return
+            Thread.sleep(250)
+        }
+        fail("隔离宿主始终未扣留 $version 的 /complete 成功应答")
+    }
+
+    private fun digest(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
     private fun login(username: String) {
         showMain()
         compose.onNodeWithTag("pim-nav-settings").performClick()
@@ -212,16 +547,22 @@ class NativeNoteUploadTest {
         val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(tokens, AuthRefreshCoordinator(tokens, AuthRefreshOperation { _, _ -> AuthRefreshResult.Rejected }), settings)).build()
         return ApiClientProvider(client, Json { ignoreUnknownKeys = true }, settings).noteUploadApiService(binding)
     }
-    private fun qa(path: String): String {
+    private fun summary() = Json.parseToJsonElement(qa("summary")).jsonObject
+
+    private fun event(message: String) { qa("event", message) }
+
+    private fun qa(path: String, body: String? = null): String {
         val origin = PimServerEndpoints.from(base).trustedOrigin
-        return OkHttpClient().newCall(Request.Builder().url("$origin/__qa/$path").build()).execute().use { response ->
+        val request = Request.Builder().url("$origin/__qa/$path")
+        if (body != null) request.post(body.toRequestBody())
+        return qaClient.newCall(request.build()).execute().use { response ->
             check(response.isSuccessful); response.body!!.string()
         }
     }
     private fun shot(name: String) {
         compose.waitForIdle()
         val profile = InstrumentationRegistry.getArguments().getString("nativeNotesQaProfile", "phone").replace(Regex("[^a-zA-Z0-9_-]"), "_")
-        val folder = File(context.getExternalFilesDir(null), "native-note-upload-qa").apply { mkdirs() }
+        val folder = File(context.filesDir, "native-note-upload-qa").apply { mkdirs() }
         val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return
         File(folder, "$profile-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()

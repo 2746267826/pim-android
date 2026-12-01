@@ -51,6 +51,7 @@ internal fun NoteLibraryScreen(
     onNoteSearchLoadMore: () -> Unit = {},
     onRetryNoteSearch: () -> Unit = {},
     onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
+    deviceOffline: Boolean = false,
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -243,14 +244,11 @@ internal fun NoteLibraryScreen(
                         currentTarget,
                         jobsLoaded = uploads.loaded,
                         loadFailed = uploads.loadFailed,
+                        deviceOffline = deviceOffline,
                     )
                 }
                 val bodyUpload = bodySync?.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
-                val uploadNotice = if (currentTarget != null && note != null) {
-                    noteUploadNotice(bodyUpload)
-                } else {
-                    noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
-                }
+                val uploadNotice = noteUploadNotice(bodyUpload)
                 OutlinedCard(
                     onClick = { onOpen(entry.id) }, enabled = !entry.damaged && !busy,
                     modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}"),

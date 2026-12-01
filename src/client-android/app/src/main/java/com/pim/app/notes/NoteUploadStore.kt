@@ -39,7 +39,6 @@ data class NoteUploadJob(
 internal fun NoteUploadJob.queuedForExplicitRetry(): NoteUploadJob = copy(
     phase = NoteUploadPhase.Queued,
     problem = null,
-    retryNotBeforeMillis = 0,
     consecutiveFailures = 0,
 )
 

@@ -55,8 +55,12 @@ class NoteA03CleanupTest {
     @Test fun singleNoteFailureOpensOnlyItsAssociatedUploadRecord() {
         val first = document("项目周会")
         val second = document("阅读随记")
-        val failed = uploadJob(first.id, NoteUploadPhase.Failed)
-        val uploaded = uploadJob(second.id, NoteUploadPhase.Uploaded)
+        val failed = uploadJob(first.id, NoteUploadPhase.Failed).copy(revision = first.revision)
+        val uploaded = uploadJob(second.id, NoteUploadPhase.Uploaded).copy(revision = second.revision)
+        val target = NoteUploadTarget(
+            com.pim.core.network.BoundUploadSession(failed.serverIdentity, failed.ownerId),
+            failed.ownerName,
+        )
         compose.setContent {
             PimTheme {
                 NoteLibraryScreen(
@@ -68,6 +72,7 @@ class NoteA03CleanupTest {
                     onOpen = {},
                     onExit = null,
                     uploads = NoteUploadsState(loaded = true, jobs = listOf(failed, uploaded)),
+                    currentTarget = target,
                 )
             }
         }

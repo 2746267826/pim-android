@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pim.app.status.NetworkAvailability
 import kotlinx.coroutines.launch
 
 @Composable
@@ -19,6 +20,9 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
+    val network by model.networkAvailability.collectAsStateWithLifecycle(
+        NetworkAvailability.Restricted,
+    )
     val autoSubmitAuthorization by model.uploads.autoSubmitAuthorization.collectAsStateWithLifecycle()
     val asr by model.asr.state.collectAsStateWithLifecycle()
     val artifacts by model.artifacts.state.collectAsStateWithLifecycle()
@@ -86,6 +90,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             },
             onOpen = { id -> if (id != null) context.startActivity(NativeNotesActivity.intent(context, id, true)) },
             onExit = null, uploads = uploads, currentTarget = target, autoSubmitAuthorization = autoSubmitAuthorization,
+            deviceOffline = network == NetworkAvailability.Unavailable,
             onEnableAutoSubmit = model::enableAutoSubmit, onRevokeAutoSubmit = model::revokeAutoSubmit,
             onResumeUpload = model::resumeUpload, onPauseUpload = model::pauseUpload,
             asrTaskCount = asr.tasks.size, onAsr = { showAsr = true },

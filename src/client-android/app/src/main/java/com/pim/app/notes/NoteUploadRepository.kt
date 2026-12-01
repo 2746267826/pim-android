@@ -214,8 +214,11 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     suspend fun resume(id: String) = withContext(Dispatchers.IO) {
         val old = store.read(id)
         check(target()?.binding == BoundUploadSession(old.serverIdentity, old.ownerId)) { "Please sign in to the original account and server" }
-        if (old.phase !in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) {
-            store.update(id) { it.queuedForExplicitRetry() }
+        val job = store.update(id) {
+            if (it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) it
+            else it.queuedForExplicitRetry()
+        }
+        if (job.phase == NoteUploadPhase.Queued) {
             refresh(); enqueue(id, ExistingWorkPolicy.REPLACE)
         }
     }

@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import androidx.work.NetworkType
 import com.pim.core.network.BoundUploadSession
 
 /**
@@ -111,6 +112,7 @@ internal fun noteBodySyncStatus(
     localDraftPending: Boolean = false,
     jobsLoaded: Boolean = true,
     loadFailed: Boolean = false,
+    deviceOffline: Boolean = false,
 ): NoteBodySyncStatus {
     val binding = target?.binding
         ?: return bodySyncStatus(
@@ -132,14 +134,14 @@ internal fun noteBodySyncStatus(
             detail = "正在读取上传记录，暂不能确认正文同步",
         )
     }
+    val offline = deviceOffline && noteUploadNetworkType(binding.serverIdentity) == NetworkType.CONNECTED
     val scoped = jobs.filter { job ->
         job.noteId == noteId && BoundUploadSession(job.serverIdentity, job.ownerId) == binding
     }
-    val current = scoped.filter { it.revision == revision }
-        .maxWithOrNull(compareBy<NoteUploadJob> { it.createdAtMillis }.thenBy { it.id })
+    val current = latestUploadJobForNote(scoped.filter { it.revision == revision }, noteId)
     if (localDraftPending) {
         return bodySyncStatus(
-            NoteBodySyncState.PendingLocalEdit,
+            if (offline) NoteBodySyncState.OfflinePending else NoteBodySyncState.PendingLocalEdit,
             revision,
             detail = "当前编辑尚未保存到本机，不能视为已同步",
             job = current,
@@ -149,7 +151,7 @@ internal fun noteBodySyncStatus(
         if (scoped.isNotEmpty()) {
             val olderConfirmed = scoped.any { it.revision < revision && it.confirmsServerCurrentVersion() }
             return bodySyncStatus(
-                NoteBodySyncState.PendingLocalEdit,
+                if (offline) NoteBodySyncState.OfflinePending else NoteBodySyncState.PendingLocalEdit,
                 revision,
                 detail = if (olderConfirmed) {
                     "服务器确认的是较早的冻结版本；本机 r$revision 尚未上传"
@@ -172,6 +174,11 @@ internal fun noteBodySyncStatus(
         )
     }
     if (current.confirmsServerCurrentVersion()) {
+        if (offline) return bodySyncStatus(
+            NoteBodySyncState.Unknown,
+            revision,
+            detail = "设备已断网，暂不能核对云端当前版本",
+        )
         return bodySyncStatus(NoteBodySyncState.Synced, revision, job = current)
     }
     val receipt = current.serverUpload
@@ -201,13 +208,13 @@ internal fun noteBodySyncStatus(
             job = current,
         )
         NoteUploadPhase.WaitingForNetwork -> bodySyncStatus(
-            NoteBodySyncState.OfflinePending,
+            if (offline) NoteBodySyncState.OfflinePending else NoteBodySyncState.NeedsRetry,
             revision,
             detail = current.problem ?: "等待网络或服务器确认",
             job = current,
         )
         NoteUploadPhase.Queued, NoteUploadPhase.Uploading -> bodySyncStatus(
-            NoteBodySyncState.InProgress,
+            if (offline) NoteBodySyncState.OfflinePending else NoteBodySyncState.InProgress,
             revision,
             job = current,
         )

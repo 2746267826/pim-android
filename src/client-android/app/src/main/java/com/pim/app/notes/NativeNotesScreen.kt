@@ -65,6 +65,7 @@ fun NativeNotesScreen(
     onContinueRecording: (RecordingSession) -> Unit = {},
     onRetryLibraryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
     onRefreshLibrary: () -> Unit = {},
+    deviceOffline: Boolean = false,
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -89,7 +90,7 @@ fun NativeNotesScreen(
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
                     onLegacyQuickNotes = legacyMigrationActions.open,
                     onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
-                    onRefreshNotes = onRefreshLibrary)
+                    onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline)
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
@@ -128,6 +129,7 @@ fun NativeNotesScreen(
                     localDraftPending = !saved,
                     jobsLoaded = uploads.loaded,
                     loadFailed = uploads.loadFailed,
+                    deviceOffline = deviceOffline,
                 )
                 val bodyUpload = bodySync.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
                 val saveProblem = state.saveProblems[note.id]

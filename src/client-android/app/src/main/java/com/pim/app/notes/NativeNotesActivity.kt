@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.pim.app.recording.*
+import com.pim.app.status.NetworkAvailability
 import com.pim.app.ui.theme.PimTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
@@ -103,6 +104,9 @@ class NativeNotesActivity : ComponentActivity() {
             val materials by model.materials.state.collectAsStateWithLifecycle()
             val completion by model.completion.collectAsStateWithLifecycle()
             val uploads by model.uploads.state.collectAsStateWithLifecycle()
+            val network by model.networkAvailability.collectAsStateWithLifecycle(
+                NetworkAvailability.Restricted,
+            )
             val autoSubmitAuthorization by model.uploads.autoSubmitAuthorization.collectAsStateWithLifecycle()
             val asr by model.asr.state.collectAsStateWithLifecycle()
             val artifacts by model.artifacts.state.collectAsStateWithLifecycle()
@@ -197,6 +201,7 @@ class NativeNotesActivity : ComponentActivity() {
                         }
                     }, completion = completion, onDismissCompletion = model::dismissCompletion, onDismissMessage = model::dismissMessage,
                     uploads = uploads, uploadTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
+                    deviceOffline = network == NetworkAvailability.Unavailable,
                     onAuthorizeAutoSubmit = model::enableAutoSubmit, onRevokeAutoSubmit = model::revokeAutoSubmit,
                     onEnableAutoSubmit = model::enableAutoSubmit, onUpload = model::submitUpload,
                     onResumeUpload = model::resumeUpload, onPauseUpload = model::pauseUpload,

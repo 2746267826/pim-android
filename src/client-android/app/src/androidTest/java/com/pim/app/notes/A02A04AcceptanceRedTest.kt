@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -511,27 +512,299 @@ class A02A04AcceptanceRedTest {
         )
     }
 
+    @Test
+    fun libraryClearsSearchResultsWhenTheAccountChanges() {
+        val local = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
+        val aliceResult = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        val bobResult = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+        val bobToken = "synthetic-second-account-access-token"
+        startSyntheticSearchSession(local, aliceResult, secondAccount = bobToken to bobResult)
+
+        fun submit() {
+            compose.onNode(hasTestTag("notes-fulltext-open")).performScrollTo().performClick()
+            compose.onNode(hasTestTag("note-fulltext-search-query") and hasSetTextAction())
+                .performScrollTo().performTextReplacement("梯度")
+            compose.onNode(hasTestTag("note-fulltext-search-submit")).performScrollTo().performClick()
+        }
+
+        submit()
+        val previousResult = hasTestTag("note-fulltext-result-$aliceResult")
+        compose.waitUntil(20_000) { compose.onAllNodes(previousResult).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(previousResult).performScrollTo().assertIsDisplayed()
+        assertEquals(1, searchRequests.size)
+
+        check(checkNotNull(searchTokens).saveTokens(
+            accessToken = bobToken,
+            refreshToken = "synthetic-second-account-refresh-token",
+            expiresAt = "2099-01-01T00:00:00Z",
+            serverUrl = checkNotNull(searchSettings).getBaseUrl(),
+            ownerId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            ownerName = "合成搜索账号乙",
+        ))
+        compose.waitForIdle()
+        compose.onNode(previousResult).assertDoesNotExist()
+        assertEquals("换账号后不得自动提交上一账号的查询", 1, searchRequests.size)
+
+        submit()
+        val nextResult = hasTestTag("note-fulltext-result-$bobResult")
+        compose.waitUntil(20_000) { compose.onAllNodes(nextResult).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(nextResult).performScrollTo().assertIsDisplayed()
+        compose.onNode(previousResult).assertDoesNotExist()
+        assertEquals(2, searchRequests.size)
+        assertEquals("Bearer $bobToken", searchRequests[1].getHeader("Authorization"))
+    }
+
+    // --- A04-03 同词三序、后页失败重试与命中返回现场 -------------------------------------------
+
+    @Test
+    fun libraryFullTextSearchKeepsWordAcrossSortsPagesAndBack() {
+        val local = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
+        val pageOneServerIds = (1..19).map(::syntheticServerNoteId)
+        val secondPageId = syntheticServerNoteId(20)
+        // 第二页命中也是本机可打开的真实笔记，才能核“命中返回”而不是只核结果卡片。
+        createNote("第二页梯度记录", createdMillis = AT_2026_11_13_08_00, body = "第二页正文。", id = secondPageId)
+        startSyntheticPagedSearchSession(local, pageOneServerIds, secondPageId)
+
+        val entryMatcher = hasText("全文搜索", substring = true) and hasClickAction()
+        compose.onAllNodes(entryMatcher)[0].performScrollTo().performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasSetTextAction())[0]
+            .performScrollTo()
+            .performTextReplacement("梯度")
+        compose.onAllNodes(hasTestTag("note-fulltext-search-submit") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
+        compose.waitUntil(30_000) {
+            searchRequests.size == 1 &&
+                searchResultIds().size == 20
+        }
+        assertSearchRequest(searchRequests[0], expectedSort = "relevance", expectedPage = "1")
+        assertEquals("默认相关度应使用响应行序", pageOneServerIds + local, searchResultIds())
+
+        // 1) 最近编辑：同一关键词重查，服务器给出另一行序。
+        compose.onAllNodes(hasTestTag("note-fulltext-sort-RecentEdited") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
+        compose.onAllNodes(hasTestTag("note-fulltext-search-submit") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
+        compose.waitUntil(30_000) {
+            searchRequests.size == 2 &&
+                searchResultIds().firstOrNull() == pageOneServerIds[0] &&
+                searchResultIds().getOrNull(1) == local
+        }
+        assertSearchRequest(searchRequests[1], expectedSort = "recent_edited", expectedPage = "1")
+        assertEquals("最近编辑应使用响应行序", listOf(pageOneServerIds[0], local) + pageOneServerIds.drop(1), searchResultIds())
+
+        // 2) 最近创建：同一关键词再查，服务器给出第三种行序。
+        compose.onAllNodes(hasTestTag("note-fulltext-sort-RecentCreated") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
+        compose.onAllNodes(hasTestTag("note-fulltext-search-submit") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
+        compose.waitUntil(30_000) {
+            searchRequests.size == 3 &&
+                searchResultIds().firstOrNull() == local
+        }
+        assertSearchRequest(searchRequests[2], expectedSort = "recent_created", expectedPage = "1")
+        val createdOrder = listOf(local) + pageOneServerIds
+        assertEquals("最近创建应使用响应行序", createdOrder, searchResultIds())
+
+        // 3) 后页首次失败：保留第一页，给出可重试错误，不得把失败伪装成空结果。
+        compose.onAllNodes(hasTestTag("note-fulltext-search-more") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
+        compose.waitUntil(30_000) { searchRequests.size == 4 }
+        assertEquals("加载更多必须续第 2 页", "2", searchRequests[3].requestUrl?.queryParameter("page"))
+        assertEquals("加载更多沿用最近创建排序", "recent_created", searchRequests[3].requestUrl?.queryParameter("sort"))
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasText("服务暂不可用（503）", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("后页失败应保留第一页的所有身份及行序", createdOrder, searchResultIds())
+        assertTrue(
+            "后页失败不得丢掉已加载的第一页：${visibleTexts()}",
+            compose.onAllNodes(hasText("已加载 20 / 21 篇", substring = true)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "后页失败不得凭空显示第二页结果",
+            compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId")).fetchSemanticsNodes().isEmpty(),
+        )
+
+        // 4) 重试只补第 2 页：按身份追加，不重复第一页，也不重发首页。
+        compose.onAllNodes(hasTestTag("note-fulltext-search-retry") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
+        compose.waitUntil(30_000) {
+            searchRequests.size == 5 &&
+                compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId")).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("重试仍续第 2 页", "2", searchRequests[4].requestUrl?.queryParameter("page"))
+        assertEquals("重试沿用最近创建排序", "recent_created", searchRequests[4].requestUrl?.queryParameter("sort"))
+        assertEquals("重试沿用同一关键词", "梯度", searchRequests[4].requestUrl?.queryParameter("q"))
+        assertTrue(
+            "重试成功后应显示已加载页与总数：${visibleTexts()}",
+            compose.onAllNodes(hasText("已加载 21 / 21 篇", substring = true)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertEquals(
+            "同一笔记不得重复追加",
+            1,
+            compose.onAllNodes(hasTestTag("note-fulltext-result-$local")).fetchSemanticsNodes().size,
+        )
+        assertEquals(
+            "第二页笔记不得重复追加",
+            1,
+            compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId")).fetchSemanticsNodes().size,
+        )
+        assertEquals("续页结果按身份追加至第一页之后", createdOrder + secondPageId, searchResultIds())
+
+        // 5) 打开第二页命中再返回：页码、排序、查询和滚动位置都要保留。
+        val hit = compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId") and hasClickAction())[0]
+        hit.performScrollTo().assertIsDisplayed()
+        compose.waitForIdle()
+        val topBeforeOpen = resultTop(secondPageId)
+        assertNotNull("打开前应能定位第二页命中", topBeforeOpen)
+        hit.performClick()
+        val editor = awaitResumedActivity(NativeNotesActivity::class.java)
+        assertEquals("结果必须打开被返回的笔记身份", secondPageId, editor.intent.data?.lastPathSegment)
+        assertEquals("导航必须携带当前查询词", "梯度", editor.intent.getStringExtra("native_note_search_query"))
+        assertEquals("导航必须携带命中字段", "body", editor.intent.getStringExtra("native_note_search_field"))
+        assertEquals("导航必须携带命中位置", 1, editor.intent.getIntExtra("native_note_search_index", -1))
+
+        Espresso.pressBack()
+        awaitResumedActivity(MainActivity::class.java)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "返回后应保留同一关键词",
+            compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasText("梯度"))
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后应保留最近创建排序",
+            compose.onAllNodes(hasTestTag("note-fulltext-sort-RecentCreated") and androidx.compose.ui.test.isSelected())
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后应保留已加载的第 2 页",
+            compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId")).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后应保留已加载总数",
+            compose.onAllNodes(hasText("已加载 21 / 21 篇", substring = true)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        val topAfterBack = resultTop(secondPageId)
+        assertNotNull("返回后第二页命中应仍在结果中", topAfterBack)
+        assertTrue(
+            "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
+            kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
+        )
+        assertEquals("返回不应重新发起搜索", 5, searchRequests.size)
+    }
+
     // --- 装配辅助 ---------------------------------------------------------------------------
+
+    private fun assertSearchRequest(request: RecordedRequest, expectedSort: String, expectedPage: String) {
+        val url = checkNotNull(request.requestUrl) { "搜索请求缺少 URL" }
+        assertEquals("搜索路径必须是契约中的笔记域搜索", "/api/v1/search", url.encodedPath)
+        assertEquals("搜索词必须是用户输入的词", "梯度", url.queryParameter("q"))
+        assertEquals("搜索范围必须限定笔记域", "note", url.queryParameter("scope"))
+        assertEquals("匹配方式必须是全部包含", "all", url.queryParameter("match"))
+        assertEquals("排序必须发给服务端", expectedSort, url.queryParameter("sort"))
+        assertEquals("页码", expectedPage, url.queryParameter("page"))
+        assertEquals("分页大小", "20", url.queryParameter("pageSize"))
+    }
+
+    private fun searchResultIds(): List<String> =
+        compose.onAllNodes(SemanticsMatcher("全文搜索结果卡片") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("note-fulltext-result-") == true
+        }).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag].removePrefix("note-fulltext-result-") }
+
+    private fun resultTop(noteId: String): Float? =
+        compose.onAllNodes(hasTestTag("note-fulltext-result-$noteId"))
+            .fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
+
+    private fun syntheticServerNoteId(index: Int): String =
+        java.lang.String.format("%08x-1111-4111-8111-%012x", index, index)
 
     /**
      * 合成服务器搜索：只把 [note] 与一条仅存在于服务器的结果作为笔记域命中返回，
      * 让“本机过滤”或“按序号取第一篇”都无法冒充正确身份。
      */
-    private fun startSyntheticSearchSession(hitNoteId: String, serverNoteId: String) {
-        val deps = EntryPointAccessors.fromApplication(context, SyncDepsEntryPoint::class.java)
-        val settings = deps.serverSettingsStore()
-        val tokens = deps.tokenManager()
-        val server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
+    private fun startSyntheticSearchSession(
+        hitNoteId: String,
+        serverNoteId: String,
+        secondAccount: Pair<String, String>? = null,
+    ) {
+        installSyntheticSearchServer(object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val url = request.requestUrl
                 if (url?.encodedPath == "/api/v1/search") {
                     searchRequests += request
-                    return jsonMock(searchResponse(url.queryParameter("q") ?: "", hitNoteId, serverNoteId))
+                    val resultId = if (secondAccount != null &&
+                        request.getHeader("Authorization") == "Bearer ${secondAccount.first}") secondAccount.second else serverNoteId
+                    return jsonMock(searchResponse(url.queryParameter("q") ?: "", hitNoteId, resultId))
                 }
                 return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
             }
-        }
+        })
+    }
+
+    /** A04-03：同词三序与后页失败重试，由合成服务器按请求参数决定行序和首次失败。 */
+    private fun startSyntheticPagedSearchSession(
+        localNoteId: String,
+        pageOneServerIds: List<String>,
+        secondPageId: String,
+    ) {
+        val pageTwoAttempts = java.util.concurrent.atomic.AtomicInteger(0)
+        installSyntheticSearchServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl
+                if (url?.encodedPath == "/api/v1/search") {
+                    searchRequests += request
+                    val page = url.queryParameter("page")?.toIntOrNull() ?: 1
+                    val pageSize = url.queryParameter("pageSize")?.toIntOrNull() ?: 20
+                    val sort = url.queryParameter("sort") ?: "relevance"
+                    if (page >= 2 && pageTwoAttempts.incrementAndGet() == 1) {
+                        return MockResponse().setResponseCode(503)
+                            .setHeader("Content-Type", "application/json")
+                            .setBody(
+                                """{"code":503,"data":null,"message":"合成服务暂不可用","timestamp":"2026-12-01T00:00:00Z"}""",
+                            )
+                    }
+                    val ids = when {
+                        page >= 2 -> listOf(secondPageId)
+                        sort == "recent_edited" ->
+                            listOf(pageOneServerIds[0], localNoteId) + pageOneServerIds.drop(1)
+                        sort == "recent_created" -> listOf(localNoteId) + pageOneServerIds
+                        else -> pageOneServerIds + localNoteId
+                    }
+                    return jsonMock(
+                        pagedSearchResponse(
+                            query = url.queryParameter("q") ?: "",
+                            match = url.queryParameter("match") ?: "all",
+                            sort = sort,
+                            page = page,
+                            pageSize = pageSize,
+                            ids = ids,
+                            totalCount = 21,
+                        ),
+                    )
+                }
+                return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
+            }
+        })
+    }
+
+    private fun installSyntheticSearchServer(dispatcher: Dispatcher) {
+        val deps = EntryPointAccessors.fromApplication(context, SyncDepsEntryPoint::class.java)
+        val settings = deps.serverSettingsStore()
+        val tokens = deps.tokenManager()
+        val server = MockWebServer()
+        server.dispatcher = dispatcher
         server.start()
         searchMock = server
         oldBaseUrl = settings.getBaseUrl()
@@ -666,6 +939,62 @@ class A02A04AcceptanceRedTest {
             .toString()
     }
 
+    /** A04-03 夹具：响应回显请求条件，行序由 [ids] 决定，用于核两种时间排序与续页。 */
+    private fun pagedSearchResponse(
+        query: String,
+        match: String,
+        sort: String,
+        page: Int,
+        pageSize: Int,
+        ids: List<String>,
+        totalCount: Int,
+    ): String {
+        val items = JSONArray().also { array -> ids.forEach { array.put(searchItem(it)) } }
+        val totalPages = if (totalCount == 0) 0 else (totalCount + pageSize - 1) / pageSize
+        val data = JSONObject()
+            .put("query", query)
+            .put("scope", "note")
+            .put("match", match)
+            .put("sort", sort)
+            .put("page", page)
+            .put("pageSize", pageSize)
+            .put("totalCount", totalCount)
+            .put("totalPages", totalPages)
+            .put("generatedAt", "2026-12-01T00:00:00Z")
+            .put("items", items)
+            .put(
+                "groups",
+                JSONArray().put(
+                    JSONObject()
+                        .put("domain", "note")
+                        .put("label", "笔记")
+                        .put("totalCount", totalCount)
+                        .put("items", items),
+                ),
+            )
+        return JSONObject()
+            .put("code", 0)
+            .put("data", data)
+            .put("message", "ok")
+            .put("timestamp", "2026-12-01T00:00:00Z")
+            .toString()
+    }
+
+    private fun searchItem(noteId: String): JSONObject = JSONObject()
+        .put("id", noteId)
+        .put("domain", "note")
+        .put("moduleName", "笔记")
+        .put("type", "note")
+        .put("title", "梯度结果 ${noteId.takeLast(4)}")
+        .put("snippet", "服务器返回的正文命中片段。")
+        .put("url", "/notes/$noteId")
+        .put("sourceState", "server")
+        .put("matchedFields", JSONArray().put("body"))
+        .put(
+            "fieldLocations",
+            JSONArray().put(JSONObject().put("field", "body").put("label", "正文").put("index", 1)),
+        )
+
     private fun resultTexts(noteId: String): List<String> =
         compose.onAllNodes(hasAnyAncestor(hasTestTag("note-fulltext-result-$noteId")), useUnmergedTree = true)
             .fetchSemanticsNodes()
@@ -693,11 +1022,17 @@ class A02A04AcceptanceRedTest {
      * 合成创建态：经生产 [NoteFileStore.save] 一次写入 `note.json`，创建后不再更新，
      * 因此“创建后未编辑”的笔记其最后编辑必须与创建一致。后续真实编辑走 [editNote]。
      */
-    private fun createNote(title: String, createdMillis: Long, body: String): String {
+    private fun createNote(
+        title: String,
+        createdMillis: Long,
+        body: String,
+        id: String = newNoteId(),
+    ): String {
         val seed = NoteDocument.create()
         val document = seed.copy(
             source = JsonObject(
                 seed.source + mapOf(
+                    "id" to JsonPrimitive(id),
                     "title" to JsonPrimitive(title),
                     "createdAtMillis" to JsonPrimitive(createdMillis),
                     // 合成夹具给“创建后未再编辑”的笔记一个已知的最后编辑时刻（等于创建时刻）。

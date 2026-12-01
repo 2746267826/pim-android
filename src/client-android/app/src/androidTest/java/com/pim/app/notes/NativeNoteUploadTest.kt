@@ -540,6 +540,12 @@ class NativeNoteUploadTest {
 
         // 笔记库的云端入口仍可按需恢复整份笔记；不是只剩一个无法打开的回执。
         showLibrary()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-cloud-refresh"))
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("notes-cloud-refresh") and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("notes-cloud-refresh").performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodes(hasTestTag("cloud-note-open-$noteId")).fetchSemanticsNodes().isNotEmpty()
         }

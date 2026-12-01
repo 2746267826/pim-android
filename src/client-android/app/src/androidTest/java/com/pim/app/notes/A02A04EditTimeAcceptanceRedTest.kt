@@ -64,6 +64,10 @@ class A02A04EditTimeAcceptanceRedTest {
         recordings = deps.recordings()
         materials = deps.materials()
         compose.waitForIdle()
+        assertTrue(
+            "底部导航应有“笔记”入口",
+            compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction()).fetchSemanticsNodes().isNotEmpty(),
+        )
         compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction())[0].performClick()
         compose.waitUntil(30_000) {
             notes.state.value.loaded && recordings.state.value.initialized && materials.state.value.loaded
@@ -127,8 +131,9 @@ class A02A04EditTimeAcceptanceRedTest {
         assertEquals("保存材料不得改写创建时间：${rowTexts(id)}", createdToken, creationToken(id))
 
         // 随后对同一快照补组包、读回并重开：最后编辑保持本次保存时间，不再随快照/受理时间推进。
+        val frozenRevision = notes.state.value.documents.getValue(id).revision
         val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
-        assertEquals("同一快照 revision 不变", 1L, snapshot.revision)
+        assertEquals("同一快照 revision 不变", frozenRevision, snapshot.revision)
         runBlocking { notes.reload() }
         scrollToRow(id)
         assertEquals("读回同一快照后“最后编辑”不得变化", editedToken, editToken(id))

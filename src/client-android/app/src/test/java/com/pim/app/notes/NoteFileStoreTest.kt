@@ -86,6 +86,30 @@ class NoteFileStoreTest {
         assertThrows(IllegalArgumentException::class.java) { restoredStore.installCloudDocument(note, materials) }
     }
 
+    @Test fun cloudRevisionReplacementPublishesOnlyAfterTheCompleteStageIsVerified() {
+        val id = newNoteId()
+        val original = NoteDocument(JsonObject(NoteDocument.create().source + mapOf(
+            "id" to JsonPrimitive(id),
+            "title" to JsonPrimitive("旧版标题"),
+            "blocks" to JsonArray(listOf(markdownBlock("旧版正文"))),
+        )))
+        store.installCloudDocument(original, emptyMap())
+        val updated = NoteDocument(JsonObject(original.source + mapOf(
+            "revision" to JsonPrimitive(1L),
+            "title" to JsonPrimitive("新版标题"),
+            "blocks" to JsonArray(listOf(markdownBlock("新版正文"))),
+        )))
+
+        val staging = store.stageCloudDocument(updated, emptyMap())
+        assertEquals("旧版在暂存期间必须保持可读", original, store.read(id))
+        assertTrue(staging.isDirectory)
+
+        store.publishStagedCloudDocument(staging, id)
+        assertEquals("完整暂存通过后才原子发布新版", updated, store.read(id))
+        assertFalse("发布后暂存目录不得残留", staging.exists())
+        assertTrue(store.entries().none { it.damaged })
+    }
+
     @Test fun documentPackageContainsExactEditableSourceRelativePhotoAndRealInkPng() {
         var note = NoteDocument.create()
         val photo = ByteArrayOutputStream().also { output ->

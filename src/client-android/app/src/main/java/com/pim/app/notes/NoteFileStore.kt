@@ -89,9 +89,24 @@ class NoteFileStore(private val root: File) {
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
-        note.validate()
         val folder = directory(note.id)
         require(!folder.exists()) { "Local note already exists; refusing to replace it" }
+        val staging = stageCloudDocument(note, files)
+        try {
+            check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
+            check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
+        } finally {
+            if (staging.exists()) staging.deleteRecursively()
+        }
+    }
+
+    /**
+     * Writes a complete, validated cloud material set into a staging directory without
+     * touching the visible note. A caller that later proves the local revision is still
+     * clean can publish it with [publishStagedCloudDocument].
+     */
+    internal fun stageCloudDocument(note: NoteDocument, files: Map<String, ByteArray>): File {
+        note.validate()
         val expected = note.blocks.mapNotNull { block -> when (block.string("kind")) {
             "photo" -> photoPath(block)
             "ink" -> inkPath(block)
@@ -130,11 +145,30 @@ class NoteFileStore(private val root: File) {
                 }
             }
             atomicWrite(File(staging, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
-            check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
-            check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
-        } finally {
-            if (staging.exists()) staging.deleteRecursively()
+            return staging
+        } catch (error: Exception) {
+            staging.deleteRecursively()
+            throw error
         }
+    }
+
+    /** Replaces an existing clean cloud copy after the old directory has been kept as a rollback. */
+    @Synchronized
+    internal fun publishStagedCloudDocument(staging: File, noteId: String) {
+        require(staging.parentFile == File(root, ".cloud-staging") && staging.name.startsWith("$noteId-")) {
+            "Cloud staging directory does not belong to this note"
+        }
+        val folder = directory(noteId)
+        require(folder.isDirectory) { "Local cloud note is missing; refusing to publish a replacement" }
+        val backup = File(root, ".cloud-staging/${noteId}-backup-${newNoteId()}")
+        check(folder.renameTo(backup)) { "Cannot keep the previous local cloud note before replacement" }
+        try {
+            check(staging.renameTo(folder)) { "Cannot atomically publish the updated cloud note" }
+        } catch (error: Exception) {
+            check(backup.renameTo(folder)) { "Cannot restore the previous local cloud note" }
+            throw error
+        }
+        backup.deleteRecursively()
     }
 
     /** Returns null only when the entire stable-ID directory is definitely absent. */

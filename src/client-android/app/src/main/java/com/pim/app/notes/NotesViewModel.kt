@@ -11,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -89,6 +90,9 @@ class NotesViewModel @Inject constructor(
     private var noteSearchJob: Job? = null
     private var noteSearchAccount: BoundNoteSearchTarget? = null
     private var noteSearchReadHit: NoteSearchHit? = null
+    private var readingJob: Job? = null
+    private var readingNoteId: String? = null
+    private var readingInputPending = false
 
     init {
         viewModelScope.launch {
@@ -162,6 +166,7 @@ class NotesViewModel @Inject constructor(
 
     fun open(id: String?) {
         if (!busy.value) {
+            if (mutableSearchTarget.value?.noteId != id) stopSearchReading()
             saved["noteId"] = id
             mutableSearchTarget.value = null
             mutableMessage.value = null
@@ -172,6 +177,112 @@ class NotesViewModel @Inject constructor(
     fun openSearchTarget(target: NativeNoteSearchTarget) {
         open(target.noteId)
         mutableSearchTarget.value = target
+    }
+
+    /**
+     * Starts the bounded `/current` reader for one search-opened, already-restored cloud copy.
+     * It only binds when the account/server generation and the on-disk synced revision still
+     * match, so a local note, an edited draft, or another account never enters this loop.
+     */
+    fun startSearchReading() {
+        val target = mutableSearchTarget.value ?: return
+        if (selectedId.value != target.noteId) return
+        if (readingJob?.isActive == true && readingNoteId == target.noteId) return
+        val account = cloudNotes.target() ?: return
+        if (noteSearch.target()?.binding != account.binding) return
+        if (readingBaseline(target.noteId, account) == null) return
+        readingJob?.cancel()
+        readingNoteId = target.noteId
+        readingInputPending = false
+        readingJob = viewModelScope.launch {
+            delay(READING_REFRESH_FIRST_DELAY_MS)
+            var pollDelay = READING_REFRESH_INTERVAL_MS
+            while (true) {
+                val noteId = readingNoteId ?: break
+                if (mutableSearchTarget.value?.noteId != noteId ||
+                    selectedId.value != noteId ||
+                    cloudNotes.target() != account
+                ) break
+                val baseline = readingBaseline(noteId, account)
+                if (baseline != null && networkAvailability.value != NetworkAvailability.Unavailable &&
+                    canApplyReadingUpdate(noteId, baseline, account)
+                ) {
+                    var failed = false
+                    val update = try {
+                        cloudNotes.fetchReadingUpdate(noteId, baseline, account)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        failed = true
+                        null
+                    }
+                    pollDelay = if (failed) {
+                        (pollDelay * 2).coerceAtMost(READING_REFRESH_MAX_INTERVAL_MS)
+                    } else {
+                        READING_REFRESH_INTERVAL_MS
+                    }
+                    if (update != null && canApplyReadingUpdate(noteId, baseline, account)) {
+                        val applied = try {
+                            notes.replaceCloudDocument(update.note, update.files, baseline)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (applied) {
+                            runCatching { searchBindings.markSynced(noteId, account.binding, update.note.revision) }
+                            readingInputPending = false
+                        }
+                    }
+                } else {
+                    pollDelay = READING_REFRESH_INTERVAL_MS
+                }
+                delay(pollDelay)
+            }
+        }
+    }
+
+    fun stopSearchReading() {
+        readingJob?.cancel()
+        readingJob = null
+        readingNoteId = null
+        readingInputPending = false
+    }
+
+    /** The editor reports IME/review ownership here so a remote body never lands under input. */
+    fun setReadingEditorPending(noteId: String, pending: Boolean) {
+        if (mutableSearchTarget.value?.noteId == noteId) readingInputPending = pending
+    }
+
+    private fun readingBaseline(noteId: String, account: CloudNoteTarget): Long? {
+        if (mutableSearchTarget.value?.noteId != noteId || selectedId.value != noteId) return null
+        val state = notes.state.value
+        val document = state.documents[noteId] ?: return null
+        if (state.savedRevisions[noteId] != document.revision) return null
+        val marker = searchBindings.readRecord(noteId) ?: return null
+        if (marker.binding != account.binding || marker.syncedRevision != document.revision) return null
+        return document.revision
+    }
+
+    private fun canApplyReadingUpdate(noteId: String, baseline: Long, account: CloudNoteTarget): Boolean {
+        if (busy.value || readingInputPending) return false
+        if (readingBaseline(noteId, account) != baseline) return false
+        if (cloudNotes.target() != account) return false
+        val recording = recordings.state.value
+        if (recording.preparing) return false
+        if (recording.session?.let { it.active && it.noteId == noteId } == true) return false
+        val upload = uploads.state.value
+        if (upload.jobs.any { job ->
+                job.noteId == noteId && (
+                    job.id in upload.busyJobIds ||
+                        job.phase != NoteUploadPhase.Uploaded ||
+                        job.serverUpload?.hasConflict == true
+                    )
+            }) return false
+        if (materials.state.value.entries.any { it.noteId == noteId && it.phase == NoteMaterialPhase.Preparing }) {
+            return false
+        }
+        return true
     }
 
     fun openNoteSearch() {
@@ -193,6 +304,7 @@ class NotesViewModel @Inject constructor(
 
     private fun resetNoteSearch(keepVisible: Boolean) {
         val visible = keepVisible && mutableNoteSearch.value.visible
+        stopSearchReading()
         noteSearchJob?.cancel()
         noteSearchAccount = null
         noteSearchReadHit = null
@@ -1139,5 +1251,11 @@ class NotesViewModel @Inject constructor(
                 tell("本机记录保留，但未能安排完整材料准备；请检查保存、录音及存储状态后再次结束。没有上传或启动云处理")
             } finally { mutableBusy.value = false }
         }
+    }
+
+    private companion object {
+        const val READING_REFRESH_FIRST_DELAY_MS = 1_000L
+        const val READING_REFRESH_INTERVAL_MS = 2_000L
+        const val READING_REFRESH_MAX_INTERVAL_MS = 30_000L
     }
 }

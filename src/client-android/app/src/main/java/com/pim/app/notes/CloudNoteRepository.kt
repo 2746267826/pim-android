@@ -24,11 +24,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 
 data class CloudNoteEntry(val summary: NativeNoteSummaryDto, val problem: String? = null)
@@ -41,6 +44,14 @@ data class CloudNotesState(
 )
 
 data class CloudNoteTarget(val binding: BoundUploadSession, val generation: Long)
+
+data class CloudReadingUpdate(
+    val target: CloudNoteTarget,
+    val expectedRevision: Long,
+    val versionId: String,
+    val note: NoteDocument,
+    val files: Map<String, ByteArray>,
+)
 
 @Singleton
 class CloudNoteRepository @Inject constructor(
@@ -138,6 +149,53 @@ class CloudNoteRepository @Inject constructor(
     }
 
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory
+
+    /**
+     * Reads `/current` for one already-restored clean cloud copy. The caller must still hold
+     * the exact binding and local revision that was opened from search. All files are verified
+     * before anything is returned; a partial download or identity change leaves the readable
+     * original untouched. A newer response is still rechecked by the caller before publishing.
+     */
+    suspend fun fetchReadingUpdate(
+        noteId: String,
+        expectedRevision: Long,
+        expected: CloudNoteTarget,
+    ): CloudReadingUpdate? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            checkCurrent(expected)
+            val marker = searchBindings?.readRecord(noteId) ?: return@withLock null
+            require(marker.binding == expected.binding && marker.syncedRevision == expectedRevision) {
+                "本机副本不是该账号的干净云端修订"
+            }
+            require(store.read(noteId).revision == expectedRevision) { "本机正文已变化，未读取云端更新" }
+            val response = clients.noteUploadApiService(expected.binding).getCurrentNativeNoteVersion(noteId)
+            checkCurrent(expected)
+            val current = requireData(response.code, response.data, response.message)
+            require(
+                current.upload.noteId == noteId &&
+                    current.upload.isCurrent &&
+                    !current.upload.hasConflict &&
+                    current.upload.phase == "Uploaded",
+            ) { "当前云端版本不可安全读取" }
+            val manifestJson = current.manifestJson
+            val manifest = Json.parseToJsonElement(manifestJson).jsonObject
+            val manifestRevision = manifest.getValue("revision").jsonPrimitive.long
+            require(manifest.getValue("noteId").jsonPrimitive.content == noteId) { "云端版本不属于当前笔记" }
+            if (manifestRevision <= expectedRevision) return@withLock null
+            val summary = state.value.entries.firstOrNull { it.summary.noteId == noteId }?.summary
+                ?.takeIf { it.currentVersionId == current.upload.versionId }
+            val restored = restoreVersion(current, expected, summary?.lastModifiedAt)
+            checkCurrent(expected)
+            require(store.read(noteId).revision == expectedRevision) { "本机正文已变化，未发布云端更新" }
+            CloudReadingUpdate(
+                target = expected,
+                expectedRevision = expectedRevision,
+                versionId = current.upload.versionId,
+                note = restored.first,
+                files = restored.second,
+            )
+        }
+    }
 
     private suspend fun restoreVersion(
         version: NoteMaterialVersionDto,

@@ -51,6 +51,8 @@ import org.junit.rules.RuleChain
  * 服务返回和原生阅读页。失败时保留实际搜索摘要与可见文本，不把本机预置
  * 状态当成服务器有效产出。
  */
+internal data class SeedBlock(val id: String, val text: String)
+
 abstract class A04IsolatedSearchTestBase {
     protected val compose = createAndroidComposeRule<MainActivity>()
 
@@ -70,8 +72,6 @@ abstract class A04IsolatedSearchTestBase {
     protected val context get() = compose.activity.applicationContext
     protected val qaClient = OkHttpClient()
     protected lateinit var base: String
-
-    protected data class SeedBlock(val id: String, val text: String)
 
     protected data class Seed(
         val noteId: String,

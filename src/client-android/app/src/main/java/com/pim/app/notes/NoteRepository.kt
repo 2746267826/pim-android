@@ -322,6 +322,54 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     /**
+     * Publishes a fully verified server revision over one clean local cloud copy.
+     *
+     * The staged material is written before this call takes the repository lock, so the
+     * visible note and the in-memory model change together only when the local revision is
+     * still exactly the revision the caller verified. A concurrent edit wins: it bumps the
+     * revision, the replacement is discarded, and the previous readable copy stays in place.
+     */
+    suspend fun replaceCloudDocument(
+        note: NoteDocument,
+        files: Map<String, ByteArray>,
+        expectedRevision: Long,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val staged = store.stageCloudDocument(note, files)
+        try {
+            writes.withLock {
+                synchronized(this@NoteRepository) {
+                    val current = state.value
+                    if (current.documents[note.id]?.revision != expectedRevision ||
+                        current.savedRevisions[note.id] != expectedRevision
+                    ) return@synchronized false
+                    store.publishStagedCloudDocument(staged, note.id)
+                    histories.remove(note.id)
+                    runCatching { editHistory.delete(note.id) }
+                    val entry = NoteEntry(note.id, note.title)
+                    mutableState.value = current.copy(
+                        entries = dedupeNoteEntries(
+                            if (current.entries.any { it.id == note.id }) {
+                                replaceNoteEntry(current.entries, entry)
+                            } else {
+                                current.entries + entry
+                            },
+                        ),
+                        documents = current.documents + (note.id to note),
+                        savedRevisions = current.savedRevisions + (note.id to note.revision),
+                        editHistory = current.editHistory + (note.id to NoteHistoryAvailability()),
+                        historyUnavailable = current.historyUnavailable - note.id,
+                        errors = current.errors - note.id,
+                        saveProblems = current.saveProblems - note.id,
+                    )
+                    true
+                }
+            }
+        } finally {
+            if (staged.exists()) staged.deleteRecursively()
+        }
+    }
+
+    /**
      * 材料保存附带的记账写入（如整篇结束标记）。只有本次确实首次纳入了新材料时才由
      * [advanceEditClock] 推进“最后编辑”；空组包、同版再组包和补传保持原值。
      */

@@ -8,8 +8,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Pim.Core.Exceptions;
+using Pim.Core.Modules;
 using Pim.Core.Notes;
+using Pim.Infrastructure.Auth;
 using Pim.Infrastructure.Notes;
 using Pim.UnitTests.Api;
 using Xunit;
@@ -24,10 +28,24 @@ public sealed class TemporaryAndroidUploadHostTests
     {
         var root = Environment.GetEnvironmentVariable("PIM_ANDROID_UPLOAD_QA_ROOT") ?? throw new InvalidOperationException("Missing isolated QA root");
         Directory.CreateDirectory(root);
+        var searchFaults = new SearchFaultState();
         await using var factory = AuthRegistrationTestHost.Create(AuthRegistrationTestHost.NewDbName("android-note-upload"))
             .WithWebHostBuilder(b => b.UseEnvironment("Test").UseSetting("DataProtection:KeysPath", Path.Combine(root, "keys"))
                 .UseSetting("Jwt:PrivateKeyPath", Path.Combine(root, "missing-isolated-jwt.pem"))
-                .UseSetting("NativeNotes:StorageRoot", Path.Combine(root, "materials")).UseSetting("ManagedStorage:Root", Path.Combine(root, "binary")));
+                .UseSetting("NativeNotes:StorageRoot", Path.Combine(root, "materials")).UseSetting("ManagedStorage:Root", Path.Combine(root, "binary")))
+            .WithWebHostBuilder(b => b.ConfigureServices(services =>
+            {
+                services.AddSingleton(searchFaults);
+                services.AddSingleton<ILoggerProvider>(new SearchServiceLogProvider(searchFaults));
+                // The host's only search domain is native notes. Keep the real provider,
+                // but let a one-shot isolated test fault pass through RunDomainAsync.
+                services.RemoveAll<ISearchProvider>();
+                services.AddScoped<NoteSearchProvider>();
+                services.AddScoped<ISearchProvider>(provider => new FaultInjectingSearchProvider(
+                    provider.GetRequiredService<NoteSearchProvider>(),
+                    provider.GetRequiredService<SearchFaultState>(),
+                    provider.GetRequiredService<ICurrentUserService>()));
+            }));
         var users = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
             ["notes-qa-root"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-root", "admin"),
@@ -60,6 +78,7 @@ public sealed class TemporaryAndroidUploadHostTests
                     receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
                     holdVersionId, nextFault, faultCount, faultVersionId,
                     searches, seeds, nativeNoteReads,
+                    searchFaults = searchFaults.Snapshot(),
                     events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
                 };
             }
@@ -290,7 +309,40 @@ public sealed class TemporaryAndroidUploadHostTests
                 }
                 // Never leave a request parked for the full timeout when the owning case ends.
                 pending?.TrySetResult(true);
+                searchFaults.Reset();
                 await context.Response.WriteAsync("reset"); return;
+            }
+            if (path == "/__qa/search-fault")
+            {
+                var owner = context.Request.Query["owner"].ToString();
+                var query = context.Request.Query["query"].ToString();
+                if (!users.TryGetValue(owner, out var ownerId) || string.IsNullOrWhiteSpace(query))
+                {
+                    context.Response.StatusCode = 400;
+                    await context.Response.WriteAsJsonAsync(new { error = "known owner and query are required" });
+                    return;
+                }
+                var kind = context.Request.Query["kind"].ToString();
+                if (kind is not ("business-error" or "proxy-503" or "proxy-timeout" or "proxy-garbage"))
+                {
+                    context.Response.StatusCode = 400;
+                    await context.Response.WriteAsJsonAsync(new { error = "unsupported search fault" });
+                    return;
+                }
+                var page = int.TryParse(context.Request.Query["page"].ToString(), out var requestedPage)
+                    ? requestedPage
+                    : (int?)null;
+                var count = int.TryParse(context.Request.Query["count"].ToString(), out var requestedCount) &&
+                    requestedCount > 0
+                    ? requestedCount
+                    : 1;
+                var correlation = context.Request.Query["correlation"].ToString() is { Length: > 0 } supplied
+                    ? supplied
+                    : Guid.NewGuid().ToString("N");
+                var armed = searchFaults.Arm(kind, owner, ownerId, query, page, count, correlation);
+                WriteEvent($"search-fault armed id={armed.Id} kind={kind} owner={owner} page={page?.ToString() ?? "*"} count={count}");
+                await context.Response.WriteAsJsonAsync(armed);
+                return;
             }
             if (path == "/__qa/hold")
             {
@@ -333,6 +385,60 @@ public sealed class TemporaryAndroidUploadHostTests
             var part = path.Contains("/parts/", StringComparison.Ordinal) && context.Request.Method == "PUT";
             var complete = path.EndsWith("/complete", StringComparison.Ordinal);
             var versionId = VersionIdInPath(path);
+            if (path == "/api/v1/search" && context.Request.Method == "GET")
+            {
+                var query = context.Request.Query["q"].ToString();
+                var page = int.TryParse(context.Request.Query["page"].ToString(), out var requestedPage)
+                    ? requestedPage
+                    : 1;
+                var proxyFault = searchFaults.TakeProxy(query, page);
+                if (proxyFault != null)
+                {
+                    searchFaults.RecordProxyAttempt(proxyFault, page,
+                        context.Request.Headers.Authorization.ToString()
+                            .StartsWith("Bearer ", StringComparison.Ordinal));
+                    WriteEvent($"search-proxy-fault id={proxyFault.Id} kind={proxyFault.Kind} page={page}");
+                    if (proxyFault.Kind == "proxy-503")
+                    {
+                        context.Response.StatusCode = 503;
+                        context.Response.Headers["X-Correlation-Id"] = proxyFault.CorrelationId;
+                        await context.Response.WriteAsJsonAsync(new
+                        {
+                            code = 503,
+                            data = (object?)null,
+                            message = "隔离回环代理注入的第二页 503",
+                            timestamp = DateTimeOffset.UtcNow,
+                        });
+                        return;
+                    }
+                    if (proxyFault.Kind == "proxy-garbage")
+                    {
+                        context.Response.StatusCode = 200;
+                        context.Response.ContentType = "application/json";
+                        await context.Response.WriteAsync("""{"code":0,"data":""");
+                        return;
+                    }
+                    try
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(70), context.RequestAborted);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        searchFaults.RecordProxyClientsDisconnected(proxyFault, page);
+                        return;
+                    }
+                    context.Response.StatusCode = 504;
+                    context.Response.Headers["X-Correlation-Id"] = proxyFault.CorrelationId;
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        code = 504,
+                        data = (object?)null,
+                        message = "隔离回环代理注入的首次无响应",
+                        timestamp = DateTimeOffset.UtcNow,
+                    });
+                    return;
+                }
+            }
             var blockPart = false;
             lock (gate)
             {
@@ -468,6 +574,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 var errorCode = (int?)null;
                 string? errorMessage = null;
                 var items = Array.Empty<object>();
+                object? groupFailure = null;
                 if (response.Content.Headers.ContentType?.MediaType == "application/json")
                 {
                     try
@@ -509,6 +616,27 @@ public sealed class TemporaryAndroidUploadHostTests
                                         : Array.Empty<object>(),
                                 }).ToArray();
                             }
+                            if (JsonOrNull(data, "groups") is { } groups &&
+                                groups.ValueKind == JsonValueKind.Array)
+                            {
+                                var note = groups.EnumerateArray().FirstOrDefault(group =>
+                                    TextOrNull(group, "domain") == "note");
+                                if (note.ValueKind == JsonValueKind.Object &&
+                                    JsonOrNull(note, "failure") is { } failure &&
+                                    failure.ValueKind == JsonValueKind.Object)
+                                {
+                                    groupFailure = new
+                                    {
+                                        code = TextOrNull(failure, "code"),
+                                        message = TextOrNull(failure, "message"),
+                                        correlationId = TextOrNull(failure, "correlationId"),
+                                        retryable = JsonOrNull(failure, "retryable") is { } retryable &&
+                                            retryable.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+                                            retryable.GetBoolean(),
+                                        source = "actual-test-api-run-domain",
+                                    };
+                                }
+                            }
                         }
                     }
                     catch (JsonException error)
@@ -539,6 +667,7 @@ public sealed class TemporaryAndroidUploadHostTests
                     errorMessage,
                     resultSetRevision = revision,
                     totalCount,
+                    groupFailure,
                     items,
                 };
                 lock (gate) searches.Add(call);
@@ -601,4 +730,238 @@ public sealed class TemporaryAndroidUploadHostTests
     }
 
     private sealed record SeededBlock(string Id, string Kind, string Text);
+}
+
+internal sealed record SearchFaultReceipt(
+    string Id,
+    string Kind,
+    string Owner,
+    int? Page,
+    int Count,
+    string CorrelationId);
+
+internal sealed class SearchFaultSpec(
+    string id,
+    string kind,
+    string owner,
+    Guid ownerId,
+    string query,
+    int? page,
+    int remaining,
+    string correlationId)
+{
+    public string Id { get; } = id;
+    public string Kind { get; } = kind;
+    public string Owner { get; } = owner;
+    public Guid OwnerId { get; } = ownerId;
+    internal string Query { get; } = query;
+    public int? Page { get; } = page;
+    public int Remaining { get; set; } = remaining;
+    public string CorrelationId { get; } = correlationId;
+}
+
+internal sealed class SearchFaultState
+{
+    private readonly object gate = new();
+    private readonly List<SearchFaultSpec> faults = [];
+    private readonly List<object> proxyAttempts = [];
+    private readonly List<object> proxyDisconnects = [];
+    private readonly List<object> businessAttempts = [];
+    private readonly List<object> serviceLogs = [];
+
+    public SearchFaultReceipt Arm(
+        string kind,
+        string owner,
+        Guid ownerId,
+        string query,
+        int? page,
+        int count,
+        string correlationId)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        lock (gate)
+        {
+            faults.Add(new SearchFaultSpec(id, kind, owner, ownerId, query, page, count, correlationId));
+        }
+        return new SearchFaultReceipt(id, kind, owner, page, count, correlationId);
+    }
+
+    public SearchFaultSpec? TakeProxy(string query, int page)
+        => Take(fault => fault.Kind.StartsWith("proxy-", StringComparison.Ordinal) &&
+            fault.Query == query && (fault.Page == null || fault.Page == page));
+
+    public SearchFaultSpec? TakeBusiness(Guid? ownerId, string query)
+        => ownerId is null
+            ? null
+            : Take(fault => fault.Kind == "business-error" &&
+                fault.OwnerId == ownerId && fault.Query == query);
+
+    private SearchFaultSpec? Take(Func<SearchFaultSpec, bool> match)
+    {
+        lock (gate)
+        {
+            var fault = faults.FirstOrDefault(fault => fault.Remaining > 0 && match(fault));
+            if (fault == null) return null;
+            fault.Remaining--;
+            if (fault.Remaining == 0) faults.Remove(fault);
+            return fault;
+        }
+    }
+
+    public void RecordProxyAttempt(SearchFaultSpec fault, int page, bool authenticated)
+    {
+        lock (gate)
+        {
+            proxyAttempts.Add(new
+            {
+                faultId = fault.Id,
+                kind = fault.Kind,
+                page,
+                authenticated,
+                correlationId = fault.CorrelationId,
+                source = "isolated-loopback-proxy",
+                observedAt = DateTimeOffset.UtcNow,
+            });
+        }
+    }
+
+    public void RecordProxyClientsDisconnected(SearchFaultSpec fault, int page)
+    {
+        lock (gate)
+        {
+            proxyDisconnects.Add(new
+            {
+                faultId = fault.Id,
+                page,
+                source = "isolated-loopback-proxy",
+                observedAt = DateTimeOffset.UtcNow,
+            });
+        }
+    }
+
+    public void RecordBusinessAttempt(SearchFaultSpec fault, Guid ownerId)
+    {
+        lock (gate)
+        {
+            businessAttempts.Add(new
+            {
+                faultId = fault.Id,
+                ownerId,
+                code = "50301",
+                source = "actual-test-api-search-provider",
+                observedAt = DateTimeOffset.UtcNow,
+            });
+        }
+    }
+
+    public void RecordServiceLog(
+        string category,
+        string level,
+        string message,
+        string? exceptionType,
+        string? exceptionMessage)
+    {
+        lock (gate)
+        {
+            serviceLogs.Add(new
+            {
+                category,
+                level,
+                message,
+                exceptionType,
+                exceptionMessage,
+                observedAt = DateTimeOffset.UtcNow,
+            });
+        }
+    }
+
+    public object Snapshot()
+    {
+        lock (gate)
+        {
+            return new
+            {
+                armed = faults.Select(fault => new
+                {
+                    fault.Id,
+                    fault.Kind,
+                    fault.Owner,
+                    fault.Page,
+                    fault.Remaining,
+                    fault.CorrelationId,
+                }).ToArray(),
+                proxyAttempts,
+                proxyDisconnects,
+                businessAttempts,
+                serviceLogs,
+            };
+        }
+    }
+
+    public void Reset()
+    {
+        lock (gate)
+        {
+            faults.Clear();
+        }
+    }
+}
+
+internal sealed class FaultInjectingSearchProvider(
+    NoteSearchProvider inner,
+    SearchFaultState faults,
+    ICurrentUserService currentUser) : ISearchProvider
+{
+    public string Domain => inner.Domain;
+
+    public async Task<SearchProviderResponse> SearchAsync(
+        SearchProviderQuery query,
+        CancellationToken ct)
+    {
+        var owner = currentUser.UserId;
+        var fault = faults.TakeBusiness(owner, query.RawQuery);
+        if (fault != null)
+        {
+            if (owner is { } ownerId) faults.RecordBusinessAttempt(fault, ownerId);
+            // RunDomainAsync is the production boundary that assigns the business code,
+            // correlation id and service log entry.
+            throw new DomainException(50301, "测试环境笔记搜索暂时不可用");
+        }
+        return await inner.SearchAsync(query, ct);
+    }
+}
+
+internal sealed class SearchServiceLogProvider(SearchFaultState faults) : ILoggerProvider
+{
+    public ILogger CreateLogger(string categoryName) => new SearchServiceLogger(categoryName, faults);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class SearchServiceLogger(
+        string category,
+        SearchFaultState faults) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel)
+            => category == "Pim.Api.Search" && logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (!IsEnabled(logLevel)) return;
+            faults.RecordServiceLog(
+                category,
+                logLevel.ToString(),
+                formatter(state, exception),
+                exception?.GetType().FullName,
+                exception?.Message);
+        }
+    }
 }

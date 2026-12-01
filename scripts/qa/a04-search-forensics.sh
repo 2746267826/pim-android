@@ -23,6 +23,12 @@ if adb exec-out run-as com.pim.app tar -C files -cf - native-note-upload-qa \
 else
   rm -f app/build/outputs/qa/screenshots.tar.tmp
 fi
+if adb exec-out run-as com.pim.app tar -C files -cf - logs \
+  > app/build/outputs/qa/app-logs.tar.tmp; then
+  mv app/build/outputs/qa/app-logs.tar.tmp app/build/outputs/qa/app-logs.tar
+else
+  rm -f app/build/outputs/qa/app-logs.tar.tmp
+fi
 {
   adb shell getprop ro.build.version.sdk
   adb shell getprop ro.product.cpu.abi

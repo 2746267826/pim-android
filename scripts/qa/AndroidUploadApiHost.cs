@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -29,9 +30,27 @@ public sealed class TemporaryAndroidUploadHostTests
         var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
         var gate = new object();
-        string? nextFault = null; var faultCount = 0; var receivedParts = 0; var completedCalls = 0;
+        string? nextFault = null; var faultCount = 0; string? faultVersionId = null;
+        var receivedParts = 0; var completedCalls = 0; var faultedCalls = 0;
         string? holdVersionId = null; TaskCompletionSource<bool>? holdGate = null;
         var heldCalls = 0; var releasedCalls = 0;
+        var eventsFile = Path.Combine(root, "events.jsonl");
+        void WriteEvent(string line)
+        {
+            lock (gate) File.AppendAllText(eventsFile, $"{DateTimeOffset.UtcNow:O} host {line}\n");
+        }
+        object Summary()
+        {
+            lock (gate)
+            {
+                return new
+                {
+                    receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
+                    holdVersionId, nextFault, faultCount, faultVersionId,
+                    events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
+                };
+            }
+        }
         static string? VersionIdInPath(string path)
         {
             var parts = path.Split('/');
@@ -46,11 +65,28 @@ public sealed class TemporaryAndroidUploadHostTests
                 lock (gate)
                 {
                     nextFault = context.Request.Query["kind"].ToString();
+                    // Scope the fault to one material version when supplied, so a failed case cannot
+                    // poison a later case that runs on the same isolated host.
+                    faultVersionId = context.Request.Query["versionId"].ToString() is { Length: > 0 } scope ? scope : null;
                     // count omitted => one shot; count=0 => keep failing until the kind is cleared (kind=none).
                     faultCount = int.TryParse(context.Request.Query["count"], out var n) && n >= 0 ? n : 1;
                     if (faultCount == 0 && nextFault is "part" or "complete") faultCount = -1;
+                    WriteEvent($"fault kind={nextFault} count={faultCount} version={faultVersionId ?? "*"}");
                 }
                 await context.Response.WriteAsync("armed"); return;
+            }
+            if (path == "/__qa/reset")
+            {
+                TaskCompletionSource<bool>? pending = null;
+                lock (gate)
+                {
+                    nextFault = null; faultCount = 0; faultVersionId = null;
+                    pending = holdGate; holdVersionId = null; holdGate = null;
+                    WriteEvent("reset");
+                }
+                // Never leave a request parked for the full timeout when the owning case ends.
+                pending?.TrySetResult(true);
+                await context.Response.WriteAsync("reset"); return;
             }
             if (path == "/__qa/hold")
             {
@@ -59,6 +95,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 {
                     holdVersionId = version;
                     holdGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    WriteEvent($"hold-armed version={version}");
                 }
                 await context.Response.WriteAsync("armed"); return;
             }
@@ -68,20 +105,25 @@ public sealed class TemporaryAndroidUploadHostTests
                 TaskCompletionSource<bool>? pending = null;
                 lock (gate)
                 {
-                    if (holdVersionId == version) { pending = holdGate; holdVersionId = null; releasedCalls++; }
+                    if (holdVersionId == version)
+                    {
+                        pending = holdGate; holdVersionId = null; holdGate = null; releasedCalls++;
+                    }
+                    WriteEvent($"release version={version} matched={pending != null} releasedCalls={releasedCalls}");
                 }
                 pending?.TrySetResult(true);
                 await context.Response.WriteAsync("released"); return;
             }
+            if (path == "/__qa/event")
+            {
+                var body = "";
+                using (var reader = new StreamReader(context.Request.Body)) body = await reader.ReadToEndAsync();
+                WriteEvent("test " + Regex.Replace(body, "[\\r\\n]+", " "));
+                await context.Response.WriteAsync("ok"); return;
+            }
             if (path == "/__qa/summary")
             {
-                string? held; string? fault; var remaining = 0;
-                lock (gate) { held = holdVersionId; fault = nextFault; remaining = faultCount; }
-                await context.Response.WriteAsJsonAsync(new
-                {
-                    receivedParts, completedCalls, heldCalls, releasedCalls,
-                    holdVersionId = held, nextFault = fault, faultCount = remaining,
-                });
+                await context.Response.WriteAsJsonAsync(Summary());
                 return;
             }
             using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), "http://localhost" + context.Request.Path + context.Request.QueryString);
@@ -98,15 +140,18 @@ public sealed class TemporaryAndroidUploadHostTests
                 if (complete) Interlocked.Increment(ref completedCalls);
                 TaskCompletionSource<bool>? wait = null;
                 var fault = false;
+                var versionId = VersionIdInPath(path);
                 lock (gate)
                 {
                     // Hold the real success response for the armed version until the test releases it.
-                    if (complete && holdVersionId != null && VersionIdInPath(path) == holdVersionId)
+                    if (complete && holdVersionId != null && versionId == holdVersionId)
                     {
                         heldCalls++;
                         wait = holdGate;
+                        WriteEvent($"held complete version={versionId} heldCalls={heldCalls}");
                     }
-                    if ((part && nextFault == "part" || complete && nextFault == "complete") && faultCount != 0)
+                    if ((part && nextFault == "part" || complete && nextFault == "complete") &&
+                        (faultVersionId == null || faultVersionId == versionId) && faultCount != 0)
                     {
                         if (faultCount > 0)
                         {
@@ -114,6 +159,8 @@ public sealed class TemporaryAndroidUploadHostTests
                             if (faultCount == 0) nextFault = null;
                         }
                         fault = true;
+                        faultedCalls++;
+                        WriteEvent($"rewrite-503 {(part ? "part" : "complete")} version={versionId} faultedCalls={faultedCalls}");
                     }
                 }
                 if (fault)
@@ -133,7 +180,7 @@ public sealed class TemporaryAndroidUploadHostTests
         await File.WriteAllTextAsync(Path.Combine(root, "ready.json"), JsonSerializer.Serialize(new { url = app.Urls.Single(), boundary = "Actual Test API, isolated synthetic accounts/materials, loopback only" }));
         var stop = Path.Combine(root, "stop"); var deadline = DateTimeOffset.UtcNow.AddHours(2);
         while (!File.Exists(stop) && DateTimeOffset.UtcNow < deadline) await Task.Delay(500);
-        var summary = JsonSerializer.Serialize(new { receivedParts, completedCalls, heldCalls, releasedCalls });
+        var summary = JsonSerializer.Serialize(Summary());
         await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), summary);
         await app.StopAsync();
     }

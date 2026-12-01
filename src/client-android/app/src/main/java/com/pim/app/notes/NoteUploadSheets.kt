@@ -32,6 +32,7 @@ internal data class NoteUploadCardVisibility(
     val showConflict: Boolean,
     val allowPause: Boolean,
     val allowResume: Boolean,
+    val allowRetry: Boolean,
     val allowRefreshReceipt: Boolean,
     val allowPromotion: Boolean,
 )
@@ -54,6 +55,9 @@ internal fun NoteUploadJob.cardVisibility(
         showConflict = sameTarget && conflict,
         allowPause = sameTarget && active,
         allowResume = sameTarget && phase in resumableUploadPhases,
+        // Waiting for network keeps automatic retries, but the user must be able to continue the
+        // same frozen version immediately instead of only being offered a pause.
+        allowRetry = sameTarget && phase == NoteUploadPhase.WaitingForNetwork,
         allowRefreshReceipt = sameTarget && !busy,
         allowPromotion = sameTarget && !busy && showConflictActions && conflict,
     )
@@ -109,6 +113,9 @@ internal fun NoteUploadJobs(
                     if (job.phase in resumableUploadPhases)
                         TextButton(onClick = { onResume(job.id) }, enabled = visibility.allowResume,
                             modifier = Modifier.testTag("note-upload-resume-${job.id}")) { Text("核对此版本并继续") }
+                    if (job.phase == NoteUploadPhase.WaitingForNetwork)
+                        TextButton(onClick = { onResume(job.id) }, enabled = visibility.allowRetry,
+                            modifier = Modifier.testTag("note-upload-retry-${job.id}")) { Text("立即重试此版本") }
                     if (visibility.showReceipt) {
                         Text(uploadReceiptPhaseText(job), style = MaterialTheme.typography.bodySmall,
                             color = if (job.phase == NoteUploadPhase.Conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

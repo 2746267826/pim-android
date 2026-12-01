@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -117,6 +118,12 @@ class A02ListReadRetryAcceptanceTest {
         assertFalse(notes.state.value.entries[indexBefore].damaged)
         assertEquals(1, notes.state.value.entries.count { it.id == target })
         assertNotNull(notes.state.value.documents[target])
+        Log.i(
+            TAG,
+            "A02-09 single-damaged recovered target=$target indexBefore=$indexBefore " +
+                "orderBefore=$orderBefore recoveredOrder=${notes.state.value.entries.map { it.id }} " +
+                "documents=${notes.state.value.documents.keys}",
+        )
     }
 
     // --- 整份列表首读失败：本页重试后恢复，且不与成功空列表混淆 -----------------------------
@@ -182,6 +189,12 @@ class A02ListReadRetryAcceptanceTest {
             scrollToRow(id)
             assertTrue("恢复后应显示 $title，实际：${rowTexts(id)}", rowTexts(id).any { it.contains(title) })
         }
+        Log.i(
+            TAG,
+            "A02-09 first-read recovered order=$recoveredIds seeded=$seededIds " +
+                "loadFailure=${notes.state.value.loadFailure} " +
+                "readFailures=${notes.state.value.readFailures}",
+        )
     }
 
     // --- 已显示列表刷新失败：保留内容、可见笔记与浏览位置；重试后按 noteId 恢复完整行序 --------
@@ -290,6 +303,12 @@ class A02ListReadRetryAcceptanceTest {
         }
         scrollToRow(freshId)
         assertTrue("重试后新写入的笔记应可见", rowTexts(freshId).any { it.contains(freshTitle) })
+        Log.i(
+            TAG,
+            "A02-09 refresh recovered anchor=$anchor visibleBefore=$visibleBefore visibleAfter=$visibleAfter " +
+                "orderBefore=$orderBefore orderAfter=$orderAfter diskOrder=${independentlyRead.filter { it in ours }} " +
+                "freshId=$freshId",
+        )
     }
 
     // --- 装配辅助 ---------------------------------------------------------------------------
@@ -377,6 +396,7 @@ class A02ListReadRetryAcceptanceTest {
             .take(limit)
 
     private companion object {
+        const val TAG = "A02-09"
         const val AT_2026_11_01_08_00 = 1_793_491_200_000L
         const val AT_2026_11_10_08_00 = 1_794_268_800_000L
         const val AT_2026_11_11_08_00 = 1_794_355_200_000L

@@ -8,6 +8,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -22,7 +23,13 @@ import java.util.zip.ZipOutputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
-data class NoteEntry(val id: String, val title: String, val damaged: Boolean = false)
+data class NoteEntry(
+    val id: String,
+    val title: String,
+    val damaged: Boolean = false,
+    /** Specific, user-facing reason when this row could not be decoded; null for readable rows. */
+    val readProblem: String? = null,
+)
 
 data class NoteImportQuarantineSummary(
     val retainedCount: Int = 0,
@@ -50,11 +57,32 @@ class NoteFileStore(private val root: File) {
         return File(root, ".insertions/$token.json")
     }
 
-    fun entries(): List<NoteEntry> = root.listFiles().orEmpty().filter { it.isDirectory && validNoteId(it.name) }
-        .sortedByDescending { it.lastModified() }.map {
-            runCatching { read(it.name).let { note -> NoteEntry(note.id, note.title) } }
-                .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
-        }
+    fun entries(): List<NoteEntry> = dedupeNoteEntries(
+        readableFolders().filter { it.isDirectory && validNoteId(it.name) }
+            .sortedByDescending { it.lastModified() }.map { folder ->
+                runCatching { read(folder.name).let { note -> NoteEntry(note.id, note.title) } }
+                    .getOrElse { error ->
+                        NoteEntry(
+                            id = folder.name,
+                            title = "无法读取的记录（原材料保留）",
+                            damaged = true,
+                            readProblem = noteRowReadProblemText(error),
+                        )
+                    }
+            }
+    )
+
+    /**
+     * A missing root is a legitimate empty library (first launch). A root that exists but cannot
+     * be listed is a real read failure: returning an empty list here would show the first-launch
+     * empty state and hide a permission/storage problem (A10 "首次读取失败与成功空集合是两种状态").
+     */
+    private fun readableFolders(): Array<File> {
+        if (!root.exists()) return emptyArray()
+        if (!root.isDirectory) throw IOException("Notes root is not a directory")
+        if (!root.canRead()) throw SecurityException("Notes root is not readable")
+        return root.listFiles() ?: throw IOException("Notes root cannot be listed")
+    }
 
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }

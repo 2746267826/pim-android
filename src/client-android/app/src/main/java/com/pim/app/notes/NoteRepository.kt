@@ -31,7 +31,13 @@ data class NotesState(
     val importQuarantine: NoteImportQuarantineSummary = NoteImportQuarantineSummary(),
     val errors: Set<String> = emptySet(),
     val saveProblems: Map<String, String> = emptyMap(),
-    val loadFailed: Boolean = false
+    val loadFailed: Boolean = false,
+    /** Why the list's first read failed; null once a read succeeded or before the first attempt. */
+    val loadFailure: NoteLibraryLoadFailure? = null,
+    /** Why the latest reread of an already displayed list failed; rows above are kept as-is. */
+    val refreshFailure: NoteLibraryLoadFailure? = null,
+    /** Every actual read failure, retained across successful retries (A10 可追溯). */
+    val readFailures: List<NoteLibraryReadFailureRecord> = emptyList(),
 )
 
 data class NoteHistoryAvailability(
@@ -59,6 +65,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val pending = Channel<String>(Channel.UNLIMITED)
     private val initialization = Mutex()
     private val writes = Mutex()
+    private var firstReadFailures = 0
+    private var refreshFailures = 0
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
@@ -107,6 +115,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 synchronized(this@NoteRepository) {
                     histories.clear()
                     histories.putAll(restoredHistories)
+                    firstReadFailures = 0
                     mutableState.value = NotesState(
                         loaded = true,
                         entries = entries,
@@ -117,32 +126,180 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                         },
                         historyUnavailable = unavailableHistories,
                         importQuarantine = importQuarantine,
+                        readFailures = state.value.readFailures,
                     )
                 }
             } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutableState.value = state.value.copy(loadFailed = true) }
+            catch (error: Exception) {
+                synchronized(this@NoteRepository) {
+                    // Existing rows and documents (if any) stay untouched; only the failure marker
+                    // and its record change, so a retry can never wipe already displayed content.
+                    val record = recordReadFailure(NoteLibraryReadScope.FirstRead, error)
+                    mutableState.value = state.value.copy(
+                        loadFailed = true,
+                        loadFailure = NoteLibraryLoadFailure(
+                            scope = NoteLibraryReadScope.FirstRead,
+                            reason = record.reason,
+                            attempt = record.attempt,
+                        ),
+                    )
+                }
+            }
         }
     }
 
     suspend fun reload() = withContext(Dispatchers.IO) {
-        synchronized(this@NoteRepository) {
-            val entries = store.entries()
-            val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-            val restored = mutableMapOf<String, NoteEditHistory>()
-            documents.forEach { (id, document) ->
-                if (NoteEditHistory.canStore(document)) {
-                    runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+        initialization.withLock {
+            try {
+                val entries = store.entries()
+                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
+                val restored = mutableMapOf<String, NoteEditHistory>()
+                documents.forEach { (id, document) ->
+                    if (NoteEditHistory.canStore(document)) {
+                        runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+                    }
                 }
+                synchronized(this@NoteRepository) {
+                    histories.clear()
+                    histories.putAll(restored)
+                    firstReadFailures = 0
+                    refreshFailures = 0
+                    // A successful reread replaces the whole list from disk. Because rows are
+                    // keyed by note id and this never appends, a retry cannot duplicate a row.
+                    mutableState.value = state.value.copy(
+                        loaded = true,
+                        entries = entries,
+                        documents = documents,
+                        savedRevisions = documents.mapValues { it.value.revision },
+                        editHistory = documents.mapValues { (id, _) ->
+                            histories[id]?.availability() ?: NoteHistoryAvailability()
+                        },
+                        loadFailed = false,
+                        loadFailure = null,
+                        refreshFailure = null,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                synchronized(this@NoteRepository) {
+                    // Keep entries/documents as they are: an update failure must never replace the
+                    // already displayed list or lose the browsing position (A10 L48–49).
+                    val record = recordReadFailure(NoteLibraryReadScope.Refresh, error)
+                    mutableState.value = state.value.copy(
+                        refreshFailure = NoteLibraryLoadFailure(
+                            scope = NoteLibraryReadScope.Refresh,
+                            reason = record.reason,
+                            attempt = record.attempt,
+                        ),
+                    )
+                }
+                throw error
             }
-            histories.clear()
-            histories.putAll(restored)
-            mutableState.value = state.value.copy(
-                loaded = true,
-                entries = entries,
-                documents = documents,
-                savedRevisions = documents.mapValues { it.value.revision },
-                editHistory = documents.mapValues { (id, _) -> histories[id]?.availability() ?: NoteHistoryAvailability() },
+        }
+    }
+
+    /**
+     * In-place retry for whichever list read failed last. Both scopes keep the same note ids:
+     * [initialize] reuses the loaded-empty false state and [reload] replaces rows keyed by id,
+     * so a retry cannot duplicate or skip a row. Failures stay recorded in [NotesState.readFailures].
+     */
+    suspend fun retryLoad() {
+        withContext(Dispatchers.IO) {
+            when {
+                state.value.loadFailure != null -> initialize()
+                state.value.refreshFailure != null -> try {
+                    reload()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // reload() already recorded the refresh failure in state.
+                }
+                // Nothing is displayed yet (e.g. the process just started and no read succeeded):
+                // attempting the first read is the only useful action, and it is the same
+                // production entry the ViewModel uses at launch. A failed attempt records a
+                // FirstRead failure.
+                !state.value.loaded -> initialize()
+                else -> Unit
+            }
+        }
+    }
+
+    private fun recordReadFailure(scope: NoteLibraryReadScope, error: Exception): NoteLibraryReadFailureRecord {
+        val attempt = when (scope) {
+            NoteLibraryReadScope.FirstRead -> ++firstReadFailures
+            NoteLibraryReadScope.Refresh -> ++refreshFailures
+            NoteLibraryReadScope.Note -> 1
+        }
+        val record = NoteLibraryReadFailureRecord(
+            scope = scope,
+            reason = noteLibraryReadFailureText(error),
+            attempt = attempt,
+        )
+        mutableState.value = state.value.copy(readFailures = state.value.readFailures + record)
+        return record
+    }
+
+    /**
+     * Re-reads exactly one damaged row. The row keeps its position and stable id: success replaces
+     * it with the decoded note, failure keeps it as a readable error row with the new reason.
+     */
+    suspend fun retryReadNote(id: String) = withContext(Dispatchers.IO) {
+        synchronized(this@NoteRepository) {
+            val current = state.value
+            if (current.entries.none { it.id == id }) return@synchronized
+            val result = runCatching { store.read(id) }
+            val document = result.getOrNull()
+            if (document == null) {
+                val reason = noteRowReadProblemText(result.exceptionOrNull())
+                val failed = NoteLibraryReadFailureRecord(
+                    scope = NoteLibraryReadScope.Note,
+                    reason = reason,
+                    attempt = 1,
+                    noteId = id,
+                )
+                mutableState.value = current.copy(
+                    entries = dedupeNoteEntries(replaceNoteEntry(
+                        current.entries,
+                        NoteEntry(id, "无法读取的记录（原材料保留）", damaged = true, readProblem = reason),
+                    )),
+                    readFailures = current.readFailures + failed,
+                )
+                return@synchronized
+            }
+            val history = runCatching {
+                if (!NoteEditHistory.canStore(document)) null
+                else editHistory.read(id)?.reconcile(document) ?: NoteEditHistory.initial(document)
+            }.getOrNull()
+            if (history != null) histories[id] = history else histories.remove(id)
+            mutableState.value = current.copy(
+                entries = dedupeNoteEntries(replaceNoteEntry(
+                    current.entries,
+                    NoteEntry(document.id, document.title),
+                )),
+                documents = current.documents + (id to document),
+                savedRevisions = current.savedRevisions + (id to document.revision),
+                editHistory = current.editHistory + (id to (histories[id]?.availability() ?: NoteHistoryAvailability())),
+                historyUnavailable = if (history != null) {
+                    current.historyUnavailable - id
+                } else {
+                    current.historyUnavailable + (id to NoteHistoryUnavailableReason.SnapshotTooLarge)
+                },
             )
+        }
+    }
+
+    /**
+     * Test seam: forgets only the in-memory snapshot, as a fresh process would. Disk reads stay
+     * real, so an acceptance test can drive a genuine first-read failure after other tests have
+     * already loaded the shared Hilt singleton. Production code never calls this.
+     */
+    internal fun resetInMemoryStateForTest() {
+        synchronized(this@NoteRepository) {
+            histories.clear()
+            firstReadFailures = 0
+            refreshFailures = 0
+            mutableState.value = NotesState()
         }
     }
 

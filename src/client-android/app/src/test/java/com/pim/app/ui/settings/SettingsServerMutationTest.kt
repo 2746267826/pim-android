@@ -1170,7 +1170,7 @@ class SettingsServerMutationTest {
             override suspend fun createTask(request: com.pim.core.contract.CreateTaskRequest) = error("not used")
             override suspend fun updateTask(id: String, request: com.pim.core.contract.UpdateTaskRequest) = error("not used")
             override suspend fun deleteTask(id: String) = error("not used")
-            override suspend fun search(query: String, type: String?) = error("not used")
+            override suspend fun search(query: String, type: String?, scope: String?, match: String?, sort: String?, page: Int?, pageSize: Int?) = error("not used")
             override suspend fun importIcs(body: RequestBody) = error("not used")
             override suspend fun exportIcs(start: String, end: String) = error("not used")
             override suspend fun syncOutlook(request: com.pim.core.contract.OutlookSyncRequest) = error("not used")

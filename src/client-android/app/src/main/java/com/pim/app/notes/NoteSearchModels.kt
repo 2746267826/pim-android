@@ -56,6 +56,8 @@ data class NoteSearchPage(
     val resultSetRevision: String? = null,
 )
 
+data class NoteSearchReturnFocus(val noteId: String?)
+
 data class NoteSearchUiState(
     val visible: Boolean = false,
     val query: String = "",
@@ -72,6 +74,7 @@ data class NoteSearchUiState(
     val resultSetRevision: String? = null,
     val error: NoteSearchFailure? = null,
     val retryPage: Int? = null,
+    val returnFocus: NoteSearchReturnFocus? = null,
 ) {
     val hasMore: Boolean get() = page > 0 && page < totalPages
 }

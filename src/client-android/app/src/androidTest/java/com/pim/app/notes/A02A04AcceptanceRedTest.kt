@@ -712,6 +712,7 @@ class A02A04AcceptanceRedTest {
 
         Espresso.pressBack()
         awaitResumedActivity(MainActivity::class.java)
+        compose.waitUntil(20_000) { searchRequests.size >= 7 }
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -739,7 +740,9 @@ class A02A04AcceptanceRedTest {
             "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
             kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
         )
-        assertEquals("返回不应重新发起搜索", 5, searchRequests.size)
+        assertEquals("返回后只重读已加载的页", 7, searchRequests.size)
+        assertSearchRequest(searchRequests[5], expectedSort = "recent_created", expectedPage = "1")
+        assertSearchRequest(searchRequests[6], expectedSort = "recent_created", expectedPage = "2")
     }
 
     @Test

@@ -91,6 +91,7 @@ class NotesViewModel @Inject constructor(
     private var noteSearchJob: Job? = null
     private var noteSearchGeneration = noteSearch.sessionIdentityChanges.value
     private var noteSearchAccount: BoundNoteSearchTarget? = null
+    private var noteSearchReadHit: NoteSearchHit? = null
 
     init {
         viewModelScope.launch {
@@ -183,6 +184,7 @@ class NotesViewModel @Inject constructor(
     fun closeNoteSearch() {
         noteSearchJob?.cancel()
         noteSearchAccount = null
+        noteSearchReadHit = null
         mutableSearchTarget.value = null
         mutableNoteSearch.value = NoteSearchUiState()
     }
@@ -199,6 +201,7 @@ class NotesViewModel @Inject constructor(
         val normalized = query.trim()
         if (normalized.isEmpty() || !keepCurrentNoteSearch() || !mutableNoteSearch.value.visible) return
         noteSearchJob?.cancel()
+        noteSearchReadHit = null
         val target = noteSearch.target()
         if (!keepCurrentNoteSearch()) return
         noteSearchAccount = target
@@ -234,12 +237,32 @@ class NotesViewModel @Inject constructor(
         val state = mutableNoteSearch.value
         val page = state.retryPage ?: return
         val target = noteSearchAccount ?: return
-        requestNoteSearch(state, page, target)
+        requestNoteSearch(state, page, target, returningFrom = noteSearchReadHit.takeIf { page == 1 })
     }
 
-    private fun requestNoteSearch(state: NoteSearchUiState, page: Int, target: BoundNoteSearchTarget) {
+    fun refreshNoteSearchAfterReading() {
+        if (!keepCurrentNoteSearch()) return
+        val hit = noteSearchReadHit ?: return
+        val state = mutableNoteSearch.value
+        val target = noteSearchAccount ?: return
+        if (!state.visible || state.page == 0 || noteSearch.target() != target) return
+        requestNoteSearch(state, page = 1, target = target, returningFrom = hit)
+    }
+
+    private fun requestNoteSearch(
+        state: NoteSearchUiState,
+        page: Int,
+        target: BoundNoteSearchTarget,
+        returningFrom: NoteSearchHit? = null,
+    ) {
         noteSearchJob?.cancel()
-        val pending = state.copy(loading = page == 1, loadingMore = page > 1, error = null, retryPage = null)
+        val pending = state.copy(
+            loading = page == 1,
+            loadingMore = page > 1,
+            error = null,
+            retryPage = null,
+            returnFocus = null,
+        )
         mutableNoteSearch.value = pending
         noteSearchJob = viewModelScope.launch {
             try {
@@ -261,6 +284,19 @@ class NotesViewModel @Inject constructor(
                 }
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
+                val returnFocus = returningFrom?.let { hit ->
+                    noteSearchReadHit = null
+                    val retained = items.any { item ->
+                        item.noteId == hit.noteId && (hit.field == null || item.fields.any { field ->
+                            field.field == hit.field && field.index == hit.index
+                        })
+                    }
+                    when {
+                        !retained -> NoteSearchReturnFocus(noteId = null)
+                        items != state.items -> NoteSearchReturnFocus(hit.noteId)
+                        else -> null
+                    }
+                }
                 mutableNoteSearch.value = pending.copy(
                     loading = false,
                     loadingMore = false,
@@ -269,6 +305,7 @@ class NotesViewModel @Inject constructor(
                     page = response.page,
                     totalPages = response.totalPages,
                     resultSetRevision = response.resultSetRevision,
+                    returnFocus = returnFocus,
                 )
             } catch (error: CancellationException) {
                 throw error
@@ -294,6 +331,8 @@ class NotesViewModel @Inject constructor(
         if (!keepCurrentNoteSearch() || hit !in mutableNoteSearch.value.items) return null
         val account = noteSearchAccount ?: return null
         if (noteSearch.target() != account) return null
+        noteSearchReadHit = hit
+        mutableNoteSearch.update { it.copy(returnFocus = null) }
         return NativeNoteSearchTarget(
             noteId = hit.noteId,
             query = mutableNoteSearch.value.query,

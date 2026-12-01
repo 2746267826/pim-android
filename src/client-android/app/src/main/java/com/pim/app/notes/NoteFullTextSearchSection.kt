@@ -42,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -82,21 +84,25 @@ internal fun NoteFullTextSearchSection(
         mutableStateOf<NoteSearchRestartAnchor?>(null)
     }
     val restoreAnchor = restartAnchor?.takeIf { !state.loading && it.revision != state.resultSetRevision }
-    val restoreId = restoreAnchor?.let { anchor ->
+    val returnFocus = state.returnFocus
+    val restartId = restoreAnchor?.let { anchor ->
         val loadedIds = state.items.map { it.noteId }.toSet()
         anchor.nearbyNoteIds.firstOrNull { it in loadedIds }
             ?: state.items.getOrNull(anchor.index.coerceAtMost(state.items.lastIndex))?.noteId
     }
+    val restoreId = if (returnFocus != null) returnFocus.noteId else restartId
     val restoreRequester = remember { BringIntoViewRequester() }
-    LaunchedEffect(restoreAnchor, restoreId) {
-        if (restoreAnchor != null) {
-            if (restoreId != null) {
-                withFrameNanos {}
-                withFrameNanos {}
-                restoreRequester.bringIntoView()
-            }
-            restartAnchor = null
+    val queryFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(restoreAnchor, returnFocus, restoreId) {
+        if (restoreAnchor == null && returnFocus == null) return@LaunchedEffect
+        if (restoreId != null) {
+            withFrameNanos {}
+            withFrameNanos {}
+            restoreRequester.bringIntoView()
+        } else if (returnFocus != null) {
+            queryFocusRequester.requestFocus()
         }
+        restartAnchor = null
     }
 
     LaunchedEffect(state.query, state.match, state.sort, state.scopes) {
@@ -123,7 +129,7 @@ internal fun NoteFullTextSearchSection(
             placeholder = { Text("多个关键词用空格分隔") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
-            modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-query"),
+            modifier = Modifier.fillMaxWidth().focusRequester(queryFocusRequester).testTag("note-fulltext-search-query"),
         )
         FlowRow(
             Modifier.fillMaxWidth().testTag("note-fulltext-search-filters"),

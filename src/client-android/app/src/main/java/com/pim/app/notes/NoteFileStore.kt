@@ -206,7 +206,7 @@ class NoteFileStore(private val root: File) {
     }
 
     @Synchronized
-    fun renderPhotoDerived(id: String, block: JsonObject, edit: PhotoEdit, maxSize: Int = 2400): File {
+    internal fun renderPhotoDerived(id: String, block: JsonObject, edit: PhotoEdit, maxSize: Int = 2400): File {
         edit.validate()
         require(block.string("kind") == "photo")
         val target = File(directory(id), ".derived/${block.string("id")}-${edit.digest()}.jpg")

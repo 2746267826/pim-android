@@ -230,6 +230,7 @@ internal fun PhotoViewerDialog(displayFile: () -> File, onClose: () -> Unit) {
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun PhotoEditDialog(
     originalFile: () -> File,
     initialEdit: PhotoEdit?,

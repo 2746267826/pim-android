@@ -1,5 +1,6 @@
 package com.pim.app.ui.root
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -114,7 +115,8 @@ class FirstRunServerViewModel @Inject constructor(
                 connectionProbe.probe(target)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                Log.e(TAG, "First-run server probe failed", failure)
                 _state.update {
                     it.copy(isBusy = false, error = "无法连接服务器，请检查地址和网络。")
                 }
@@ -141,6 +143,10 @@ class FirstRunServerViewModel @Inject constructor(
             }
             if (saved) _connected.tryEmit(Unit)
         }
+    }
+
+    private companion object {
+        const val TAG = "FirstRunServer"
     }
 }
 

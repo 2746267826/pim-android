@@ -2,12 +2,14 @@ package com.pim.app.status
 
 import com.pim.core.auth.AuthMode
 import com.pim.core.settings.PimServerEndpoints
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.Call
 import okhttp3.Callback
@@ -32,7 +34,10 @@ class ConnectionProbeService(
     private val probeMutex = Mutex()
 
     override suspend fun probe(serverUrl: String): ConnectionProbeResult =
-        probeMutex.withLock { probeLocked(serverUrl) }
+        probeMutex.withLock {
+            // peekBody() reads the socket synchronously; never run it on Main.
+            withContext(Dispatchers.IO) { probeLocked(serverUrl) }
+        }
 
     private suspend fun probeLocked(serverUrl: String): ConnectionProbeResult {
         val progress = ProbeProgress(checkedAtUtcMillis = wallClockMillis())

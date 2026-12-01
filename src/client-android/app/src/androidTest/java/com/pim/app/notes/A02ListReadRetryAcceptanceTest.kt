@@ -153,14 +153,14 @@ class A02ListReadRetryAcceptanceTest {
             "首读失败不得显示成功空列表的“从一页空白开始”，实际可见：${visibleTexts()}",
             compose.onAllNodes(hasText("从一页空白开始")).fetchSemanticsNodes().isEmpty(),
         )
-        assertTrue(
-            "首读失败应在当前页提供“重试读取”；实际可点击：${clickableTexts()}",
-            clickableTexts().any { it.trim() == "重试读取" },
-        )
         assertEquals(
             "首读失败的重试入口必须是本页重试，而不是行内重试",
             1,
             compose.onAllNodes(hasTestTag("notes-load-retry")).fetchSemanticsNodes().size,
+        )
+        assertTrue(
+            "首读失败应在当前页提供“重试读取”；实际可点击：${clickableTexts()}",
+            clickableTexts().any { it.trim() == "重试读取" },
         )
 
         restoreNotesRoot()
@@ -245,14 +245,14 @@ class A02ListReadRetryAcceptanceTest {
             "刷新失败不得显示成功空列表的“从一页空白开始”",
             compose.onAllNodes(hasText("从一页空白开始")).fetchSemanticsNodes().isEmpty(),
         )
-        assertTrue(
-            "刷新失败应在当前页提供“重试更新”；实际可点击：${clickableTexts()}",
-            clickableTexts().any { it.trim() == "重试更新" },
-        )
         assertEquals(
             "刷新失败的重试入口必须是本页重试",
             1,
             compose.onAllNodes(hasTestTag("notes-refresh-retry")).fetchSemanticsNodes().size,
+        )
+        assertTrue(
+            "刷新失败应在当前页提供“重试更新”；实际可点击：${clickableTexts()}",
+            clickableTexts().any { it.trim() == "重试更新" },
         )
 
         // 恢复存储并新增一篇：重试后它必须出现，证明重试真的重新读取了磁盘。
@@ -358,8 +358,9 @@ class A02ListReadRetryAcceptanceTest {
             .map { it.removePrefix("note-open-") }
             .distinct()
 
+    /** 合并树：Material 按钮的文本挂在被合并的子节点上，未合并树里按钮本身没有 Text。 */
     private fun clickableTexts(limit: Int = 24): List<String> =
-        compose.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes()
+        compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             .flatMap { node ->
                 node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
                     node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()

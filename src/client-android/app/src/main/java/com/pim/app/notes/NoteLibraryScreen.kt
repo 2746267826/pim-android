@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.components.PimStatusBanner
@@ -257,26 +258,45 @@ internal fun NoteLibraryScreen(
                                 color = MaterialTheme.colorScheme.error)
                             NoteRowReadProblem(entry, busy) { onRetryReadNote(entry.id) }
                         } else {
-                            Text(buildString {
-                                append("创建 ${note?.let(::noteDate).orEmpty()}")
-                                val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
-                                val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
-                                if (photos > 0) append(" · $photos 张照片")
-                                if (inks > 0) append(" · $inks 张手写")
-                            }, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(buildString {
-                                append("最后编辑 ")
-                                append(note?.lastEditedAtMillis?.let(::noteTime) ?: "编辑时间未知")
-                            }, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            // 未知编辑时间只在比较时取创建值；单独标出，避免把它当成已确认的编辑时刻。
-                            if (note != null && note.lastEditedAtMillis == null) {
-                                Text("排序按创建时间 ${noteDate(note)}", style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            state.saveProblems[entry.id]?.let { problem ->
+                                // 右侧第一行：本机写盘异常。它只说明本地保存失败，不代表服务器同步结果。
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                    Text(
+                                        "本机保存失败：$problem",
+                                        Modifier.testTag("note-save-problem-${entry.id}"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        textAlign = TextAlign.End,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                // 左侧时间/材料区；右侧是本篇录音状态行，右对齐。
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                    Text(buildString {
+                                        append("创建 ${note?.let(::noteDate).orEmpty()}")
+                                        val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
+                                        val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
+                                        if (photos > 0) append(" · $photos 张照片")
+                                        if (inks > 0) append(" · $inks 张手写")
+                                    }, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(buildString {
+                                        append("最后编辑 ")
+                                        append(note?.lastEditedAtMillis?.let(::noteTime) ?: "编辑时间未知")
+                                    }, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    // 未知编辑时间只在比较时取创建值；单独标出，避免把它当成已确认的编辑时刻。
+                                    if (note != null && note.lastEditedAtMillis == null) {
+                                        Text("排序按创建时间 ${noteDate(note)}", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                NoteRecordingLine(entry.id, recording, modifier = Modifier.align(Alignment.End))
                             }
                         }
-                        NoteRecordingLine(entry.id, recording, noteReadable = !entry.damaged)
                         if (uploadNotice != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(

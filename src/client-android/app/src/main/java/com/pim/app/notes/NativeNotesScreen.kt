@@ -83,6 +83,7 @@ fun NativeNotesScreen(
     Surface(Modifier.fillMaxSize(), color = if (note == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface) {
         Box(Modifier.fillMaxSize().imePadding()) {
             if (note == null) {
+                var librarySort by rememberSaveable { mutableStateOf(NoteLibrarySort.RecentEdited) }
                 NoteLibraryScreen(state, selectedId, recording, busy, onCreate, onOpen, onExit,
                     uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
@@ -90,7 +91,8 @@ fun NativeNotesScreen(
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
                     onLegacyQuickNotes = legacyMigrationActions.open,
                     onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
-                    onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline)
+                    onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline,
+                    sort = librarySort, onSort = { librarySort = it })
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()

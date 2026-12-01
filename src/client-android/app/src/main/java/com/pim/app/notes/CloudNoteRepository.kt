@@ -20,6 +20,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,11 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import retrofit2.HttpException
+
+enum class NoteLibrarySort(val wireValue: String) {
+    RecentEdited("recent_edited"),
+    RecentCreated("recent_created"),
+}
 
 data class CloudNoteEntry(val summary: NativeNoteSummaryDto, val problem: String? = null)
 data class CloudNotesState(
@@ -75,7 +81,7 @@ class CloudNoteRepository @Inject constructor(
         result
     }.getOrNull()
 
-    suspend fun refresh() = withContext(Dispatchers.IO) {
+    suspend fun refresh(sort: NoteLibrarySort = NoteLibrarySort.RecentEdited) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val target = target()
             if (target == null) {
@@ -87,15 +93,18 @@ class CloudNoteRepository @Inject constructor(
             try {
                 val api = clients.noteUploadApiService(target.binding)
                 val collected = try {
-                    readList(api, target)
+                    readList(api, target, sort)
                 } catch (error: HttpException) {
                     if (error.code() != 409 || noteHttpErrorCode(error) != 40901) throw error
-                    readList(api, target)
+                    readList(api, target, sort)
                 }
+                ensureActive()
                 checkCurrent(target)
                 mutableState.value = CloudNotesState(loaded = true, entries = collected, target = target)
-            } catch (error: CancellationException) { throw error }
-            catch (error: Exception) {
+            } catch (error: CancellationException) {
+                mutableState.value = prior
+                throw error
+            } catch (error: Exception) {
                 if (target() != target) return@withLock
                 mutableState.value = when ((error as? HttpException)?.code()) {
                     404 -> CloudNotesState(
@@ -109,14 +118,14 @@ class CloudNoteRepository @Inject constructor(
         }
     }
 
-    private suspend fun readList(api: ApiService, target: CloudNoteTarget): List<CloudNoteEntry> {
+    private suspend fun readList(api: ApiService, target: CloudNoteTarget, sort: NoteLibrarySort): List<CloudNoteEntry> {
         val collected = linkedMapOf<String, CloudNoteEntry>()
         val seenCursors = mutableSetOf<String>()
         var cursor: String? = null
         var offset = 0
         while (true) {
             checkCurrent(target)
-            val page = api.listNativeNotes(offset = offset, limit = PAGE_SIZE, sort = "recent_edited", cursor = cursor)
+            val page = api.listNativeNotes(offset = offset, limit = PAGE_SIZE, sort = sort.wireValue, cursor = cursor)
             val data = requireData(page.code, page.data, page.message)
             require(data.offset == offset && data.items.size <= PAGE_SIZE && data.total in 0..MAX_NOTES)
             for (summary in data.items) {

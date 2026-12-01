@@ -22,6 +22,7 @@ import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
 import java.text.SimpleDateFormat
+import java.time.OffsetDateTime
 import java.util.Date
 import java.util.Locale
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,6 +53,8 @@ internal fun NoteLibraryScreen(
     onRetryNoteSearch: () -> Unit = {},
     onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
     deviceOffline: Boolean = false,
+    sort: NoteLibrarySort = NoteLibrarySort.RecentEdited,
+    onSort: (NoteLibrarySort) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -61,7 +64,6 @@ internal fun NoteLibraryScreen(
     var uploadHistoryNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudBusyId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudRequestStarted by remember { mutableStateOf(false) }
-    var sortByCreated by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(busy, cloudBusyId) {
         if (cloudBusyId == null) cloudRequestStarted = false
         else if (busy) cloudRequestStarted = true
@@ -70,7 +72,7 @@ internal fun NoteLibraryScreen(
     val entries = state.entries.filter { entry -> search.isBlank() || entry.title.contains(search, true) ||
         state.documents[entry.id]?.blocks?.any { it.string("kind") == "markdown" && it.string("text").contains(search, true) } == true }
         .sortedWith(
-            if (sortByCreated) compareByDescending { entry -> state.documents[entry.id]?.createdAtMillis ?: 0L }
+            if (sort == NoteLibrarySort.RecentCreated) compareByDescending { entry -> state.documents[entry.id]?.createdAtMillis ?: 0L }
             // 最近编辑：编辑时间未知的旧记录以创建时间参与同一组比较，仅用于排序。
             else compareByDescending { entry ->
                 state.documents[entry.id]?.let { it.lastEditedAtMillis ?: it.createdAtMillis } ?: 0L
@@ -83,12 +85,18 @@ internal fun NoteLibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall),
         ) {
             Text("排序", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { sortByCreated = false }, modifier = Modifier.testTag("notes-sort-edited")) {
-                Text("最近编辑")
-            }
-            TextButton(onClick = { sortByCreated = true }, modifier = Modifier.testTag("notes-sort-created")) {
-                Text("最近创建")
-            }
+            FilterChip(
+                selected = sort == NoteLibrarySort.RecentEdited,
+                onClick = { onSort(NoteLibrarySort.RecentEdited) },
+                label = { Text("最近编辑") },
+                modifier = Modifier.testTag("notes-sort-edited"),
+            )
+            FilterChip(
+                selected = sort == NoteLibrarySort.RecentCreated,
+                onClick = { onSort(NoteLibrarySort.RecentCreated) },
+                label = { Text("最近创建") },
+                modifier = Modifier.testTag("notes-sort-created"),
+            )
         }
         // List read failures are rendered outside the LazyColumn so a compact notice can never
         // insert an item above the rows: the list's item indices and scroll offset stay stable and
@@ -396,6 +404,16 @@ internal fun NoteLibraryScreen(
                     ) {
                         Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                             Text(cloud.summary.title.ifBlank { "未命名云端笔记" }, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                cloudNoteTime(cloud.summary.createdAt)?.let { "创建 $it" } ?: "创建时间未知",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                cloudNoteTime(cloud.summary.lastModifiedAt)?.let { "最后编辑 $it" } ?: "编辑时间未知",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             Text(cloud.problem ?: if (cloudBusyId == cloud.summary.noteId) "正在安全下载并校验材料…" else "点选后下载到本机笔记库",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -459,6 +477,10 @@ internal fun noteDate(note: NoteDocument): String = (note.source["createdAtMilli
 
 internal fun noteTime(millis: Long): String =
     SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(millis))
+
+private fun cloudNoteTime(value: String?): String? = value?.let {
+    runCatching { noteTime(OffsetDateTime.parse(it).toInstant().toEpochMilli()) }.getOrNull()
+}
 
 internal fun noteDisplayTitle(state: NotesState, id: String): String =
     state.documents[id]?.title?.takeIf { it.isNotBlank() }

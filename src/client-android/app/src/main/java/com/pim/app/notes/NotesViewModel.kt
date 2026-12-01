@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -78,6 +79,8 @@ class NotesViewModel @Inject constructor(
     private val mutableTaskSuggestionsSource = MutableStateFlow<NoteTaskSuggestionSource?>(null)
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
+    val librarySort = saved.getStateFlow("noteLibrarySort", NoteLibrarySort.RecentEdited)
+    private val cloudRefreshRequest = MutableStateFlow(0)
     val cloudNotesState = combine(cloudNotes.state, noteSearch.sessionIdentityChanges) { state, generation ->
         if (state.target?.generation == generation || state.target == null) state else CloudNotesState()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, CloudNotesState())
@@ -94,9 +97,6 @@ class NotesViewModel @Inject constructor(
             noteSearch.sessionIdentityChanges.collect { keepCurrentNoteSearch() }
         }
         viewModelScope.launch {
-            noteSearch.sessionIdentityChanges.collectLatest { cloudNotes.refresh() }
-        }
-        viewModelScope.launch {
             notes.initialize()
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
@@ -107,11 +107,17 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    suspend fun observeCloudLibrary() {
+        combine(noteSearch.sessionIdentityChanges, librarySort, cloudRefreshRequest) { _, sort, _ -> sort }
+            .collectLatest { cloudNotes.refresh(it) }
+    }
+
+    fun sortLibrary(sort: NoteLibrarySort) {
+        saved["noteLibrarySort"] = sort
+    }
+
     fun refreshCloudNotes() {
-        viewModelScope.launch {
-            cloudNotes.refresh()
-            cloudNotes.state.value.problem?.let(::tell)
-        }
+        cloudRefreshRequest.update { it + 1 }
     }
 
     /** In-place retry of whichever list read failed; recorded failures are never cleared here. */

@@ -16,6 +16,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val context = LocalContext.current
     val notes by model.notes.state.collectAsStateWithLifecycle()
     val cloudNotes by model.cloudNotesState.collectAsStateWithLifecycle()
+    val librarySort by model.librarySort.collectAsStateWithLifecycle()
     val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -71,6 +72,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     }
     val message by model.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(model) { model.observeCloudLibrary() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it, withDismissAction = true); model.dismissMessage(it) } }
     Surface(modifier) {
       Box(Modifier.fillMaxSize()) {
@@ -96,6 +98,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             asrTaskCount = asr.tasks.size, onAsr = { showAsr = true },
             onLegacyQuickNotes = legacyMigrationActions.open,
             cloudNotes = cloudNotes, onRefreshCloudNotes = model::refreshCloudNotes,
+            sort = librarySort, onSort = model::sortLibrary,
             onOpenCloudNote = { id -> model.openCloudNote(id) { restoredId ->
                 context.startActivity(NativeNotesActivity.intent(context, restoredId, true))
             } },

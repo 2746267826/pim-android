@@ -93,6 +93,24 @@ class NoteLocalSearchRepository internal constructor(
             .mapNotNull { job -> runCatching { materials.read(job.versionId).document }.getOrNull() }
             .firstOrNull()
         val document = listOfNotNull(local, snapshot).maxByOrNull { it.revision } ?: return null
+        val latestUploaded = boundJobs.asSequence()
+            .filter { it.phase == NoteUploadPhase.Uploaded }
+            .maxOfOrNull { it.revision }
+        val latestConflict = boundJobs.asSequence()
+            .filter { it.phase == NoteUploadPhase.Conflict }
+            .maxOfOrNull { it.revision }
+        val confirmedRevision = listOfNotNull(latestUploaded, marker?.syncedRevision).maxOrNull()
+        // A conflict at or after the newest accepted upload is still the current identity.
+        // Once the device has moved to a newer local revision, the old conflict no longer
+        // describes the text being searched; that current text is pending again.
+        val hasCurrentConflict = latestConflict != null &&
+            latestConflict >= document.revision &&
+            (latestUploaded == null || latestUploaded <= latestConflict)
+        val syncState = when {
+            hasCurrentConflict -> LocalNoteSyncState.Conflict
+            confirmedRevision != null && confirmedRevision >= document.revision -> LocalNoteSyncState.Synced
+            else -> LocalNoteSyncState.Pending
+        }
         return LocalNoteSearchEntry(
             noteId = noteId,
             title = document.title,
@@ -100,25 +118,11 @@ class NoteLocalSearchRepository internal constructor(
             createdAtMillis = document.createdAtMillis,
             lastEditedAtMillis = document.lastEditedAtMillis
                 ?: (document.source["updatedAtMillis"] as? JsonPrimitive)?.longOrNull,
-            pendingSync = pendingSync(document, boundJobs, marker),
+            syncState = syncState,
+            currentRevision = document.revision,
+            confirmedRevision = confirmedRevision,
             binding = provenBinding,
         )
-    }
-
-    private fun pendingSync(
-        document: NoteDocument,
-        jobs: List<NoteUploadJob>,
-        marker: LocalNoteBinding?,
-    ): Boolean {
-        val latestUnconfirmed = jobs.asSequence()
-            .filter { it.phase in UnconfirmedPhases }
-            .maxOfOrNull { it.revision }
-        if (latestUnconfirmed != null && latestUnconfirmed >= document.revision) return true
-        val confirmedRevision = listOfNotNull(
-            marker?.syncedRevision,
-            jobs.asSequence().filter { it.phase in ConfirmedPhases }.maxOfOrNull { it.revision },
-        ).maxOrNull() ?: return true
-        return document.revision > confirmedRevision
     }
 
     private fun markdownBlocks(document: NoteDocument): List<LocalNoteSearchBlock> {
@@ -135,16 +139,5 @@ class NoteLocalSearchRepository internal constructor(
 
     private companion object {
         val lock = Any()
-        // A conflict is not "syncing": A04-07 owns that state. It still counts as a known
-        // server-side revision so an unchanged conflicted copy is not mislabelled as pending.
-        val ConfirmedPhases = setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)
-        val UnconfirmedPhases = setOf(
-            NoteUploadPhase.Queued,
-            NoteUploadPhase.Uploading,
-            NoteUploadPhase.WaitingForNetwork,
-            NoteUploadPhase.Paused,
-            NoteUploadPhase.NeedsLogin,
-            NoteUploadPhase.Failed,
-        )
     }
 }

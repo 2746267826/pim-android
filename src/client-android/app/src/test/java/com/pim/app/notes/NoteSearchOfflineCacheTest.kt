@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -197,6 +198,83 @@ class NoteSearchOfflineCacheTest {
     }
 
     @Test
+    fun olderAcceptedUploadDoesNotMarkTheCurrentNewerDraftAsSynced() {
+        val first = note(
+            "bbbbbbbb-0000-4000-8000-000000000002",
+            "梯度修订",
+            "第一版梯度",
+            created = 1_000,
+            edited = 2_000,
+            revision = 1,
+        )
+        notes.save(first)
+        uploadJob(first, bindingA, NoteUploadPhase.Uploaded)
+        val second = first.withBlocks(listOf(markdownBlock("第二版梯度")))
+            .nextRevision()
+            .withLastEditedAt(3_000)
+        notes.save(second)
+
+        val entry = localSearch.entriesNow(bindingA).single()
+        assertEquals("只有服务器确认的真实当前修订才算已同步", 2L, entry.currentRevision)
+        assertEquals(1L, entry.confirmedRevision)
+        assertEquals(LocalNoteSyncState.Pending, entry.syncState)
+        assertTrue("更新后的当前稿仍须标正在同步", entry.pendingSync)
+        val hit = searchLocalNoteEntries(listOf(entry), "第二版", NoteSearchMatch.All, NoteSearchSort.RecentEdited)
+            .single()
+        assertEquals(NoteSearchSyncState.Syncing, hit.syncState)
+    }
+
+    @Test
+    fun conflictJobKeepsConflictIdentityAndNeverLooksSyncing() {
+        val conflicted = note(
+            "eeeeeeee-0000-4000-8000-000000000001",
+            "梯度冲突",
+            "梯度冲突正文",
+            created = 1_000,
+            edited = 2_000,
+            revision = 1,
+        )
+        notes.save(conflicted)
+        uploadJob(conflicted, bindingA, NoteUploadPhase.Conflict)
+
+        val entry = localSearch.entriesNow(bindingA).single()
+        assertEquals(LocalNoteSyncState.Conflict, entry.syncState)
+        assertTrue(entry.hasConflict)
+        assertFalse("冲突不是正在同步", entry.pendingSync)
+        assertEquals(1L, entry.currentRevision)
+        assertNull(entry.confirmedRevision)
+        val hit = searchLocalNoteEntries(listOf(entry), "梯度", NoteSearchMatch.All, NoteSearchSort.Relevance)
+            .single()
+        assertEquals(NoteSearchSyncState.Conflict, hit.syncState)
+    }
+
+    @Test
+    fun conflictOnAnOlderRevisionDoesNotLabelTheNewerCurrentDraftAsConflict() {
+        val first = note(
+            "eeeeeeee-0000-4000-8000-000000000002",
+            "梯度冲突",
+            "第一版冲突稿",
+            created = 1_000,
+            edited = 2_000,
+            revision = 1,
+        )
+        notes.save(first)
+        uploadJob(first, bindingA, NoteUploadPhase.Conflict)
+        val second = first.withBlocks(listOf(markdownBlock("第二版当前稿")))
+            .nextRevision()
+            .withLastEditedAt(3_000)
+        notes.save(second)
+
+        val entry = localSearch.entriesNow(bindingA).single()
+        assertEquals(LocalNoteSyncState.Pending, entry.syncState)
+        assertTrue("旧冲突不能遮住更新后的当前稿", entry.pendingSync)
+        assertFalse(entry.hasConflict)
+        val hit = searchLocalNoteEntries(listOf(entry), "第二版", NoteSearchMatch.All, NoteSearchSort.RecentEdited)
+            .single()
+        assertEquals(NoteSearchSyncState.Syncing, hit.syncState)
+    }
+
+    @Test
     fun pendingOverlayAddsLocallyMatchingHitAndKeepsServerOwnedFields() {
         val pendingX = entry(
             noteId = "88888888-8888-4888-8888-888888888888",
@@ -258,10 +336,25 @@ class NoteSearchOfflineCacheTest {
 
         val synced = updateSyncedLocalSearchHits(
             listOf(overlaid),
-            listOf(pending.copy(pendingSync = false)),
+            listOf(pending.copy(syncState = LocalNoteSyncState.Synced, confirmedRevision = pending.currentRevision)),
         ).single()
         assertEquals("同步完成后命中保留，只更新状态", overlaid.noteId, synced.noteId)
         assertEquals(NoteSearchSyncState.Synced, synced.syncState)
+    }
+
+    @Test
+    fun conflictEntryTurnsOverlaidBadgeToConflictInsteadOfSynced() {
+        val noteId = "cccccccc-0000-4000-8000-000000000002"
+        val conflicted = entry(noteId, "梯度实验", "周五复核", syncState = LocalNoteSyncState.Conflict)
+        val overlaid = hit(
+            noteId = noteId,
+            title = conflicted.title,
+            snippet = conflicted.blocks.single().text,
+            fields = listOf(NoteSearchField("body", "正文", 1)),
+        ).copy(syncState = NoteSearchSyncState.Syncing, localCache = true)
+
+        val updated = updateSyncedLocalSearchHits(listOf(overlaid), listOf(conflicted)).single()
+        assertEquals(NoteSearchSyncState.Conflict, updated.syncState)
     }
 
     @Test
@@ -292,7 +385,165 @@ class NoteSearchOfflineCacheTest {
 
         assertTrue("被本机改写的原正文不得继续命中", overlaid.items.isEmpty())
         assertEquals(0, overlaid.totalCount)
-        assertEquals(0, overlaid.totalPages)
+        assertEquals("服务端续页界限不由本地剔除结果重算", 1, overlaid.totalPages)
+    }
+
+    @Test
+    fun pageOneDropKeepsServerPagingBoundaryForContinuation() {
+        val pending = entry(
+            "aaaaaaaa-0000-4000-8000-000000000003",
+            "梯度实验",
+            "周五复核",
+        )
+        val others = (0 until 19).map { index ->
+            hit(
+                noteId = "00000000-0000-4000-8000-%012d".format(index),
+                title = "梯度$index",
+                snippet = "周四复核",
+                fields = listOf(NoteSearchField("body", "正文", 1)),
+            )
+        }
+        val server = NoteSearchPage(
+            items = others + hit(
+                noteId = pending.noteId,
+                title = "梯度实验",
+                snippet = "周四复核",
+                fields = listOf(NoteSearchField("body", "正文", 1)),
+            ),
+            totalCount = 21,
+            page = 1,
+            pageSize = 20,
+            totalPages = 2,
+        )
+
+        val overlaid = applyPendingLocalSearchOverlay(
+            server = server,
+            pending = listOf(pending),
+            query = "周四",
+            match = NoteSearchMatch.All,
+        )
+
+        assertEquals("旧正文命中被本机当前稿剔除", 19, overlaid.items.size)
+        assertEquals(21, overlaid.serverTotalCount)
+        assertEquals(-1, overlaid.localCountDelta)
+        assertEquals(20, overlaid.totalCount)
+        assertEquals("必须保留服务端第二页", 2, overlaid.totalPages)
+        assertTrue(
+            "本地剔除不得让页面误判为没有续页",
+            NoteSearchUiState(items = overlaid.items, page = 1, totalPages = overlaid.totalPages).hasMore,
+        )
+    }
+
+    @Test
+    fun laterPageFiltersReplacedOldBodyAndMergesByIdentity() {
+        val matched = entry(
+            "aaaaaaaa-0000-4000-8000-000000000004",
+            "梯度实验",
+            "周四新稿",
+        )
+        val replaced = entry(
+            "aaaaaaaa-0000-4000-8000-000000000005",
+            "梯度实验",
+            "新稿没有旧词",
+        )
+        val other = hit(
+            noteId = "aaaaaaaa-0000-4000-8000-000000000006",
+            title = "其他梯度",
+            snippet = "周四复核",
+            fields = listOf(NoteSearchField("body", "正文", 1)),
+        )
+        val page1 = applyPendingLocalSearchOverlay(
+            server = NoteSearchPage(
+                items = listOf(other),
+                totalCount = 21,
+                page = 1,
+                pageSize = 20,
+                totalPages = 2,
+            ),
+            pending = listOf(matched, replaced),
+            query = "周四",
+            match = NoteSearchMatch.All,
+        )
+        val merged1 = mergeOverlaidSearchPage(emptyList(), 0, page1)
+        assertEquals(listOf(other.noteId, matched.noteId), merged1.items.map { it.noteId })
+
+        val page2 = applyPendingLocalSearchOverlay(
+            server = NoteSearchPage(
+                items = listOf(
+                    hit(
+                        noteId = matched.noteId,
+                        title = "梯度实验",
+                        snippet = "周四旧稿",
+                        fields = listOf(NoteSearchField("body", "正文", 1)),
+                    ),
+                    hit(
+                        noteId = replaced.noteId,
+                        title = "梯度实验",
+                        snippet = "周四旧稿",
+                        fields = listOf(NoteSearchField("body", "正文", 1)),
+                    ),
+                ),
+                totalCount = 21,
+                page = 2,
+                pageSize = 20,
+                totalPages = 2,
+            ),
+            pending = listOf(matched, replaced),
+            query = "周四",
+            match = NoteSearchMatch.All,
+        )
+        assertEquals("续页旧正文命中被过滤", listOf(matched.noteId), page2.items.map { it.noteId })
+        assertEquals(-1, page2.localCountDelta)
+
+        val merged2 = mergeOverlaidSearchPage(merged1.items, merged1.countDelta, page2)
+        assertEquals("续页与首屏本地补录按 noteId 去重", 2, merged2.items.size)
+        assertEquals(listOf(other.noteId, matched.noteId), merged2.items.map { it.noteId })
+        assertEquals(-1, merged2.countDelta)
+    }
+
+    @Test
+    fun localFieldScopeOnlyMatchesSelectedTitleOrBody() {
+        val scoped = entry(
+            "aaaaaaaa-0000-4000-8000-000000000007",
+            "梯度标题",
+            "正文也含梯度",
+        )
+
+        val titleOnly = checkNotNull(localNoteSearchHit(
+            scoped,
+            "梯度",
+            NoteSearchMatch.All,
+            setOf(NoteSearchLocalField.Title),
+        ))
+        assertEquals(listOf("title"), titleOnly.fields.map { it.field })
+
+        val bodyOnly = checkNotNull(localNoteSearchHit(
+            scoped,
+            "梯度",
+            NoteSearchMatch.All,
+            setOf(NoteSearchLocalField.Body),
+        ))
+        assertEquals(listOf("body"), bodyOnly.fields.map { it.field })
+
+        assertNull(
+            "未选标题时不得在标题中匹配",
+            localNoteSearchHit(
+                scoped,
+                "梯度标题",
+                NoteSearchMatch.All,
+                setOf(NoteSearchLocalField.Body),
+            ),
+        )
+        assertTrue(
+            "本机搜索入口必须遵守字段范围",
+            searchLocalNoteEntries(
+                listOf(scoped),
+                "正文也含",
+                NoteSearchMatch.All,
+                NoteSearchSort.Relevance,
+                setOf(NoteSearchLocalField.Title),
+            ).isEmpty(),
+        )
     }
 
     private fun note(
@@ -320,14 +571,23 @@ class NoteSearchOfflineCacheTest {
         return document
     }
 
-    private fun entry(noteId: String, title: String, body: String): LocalNoteSearchEntry =
+    private fun entry(
+        noteId: String,
+        title: String,
+        body: String,
+        syncState: LocalNoteSyncState = LocalNoteSyncState.Pending,
+        currentRevision: Long = 0,
+        confirmedRevision: Long? = null,
+    ): LocalNoteSearchEntry =
         LocalNoteSearchEntry(
             noteId = noteId,
             title = title,
             blocks = listOf(LocalNoteSearchBlock(1, body)),
             createdAtMillis = 1_000,
             lastEditedAtMillis = 2_000,
-            pendingSync = true,
+            syncState = syncState,
+            currentRevision = currentRevision,
+            confirmedRevision = confirmedRevision,
             binding = bindingA,
         )
 

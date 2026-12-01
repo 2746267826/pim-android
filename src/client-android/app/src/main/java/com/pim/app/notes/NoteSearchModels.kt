@@ -11,7 +11,14 @@ enum class NoteSearchSort(val wireValue: String, val label: String) {
     RecentCreated("recent_created", "最近创建"),
 }
 
-enum class NoteSearchSyncState { None, Syncing, Synced }
+enum class NoteSearchSyncState { None, Syncing, Synced, Conflict }
+
+enum class NoteSearchLocalField(val wireValue: String, val label: String) {
+    Title("title", "标题"),
+    Body("body", "正文"),
+}
+
+internal val DefaultNoteSearchLocalFields = setOf(NoteSearchLocalField.Title, NoteSearchLocalField.Body)
 
 data class NoteSearchField(
     val field: String,
@@ -45,6 +52,10 @@ data class NoteSearchPage(
     val page: Int,
     val pageSize: Int,
     val totalPages: Int,
+    /** Server total before local pending-edit overlay; keeps continuation independent of filtering. */
+    val serverTotalCount: Int = totalCount,
+    /** Change to the displayed unique count introduced by this page's local overlay. */
+    val localCountDelta: Int = 0,
 )
 
 data class NoteSearchUiState(
@@ -63,6 +74,8 @@ data class NoteSearchUiState(
     val retryPage: Int? = null,
     val offline: Boolean = false,
     val cacheOnly: Boolean = false,
+    val localFields: Set<NoteSearchLocalField> = setOf(NoteSearchLocalField.Title, NoteSearchLocalField.Body),
+    val localCountDelta: Int = 0,
 ) {
     val hasMore: Boolean get() = page > 0 && page < totalPages
 }

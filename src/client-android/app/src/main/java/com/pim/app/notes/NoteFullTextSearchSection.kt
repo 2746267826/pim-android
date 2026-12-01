@@ -256,6 +256,12 @@ private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit) {
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.testTag("note-fulltext-sync-${hit.noteId}"),
                 )
+                NoteSearchSyncState.Conflict -> Text(
+                    "冲突待确认",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("note-fulltext-sync-${hit.noteId}"),
+                )
                 NoteSearchSyncState.None -> Unit
             }
             if (hit.localCache && hit.syncState == NoteSearchSyncState.None) {

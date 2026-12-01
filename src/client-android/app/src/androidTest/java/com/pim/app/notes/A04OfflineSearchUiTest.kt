@@ -1,7 +1,6 @@
 package com.pim.app.notes
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.pim.app.ui.theme.PimTheme
@@ -34,8 +33,19 @@ class A04OfflineSearchUiTest {
                                 syncState = NoteSearchSyncState.Syncing,
                                 localCache = true,
                             ),
+                            NoteSearchHit(
+                                noteId = "22222222-2222-4222-8222-222222222222",
+                                title = "梯度冲突记录",
+                                snippet = "周五冲突稿",
+                                fields = listOf(NoteSearchField("body", "正文", 1)),
+                                field = "body",
+                                index = 1,
+                                updatedAt = null,
+                                syncState = NoteSearchSyncState.Conflict,
+                                localCache = true,
+                            ),
                         ),
-                        totalCount = 1,
+                        totalCount = 2,
                         page = 1,
                         totalPages = 1,
                     ),
@@ -50,6 +60,7 @@ class A04OfflineSearchUiTest {
 
         compose.onNodeWithText("已断网 · 仅搜索本机缓存").assertIsDisplayed()
         compose.onNodeWithText("正在同步").assertExists()
+        compose.onNodeWithText("冲突待确认").assertExists()
         compose.onNodeWithText("梯度实验记录").assertExists()
     }
 }

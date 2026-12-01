@@ -264,25 +264,31 @@ class NotesViewModel @Inject constructor(
                 val server = noteSearch.search(state.query, state.match, state.sort, page, target)
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
-                val response = if (page == 1) {
-                    val pendingLocal = withContext(Dispatchers.IO) {
-                        localSearch.entries(target.binding, notes.state.value.documents)
-                            .filter { it.pendingSync }
-                    }
-                    ensureActive()
-                    if (!keepCurrentNoteSearch()) return@launch
-                    if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
-                    applyPendingLocalSearchOverlay(server, pendingLocal, state.query, state.match)
-                } else {
-                    server
+                val pendingLocal = withContext(Dispatchers.IO) {
+                    localSearch.entries(target.binding, notes.state.value.documents)
+                        .filter { it.pendingSync }
                 }
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
+                val response = applyPendingLocalSearchOverlay(
+                    server,
+                    pendingLocal,
+                    state.query,
+                    state.match,
+                    state.localFields,
+                )
+                val merged = mergeOverlaidSearchPage(state.items, state.localCountDelta, response)
+                val totalCount = (response.serverTotalCount + merged.countDelta)
+                    .coerceAtLeast(merged.items.size)
                 mutableNoteSearch.value = pending.copy(
                     loading = false,
                     loadingMore = false,
-                    items = mergeNoteSearchHits(state.items, response.items),
-                    totalCount = response.totalCount,
+                    items = merged.items,
+                    totalCount = totalCount,
                     page = response.page,
                     totalPages = response.totalPages,
+                    localCountDelta = merged.countDelta,
                 )
             } catch (error: CancellationException) {
                 throw error
@@ -308,7 +314,13 @@ class NotesViewModel @Inject constructor(
                             return@launch
                         }
                         val offline = mutableNetworkAvailability.value == NetworkAvailability.Unavailable
-                        val hits = searchLocalNoteEntries(localEntries, state.query, state.match, state.sort)
+                        val hits = searchLocalNoteEntries(
+                            localEntries,
+                            state.query,
+                            state.match,
+                            state.sort,
+                            state.localFields,
+                        )
                         mutableNoteSearch.value = pending.copy(
                             loading = false,
                             loadingMore = false,
@@ -318,6 +330,7 @@ class NotesViewModel @Inject constructor(
                             totalPages = if (hits.isEmpty()) 0 else 1,
                             offline = offline,
                             cacheOnly = true,
+                            localCountDelta = 0,
                         )
                         return@launch
                     }
@@ -357,7 +370,13 @@ class NotesViewModel @Inject constructor(
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
                 if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
-                val hits = searchLocalNoteEntries(entries, state.query, state.match, state.sort)
+                val hits = searchLocalNoteEntries(
+                    entries,
+                    state.query,
+                    state.match,
+                    state.sort,
+                    state.localFields,
+                )
                 mutableNoteSearch.value = pending.copy(
                     loading = false,
                     items = hits,
@@ -366,6 +385,7 @@ class NotesViewModel @Inject constructor(
                     totalPages = if (hits.isEmpty()) 0 else 1,
                     offline = offline,
                     cacheOnly = true,
+                    localCountDelta = 0,
                 )
             } catch (error: CancellationException) {
                 throw error

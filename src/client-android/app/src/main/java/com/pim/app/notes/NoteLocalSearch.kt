@@ -9,6 +9,8 @@ data class LocalNoteSearchBlock(
     val text: String,
 )
 
+enum class LocalNoteSyncState { Synced, Pending, Conflict }
+
 /**
  * One note copy that is proven to belong to [binding]. It is built from the current local
  * body when available, otherwise from the newest readable frozen material snapshot.
@@ -19,16 +21,18 @@ data class LocalNoteSearchEntry(
     val blocks: List<LocalNoteSearchBlock>,
     val createdAtMillis: Long?,
     val lastEditedAtMillis: Long?,
-    val pendingSync: Boolean,
+    val syncState: LocalNoteSyncState,
+    val currentRevision: Long,
+    val confirmedRevision: Long?,
     val binding: BoundUploadSession,
 ) {
     val effectiveEditedAtMillis: Long? get() = lastEditedAtMillis ?: createdAtMillis
+    val pendingSync: Boolean get() = syncState == LocalNoteSyncState.Pending
+    val hasConflict: Boolean get() = syncState == LocalNoteSyncState.Conflict
 }
 
 internal const val OFFLINE_SEARCH_BANNER = "已断网 · 仅搜索本机缓存"
 internal const val SERVER_UNREACHABLE_SEARCH_BANNER = "无法连接服务器 · 仅搜索本机缓存"
-
-internal val LocalSearchEditableFields = setOf("title", "body")
 
 internal fun localNoteSearchTerms(query: String): List<String> = query.trim()
     .split(Regex("\\s+"))
@@ -39,13 +43,22 @@ internal fun localNoteSearchHit(
     entry: LocalNoteSearchEntry,
     query: String,
     match: NoteSearchMatch,
+    fields: Set<NoteSearchLocalField> = DefaultNoteSearchLocalFields,
 ): NoteSearchHit? {
     val terms = localNoteSearchTerms(query)
-    if (terms.isEmpty()) return null
-    val titleMatches = terms.filter { entry.title.contains(it, ignoreCase = true) }
-    val blockMatches = entry.blocks.mapNotNull { block ->
-        val matched = terms.filter { block.text.contains(it, ignoreCase = true) }
-        if (matched.isEmpty()) null else block to matched
+    if (terms.isEmpty() || fields.isEmpty()) return null
+    val titleMatches = if (NoteSearchLocalField.Title in fields) {
+        terms.filter { entry.title.contains(it, ignoreCase = true) }
+    } else {
+        emptyList()
+    }
+    val blockMatches = if (NoteSearchLocalField.Body in fields) {
+        entry.blocks.mapNotNull { block ->
+            val matched = terms.filter { block.text.contains(it, ignoreCase = true) }
+            if (matched.isEmpty()) null else block to matched
+        }
+    } else {
+        emptyList()
     }
     val matchedTerms = (titleMatches + blockMatches.flatMap { it.second })
         .distinctBy { it.lowercase() }
@@ -54,23 +67,27 @@ internal fun localNoteSearchHit(
         NoteSearchMatch.Any -> matchedTerms.isNotEmpty()
     }
     if (!matched) return null
-    val fields = buildList {
+    val hitFields = buildList {
         if (titleMatches.isNotEmpty()) add(NoteSearchField("title", "标题", null))
         blockMatches.forEach { (block, _) -> add(NoteSearchField("body", "正文", block.index)) }
     }
     val snippet = blockMatches.firstOrNull()?.let { (block, matchedInBlock) ->
         localNoteSearchSnippet(block.text, matchedInBlock)
     }?.takeIf { it.isNotBlank() } ?: entry.title.ifBlank { "未命名笔记" }
-    val primary = fields.firstOrNull { it.field == "title" } ?: fields.firstOrNull()
+    val primary = hitFields.firstOrNull { it.field == "title" } ?: hitFields.firstOrNull()
     return NoteSearchHit(
         noteId = entry.noteId,
         title = entry.title.ifBlank { "未命名笔记" },
         snippet = snippet,
-        fields = fields,
+        fields = hitFields,
         field = primary?.field,
         index = primary?.index,
         updatedAt = entry.effectiveEditedAtMillis?.let { Instant.ofEpochMilli(it).toString() },
-        syncState = if (entry.pendingSync) NoteSearchSyncState.Syncing else NoteSearchSyncState.None,
+        syncState = when (entry.syncState) {
+            LocalNoteSyncState.Synced -> NoteSearchSyncState.None
+            LocalNoteSyncState.Pending -> NoteSearchSyncState.Syncing
+            LocalNoteSyncState.Conflict -> NoteSearchSyncState.Conflict
+        },
         localCache = true,
     )
 }
@@ -94,9 +111,10 @@ internal fun searchLocalNoteEntries(
     query: String,
     match: NoteSearchMatch,
     sort: NoteSearchSort,
+    fields: Set<NoteSearchLocalField> = DefaultNoteSearchLocalFields,
 ): List<NoteSearchHit> {
     val matches = entries.mapNotNull { entry ->
-        localNoteSearchHit(entry, query, match)?.let { entry to it }
+        localNoteSearchHit(entry, query, match, fields)?.let { entry to it }
     }
     val ordered = when (sort) {
         NoteSearchSort.Relevance -> matches.sortedWith(
@@ -125,33 +143,38 @@ internal fun searchLocalNoteEntries(
  * Applies the current device's pending title/body on top of a server page.
  *
  * - A server hit whose only matching fields were replaced locally is dropped.
- * - A pending note that matches locally but not on the server is appended.
+ * - A pending note not on the first server page is appended on page one.
  * - Server-owned fields (summary, transcript, tags, ...) are preserved.
  *
- * Only the first page is overlaid. Later pages keep the server order and identities;
- * paging with local insertions remains a separate A04-10 concern.
+ * Later pages are filtered the same way but never gain local additions. The returned page
+ * keeps the server's paging boundary so local drops cannot truncate further loading.
  */
 internal fun applyPendingLocalSearchOverlay(
     server: NoteSearchPage,
     pending: List<LocalNoteSearchEntry>,
     query: String,
     match: NoteSearchMatch,
+    fields: Set<NoteSearchLocalField> = DefaultNoteSearchLocalFields,
 ): NoteSearchPage {
-    if (pending.isEmpty()) return server
+    val serverItems = server.items.distinctBy { it.noteId }
+    if (pending.isEmpty()) {
+        return if (serverItems == server.items) server else server.copy(items = serverItems)
+    }
+    val selectedFields = fields.mapTo(mutableSetOf()) { it.wireValue }
     val byNote = pending.associateBy { it.noteId }
     val localHits = pending.mapNotNull { entry ->
-        localNoteSearchHit(entry, query, match)?.let { entry.noteId to it }
+        localNoteSearchHit(entry, query, match, fields)?.let { entry.noteId to it }
     }.toMap()
-    val serverIds = server.items.map { it.noteId }.toSet()
+    val serverIds = serverItems.map { it.noteId }.toSet()
     val kept = mutableListOf<NoteSearchHit>()
     var dropped = 0
-    server.items.forEach { hit ->
+    serverItems.forEach { hit ->
         if (!byNote.containsKey(hit.noteId)) {
             kept += hit
             return@forEach
         }
         val local = localHits[hit.noteId]
-        val serverOnlyFields = hit.fields.filterNot { it.field in LocalSearchEditableFields }
+        val serverOnlyFields = hit.fields.filterNot { it.field in selectedFields }
         if (local != null) {
             val fields = (serverOnlyFields + local.fields).distinctBy { field ->
                 Triple(field.field, field.label, field.index)
@@ -188,20 +211,23 @@ internal fun applyPendingLocalSearchOverlay(
     } else {
         emptyList()
     }
-    val totalCount = (server.totalCount + additions.size - dropped)
-        .coerceAtLeast(kept.size + additions.size)
+    val localCountDelta = additions.size - dropped
+    val totalCount = (server.serverTotalCount + localCountDelta).coerceAtLeast(kept.size + additions.size)
     return server.copy(
         items = kept + additions,
         totalCount = totalCount,
-        totalPages = if (totalCount == 0) 0
-        else (totalCount + server.pageSize.coerceAtLeast(1) - 1) / server.pageSize.coerceAtLeast(1),
+        // Keep the server's paging boundary even when local filtering changes the visible count.
+        totalPages = server.totalPages,
+        serverTotalCount = server.serverTotalCount,
+        localCountDelta = localCountDelta,
     )
 }
 
 /**
- * Turns an overlaid "正在同步" hit into "已同步" without removing it. Keeping the row
- * avoids the gap between upload acceptance and the server index returning the new text.
- * Entries for other identities or notes that are still pending are left untouched.
+ * Updates an overlaid "正在同步" hit only when the local proof names the current version.
+ * A synced entry becomes "已同步"; a conflicted entry becomes "冲突待确认"; pending or
+ * missing entries are left untouched. Keeping the row avoids the gap between upload
+ * acceptance and the server index returning the new text.
  */
 internal fun updateSyncedLocalSearchHits(
     hits: List<NoteSearchHit>,
@@ -209,14 +235,37 @@ internal fun updateSyncedLocalSearchHits(
 ): List<NoteSearchHit> {
     val entriesById = entries.associateBy { it.noteId }
     return hits.map { hit ->
-        if (hit.syncState == NoteSearchSyncState.Syncing &&
-            entriesById[hit.noteId]?.pendingSync == false
-        ) {
-            hit.copy(syncState = NoteSearchSyncState.Synced)
-        } else {
-            hit
+        if (hit.syncState != NoteSearchSyncState.Syncing) return@map hit
+        when (entriesById[hit.noteId]?.syncState) {
+            LocalNoteSyncState.Synced -> hit.copy(syncState = NoteSearchSyncState.Synced)
+            LocalNoteSyncState.Conflict -> hit.copy(syncState = NoteSearchSyncState.Conflict)
+            LocalNoteSyncState.Pending, null -> hit
         }
     }
+}
+
+internal data class OverlaidSearchMerge(
+    val items: List<NoteSearchHit>,
+    val countDelta: Int,
+)
+
+/**
+ * Combines one overlaid server page with the rows already displayed. The first page replaces
+ * the list; later pages append by note identity so a locally added pending note is never
+ * duplicated when the server returns its replaced old text later.
+ */
+internal fun mergeOverlaidSearchPage(
+    existingItems: List<NoteSearchHit>,
+    existingCountDelta: Int,
+    page: NoteSearchPage,
+): OverlaidSearchMerge {
+    if (page.page == 1) return OverlaidSearchMerge(page.items, page.localCountDelta)
+    val existingIds = existingItems.mapTo(mutableSetOf()) { it.noteId }
+    val duplicates = page.items.count { it.noteId in existingIds }
+    return OverlaidSearchMerge(
+        items = mergeNoteSearchHits(existingItems, page.items),
+        countDelta = existingCountDelta + page.localCountDelta - duplicates,
+    )
 }
 
 internal fun preferredLocalSearchField(fields: List<NoteSearchField>): NoteSearchField? {

@@ -213,6 +213,11 @@ class A10ListStateAcceptanceTest {
             "页面上不得再出现旧的“本机”空命中文案",
             compose.onAllNodes(hasText("没有匹配的本机笔记")).fetchSemanticsNodes().isEmpty(),
         )
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(SemanticsMatcher("任何笔记行") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("note-open-") == true
+            }).fetchSemanticsNodes().isEmpty()
+        }
         assertTrue(
             "空命中时不应显示任何一篇笔记",
             compose.onAllNodes(SemanticsMatcher("任何笔记行") {

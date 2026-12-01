@@ -42,7 +42,7 @@ fun noteLibraryReadFailureText(error: Throwable?): String {
             message.contains("No such file", ignoreCase = true) -> "本机存储目录不可用"
         message.contains("ENOSPC", ignoreCase = true) ||
             message.contains("No space left", ignoreCase = true) -> "本机存储空间不足"
-        error is IOException -> "本机记录读取失败（文件损坏或存储不可用）"
+        error is IOException -> "文件损坏或存储不可用"
         else -> "本机记录读取发生异常"
     }
 }

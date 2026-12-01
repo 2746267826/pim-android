@@ -133,7 +133,7 @@ class NoteMaterialStore(
     }
 
     private fun referencedBlobHashesLocked(excludedVersionId: String): Set<String> {
-        folders().filter { it.name != excludedVersionId }.flatMap { folder ->
+        return folders().filter { it.name != excludedVersionId }.flatMap { folder ->
             val hashes = mutableSetOf<String>()
             runCatching {
                 val manifest = NoteJson.decodeFromString<NoteMaterialManifest>(readMaterialFile(File(folder, "manifest.json")))

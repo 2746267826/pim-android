@@ -410,7 +410,7 @@ internal class NoteRetentionEngine(
             if (failure != null) {
                 val restoreIssues = restore(staged.drop(failure.index))
                 val failedCopy = staged[failure.index]
-                val versionReleased = staged.take(failed.index).any { it.kind == CopyKind.Version } ||
+                val versionReleased = staged.take(failure.index).any { it.kind == CopyKind.Version } ||
                     (failedCopy.kind == CopyKind.Version && failure.committed)
                 val pendingRecordings = buildList {
                     if (failedCopy.kind == CopyKind.Recording && !failure.committed) add(failedCopy.id)

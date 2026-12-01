@@ -56,7 +56,13 @@
 - `NoteSearchLateResponseTest`：账号切换后迟到响应丢弃、目标代次变化。
 - `A04OfflineSearchUiTest`：`已断网 · 仅搜索本机缓存` 与 `正在同步` 的用户可见文案。
 
-CI 结果在推送后回填；本文件不把计划中的运行写成已通过。
+### 实际运行
+
+- 2026-12-01 CI run `46665245279`（head `1e0ceea8ef747d6beffcf1bfb72026f903fc2c1f`）：`resolve-version`、`Contract freshness`、`Contract codegen freshness`、`build-android`、`build-shell-android`、`connected-android` 和 `CI Gate` 均为 success；`release` 非本次范围，状态 skipped。
+- `build-android` job `142705428727`：`:app:testDebugUnitTest` task success。该 job 不上传逐例 XML，业务对照以测试源码和 task 结果为准。
+- `connected-android` job `142705430241`：artifact `instrumented-test-reports-46665245279`（id `15498775457`，ZIP SHA-256 `a5d5905cb2b81bc6501139f9675777c504b7d61ee343c2e88fa16b8db8ea8a5d`）。原始 XML `TEST-emulator-5554 - 14-_app-.xml`（SHA-256 `2acc5a671cb1f66d0c019bf3ccbee784cd1f0c119cd34512b46f389f3f0ed81a`）为 `tests=206 / failures=0 / errors=0 / skipped=14 / time=242.085`。
+- XML 具名通过：`A04OfflineSearchUiTest.offlineStateShowsExactBannerAndPendingSyncBadge`（0.59 s）、`A02A04AcceptanceRedTest.libraryOpensFullTextSearchFromTheNoteList`（5.788 s）、`A02A04AcceptanceRedTest.libraryClearsSearchResultsWhenTheAccountChanges`（2.95 s）、`A02A04AcceptanceRedTest.libraryFullTextSearchKeepsWordAcrossSortsPagesAndBack`（5.013 s）。
+- 失败对照：`46659641694`（`400af41`）中 `NoteSearchLateResponseTest.lateResponseAfterOwnerSwitchIsDiscardedInsteadOfReturnedForTheNewOwner` 因测试子协程把预期异常抛到父作用域而失败；`A02A04AcceptanceRedTest.libraryOpensFullTextSearchFromTheNoteList` 因身份切换关闭搜索面板找不到查询框而失败。两处在 `1e0ceea` 分别改为 SupervisorJob 隔离和“清空结果但保留面板”，并在上表绿色 run 中复验。
 
 ## 5. 边界与依赖
 

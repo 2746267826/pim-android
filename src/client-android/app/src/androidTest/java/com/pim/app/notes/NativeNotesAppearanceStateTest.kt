@@ -126,7 +126,7 @@ class NativeNotesAppearanceStateTest {
             model.notes.state.value.savedRevisions[noteId] == note().revision
         }
 
-        val selectionBefore = eval(
+        val selectionBefore = evalText(
             web(targetId),
             "(()=>{const e=document.querySelector('.tiptap');const n=e.querySelector('p').firstChild;" +
                 "const r=document.createRange();r.setStart(n,2);r.setEnd(n,6);" +
@@ -233,7 +233,7 @@ class NativeNotesAppearanceStateTest {
         val currentWeb = web(targetId)
         assertSameRect(boundsBefore, targetBounds(targetId))
         assertEquals("reading position", scrollBefore, scrollOffset(), 1f)
-        val selectionAfter = eval(
+        val selectionAfter = evalText(
             currentWeb,
             "(()=>{const s=getSelection();return JSON.stringify({active:document.activeElement.className," +
                 "anchor:s.anchorOffset,focus:s.focusOffset,text:s.toString()," +
@@ -301,6 +301,9 @@ class NativeNotesAppearanceStateTest {
         val raw = eval(view, "window.PimEditor.snapshot(true)")
         return NoteJson.parseToJsonElement(NoteJson.parseToJsonElement(raw).jsonPrimitive.content).jsonObject
     }
+
+    private fun evalText(view: OfflineMarkdownView, script: String): String =
+        NoteJson.parseToJsonElement(eval(view, script)).jsonPrimitive.content
 
     private fun eval(view: OfflineMarkdownView, script: String): String {
         var result = ""

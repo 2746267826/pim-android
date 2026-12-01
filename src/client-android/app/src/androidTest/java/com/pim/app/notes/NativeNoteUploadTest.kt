@@ -16,7 +16,9 @@ import com.pim.core.network.*
 import com.pim.core.settings.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -130,6 +132,122 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("note-upload-submit").assertIsNotEnabled()
         assertTrue(jobs.jobs().none { it.versionId == versionId })
     }
+
+    // A02-07: hold the real /complete success for R1, save a different R2 body from the production
+    // editor, then release. R2 must remain unsynced and R1's success must stay attributable to R1.
+    @Test fun heldCompletionForOlderVersionLeavesNewerDraftPending() {
+        login("notes-qa-alice")
+        val (model, r1) = prepare(false)
+        val r1Snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(r1)
+        val noteId = r1Snapshot.noteId
+        qa("hold?versionId=$r1")
+        submit(r1)
+        awaitHeld(r1)
+        val heldCurrent = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
+        assertEquals("扣留成功应答时服务端当前版本应为 R1", r1, heldCurrent.upload.versionId)
+        assertEquals(noteId, heldCurrent.upload.noteId)
+        shot("r1-held-current")
+
+        // 放行之前在正式编辑页保存不同正文并冻结 R2（正文由生产 update 路径写入）。
+        compose.runOnUiThread {
+            model.notes.update(noteId) {
+                it.withTitle("迟到回执新稿").withBlocks(listOf(markdownBlock("# 迟到回执后的新稿\n\nR2 正文与 R1 不同。")))
+            }
+        }
+        compose.waitUntil(10_000) {
+            val note = model.notes.state.value.documents[noteId]
+            note != null && model.notes.state.value.savedRevisions[noteId] == note.revision
+        }
+        val r2 = runBlocking { model.materials.freeze(model.notes.state.value.documents.getValue(noteId), emptyList()) }
+        compose.waitUntil(30_000) { model.materials.state.value.entries.any { it.id == r2 && it.phase == NoteMaterialPhase.Ready } }
+        val r2Snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(r2)
+        assertTrue("R2 修订应晚于 R1", r2Snapshot.revision > r1Snapshot.revision)
+
+        qa("release?versionId=$r1")
+        val uploaded = awaitPhase(r1, NoteUploadPhase.Uploaded)
+        assertEquals(r1, uploaded.versionId)
+        assertEquals(r1Snapshot.revision, uploaded.revision)
+        assertTrue("R1 晚到成功不得覆盖 R2 的待同步状态", jobs.jobs().none { it.versionId == r2 })
+        val current = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
+        assertEquals("服务端当前版本仍是 R1", r1, current.upload.versionId)
+        assertEquals(r1Snapshot.inputJson, current.inputJson)
+        assertEquals(r1Snapshot.manifestJson, current.manifestJson)
+
+        // 列表仍以 R2 为本机最新材料：进入编辑页应显示“材料已备好 · 未上传”。
+        showLibrary()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        compose.onNodeWithTag("note-open-$noteId").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasText("材料已备好 · 未上传", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("r2-still-pending")
+    }
+
+    // A02-07: a recoverable failure on R2 shows the waiting state; the page can pause and then resume
+    // the same job/version, and /current then reads back R2's body, revision and material digests.
+    @Test fun recoverableFailureRecoversFromPageWithSameJobAndVersion() {
+        login("notes-qa-alice")
+        val (model, r2) = prepare(false)
+        val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(r2)
+        val noteId = snapshot.noteId
+        // 持续 503 直到用例显式清除：避免自动退避重试在页面观察前把故障次数耗尽。
+        qa("fault?kind=part&count=0")
+        submit(r2)
+        showLibrary()
+        val waiting = awaitPhase(r2, NoteUploadPhase.WaitingForNetwork)
+        val attemptsAtWaiting = waiting.consecutiveFailures
+        showUploadHistory()
+        compose.onNodeWithTag("note-upload-${waiting.id}").performScrollTo().assertIsDisplayed()
+        assertTrue(
+            "页面应显示等待网络或服务器确认：${compose.onAllNodesWithText("等待网络或服务器确认", substring = true).fetchSemanticsNodes().size}",
+            compose.onAllNodesWithText("等待网络或服务器确认", substring = true).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "等待网络时应保留具体失败原因",
+            compose.onAllNodes(hasText("服务器暂时未确认保存", substring = true)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        // 记录当前页面是否只提供“暂停后续上传”，没有直接重试入口。
+        val directRetry = compose.onAllNodes(hasTestTag("note-upload-resume-${waiting.id}")).fetchSemanticsNodes().size
+        assertEquals("等待网络状态不应直接出现续传按钮", 0, directRetry)
+        shot("waiting-no-direct-retry")
+
+        compose.onNodeWithTag("note-upload-pause-${waiting.id}").performScrollTo().performClick()
+        awaitPhase(r2, NoteUploadPhase.Paused)
+        qa("fault?kind=none")
+        compose.onNodeWithTag("note-upload-resume-${waiting.id}").performScrollTo().performClick()
+        val uploaded = awaitPhase(r2, NoteUploadPhase.Uploaded)
+        assertEquals("页面重试必须沿用同一 jobId", waiting.id, uploaded.id)
+        assertEquals("页面重试必须沿用同一 versionId", r2, uploaded.versionId)
+        assertEquals("等待阶段应已记录失败尝试", true, attemptsAtWaiting >= 1)
+
+        val current = runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }
+        assertEquals(noteId, current.upload.noteId)
+        assertEquals(r2, current.upload.versionId)
+        assertEquals(snapshot.revision, uploaded.revision)
+        assertEquals(snapshot.inputJson, current.inputJson)
+        assertEquals(snapshot.manifestJson, current.manifestJson)
+        assertEquals("冻结稿与页面重试任务应共享同一输入摘要", digest(snapshot.inputJson), uploaded.inputSha256)
+        assertEquals(digest(snapshot.inputJson), digest(current.inputJson))
+        assertEquals(digest(snapshot.manifestJson), digest(current.manifestJson))
+        assertEquals("上传验收固定稿A", Json.parseToJsonElement(current.inputJson).jsonObject.getValue("note").jsonObject.string("title"))
+        shot("uploaded-after-page-retry")
+    }
+
+    private fun awaitHeld(version: String) {
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            val summary = Json.parseToJsonElement(qa("summary")).jsonObject
+            val held = summary.getValue("heldCalls").jsonPrimitive.int
+            val heldVersion = summary.getValue("holdVersionId").let { if (it is kotlinx.serialization.json.JsonNull) null else it.jsonPrimitive.content }
+            if (held >= 1 && heldVersion == version) return
+            Thread.sleep(250)
+        }
+        fail("隔离宿主始终未扣留 $version 的 /complete 成功应答")
+    }
+
+    private fun digest(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     private fun login(username: String) {
         showMain()

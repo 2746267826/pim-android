@@ -60,11 +60,13 @@ data class CloudReadingUpdate(
 
 @Serializable
 internal data class CloudReadingArchiveTransaction(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val noteId: String,
     val newRevision: Long,
-    val staging: String,
+    val newSourceSha256: String,
+    val staging: String? = null,
     val backup: String,
+    val removeExisting: Boolean = false,
 )
 
 @Singleton
@@ -149,15 +151,26 @@ class CloudNoteRepository @Inject constructor(
             }
             val restored = restoreVersion(current, target, summary.lastModifiedAt)
             checkCurrent(target)
-            if (restored.third.isNotEmpty()) {
-                require(!File(archiveRoot, noteId).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
+            val archiveSwap = synchronized(archiveLock) {
+                recoverReadingArchiveTransactionsLocked()
+                stageArchiveReplacementLocked(restored.first, restored.third)
             }
-            if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
-            store.installCloudDocument(restored.first, restored.second)
+            try {
+                store.installCloudDocument(restored.first, restored.second)
+            } catch (error: Exception) {
+                archiveSwap?.let(::discardReadingArchive)
+                throw error
+            }
+            archiveSwap?.let(::commitReadingArchive)
             // The note body alone cannot prove its owner; record the restored revision so
             // offline search and pending-edit overlays can fail closed after an identity switch.
             runCatching {
-                searchBindings?.bind(restored.first.id, target.binding, restored.first.revision)
+                searchBindings?.bind(
+                    restored.first.id,
+                    target.binding,
+                    restored.first.revision,
+                    current.upload.versionId,
+                )
             }
             restored.first
         }
@@ -173,51 +186,84 @@ class CloudNoteRepository @Inject constructor(
     /**
      * Stages the recording files returned with a newer `/current` package. The visible archive
      * stays untouched until [commitReadingArchive] is called after the note body is published.
-     * A marker records the target note revision so startup can either finish or drop the swap.
+     * A marker records the exact source digest so startup can either finish or drop the swap,
+     * including when a legitimate current version carries the same or a lower revision.
      */
     internal suspend fun stageReadingArchive(update: CloudReadingUpdate): CloudReadingArchiveTransaction? =
         withContext(Dispatchers.IO) {
             synchronized(archiveLock) {
                 recoverReadingArchiveTransactionsLocked()
-                val target = File(archiveRoot, update.noteId)
-                if (update.recordings.isEmpty() || archiveMatches(target, update.recordings)) {
-                    null
-                } else {
-                    val transactionRoot = archiveTransactionRoot()
-                    val token = newNoteId()
-                    val staging = File(transactionRoot, "${update.noteId}-$token.staging")
-                    check(staging.mkdirs()) { "无法创建录音归档暂存目录" }
-                    try {
-                        update.recordings.forEach { (path, bytes) ->
-                            require(safeMaterialPath(path) && path.startsWith("recordings/"))
-                            val output = File(staging, path)
-                            check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
-                            output.writeBytes(bytes)
-                        }
-                        val transaction = CloudReadingArchiveTransaction(
-                            noteId = update.noteId,
-                            newRevision = update.note.revision,
-                            staging = staging.name,
-                            backup = "${update.noteId}-$token.backup",
-                        )
-                        atomicWriteArchiveTransaction(transaction)
-                        transaction
-                    } catch (error: Exception) {
-                        staging.deleteRecursively()
-                        throw error
-                    }
-                }
+                stageArchiveReplacementLocked(update.note, update.recordings)
             }
         }
+
+    private fun stageArchiveReplacementLocked(
+        note: NoteDocument,
+        recordings: Map<String, ByteArray>,
+    ): CloudReadingArchiveTransaction? {
+        val noteId = note.id
+        val target = File(archiveRoot, noteId)
+        val sourceSha256 = sha256(note.source.toString())
+        if (recordings.isEmpty()) {
+            if (!target.exists()) return null
+            val transaction = CloudReadingArchiveTransaction(
+                noteId = noteId,
+                newRevision = note.revision,
+                newSourceSha256 = sourceSha256,
+                backup = "$noteId-${newNoteId()}.backup",
+                removeExisting = true,
+            )
+            atomicWriteArchiveTransaction(transaction)
+            return transaction
+        }
+        if (archiveMatches(target, recordings)) return null
+        val transactionRoot = archiveTransactionRoot()
+        val token = newNoteId()
+        val staging = File(transactionRoot, "$noteId-$token.staging")
+        check(staging.mkdirs()) { "无法创建录音归档暂存目录" }
+        try {
+            recordings.forEach { (path, bytes) ->
+                require(safeMaterialPath(path) && path.startsWith("recordings/"))
+                val output = File(staging, path)
+                check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
+                output.writeBytes(bytes)
+            }
+            val transaction = CloudReadingArchiveTransaction(
+                noteId = noteId,
+                newRevision = note.revision,
+                newSourceSha256 = sourceSha256,
+                staging = staging.name,
+                backup = "$noteId-$token.backup",
+            )
+            atomicWriteArchiveTransaction(transaction)
+            return transaction
+        } catch (error: Exception) {
+            staging.deleteRecursively()
+            throw error
+        }
+    }
 
     internal fun commitReadingArchive(transaction: CloudReadingArchiveTransaction) {
         synchronized(archiveLock) {
             recoverReadingArchiveTransactionsLocked()
             val transactionRoot = File(archiveRoot, ".transactions")
-            val staging = File(transactionRoot, transaction.staging)
             val backup = File(transactionRoot, transaction.backup)
             val marker = archiveTransactionMarker(transaction.noteId)
             val target = File(archiveRoot, transaction.noteId)
+            if (transaction.removeExisting) {
+                if (target.exists()) {
+                    check(target.renameTo(backup)) { "无法撤下旧录音归档" }
+                }
+                backup.deleteRecursively()
+                marker.delete()
+                return
+            }
+            val stagingName = transaction.staging
+            if (stagingName == null) {
+                marker.delete()
+                return
+            }
+            val staging = File(transactionRoot, stagingName)
             if (!staging.isDirectory) {
                 marker.delete()
                 return
@@ -236,7 +282,7 @@ class CloudNoteRepository @Inject constructor(
 
     internal fun discardReadingArchive(transaction: CloudReadingArchiveTransaction) {
         synchronized(archiveLock) {
-            File(File(archiveRoot, ".transactions"), transaction.staging).deleteRecursively()
+            transaction.staging?.let { File(File(archiveRoot, ".transactions"), it).deleteRecursively() }
             archiveTransactionMarker(transaction.noteId).delete()
         }
     }
@@ -272,7 +318,16 @@ class CloudNoteRepository @Inject constructor(
             val manifest = Json.parseToJsonElement(manifestJson).jsonObject
             val manifestRevision = manifest.getValue("revision").jsonPrimitive.long
             require(manifest.getValue("noteId").jsonPrimitive.content == noteId) { "云端版本不属于当前笔记" }
-            if (manifestRevision <= expectedRevision) return@withLock null
+            val sameVersion = marker.syncedVersionId == current.upload.versionId
+            if (marker.syncedVersionId != null) {
+                // `/current` is authoritative by versionId. Another device can publish or
+                // promote a version whose document revision is equal or even lower than the
+                // local one, so revision ordering must not discard a different current version.
+                if (sameVersion) return@withLock null
+            } else if (manifestRevision <= expectedRevision) {
+                // Binding records written before version tracking only carry a revision.
+                return@withLock null
+            }
             val summary = state.value.entries.firstOrNull { it.summary.noteId == noteId }?.summary
                 ?.takeIf { it.currentVersionId == current.upload.versionId }
             val restored = restoreVersion(current, expected, summary?.lastModifiedAt)
@@ -406,23 +461,6 @@ class CloudNoteRepository @Inject constructor(
         }
     }
 
-    private fun installRecordingArchive(noteId: String, files: Map<String, ByteArray>) {
-        val target = File(archiveRoot, noteId)
-        require(!target.exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
-        val staging = File(archiveRoot, ".$noteId-${System.nanoTime()}")
-        check(staging.mkdirs())
-        try {
-            files.forEach { (path, bytes) ->
-                require(safeMaterialPath(path) && path.startsWith("recordings/"))
-                val output = File(staging, path)
-                check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
-                output.writeBytes(bytes)
-            }
-            check(target.parentFile!!.isDirectory || target.parentFile!!.mkdirs())
-            check(staging.renameTo(target))
-        } finally { if (staging.exists()) staging.deleteRecursively() }
-    }
-
     private fun archiveTransactionRoot(): File = File(archiveRoot, ".transactions").apply {
         check(isDirectory || mkdirs()) { "无法创建录音归档事务目录" }
     }
@@ -474,17 +512,29 @@ class CloudNoteRepository @Inject constructor(
                     val transaction = NoteJson.decodeFromString<CloudReadingArchiveTransaction>(
                         AtomicFile(marker).readFully().toString(Charsets.UTF_8),
                     )
-                    if (transaction.schemaVersion != 1 || !validNoteId(transaction.noteId)) return@runCatching
-                    val staging = File(transactionRoot, transaction.staging)
+                    if (transaction.schemaVersion != 2 || !validNoteId(transaction.noteId) ||
+                        !transaction.newSourceSha256.matches(Regex("[0-9a-f]{64}"))
+                    ) return@runCatching
                     val backup = File(transactionRoot, transaction.backup)
-                    if (staging.parentFile != transactionRoot || backup.parentFile != transactionRoot) return@runCatching
-                    if (!staging.name.startsWith("${transaction.noteId}-") ||
+                    if (backup.parentFile != transactionRoot ||
                         !backup.name.startsWith("${transaction.noteId}-")
                     ) return@runCatching
+                    val staging = transaction.staging?.let { name ->
+                        File(transactionRoot, name).takeIf {
+                            it.parentFile == transactionRoot && it.name.startsWith("${transaction.noteId}-")
+                        } ?: return@runCatching
+                    }
                     val target = File(archiveRoot, transaction.noteId)
-                    val noteRevision = runCatching { store.read(transaction.noteId).revision }.getOrNull()
-                    if (noteRevision != null && noteRevision >= transaction.newRevision) {
-                        if (staging.isDirectory) {
+                    // The document digest, not a monotonic revision, decides whether this body
+                    // is the one the staged archive belongs to.
+                    val bodyIsNew = store.storedSourceSha256(transaction.noteId) == transaction.newSourceSha256
+                    if (bodyIsNew) {
+                        if (transaction.removeExisting) {
+                            if (target.exists()) {
+                                if (!target.renameTo(backup)) return@runCatching
+                            }
+                            backup.deleteRecursively()
+                        } else if (staging != null && staging.isDirectory) {
                             val displaced = if (backup.exists()) {
                                 File(transactionRoot, "${transaction.noteId}-${newNoteId()}.backup")
                             } else {
@@ -502,7 +552,7 @@ class CloudNoteRepository @Inject constructor(
                     } else {
                         if (!target.exists() && backup.exists()) backup.renameTo(target)
                         if (target.exists()) backup.deleteRecursively()
-                        staging.deleteRecursively()
+                        staging?.deleteRecursively()
                         marker.delete()
                     }
                 }

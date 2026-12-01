@@ -24,16 +24,19 @@ class NoteSearchBindingStoreTest {
     private val ownerB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
     private val bindingA = BoundUploadSession("https://pim.example", ownerA)
     private val bindingB = BoundUploadSession("https://pim.example", ownerB)
+    private val versionA = "22222222-2222-4222-8222-222222222222"
+    private val versionB = "33333333-3333-4333-8333-333333333333"
     private val root get() = File(temp.root, "note-search-bindings")
     private val store get() = NoteSearchBindingStore(root)
 
     @Test
     fun bindingAndSyncedRevisionSurviveRepositoryRecreation() {
-        store.bind(note, bindingA, syncedRevision = 3)
+        store.bind(note, bindingA, syncedRevision = 3, syncedVersionId = versionA)
 
         val reopened = NoteSearchBindingStore(root).readRecord(note)
         assertEquals(bindingA, reopened?.binding)
         assertEquals(3L, checkNotNull(reopened).syncedRevision)
+        assertEquals(versionA, checkNotNull(reopened).syncedVersionId)
         assertEquals(bindingA, NoteSearchBindingStore(root).read(note))
     }
 
@@ -46,6 +49,26 @@ class NoteSearchBindingStoreTest {
         subject.bind(note, bindingA, syncedRevision = null)
 
         assertEquals(5L, subject.readRecord(note)?.syncedRevision ?: -1L)
+    }
+
+    @Test
+    fun anotherVersionReplacesTheExactRevisionEvenWhenItIsLower() {
+        val subject = store
+        subject.bind(note, bindingA, syncedRevision = 5, syncedVersionId = versionA)
+        subject.bind(note, bindingA, syncedRevision = 4, syncedVersionId = versionB)
+
+        val record = checkNotNull(subject.readRecord(note))
+        assertEquals(4L, record.syncedRevision)
+        assertEquals(versionB, record.syncedVersionId)
+    }
+
+    @Test
+    fun aVersionIdentityRequiresItsExactRevision() {
+        try {
+            store.bind(note, bindingA, syncedVersionId = versionA)
+            throw AssertionError("version identity without a revision must fail")
+        } catch (_: IllegalArgumentException) {
+        }
     }
 
     @Test

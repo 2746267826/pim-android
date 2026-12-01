@@ -19,11 +19,13 @@ internal data class LocalNoteBindingRecord(
     val serverIdentity: String,
     val ownerId: String,
     val syncedRevision: Long? = null,
+    val syncedVersionId: String? = null,
 )
 
 data class LocalNoteBinding(
     val binding: BoundUploadSession,
     val syncedRevision: Long?,
+    val syncedVersionId: String? = null,
 )
 
 /**
@@ -56,9 +58,11 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
             )
             require(record.schemaVersion == 1 && record.noteId == noteId)
             require(record.syncedRevision == null || record.syncedRevision >= 0)
+            require(record.syncedVersionId == null || validNoteId(record.syncedVersionId))
             LocalNoteBinding(
                 binding = BoundUploadSession(record.serverIdentity, record.ownerId),
                 syncedRevision = record.syncedRevision,
+                syncedVersionId = record.syncedVersionId,
             )
         }.getOrNull()
     }
@@ -74,30 +78,61 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
             .toSet()
     }
 
-    fun bind(noteId: String, binding: BoundUploadSession, syncedRevision: Long? = null) = synchronized(lock) {
+    fun bind(
+        noteId: String,
+        binding: BoundUploadSession,
+        syncedRevision: Long? = null,
+        syncedVersionId: String? = null,
+    ) = synchronized(lock) {
         require(validNoteId(noteId)) { "Invalid note identity" }
         require(syncedRevision == null || syncedRevision >= 0) { "Invalid synced revision" }
+        require(syncedVersionId == null || (syncedRevision != null && validNoteId(syncedVersionId))) {
+            "Invalid synced version identity"
+        }
         val file = path(noteId)
         val existing = readRecord(noteId)
         if (existing != null) {
             if (existing.binding != binding) {
                 throw IOException("本机同编号笔记已绑定到其他账号或服务器，未替换")
             }
-            val nextRevision = maxRevision(existing.syncedRevision, syncedRevision)
-            if (nextRevision == existing.syncedRevision) return@synchronized
-            write(noteId, binding, nextRevision)
+            // A version identity names the exact server package now on disk. That package may
+            // legitimately carry the same or a lower document revision than the previous local
+            // copy, so the exact revision and version replace the old pair together.
+            val nextRevision = if (syncedVersionId != null) {
+                syncedRevision
+            } else {
+                maxRevision(existing.syncedRevision, syncedRevision)
+            }
+            val nextVersionId = when {
+                syncedVersionId != null -> syncedVersionId
+                syncedRevision != null && syncedRevision > (existing.syncedRevision ?: -1L) -> null
+                else -> existing.syncedVersionId
+            }
+            if (nextRevision == existing.syncedRevision && nextVersionId == existing.syncedVersionId) {
+                return@synchronized
+            }
+            write(noteId, binding, nextRevision, nextVersionId)
             return@synchronized
         }
         if (file.exists()) {
             throw IOException("本机搜索绑定记录损坏，未覆盖；请先导出或处理该本机副本")
         }
-        write(noteId, binding, syncedRevision)
+        write(noteId, binding, syncedRevision, syncedVersionId)
     }
 
-    fun markSynced(noteId: String, binding: BoundUploadSession, revision: Long) =
-        bind(noteId, binding, revision)
+    fun markSynced(
+        noteId: String,
+        binding: BoundUploadSession,
+        revision: Long,
+        versionId: String? = null,
+    ) = bind(noteId, binding, revision, versionId)
 
-    private fun write(noteId: String, binding: BoundUploadSession, syncedRevision: Long?) {
+    private fun write(
+        noteId: String,
+        binding: BoundUploadSession,
+        syncedRevision: Long?,
+        syncedVersionId: String?,
+    ) {
         check(root.isDirectory || root.mkdirs()) { "Cannot create search binding directory" }
         val atomic = AtomicFile(path(noteId))
         val stream = atomic.startWrite()
@@ -107,6 +142,7 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
                 serverIdentity = binding.serverIdentity,
                 ownerId = binding.ownerId,
                 syncedRevision = syncedRevision,
+                syncedVersionId = syncedVersionId,
             )
             stream.write(NoteJson.encodeToString(record).toByteArray(Charsets.UTF_8))
             stream.fd.sync()
@@ -116,7 +152,8 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
             throw error
         }
         val readBack = readRecord(noteId)
-        require(readBack?.binding == binding && readBack?.syncedRevision == syncedRevision) {
+        require(readBack?.binding == binding && readBack?.syncedRevision == syncedRevision &&
+            readBack?.syncedVersionId == syncedVersionId) {
             "Search binding was not confirmed on disk"
         }
     }

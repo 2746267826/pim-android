@@ -96,6 +96,12 @@ class NoteFileStore(private val root: File) {
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }
 
+    /** Digest of the exact editable source bytes, used to identify one published cloud package. */
+    internal fun storedSourceSha256(id: String): String? = runCatching {
+        val bytes = AtomicFile(File(directory(id), "note.json")).readFully()
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
         val folder = directory(note.id)

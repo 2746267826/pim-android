@@ -252,7 +252,14 @@ class NotesViewModel @Inject constructor(
                             false
                         }
                         if (applied) {
-                            runCatching { searchBindings.markSynced(noteId, account.binding, update.note.revision) }
+                            runCatching {
+                                searchBindings.markSynced(
+                                    noteId,
+                                    account.binding,
+                                    update.note.revision,
+                                    update.versionId,
+                                )
+                            }
                             if (archive != null) {
                                 try {
                                     withContext(Dispatchers.IO) { cloudNotes.commitReadingArchive(archive) }

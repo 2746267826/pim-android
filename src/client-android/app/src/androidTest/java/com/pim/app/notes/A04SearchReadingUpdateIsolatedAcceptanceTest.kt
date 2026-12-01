@@ -190,6 +190,70 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
     }
 
     @Test
+    fun currentVersionIdAloneDistinguishesAPackageWithTheSameDocumentRevision() {
+        val token = newToken("A04同修订")
+        val createdAt = at("2026-11-29T08:00:00Z")
+        val blocks = listOf(
+            SeedBlock(UUID.randomUUID().toString(), "同修订开头。"),
+            SeedBlock(UUID.randomUUID().toString(), "同修订旧正文包含 $token。"),
+            SeedBlock(UUID.randomUUID().toString(), "同修订结尾。"),
+        )
+        val hitBlockId = blocks[1].id
+        val old = seed(
+            "notes-qa-carol", token, "body", "同修订旧版", createdAt, createdAt,
+            title = "A04同修订 旧版标题", body = blocks.joinToString("\n\n") { it.text },
+            blocks = blocks,
+        )
+
+        login("notes-qa-carol")
+        openSearch()
+        submit(token)
+        awaitResults(setOf(old.noteId))
+        val editor = openResult(old.noteId)
+        awaitTag("note-search-hit-block-$hitBlockId")
+        enterPreview()
+
+        val newTitle = "A04同修订 新版标题"
+        val newBlocks = listOf(
+            SeedBlock(blocks[0].id, "同修订开头仍然保留。"),
+            SeedBlock(hitBlockId, "同修订新版仍包含 $token，但正文已经替换。"),
+            SeedBlock(blocks[2].id, "同修订结尾仍然保留。"),
+        )
+        val newBody = newBlocks.joinToString("\n\n") { it.text }
+        val updated = seed(
+            "notes-qa-carol", token, "none", "同修订新版", createdAt, createdAt + 60_000L,
+            noteId = old.noteId,
+            versionId = UUID.randomUUID().toString(),
+            baseVersionId = old.versionId,
+            revision = old.revision,
+            title = newTitle,
+            body = newBody,
+            blocks = newBlocks,
+        )
+        assertEquals("该用例必须保持文档修订不变", old.revision, updated.revision)
+        assertNotEquals("同修订也必须是另一份固定材料版本", old.versionId, updated.versionId)
+        assertFrozenVersion(old, old.revision, false, old.title, old.body)
+        assertFrozenVersion(updated, old.revision, true, newTitle, newBody,
+            expectedBaseVersionId = old.versionId)
+
+        awaitReadingDocument(editor, old.noteId, newTitle, newBlocks)
+        compose.waitUntil(60_000) {
+            textsUnderTag("note-search-hit-block-$hitBlockId").any {
+                it.contains("同修订新版仍包含 $token")
+            }
+        }
+        assertEquals("同修订更新必须保持同一 noteId", old.noteId,
+            editor.model.notes.state.value.documents.getValue(old.noteId).id)
+        assertFalse("同修订旧正文不得继续显示",
+            textsUnderTag("note-search-hit-block-$hitBlockId").any { it.contains("同修订旧正文包含") })
+        assertEquals("同修订更新仍匹配时只保留原块高亮",
+            setOf("note-search-hit-block-$hitBlockId"), tagsWithPrefix("note-search-hit-block-").toSet())
+        assertTrue("同修订更新后阅读页签必须仍为预览",
+            compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("note-search-hit-block-$hitBlockId").assertIsDisplayed()
+    }
+
+    @Test
     fun deletedBlockKeepsNeighbouringContextAndTheReadingTab() {
         val token = newToken("A04删除")
         val createdAt = at("2026-11-27T08:00:00Z")

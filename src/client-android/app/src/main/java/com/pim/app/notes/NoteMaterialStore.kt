@@ -225,7 +225,7 @@ class NoteMaterialStore(
      * 摘要都取自同一份 [packagedSource]，因此三者一致；同版补传复用已冻结的原 JSON。
      */
     private fun packagedSource(note: NoteDocument): JsonObject {
-        val base = note.source - "lastEditedAtMillis"
+        val base = note.source - "lastEditedAtMillis" - "updatedAtMillis"
         val editedAt = note.lastEditedAtMillis ?: return JsonObject(base)
         return JsonObject(base + ("updatedAtMillis" to JsonPrimitive(editedAt)))
     }

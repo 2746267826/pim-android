@@ -7,8 +7,10 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingSession
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
@@ -194,10 +196,36 @@ class NoteEditClockTest {
         assertEquals("材料包内 note.json 必须与 input.note 一致", decoded.note.toString(), packagedNoteJson)
 
         // 未知编辑时间必须省略字段，而不是写 null 或 0。
-        val legacy = NoteDocument.create()
+        val unknown = NoteDocument.create()
+        val legacy = unknown.copy(source = JsonObject(unknown.source + ("updatedAtMillis" to JsonPrimitive(0))))
         val legacyInput = store.create(legacy, emptyList()).also { seededMaterials += it.id }
         assertNull("未知编辑时间应省略 updatedAtMillis", legacyInput.note["updatedAtMillis"])
         assertNull("未知编辑时间不得带本机字段", legacyInput.note["lastEditedAtMillis"])
+    }
+
+    @Test fun verifiedCloudPackageMapsTheClockWithoutChangingItsSource() {
+        val original = NoteDocument.create()
+        val editedAt = original.createdAtMillis!! + 1_000L
+        val packagedAt = editedAt + 1_000L
+        val packageNote = original.copy(
+            source = JsonObject(original.source + ("updatedAtMillis" to JsonPrimitive(editedAt))),
+        )
+        val local = packageNote.toLocalCloudDocument(Instant.ofEpochMilli(editedAt).toString(), packagedAt)
+
+        assertEquals(original.id, local.id)
+        assertEquals(original.revision, local.revision)
+        assertEquals(original.blocks, local.blocks)
+        assertEquals(original.createdAtMillis, local.createdAtMillis)
+        assertEquals(editedAt, local.lastEditedAtMillis)
+        assertNull(local.source["updatedAtMillis"])
+        assertNull(packageNote.lastEditedAtMillis)
+        assertEquals(JsonPrimitive(editedAt), packageNote.source["updatedAtMillis"])
+        assertEquals(original, original.toLocalCloudDocument(Instant.ofEpochMilli(packagedAt).toString(), packagedAt))
+        assertEquals(original, packageNote.toLocalCloudDocument(null, packagedAt))
+
+        val retainedEdit = editedAt - 500L
+        val repackaged = packageNote.toLocalCloudDocument(Instant.ofEpochMilli(retainedEdit).toString(), packagedAt)
+        assertEquals(retainedEdit, repackaged.lastEditedAtMillis)
     }
 
     private val seededIds = mutableListOf<String>()

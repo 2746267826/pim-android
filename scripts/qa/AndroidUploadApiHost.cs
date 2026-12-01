@@ -155,7 +155,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 var noteId = Guid.TryParse(context.Request.Query["noteId"].ToString(), out var requestedNoteId)
                     ? requestedNoteId
                     : Guid.NewGuid();
-                var versionId = Guid.TryParse(context.Request.Query["versionId"].ToString(), out var requestedVersionId)
+                var seededVersionId = Guid.TryParse(context.Request.Query["versionId"].ToString(), out var requestedVersionId)
                     ? requestedVersionId
                     : Guid.NewGuid();
                 var revision = LongQuery(context.Request, "revision", 1);
@@ -170,7 +170,7 @@ public sealed class TemporaryAndroidUploadHostTests
                     : $"正文包含 {token}，用于真实搜索取证。{suffix}";
                 try
                 {
-                    await WriteNoteAsync(factory, owner, noteId, versionId, revision, createdAt,
+                    await WriteNoteAsync(factory, owner, noteId, seededVersionId, revision, createdAt,
                         hasUpdatedAt ? updatedAt : null, title, body);
                 }
                 catch (Exception error)
@@ -184,7 +184,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 {
                     owner = ownerName,
                     noteId = noteId.ToString("D"),
-                    versionId = versionId.ToString("D"),
+                    versionId = seededVersionId.ToString("D"),
                     title,
                     body,
                     kind,

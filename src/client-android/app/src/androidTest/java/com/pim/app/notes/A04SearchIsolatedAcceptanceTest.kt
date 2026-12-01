@@ -225,7 +225,7 @@ class A04SearchIsolatedAcceptanceTest {
                 at("2026-11-20T00:00:00Z") + index * 60_000L)
         }
         val localId = UUID.randomUUID().toString()
-        val localTitle = "本机第二页 $token"
+        val localTitle = "本机第二页"
         val localDocument = createLocalNote(
             id = localId, title = localTitle, body = "本机正文包含 $token。",
             createdMillis = at("2026-11-01T08:00:00Z"),

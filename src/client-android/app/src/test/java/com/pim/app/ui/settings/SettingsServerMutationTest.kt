@@ -34,6 +34,7 @@ import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -998,17 +999,18 @@ class SettingsServerMutationTest {
 
     @Test
     fun initializationDoesNotDuplicateVisibleScreenProbe() {
-        var probeAttempts = 0
+        val probeAttempts = AtomicInteger(0)
         val fixture = fixture(
             probeFailure = IllegalStateException("stop after counting"),
-            onProbeStarted = { probeAttempts++ }
+            onProbeStarted = { probeAttempts.incrementAndGet() }
         )
 
-        assertEquals(0, probeAttempts)
+        assertEquals(0, probeAttempts.get())
 
         fixture.viewModel.refresh()
 
-        assertEquals(1, probeAttempts)
+        await(5_000) { probeAttempts.get() == 1 }
+        assertEquals(1, probeAttempts.get())
     }
 
     @Test

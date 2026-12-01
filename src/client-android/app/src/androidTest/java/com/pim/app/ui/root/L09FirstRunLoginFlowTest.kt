@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
@@ -134,8 +136,10 @@ class L09FirstRunLoginFlowTest {
 
         compose.onNodeWithTag("pim-nav-notes").performClick()
         compose.waitUntil(30_000) {
-            compose.onAllNodesWithTag("notes-cloud-refresh").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("notes-library").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("notes-library")
+            .performScrollToNode(hasTestTag("notes-cloud-refresh"))
         compose.onNodeWithTag("notes-cloud-refresh").performScrollTo().performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText("Bob 的云端笔记").fetchSemanticsNodes().isNotEmpty() &&
@@ -234,6 +238,11 @@ class L09FirstRunLoginFlowTest {
 
     private fun openAliceNotes() {
         compose.onNodeWithTag("pim-nav-notes").performClick()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("notes-library").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("notes-library")
+            .performScrollToNode(hasTestTag("notes-cloud-refresh"))
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("notes-cloud-refresh").fetchSemanticsNodes().isNotEmpty()
         }

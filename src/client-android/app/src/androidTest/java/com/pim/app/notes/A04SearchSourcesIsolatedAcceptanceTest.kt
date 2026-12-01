@@ -24,19 +24,19 @@ class A04SearchSourcesIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
     fun publishedSearchReturnsSummaryOverviewAndTagsAsIndependentSources() {
         val token = newToken("A04来源")
         val summarySeed = seed(
-            "notes-qa-alice", token, "summary", "总结",
+            "notes-qa-carol", token, "summary", "总结",
             at("2026-11-24T08:00:00Z"), at("2026-11-24T08:00:00Z"),
         )
         val overviewSeed = seed(
-            "notes-qa-alice", token, "overview", "概览",
+            "notes-qa-carol", token, "overview", "概览",
             at("2026-11-23T08:00:00Z"), at("2026-11-23T08:00:00Z"),
         )
         val tagsSeed = seed(
-            "notes-qa-alice", token, "tags", "标签",
+            "notes-qa-carol", token, "tags", "标签",
             at("2026-11-22T08:00:00Z"), at("2026-11-22T08:00:00Z"),
         )
 
-        login("notes-qa-alice")
+        login("notes-qa-carol")
         openSearch()
         val before = searchCalls().size
         submit(token)

@@ -99,6 +99,7 @@ class NativeNotesActivity : ComponentActivity() {
             val notes by model.notes.state.collectAsStateWithLifecycle()
             val recording by model.recordings.state.collectAsStateWithLifecycle()
             val selected by model.selectedId.collectAsStateWithLifecycle()
+            val searchTarget by model.searchTarget.collectAsStateWithLifecycle()
             val message by model.message.collectAsStateWithLifecycle()
             val busy by model.busy.collectAsStateWithLifecycle()
             val materials by model.materials.state.collectAsStateWithLifecycle()
@@ -215,6 +216,7 @@ class NativeNotesActivity : ComponentActivity() {
                     onOpenRecordingSettings = ::openRecordingSettings,
                     onRetryLibraryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
                     onRefreshLibrary = model::refreshLibrary,
+                    searchTarget = searchTarget,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
                             NoteArtifactOverlay(

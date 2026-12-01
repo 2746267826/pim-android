@@ -35,6 +35,14 @@ data class NoteDocument(val source: JsonObject) {
     /** 本机用户保存内容的最后一次时刻；旧记录没有该字段时保持未知，不以文件时间冒充。 */
     val lastEditedAtMillis: Long? get() = (source["lastEditedAtMillis"] as? JsonPrimitive)?.longOrNull
     val createdAtMillis: Long? get() = (source["createdAtMillis"] as? JsonPrimitive)?.longOrNull
+    /** 当前版本原稿的整理产物；契约未单列这些 JSON 字符串内部字段，按服务端既有读取语义消费。 */
+    val summary: String get() = optionalText("summary")
+    val overview: String get() = optionalText("overview")
+    val tags: List<String> get() = when (val value = source["tags"]) {
+        is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.takeIf { primitive -> primitive.isString }?.content }
+        is JsonPrimitive -> value.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }?.let { listOf(it) }.orEmpty()
+        else -> emptyList()
+    }
 
     fun withTitle(title: String) = copy(source = JsonObject(source + ("title" to JsonPrimitive(title))))
     fun withBlocks(blocks: List<JsonObject>) = copy(source = JsonObject(source + ("blocks" to JsonArray(blocks))))
@@ -71,6 +79,9 @@ data class NoteDocument(val source: JsonObject) {
             }
         }
     }
+
+    private fun optionalText(key: String): String =
+        (source[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
 
     companion object {
         fun create() = NoteDocument(buildJsonObject {

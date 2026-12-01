@@ -105,12 +105,15 @@ class A04SearchIsolatedAcceptanceTest {
     fun sameWordThreeSortOrdersUsePublishedApiForOneAccount() {
         val token = "A04发布同词" + UUID.randomUUID().toString().take(8)
         val titleHit = seed("notes-qa-alice", token, "title", "标题", at("2026-11-27T08:00:00Z"),
-            at("2026-11-30T08:00:00Z"))
+            at("2026-11-28T08:00:00Z"))
         // The unknown edit clock's creation time falls between the two known edit clocks.
         val bodyNullClock = seed("notes-qa-alice", token, "body", "空编辑时钟",
             at("2026-11-29T12:00:00Z"), null)
         val bodyEdited = seed("notes-qa-alice", token, "body", "后编辑",
-            at("2026-11-10T08:00:00Z"), at("2026-11-29T08:00:00Z"))
+            at("2026-11-10T08:00:00Z"), at("2026-11-30T08:00:00Z"))
+        val bodyTied = seed("notes-qa-alice", token, "body", "并列编辑",
+            at("2026-11-10T08:00:00Z"), at("2026-11-30T08:00:00Z"))
+        val tiedIds = setOf(bodyEdited.id, bodyTied.id)
 
         login("notes-qa-alice")
         openSearch()
@@ -120,12 +123,15 @@ class A04SearchIsolatedAcceptanceTest {
             it.optString("q") == token && it.optInt("status") == 200 &&
                 it.optString("page") == "1" && it.optString("sort") == "relevance"
         }
-        awaitResults(setOf(titleHit.id, bodyNullClock.id, bodyEdited.id))
         assertTrue("搜索必须携带真实服务认证", first.optBoolean("authenticated"))
         assertEquals("首查必须使用笔记域", "note", first.optString("scope"))
-        assertEquals("首查总数", 3, first.optInt("totalCount"))
-        assertEquals("首查结果身份", setOf(titleHit.id, bodyNullClock.id, bodyEdited.id),
-            first.itemIds().toSet())
+        assertEquals("首查总数", 4, first.optInt("totalCount"))
+        val relevanceOrder = first.itemIds()
+        assertEquals("本样本的相关度首名须与两种时间顺序区分", titleHit.id, relevanceOrder.first())
+        val tiedOrder = relevanceOrder.drop(1).take(2)
+        assertEquals("相同匹配和时间的两篇须各出现一次", tiedIds, tiedOrder.toSet())
+        assertEquals("首查完整行序", listOf(titleHit.id) + tiedOrder + bodyNullClock.id, relevanceOrder)
+        awaitResults(relevanceOrder)
         assertPublishedContract(first)
         assertTrue("标题命中必须有标题位置",
             first.item(titleHit.id)?.locations().orEmpty().any {
@@ -147,9 +153,9 @@ class A04SearchIsolatedAcceptanceTest {
         click("note-fulltext-sort-RecentCreated")
         click("note-fulltext-search-submit")
         val created = awaitSearch(changed, "最近创建没有返回服务端行序") {
-            it.optString("sort") == "recent_created" && it.optInt("status") == 200
+            it.optString("q") == token && it.optString("sort") == "recent_created" && it.optInt("status") == 200
         }
-        val creationOrder = listOf(bodyNullClock.id, titleHit.id, bodyEdited.id)
+        val creationOrder = listOf(bodyNullClock.id, titleHit.id) + tiedOrder
         assertEquals("最近创建排序必须由 API 返回", creationOrder, created.itemIds())
         awaitResults(creationOrder)
         assertPublishedContract(created)
@@ -158,13 +164,22 @@ class A04SearchIsolatedAcceptanceTest {
         click("note-fulltext-sort-RecentEdited")
         click("note-fulltext-search-submit")
         val edited = awaitSearch(changed, "最近编辑没有返回服务端行序") {
-            it.optString("sort") == "recent_edited" && it.optInt("status") == 200
+            it.optString("q") == token && it.optString("sort") == "recent_edited" && it.optInt("status") == 200
         }
-        val editOrder = listOf(titleHit.id, bodyNullClock.id, bodyEdited.id)
+        val editOrder = tiedOrder + listOf(bodyNullClock.id, titleHit.id)
         assertEquals("最近编辑排序应按空编辑时钟的创建值比较", editOrder, edited.itemIds())
         assertTrue("回落后的结果仍应返回空编辑时间", checkNotNull(edited.item(bodyNullClock.id)).isNull("updatedAt"))
         awaitResults(editOrder)
         assertPublishedContract(edited)
+
+        changed = searchCalls().size
+        click("note-fulltext-sort-Relevance")
+        click("note-fulltext-search-submit")
+        val repeated = awaitSearch(changed, "切回相关度没有复查同一查询") {
+            it.optString("q") == token && it.optString("sort") == "relevance" && it.optInt("status") == 200
+        }
+        assertEquals("切回相关度须保留完整行序及并列项位置", relevanceOrder, repeated.itemIds())
+        awaitResults(relevanceOrder)
     }
 
     @Test

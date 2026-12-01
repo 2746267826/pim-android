@@ -24,6 +24,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.app.MainActivity
 import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingSession
 import java.io.File

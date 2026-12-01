@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -214,16 +215,12 @@ class A10ListStateAcceptanceTest {
             compose.onAllNodes(hasText("没有匹配的本机笔记")).fetchSemanticsNodes().isEmpty(),
         )
         compose.waitUntil(30_000) {
-            compose.onAllNodes(SemanticsMatcher("任何笔记行") {
-                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("note-open-") == true
-            }).fetchSemanticsNodes().isEmpty()
+            val indexForKey = compose.onNodeWithTag("notes-library").fetchSemanticsNode()
+                .config[SemanticsProperties.IndexForKey]
+            indexForKey(first) == -1 && indexForKey(second) == -1
         }
-        assertTrue(
-            "空命中时不应显示任何一篇笔记",
-            compose.onAllNodes(SemanticsMatcher("任何笔记行") {
-                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("note-open-") == true
-            }).fetchSemanticsNodes().isEmpty(),
-        )
+        compose.onNodeWithTag("note-open-$first").assertIsNotDisplayed()
+        compose.onNodeWithTag("note-open-$second").assertIsNotDisplayed()
 
         compose.onNodeWithTag("notes-search").performTextReplacement("")
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$first"))

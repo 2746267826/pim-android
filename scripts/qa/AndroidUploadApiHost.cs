@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -28,30 +29,158 @@ public sealed class TemporaryAndroidUploadHostTests
         using var upstream = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
-        string? nextFault = null; var receivedParts = 0; var completedCalls = 0;
+        var gate = new object();
+        string? nextFault = null; var faultCount = 0; string? faultVersionId = null;
+        var receivedParts = 0; var completedCalls = 0; var faultedCalls = 0;
+        string? holdVersionId = null; TaskCompletionSource<bool>? holdGate = null;
+        var heldCalls = 0; var releasedCalls = 0;
+        var eventsFile = Path.Combine(root, "events.jsonl");
+        void WriteEvent(string line)
+        {
+            lock (gate) File.AppendAllText(eventsFile, $"{DateTimeOffset.UtcNow:O} host {line}\n");
+        }
+        object Summary()
+        {
+            lock (gate)
+            {
+                return new
+                {
+                    receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
+                    holdVersionId, nextFault, faultCount, faultVersionId,
+                    events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
+                };
+            }
+        }
+        static string? VersionIdInPath(string path)
+        {
+            var parts = path.Split('/');
+            for (var i = 0; i + 1 < parts.Length; i++) if (parts[i] == "versions") return parts[i + 1];
+            return null;
+        }
+        static string NormalizeFaultKind(string kind) =>
+            kind.Contains("part", StringComparison.OrdinalIgnoreCase) ? "part"
+            : kind.Contains("complete", StringComparison.OrdinalIgnoreCase) ? "complete"
+            : kind;
         app.Run(async context =>
         {
-            if (context.Request.Path == "/__qa/fault")
-            { nextFault = context.Request.Query["kind"]; await context.Response.WriteAsync("armed"); return; }
-            if (context.Request.Path == "/__qa/summary")
-            { await context.Response.WriteAsJsonAsync(new { receivedParts, completedCalls }); return; }
+            var path = context.Request.Path.Value ?? "";
+            if (path == "/__qa/reset")
+            {
+                TaskCompletionSource<bool>? pending;
+                lock (gate)
+                {
+                    nextFault = null; faultCount = 0; faultVersionId = null;
+                    holdVersionId = null; pending = holdGate; holdGate = null;
+                    heldCalls = 0; releasedCalls = 0;
+                    WriteEvent("reset");
+                }
+                Interlocked.Exchange(ref receivedParts, 0);
+                Interlocked.Exchange(ref completedCalls, 0);
+                Interlocked.Exchange(ref faultedCalls, 0);
+                pending?.TrySetResult(true);
+                await context.Response.WriteAsync("reset");
+                return;
+            }
+            if (path == "/__qa/fault")
+            {
+                var kind = NormalizeFaultKind(context.Request.Query["kind"].ToString());
+                lock (gate)
+                {
+                    nextFault = string.IsNullOrWhiteSpace(kind) || kind == "none" ? null : kind;
+                    faultVersionId = context.Request.Query["versionId"].ToString() is { Length: > 0 } scope ? scope : null;
+                    // count omitted => one shot; count=0 => keep failing until explicitly cleared (kind=none).
+                    faultCount = int.TryParse(context.Request.Query["count"], out var n) && n >= 0 ? n : 1;
+                    if (faultCount == 0 && nextFault is "part" or "complete") faultCount = -1;
+                    WriteEvent($"fault kind={nextFault ?? "none"} count={faultCount} version={faultVersionId ?? "*"}");
+                }
+                await context.Response.WriteAsync("armed");
+                return;
+            }
+            if (path == "/__qa/hold")
+            {
+                var version = context.Request.Query["versionId"].ToString();
+                lock (gate)
+                {
+                    holdVersionId = version;
+                    holdGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    WriteEvent($"hold-armed version={version}");
+                }
+                await context.Response.WriteAsync("armed");
+                return;
+            }
+            if (path == "/__qa/release")
+            {
+                var version = context.Request.Query["versionId"].ToString();
+                TaskCompletionSource<bool>? pending = null;
+                lock (gate)
+                {
+                    if (holdVersionId == version)
+                    {
+                        pending = holdGate; holdVersionId = null; holdGate = null; releasedCalls++;
+                    }
+                    WriteEvent($"release version={version} matched={pending != null} releasedCalls={releasedCalls}");
+                }
+                pending?.TrySetResult(true);
+                await context.Response.WriteAsync("released");
+                return;
+            }
+            if (path == "/__qa/event")
+            {
+                using var reader = new StreamReader(context.Request.Body);
+                var body = await reader.ReadToEndAsync();
+                WriteEvent("test " + Regex.Replace(body, "[\\r\\n]+", " "));
+                await context.Response.WriteAsync("ok");
+                return;
+            }
+            if (path == "/__qa/summary")
+            {
+                await context.Response.WriteAsJsonAsync(Summary());
+                return;
+            }
             using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), "http://localhost" + context.Request.Path + context.Request.QueryString);
             if (context.Request.ContentLength is > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding")) request.Content = new StreamContent(context.Request.Body);
             foreach (var header in context.Request.Headers)
                 if (header.Key is not ("Host" or "Transfer-Encoding"))
                     if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray())) request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
-            var part = context.Request.Path.Value!.Contains("/parts/", StringComparison.Ordinal) && context.Request.Method == "PUT";
-            var complete = context.Request.Path.Value!.EndsWith("/complete", StringComparison.Ordinal);
+            var part = path.Contains("/parts/", StringComparison.Ordinal) && context.Request.Method == "PUT";
+            var complete = path.EndsWith("/complete", StringComparison.Ordinal);
             if (response.IsSuccessStatusCode)
             {
                 if (part) Interlocked.Increment(ref receivedParts);
                 if (complete) Interlocked.Increment(ref completedCalls);
-                if (part && nextFault == "part" || complete && nextFault == "complete")
+                TaskCompletionSource<bool>? wait = null;
+                var fault = false;
+                var versionId = VersionIdInPath(path);
+                lock (gate)
                 {
-                    nextFault = null; context.Response.StatusCode = 503;
-                    await context.Response.WriteAsJsonAsync(new { code = 50301, message = "Synthetic lost acknowledgement after actual storage" }); return;
+                    // Hold the real success response for the armed version until the test releases it.
+                    if (complete && holdVersionId != null && versionId == holdVersionId)
+                    {
+                        heldCalls++;
+                        wait = holdGate;
+                        WriteEvent($"held complete version={versionId} heldCalls={heldCalls}");
+                    }
+                    if ((part && nextFault == "part" || complete && nextFault == "complete") &&
+                        (faultVersionId == null || faultVersionId == versionId) && faultCount != 0)
+                    {
+                        if (faultCount > 0)
+                        {
+                            faultCount--;
+                            if (faultCount == 0) nextFault = null;
+                        }
+                        fault = true;
+                        faultedCalls++;
+                        WriteEvent($"rewrite-503 {(part ? "part" : "complete")} version={versionId} faultedCalls={faultedCalls}");
+                    }
                 }
+                if (fault)
+                {
+                    context.Response.StatusCode = 503;
+                    await context.Response.WriteAsJsonAsync(new { code = 50301, message = "Synthetic lost acknowledgement after actual storage" });
+                    return;
+                }
+                if (wait != null) await Task.WhenAny(wait.Task, Task.Delay(TimeSpan.FromMinutes(10)));
             }
             context.Response.StatusCode = (int)response.StatusCode;
             foreach (var header in response.Headers.Concat(response.Content.Headers))
@@ -62,7 +191,8 @@ public sealed class TemporaryAndroidUploadHostTests
         await File.WriteAllTextAsync(Path.Combine(root, "ready.json"), JsonSerializer.Serialize(new { url = app.Urls.Single(), boundary = "Actual Test API, isolated synthetic accounts/materials, loopback only" }));
         var stop = Path.Combine(root, "stop"); var deadline = DateTimeOffset.UtcNow.AddHours(2);
         while (!File.Exists(stop) && DateTimeOffset.UtcNow < deadline) await Task.Delay(500);
-        await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), JsonSerializer.Serialize(new { receivedParts, completedCalls }));
+        var summary = JsonSerializer.Serialize(Summary());
+        await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), summary);
         await app.StopAsync();
     }
 }

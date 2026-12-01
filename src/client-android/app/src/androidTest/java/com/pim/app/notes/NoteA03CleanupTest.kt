@@ -44,12 +44,183 @@ class NoteA03CleanupTest {
         ).assertDoesNotExist()
         compose.onNodeWithTag("note-upload-${job.id}").assertDoesNotExist()
 
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasText("云端笔记"))
+        compose.onNode(hasText("点选后才下载并校验到本机", substring = true)).assertDoesNotExist()
+        compose.onNode(hasText("点选后校验并下载", substring = true)).assertExists()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-more-toggle"))
+        compose.onNodeWithTag("notes-more-toggle").performClick()
+        compose.onNodeWithText("迁移旧快速记录到本机笔记").assertDoesNotExist()
+        compose.onNodeWithText("迁移旧快速记录").assertExists()
+        compose.onNode(hasText("离线文档包仅用于文件交换", substring = true)).assertDoesNotExist()
+        compose.onNode(hasText("离线文档包用于备份或恢复旧包", substring = true)).assertExists()
+
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-top-more"))
         compose.onNodeWithTag("notes-top-more").performClick()
         compose.onNodeWithTag("notes-upload-history-open").performClick()
 
         compose.onNodeWithTag("note-upload-history").assertIsDisplayed()
         compose.onNodeWithText("上传记录").assertExists()
         compose.onNodeWithTag("note-upload-${job.id}").assertExists()
+    }
+
+    @Test fun loadingLibraryShowsExplicitProgressAndKeepsCreationDisabled() {
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-loading").assertIsDisplayed()
+        compose.onNodeWithText("正在读取记录…").assertIsDisplayed()
+        compose.onNodeWithTag("notes-create").assertIsNotEnabled()
+    }
+
+    @Test fun emptyLibraryOffersTheStartingPointAndCreates() {
+        var creates = 0
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(loaded = true),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = { creates++ },
+                    onOpen = {},
+                    onExit = null,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-empty").assertIsDisplayed()
+        compose.onNodeWithText("从一页空白开始").assertIsDisplayed()
+        compose.onNode(hasText("全程可以离线", substring = true)).assertDoesNotExist()
+        compose.onNodeWithTag("notes-create").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(1, creates) }
+    }
+
+    @Test fun searchMissKeepsTheTypedConditionAndUsesPlainCopy() {
+        val note = document("课堂笔记")
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = state(note),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-search").performTextInput("不存在的标题")
+        compose.onNodeWithText("搜索本机笔记").assertDoesNotExist()
+        compose.onNodeWithTag("notes-no-results").assertIsDisplayed()
+        compose.onNodeWithText("没有匹配的笔记").assertIsDisplayed()
+        compose.onNode(hasText("没有匹配的本机笔记")).assertDoesNotExist()
+        compose.onNodeWithTag("notes-search").assertTextContains("不存在的标题")
+        compose.onNodeWithTag("note-open-${note.id}").assertDoesNotExist()
+
+        compose.onNodeWithTag("notes-search").performTextReplacement("")
+        compose.onNodeWithTag("note-open-${note.id}").assertExists()
+    }
+
+    @Test fun syncDetailOpensOnlyTheAssociatedUploadAndRetriesTheSameJob() {
+        val first = document("项目周会")
+        val second = document("阅读随记")
+        val failed = uploadJob(first.id, NoteUploadPhase.Failed).copy(revision = first.revision)
+        val uploaded = uploadJob(second.id, NoteUploadPhase.Uploaded).copy(revision = second.revision)
+        val target = NoteUploadTarget(
+            com.pim.core.network.BoundUploadSession(failed.serverIdentity, failed.ownerId),
+            failed.ownerName,
+        )
+        val recording = RecordingState(
+            initialized = true,
+            session = RecordingSession(
+                id = newNoteId(),
+                createdAtMillis = 1,
+                phase = RecordingPhase.Recording,
+                currentSegment = 1,
+                chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 16_000)),
+                noteId = first.id,
+            ),
+        )
+        var resumed: String? = null
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = state(first, second),
+                    selectedId = null,
+                    recording = recording,
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                    uploads = NoteUploadsState(loaded = true, jobs = listOf(failed, uploaded)),
+                    currentTarget = target,
+                    onResumeUpload = { resumed = it },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-list-status-toggle-${first.id}"))
+        compose.onNodeWithTag("note-list-status-toggle-${first.id}", useUnmergedTree = true)
+            .performClick()
+        compose.onNodeWithTag("note-list-status-details-${first.id}", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("上传：上传未完成，请核对后重试").assertExists()
+        compose.onNodeWithText("测试网络错误").assertExists()
+        compose.onNodeWithTag("note-duration-${first.id}", useUnmergedTree = true)
+            .assertTextContains("正在录音", substring = true)
+
+        compose.onNodeWithTag("note-list-status-upload-history-${first.id}")
+            .performScrollTo().performClick()
+        compose.onNodeWithTag("note-upload-history-note-${first.id}").assertIsDisplayed()
+        compose.onNodeWithText("仅显示《项目周会》关联的上传任务").assertExists()
+        compose.onNodeWithTag("note-upload-${failed.id}").assertExists()
+        compose.onNodeWithTag("note-upload-${uploaded.id}").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-resume-${failed.id}")
+            .performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(failed.noteId, first.id)
+            assertEquals(failed.id, resumed)
+        }
+
+        compose.onNodeWithTag("note-upload-history-close").performClick()
+        compose.onNodeWithTag("note-duration-${first.id}", useUnmergedTree = true)
+            .assertTextContains("正在录音", substring = true)
+        compose.onNodeWithText("测试网络错误").assertExists()
+    }
+
+    @Test fun loadingUploadHistoryShowsProgressInsteadOfAnEmptyClaim() {
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(loaded = true),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                    uploads = NoteUploadsState(),
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-top-more").performClick()
+        compose.onNodeWithTag("notes-upload-history-open").performClick()
+        compose.onNodeWithTag("note-upload-loading").assertIsDisplayed()
+        compose.onNodeWithText("正在读取上传记录…").assertIsDisplayed()
+        compose.onNodeWithText("暂无上传记录").assertDoesNotExist()
     }
 
     @Test fun singleNoteFailureOpensOnlyItsAssociatedUploadRecord() {

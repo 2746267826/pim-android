@@ -146,7 +146,8 @@ internal fun NoteRecordingsSheet(
                             "录音无法继续，原始材料仍保留在本机"
                         session.phase == RecordingPhase.Recording -> "录音中"
                         session.phase == RecordingPhase.Paused -> "已暂停，暂停时间不计入时长"
-                        session.phase == RecordingPhase.Interrupted && session.samples == 0L ->
+                        session.phase == RecordingPhase.Interrupted && session.samples == 0L &&
+                            session.problem == RecordingProblem.Empty ->
                             "没有采集到有效音频，未保存为录音"
                         session.phase == RecordingPhase.Completed -> "已保存本机"
                         session.canContinue -> "录音已中断，可继续本次录音；已保存的材料保留"

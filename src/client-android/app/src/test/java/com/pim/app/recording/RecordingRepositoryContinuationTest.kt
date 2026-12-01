@@ -129,8 +129,8 @@ class RecordingRepositoryContinuationTest {
 
         val plan = repository.materialPlan(noteId)
         assertTrue(plan.included.isEmpty())
-        assertTrue(plan.excluded.isEmpty())
-        assertEquals(0, plan.skippedRecordings)
+        assertEquals(listOf(empty.id), plan.excluded.map { it.id })
+        assertEquals(1, plan.skippedRecordings)
         assertTrue(repository.materialSessions(noteId).isEmpty())
         assertThrows(IllegalArgumentException::class.java) { repository.prepareContinue(empty.id, noteId) }
     }

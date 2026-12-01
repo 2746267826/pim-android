@@ -50,11 +50,11 @@ run_phase a01 com.pim.app.notes.NativeNoteA01OfflineReadbackTest
 run_phase c22-seed \
   'com.pim.app.notes.NativeNoteC22ProcessDeathTest#seedRecordingThenLeaveItActiveForARealForceStop' seed
 
-MARKER=/sdcard/Android/data/com.pim.app/files/phase2-c22/process-death.json
-if adb pull "$MARKER" "$QA_RESULTS/process-death-seed.json" >/dev/null 2>&1; then
+if adb exec-out run-as com.pim.app cat files/phase2-c22/process-death.json \
+  > "$QA_RESULTS/process-death-seed.json" 2>/dev/null; then
   cat "$QA_RESULTS/process-death-seed.json"
 else
-  echo "missing process-death seed marker at $MARKER"
+  echo "missing process-death seed marker"
   FAIL=1
 fi
 
@@ -78,8 +78,8 @@ echo "pid-after-force-stop=${PID_AFTER:-<empty>}"
 run_phase c22-recover \
   'com.pim.app.notes.NativeNoteC22ProcessDeathTest#realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue' recover
 
-if adb pull /sdcard/Android/data/com.pim.app/files/phase2-c22/recovered.json \
-  "$QA_RESULTS/process-death-recovered.json" >/dev/null 2>&1; then
+if adb exec-out run-as com.pim.app cat files/phase2-c22/recovered.json \
+  > "$QA_RESULTS/process-death-recovered.json" 2>/dev/null; then
   cat "$QA_RESULTS/process-death-recovered.json"
 else
   echo "missing recovered marker"

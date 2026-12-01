@@ -39,7 +39,7 @@ data class RecordingSession(
     val durationMillis: Long get() = samples * 1000 / RecordingPolicy.SAMPLE_RATE
     val currentSegmentSamples: Long get() = chunks.filter { it.segment == currentSegment }.sumOf { it.samples }
     val active: Boolean get() = phase == RecordingPhase.Recording || phase == RecordingPhase.Paused
-    val canContinue: Boolean get() = phase == RecordingPhase.Interrupted && samples > 0 &&
+    val canContinue: Boolean get() = phase == RecordingPhase.Interrupted &&
         problem != RecordingProblem.Damaged && problem != RecordingProblem.Empty
     val materializable: Boolean get() = !active && samples > 0 &&
         problem != RecordingProblem.Damaged &&

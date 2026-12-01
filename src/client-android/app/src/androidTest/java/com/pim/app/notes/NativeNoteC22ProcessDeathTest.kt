@@ -70,10 +70,7 @@ class NativeNoteC22ProcessDeathTest {
         assumeTrue("C22 phase '$expected' was not requested (got $phase)", phase == expected)
     }
 
-    private fun markerFile() = File(
-        context.getExternalFilesDir(null) ?: context.noBackupFilesDir,
-        "phase2-c22/process-death.json",
-    )
+    private fun markerFile() = File(context.noBackupFilesDir, "phase2-c22/process-death.json")
 
     @Test fun seedRecordingThenLeaveItActiveForARealForceStop() {
         requirePhase("seed")
@@ -148,7 +145,8 @@ class NativeNoteC22ProcessDeathTest {
 
         showNotesTab()
         compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("note-interrupted-recording-$noteId").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("note-interrupted-recording-$noteId", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("notes-library")
             .performScrollToNode(hasTestTag("note-open-$noteId"))

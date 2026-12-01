@@ -130,14 +130,9 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
         val archives = store.archives(recover = false)
         val sessions = archives.mapNotNull { it.session }.filter { it.noteId == noteId }
         val ordered = sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
-        val included = ordered.filter { it.materializable }
-        // A manual stop before any sample is not a recording; keep its manifest/files for
-        // diagnosis but do not report it as a skipped recording in the whole-note version.
-        val excluded = ordered.filterNot { it.materializable }
-            .filterNot { it.samples == 0L && it.problem == RecordingProblem.Empty }
         return RecordingMaterialPlan(
-            included = included,
-            excluded = excluded,
+            included = ordered.filter { it.materializable },
+            excluded = ordered.filterNot { it.materializable },
             // A manifest can still say Recording/Paused after the final save failed. With no live
             // engine for that session it is stale: keep the raw files, report it as excluded, and
             // never let it block a later supplement or whole-note Finish.

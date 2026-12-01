@@ -140,6 +140,11 @@ class A10ListStateAcceptanceTest {
         assertEquals(orderBefore, notes.state.value.entries.map { it.id }.filter { it in ids })
         assertEquals(documentsBefore, notes.state.value.documents)
         assertEquals("第一次失败后不得改变首个可见行", anchor, composedRowIds().first())
+        val firstFailureLog = readLogcat("PimNoteRead")
+        assertTrue(
+            "第一次刷新失败原因应写入可回查日志，实际：$firstFailureLog",
+            firstFailureLog.contains("note-read-failure scope=Refresh") && firstFailureLog.contains("attempt=1"),
+        )
 
         // 第二次刷新失败：从失败条上的原位“重试更新”进入，不恢复磁盘。
         compose.onNodeWithTag("notes-refresh-retry").performClick()
@@ -180,6 +185,11 @@ class A10ListStateAcceptanceTest {
         assertTrue(recovered.containsAll(ids + fresh))
         assertEquals(idGapMessage(recovered), ids.size + 1, recovered.distinct().size)
         assertEquals("重试后实际读回新正文", "重试后读回的新正文", notes.state.value.documents.getValue(fresh).blocks.single().string("text"))
+        assertEquals(
+            "成功重试不得清除原失败记录",
+            listOf(1, 2),
+            notes.state.value.readFailures.filter { it.scope == NoteLibraryReadScope.Refresh }.map { it.attempt },
+        )
     }
 
     @Test
@@ -188,9 +198,9 @@ class A10ListStateAcceptanceTest {
         val second = seedOnDisk("搜索乙", AT_2026_11_21_08_00, "乙正文")
         runBlocking { notes.reload() }
         compose.waitUntil(30_000) {
-            notes.state.value.entries.count { it.id == first || it.id == second } == 2 &&
-                compose.onAllNodes(hasTestTag("note-open-$first")).fetchSemanticsNodes().isNotEmpty()
+            notes.state.value.entries.count { it.id == first || it.id == second } == 2
         }
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$first"))
 
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
         compose.onNodeWithTag("notes-search").performTextInput("不存在的标题")

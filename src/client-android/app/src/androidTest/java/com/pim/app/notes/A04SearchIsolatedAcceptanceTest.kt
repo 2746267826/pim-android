@@ -69,11 +69,11 @@ class A04SearchIsolatedAcceptanceTest {
     val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
         override fun before() {
             isolatedServerOnly()
-            qa("reset")
+            qaText("reset")
         }
 
         override fun after() {
-            qa("reset")
+            qaText("reset")
         }
     }).around(compose)
 
@@ -639,6 +639,15 @@ class A04SearchIsolatedAcceptanceTest {
             val body = response.body?.string().orEmpty()
             check(response.isSuccessful) { "QA $path 失败 HTTP ${response.code}: $body" }
             JSONObject(body)
+        }
+    }
+
+    private fun qaText(path: String): String {
+        val request = Request.Builder().url("${origin()}/__qa/$path".toHttpUrl()).get().build()
+        return qaClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "QA $path 失败 HTTP ${response.code}: $body" }
+            body
         }
     }
 

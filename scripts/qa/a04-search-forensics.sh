@@ -12,6 +12,7 @@ adb reverse --list
 ./gradlew :app:connectedDebugAndroidTest --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=${CLASSES}" \
   "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}" \
+  "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaModelUrl=${QA_MODEL_URL:-}" \
   2>&1 | tee gradle-connected.log
 GRADLE_EXIT=${PIPESTATUS[0]}
 echo "gradle-exit=${GRADLE_EXIT}"

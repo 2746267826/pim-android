@@ -46,6 +46,8 @@ public sealed class TemporaryAndroidUploadHostTests
         var receivedParts = 0; var completedCalls = 0; var faultedCalls = 0;
         string? holdVersionId = null; TaskCompletionSource<bool>? holdGate = null;
         var heldCalls = 0; var releasedCalls = 0;
+        var processingHeld = 0; var processingReleased = 0;
+        TaskCompletionSource<bool>? processingHoldGate = null;
         var searches = new List<object>();
         var seeds = new List<object>();
         var eventsFile = Path.Combine(root, "events.jsonl");
@@ -60,6 +62,8 @@ public sealed class TemporaryAndroidUploadHostTests
                 return new
                 {
                     receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
+                    processingHeld, processingReleased,
+                    processingHoldActive = processingHoldGate is not null,
                     holdVersionId, nextFault, faultCount, faultVersionId,
                     searches, seeds,
                     events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
@@ -219,14 +223,17 @@ public sealed class TemporaryAndroidUploadHostTests
             if (path == "/__qa/reset")
             {
                 TaskCompletionSource<bool>? pending = null;
+                TaskCompletionSource<bool>? pendingProcessing = null;
                 lock (gate)
                 {
                     nextFault = null; faultCount = 0; faultVersionId = null;
                     pending = holdGate; holdVersionId = null; holdGate = null;
+                    pendingProcessing = processingHoldGate; processingHoldGate = null;
                     WriteEvent("reset");
                 }
                 // Never leave a request parked for the full timeout when the owning case ends.
                 pending?.TrySetResult(true);
+                pendingProcessing?.TrySetResult(true);
                 await context.Response.WriteAsync("reset"); return;
             }
             if (path == "/__qa/hold")
@@ -255,6 +262,19 @@ public sealed class TemporaryAndroidUploadHostTests
                 pending?.TrySetResult(true);
                 await context.Response.WriteAsync("released"); return;
             }
+            if (path == "/__qa/processing-release")
+            {
+                TaskCompletionSource<bool>? pending = null;
+                lock (gate)
+                {
+                    pending = processingHoldGate;
+                    processingHoldGate = null;
+                    if (pending != null) processingReleased++;
+                    WriteEvent($"processing-release matched={pending != null} processingReleased={processingReleased}");
+                }
+                pending?.TrySetResult(true);
+                await context.Response.WriteAsync("released"); return;
+            }
             if (path == "/__qa/event")
             {
                 var body = "";
@@ -271,6 +291,12 @@ public sealed class TemporaryAndroidUploadHostTests
                 var owner = RequiredGuid(context.Request, "owner");
                 var asrTaskId = RequiredGuid(context.Request, "asrTaskId");
                 var derivedTaskId = RequiredGuid(context.Request, "derivedTaskId");
+                var stage = context.Request.Query["stage"].ToString() is { Length: > 0 } selectedStage
+                    ? selectedStage
+                    : "both";
+                var holdAfterAsr = context.Request.Query["holdAfterAsr"].ToString() == "true";
+                if (stage is not ("both" or "asr" or "derived"))
+                    throw new InvalidOperationException($"Unsupported processing stage {stage}");
                 var trace = new List<string>();
                 var asrPhase = "unknown"; var derivedPhase = "not-run";
                 DateTimeOffset? asrUpdatedAt = null; DateTimeOffset? derivedUpdatedAt = null;
@@ -284,20 +310,42 @@ public sealed class TemporaryAndroidUploadHostTests
                     var derivedStore = services.GetRequiredService<NoteDerivedStore>();
                     var asrJob = services.GetRequiredService<NoteAsrJob>();
                     var derivedJob = services.GetRequiredService<NoteDerivedJob>();
-                    for (var attempt = 0; attempt < 8; attempt++)
+                    if (stage is "both" or "asr")
+                    {
+                        for (var attempt = 0; attempt < 8; attempt++)
+                        {
+                            var described = NoteAsrTaskStore.Describe(
+                                await asrStore.ReadAsync(owner, asrTaskId, context.RequestAborted));
+                            asrPhase = described.Phase; asrUpdatedAt = described.UpdatedAt;
+                            trace.Add($"asr-{attempt}:{asrPhase}");
+                            if (asrPhase is "Succeeded" or "NeedsAttention" or "Stopped") break;
+                            await asrJob.RunAsync(owner, asrTaskId, context.RequestAborted);
+                        }
+                        var finalAsr = NoteAsrTaskStore.Describe(
+                            await asrStore.ReadAsync(owner, asrTaskId, context.RequestAborted));
+                        asrPhase = finalAsr.Phase; asrUpdatedAt = finalAsr.UpdatedAt;
+                        trace.Add($"asr-final:{asrPhase}");
+                    }
+                    if (stage == "derived")
                     {
                         var described = NoteAsrTaskStore.Describe(
                             await asrStore.ReadAsync(owner, asrTaskId, context.RequestAborted));
                         asrPhase = described.Phase; asrUpdatedAt = described.UpdatedAt;
-                        trace.Add($"asr-{attempt}:{asrPhase}");
-                        if (asrPhase is "Succeeded" or "NeedsAttention" or "Stopped") break;
-                        await asrJob.RunAsync(owner, asrTaskId, context.RequestAborted);
+                        trace.Add($"asr-read:{asrPhase}");
                     }
-                    var finalAsr = NoteAsrTaskStore.Describe(
-                        await asrStore.ReadAsync(owner, asrTaskId, context.RequestAborted));
-                    asrPhase = finalAsr.Phase; asrUpdatedAt = finalAsr.UpdatedAt;
-                    trace.Add($"asr-final:{asrPhase}");
-                    if (asrPhase == "Succeeded")
+                    if (holdAfterAsr)
+                    {
+                        TaskCompletionSource<bool> held;
+                        lock (gate)
+                        {
+                            processingHeld++;
+                            held = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            processingHoldGate = held;
+                            WriteEvent($"processing-held owner={owner} asr={asrTaskId}:{asrPhase} derived={derivedTaskId} held={processingHeld}");
+                        }
+                        await Task.WhenAny(held.Task, Task.Delay(TimeSpan.FromMinutes(10), context.RequestAborted));
+                    }
+                    if ((stage is "both" or "derived") && asrPhase == "Succeeded")
                     {
                         for (var attempt = 0; attempt < 12; attempt++)
                         {
@@ -312,6 +360,13 @@ public sealed class TemporaryAndroidUploadHostTests
                         derivedPhase = NoteDerivedStore.DescribePhase(finalDerived);
                         derivedUpdatedAt = finalDerived.UpdatedAt;
                         trace.Add($"derived-final:{derivedPhase}");
+                    }
+                    else if ((stage is "both" or "derived") && asrPhase != "Succeeded")
+                    {
+                        var waiting = await derivedStore.ReadTaskAsync(owner, derivedTaskId, context.RequestAborted);
+                        derivedPhase = NoteDerivedStore.DescribePhase(waiting);
+                        derivedUpdatedAt = waiting.UpdatedAt;
+                        trace.Add($"derived-skipped-asr:{asrPhase}");
                     }
                 }
                 catch (Exception error)

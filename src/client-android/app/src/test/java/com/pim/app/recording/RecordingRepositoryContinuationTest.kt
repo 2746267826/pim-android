@@ -109,6 +109,32 @@ class RecordingRepositoryContinuationTest {
         assertEquals(2, root.listFiles().orEmpty().count { it.isDirectory })
     }
 
+    @Test fun zeroSampleManualStopIsNotAnInterruptedContinuableRecording() {
+        val noteId = newId()
+        val repository = RecordingRepository(app)
+        repository.initialize()
+
+        repository.start(noteId)
+        repository.finish()
+
+        val empty = requireNotNull(repository.state.value.session)
+        assertEquals(noteId, empty.noteId)
+        assertEquals(0L, empty.samples)
+        assertEquals(RecordingPhase.Interrupted, empty.phase)
+        assertEquals(RecordingProblem.Empty, empty.problem)
+        assertFalse(empty.canContinue)
+        assertFalse(empty.materializable)
+        assertTrue(empty.chunks.isEmpty())
+        assertTrue(File(root, empty.id).isDirectory)
+
+        val plan = repository.materialPlan(noteId)
+        assertTrue(plan.included.isEmpty())
+        assertTrue(plan.excluded.isEmpty())
+        assertEquals(0, plan.skippedRecordings)
+        assertTrue(repository.materialSessions(noteId).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { repository.prepareContinue(empty.id, noteId) }
+    }
+
     @Test fun failedManualContinueLeavesTheInterruptedIdentityAndAudioUntouched() {
         val noteId = newId()
         val original = interrupted(noteId, samples = 800)

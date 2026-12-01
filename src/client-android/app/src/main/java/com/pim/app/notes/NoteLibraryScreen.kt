@@ -235,7 +235,22 @@ internal fun NoteLibraryScreen(
             if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item { Text("没有匹配的本机笔记", style = MaterialTheme.typography.bodyMedium) }
             items(entries, key = { it.id }) { entry ->
                 val note = state.documents[entry.id]
-                val uploadNotice = noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
+                val bodySync = note?.takeIf { currentTarget != null }?.let {
+                    noteBodySyncStatus(
+                        uploads.jobs,
+                        it.id,
+                        it.revision,
+                        currentTarget,
+                        jobsLoaded = uploads.loaded,
+                        loadFailed = uploads.loadFailed,
+                    )
+                }
+                val bodyUpload = bodySync?.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
+                val uploadNotice = if (currentTarget != null && note != null) {
+                    noteUploadNotice(bodyUpload)
+                } else {
+                    noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
+                }
                 OutlinedCard(
                     onClick = { onOpen(entry.id) }, enabled = !entry.damaged && !busy,
                     modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}"),
@@ -288,6 +303,22 @@ internal fun NoteLibraryScreen(
                                     horizontalAlignment = Alignment.End,
                                     verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
                                 ) {
+                                    bodySync?.let { sync ->
+                                        Text(
+                                            sync.label,
+                                            Modifier.testTag("note-sync-line-${entry.id}"),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = when (sync.tone) {
+                                                NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
+                                                NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                                NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
+                                                NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            textAlign = TextAlign.End,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                     state.saveProblems[entry.id]?.let { problem ->
                                         Text(
                                             "本机保存失败：$problem",
@@ -310,6 +341,7 @@ internal fun NoteLibraryScreen(
                                     color = when (uploadNotice.tone) {
                                         NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
                                         NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                        NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
                                         NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                     maxLines = 2,
@@ -323,6 +355,18 @@ internal fun NoteLibraryScreen(
                                     enabled = !busy,
                                     modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
                                 ) { Text("查看上传记录") }
+                            }
+                        } else if (bodySync?.jobId != null && bodySync.canOpenUploads) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    onClick = {
+                                        uploadHistoryNoteId = entry.id
+                                        showUploadHistory = true
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
+                                ) { Text("查看同步记录") }
                             }
                         }
                     }

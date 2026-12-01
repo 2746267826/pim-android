@@ -215,7 +215,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         val old = store.read(id)
         check(target()?.binding == BoundUploadSession(old.serverIdentity, old.ownerId)) { "Please sign in to the original account and server" }
         if (old.phase !in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) {
-            store.update(id) { it.copy(phase = NoteUploadPhase.Queued, problem = null) }
+            store.update(id) { it.queuedForExplicitRetry() }
             refresh(); enqueue(id, ExistingWorkPolicy.REPLACE)
         }
     }

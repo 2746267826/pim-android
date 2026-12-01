@@ -120,7 +120,16 @@ fun NativeNotesScreen(
                     .filter { it.noteId == note.id }.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
                 val ownInterrupted = sessions.lastOrNull { it.canContinue }
                 val latest = materials.entries.firstOrNull { it.noteId == note.id }
-                val latestUpload = latestUploadJobForNote(uploads.jobs, note.id)
+                val bodySync = noteBodySyncStatus(
+                    uploads.jobs,
+                    note.id,
+                    note.revision,
+                    uploadTarget,
+                    localDraftPending = !saved,
+                    jobsLoaded = uploads.loaded,
+                    loadFailed = uploads.loadFailed,
+                )
+                val bodyUpload = bodySync.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
                 val saveProblem = state.saveProblems[note.id]
                 val lastMarkdown = note.blocks.lastOrNull { it.string("kind") == "markdown" }
                 val showTextTools = editor.activeRichBlock != null && !preview && !busy && !committing
@@ -294,7 +303,8 @@ fun NativeNotesScreen(
                         canUndo = state.editHistory[note.id]?.canUndo == true,
                         canRedo = state.editHistory[note.id]?.canRedo == true,
                         onUndo = { afterInput { onUndo(note.id) } },
-                        onRedo = { afterInput { onRedo(note.id) } })
+                        onRedo = { afterInput { onRedo(note.id) } },
+                        bodySync = if (uploadTarget != null) bodySync else null)
                     if (showSaveStatus) NoteSaveStatusDialog(
                         state = noteSaveState(
                             saved = saved,
@@ -302,7 +312,8 @@ fun NativeNotesScreen(
                             needsReview = editor.reviewIds.isNotEmpty(),
                         ),
                         saveProblem = saveProblem,
-                        latestUpload = latestUpload,
+                        latestUpload = bodyUpload,
+                        bodySync = bodySync,
                         onRetrySave = {
                             showSaveStatus = false
                             onRetry(note.id)

@@ -37,7 +37,15 @@ internal data class NoteUploadCardVisibility(
 )
 
 private val activeUploadPhases = setOf(NoteUploadPhase.Queued, NoteUploadPhase.Uploading, NoteUploadPhase.WaitingForNetwork)
-private val resumableUploadPhases = setOf(NoteUploadPhase.Paused, NoteUploadPhase.NeedsLogin, NoteUploadPhase.Failed)
+private val resumableUploadPhases = setOf(
+    NoteUploadPhase.Paused,
+    NoteUploadPhase.NeedsLogin,
+    NoteUploadPhase.Failed,
+    NoteUploadPhase.WaitingForNetwork,
+)
+
+internal fun uploadResumeLabel(phase: NoteUploadPhase): String =
+    if (phase == NoteUploadPhase.WaitingForNetwork) "立即重试此版本" else "核对此版本并继续"
 
 internal fun NoteUploadJob.cardVisibility(
     target: NoteUploadTarget?,
@@ -108,7 +116,7 @@ internal fun NoteUploadJobs(
                     }
                     if (job.phase in resumableUploadPhases)
                         TextButton(onClick = { onResume(job.id) }, enabled = visibility.allowResume,
-                            modifier = Modifier.testTag("note-upload-resume-${job.id}")) { Text("核对此版本并继续") }
+                            modifier = Modifier.testTag("note-upload-resume-${job.id}")) { Text(uploadResumeLabel(job.phase)) }
                     if (visibility.showReceipt) {
                         Text(uploadReceiptPhaseText(job), style = MaterialTheme.typography.bodySmall,
                             color = if (job.phase == NoteUploadPhase.Conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

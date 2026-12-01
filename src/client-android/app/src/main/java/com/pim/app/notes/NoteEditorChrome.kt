@@ -30,6 +30,7 @@ internal fun NoteEditorTopBar(
     onAbout: () -> Unit,
     needsReview: Boolean = false, canUndo: Boolean = false, canRedo: Boolean = false,
     onUndo: () -> Unit = {}, onRedo: () -> Unit = {},
+    bodySync: NoteBodySyncStatus? = null,
 ) {
     val d = PimTheme.dimensions
     var menu by remember { mutableStateOf(false) }
@@ -53,9 +54,26 @@ internal fun NoteEditorTopBar(
                         saveState == NoteSaveState.SavedLocally -> PimTheme.statusColors.onSuccessContainer
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     })
-                Text(noteSaveStateLabel(saveState),
-                    Modifier.testTag("note-save-status"), style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column {
+                    Text(noteSaveStateLabel(saveState),
+                        Modifier.testTag("note-save-status"), style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    bodySync?.let { sync ->
+                        Text(
+                            "${sync.label} · r${sync.revision}",
+                            Modifier.testTag("note-body-sync-status"),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = when (sync.tone) {
+                                NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
+                                NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
+                                NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
             }
             IconButton(onClick = onPreview, enabled = !busy, modifier = Modifier.size(d.minimumTouchTarget).testTag("note-preview")) {
                 Icon(if (preview) Icons.Default.Edit else Icons.Default.Visibility, if (preview) "编辑笔记" else "预览笔记",

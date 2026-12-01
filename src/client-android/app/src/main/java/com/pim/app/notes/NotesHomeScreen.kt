@@ -102,17 +102,16 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             onSearchNotes = model::searchNotes,
             onNoteSearchLoadMore = model::loadMoreNoteSearch,
             onRetryNoteSearch = model::retryNoteSearch,
-            onOpenNoteSearchResult = { hit ->
-                model.openNoteSearchResult(hit)
-                val target = model.searchTarget.value
+            onOpenNoteSearchResult = openResult@{ hit ->
+                val target = model.openNoteSearchResult(hit) ?: return@openResult
                 context.startActivity(
                     NativeNotesActivity.intent(
                         context,
-                        hit.noteId,
+                        target.noteId,
                         true,
-                        searchQuery = target?.query,
-                        searchField = target?.field,
-                        searchIndex = target?.index,
+                        searchQuery = target.query,
+                        searchField = target.field,
+                        searchIndex = target.index,
                     ),
                 )
             })

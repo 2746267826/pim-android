@@ -1,7 +1,5 @@
 package com.pim.app.notes
 
-import com.pim.core.network.BoundUploadSession
-
 enum class NoteSearchMatch(val wireValue: String, val label: String) {
     All("all", "全部包含"),
     Any("any", "任一包含"),
@@ -42,7 +40,6 @@ data class NoteSearchPage(
     val page: Int,
     val pageSize: Int,
     val totalPages: Int,
-    val binding: BoundUploadSession,
 )
 
 data class NoteSearchUiState(
@@ -59,7 +56,6 @@ data class NoteSearchUiState(
     val totalPages: Int = 0,
     val error: NoteSearchFailure? = null,
     val retryPage: Int? = null,
-    val binding: BoundUploadSession? = null,
 ) {
     val hasMore: Boolean get() = page > 0 && page < totalPages
 }

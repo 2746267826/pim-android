@@ -32,7 +32,7 @@ class NoteSearchRepository @Inject constructor(
     private val sessions: TokenManager,
     private val settings: ServerSettingsStore,
 ) {
-    fun currentTarget(): BoundUploadSession? = target()?.binding
+    val sessionIdentityChanges = sessions.sessionIdentityChanges
 
     fun target(): BoundNoteSearchTarget? = runCatching {
         val origin = PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
@@ -56,12 +56,12 @@ class NoteSearchRepository @Inject constructor(
         match: NoteSearchMatch,
         sort: NoteSearchSort,
         page: Int,
+        expected: BoundNoteSearchTarget,
         pageSize: Int = PAGE_SIZE,
     ): NoteSearchPage = withContext(Dispatchers.IO) {
         val normalized = query.trim()
         require(normalized.isNotEmpty()) { "请输入搜索关键词" }
         require(page >= 1 && pageSize in 1..MAX_PAGE_SIZE) { "搜索分页参数无效" }
-        val expected = target() ?: throw IOException("请登录后搜索服务器笔记")
         checkCurrent(expected)
         try {
             val response = clients.noteSearchApiService(expected.binding).search(
@@ -118,7 +118,6 @@ class NoteSearchRepository @Inject constructor(
                 page = data.page,
                 pageSize = data.pageSize,
                 totalPages = data.totalPages,
-                binding = expected.binding,
             )
         } catch (error: NoteSearchRequestException) {
             throw error

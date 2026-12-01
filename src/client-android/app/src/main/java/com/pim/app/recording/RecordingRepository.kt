@@ -126,10 +126,6 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
     }
 
     @Synchronized
-    internal fun markMaterialSaved(noteId: String, sessionId: String) =
-        store.markMaterialSaved(noteId, sessionId)
-
-    @Synchronized
     internal fun materialSavedSessionIds(noteId: String): Set<String> =
         store.materialSavedSessionIds(noteId)
 

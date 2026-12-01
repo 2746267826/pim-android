@@ -193,9 +193,7 @@ class NativeNotesActivity : ComponentActivity() {
                     }, onUndo = model.notes::undo, onRedo = model.notes::redo, onExit = ::finish,
                     onStopRecording = {
                         recording.session?.takeIf { it.active && it.noteId == selected }?.let { session ->
-                            val error = RecordingController.finish(this, session.id)
-                            if (error != null) model.tell(error.message)
-                            else session.noteId?.let { noteId -> model.saveStoppedRecording(noteId, session.id) }
+                            RecordingController.finish(this, session.id)?.let { model.tell(it.message) }
                         }
                     }, completion = completion, onDismissCompletion = model::dismissCompletion, onDismissMessage = model::dismissMessage,
                     uploads = uploads, uploadTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,

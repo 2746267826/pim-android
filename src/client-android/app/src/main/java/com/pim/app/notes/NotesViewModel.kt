@@ -8,18 +8,12 @@ import com.pim.core.contract.NoteAsrDestinationDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 data class NoteCompletion(
     val noteId: String,
@@ -33,6 +27,7 @@ class NotesViewModel @Inject constructor(
     val notes: NoteRepository,
     val recordings: RecordingRepository,
     val materials: NoteMaterialRepository,
+    private val materialSaves: NoteMaterialSaveCoordinator,
     private val saved: SavedStateHandle,
     val uploads: NoteUploadRepository,
     val asr: NoteAsrRepository,
@@ -77,7 +72,6 @@ class NotesViewModel @Inject constructor(
     private val mutableSearchTarget = MutableStateFlow<NativeNoteSearchTarget?>(null)
     val searchTarget = mutableSearchTarget.asStateFlow()
     private var noteSearchJob: Job? = null
-    private val materialSaveLock = Mutex()
 
     init {
         viewModelScope.launch {
@@ -806,71 +800,17 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    /**
-     * A stopped recording is already visible in this note's recording material list. Count its
-     * first save immediately, without creating a whole-note material version or ending the note.
-     */
-    fun saveStoppedRecording(noteId: String, sessionId: String) {
-        viewModelScope.launch {
-            try {
-                val current = recordings.state.value
-                if (current.session?.id == sessionId && current.active) {
-                    withTimeout(10_000) {
-                        recordings.state.first { it.session?.id != sessionId || !it.active }
-                    }
-                }
-                materialSaveLock.withLock {
-                    recordFirstRecordingMaterialSave(
-                        noteId,
-                        sessionId,
-                        notes,
-                        recordings,
-                        { materials.frozenRecordingIds(it) },
-                    )
-                }
-            } catch (error: CancellationException) {
-                if (error is kotlinx.coroutines.TimeoutCancellationException) {
-                    tell("录音尚未确认停止，请检查状态后重试")
-                } else {
-                    throw error
-                }
-            } catch (_: Exception) {
-                tell("录音已保存，但未能更新最后编辑时间；请检查本机存储后重试")
-            }
-        }
-    }
-
     fun finishLocal(id: String, sessionId: String?) {
         if (busy.value) return
         mutableBusy.value = true
+        val savedAtMillis = System.currentTimeMillis()
         viewModelScope.launch {
             try {
                 if (sessionId != null) withTimeout(10_000) {
                     recordings.state.first { it.session?.id != sessionId || !it.active }
                 }
-                val saved = withContext(Dispatchers.IO) {
-                    materialSaveLock.withLock {
-                        // 本篇材料保存计划要先于记账写入取得：只有本版首次纳入一段尚未落盘的录音会话时，
-                        // 才把“最后编辑”推进到此刻；空材料组包、同版再组包和补传保持原值。
-                        val plan = recordings.materialPlan(id)
-                        // 已落盘集合直接读磁盘，任何阶段（含 Preparing/Failed）都算已首次保存；
-                        // 停止录音入口已经记过账的会话也在这里排除，避免整篇结束时重复推进。
-                        val alreadySaved = materials.frozenRecordingIds(id) + recordings.materialSavedSessionIds(id)
-                        val firstNewMaterial = firstUnsavedMaterialSession(plan, alreadySaved) != null
-                        notes.updateMaterialSave(id, advanceEditClock = firstNewMaterial) { note ->
-                            if (note.source.containsKey("endedAtMillis")) note
-                            else note.copy(source = JsonObject(note.source + ("endedAtMillis" to JsonPrimitive(System.currentTimeMillis()))))
-                        }
-                        val snapshot = notes.checkpoint(id)
-                        if (firstNewMaterial) {
-                            plan.included.filter { it.id !in alreadySaved }
-                                .forEach { recordings.markMaterialSaved(id, it.id) }
-                        }
-                        plan to snapshot
-                    }
-                }
-                val plan = saved.first
-                val snapshot = saved.second
+                // 保存时钟取用户按下结束的时刻；停止入口与整篇组包共用同一记账锁。
+                val (plan, snapshot) = materialSaves.accountWholeNoteFinish(id, savedAtMillis)
                 val versionId = materials.freeze(snapshot, plan.included)
                 val registration = try { uploads.submitIfAuthorized(versionId) }
                 catch (error: CancellationException) { throw error }

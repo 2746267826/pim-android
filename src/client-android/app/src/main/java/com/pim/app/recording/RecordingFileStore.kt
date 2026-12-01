@@ -36,19 +36,9 @@ class RecordingFileStore(private val root: File) {
     }
 
     /**
-     * Records that this session was already counted as the first material save for the note.
-     * The marker is separate from the recording manifest so the session identity and package
-     * remain unchanged; stopping a recording must not freeze the whole note material set.
+     * 兼容旧版“会话 marker”账本：910e878 曾把已计入会话写在录音目录旁。新写入统一进入
+     * note.json，这里只读旧标记，保证升级后旧稿不会被再计一次。
      */
-    fun markMaterialSaved(noteId: String, sessionId: String) {
-        require(validId(noteId) && validId(sessionId))
-        val archive = archives(recover = false).firstOrNull { it.id == sessionId }
-            ?: throw IllegalArgumentException("Recording session not found")
-        require(archive.session?.noteId == noteId) { "Recording belongs to another note" }
-        File(directory(sessionId), MATERIAL_SAVED_MARKER).writeText(noteId, Charsets.UTF_8)
-    }
-
-    /** Sessions whose first material save has already advanced the note edit clock. */
     fun materialSavedSessionIds(noteId: String): Set<String> {
         require(validId(noteId))
         return root.listFiles().orEmpty().asSequence()

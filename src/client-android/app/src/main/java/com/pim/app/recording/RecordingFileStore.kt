@@ -9,6 +9,25 @@ import kotlinx.serialization.json.Json
 class RecordingFileStore(private val root: File) {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
+    fun exists(id: String): Boolean {
+        require(validId(id))
+        return File(root, id).isDirectory
+    }
+
+    fun localBytes(id: String): Long {
+        require(validId(id))
+        val folder = File(root, id)
+        return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+    }
+
+    fun recoverRetentionStaging() = com.pim.app.notes.NoteRetentionStaging.recover(root)
+
+    fun stageForCleanup(id: String): File? = com.pim.app.notes.NoteRetentionStaging.stage(root, id)
+
+    fun discardStagedForCleanup(staged: File): Boolean = com.pim.app.notes.NoteRetentionStaging.discard(staged)
+
+    fun restoreStagedForCleanup(staged: File): Boolean = com.pim.app.notes.NoteRetentionStaging.restore(root, staged)
+
     fun create(now: Long, noteId: String? = null): RecordingSession {
         val session = RecordingSession(UUID.randomUUID().toString(), now, noteId = noteId)
         check(directory(session.id).mkdirs()) { "Cannot create recording directory" }

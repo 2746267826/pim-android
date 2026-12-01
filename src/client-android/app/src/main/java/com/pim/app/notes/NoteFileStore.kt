@@ -39,6 +39,27 @@ data class NoteImportQuarantineSummary(
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
 
+    fun exists(id: String): Boolean {
+        require(validNoteId(id))
+        return File(root, id).isDirectory
+    }
+
+    fun localBytes(id: String): Long {
+        require(validNoteId(id))
+        val folder = File(root, id)
+        return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+    }
+
+    fun recoverRetentionStaging() = NoteRetentionStaging.recover(root)
+
+    fun stageForCleanup(id: String): File? = synchronized(importLock) {
+        NoteRetentionStaging.stage(root, id)
+    }
+
+    fun discardStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.discard(staged)
+
+    fun restoreStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.restore(root, staged)
+
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
         val token = newNoteId()
@@ -220,6 +241,12 @@ class NoteFileStore(private val root: File) {
         require(validNoteId(asset))
         return listOf("jpg", "png", "webp").map { File(directory(id), "assets/$asset.$it") }.firstOrNull { it.isFile }
             ?: File(directory(id), "assets/$asset.jpg")
+    }
+
+    fun materialFile(id: String, relativePath: String): File {
+        require(validNoteId(id))
+        require(relativePath.startsWith("assets/") && !relativePath.contains("..") && !relativePath.contains('\\'))
+        return File(directory(id), relativePath)
     }
 
     @Synchronized fun exportDocument(note: NoteDocument, output: OutputStream) {

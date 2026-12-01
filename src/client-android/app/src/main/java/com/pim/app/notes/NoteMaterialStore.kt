@@ -19,6 +19,157 @@ class NoteMaterialStore(
 ) {
     private val blobs = NoteMaterialBlobs(File(root, "blobs"))
 
+    fun hasVersion(id: String): Boolean = synchronized(diskLock) {
+        require(validNoteId(id))
+        materialFileExists(inputFile(id))
+    }
+
+    fun recoverRetentionStaging() = NoteRetentionStaging.recover(root)
+
+    fun stageVersionForCleanup(id: String): File? = synchronized(diskLock) {
+        require(validNoteId(id))
+        NoteRetentionStaging.stage(root, id)
+    }
+
+    fun discardStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.discard(staged)
+
+    fun restoreStagedForCleanup(staged: File): Boolean = NoteRetentionStaging.restore(root, staged)
+
+    /**
+     * 固定稿的 `note` 是打包后的契约形状。只有本机当前笔记仍逐字对应它时，
+     * 删除本机正文才不会丢掉上传之后的新编辑。
+     */
+    fun matchesPackagedNote(id: String, local: NoteDocument): Boolean = synchronized(diskLock) {
+        val input = read(id)
+        input.document.id == local.id && input.document.revision == local.revision &&
+            input.note == packagedSource(local)
+    }
+
+    /**
+     * 逐项核对本机原件仍与已上传清单一致。任何缺失或摘要变化都返回原因，
+     * 调用方必须保留原件而不是继续删除。
+     */
+    fun verifyLocalSources(id: String): List<String> = synchronized(diskLock) {
+        val input = read(id)
+        val committed = manifest(input)
+        val note = notes.read(input.document.id)
+        val problems = mutableListOf<String>()
+        fun verify(path: String, file: File, expectedSha: String, expectedSize: Long) {
+            if (!file.isFile) {
+                problems += "$path 缺失"
+                return
+            }
+            if (file.length() != expectedSize) {
+                problems += "$path 长度已变化"
+                return
+            }
+            val actual = file.inputStream().use { materialDigest(it) }
+            if (actual != expectedSha) problems += "$path 摘要已变化"
+        }
+        committed.files.forEach { file ->
+            when (file.kind) {
+                NoteMaterialKind.Document -> {
+                    val bytes = packagedSource(note).toString().toByteArray(Charsets.UTF_8)
+                    if (bytes.size.toLong() != file.sizeBytes || materialDigest(bytes.inputStream()) != file.sha256) {
+                        problems += "${file.path} 与当前正文不一致"
+                    }
+                }
+                NoteMaterialKind.Markdown -> {
+                    val bytes = notes.markdown(note).toByteArray(Charsets.UTF_8)
+                    if (bytes.size.toLong() != file.sizeBytes || materialDigest(bytes.inputStream()) != file.sha256) {
+                        problems += "${file.path} 与当前正文不一致"
+                    }
+                }
+                NoteMaterialKind.Photo -> {
+                    val block = note.blocks.firstOrNull { it.string("id") == file.blockId }
+                    if (block == null) problems += "${file.path} 对应照片块缺失"
+                    else verify(file.path, notes.materialFile(note.id, NoteFileStore.photoPath(block)), file.sha256, file.sizeBytes)
+                }
+                NoteMaterialKind.InkPreview -> {
+                    val block = note.blocks.firstOrNull { it.string("id") == file.blockId }
+                    if (block == null) problems += "${file.path} 对应手写块缺失"
+                    else verify(file.path, notes.materialFile(note.id, NoteFileStore.inkPath(block)), file.sha256, file.sizeBytes)
+                }
+                NoteMaterialKind.RecordingManifest -> {
+                    val session = input.recordings.firstOrNull { it.id == file.recordingId }
+                    if (session == null) problems += "${file.path} 对应录音会话缺失"
+                    else {
+                        val bytes = NoteJson.encodeToString(session).toByteArray(Charsets.UTF_8)
+                        if (bytes.size.toLong() != file.sizeBytes || materialDigest(bytes.inputStream()) != file.sha256) {
+                            problems += "${file.path} 与录音清单不一致"
+                        }
+                    }
+                }
+                NoteMaterialKind.AudioChunk -> {
+                    val session = input.recordings.firstOrNull { it.id == file.recordingId }
+                    val chunk = session?.chunks?.firstOrNull {
+                        it.segment == file.segment && it.index == file.chunkIndex
+                    }
+                    if (chunk == null) problems += "${file.path} 对应录音分块缺失"
+                    else verify(file.path, recordings.audioFile(session!!.id, chunk), file.sha256, file.sizeBytes)
+                }
+            }
+        }
+        problems
+    }
+
+    fun localVersionBytes(id: String): Long = synchronized(diskLock) {
+        val folder = directory(id)
+        if (!folder.isDirectory) return@synchronized 0L
+        val committed = runCatching { manifest(read(id)) }.getOrNull()
+        val directoryBytes = folder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        val blobBytes = committed?.files?.map { it.sha256 }?.distinct()?.sumOf { hash ->
+            blobs.file(hash).takeIf { it.isFile }?.length() ?: 0L
+        } ?: 0L
+        directoryBytes + blobBytes
+    }
+
+    /** 本机固定材料目录（含 Blob）的实际占用，用于设置页的当前设备占用。 */
+    fun storeBytes(): Long = synchronized(diskLock) {
+        if (!root.isDirectory) return@synchronized 0L
+        root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    fun blobHashesReferencedElsewhere(excludedVersionId: String): Set<String> = synchronized(diskLock) {
+        folders().filter { it.name != excludedVersionId }.flatMap { folder ->
+            val hashes = mutableSetOf<String>()
+            runCatching {
+                val manifest = NoteJson.decodeFromString<NoteMaterialManifest>(readMaterialFile(File(folder, "manifest.json")))
+                hashes += manifest.files.map { it.sha256 }
+            }
+            runCatching {
+                val journal = NoteJson.decodeFromString<List<NoteMaterialFile>>(readMaterialFile(File(folder, "files.json")))
+                hashes += journal.map { it.sha256 }
+            }
+            hashes
+        }.toSet()
+    }
+
+    fun recordingIdsReferencedElsewhere(excludedVersionId: String): Set<String> = synchronized(diskLock) {
+        folders().filter { it.name != excludedVersionId }.flatMap { folder ->
+            runCatching {
+                NoteJson.decodeFromString<NoteMaterialInput>(readMaterialFile(File(folder, "input.json")))
+                    .recordings.map { it.id }
+            }.getOrDefault(emptyList())
+        }.toSet()
+    }
+
+    fun deleteUnreferencedBlobs(candidates: Collection<String>): List<String> = synchronized(diskLock) {
+        val failures = mutableListOf<String>()
+        candidates.distinct().forEach { hash ->
+            if (!validMaterialDigest(hash)) return@forEach
+            val file = blobs.file(hash)
+            if (file.isFile && !file.delete()) failures += "共享材料 $hash 暂未删除"
+        }
+        failures
+    }
+
+    fun hasUnreadySibling(noteId: String, excludedVersionId: String): Boolean = synchronized(diskLock) {
+        entries().any { entry ->
+            entry.noteId == noteId && entry.id != excludedVersionId && entry.phase != NoteMaterialPhase.Ready
+        }
+    }
+
     fun create(note: NoteDocument, sessions: List<RecordingSession>): NoteMaterialInput = synchronized(diskLock) {
         note.validate()
         val candidate = NoteMaterialInput(newNoteId(), System.currentTimeMillis(), packagedSource(note),
@@ -66,7 +217,7 @@ class NoteMaterialStore(
         val inputJson = readMaterialFile(inputFile(id))
         require(materialDigest(inputJson) == committed.inputSha256) { "Pinned input bytes changed" }
         NoteUploadSnapshot(id, input.document.id, input.document.revision, inputJson,
-            readMaterialFile(manifestFile(id)), committed.files)
+            readMaterialFile(manifestFile(id)), committed.files, input.recordings)
     }
 
     fun uploadPart(id: String, fileIndex: Int, partIndex: Int, partSize: Int, checkActive: () -> Unit = {}): ByteArray = synchronized(diskLock) {

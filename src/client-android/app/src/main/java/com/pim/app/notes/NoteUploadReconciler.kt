@@ -85,11 +85,16 @@ class NoteUploadReconciler(
         }
         if (selectedVersionId == job.versionId) {
             return jobs.update(job.id) {
-                it.withServerReceipt(
+                val confirmed = it.withServerReceipt(
                     promoted,
                     remoteVersion = null,
                     promotedVersionId = selectedVersionId,
                     problem = null,
+                )
+                confirmed.copy(
+                    everConflicted = true,
+                    localResolutionEvidence =
+                        "local-promote:${promoted.versionId}:${promoted.currentVersionId}:${System.currentTimeMillis()}",
                 )
             }
         }

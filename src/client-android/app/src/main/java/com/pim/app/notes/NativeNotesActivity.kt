@@ -31,18 +31,23 @@ import com.pim.app.ui.theme.PimTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class NativeNotesActivity : ComponentActivity() {
+    @Inject lateinit var usage: NoteMaterialUsage
     internal val model: NotesViewModel by viewModels()
     private val recordingRequests = RecordingRequestGate()
     private var restoredPermissionWait = false
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
     private var exportSnapshot: NoteDocument? = null
     private var player: MediaPlayer? = null
+    private var playbackHold: AutoCloseable? = null
+    private var editorHold: AutoCloseable? = null
+    private var editorNoteId: String? = null
     private var playing by mutableStateOf<String?>(null)
     private var cameraUri: Uri? = null
 
@@ -94,6 +99,16 @@ class NativeNotesActivity : ComponentActivity() {
         restorePendingRecordingRequest(savedInstanceState)
         refreshRecordingPermissions()
         observeNotesForPendingRecording()
+        lifecycleScope.launch {
+            model.selectedId.collect { id ->
+                if (id == editorNoteId) return@collect
+                val previous = editorNoteId
+                editorHold?.close()
+                editorHold = id?.let { usage.acquire("note:$it") }
+                editorNoteId = id
+                if (previous != null) model.retention.requestRetryForNote(previous)
+            }
+        }
         if (savedInstanceState == null) openFromIntent(intent)
         setContent {
             val notes by model.notes.state.collectAsStateWithLifecycle()
@@ -255,7 +270,15 @@ class NativeNotesActivity : ComponentActivity() {
     }
     override fun onStop() { stopPlayback(); super.onStop() }
     override fun onDestroy() {
-        if (isFinishing) recordingRequests.cancel()
+        val closedNote = if (isFinishing) editorNoteId else null
+        editorHold?.close()
+        editorHold = null
+        editorNoteId = null
+        stopPlayback()
+        if (isFinishing) {
+            recordingRequests.cancel()
+            closedNote?.let(model.retention::requestRetryForNote)
+        }
         super.onDestroy()
     }
     private fun openFromIntent(intent: Intent) {
@@ -450,6 +473,7 @@ class NativeNotesActivity : ComponentActivity() {
         stopPlayback()
         val files = model.recordings.audioFiles(session).filter { file -> session.chunks.any { it.segment == segment && it.fileName == file.name } }
         playing = key
+        playbackHold = usage.acquire("recording:${session.id}")
         fun next(index: Int) {
             if (playing != key || index >= files.size) { stopPlayback(); return }
             try {
@@ -464,7 +488,13 @@ class NativeNotesActivity : ComponentActivity() {
         }
         next(0)
     }
-    private fun stopPlayback() { player?.release(); player = null; playing = null }
+    private fun stopPlayback() {
+        player?.release()
+        player = null
+        playing = null
+        playbackHold?.close()
+        playbackHold = null
+    }
 
     companion object {
         private const val NOTE_ID = "native_note_id"

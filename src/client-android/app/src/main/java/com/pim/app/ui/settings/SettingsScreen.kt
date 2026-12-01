@@ -551,6 +551,8 @@ fun SettingsScreen(
             }
         }
 
+        NoteRetentionSettingsSection()
+
         // WO-ANDROID-POLICY-TRANSITION-20260928 REQ-5：位置在「诊断」板块**之后**（D-3 / AC-5.6）。
         PolicyTransitionHistorySection(
             state = state,

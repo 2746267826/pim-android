@@ -20,6 +20,7 @@ import com.pim.app.recording.*
 import com.pim.core.auth.*
 import com.pim.core.network.*
 import com.pim.core.settings.*
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -470,6 +471,204 @@ class NativeNoteUploadTest {
         shot("uploaded-after-pause-resume")
     }
 
+    // Q07/F03 普通分支：完整 Uploaded 后清理本机固定副本；服务器版本和逐文件摘要仍可独立读回。
+    @Test fun uploadedVersionCleansLocalCopiesAndCloudVersionRemainsReadable() {
+        login("notes-qa-alice")
+        val (model, versionId) = prepare(false, audioSeconds = 1)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = store.uploadSnapshot(versionId)
+        val noteId = snapshot.noteId
+        val inputSha256 = digest(snapshot.inputJson)
+        val manifestSha256 = digest(snapshot.manifestJson)
+        val history = File(context.noBackupFilesDir, "notes/.edit-history/$noteId.json")
+        val historyWasPresent = history.isFile
+
+        submit(versionId)
+        val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        assertEquals(versionId, uploaded.versionId)
+        assertEquals(inputSha256, uploaded.inputSha256)
+        assertEquals(manifestSha256, uploaded.manifestSha256)
+
+        // 编辑页仍占用本机原件时不得清理；关闭正式编辑页后才允许尝试。
+        val localNotes = File(context.noBackupFilesDir, "notes/$noteId")
+        assertTrue("编辑期间原件必须保留", localNotes.isDirectory)
+        instrumentation.runOnMainSync { checkNotNull(editor).finish() }
+        editor = null
+        showMain()
+        showLibrary()
+        compose.waitUntil(120_000) {
+            jobs.read(uploaded.id).retention.state in setOf(NoteRetentionState.Cleaned, NoteRetentionState.Failed)
+        }
+        val retained = jobs.read(uploaded.id)
+        assertEquals("普通 Uploaded 应完成本机清理：${retained.retention.reason}", NoteRetentionState.Cleaned, retained.retention.state)
+        assertNull(retained.problem)
+        assertNotNull("回执元数据必须保留", retained.serverUpload)
+        assertEquals(inputSha256, retained.inputSha256)
+        assertEquals(manifestSha256, retained.manifestSha256)
+        assertNotNull(retained.retention.cloudVerifiedAtMillis)
+        assertFalse("笔记正文应清理", localNotes.exists())
+        assertFalse("固定版本应清理", File(context.noBackupFilesDir, "note-material-versions/$versionId").exists())
+        snapshot.recordings.forEach { session ->
+            assertFalse("本次录音应清理", File(context.noBackupFilesDir, "recordings/${session.id}").exists())
+        }
+        if (historyWasPresent) assertFalse("编辑历史应随正文清理", history.exists())
+        event("ordinary-clean version=$versionId job=${uploaded.id} bytes=${retained.retention.releasedBytes} paths=${retained.retention.deletedPaths}")
+
+        // 云端独立读回：版本字段逐字一致，且每个文件都能下载并通过固定 SHA-256。
+        val remote = runBlocking { reader().getNoteMaterialVersion(versionId).data!! }
+        assertEquals("Uploaded", remote.upload.phase)
+        assertTrue(remote.upload.isCurrent)
+        assertEquals(versionId, remote.upload.currentVersionId)
+        assertEquals(snapshot.inputJson, remote.inputJson)
+        assertEquals(snapshot.manifestJson, remote.manifestJson)
+        assertEquals(inputSha256, digest(remote.inputJson))
+        assertEquals(manifestSha256, digest(remote.manifestJson))
+        assertEquals(snapshot.files.map { it.path to it.sha256 }, remote.upload.files.map { it.path to it.sha256 })
+        val api = reader()
+        snapshot.files.forEachIndexed { index, file ->
+            val response = runBlocking { api.downloadNoteMaterialFile(versionId, index) }
+            assertTrue("云端文件应可读回：${file.path} (HTTP ${response.code()})", response.isSuccessful)
+            val bytes = checkNotNull(response.body()).bytes()
+            assertEquals("云端文件长度：${file.path}", file.sizeBytes, bytes.size.toLong())
+            assertEquals("云端文件摘要：${file.path}", file.sha256, digestBytes(bytes))
+        }
+        shot("uploaded-cleaned-cloud-readable")
+
+        // 笔记库的云端入口仍可按需恢复整份笔记；不是只剩一个无法打开的回执。
+        showLibrary()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("cloud-note-open-$noteId")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("cloud-note-open-$noteId"))
+        compose.onNodeWithTag("cloud-note-open-$noteId").performClick()
+        compose.waitUntil(60_000) { File(context.noBackupFilesDir, "notes/$noteId/note.json").isFile }
+        assertEquals("上传验收固定稿A", NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId).title)
+        shot("uploaded-cloud-restored")
+
+        showMain()
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.onNodeWithTag("settings-retention").performScrollTo().assertExists()
+        compose.onNodeWithTag("settings-retention-record-$versionId").performScrollTo().assertExists()
+        assertTrue(textOf("settings-retention-record-$versionId").contains("已清理"))
+        shot("uploaded-retention-settings")
+    }
+
+    // Q07/F09 冲突分支：完整 Conflict 保留双方本机原件；只有本机显式选版并得到服务端
+    // Uploaded/current 回执后，才清理被选为当前版的候选副本，另一版继续留存且云端可读。
+    @Test fun completeConflictKeepsBothCopiesAndExplicitLocalResolutionCleansOnlyResolvedCandidate() {
+        login("notes-qa-alice")
+        val (model, versionA) = prepare(false, audioSeconds = 1)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshotA = store.uploadSnapshot(versionA)
+        val noteId = snapshotA.noteId
+        submit(versionA)
+        awaitPhase(versionA, NoteUploadPhase.Uploaded)
+
+        editBodyThroughProductionEditor("B 版本正文，用于制造另一当前版本。")
+        val versionB = finishThroughProductionPage(noteId)
+        val snapshotB = store.uploadSnapshot(versionB)
+        editBodyThroughProductionEditor("C 版本正文，冲突候选保留本机原件。")
+        val versionC = finishThroughProductionPage(noteId)
+        val snapshotC = store.uploadSnapshot(versionC)
+        val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+        val target = checkNotNull(deps.uploads().target())
+        val jobs = NoteUploadStore.at(context.noBackupFilesDir)
+        // 在 B 成为当前版之前固定 C 的 stale base=A，之后才启动 C，服务端必须判为 Conflict。
+        val conflictJob = jobs.create(snapshotC, target.binding.serverIdentity, target.binding.ownerId, target.name)
+        assertEquals(versionA, conflictJob.baseVersionId)
+
+        submit(versionB)
+        awaitPhase(versionB, NoteUploadPhase.Uploaded)
+        runBlocking { deps.uploads().resume(conflictJob.id) }
+        val conflict = awaitPhase(versionC, NoteUploadPhase.Conflict)
+
+        val noteFolder = File(context.noBackupFilesDir, "notes/$noteId")
+        fun assertAllLocalCopiesPresent(stage: String) {
+            assertTrue("$stage：本机正文必须保留", noteFolder.isDirectory)
+            listOf(versionA, versionB, versionC).forEach { version ->
+                assertTrue("$stage：固定版本 $version 必须保留",
+                    File(context.noBackupFilesDir, "note-material-versions/$version").isDirectory)
+            }
+            snapshotC.recordings.forEach { session ->
+                assertTrue("$stage：冲突候选录音必须保留",
+                    File(context.noBackupFilesDir, "recordings/${session.id}").isDirectory)
+            }
+        }
+        assertAllLocalCopiesPresent("收到完整 Conflict 后")
+        assertEquals("Conflict", conflict.serverUpload?.phase)
+        assertTrue(conflict.serverUpload?.hasConflict == true)
+
+        fun assertCloudVersionReadable(snapshot: NoteUploadSnapshot, expectedPhase: String) {
+            val remote = runBlocking { reader().getNoteMaterialVersion(snapshot.versionId).data!! }
+            assertEquals(snapshot.inputJson, remote.inputJson)
+            assertEquals(snapshot.manifestJson, remote.manifestJson)
+            assertEquals(digest(snapshot.inputJson), digest(remote.inputJson))
+            assertEquals(digest(snapshot.manifestJson), digest(remote.manifestJson))
+            assertEquals(snapshot.versionId, remote.upload.versionId)
+            assertEquals(snapshot.noteId, remote.upload.noteId)
+            assertEquals(expectedPhase, remote.upload.phase)
+            assertEquals(snapshot.files.map { it.path to it.sha256 }, remote.upload.files.map { it.path to it.sha256 })
+            val api = reader()
+            snapshot.files.forEachIndexed { index, file ->
+                val response = runBlocking { api.downloadNoteMaterialFile(snapshot.versionId, index) }
+                assertTrue("${snapshot.versionId} ${file.path} 应可独立读回", response.isSuccessful)
+                val bytes = checkNotNull(response.body()).bytes()
+                assertEquals(file.sizeBytes, bytes.size.toLong())
+                assertEquals(file.sha256, digestBytes(bytes))
+            }
+        }
+        assertCloudVersionReadable(snapshotA, "Uploaded")
+        assertCloudVersionReadable(snapshotB, "Uploaded")
+        assertCloudVersionReadable(snapshotC, "Conflict")
+        event("conflict-readback a=$versionA b=$versionB c=$versionC job=${conflict.id}")
+        shot("conflict-both-copies")
+
+        // 多次核对/重启式重试仍必须保护冲突双方与共享引用。
+        repeat(2) {
+            runBlocking { deps.retention().attemptNow(conflict.id) }
+            assertAllLocalCopiesPresent("重复核对第 ${it + 1} 次后")
+        }
+        assertEquals(versionB, runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }.upload.versionId)
+        assertEquals("Conflict", runBlocking { reader().getNoteMaterialVersion(versionC).data!! }.upload.phase)
+
+        // 关闭编辑页后重试：未解决冲突仍保护所有本机副本。
+        instrumentation.runOnMainSync { checkNotNull(editor).finish() }
+        editor = null
+        showMain()
+        showLibrary()
+        runBlocking { deps.retention().retryNow() }
+        assertAllLocalCopiesPresent("关闭编辑页并重试后")
+
+        // 本机显式选择 C。服务端 promote 回执确认 C 为 Uploaded/current 后才允许清理 C。
+        val message = runBlocking { deps.uploads().promoteConflict(conflict.id, versionC) }
+        assertTrue(message.contains("已保留本机固定版本"))
+        val resolved = jobs.read(conflict.id)
+        assertEquals(NoteUploadPhase.Uploaded, resolved.phase)
+        assertNotNull(resolved.localResolutionEvidence)
+        assertFalse(resolved.serverUpload?.hasConflict ?: true)
+        assertTrue(resolved.serverUpload?.isCurrent == true)
+        assertEquals(versionC, resolved.serverUpload?.currentVersionId)
+        runBlocking { deps.retention().retryNow() }
+        compose.waitUntil(30_000) { jobs.read(conflict.id).retention.state == NoteRetentionState.Cleaned }
+
+        assertFalse("显式选中的候选副本应清理", File(context.noBackupFilesDir, "note-material-versions/$versionC").exists())
+        assertFalse("候选正文对应已上传修订，可随该版本清理", noteFolder.exists())
+        assertTrue("未选中的历史版本本机副本应继续保留",
+            File(context.noBackupFilesDir, "note-material-versions/$versionA").isDirectory)
+        assertTrue("未选中的历史版本本机副本应继续保留",
+            File(context.noBackupFilesDir, "note-material-versions/$versionB").isDirectory)
+        snapshotC.recordings.forEach { session ->
+            assertTrue("仍被历史版本引用的录音不得清理",
+                File(context.noBackupFilesDir, "recordings/${session.id}").isDirectory)
+        }
+        assertEquals(versionC, runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }.upload.versionId)
+        assertCloudVersionReadable(snapshotA, "Uploaded")
+        assertCloudVersionReadable(snapshotB, "Uploaded")
+        assertCloudVersionReadable(snapshotC, "Uploaded")
+        event("conflict-resolved-cleaned c=$versionC retained=$versionA,$versionB")
+        shot("conflict-resolution-cleaned")
+    }
+
     /** 通过正式编辑页的 Markdown 源码输入面写入正文，等仓库把新修订保存到磁盘。 */
     private fun editBodyThroughProductionEditor(text: String) {
         val activity = checkNotNull(editor)
@@ -572,6 +771,10 @@ class NativeNoteUploadTest {
         java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
+    private fun digestBytes(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+
     private fun login(username: String) {
         showMain()
         compose.onNodeWithTag("pim-nav-settings").performClick()
@@ -593,6 +796,7 @@ class NativeNoteUploadTest {
         largeAudio: Boolean,
         includePhoto: Boolean = true,
         title: String = "上传验收固定稿A",
+        audioSeconds: Int = if (largeAudio) 150 else 0,
     ): Pair<NotesViewModel, String> {
         compose.onNodeWithTag("pim-nav-notes").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("notes-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
@@ -607,6 +811,10 @@ class NativeNoteUploadTest {
         val activity = checkNotNull(editor); val model = activity.model
         compose.waitUntil(10_000) { model.selectedId.value != null }
         val noteId = model.selectedId.value!!
+        compose.waitUntil(10_000) {
+            EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+                .usage().firstHeld("note:$noteId") != null
+        }
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
         val blocks = buildList {
             add(markdownBlock("# 合成课堂\n\n保留全部原文和材料。"))
@@ -617,9 +825,12 @@ class NativeNoteUploadTest {
             model.notes.update(noteId) { it.withTitle(title).withBlocks(blocks) }
         }
         compose.waitUntil(10_000) { val note = model.notes.state.value.documents[noteId]; note != null && model.notes.state.value.savedRevisions[noteId] == note.revision }
-        val sessions = if (largeAudio) {
+        val sessions = if (audioSeconds > 0) {
             val recording = RecordingEngine(RecordingFileStore(File(context.noBackupFilesDir, "recordings")), RecordingPolicy(), noteId = noteId)
-            val pcm = ShortArray(16_000 * 150) { (it % 1000).toShort() }; recording.append(pcm, pcm.size); recording.finish(); listOf(recording.session)
+            val pcm = ShortArray(16_000 * audioSeconds) { (it % 1000).toShort() }
+            recording.append(pcm, pcm.size)
+            recording.finish()
+            listOf(recording.session)
         } else emptyList()
         val versionId = runBlocking { model.materials.freeze(model.notes.state.value.documents.getValue(noteId), sessions) }
         compose.waitUntil(30_000) { model.materials.state.value.entries.any { it.id == versionId && it.phase == NoteMaterialPhase.Ready } }

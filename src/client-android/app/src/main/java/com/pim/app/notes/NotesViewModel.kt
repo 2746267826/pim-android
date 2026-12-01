@@ -42,6 +42,7 @@ class NotesViewModel @Inject constructor(
     val taskSuggestions: NoteTaskSuggestionRepository,
     val legacyQuickNoteMigration: LegacyQuickNoteMigrationRepository,
     val cloudNotes: CloudNoteRepository,
+    val retention: NoteRetentionRepository,
     val noteSearch: NoteSearchRepository,
     networkStatus: NetworkStatusProvider,
     private val searchBindings: NoteSearchBindingStore,
@@ -105,6 +106,7 @@ class NotesViewModel @Inject constructor(
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
             materials.initialize()
             uploads.initialize()
+            retention.initialize()
             asr.initialize()
             artifacts.initialize()
             cloudNotes.refresh()
@@ -618,13 +620,19 @@ class NotesViewModel @Inject constructor(
     } }
 
     fun refreshUploadReceipt(id: String) { viewModelScope.launch {
-        try { tell(uploads.refreshReceipt(id)) }
+        try {
+            tell(uploads.refreshReceipt(id))
+            retention.requestRetryForJob(id)
+        }
         catch (error: CancellationException) { throw error }
         catch (_: Exception) { tell("未能读取服务器回执；本机材料与上次回执保留") }
     } }
 
     fun promoteUploadConflict(jobId: String, versionId: String) { viewModelScope.launch {
-        try { tell(uploads.promoteConflict(jobId, versionId)) }
+        try {
+            tell(uploads.promoteConflict(jobId, versionId))
+            retention.requestRetryForJob(jobId)
+        }
         catch (error: CancellationException) { throw error }
         catch (_: Exception) { tell("未能确认保留版本；双方材料与本机回执仍保留") }
     } }

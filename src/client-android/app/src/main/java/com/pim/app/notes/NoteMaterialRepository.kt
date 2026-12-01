@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 class NoteMaterialRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val uploads: NoteUploadRepository,
+    private val usage: NoteMaterialUsage,
 ) {
     private val store = NoteMaterialStore.at(context.noBackupFilesDir)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -69,13 +70,14 @@ class NoteMaterialRepository @Inject constructor(
 
     suspend fun export(id: String, open: () -> OutputStream) = withContext(Dispatchers.IO) {
         val job = currentCoroutineContext()
+        val hold = usage.acquire("version:$id")
         try { open().use { store.export(id, it) { job.ensureActive() } } }
         catch (error: CancellationException) { throw error }
         catch (error: Exception) {
             // A destination failure does not make the pinned source corrupt.
             refreshSafely()
             throw error
-        }
+        } finally { hold.close() }
     }
 
     private fun enqueue(id: String, policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {

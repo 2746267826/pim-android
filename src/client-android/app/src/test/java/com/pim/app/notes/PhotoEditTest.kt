@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.content.ClipboardManager
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
 import com.pim.app.resetFileProviderPathCache
@@ -152,8 +153,21 @@ class PhotoEditTest {
             parentFile!!.mkdirs()
             writeBytes(twoTonePng())
         }
+        val probe = File(app.cacheDir, "note-clipboard/probe.png").apply {
+            parentFile!!.mkdirs()
+            writeBytes(twoTonePng())
+        }
+        val probeUri = FileProvider.getUriForFile(app, "${app.packageName}.note-camera", probe)
+        assertEquals("${app.packageName}.note-camera", probeUri.authority)
         val result = copyPhotoToSystemClipboard(app, source)
-        assertTrue(result.exceptionOrNull()?.stackTraceToString(), result.isSuccess)
+        result.exceptionOrNull()?.let {
+            val staged = File(app.cacheDir, "note-clipboard").listFiles()?.joinToString { file -> file.name }
+            throw AssertionError(
+                "photo clipboard staging failed: ${it::class.java.simpleName}: ${it.message}; staged=$staged; cache=${app.cacheDir}",
+                it,
+            )
+        }
+        assertTrue(result.isSuccess)
         val uri = app.getSystemService(ClipboardManager::class.java)
             .primaryClip?.getItemAt(0)?.uri
         assertNotNull(uri)

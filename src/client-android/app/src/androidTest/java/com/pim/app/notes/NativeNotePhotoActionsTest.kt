@@ -105,11 +105,19 @@ class NativeNotePhotoActionsTest {
             compose.onAllNodesWithTag("photo-editor-image").fetchSemanticsNodes().size == 1
         }
         val bounds = compose.onNodeWithTag("photo-editor-canvas").fetchSemanticsNode().boundsInRoot
-        val imageHeight = bounds.width * 0.8f
+        val imageScale = minOf(bounds.width / 100f, bounds.height / 80f)
+        val imageWidth = 100f * imageScale
+        val imageHeight = 80f * imageScale
+        val imageLeft = (bounds.width - imageWidth) / 2f
         val imageTop = (bounds.height - imageHeight) / 2f
+        val canvasDescription = "canvas=${bounds.width}x${bounds.height}, image=${imageWidth}x$imageHeight"
+        val density = compose.activity.resources.displayMetrics.density
+        val nudge = 12f * density
         compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
-            down(Offset(bounds.width - 5f, imageTop + imageHeight - 5f))
-            moveBy(Offset(-90f, -70f), 120)
+            down(Offset(imageLeft + imageWidth - 4f, imageTop + imageHeight - 4f))
+            // Cross touch slop close to the corner so onDragStart still finds the 22dp handle.
+            moveBy(Offset(-nudge, -nudge), 30)
+            moveBy(Offset(-imageWidth * 0.3f, -imageHeight * 0.3f), 120)
             up()
         }
         compose.onNodeWithTag("photo-edit-draw").performClick()
@@ -125,7 +133,7 @@ class NativeNotePhotoActionsTest {
         }
         val editedBlock = note().blocks.single { it.string("id") == photoId }
         val edit = requireNotNull(PhotoEdit.parse(editedBlock))
-        assertNotEquals(PhotoCrop.Full, edit.crop)
+        assertNotEquals(canvasDescription, PhotoCrop.Full, edit.crop)
         assertTrue(edit.strokes.isNotEmpty())
         assertArrayEquals(originalBytes, originalFile.readBytes())
         val derived = model.notes.photoDisplayFile(note().id, editedBlock)

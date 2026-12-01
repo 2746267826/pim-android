@@ -494,7 +494,7 @@ internal fun copyPhotoToSystemClipboard(context: Context, source: File): Result<
     val target = File(directory, "${UUID.randomUUID()}.$extension")
     source.copyTo(target, overwrite = true)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.note-camera", target)
-    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         ?: error("Clipboard service is unavailable")
     clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "PIM 笔记照片", uri))
 }

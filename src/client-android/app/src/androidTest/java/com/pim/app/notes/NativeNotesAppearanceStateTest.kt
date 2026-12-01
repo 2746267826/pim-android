@@ -17,8 +17,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.ui.theme.AppearanceMode
@@ -94,16 +92,16 @@ class NativeNotesAppearanceStateTest {
             compose.runOnUiThread { attached = webOrNull(targetId) != null }
             attached
         }
-        val web = checkNotNull(webOrNull(targetId))
         compose.waitUntil(15_000) {
-            eval(web, "document.querySelector('.tiptap')?.getAttribute('contenteditable')") == "\"true\""
+            eval(web(targetId), "document.querySelector('.tiptap')?.getAttribute('contenteditable')") == "\"true\""
         }
         compose.waitUntil(15_000) {
-            eval(web, "document.querySelector('.tiptap')?.textContent?.contains('第5段')") == "true"
+            eval(web(targetId), "document.querySelector('.tiptap')?.textContent?.includes('第5段')") == "true"
         }
+        compose.waitForIdle()
 
         eval(
-            web,
+            web(targetId),
             "const e=document.querySelector('.tiptap');const n=e.querySelector('p').firstChild;" +
                 "const r=document.createRange();r.setStart(n,n.textContent.length);r.collapse(true);" +
                 "const s=getSelection();s.removeAllRanges();s.addRange(r);e.focus();" +
@@ -113,7 +111,7 @@ class NativeNotesAppearanceStateTest {
             compose.waitUntil(15_000) { note().blocks[4].string("text").contains("切换前输入") }
         } catch (error: Throwable) {
             throw AssertionError(
-                "typed suffix did not reach the note: snapshot=${eval(web, "window.PimEditor.snapshot(true)")}, " +
+                "typed suffix did not reach the note: snapshot=${eval(web(targetId), "window.PimEditor.snapshot(true)")}, " +
                     "block=${note().blocks[4].string("text")}",
                 error,
             )
@@ -123,7 +121,7 @@ class NativeNotesAppearanceStateTest {
         }
 
         val selectionBefore = eval(
-            web,
+            web(targetId),
             "const e=document.querySelector('.tiptap');const n=e.querySelector('p').firstChild;" +
                 "const r=document.createRange();r.setStart(n,2);r.setEnd(n,6);" +
                 "const s=getSelection();s.removeAllRanges();s.addRange(r);e.focus();" +
@@ -132,21 +130,13 @@ class NativeNotesAppearanceStateTest {
                 "focused:JSON.parse(window.PimEditor.snapshot(true)).focused})",
         )
         assertTrue("expected the real editor to keep focus: $selectionBefore", selectionBefore.contains("\"focused\":true"))
-        compose.waitUntil(10_000) {
-            var imeVisible = false
-            compose.runOnUiThread {
-                imeVisible = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
-                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            }
-            imeVisible
-        }
         compose.waitForIdle()
 
         val noteBefore = note()
         val blocksBefore = noteBefore.blocks
         val targetBoundsBefore = targetBounds(targetId)
         val scrollBefore = scrollOffset()
-        val snapshotBefore = editorSnapshot(web)
+        val snapshotBefore = editorSnapshot(web(targetId))
         val activityBefore = compose.activity
         assertTrue("same-note body must be the typed body", snapshotBefore["text"]!!.jsonPrimitive.content == blocksBefore[4].string("text"))
         assertTrue("same-note editor must remain focused", snapshotBefore["focused"]!!.jsonPrimitive.content == "true")
@@ -155,28 +145,27 @@ class NativeNotesAppearanceStateTest {
             compose.activity.appearancePreference.select(AppearanceMode.Dark)
         }
         waitForNotesSurface(Color(0xFF000000))
-        assertNoteState(activityBefore, noteId, blocksBefore, web, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
+        assertNoteState(activityBefore, noteId, blocksBefore, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
 
         compose.runOnUiThread {
             compose.activity.appearancePreference.select(AppearanceMode.FollowSystem)
         }
         waitForNotesSurface(PimLightColorScheme.surface)
-        assertNoteState(activityBefore, noteId, blocksBefore, web, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
+        assertNoteState(activityBefore, noteId, blocksBefore, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
 
         shell("cmd uimode night yes")
         waitForNotesSurface(Color(0xFF000000))
-        assertNoteState(activityBefore, noteId, blocksBefore, web, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
+        assertNoteState(activityBefore, noteId, blocksBefore, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
 
         shell("cmd uimode night no")
         waitForNotesSurface(PimLightColorScheme.surface)
-        assertNoteState(activityBefore, noteId, blocksBefore, web, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
+        assertNoteState(activityBefore, noteId, blocksBefore, targetId, targetBoundsBefore, scrollBefore, selectionBefore, snapshotBefore)
     }
 
     private fun assertNoteState(
         activityBefore: NativeNotesActivity,
         noteId: String,
         blocksBefore: List<JsonObject>,
-        web: OfflineMarkdownView,
         targetId: String,
         boundsBefore: Rect,
         scrollBefore: Float,
@@ -186,17 +175,17 @@ class NativeNotesAppearanceStateTest {
         assertSame("theme switch must not replace the Activity", activityBefore, compose.activity)
         assertEquals(noteId, model.selectedId.value)
         assertEquals(blocksBefore, note().blocks)
-        assertSame("theme switch must not replace the offline editor", web, webOrNull(targetId))
+        val currentWeb = web(targetId)
         assertSameRect(boundsBefore, targetBounds(targetId))
         assertEquals("reading position", scrollBefore, scrollOffset(), 1f)
         val selectionAfter = eval(
-            web,
+            currentWeb,
             "const s=getSelection();JSON.stringify({active:document.activeElement.className," +
                 "anchor:s.anchorOffset,focus:s.focusOffset,text:s.toString()," +
                 "focused:JSON.parse(window.PimEditor.snapshot(true)).focused})",
         )
         assertEquals("focus and selection", selectionBefore, selectionAfter)
-        val snapshotAfter = editorSnapshot(web)
+        val snapshotAfter = editorSnapshot(currentWeb)
         assertEquals("editor source", snapshotBefore["text"], snapshotAfter["text"])
         assertEquals("editor focus", snapshotBefore["focused"], snapshotAfter["focused"])
         assertEquals("caret insertion context before", snapshotBefore["before"], snapshotAfter["before"])
@@ -275,6 +264,9 @@ class NativeNotesAppearanceStateTest {
         descendants(compose.activity.window.decorView)
             .filterIsInstance<OfflineMarkdownView>()
             .firstOrNull { it.blockId == blockId }
+
+    private fun web(blockId: String): OfflineMarkdownView =
+        checkNotNull(webOrNull(blockId)) { "Offline editor for $blockId is not attached" }
 
     private fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup) {
         (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) }

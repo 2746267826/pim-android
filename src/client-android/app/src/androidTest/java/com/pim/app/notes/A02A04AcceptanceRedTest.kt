@@ -213,13 +213,15 @@ class A02A04AcceptanceRedTest {
         // 笔记文件损坏有自己的来源与行为（与录音三态互不相同）。
         File(File(notesRoot, damagedNote), "note.json").writeText("{ 这不是合法笔记 }")
         runBlocking { notes.reload() }
-        scrollToRow(silent)
+        mountRow(silent)
 
         val silentTexts = rowTexts(silent)
         assertTrue("确认没有录音的笔记应保留“无录音”提示：$silentTexts", silentTexts.any { it.contains("无录音") })
 
+        mountRow(measured)
         assertTrue("已有录音的笔记应显示实际时长 90 秒：${rowTexts(measured)}", rowShowsSeconds(measured, 90))
 
+        mountRow(unreadable)
         val unreadableTexts = rowTexts(unreadable)
         assertFalse("录音读取失败不得显示为“无录音”：$unreadableTexts", unreadableTexts.any { it.contains("无录音") })
         assertTrue(
@@ -228,6 +230,7 @@ class A02A04AcceptanceRedTest {
         )
         assertFalse("读取失败不得显示零时长：$unreadableTexts", rowShowsSeconds(unreadable, 0))
 
+        mountRow(damagedNote)
         val damagedTexts = rowTexts(damagedNote)
         assertTrue("笔记文件损坏应保留自己的提示：$damagedTexts", damagedTexts.any { it.contains("无法读取") })
         assertFalse("笔记文件损坏不得写成“无录音”：$damagedTexts", damagedTexts.any { it.contains("无录音") })
@@ -448,6 +451,19 @@ class A02A04AcceptanceRedTest {
         val list = compose.onAllNodes(hasTestTag("notes-library"))
         if (list.fetchSemanticsNodes().isEmpty()) return
         runCatching { list[0].performScrollToNode(hasTestTag("note-open-$id")) }
+        compose.waitForIdle()
+    }
+
+    /**
+     * 按目标行 ID 滚入可见区，并等到该行的语义节点真正挂载；LazyColumn 未挂载时
+     * [rowTexts] 会返回空列表，不能据此判定“无录音/零时长”。
+     */
+    private fun mountRow(id: String) {
+        scrollToRow(id)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasTestTag("note-open-$id"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         compose.waitForIdle()
     }
 

@@ -29,9 +29,13 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -60,6 +64,8 @@ class A02A04EditTimeAcceptanceRedTest {
     private val seededNotes = mutableListOf<String>()
     private val seededRecordings = mutableListOf<String>()
     private val seededMaterials = mutableListOf<String>()
+    /** 第一次观察到某个材料版本进入 Ready 的墙钟时刻（首个 Worker 完成）。 */
+    private val readyAtMillis = java.util.concurrent.atomic.AtomicLong(0L)
 
     @Before
     fun openProductionNoteLibrary() {
@@ -113,6 +119,8 @@ class A02A04EditTimeAcceptanceRedTest {
         repeat(30) { engine.append(ShortArray(RecordingPolicy.SAMPLE_RATE), RecordingPolicy.SAMPLE_RATE) }
         engine.finish()
         seededRecordings += engine.session.id
+        // 第一时刻：本篇录音首次真正落盘（归档可见，材料计划可纳入）。
+        val firstRecordingSavedAt = System.currentTimeMillis()
         // 本篇录音已落盘并纳入材料计划（"已保存本机"），此时才走结束组包。
         assertEquals(
             "本篇录音应已保存并可纳入材料",
@@ -171,24 +179,65 @@ class A02A04EditTimeAcceptanceRedTest {
         scrollToRow(id)
         assertEquals("材料 prepare 不得推进“最后编辑”", editedToken, editToken(id))
 
+        // 记录四个可区分时刻，并核“最后编辑”取的是整篇确认（本机用户保存）而不是首次落盘或包根。
+        // awaitReady 只记录首次就绪（首个 Worker 完成），刷新不会把它改写。
+        val firstWorkerReadyAt = readyAtMillis.get().takeIf { it > 0L }
+        assertNotNull("首个 Worker 完成时刻应可观察", firstWorkerReadyAt)
+        assertTrue(
+            "首次录音落盘应早于整篇确认（落盘 $firstRecordingSavedAt，确认 ${finished.savedAt}）",
+            firstRecordingSavedAt <= finished.savedAt,
+        )
+        // 首次包根：冻结输入落盘的实际时刻。
+        val firstPackageRootAt = early.createdAtMillis
+        assertTrue(
+            "首次包根应不早于整篇确认（确认 ${finished.savedAt}，包根 $firstPackageRootAt）",
+            firstPackageRootAt >= finished.savedAt,
+        )
+        assertTrue(
+            "首个 Worker 应不早于包根（包根 $firstPackageRootAt，Worker $firstWorkerReadyAt）",
+            firstWorkerReadyAt!! >= firstPackageRootAt,
+        )
+        assertTrue(
+            "“最后编辑”应等于整篇确认分钟而不是首包/Worker 分钟：确认 ${minuteOf(finished.savedAt)}，" +
+                "包根 ${minuteOf(firstPackageRootAt)}，Worker ${minuteOf(firstWorkerReadyAt)}，显示 $editedToken",
+            editedToken == minuteOf(finished.savedAt),
+        )
+
+        // 已有结束标记后，从正式入口再保存一段新录音：仍应推进到这次保存时刻。
+        val secondEngine = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = id)
+        repeat(10) { secondEngine.append(ShortArray(RecordingPolicy.SAMPLE_RATE), RecordingPolicy.SAMPLE_RATE) }
+        secondEngine.finish()
+        seededRecordings += secondEngine.session.id
+        awaitNextMinute()
+        val secondFinished = finishThroughProductionEntry(id)
+        seededMaterials += secondFinished.versionId
+        awaitReady(secondFinished.versionId)
+        scrollToRow(id)
+        val afterSecondSave = editToken(id)
+        assertEquals(
+            "已有 endedAtMillis 后再保存新录音，仍应推进到最后一次内容保存 ${minuteOf(secondFinished.savedAt)}：$afterSecondSave",
+            minuteOf(secondFinished.savedAt),
+            afterSecondSave,
+        )
+
         // 稍后以空录音再组包同一篇：仍是另一个输入，编辑时间保持首次保存时刻、不随再次组包推进。
         val repackVersion = runBlocking { materials.freeze(notes.state.value.documents.getValue(id), emptyList()) }
         seededMaterials += repackVersion
         awaitReady(repackVersion)
         scrollToRow(id)
-        assertEquals("稍后组包不得推进“最后编辑”", editedToken, editToken(id))
+        assertEquals("稍后组包不得推进“最后编辑”", afterSecondSave, editToken(id))
 
         // 同一冻结版本后续读回：input 与 manifest 保持首次冻结内容。
         val reread = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
         assertEquals("同一版本后续读回 input 不变", earlyInputJson, reread.inputJson)
         assertEquals("同一版本后续读回 manifest 不变", snapshot.manifestJson, reread.manifestJson)
 
-        // 读回磁盘并重开：最后编辑保持首次保存时刻。
+        // 读回磁盘并重开：最后编辑保持最后一次内容保存时刻。
         val frozenRevision = notes.state.value.documents.getValue(id).revision
         assertEquals("同一快照 revision 不变", frozenRevision, snapshot.revision)
         runBlocking { notes.reload() }
         scrollToRow(id)
-        assertEquals("读回同一快照后“最后编辑”不得变化", editedToken, editToken(id))
+        assertEquals("读回同一快照后“最后编辑”不得变化", afterSecondSave, editToken(id))
 
         compose.activityRule.scenario.recreate()
         compose.waitUntil(30_000) {
@@ -196,7 +245,7 @@ class A02A04EditTimeAcceptanceRedTest {
                 compose.onAllNodes(hasTestTag("notes-library")).fetchSemanticsNodes().isNotEmpty()
         }
         scrollToRow(id)
-        assertEquals("重开后“最后编辑”应持久保留为首次材料保存时间", editedToken, editToken(id))
+        assertEquals("重开后“最后编辑”应持久保留为最后一次内容保存时间", afterSecondSave, editToken(id))
         assertTrue(
             "重开后创建时间保持 $expectedCreated：${rowTexts(id)}",
             rowTexts(id).any { it.contains(expectedCreated) },
@@ -226,6 +275,34 @@ class A02A04EditTimeAcceptanceRedTest {
             sanEditDone <= jiaErCreated && jiaErCreated <= yiEditStart,
         )
 
+        // 先记录三篇实际落盘的键与产品实际比较键，任何排序断言失败都带着这三组值。
+        runBlocking { notes.reload() }
+        val persisted = listOf(jiaYi, jiaEr, jiaSan).associateWith { id -> persistedClockKeys(id) }
+        val compared = listOf(jiaYi, jiaEr, jiaSan).associateWith { id -> sortKeyOf(id) }
+        assertNull("甲二由旧形状夹具落盘，编辑时间应为未知：${persisted[jiaEr]}", persisted[jiaEr]!!.lastEditedAtMillis)
+        assertEquals(
+            "甲二未知时列表比较键应回落创建值：持久=${persisted[jiaEr]} 比较=${compared[jiaEr]}",
+            jiaErCreated,
+            compared[jiaEr],
+        )
+        // 甲三、甲一由真实正文保存落盘：编辑键必须是本次保存时刻，而不是创建值。
+        listOf(
+            Triple(jiaSan, sanEditStart, AT_2026_09_05_09_00),
+            Triple(jiaYi, yiEditStart, AT_2026_09_01_09_00),
+        ).forEach { (id, editStartAt, createdMillis) ->
+            val keys = persisted.getValue(id)
+            assertTrue("$id 应有可信编辑时刻：$keys", keys.lastEditedAtMillis != null)
+            assertEquals("$id 列表比较键应取编辑时刻：持久=$keys 比较=${compared[id]}", keys.lastEditedAtMillis, compared[id])
+            assertTrue("$id 编辑键应落在真实保存期间：$keys", keys.lastEditedAtMillis!! >= editStartAt)
+            assertEquals("$id 创建值不得被正文保存改写：$keys", createdMillis, keys.createdAtMillis)
+        }
+        assertTrue(
+            "甲三编辑($sanEditDone) < 甲二创建($jiaErCreated) < 甲一编辑($yiEditStart) 的实际键：" +
+                "甲三=${compared[jiaSan]} 甲二=${compared[jiaEr]} 甲一=${compared[jiaYi]}",
+            compared.getValue(jiaSan) <= compared.getValue(jiaEr) &&
+                compared.getValue(jiaEr) <= compared.getValue(jiaYi),
+        )
+
         // 甲三“稍后仅补传同一版本”：无新录音/照片的本机组包与快照读回不得推进编辑时间（不含 HTTP）。
         val jiaSanBefore = editToken(jiaSan)
         val emptyVersion = runBlocking { materials.freeze(notes.state.value.documents.getValue(jiaSan), emptyList()) }
@@ -248,11 +325,21 @@ class A02A04EditTimeAcceptanceRedTest {
         assertTrue("甲三有已知编辑时间，不得显示为未知：${rowTexts(jiaSan)}", rowTexts(jiaSan).none { it.contains("编辑时间未知") })
 
         selectSort("最近编辑")
+        assertEquals(
+            "最近编辑的完整行序应为 甲一、甲二、甲三",
+            listOf(jiaYi, jiaEr, jiaSan),
+            rowOrder(jiaYi, jiaEr, jiaSan),
+        )
         assertRowAbove("最近编辑：甲一（编辑最晚）应在甲二上方", jiaYi, jiaEr)
         assertRowAbove("最近编辑：甲二（按创建时间回落）应在甲三上方", jiaEr, jiaSan)
         assertTrue("切换排序后甲二仍应标出编辑时间未知：${rowTexts(jiaEr)}", rowTexts(jiaEr).any { it.contains("编辑时间未知") })
 
         selectSort("最近创建")
+        assertEquals(
+            "最近创建的完整行序应为 甲二、甲三、甲一",
+            listOf(jiaEr, jiaSan, jiaYi),
+            rowOrder(jiaYi, jiaEr, jiaSan),
+        )
         assertRowAbove("最近创建：甲二（9/14）应在甲三（9/5）上方", jiaEr, jiaSan)
         assertRowAbove("最近创建：甲三应在甲一（9/1）上方", jiaSan, jiaYi)
 
@@ -266,14 +353,34 @@ class A02A04EditTimeAcceptanceRedTest {
         scrollToRow(jiaYi); scrollToRow(jiaEr); scrollToRow(jiaSan)
         assertTrue("重开后甲二仍应标出编辑时间未知：${rowTexts(jiaEr)}", rowTexts(jiaEr).any { it.contains("编辑时间未知") })
         selectSort("最近编辑")
+        assertEquals("重开后最近编辑仍为甲一、甲二、甲三", listOf(jiaYi, jiaEr, jiaSan), rowOrder(jiaYi, jiaEr, jiaSan))
         assertRowAbove("重开后最近编辑仍为甲一、甲二、甲三", jiaYi, jiaEr)
         assertRowAbove("重开后最近编辑仍为甲一、甲二、甲三", jiaEr, jiaSan)
         selectSort("最近创建")
+        assertEquals("重开后最近创建仍为甲二、甲三、甲一", listOf(jiaEr, jiaSan, jiaYi), rowOrder(jiaYi, jiaEr, jiaSan))
         assertRowAbove("重开后最近创建仍为甲二、甲三、甲一", jiaEr, jiaSan)
         assertRowAbove("重开后最近创建仍为甲二、甲三、甲一", jiaSan, jiaYi)
     }
 
     // --- 装配辅助 ---------------------------------------------------------------------------
+
+    private data class PersistedClockKeys(val createdAtMillis: Long?, val lastEditedAtMillis: Long?)
+
+    /** 直接读 `note.json`，不经过内存状态。 */
+    private fun persistedClockKeys(id: String): PersistedClockKeys {
+        val json = NoteJson.parseToJsonElement(File(File(notesRoot, id), "note.json").readText()).jsonObject
+        return PersistedClockKeys(
+            (json["createdAtMillis"] as? JsonPrimitive)?.longOrNull,
+            (json["lastEditedAtMillis"] as? JsonPrimitive)?.longOrNull,
+        )
+    }
+
+    /** 产品列表“最近编辑”实际使用的比较键：有编辑时刻取编辑，未知回落创建。 */
+    private fun sortKeyOf(id: String): Long {
+        val note = notes.state.value.documents[id]
+            ?: throw AssertionError("列表最近编辑应能读到 $id 的文档；entries=${notes.state.value.entries.map { it.id }}")
+        return note.lastEditedAtMillis ?: note.createdAtMillis ?: 0L
+    }
 
     /** 旧记录形状：只写 `createdAtMillis` 与 revision，不引入任何候选编辑时间字段。 */
     private fun createNote(title: String, createdMillis: Long, body: String): String {
@@ -324,6 +431,7 @@ class A02A04EditTimeAcceptanceRedTest {
             Thread.sleep(250)
         }
         assertTrue("材料包应完成准备（manifest 存在）", manifest.isFile)
+        readyAtMillis.compareAndSet(0L, System.currentTimeMillis())
     }
 
     private class FinishedMaterial(val versionId: String, val savedAt: Long)
@@ -432,6 +540,12 @@ class A02A04EditTimeAcceptanceRedTest {
         val lowerTop = compose.onAllNodes(hasTestTag("note-open-$lower"), useUnmergedTree = true)[0]
             .fetchSemanticsNode().boundsInRoot.top
         assertTrue("$message（上=$upperTop 下=$lowerTop）", upperTop < lowerTop)
+    }
+
+    /** 按真实布局位置返回给定行 id 的完整顺序；任一行未挂载就失败，而不是静默跳过。 */
+    private fun rowOrder(vararg ids: String): List<String> = ids.sortedBy { id ->
+        compose.onAllNodes(hasTestTag("note-open-$id"), useUnmergedTree = true)[0]
+            .fetchSemanticsNode().boundsInRoot.top
     }
 
     private fun firstClickable(text: String): SemanticsNodeInteraction? {

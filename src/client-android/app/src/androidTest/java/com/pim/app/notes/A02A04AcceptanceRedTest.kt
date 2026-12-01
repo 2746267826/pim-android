@@ -730,7 +730,8 @@ class A02A04AcceptanceRedTest {
     @Test
     fun noteSearchRescopesAndRestartsAnExpiredResultSetInPlace() {
         val initialIds = (1..20).map(::syntheticServerNoteId)
-        val revisedIds = (2..21).map(::syntheticServerNoteId)
+        val movedNotes = initialIds.takeLast(8)
+        val revisedIds = movedNotes + initialIds.dropLast(8).drop(1) + syntheticServerNoteId(21)
         val initialRevision = "a".repeat(64)
         val revisedRevision = "b".repeat(64)
         val allFields = "title,body,transcript,summary,overview,tags"
@@ -790,8 +791,16 @@ class A02A04AcceptanceRedTest {
         assertEquals(initialIds, searchResultIds())
         assertEquals("2", params(2).queryParameter("page"))
         assertEquals(initialRevision, params(2).queryParameter("resultSetRevision"))
-        click("note-fulltext-search-retry")
+        val retry = compose.onNodeWithTag("note-fulltext-search-retry").performScrollTo()
+        fun visible(id: String): Boolean =
+            compose.onAllNodes(hasTestTag("note-fulltext-result-$id")).fetchSemanticsNodes()
+                .any { it.boundsInRoot.height > 0f }
+        val visibleBefore = initialIds.filter(::visible)
+        assertTrue("重试前应有可见的旧结果卡片", visibleBefore.isNotEmpty())
+        assertTrue("可见旧行必须移到新集合前部，实际 $visibleBefore", visibleBefore.all { it in movedNotes })
+        retry.performClick()
         resultOrder(revisedIds)
+        compose.waitUntil(20_000) { visibleBefore.any(::visible) }
         assertEquals("1", params(3).queryParameter("page"))
         assertNull(params(3).queryParameter("resultSetRevision"))
         click("note-fulltext-search-more")

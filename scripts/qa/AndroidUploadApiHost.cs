@@ -29,12 +29,26 @@ public sealed class TemporaryAndroidUploadHostTests
         var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
         string? nextFault = null; var receivedParts = 0; var completedCalls = 0;
+        var offline = false; var offlineRejected = 0;
         app.Run(async context =>
         {
             if (context.Request.Path == "/__qa/fault")
             { nextFault = context.Request.Query["kind"]; await context.Response.WriteAsync("armed"); return; }
             if (context.Request.Path == "/__qa/summary")
-            { await context.Response.WriteAsJsonAsync(new { receivedParts, completedCalls }); return; }
+            { await context.Response.WriteAsJsonAsync(new { receivedParts, completedCalls, offlineRejected }); return; }
+            if (context.Request.Path == "/__qa/offline")
+            {
+                offline = context.Request.Query["enabled"] == "1";
+                await context.Response.WriteAsync(offline ? "offline" : "online");
+                return;
+            }
+            if (offline)
+            {
+                Interlocked.Increment(ref offlineRejected);
+                context.Response.StatusCode = 503;
+                await context.Response.WriteAsJsonAsync(new { code = 50302, message = "Synthetic offline window" });
+                return;
+            }
             using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), "http://localhost" + context.Request.Path + context.Request.QueryString);
             if (context.Request.ContentLength is > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding")) request.Content = new StreamContent(context.Request.Body);
             foreach (var header in context.Request.Headers)
@@ -62,7 +76,7 @@ public sealed class TemporaryAndroidUploadHostTests
         await File.WriteAllTextAsync(Path.Combine(root, "ready.json"), JsonSerializer.Serialize(new { url = app.Urls.Single(), boundary = "Actual Test API, isolated synthetic accounts/materials, loopback only" }));
         var stop = Path.Combine(root, "stop"); var deadline = DateTimeOffset.UtcNow.AddHours(2);
         while (!File.Exists(stop) && DateTimeOffset.UtcNow < deadline) await Task.Delay(500);
-        await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), JsonSerializer.Serialize(new { receivedParts, completedCalls }));
+        await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), JsonSerializer.Serialize(new { receivedParts, completedCalls, offlineRejected }));
         await app.StopAsync();
     }
 }

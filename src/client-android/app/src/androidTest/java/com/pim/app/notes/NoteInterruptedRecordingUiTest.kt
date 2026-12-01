@@ -148,6 +148,44 @@ class NoteInterruptedRecordingUiTest {
         compose.onNodeWithText("内部第 2 段 · 00:00:00", substring = true).assertIsDisplayed()
     }
 
+    @Test fun recordingsSheetListsStoppedRecordingsAsSeparateUserNumbersWithIndependentDurations() {
+        val noteId = "00000000-0000-4000-8000-000000000042"
+        val first = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000043",
+            createdAtMillis = 1,
+            phase = RecordingPhase.Completed,
+            chunks = listOf(RecordingChunk(1, 1, 16_000)),
+            noteId = noteId,
+        )
+        val second = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000044",
+            createdAtMillis = 2,
+            phase = RecordingPhase.Completed,
+            chunks = listOf(RecordingChunk(1, 1, 32_000)),
+            noteId = noteId,
+        )
+        compose.setContent {
+            PimTheme {
+                NoteRecordingsSheet(
+                    sessions = listOf(second, first),
+                    recording = RecordingState(session = second),
+                    playing = null,
+                    onDismiss = {},
+                    onPlay = { _, _ -> },
+                    onPauseResume = {},
+                    onStop = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("录音 1 · 00:00:01").assertIsDisplayed()
+        compose.onNodeWithTag("note-recording-status-${first.id}").assertTextEquals("已保存本机")
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasText("录音 2 · 00:00:02", substring = true))
+        compose.onNodeWithText("录音 2 · 00:00:02").assertIsDisplayed()
+        compose.onNodeWithTag("note-recording-status-${second.id}").assertTextEquals("已保存本机")
+    }
+
     @Test fun recordingsSheetDistinguishesRecordingAndPausedStates() {
         val noteId = "00000000-0000-4000-8000-000000000032"
         val recording = RecordingSession(

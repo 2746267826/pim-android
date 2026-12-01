@@ -28,8 +28,10 @@ import java.util.UUID
 import kotlin.math.abs
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -67,6 +69,7 @@ class A04SearchFailureIsolatedAcceptanceTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext.applicationContext
     private val qaClient = OkHttpClient()
+    private val archivedLogKeys = mutableSetOf<String>()
     private lateinit var base: String
 
     @Test
@@ -485,6 +488,7 @@ class A04SearchFailureIsolatedAcceptanceTest {
         assertFalse("新增诊断不得包含查询词", raw.contains(query))
         assertFalse("新增诊断不得包含凭据", raw.contains("password123"))
         assertFalse("新增诊断不得包含 Authorization", raw.contains("Bearer "))
+        archiveDeviceLog(failure)
     }
 
     private fun awaitRetryLog(diagnosticId: String, page: Int) {
@@ -492,6 +496,20 @@ class A04SearchFailureIsolatedAcceptanceTest {
         val details = retry.getJSONObject("details")
         assertEquals(diagnosticId, details.getString("retryOf"))
         assertEquals(page, details.getInt("page"))
+        archiveDeviceLog(retry)
+    }
+
+    private fun archiveDeviceLog(row: JSONObject) {
+        val raw = row.toString()
+        if (!archivedLogKeys.add(raw)) return
+        val request = Request.Builder()
+            .url("${origin()}/__qa/device-log".toHttpUrl())
+            .post(raw.toRequestBody("application/json".toMediaType()))
+            .build()
+        qaClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "QA device-log 失败 HTTP ${response.code}: $body" }
+        }
     }
 
     private fun awaitRelatedTag(diagnosticId: String, tag: String): JSONObject {

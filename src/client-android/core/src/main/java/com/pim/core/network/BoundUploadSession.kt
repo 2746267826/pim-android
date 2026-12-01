@@ -20,12 +20,14 @@ data class BoundUploadSession(val serverIdentity: String, val ownerId: String) {
 internal enum class BoundUploadRoute {
     NativeNotes,
     MobileUsage,
-    NativeWorkbench;
+    NativeWorkbench,
+    NoteSearch;
 
     fun permits(request: Request): Boolean = when (this) {
         NativeNotes -> request.url.encodedPath.startsWith("/api/v1/native-notes/")
         MobileUsage -> request.method == "POST" &&
             request.url.encodedPath == "/api/v1/mobile/usage/events"
+        NoteSearch -> request.method == "GET" && request.url.encodedPath == "/api/v1/search"
         NativeWorkbench -> {
             val path = request.url.encodedPath
             path == "/api/v1/status" ||

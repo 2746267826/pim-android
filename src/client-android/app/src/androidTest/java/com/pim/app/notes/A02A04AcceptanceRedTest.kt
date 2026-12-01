@@ -29,7 +29,6 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
-import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
@@ -377,7 +376,8 @@ class A02A04AcceptanceRedTest {
         // 2) 进入真实搜索面：有独立于本地过滤框的查询输入面。
         assertTrue(
             "点击“全文搜索”后应进入服务器搜索面，实际可见：${visibleTexts()}",
-            visibleTexts().any { it.contains("搜索服务器笔记") },
+            compose.onAllNodes(hasText("搜索服务器笔记", substring = true))
+                .fetchSemanticsNodes().isNotEmpty(),
         )
         val localFilters = compose.onAllNodes(hasTestTag("notes-search"), useUnmergedTree = true)
             .fetchSemanticsNodes()
@@ -388,14 +388,17 @@ class A02A04AcceptanceRedTest {
         assertEquals("全文搜索应有独立输入框：${visibleTexts()}", 1, queryFields.size)
         assertTrue(
             "本地过滤框与全文搜索输入框应是两个不同控件：${visibleTexts()}",
-            visibleTexts().any { it.contains("搜索本机笔记") } &&
-                visibleTexts().any { it.contains("标题、正文、转写、总结、概览或标签") },
+            compose.onAllNodes(hasText("搜索本机笔记", substring = true))
+                .fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodes(hasText("标题、正文、转写、总结、概览或标签", substring = true))
+                    .fetchSemanticsNodes().isNotEmpty(),
         )
 
         // 合成服务器只返回正文命中；本机有两篇笔记，结果身份必须来自服务器返回。
         val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
         startSyntheticSearchSession(note, serverNoteId)
         compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasSetTextAction())[0]
+            .performScrollTo()
             .performTextReplacement("梯度")
         assertTrue(
             "全文搜索面应能切换“全部包含/任一包含”，实际可见：${visibleTexts()}",
@@ -404,7 +407,9 @@ class A02A04AcceptanceRedTest {
         )
 
         // 3) 真实提交：发出笔记域查询。
-        compose.onAllNodes(hasTestTag("note-fulltext-search-submit") and hasClickAction())[0].performClick()
+        compose.onAllNodes(hasTestTag("note-fulltext-search-submit") and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
         compose.waitUntil(30_000) { searchRequests.isNotEmpty() }
         compose.waitForIdle()
         val requests = searchRequests.toList()
@@ -448,7 +453,9 @@ class A02A04AcceptanceRedTest {
         )
 
         // 5) 打开目标结果：按结果 noteId 进入编辑页，并携带搜索定位信息。
-        compose.onAllNodes(hasTestTag(targetTag) and hasClickAction())[0].performClick()
+        compose.onAllNodes(hasTestTag(targetTag) and hasClickAction())[0]
+            .performScrollTo()
+            .performClick()
         val editor = awaitResumedActivity(NativeNotesActivity::class.java)
         val intent = editor.intent
         assertEquals("结果必须打开被返回的笔记身份", note, intent.data?.lastPathSegment)
@@ -465,7 +472,8 @@ class A02A04AcceptanceRedTest {
         )
         assertTrue(
             "返回列表后应保留查询词",
-            queryFieldText() == "梯度",
+            compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasText("梯度"))
+                .fetchSemanticsNodes().isNotEmpty(),
         )
         assertTrue(
             "返回列表后应保留结果与笔记身份",
@@ -502,13 +510,12 @@ class A02A04AcceptanceRedTest {
         searchTokens = tokens
         val baseUrl = server.url("/api/v1/").toString()
         settings.setBaseUrl(baseUrl)
-        val origin = PimServerEndpoints.from(baseUrl).trustedOrigin
         check(
             tokens.saveTokens(
                 accessToken = SEARCH_TOKEN,
                 refreshToken = SEARCH_REFRESH_TOKEN,
                 expiresAt = "2099-01-01T00:00:00Z",
-                serverUrl = origin,
+                serverUrl = baseUrl,
                 ownerId = SEARCH_OWNER,
                 ownerName = "合成搜索账号",
             ),
@@ -635,14 +642,6 @@ class A02A04AcceptanceRedTest {
             .flatMap { node ->
                 node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
             }
-
-    private fun queryFieldText(): String? = compose
-        .onAllNodes(hasTestTag("note-fulltext-search-query"), useUnmergedTree = true)
-        .fetchSemanticsNodes()
-        .firstOrNull()
-        ?.config
-        ?.getOrNull(SemanticsProperties.EditableText)
-        ?.text
 
     private fun <T : android.app.Activity> awaitResumedActivity(type: Class<T>): T {
         val deadline = System.currentTimeMillis() + 30_000

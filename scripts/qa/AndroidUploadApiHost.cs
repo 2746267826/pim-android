@@ -1,11 +1,16 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Pim.Core.Notes;
+using Pim.Infrastructure.Notes;
 using Pim.UnitTests.Api;
 using Xunit;
 
@@ -23,9 +28,12 @@ public sealed class TemporaryAndroidUploadHostTests
             .WithWebHostBuilder(b => b.UseEnvironment("Test").UseSetting("DataProtection:KeysPath", Path.Combine(root, "keys"))
                 .UseSetting("Jwt:PrivateKeyPath", Path.Combine(root, "missing-isolated-jwt.pem"))
                 .UseSetting("NativeNotes:StorageRoot", Path.Combine(root, "materials")).UseSetting("ManagedStorage:Root", Path.Combine(root, "binary")));
-        await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-root", "admin");
-        await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-alice", "user");
-        await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-bob", "user");
+        var users = new Dictionary<string, Guid>(StringComparer.Ordinal)
+        {
+            ["notes-qa-root"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-root", "admin"),
+            ["notes-qa-alice"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-alice", "user"),
+            ["notes-qa-bob"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-bob", "user"),
+        };
         using var upstream = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
@@ -34,6 +42,8 @@ public sealed class TemporaryAndroidUploadHostTests
         var receivedParts = 0; var completedCalls = 0; var faultedCalls = 0;
         string? holdVersionId = null; TaskCompletionSource<bool>? holdGate = null;
         var heldCalls = 0; var releasedCalls = 0;
+        var searches = new List<object>();
+        var seeds = new List<object>();
         var eventsFile = Path.Combine(root, "events.jsonl");
         void WriteEvent(string line)
         {
@@ -47,6 +57,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 {
                     receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
                     holdVersionId, nextFault, faultCount, faultVersionId,
+                    searches, seeds,
                     events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
                 };
             }
@@ -57,9 +68,135 @@ public sealed class TemporaryAndroidUploadHostTests
             for (var i = 0; i + 1 < parts.Length; i++) if (parts[i] == "versions") return parts[i + 1];
             return null;
         }
+        static long LongQuery(HttpRequest request, string name, long fallback)
+            => long.TryParse(request.Query[name].ToString(), out var value) ? value : fallback;
+        static JsonElement? JsonOrNull(JsonElement parent, string name)
+            => parent.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null
+                ? value
+                : null;
+        static string? TextOrNull(JsonElement parent, string name)
+            => JsonOrNull(parent, name) is { } value && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+        static async Task WriteNoteAsync(
+            WebApplicationFactory<Program> factory,
+            Guid owner,
+            Guid noteId,
+            Guid versionId,
+            long revision,
+            long createdAtMillis,
+            long? updatedAtMillis,
+            string title,
+            string body)
+        {
+            var block = new { id = Guid.NewGuid().ToString("D"), kind = "markdown", text = body };
+            var note = new Dictionary<string, object?>
+            {
+                ["schemaVersion"] = 1,
+                ["id"] = noteId.ToString("D"),
+                ["title"] = title,
+                ["revision"] = revision,
+                ["createdAtMillis"] = createdAtMillis,
+                ["blocks"] = new[] { block },
+            };
+            if (updatedAtMillis is { } updatedAt) note["updatedAtMillis"] = updatedAt;
+            var noteJson = JsonSerializer.Serialize(note);
+            var markdown = body;
+            var inputJson = JsonSerializer.Serialize(new
+            {
+                schemaVersion = 1,
+                id = versionId.ToString("D"),
+                createdAtMillis,
+                note = JsonSerializer.Deserialize<JsonElement>(noteJson),
+                recordings = Array.Empty<object>(),
+            });
+            var noteBytes = Encoding.UTF8.GetBytes(noteJson);
+            var markdownBytes = Encoding.UTF8.GetBytes(markdown);
+            var files = new object[]
+            {
+                new { path = "note.json", kind = "Document", sha256 = Hash(noteBytes), sizeBytes = noteBytes.Length },
+                new { path = "document.md", kind = "Markdown", sha256 = Hash(markdownBytes), sizeBytes = markdownBytes.Length },
+            };
+            var manifestJson = JsonSerializer.Serialize(new
+            {
+                schemaVersion = 1,
+                versionId = versionId.ToString("D"),
+                noteId = noteId.ToString("D"),
+                revision,
+                inputSha256 = Hash(Encoding.UTF8.GetBytes(inputJson)),
+                files,
+            });
+            var store = factory.Services.GetRequiredService<NoteMaterialUploadStore>();
+            await store.BeginAsync(owner, new BeginNoteMaterialUploadRequest(
+                versionId, noteId, null, inputJson, manifestJson, true));
+            await store.UploadPartAsync(owner, versionId, 0, 0, Hash(noteBytes),
+                new MemoryStream(noteBytes), default);
+            await store.UploadPartAsync(owner, versionId, 1, 0, Hash(markdownBytes),
+                new MemoryStream(markdownBytes), default);
+            await store.CompleteAsync(owner, versionId);
+        }
+        static string Hash(byte[] value) =>
+            Convert.ToHexString(SHA256.HashData(value)).ToLowerInvariant();
         app.Run(async context =>
         {
             var path = context.Request.Path.Value ?? "";
+            if (path == "/__qa/search-seed")
+            {
+                var ownerName = context.Request.Query["owner"].ToString();
+                var token = context.Request.Query["token"].ToString();
+                if (!users.TryGetValue(ownerName, out var owner) || string.IsNullOrWhiteSpace(token))
+                {
+                    context.Response.StatusCode = 400;
+                    await context.Response.WriteAsJsonAsync(new { error = "owner and token are required" });
+                    return;
+                }
+                var kind = context.Request.Query["kind"].ToString() is { Length: > 0 } selected ? selected : "body";
+                var suffix = context.Request.Query["suffix"].ToString() is { Length: > 0 } marker ? marker : "one";
+                var noteId = Guid.TryParse(context.Request.Query["noteId"].ToString(), out var requestedNoteId)
+                    ? requestedNoteId
+                    : Guid.NewGuid();
+                var versionId = Guid.TryParse(context.Request.Query["versionId"].ToString(), out var requestedVersionId)
+                    ? requestedVersionId
+                    : Guid.NewGuid();
+                var revision = LongQuery(context.Request, "revision", 1);
+                var createdAt = LongQuery(context.Request, "createdAtMillis",
+                    DateTimeOffset.UtcNow.AddDays(-10).ToUnixTimeMilliseconds());
+                var hasUpdatedAt = long.TryParse(context.Request.Query["updatedAtMillis"].ToString(), out var updatedAt);
+                var title = kind == "title"
+                    ? $"{token} 标题命中 {suffix}"
+                    : $"正文命中 {suffix}";
+                var body = kind == "title"
+                    ? $"正文不包含目标词，仅标题可命中。{suffix}"
+                    : $"正文包含 {token}，用于真实搜索取证。{suffix}";
+                try
+                {
+                    await WriteNoteAsync(factory, owner, noteId, versionId, revision, createdAt,
+                        hasUpdatedAt ? updatedAt : null, title, body);
+                }
+                catch (Exception error)
+                {
+                    WriteEvent($"search-seed-error owner={ownerName} note={noteId} error={error.GetType().Name}");
+                    context.Response.StatusCode = 500;
+                    await context.Response.WriteAsJsonAsync(new { error = error.Message });
+                    return;
+                }
+                var seeded = new
+                {
+                    owner = ownerName,
+                    noteId = noteId.ToString("D"),
+                    versionId = versionId.ToString("D"),
+                    title,
+                    body,
+                    kind,
+                    revision,
+                    createdAtMillis = createdAt,
+                    updatedAtMillis = hasUpdatedAt ? updatedAt : (long?)null,
+                };
+                lock (gate) seeds.Add(seeded);
+                WriteEvent($"search-seed owner={ownerName} note={noteId} kind={kind} created={createdAt} updated={(hasUpdatedAt ? updatedAt.ToString() : "null")}");
+                await context.Response.WriteAsJsonAsync(seeded);
+                return;
+            }
             if (path == "/__qa/fault")
             {
                 lock (gate)
@@ -152,6 +289,96 @@ public sealed class TemporaryAndroidUploadHostTests
                 if (header.Key is not ("Host" or "Transfer-Encoding"))
                     if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray())) request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
+            if (path == "/api/v1/search" && context.Request.Method == "GET")
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
+                object? revision = null;
+                var totalCount = (int?)null;
+                var errorCode = (int?)null;
+                string? errorMessage = null;
+                var items = Array.Empty<object>();
+                if (response.Content.Headers.ContentType?.MediaType == "application/json")
+                {
+                    try
+                    {
+                        using var document = JsonDocument.Parse(bytes);
+                        if (JsonOrNull(document.RootElement, "code") is { } code &&
+                            code.TryGetInt32(out var parsedCode))
+                            errorCode = parsedCode;
+                        errorMessage = TextOrNull(document.RootElement, "message");
+                        if (document.RootElement.TryGetProperty("data", out var data) &&
+                            data.ValueKind == JsonValueKind.Object)
+                        {
+                            revision = TextOrNull(data, "resultSetRevision");
+                            if (JsonOrNull(data, "totalCount") is { } total &&
+                                total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count))
+                                totalCount = count;
+                            if (JsonOrNull(data, "items") is { } itemArray &&
+                                itemArray.ValueKind == JsonValueKind.Array)
+                            {
+                                items = itemArray.EnumerateArray().Select(item => (object)new
+                                {
+                                    id = TextOrNull(item, "id"),
+                                    updatedAt = TextOrNull(item, "updatedAt"),
+                                    matchedFields = JsonOrNull(item, "matchedFields") is { } matched &&
+                                                    matched.ValueKind == JsonValueKind.Array
+                                        ? matched.EnumerateArray().Select(value => value.GetString()).ToArray()
+                                        : Array.Empty<string>(),
+                                    locations = JsonOrNull(item, "fieldLocations") is { } locations &&
+                                                locations.ValueKind == JsonValueKind.Array
+                                        ? (object[])locations.EnumerateArray().Select(location => new
+                                        {
+                                            field = TextOrNull(location, "field"),
+                                            label = TextOrNull(location, "label"),
+                                            index = JsonOrNull(location, "index") is { } index &&
+                                                    index.TryGetInt32(out var parsedIndex)
+                                                ? parsedIndex
+                                                : (int?)null,
+                                        }).ToArray()
+                                        : Array.Empty<object>(),
+                                }).ToArray();
+                            }
+                        }
+                    }
+                    catch (JsonException error)
+                    {
+                        WriteEvent($"search-response-parse-error {error.GetType().Name}");
+                    }
+                }
+                var correlation = response.Headers.TryGetValues("X-Correlation-Id", out var values)
+                    ? values.FirstOrDefault()
+                    : null;
+                var call = new
+                {
+                    q = context.Request.Query["q"].ToString(),
+                    scope = context.Request.Query["scope"].ToString(),
+                    match = context.Request.Query["match"].ToString(),
+                    sort = context.Request.Query["sort"].ToString(),
+                    page = context.Request.Query["page"].ToString(),
+                    pageSize = context.Request.Query["pageSize"].ToString(),
+                    noteFields = context.Request.Query["noteFields"].ToString(),
+                    requestedRevision = context.Request.Query["resultSetRevision"].ToString() is { Length: > 0 } requested
+                        ? requested
+                        : null,
+                    status = (int)response.StatusCode,
+                    authenticated = context.Request.Headers.Authorization.ToString()
+                        .StartsWith("Bearer ", StringComparison.Ordinal),
+                    correlationId = correlation,
+                    errorCode,
+                    errorMessage,
+                    resultSetRevision = revision,
+                    totalCount,
+                    items,
+                };
+                lock (gate) searches.Add(call);
+                WriteEvent($"search q='{context.Request.Query["q"]}' page={context.Request.Query["page"]} sort={context.Request.Query["sort"]} status={(int)response.StatusCode} revision={revision ?? "null"}");
+                context.Response.StatusCode = (int)response.StatusCode;
+                foreach (var header in response.Headers.Concat(response.Content.Headers))
+                    if (header.Key is not ("Transfer-Encoding" or "Content-Length"))
+                        context.Response.Headers[header.Key] = header.Value.ToArray();
+                await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+                return;
+            }
             if (response.IsSuccessStatusCode)
             {
                 if (part) Interlocked.Increment(ref receivedParts);

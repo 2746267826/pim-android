@@ -258,6 +258,26 @@ class BoundUploadSessionTest {
     }
 
     @Test
+    fun nativeNotesListUsesTheBoundAccountOnTheCollectionPath() {
+        server.enqueue(MockResponse().setResponseCode(200))
+        val client = boundClient(BoundUploadRoute.NativeNotes, gate)
+        val request = Request.Builder()
+            .url(server.url("/api/v1/native-notes?offset=0&limit=50"))
+            .build()
+
+        client.execute(request).use { assertEquals(200, it.code) }
+        val recorded = server.takeRequest()
+        assertEquals("GET", recorded.method)
+        assertEquals("/api/v1/native-notes?offset=0&limit=50", recorded.path)
+        assertEquals("Bearer access-a", recorded.getHeader("Authorization"))
+
+        assertFalse(BoundUploadRoute.NativeNotes.permits(request.newBuilder().post("{}".toRequestBody()).build()))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(
+            request.newBuilder().url(server.url("/api/v1/native-notes-other")).build()
+        ))
+    }
+
+    @Test
     fun mobileUsageRouteIsExactPostPathAndNativeNotesRuleRemainsUnchanged() {
         val mobileUsage = Request.Builder()
             .url(server.url("/api/v1/mobile/usage/events"))

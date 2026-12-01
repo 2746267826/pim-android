@@ -412,25 +412,22 @@ class A02A04AcceptanceRedTest {
             compose.onAllNodes(hasText("搜索服务器笔记", substring = true))
                 .fetchSemanticsNodes().isNotEmpty(),
         )
-        val localFilters = compose.onAllNodes(hasTestTag("notes-search"), useUnmergedTree = true)
+        val localFilter = hasTestTag("notes-search") and hasSetTextAction()
+        val serverQuery = hasTestTag("note-fulltext-search-query") and hasSetTextAction()
+        val localFilters = compose.onAllNodes(localFilter, useUnmergedTree = true)
             .fetchSemanticsNodes()
-        val queryFields = compose.onAllNodes(
-            hasTestTag("note-fulltext-search-query") and hasSetTextAction(),
-        ).fetchSemanticsNodes()
-        assertTrue("本地过滤框应仍存在：${visibleTexts()}", localFilters.isNotEmpty())
+        val queryFields = compose.onAllNodes(serverQuery, useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals("本地过滤框应仍存在：${visibleTexts()}", 1, localFilters.size)
         assertEquals("全文搜索应有独立输入框：${visibleTexts()}", 1, queryFields.size)
-        assertTrue(
-            "本地过滤框与全文搜索输入框应是两个不同控件：${visibleTexts()}",
-            compose.onAllNodes(hasText("搜索本机笔记", substring = true))
-                .fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodes(hasText("标题、正文、转写、总结、概览或标签", substring = true))
-                    .fetchSemanticsNodes().isNotEmpty(),
-        )
+        assertNotEquals(localFilters.single().id, queryFields.single().id)
 
         // 合成服务器只返回正文命中；本机有两篇笔记，结果身份必须来自服务器返回。
-        compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasSetTextAction())[0]
-            .performScrollTo()
-            .performTextReplacement("梯度")
+        compose.onNode(serverQuery).performScrollTo().performTextReplacement("梯度")
+        assertEquals(
+            "",
+            compose.onNode(localFilter, useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsProperties.EditableText].text,
+        )
         assertTrue(
             "全文搜索面应能切换“全部包含/任一包含”，实际可见：${visibleTexts()}",
             compose.onAllNodes(hasText("任一包含", substring = true) or hasText("全部包含", substring = true))

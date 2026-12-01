@@ -122,3 +122,24 @@ JVM（`build-android` 的 `:app:testDebugUnitTest`）：
 - 该 base 不是 `master`；`ci.yml` / `android-instrumented.yml` 的 `pull_request` 只监听 `master`，
   故 PR 上没有自动触发的 check，以上两个作业是对本分支 `workflow_dispatch` 的实跑。
 - 未修改 `.github/workflows/*`、契约、生成物或共享列表文件。
+
+### 6.4 与生产列表 RED 的逐条对照（同一次 API 34 作业）
+
+同一份 app XML 里，本子岗 4 例通过，而 #118 生产列表的两条录音用例仍失败，差异只在列表接线：
+
+| 用例 | 本分支实际到达处 | 原始 XML 首失败 |
+| --- | --- | --- |
+| `A02A04AcceptanceRedTest#libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause` | 组件级：65 秒、85 秒、暂停保持、90 秒、结束不重复均已断言通过（`A02RowRecordingDurationTest`） | 生产行文本 `[课堂录音, 本篇有两段录音。, 11月18日 08:00]`，无 65 秒（`kt:171`） |
+| `A02A04AcceptanceRedTest#libraryKeepsNoRecordingDistinctFromUnreadableNote` | 组件级：「无录音」/「录音读取失败，原始文件保留」/90 秒已是可区分文本 | 生产行文本 `[纯文字笔记, 第一段文字。, 11月17日 08:00]`，无「无录音」（`kt:219`） |
+
+两条 RED 与 `b19c37d3` 基线同因：`NoteLibraryScreen.kt` 行内尚未渲染 `NoteRecordingLine`。
+
+### 6.5 取证文件
+
+按类切分的同源 XML（逐字节取自 6.1 的完整 app XML，仅筛选 `<testcase>`，suite 计数按筛选结果重写）：
+
+| 文件 | 内容 |
+| --- | --- |
+| `TEST-api34-app-6e0601b-full.xml` | 完整 app XML，未改动，sha256 `2f2c2400…e8b1a0` |
+| `TEST-api34-app-6e0601b-A02RowRecordingDurationTest.xml` | 本子岗 4 例，`tests=4 failures=0` |
+| `TEST-api34-app-6e0601b-A02A04AcceptanceRedTest.xml` | 生产列表 6 例，`tests=6 failures=6` |

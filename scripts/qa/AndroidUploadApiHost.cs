@@ -70,7 +70,7 @@ public sealed class TemporaryAndroidUploadHostTests
                     faultVersionId = context.Request.Query["versionId"].ToString() is { Length: > 0 } scope ? scope : null;
                     // count omitted => one shot; count=0 => keep failing until the kind is cleared (kind=none).
                     faultCount = int.TryParse(context.Request.Query["count"], out var n) && n >= 0 ? n : 1;
-                    if (faultCount == 0 && nextFault is "part" or "complete") faultCount = -1;
+                    if (faultCount == 0 && nextFault is "part" or "complete" or "part-unavailable") faultCount = -1;
                     WriteEvent($"fault kind={nextFault} count={faultCount} version={faultVersionId ?? "*"}");
                 }
                 await context.Response.WriteAsync("armed"); return;
@@ -126,21 +126,38 @@ public sealed class TemporaryAndroidUploadHostTests
                 await context.Response.WriteAsJsonAsync(Summary());
                 return;
             }
+            var part = path.Contains("/parts/", StringComparison.Ordinal) && context.Request.Method == "PUT";
+            var complete = path.EndsWith("/complete", StringComparison.Ordinal);
+            var versionId = VersionIdInPath(path);
+            var blockPart = false;
+            lock (gate)
+            {
+                if (part && nextFault == "part-unavailable" && faultVersionId == versionId && faultCount != 0)
+                {
+                    if (faultCount > 0) faultCount--;
+                    blockPart = true;
+                    faultedCalls++;
+                    WriteEvent($"blocked-503 part version={versionId} faultedCalls={faultedCalls}");
+                }
+            }
+            if (blockPart)
+            {
+                context.Response.StatusCode = 503;
+                await context.Response.WriteAsJsonAsync(new { code = 50301, message = "Synthetic service outage before storage" });
+                return;
+            }
             using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), "http://localhost" + context.Request.Path + context.Request.QueryString);
             if (context.Request.ContentLength is > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding")) request.Content = new StreamContent(context.Request.Body);
             foreach (var header in context.Request.Headers)
                 if (header.Key is not ("Host" or "Transfer-Encoding"))
                     if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray())) request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
-            var part = path.Contains("/parts/", StringComparison.Ordinal) && context.Request.Method == "PUT";
-            var complete = path.EndsWith("/complete", StringComparison.Ordinal);
             if (response.IsSuccessStatusCode)
             {
                 if (part) Interlocked.Increment(ref receivedParts);
                 if (complete) Interlocked.Increment(ref completedCalls);
                 TaskCompletionSource<bool>? wait = null;
                 var fault = false;
-                var versionId = VersionIdInPath(path);
                 lock (gate)
                 {
                     // Hold the real success response for the armed version until the test releases it.

@@ -6,6 +6,16 @@ on:
   push:
     branches: ['codex-linux/a02-a04-a02-07-forensics']
   workflow_dispatch:
+    inputs:
+      android_sha:
+        description: 'Exact Android commit to test (defaults to the dispatched commit)'
+        type: string
+        required: false
+      api_sha:
+        description: 'Exact isolated Test API commit'
+        type: string
+        default: '20edae19b56d86711a135655faf4f89dcfe9ed13'
+        required: false
 
 permissions:
   contents: read
@@ -24,10 +34,33 @@ jobs:
         working-directory: src/client-android
     env:
       PIM_API_REPO: https://github.com/2746267826/pim-api
-      PIM_API_SHA: 222ae27bead4f1758ecd5a32564a0ac1c272906a
+      PIM_API_SHA: ${{ inputs.api_sha || '20edae19b56d86711a135655faf4f89dcfe9ed13' }}
+      ANDROID_QA_SHA: ${{ inputs.android_sha || github.sha }}
       PIM_ANDROID_UPLOAD_QA_ROOT: ${{ github.workspace }}/qa-root
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ANDROID_QA_SHA }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: qa-harness
+
+      - name: Verify Android and harness commits
+        working-directory: ${{ github.workspace }}
+        env:
+          QA_HARNESS_SHA: ${{ github.sha }}
+        run: |
+          [[ "$ANDROID_QA_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$PIM_API_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$ANDROID_QA_SHA"
+          test "$(git -C qa-harness rev-parse HEAD)" = "$QA_HARNESS_SHA"
+          mkdir -p qa-root
+          jq -n --arg android "$ANDROID_QA_SHA" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+            --arg api "$PIM_API_SHA" --arg harness "$QA_HARNESS_SHA" \
+            '{androidCommit: $android, androidTree: $tree, apiCommit: $api, harnessCommit: $harness}' > qa-root/checkout.json
+          cat qa-root/checkout.json
 
       - uses: actions/setup-java@v4
         with:
@@ -73,7 +106,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           mkdir -p pim-api/tests/Pim.UnitTests/Notes
-          cp scripts/qa/AndroidUploadApiHost.cs pim-api/tests/Pim.UnitTests/Notes/TemporaryAndroidUploadHostTests.cs
+          cp qa-harness/scripts/qa/AndroidUploadApiHost.cs pim-api/tests/Pim.UnitTests/Notes/TemporaryAndroidUploadHostTests.cs
 
       - name: Start isolated loopback Test API
         working-directory: ${{ github.workspace }}
@@ -125,7 +158,7 @@ jobs:
           disable-animations: true
           working-directory: src/client-android
           script: |
-            bash "${{ github.workspace }}/scripts/qa/a02-07-forensics.sh"
+            bash "${{ github.workspace }}/qa-harness/scripts/qa/a02-07-forensics.sh"
 
       - name: Collect isolated host evidence
         if: always()
@@ -138,7 +171,7 @@ jobs:
           cat qa-root/summary.json || true
           tail -80 qa-root/host.log || true
           mkdir -p src/client-android/app/build/outputs/qa
-          cp qa-root/summary-http.json qa-root/summary.json qa-root/host.log src/client-android/app/build/outputs/qa/ 2>/dev/null || true
+          cp qa-root/checkout.json qa-root/summary-http.json qa-root/summary.json qa-root/host.log src/client-android/app/build/outputs/qa/ 2>/dev/null || true
 
       - name: Parse instrumented result
         if: always()

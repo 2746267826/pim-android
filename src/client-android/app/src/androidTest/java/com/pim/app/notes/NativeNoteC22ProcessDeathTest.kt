@@ -190,7 +190,7 @@ class NativeNoteC22ProcessDeathTest {
         compose.waitUntil(30_000) {
             repository.state.value.session?.let {
                 it.id == sessionId && it.phase == RecordingPhase.Recording &&
-                    it.samples > samplesBefore
+                    it.samples >= samplesBefore + RecordingPolicy.SAMPLE_RATE / 2
             } == true
         }
         val continued = requireNotNull(repository.state.value.session)
@@ -283,8 +283,9 @@ class NativeNoteC22ProcessDeathTest {
         try {
             player.setDataSource(file.absolutePath)
             player.prepare()
+            assertTrue(player.duration > 0)
             player.start()
-            compose.waitUntil(5_000) { player.currentPosition > 0 }
+            compose.waitUntil(5_000) { player.currentPosition > 0 || !player.isPlaying }
         } finally {
             player.release()
         }

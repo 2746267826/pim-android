@@ -128,6 +128,9 @@ class NoteA03CleanupTest {
         compose.onNodeWithText("没有匹配的笔记").assertIsDisplayed()
         compose.onNode(hasText("没有匹配的本机笔记")).assertDoesNotExist()
         compose.onNodeWithTag("notes-search").assertTextContains("不存在的标题")
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("note-open-${note.id}")).fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithTag("note-open-${note.id}").assertDoesNotExist()
 
         compose.onNodeWithTag("notes-search").performTextReplacement("")

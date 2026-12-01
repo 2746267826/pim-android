@@ -407,6 +407,21 @@ class NoteFileStoreTest {
         assertEquals(ink, store.readRecoverable(note.id).blocks[1])
     }
 
+    @Test fun unsavedInkCardIsEditableButNeverWritesItsPreviewDuringInspection() {
+        val ink = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(30f, 40f))))))
+        val note = NoteDocument.create().withBlocks(listOf(markdownBlock("正文"), ink))
+        val preview = File(temp.root, "${note.id}/${NoteFileStore.inkPath(ink)}")
+
+        val health = store.inspectInkMaterials(note).getValue(ink.string("id"))
+        assertEquals(InkCardProblem.PreviewDamaged, health.problem)
+        assertTrue("a valid unsaved source must stay editable", health.canEdit)
+        assertFalse("inspection must not race the pending save by writing a preview", preview.exists())
+
+        store.save(note)
+        assertTrue(preview.isFile)
+        assertNull(store.inspectInkMaterials(store.readRecoverable(note.id)).getValue(ink.string("id")).problem)
+    }
+
     @Test fun missingPhotoBlocksCompleteExportAndOriginalAssociationIsRetained() {
         val block = buildJsonObject { put("id", newNoteId()); put("kind", "photo"); put("assetId", newNoteId()) }
         val note = NoteDocument.create().withBlocks(listOf(block))

@@ -208,23 +208,20 @@ class NoteFileStore(private val root: File) {
 
         if (source != null) {
             if (expectedUsable) return InkMaterialHealth.healthy(id, expected, expectedHash)
+            if (savedBlock != block) {
+                // The card changed in memory but has not reached note.json yet. The older
+                // preview belongs to the previous source revision, not to a corrupt pair.
+                return InkMaterialHealth(
+                    blockId = id,
+                    problem = InkCardProblem.PreviewDamaged,
+                    sourceAvailable = true,
+                    canEdit = true,
+                    previewFile = recovered,
+                    expectedHash = expectedHash,
+                    message = "这张手写卡的新预览尚未生成，当前从有效原稿显示并继续编辑；保存或重试会重建预览。",
+                )
+            }
             if (recovered != null) {
-                if (savedBlock != block) {
-                    // The card changed in memory but has not reached note.json yet. The older
-                    // preview belongs to the previous source revision, not to a corrupt pair.
-                    val rebuilt = runCatching { rebuildInkPreview(noteId, block) }.getOrNull()
-                    if (rebuilt != null && isUsablePreview(rebuilt)) {
-                        return InkMaterialHealth.healthy(id, rebuilt, expectedHash)
-                    }
-                    return InkMaterialHealth(
-                        blockId = id,
-                        problem = InkCardProblem.PreviewDamaged,
-                        sourceAvailable = true,
-                        canEdit = true,
-                        expectedHash = expectedHash,
-                        message = "这张手写卡的新预览尚未生成，当前从有效原稿显示并继续编辑；保存或重试会重建预览。",
-                    )
-                }
                 return InkMaterialHealth(
                     blockId = id,
                     problem = InkCardProblem.PairMismatch,
@@ -277,6 +274,7 @@ class NoteFileStore(private val root: File) {
     }
 
     /** Rebuilds only the derived preview for the same card id and keeps older previews intact. */
+    @Synchronized
     fun rebuildInkPreview(noteId: String, block: JsonObject): File {
         require(block.string("kind") == "ink") { "Not an ink block" }
         val ink = inkOf(block)

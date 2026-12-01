@@ -9,7 +9,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | `app/src/main/java/com/pim/app/notes/NoteRecordingSummary.kt` | 逐篇录音摘要模型、身份聚合与列表行组件 `NoteRecordingLine`。 |
-| `app/src/test/java/com/pim/app/notes/NoteRecordingSummaryTest.kt` | JVM 单测：身份聚合、45+20=65、暂停冻结、恢复增长、三态、重读。 |
+| `app/src/test/java/com/pim/app/notes/NoteRecordingSummaryTest.kt` | JVM 单测 7 例：身份聚合、45+20=65、暂停冻结、恢复增长、三态、重读、部分失败、未归属清单。 |
 | `app/src/androidTest/java/com/pim/app/notes/A02RowRecordingDurationTest.kt` | 具名仪器断言：真实仓库/真实 WAV 下的 65 秒、不串篇、滚动/重开、暂停、三态。 |
 
 表中 `app/` 以 `src/client-android/` 为根。
@@ -81,4 +81,44 @@ JVM（`build-android` 的 `:app:testDebugUnitTest`）：
 
 ## 6. 验证记录
 
-（Actions 作业与原始 XML 在本分支推送后回填。）
+受测提交：`6e0601b7f020927b11a3b3bdb6296f32f8177f7d`
+（`codex-linux/a02-row-recording-duration` 的 HEAD，两个作业均检出该 SHA）。
+
+### 6.1 API 34 仪器（stable）
+
+| 项 | 值 |
+| --- | --- |
+| 作业 | `Android Instrumented Tests` run `46569863846`，job `Connected tests (API 34)` = `142378038186` |
+| 结论 | job failure；XML 中失败仍只有基线 8 条已知 RED（`A02A04AcceptanceRedTest` 6 条 + `A02A04EditTimeAcceptanceRedTest` 2 条），本子岗 4 条全部 PASSED，0 errors |
+| 设备/通道 | `emulator-5554 - 14`，AVD API 34 `google_apis x86_64`，stable `notAnnotation=com.pim.app.RequiresDevice` |
+| artifact | `instrumented-test-reports-46569863846`，id `15450567453`，1,519,282 B |
+| app XML | `TEST-emulator-5554 - 14-_app-.xml`，`tests=200 / failures=8 / errors=0 / skipped=14 / time=205.954`，sha256 `2f2c24004f3fbdf0aae2f8619463dafe642966674dd04ff1579a19f092e8b1a0` |
+
+本组实测：
+
+| 用例 | 结果 | time |
+| --- | --- | --- |
+| `libraryRowSumsThisNotesSessionsAt65SecondsAndIgnoresOtherNotesAfterReopen` | PASSED | 0.705 s |
+| `libraryRowGrowsWhileRecordingFreezesOnPauseAndContinuesAfterResume` | PASSED | 3.314 s |
+| `libraryRowDistinguishesNoRecordingFromUnreadableAndMeasured` | PASSED | 1.284 s |
+| `libraryRowKeepsTheSameSummaryAfterScrollingAwayAndBack` | PASSED | 1.334 s |
+
+基线对照：交接记录 `b19c37d3` 的 XML 为 196 条、同 8 条已知 RED；本分支 200 条 =
+196 + 本组 4 条，失败集合未变。`A02A04AcceptanceRedTest#libraryAccumulates...` 与
+`#libraryKeepsNoRecording...` 仍失败，原因仍是生产 `NoteLibraryScreen.kt` 未接线（本子岗按约定不接）。
+
+### 6.2 构建与单测
+
+| 项 | 值 |
+| --- | --- |
+| 作业 | `Build Android APK` run `46569864563`，job `build` = `142378038424`，conclusion success |
+| 编译 | `Assemble Android instrumentation APK`：`BUILD SUCCESSFUL in 7m 15s`（主源码 + androidTest） |
+| 单测 | `:app:testDebugUnitTest --no-daemon`：`BUILD SUCCESSFUL in 8m 59s`（含 `NoteRecordingSummaryTest` 7 例） |
+| artifact | `pim-android-v26.12.1001-dev-6e0601b-vc101001`，id `15449854184`，14,667,942 B |
+
+### 6.3 PR
+
+- [PR #119](https://github.com/2746267826/pim-android/pull/119)，base `codex-linux/a02-a04-android-first-wave`。
+- 该 base 不是 `master`；`ci.yml` / `android-instrumented.yml` 的 `pull_request` 只监听 `master`，
+  故 PR 上没有自动触发的 check，以上两个作业是对本分支 `workflow_dispatch` 的实跑。
+- 未修改 `.github/workflows/*`、契约、生成物或共享列表文件。

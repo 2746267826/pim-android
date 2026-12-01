@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -491,10 +492,15 @@ class NativeNoteUploadTest {
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
         val before = files.read(noteId)
         val recordings = model.recordings
+        val automation = instrumentation.uiAutomation
+        val accessibility = checkNotNull(automation.serviceInfo)
+        val originalFlags = accessibility.flags
 
         val sessionId: String
         val stopClickedAt: Long
         try {
+            accessibility.flags = originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = accessibility
             compose.onNodeWithTag("note-start-recording").assertIsEnabled().performClick()
             compose.waitUntil(20_000) {
                 recordings.state.value.session?.let { it.noteId == noteId && it.active && it.samples >= 3200 } == true
@@ -517,6 +523,8 @@ class NativeNoteUploadTest {
             recordings.state.value.session?.takeIf { it.noteId == noteId && it.active }?.let { active ->
                 instrumentation.runOnMainSync { RecordingController.finish(context, active.id) }
             }
+            accessibility.flags = originalFlags
+            automation.serviceInfo = accessibility
         }
         val session = checkNotNull(recordings.state.value.session)
         assertEquals(sessionId, session.id)
@@ -862,6 +870,7 @@ class NativeNoteUploadTest {
 
         val deadline = SystemClock.uptimeMillis() + 15_000
         while (SystemClock.uptimeMillis() < deadline) {
+            compose.mainClock.advanceTimeByFrame()
             val roots = automation.windows.mapNotNull { it.root }
             val match = roots.firstNotNullOfOrNull(::findLabel)
             var control = match

@@ -13,11 +13,18 @@ import java.util.Locale
  *   only show them when the same note has a bound local ASR task.
  * - image/handwriting material identity is intentionally not guessed.
  */
-internal enum class NoteSearchLandingStatus { Found, Missing, Elsewhere }
+internal enum class NoteSearchLandingStatus { Found, Missing, Elsewhere, BodyUpdated, BodyDeleted }
 
 internal data class NoteSearchExcerptSegment(val text: String, val hit: Boolean)
 
 internal data class NoteSearchTermPosition(val term: String, val at: Int)
+
+internal data class NoteSearchBodyAnchor(
+    val blockId: String,
+    val index: Int,
+    val beforeId: String?,
+    val afterId: String?,
+)
 
 internal data class NoteSearchLanding(
     val field: String,
@@ -27,6 +34,7 @@ internal data class NoteSearchLanding(
     val blockOrdinal: Int? = null,
     val derivedText: String? = null,
     val excerpt: List<NoteSearchExcerptSegment>? = null,
+    val bodyAnchor: NoteSearchBodyAnchor? = null,
 ) {
     val hitTerms: List<String>
         get() = excerpt.orEmpty().filter { it.hit }.map { it.text }.distinct()
@@ -106,6 +114,7 @@ internal fun noteSearchExcerpt(
 internal fun resolveNoteSearchLanding(
     note: NoteDocument,
     target: NativeNoteSearchTarget,
+    bodyAnchor: NoteSearchBodyAnchor? = null,
 ): NoteSearchLanding {
     val field = target.field.orEmpty()
     val label = noteSearchFieldLabel(field)
@@ -113,18 +122,7 @@ internal fun resolveNoteSearchLanding(
     if (query.isEmpty()) return NoteSearchLanding(field, label, NoteSearchLandingStatus.Missing)
     return when (field) {
         "title" -> landingForText(field, label, note.title, query)
-        "body" -> {
-            val ordinal = target.index?.takeIf { it > 0 }
-            val block = ordinal?.let { note.blocks.getOrNull(it - 1) }
-            if (block == null || block.string("kind") != "markdown") {
-                NoteSearchLanding(field, label, NoteSearchLandingStatus.Missing, blockOrdinal = ordinal)
-            } else {
-                landingForText(field, label, block.string("text"), query).copy(
-                    blockId = block.string("id"),
-                    blockOrdinal = ordinal,
-                )
-            }
-        }
+        "body" -> resolveBodySearchLanding(note, query, target.index?.takeIf { it > 0 }, bodyAnchor)
         "summary" -> landingForDerived(field, label, note.summary, query)
         "overview" -> landingForDerived(field, label, note.overview, query)
         "tags" -> landingForDerived(field, label, note.tags.joinToString("、"), query)
@@ -132,6 +130,57 @@ internal fun resolveNoteSearchLanding(
             NoteSearchLanding(field, label, NoteSearchLandingStatus.Elsewhere)
         else -> NoteSearchLanding(field, label, NoteSearchLandingStatus.Elsewhere)
     }
+}
+
+private fun resolveBodySearchLanding(
+    note: NoteDocument,
+    query: String,
+    ordinal: Int?,
+    anchor: NoteSearchBodyAnchor?,
+): NoteSearchLanding {
+    val label = noteSearchFieldLabel("body")
+    val blocks = note.blocks
+    val index = if (anchor == null) {
+        ordinal?.minus(1) ?: -1
+    } else {
+        blocks.indexOfFirst { it.string("id") == anchor.blockId }
+    }
+    val block = blocks.getOrNull(index)
+    if (block == null) {
+        if (anchor == null) {
+            return NoteSearchLanding("body", label, NoteSearchLandingStatus.Missing, blockOrdinal = ordinal)
+        }
+        val context = blocks.firstOrNull { it.string("id") == anchor.afterId }
+            ?: blocks.firstOrNull { it.string("id") == anchor.beforeId }
+            ?: blocks.getOrNull(anchor.index.coerceAtMost(blocks.lastIndex))
+        return NoteSearchLanding("body", label, NoteSearchLandingStatus.BodyDeleted, blockId = context?.string("id"))
+    }
+
+    val markdown = block.string("kind") == "markdown"
+    val excerpt = if (markdown) noteSearchExcerpt(block.string("text"), query) else null
+    val status = when {
+        excerpt != null -> NoteSearchLandingStatus.Found
+        anchor != null -> NoteSearchLandingStatus.BodyUpdated
+        else -> NoteSearchLandingStatus.Missing
+    }
+    val blockId = block.string("id")
+    val currentAnchor = if (status != NoteSearchLandingStatus.Missing) {
+        NoteSearchBodyAnchor(
+            blockId = blockId,
+            index = index,
+            beforeId = blocks.getOrNull(index - 1)?.string("id"),
+            afterId = blocks.getOrNull(index + 1)?.string("id"),
+        )
+    } else {
+        null
+    }
+    return NoteSearchLanding(
+        "body", label, status,
+        blockId = blockId.takeIf { currentAnchor != null || markdown },
+        blockOrdinal = index + 1,
+        excerpt = excerpt,
+        bodyAnchor = currentAnchor,
+    )
 }
 
 /**

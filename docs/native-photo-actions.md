@@ -60,16 +60,29 @@
 
 ## 与 #122 的重叠
 
-PR #122（`67f14251e54e2e4045695b47b2fe0e5c2f6e6c0a`）把正文收为单一 Tiptap 文档，
-照片变成 `pimMaterial` 原子节点，点击只打开原生材料面板。合并顺序应按 #122 先入，
-再把本片这些交互接到 `NoteDocumentEditor.kt` / `engine.mjs` 的材料节点上：
+本片审阅 #122 连续正文材料接线的基线为
+`67f14251e54e2e4045695b47b2fe0e5c2f6e6c0a`。2026-12-02 该 PR 已前进到
+`5a181d9ff789213880e96e08ef1b43a5aed7e4ac`；该 SHA 的 API 34 run `46740616155`
+仍为 177 过、3 败、14 跳过，失败含
+`NativeNotesDocumentTest.imageResultImportsRealBytesAtSavedAnchorAndFailedImageDoesNotAddBlock`
+与 `crossMaterialReplacementUndoAndPersistedReadBackKeepBodyAndMaterialIdentity`。
+因此合并顺序应为：先由 #122 修绿并合入，再 rebase 本片并复跑；本片不把当前逐块正文的
+通过结果当作 #122 连续正文的验证。
 
-- `NativeNotesScreen.kt` 的正文循环、插入 Dock 与照片撤销提示与 #122 同区，需重放。
-- `PhotoBlockView` 在 #122 的连续正文、源码回退和材料面板中共三处调用；本片新增的
-  `PhotoBlockItem`、`photoDisplayFile` 与编辑配方应替换这些调用，材料节点需补长按/菜单事件。
-- `NoteFileStore.kt`、`NoteRepository.kt`、`PhotoEdit.kt`、`PhotoClipboard.kt` 与 #122
-  无直接冲突，可先保留；`engine.mjs` 的 `pimMaterial` 仍只有 click 回调，合并后要加
-  `contextmenu`/长按并区分查看、编辑、复制、剪切、粘贴、删除。
+只读试合（`git merge-tree --write-tree HEAD refs/remotes/origin/pr122`，未写入工作树）
+在 `NativeNotesScreen.kt`、`NoteDocument.kt`、`NoteFileStore.kt` 有内容冲突；
+`NativeNotesActivity.kt`、`NoteDocumentBlocks.kt`、`NoteEditorChrome.kt`、
+`NoteRepository.kt`、`NoteFileStoreTest.kt` 可自动合并。合并时要重放：
+
+- `NativeNotesScreen.kt` 的正文循环、插入 Dock 与照片撤销提示。
+- 正文照片在 #122 中由 `engine.mjs` 的 `pimMaterial` 原子节点渲染，`main.mjs` 目前只有
+  click → `post({type:'material', id})`；`pimMaterial` 为 `selectable:false`，需补
+  `contextmenu`/长按事件，并在 Android 侧区分查看、编辑、复制、剪切、粘贴、删除。
+- `NoteDocumentEditor.kt` 的两处 `PhotoBlockView`（源码回退与材料 sheet）目前只读；
+  合并后按场景复用本片的 `PhotoBlockItem`/`photoDisplayFile`，材料 sheet 至少要能进入
+  大图与编辑。
+- `engine.mjs` 的 `pimMaterial` 只保留 `materialId/kind/label/issue`，不携带编辑配方；
+  派生图仍由 Android 按原图 + `edit` 重建，不写入文档协议。
 
 ## 验证边界
 

@@ -51,11 +51,23 @@
       "acceptance": "A02-01 / A02-02（e139）",
       "expected": "列表行同时标出创建与最后编辑的时间值，可切换“最近编辑/最近创建”两种排序，切换排序不改变时间值。",
       "actual_first_difference": "行内只有创建时刻 11月1日 09:00，没有“创建/最后编辑”标签，也没有排序选择；可见文本 [梯度推导练习, 补写一段推导过程。, 11月1日 09:00]。",
-      "failure_anchor": "甲行应同时标出创建与最后编辑",
       "first_failure_line": "A02A04AcceptanceRedTest.kt:123",
       "adjudication": "61a637db 独立复验 §3.1",
-      "review_note": "首失败是用户可见缺口；本用例不能单独证明最后编辑时间的真实来源，正文编辑时钟仍按 e139 与 API 证据核验。",
-      "status": "known-red"
+      "review_note": "首失败是用户可见缺口；本用例不能单独证明最后编辑时间的真实来源，正文编辑时钟仍按 e139 与 API 证据核验。2038d73 实跑已通过（1.161 秒），已迁回正式必过回归；“最后编辑”真实来源仍按 e139 与 API 证据核验。",
+      "status": "promoted",
+      "promotion_evidence": {
+        "source": "2038d7395e3fe48392049bc97c5de897f11d9bb4",
+        "checkedOutCommit": "82ff0f3932557344aff59fb7ba8341a8fbe6314e",
+        "tree": "174c818c9cf7f6b79532e2af78ec4b135a7b2080",
+        "run": 46581463082,
+        "job": 142418626711,
+        "artifact": 15456270814,
+        "xmlSha256": "1bd5a1fd1e381d79d4378aa67b28c4deb199c639ce3f2059aa5fca687702aa4e",
+        "result": "PASSED",
+        "timeSeconds": "1.161",
+        "method": "com.pim.app.notes.A02A04AcceptanceRedTest#libraryShowsCreatedAndEditedTimesAndBothSortChoices"
+      },
+      "promotion_note": "列表行同时显示创建/最后编辑，两种排序切换后时间值不变；编辑时刻的真实来源仍按 e139 与 API 证据核验。"
     },
     {
       "id": "A02-03-recording-duration",
@@ -65,11 +77,24 @@
       "acceptance": "A02-03",
       "expected": "本篇累计实际录音时长：45 秒 + 20 秒 = 65 秒；录制中增长、暂停保持、恢复继续，同一录音身份不重复累加。",
       "actual_first_difference": "目标行只有标题、摘要与创建时刻，没有任何时长文本；可见文本 [课堂录音, 本篇有两段录音。, 11月18日 08:00]。",
-      "failure_anchor": "目标笔记行应显示本篇累计录音时长 65 秒",
       "first_failure_line": "A02A04AcceptanceRedTest.kt:171",
       "adjudication": "61a637db 独立复验 §3.2",
       "review_note": "65 秒是原文 65 分钟的合法量纲缩放；首失败后跨会话去重、暂停/恢复与结束后不重复计数均未执行。",
-      "status": "known-red"
+      "status": "promoted",
+      "promotion_evidence": {
+        "source": "2038d7395e3fe48392049bc97c5de897f11d9bb4",
+        "checkedOutCommit": "82ff0f3932557344aff59fb7ba8341a8fbe6314e",
+        "tree": "174c818c9cf7f6b79532e2af78ec4b135a7b2080",
+        "run": 46581463082,
+        "job": 142418626711,
+        "artifact": 15456270814,
+        "xmlSha256": "1bd5a1fd1e381d79d4378aa67b28c4deb199c639ce3f2059aa5fca687702aa4e",
+        "result": "PASSED",
+        "timeSeconds": "2.255",
+        "xmlLine": "L69",
+        "method": "com.pim.app.notes.A02A04AcceptanceRedTest#libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause"
+      },
+      "promotion_note": "65 秒累计、暂停保持与恢复继续在生产列表行具名通过；组件 4 例另见 A02RowRecordingDurationTest（同一次作业）。"
     },
     {
       "id": "A02-04-recording-tri-state",
@@ -78,12 +103,20 @@
       "ticket": "WO-A02-LIBRARY",
       "acceptance": "A02-04",
       "expected": "确认没有录音的笔记保留“无录音”提示，并与录音读取失败、已有实际时长、笔记文件损坏四种状态可区分。",
-      "actual_first_difference": "纯文字笔记行没有“无录音”提示；可见文本 [纯文字笔记, 第一段文字。, 11月17日 08:00]。",
-      "failure_anchor": "确认没有录音的笔记应保留“无录音”提示",
-      "first_failure_line": "A02A04AcceptanceRedTest.kt:219",
+      "actual_first_difference": "“无录音”提示已出现；随后在本篇 90 秒断言处取到空文本（A02A04AcceptanceRedTest.kt:221），实际可见文本 []，原岗将核 LazyColumn 可见范围。",
+      "failure_anchor": "已有录音的笔记应显示实际时长 90 秒",
+      "first_failure_line": "A02A04AcceptanceRedTest.kt:221",
       "adjudication": "61a637db 独立复验 §3.3",
       "review_note": "读取失败/损坏与 90 秒对照断言均在首失败之后；未知态文案原文未定，修复时不得把“无录音”填给读取失败。",
-      "status": "known-red"
+      "status": "known-red",
+      "anchor_history": [
+        {
+          "anchor": "确认没有录音的笔记应保留“无录音”提示",
+          "first_failure_line": "A02A04AcceptanceRedTest.kt:219",
+          "evidence": "b19c37d3 run 46557328134",
+          "note": "2038d73 已越过“无录音”断言，首差前进到 90 秒实际时长断言；读回/损坏/未知态仍在首失败之后。"
+        }
+      ]
     },
     {
       "id": "A02-05-06-row-status",
@@ -92,7 +125,7 @@
       "ticket": "WO-A02-LIBRARY",
       "acceptance": "A02-05 / A02-06（A02-07 同步来源仍 BLOCKED）",
       "expected": "同一行右侧两行：同步信息/异常在上、状态标签在下，两者右对齐并位于左侧时间区右侧；录音中与异常并存。",
-      "actual_first_difference": "行内没有已发生的本机保存失败原因，也没有行内录音状态；可见文本 [同步异常的录音笔记, 保存失败后的正文。, 11月16日 08:00]。",
+      "actual_first_difference": "行内已有“创建 11月16日 08:00”“最后编辑 12月1日 05:26”“正在录音 00:00:02”，但仍缺已发生的本机保存失败原因；“本机文件写入失败”未出现。",
       "failure_anchor": "该笔记行内应显示异常原因（本机文件写入失败）",
       "first_failure_line": "A02A04AcceptanceRedTest.kt:262",
       "adjudication": "61a637db 独立复验 §3.4",
@@ -135,11 +168,23 @@
       "acceptance": "A02-02（e139 首次材料保存）",
       "expected": "首次把新录音/照片保存到本篇材料列表时，“最后编辑”推进到本次保存时刻，创建时间不变；读回与重开保持。",
       "actual_first_difference": "列表行仍只有创建时刻，没有“最后编辑”标签及时间值；可见文本 [材料首存笔记, 11 月 3 日保存的正文。, 11月3日 01:00]（首失败在 editToken → labeledToken）。",
-      "failure_anchor": "行内缺少“最后编辑”及其时间值",
       "first_failure_line": "A02A04EditTimeAcceptanceRedTest.kt:282（editToken 在 :276 调用）",
       "adjudication": "b19c37d3 独立裁决 §A02-02",
-      "review_note": "独立裁决指出首存前“禁止出现最后编辑”的断言会误拒合法未知态/已知编辑；该断言返修归原岗，本清单只记录实际首差。",
-      "status": "known-red"
+      "review_note": "独立裁决指出首存前“禁止出现最后编辑”的断言会误拒合法未知态/已知编辑；该断言返修归原岗，本清单只记录实际首差。2038d73 实跑已通过（36.229 秒），已迁回正式必过回归；首次保存与组包/准备时刻的隔离程度仍待独立岗对同提交裁决，如有收缩再随测试返修。",
+      "status": "promoted",
+      "promotion_evidence": {
+        "source": "2038d7395e3fe48392049bc97c5de897f11d9bb4",
+        "checkedOutCommit": "82ff0f3932557344aff59fb7ba8341a8fbe6314e",
+        "tree": "174c818c9cf7f6b79532e2af78ec4b135a7b2080",
+        "run": 46581463082,
+        "job": 142418626711,
+        "artifact": 15456270814,
+        "xmlSha256": "1bd5a1fd1e381d79d4378aa67b28c4deb199c639ce3f2059aa5fca687702aa4e",
+        "result": "PASSED",
+        "timeSeconds": "36.229",
+        "method": "com.pim.app.notes.A02A04EditTimeAcceptanceRedTest#libraryMarksFirstNoteMaterialSaveAsLastEditWithoutChangingCreation"
+      },
+      "promotion_note": "首次材料保存已具名通过；首次保存与组包/准备时刻的隔离程度以 3623fda/86de03a 及独立岗对同提交的裁决为准，此后按正式必过回归判定。"
     },
     {
       "id": "A02-01-e139-unknown-edit-time",
@@ -148,12 +193,20 @@
       "ticket": "WO-A02-LIBRARY",
       "acceptance": "A02-01 / A04-03（e139 旧记录未知与混排）",
       "expected": "编辑时间不可知的旧笔记显示“编辑时间未知”；最近编辑排序按创建时间回落，最近创建仍按创建时间；读回与重开保持。",
-      "actual_first_difference": "甲三行只有创建时刻，没有“最后编辑”标签或“编辑时间未知”；可见文本 [甲三, 9 月 12 日补写的正文。, 9月5日 01:00]。",
-      "failure_anchor": "行内缺少“最后编辑”及其时间值",
-      "first_failure_line": "A02A04EditTimeAcceptanceRedTest.kt:282（editToken 在 :169 调用）",
+      "actual_first_difference": "“最后编辑/编辑时间未知”文案已出现；首差前进到排序回落断言：最近编辑要求甲二（按创建时间回落）在甲三上方，实际上=272.0 下=158.0（A02A04EditTimeAcceptanceRedTest.kt:252，assertRowAbove 在 :434 断言）。",
+      "failure_anchor": "甲二（按创建时间回落）应在甲三上方",
+      "first_failure_line": "A02A04EditTimeAcceptanceRedTest.kt:252（assertRowAbove 在 :434 断言）",
       "adjudication": "b19c37d3 独立裁决 §A02-01 与 A04-03",
       "review_note": "未知标识、两种混排、同版补传与重开均在首失败之后；排序时钟需与 API/搜索共同证据对照。",
-      "status": "known-red"
+      "status": "known-red",
+      "anchor_history": [
+        {
+          "anchor": "行内缺少“最后编辑”及其时间值",
+          "first_failure_line": "A02A04EditTimeAcceptanceRedTest.kt:282（editToken 在 :169 调用）",
+          "evidence": "b19c37d3 run 46557328134",
+          "note": "2038d73 已显示最后编辑/编辑时间未知，首差前进到“最近编辑”排序按创建时间回落。"
+        }
+      ]
     }
   ],
   "baselineSkips": [
@@ -226,6 +279,47 @@
       "class": "com.pim.app.notes.NativeNoteUploadTest",
       "method": "lostCompletionAcknowledgementReconcilesAfterLeavingEditorWithoutDuplicateCompletion",
       "reason": "assumeTrue：未提供隔离上传 QA 服务"
+    }
+  ],
+  "integrationBaseline": {
+    "commit": "2038d7395e3fe48392049bc97c5de897f11d9bb4",
+    "checkedOutCommit": "82ff0f3932557344aff59fb7ba8341a8fbe6314e",
+    "tree": "174c818c9cf7f6b79532e2af78ec4b135a7b2080",
+    "workflow": "CI",
+    "run": 46581463082,
+    "job": 142418626711,
+    "artifact": 15456270814,
+    "artifactDigest": "sha256:948b920028b4916dbba70d5a3e98ba3a397a72c9db57699dd4f155d8d364f1d6",
+    "xml": "outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_app-.xml",
+    "xmlSha256": "1bd5a1fd1e381d79d4378aa67b28c4deb199c639ce3f2059aa5fca687702aa4e",
+    "xmlEvidence": "docs/qa/evidence/a02-a04-known-red/TEST-api34-app-2038d73.xml",
+    "device": "emulator-5554 - API 34 (google_apis x86_64)",
+    "filter": "notAnnotation=com.pim.app.RequiresDevice",
+    "counts": {
+      "tests": 200,
+      "passed": 180,
+      "failed": 6,
+      "errors": 0,
+      "skipped": 14
+    },
+    "note": "#118 集成提交（b19c37d3..2038d73），较 b19c37d3 增加 4 条 A02RowRecordingDurationTest；本报告分支已合入该提交，stable/报告通道的用例总数按 200 计。"
+  },
+  "outsideInventoryFailures": [
+    {
+      "class": "com.pim.app.notes.A02A04TimeFieldSerializationTest",
+      "method": "bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields",
+      "observed_at": "2038d73 run 46581463082 / job 142418626711 / artifact 15456270814",
+      "result": "failed 0.555 s",
+      "first_line": "java.lang.AssertionError: 编辑后 note.json 仍不应出现新的时间字段 expected:<[createdAtMillis]> but was:<[createdAtMillis, lastEditedAt…]>",
+      "disposition": "清单外正式回归用例：断言仍是旧契约，产品新增 lastEditedAtMillis 后失败。归原岗/e139 裁决，不纳入 known-red，不得豁免或忽略。"
+    },
+    {
+      "class": "com.pim.app.notes.A02A04TimeFieldSerializationTest",
+      "method": "bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields",
+      "observed_at": "42f0ec2 run 46572983003 attempt 2 / job 142413012812 / artifact 15455397019",
+      "result": "failed 30.61 s",
+      "first_line": "androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 30000 ms（waitUntil(30_000) { notes.state.value.loaded }）",
+      "disposition": "未合入产品提交的报告分支上以启动等待超时失败；attempt 1（job 142388473530，30.766 s）复现同一断言。与 2038d73 的断言失败分别记录，均按正式回归红处理。"
     }
   ]
 }

@@ -3,6 +3,7 @@
 工单：`WO-A02-LIBRARY`、`WO-A04-CLIENTS`（公共事项 5，首批 Android 集成切片）。
 清单：`src/client-android/qa/known-red/a02-a04-known-red.json`。
 基线：`b19c37d3c4c991bdb52d3d51e889dcc9ca4f441d`（检出 `debde81efd71b1648003b1a421a681e952b51dd2`，树 `1c21a3f7ae0b80b00c7047d6a09b0095ed8aa4ad`），API 34 run `46557328134` / job `142335672421` / artifact `15444476797`。
+集成基线（#118，本分支已合入）：`2038d7395e3fe48392049bc97c5de897f11d9bb4`（检出 `82ff0f3932557344aff59fb7ba8341a8fbe6314e`，树 `174c818c9cf7f6b79532e2af78ec4b135a7b2080`），API 34 run `46581463082` / job `142418626711` / artifact `15456270814`。
 
 ## 为什么需要它
 
@@ -36,7 +37,46 @@ workflow 并拒绝这些形态。
   和一例 `A02A04TimeFieldSerializationTest` 通过；
 - 14 条 `assumeTrue` 跳过在两次运行中保持不变。
 
-## 八条具名失败
+## #118 集成后的逐例结果（200 例）
+
+`2038d73` 的 API 34 stable 作业（run `46581463082` / job `142418626711` / artifact
+`15456270814`，ZIP sha256 `948b920028b4916dbba70d5a3e98ba3a397a72c9db57699dd4f155d8d364f1d6`）
+检出 `82ff0f39…`（树与 `2038d73` 同为 `174c818c…`），app XML 为 200 例：180 通过、
+6 失败、0 errors、14 跳过，sha256
+`1bd5a1fd1e381d79d4378aa67b28c4deb199c639ce3f2059aa5fca687702aa4e`，
+已入仓为 `docs/qa/evidence/a02-a04-known-red/TEST-api34-app-2038d73.xml`。
+本次作业带的是 `notAnnotation=com.pim.app.RequiresDevice` 的完整 stable 套件（未带
+known-red 排除），因此它同时是「清单外 192 条正式回归 + 清单内 8 条」的一次实跑。
+
+| 编号 | 实际结果 | 处置 |
+| --- | --- | --- |
+| A02-01-02-dual-time | **通过** 1.161 s | **已迁回**：`status=promoted`；编辑时刻真实来源仍按 e139 与 API 证据核验 |
+| A02-03-recording-duration | **通过** 2.255 s（XML L69） | **已迁回**：`status=promoted`，stable 不再排除它，必须通过 |
+| A02-04-recording-tri-state | 失败，首差前进到 90 秒断言（`A02A04AcceptanceRedTest.kt:221`，实际可见文本 `[]`） | 保留 `known-red`，锚点改为「已有录音的笔记应显示实际时长 90 秒」；「无录音」提示已出现 |
+| A02-05-06-row-status | 失败，行内已有「创建 / 最后编辑 / 正在录音 00:00:02」，仍缺「本机文件写入失败」（`:262`） | 保留 `known-red`，锚点不变 |
+| A10-01-02-in-place-retry | 失败，可点击文本 `[]`（`:293`） | 保留 `known-red`，锚点不变 |
+| A04-fulltext-entry | 失败，列表无可点击入口（`:339`） | 保留 `known-red`，锚点不变 |
+| A02-02-e139-first-material-save | **通过** 36.229 s | **已迁回**：`status=promoted`；首次保存与组包/准备时刻的隔离程度仍以 3623fda/86de03a 与独立岗对同提交裁决为准 |
+| A02-01-e139-unknown-edit-time | 失败，首差前进到排序回落断言（`:252`，`assertRowAbove` 在 `:434`，上=272.0 下=158.0） | 保留 `known-red`，锚点改为「甲二（按创建时间回落）应在甲三上方」 |
+
+旧的锚点与行号作为 `anchor_history` 保留在原记录里，便于对照 `b19c37d3` 与 `2038d73`
+两次的首差如何前进；判定器只认当前 `failure_anchor`。
+
+### 清单外失败（不纳入清单、不豁免）
+
+`com.pim.app.notes.A02A04TimeFieldSerializationTest#bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields`
+两次以不同方式失败，分别记为正式回归红灯：
+
+| 受测提交 / 作业 | 结果 | 首行 |
+| --- | --- | --- |
+| `2038d73` / run `46581463082` / job `142418626711` / artifact `15456270814` | 失败 0.555 s | `AssertionError: 编辑后 note.json 仍不应出现新的时间字段 expected:<[createdAtMillis]> but was:<[createdAtMillis, lastEditedAt…]>` |
+| `42f0ec2`（未合入产品提交的报告分支）/ run `46572983003` attempt 1 job `142388473530`、attempt 2 job `142413012812` / artifact `15455397019` | 失败 30.766 s / 30.61 s | `ComposeTimeoutException: Condition still not satisfied after 30000 ms`（`waitUntil(30_000) { notes.state.value.loaded }`） |
+
+前者是产品新增 `lastEditedAtMillis` 后用例断言仍是旧契约，归原岗/e139 裁决；后者在未
+合入产品提交的分支上因启动等待超时失败，两次 attempt 复现同一锚点，属顺序敏感而非
+一次性抖动。两者都不能按整类、忽略或 `continue-on-error` 吞掉。
+
+## 八条具名失败（`b19c37d3` 基线首差）
 
 | 编号 | 用例 | 工单 / 验收 | 预期 | 实际首差（测试实际到达的用户可见结果） |
 | --- | --- | --- | --- | --- |
@@ -49,9 +89,10 @@ workflow 并拒绝这些形态。
 | A02-02-e139-first-material-save | `com.pim.app.notes.A02A04EditTimeAcceptanceRedTest#libraryMarksFirstNoteMaterialSaveAsLastEditWithoutChangingCreation` | WO-A02-LIBRARY / A02-02（e139） | 首次材料保存推进“最后编辑”，创建时间不变 | 行内缺少“最后编辑”及其时间值 |
 | A02-01-e139-unknown-edit-time | `…#libraryShowsUnknownEditTimeForLegacyNotesAndSortsByCreation` | WO-A02-LIBRARY / A02-01、A04-03（e139） | 未知编辑时间显示“编辑时间未知”，排序按创建时间回落 | 行内缺少“最后编辑”及“编辑时间未知” |
 
-清单里每条还登记了 `failure_anchor`（失败消息必须包含的断言文本）和
+清单里每条 `known-red` 还登记了 `failure_anchor`（失败消息必须包含的断言文本）和
 `first_failure_line`。锚点是区分「预期业务失败」与「断言漂移 / 装配变化」的唯一依据；
-缺锚点的失败一律按意外失败处理。
+缺锚点的失败一律按意外失败处理。`promoted` 不保留锚点，只保留 `promotion_evidence`
+（受测提交/树、run/job/artifact、XML SHA、通过耗时）作为迁回依据。
 
 ## 两个通道
 
@@ -61,22 +102,23 @@ workflow 并拒绝这些形态。
 `类#方法,...`，workflow 把它作为
 `-Pandroid.testInstrumentationRunnerArguments.notClass=` 传给 AndroidJUnitRunner。
 runner 的 `RunnerArgs` 以 `#` 分隔类与方法，`removeTestMethod` 只移除该条用例；
-清单外的 188 条仍按原样执行（174 通过 + 14 跳过）。`promoted` 不再出现在排除列表，
-自动回到正式必过回归。
+清单外的用例仍按原样执行（`b19c37d3` 基线是 188 条 = 174 通过 + 14 跳过；本分支合入
+#118 后是 195 条 = 181 通过 + 14 跳过）。`promoted` 不再出现在排除列表，自动回到正式
+必过回归。
 
 stable 的 Gradle 步骤保留真实退出码：任何未排除用例失败都会让步骤红。随后
 `known-red-report.py --scope stable` 再核一次 XML：
 
 - 清单内 `known-red` 缺席是预期；若出现在 stable XML 里，说明 `notClass` 没生效，
   立即判红（防止整类/宽泛过滤把别的用例也吞掉后仍然“变绿”）；
-- 实际用例数必须等于「基线 196 − 清单内 known-red 数」；
+- 实际用例数必须等于「集成基线 200 − 清单内 known-red 数」（未合入 #118 的分支为「基线 196 − known-red」）；
 - 清单外 failure/error、未登记跳过、`promoted` 未通过都判红。
 
 ### known-red-report（报告通道，仍真实执行）
 
 独立 job 用 `--selector all --argument class` 生成 `class=类#方法,...`，在 API 34
-模拟器上逐条执行清单内全部用例（含 `promoted`）。Gradle 预期返回非零（八条业务失败），
-所以该步骤只记录 rc，不在这里判红；判定器按以下规则决定 job 成败：
+模拟器上逐条执行清单内全部用例（含 `promoted`）。Gradle 预期返回非零（当前是五条业务
+失败），所以该步骤只记录 rc，不在这里判红；判定器按以下规则决定 job 成败：
 
 | 实际结果 | 判定 |
 | --- | --- |
@@ -121,18 +163,22 @@ Android 测试只允许在 CI 执行（见仓库 `AGENTS.md`）。本地可以�
 
 ```sh
 bash scripts/ci/test-known-red-report.sh
+mkdir -p /tmp/a02-baseline && cp docs/qa/evidence/a02-a04-known-red/TEST-api34-app-b19c37d3.xml /tmp/a02-baseline/
 python3 scripts/qa/known-red-report.py \
   --inventory src/client-android/qa/known-red/a02-a04-known-red.json \
-  --results docs/qa/evidence/a02-a04-known-red \
+  --results /tmp/a02-baseline \
   --gradle-rc-file <写有 1 的 rc 文件> --scope suite --out /tmp/a02-a04-known-red.md
 ```
 
 第二条命令对仓内基线 XML 重放判定，应得到 174 通过 / 8 预期业务失败 / 14 跳过 /
-0 意外 / 0 未执行。
+0 意外 / 0 未执行（判定范围是基线 196 条）。`--results` 必须指向单次运行的 XML：把
+两个运行放进同一目录时，同一用例会得到互相矛盾的结果，判定器按 fail-closed（rc=2）
+拒绝，而不是挑一个算数。判定 #118 结果时改用 `TEST-api34-app-2038d73.xml`，并配
+`--scope suite` 或按清单切分。
 
 ## 限制
 
-- 本机制只组织测试与报告，不修产品断言；八条失败的产品修复仍归原岗与对应功能岗。
+- 本机制只组织测试与报告，不修产品断言；各条失败的产品修复仍归原岗与对应功能岗。
 - 报告只证明「测试实际到达的用户可见结果」；首失败之后的路径（排序、读回、重开、
   真实路由与查询等）仍由各自工单继续取证。
 - 八条 e139/A02 行为没有真实 API、真实旧版 APK 或受控 ASR 的执行证据；本清单不把

@@ -163,7 +163,8 @@ jobs:
             rc=$?; echo "$rc" > "$RUNNER_TEMP/stable-gradle.rc"; exit $rc
 
       # stable 通道同样出一份逐例报告：证明被排除的只有清单里的 known-red，
-      # 其余 188 条仍按 174 通过 + 14 跳过执行；任何 known-red 漏进来或新增失败都判红。
+      # 其余用例（#118 集成基线 200 − 清单内 known-red）仍按正式回归执行：
+      # 任何 known-red 漏进来、清单外新增失败或 promoted 未通过都判红。
       - name: Judge stable suite (exact known RED exclusions)
         id: judge-stable
         if: ${{ always() && inputs.mode != 'full' && !contains(github.event.pull_request.labels.*.name, 'run-instrumented') }}

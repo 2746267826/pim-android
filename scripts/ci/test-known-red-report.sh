@@ -256,7 +256,9 @@ for entry in inventory["cases"]:
         case(entry["class"], entry["method"], "pass")
 for skip in inventory["baselineSkips"]:
     case(skip["class"], skip["method"], "skip", skip["reason"])
-formal = inventory["baseline"]["counts"]["tests"] - len(inventory["cases"]) - len(inventory["baselineSkips"])
+integration = inventory.get("integrationBaseline") or {}
+total = (integration.get("counts") or {}).get("tests") or inventory["baseline"]["counts"]["tests"]
+formal = total - len(inventory["cases"]) - len(inventory["baselineSkips"])
 for index in range(formal):
     case("com.example.FormalRegression", f"formal{index:03d}", "pass")
 root.set("tests", str(len(list(root))))
@@ -265,23 +267,29 @@ PY
 "$PYTHON" "$SCRIPT" --inventory "$REAL_INVENTORY" --results "$REAL_DIR/results" \
   --gradle-rc-file "$REAL_DIR/gradle.rc" --out "$REAL_DIR/report.md" >/dev/null 2>&1
 REAL_RC=$?
-if [ "$REAL_RC" = "0" ] && grep -Fq "预期业务失败（清单内） | 8 / 8" "$REAL_DIR/report.md" \
-   && grep -Fq "正式回归通过 | 174" "$REAL_DIR/report.md" \
+if [ "$REAL_RC" = "0" ] && grep -Fq "预期业务失败（清单内） | 5 / 8" "$REAL_DIR/report.md" \
+   && grep -Fq "正式回归通过 | 181" "$REAL_DIR/report.md" \
    && grep -Fq "跳过 | 14" "$REAL_DIR/report.md" \
-   && grep -Fq "实际用例总数 | 196（基线 196）" "$REAL_DIR/report.md"; then
-  ok "真实清单：174 通过 / 8 预期失败 / 14 跳过 / 196 总数"
+   && grep -Fq "实际用例总数 | 200（集成基线 200）" "$REAL_DIR/report.md"; then
+  ok "真实清单：181 通过 / 5 预期失败 / 14 跳过 / 200 总数（3 条已 promoted）"
 else
   bad "真实清单重构结果不符（rc=$REAL_RC）"; sed -n '1,40p' "$REAL_DIR/report.md"
 fi
 
 log "[16] 真实清单：任一条提前通过 → 红"
-"$PYTHON" - "$REAL_DIR/results/TEST-real-_app-.xml" "$TMP_ROOT/real-pass/TEST-real-_app-.xml" <<'PY'
-import os, re, sys
+"$PYTHON" - "$REAL_DIR/results/TEST-real-_app-.xml" "$TMP_ROOT/real-pass/TEST-real-_app-.xml" "$REAL_INVENTORY" <<'PY'
+import json, os, sys, xml.etree.ElementTree as ET
 src, dst = sys.argv[1], sys.argv[2]
 os.makedirs(os.path.dirname(dst), exist_ok=True)
-text = open(src, encoding="utf-8").read()
-text = text.replace('<failure>java.lang.AssertionError: 甲行应同时标出创建与最后编辑：登记首差</failure>', '')
-open(dst, "w", encoding="utf-8").write(text)
+inv = json.load(open(sys.argv[3], encoding="utf-8"))
+target = next(c for c in inv["cases"] if c["status"] == "known-red")
+tree = ET.parse(src)
+for node in tree.getroot().iter("testcase"):
+    if node.get("classname") == target["class"] and node.get("name") == target["method"]:
+        failure = node.find("failure")
+        if failure is not None:
+            node.remove(failure)
+tree.write(dst, encoding="utf-8", xml_declaration=True)
 PY
 printf '1\n' > "$TMP_ROOT/real-pass/gradle.rc"
 "$PYTHON" "$SCRIPT" --inventory "$REAL_INVENTORY" --results "$TMP_ROOT/real-pass" \
@@ -407,11 +415,13 @@ CLASS_RC=$?
 items_notclass="$(tr ',' '\n' < "$TMP_ROOT/filter-notclass.txt" | grep -c '#' || true)"
 items_class="$(tr ',' '\n' < "$TMP_ROOT/filter-class.txt" | grep -c '#' || true)"
 if [ "$NOTCLASS_RC" = "0" ] && [ "$CLASS_RC" = "0" ] \
-   && [ "$items_notclass" = "8" ] && [ "$items_class" = "8" ] \
+   && [ "$items_notclass" = "5" ] && [ "$items_class" = "8" ] \
+   && ! grep -Fq "libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause" "$TMP_ROOT/filter-notclass.txt" \
+   && grep -Fq "libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause" "$TMP_ROOT/filter-class.txt" \
    && [ -z "$(tr ',' '\n' < "$TMP_ROOT/filter-class.txt" | grep -Ev '^[^#]*#[^#]*$' || true)" ]; then
-  ok "known-red 与 all 各 8 条，且每条都带 #方法"
+  ok "stable 排除 5 条（3 条已 promoted 不再排除）、报告通道 8 条，且每条都带 #方法"
 else
-  bad "过滤器输出不是 8 条精确用例（notClass rc=$NOTCLASS_RC/$items_notclass, class rc=$CLASS_RC/$items_class）"
+  bad "过滤器输出不是 5/8 条精确用例（notClass rc=$NOTCLASS_RC/$items_notclass, class rc=$CLASS_RC/$items_class）"
 fi
 
 log "[19] 过滤器：整类登记（无方法名）被拒绝"
@@ -512,8 +522,10 @@ for entry in inv["cases"]:
     case(entry["class"], entry["method"], "pass")
 for skip in inv["baselineSkips"]:
     case(skip["class"], skip["method"], "skip", skip["reason"])
-formal = inv["baseline"]["counts"]["tests"] - len(inv["cases"]) - len(inv["baselineSkips"])
-for index in range(formal + sum(1 for e in inv["cases"] if e["status"] == "known-red")):
+integration = inv.get("integrationBaseline") or {}
+total = (integration.get("counts") or {}).get("tests") or inv["baseline"]["counts"]["tests"]
+formal = total - len(inv["cases"]) - len(inv["baselineSkips"])
+for index in range(formal):
     case("com.example.FormalRegression", f"formal{index:03d}", "pass")
 root.set("tests", str(len(list(root))))
 ET.ElementTree(root).write(sys.argv[2], encoding="utf-8", xml_declaration=True)
@@ -522,7 +534,7 @@ PY
   --gradle-rc-file "$STABLE_DIR/gradle.rc" --scope stable --out "$STABLE_DIR/report.md" >/dev/null 2>&1
 STABLE_RC=$?
 if [ "$STABLE_RC" = "0" ] && grep -Fq "判定范围 | stable 通道" "$STABLE_DIR/report.md"; then
-  ok "scope=stable：8 条 known-red 缺席仍为绿"
+  ok "scope=stable：5 条 known-red 缺席、3 条 promoted 用例通过仍为绿"
 else
   bad "scope=stable 判定不符（rc=$STABLE_RC）"; sed -n '1,25p' "$STABLE_DIR/report.md"
 fi
@@ -552,27 +564,29 @@ log "[24] 仓内基线 XML 与清单登记的 sha256/计数一致"
 "$PYTHON" - "$REAL_INVENTORY" "$ROOT" <<'PY'
 import hashlib, json, sys, xml.etree.ElementTree as ET
 inv = json.load(open(sys.argv[1], encoding="utf-8"))
-base = inv["baseline"]
-path = sys.argv[2] + "/" + base["xmlEvidence"]
-digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
-root = ET.parse(path).getroot()
-cases = list(root.iter("testcase"))
-counts = {
-    "tests": len(cases),
-    "failed": sum(1 for c in cases if c.find("failure") is not None),
-    "errors": sum(1 for c in cases if c.find("error") is not None),
-    "skipped": sum(1 for c in cases if c.find("skipped") is not None),
-}
-counts["passed"] = counts["tests"] - counts["failed"] - counts["errors"] - counts["skipped"]
 problems = []
-if digest != base["xmlSha256"]:
-    problems.append(f"sha256 不符：{digest}")
-for key, value in counts.items():
-    if value != base["counts"][key]:
-        problems.append(f"{key}={value} != {base['counts'][key]}")
+for label, base in (("baseline", inv["baseline"]), ("integrationBaseline", inv.get("integrationBaseline") or {})):
+    if not base:
+        continue
+    path = sys.argv[2] + "/" + base["xmlEvidence"]
+    digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    root = ET.parse(path).getroot()
+    cases = list(root.iter("testcase"))
+    counts = {
+        "tests": len(cases),
+        "failed": sum(1 for c in cases if c.find("failure") is not None),
+        "errors": sum(1 for c in cases if c.find("error") is not None),
+        "skipped": sum(1 for c in cases if c.find("skipped") is not None),
+    }
+    counts["passed"] = counts["tests"] - counts["failed"] - counts["errors"] - counts["skipped"]
+    if digest != base["xmlSha256"]:
+        problems.append(f"{label} sha256 不符：{digest}")
+    for key, value in counts.items():
+        if value != base["counts"][key]:
+            problems.append(f"{label} {key}={value} != {base['counts'][key]}")
+    print(f"  ✅ {label} XML sha256 一致，{counts}")
 if problems:
     print("  ❌ " + "; ".join(problems))
     raise SystemExit(1)
-print(f"  ✅ 基线 XML sha256 一致，{counts}")
 PY
-[ "$?" = "0" ] && ok "证据 XML 与清单绑定" || bad "证据 XML 与清单不一致"
+[ "$?" = "0" ] && ok "两份证据 XML 与清单绑定" || bad "证据 XML 与清单不一致"

@@ -210,13 +210,15 @@ def classify(inventory: dict[str, Any], records: dict[tuple[str, str], dict[str,
     inventory_cases = inventory["cases"]
     baseline_skips = {(s["class"], s["method"]): s for s in inventory["baselineSkips"]}
     baseline_tests = int(inventory["baseline"]["counts"]["tests"])
+    integration = inventory.get("integrationBaseline") or {}
+    integration_tests = int((integration.get("counts") or {}).get("tests") or baseline_tests)
     known_red_count = sum(1 for case in inventory_cases if case["status"] == STATUS_KNOWN_RED)
     if scope == SCOPE_INVENTORY:
         expected_total = len(inventory_cases)
     elif scope == SCOPE_STABLE:
-        expected_total = baseline_tests - known_red_count
+        expected_total = integration_tests - known_red_count
     else:
-        expected_total = baseline_tests
+        expected_total = integration_tests
 
     inventory_keys = {(case["class"], case["method"]) for case in inventory_cases}
     blocking: list[dict[str, Any]] = []
@@ -355,6 +357,7 @@ def classify(inventory: dict[str, Any], records: dict[tuple[str, str], dict[str,
         "tests": total_tests,
         "expected_tests": expected_total,
         "baseline_tests": baseline_tests,
+        "integration_tests": integration_tests,
         "scope": scope,
     }
     verdict = "PASS" if not blocking else "FAIL"
@@ -388,12 +391,16 @@ def render_markdown(inventory: dict[str, Any], verdict: dict[str, Any], meta: di
     scope_label = {
         SCOPE_INVENTORY: "清单内用例（报告通道）",
         SCOPE_STABLE: "stable 通道（已知 RED 已按清单逐条排除）",
-        SCOPE_SUITE: "完整套件（基线 196 例）",
+        SCOPE_SUITE: f"完整套件（集成基线 {counts['integration_tests']} 例）",
     }[counts["scope"]]
     add(f"| 判定范围 | {scope_label} |")
     add(f"| 清单 | `{meta['inventory_display']}`（sha256 `{meta['inventory_sha']}`） |")
     add(f"| 基线（清单登记） | `{baseline.get('commit')}`（检出 `{baseline.get('checkedOutCommit')}`，树 `{baseline.get('tree')}`） |")
     add(f"| 基线作业 | run `{baseline.get('run')}` / job `{baseline.get('job')}` / artifact `{baseline.get('artifact')}` |")
+    integration = inventory.get("integrationBaseline") or {}
+    if integration:
+        add(f"| 集成基线（#118） | `{integration.get('commit')}`（检出 `{integration.get('checkedOutCommit')}`，树 `{integration.get('tree')}`） |")
+        add(f"| 集成基线作业 | run `{integration.get('run')}` / job `{integration.get('job')}` / artifact `{integration.get('artifact')}` |")
     for key, label in (("sha", "本轮提交"), ("tree", "本轮树"), ("run", "本轮 run"),
                        ("job", "本轮 job"), ("artifact", "本轮 artifact"),
                        ("ref", "本轮 ref"), ("event", "本轮事件")):
@@ -414,9 +421,9 @@ def render_markdown(inventory: dict[str, Any], verdict: dict[str, Any], meta: di
     if counts["scope"] == SCOPE_INVENTORY:
         add(f"| 实际用例总数 | {counts['tests']}（应执行清单 {counts['expected_tests']}，stable 基线 {counts['baseline_tests']}） |")
     elif counts["scope"] == SCOPE_STABLE:
-        add(f"| 实际用例总数 | {counts['tests']}（stable 应执行 {counts['expected_tests']} = 基线 {counts['baseline_tests']} − 清单内 known-red） |")
+        add(f"| 实际用例总数 | {counts['tests']}（stable 应执行 {counts['expected_tests']} = 集成基线 {counts['integration_tests']} − 清单内 known-red） |")
     else:
-        add(f"| 实际用例总数 | {counts['tests']}（基线 {counts['baseline_tests']}） |")
+        add(f"| 实际用例总数 | {counts['tests']}（集成基线 {counts['integration_tests']}） |")
     add("")
 
     if verdict["blocking"]:

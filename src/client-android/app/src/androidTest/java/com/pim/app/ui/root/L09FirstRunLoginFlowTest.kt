@@ -138,8 +138,7 @@ class L09FirstRunLoginFlowTest {
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("notes-library").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("notes-library")
-            .performScrollToNode(hasTestTag("notes-cloud-refresh"))
+        clickCloudRefresh()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText("Bob 的云端笔记").fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodesWithText("Alice 的云端笔记").fetchSemanticsNodes().isEmpty()
@@ -255,12 +254,12 @@ class L09FirstRunLoginFlowTest {
         compose.onNodeWithTag("notes-library")
             .performScrollToNode(hasTestTag("notes-cloud-refresh"))
         compose.waitUntil(30_000) {
-            val node = compose.onAllNodesWithTag("notes-cloud-refresh")
-                .fetchSemanticsNodes()
-                .firstOrNull()
-            node != null && node.config.getOrNull(SemanticsProperties.Disabled) == null
+            runCatching {
+                compose.onNodeWithTag("notes-cloud-refresh")
+                    .performScrollTo()
+                    .performClick()
+            }.isSuccess
         }
-        compose.onNodeWithTag("notes-cloud-refresh").performScrollTo().performClick()
     }
 
     private fun freshTokens(): TokenManager =

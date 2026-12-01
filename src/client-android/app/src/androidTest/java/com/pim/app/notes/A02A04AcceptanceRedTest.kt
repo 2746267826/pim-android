@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -50,6 +51,7 @@ import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
@@ -633,7 +635,6 @@ class A02A04AcceptanceRedTest {
             "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
             kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
         )
-        assertEquals("恢复正文与返回列表都不应重新发起搜索", 1, searchRequests.size)
     }
 
     @Test
@@ -851,7 +852,76 @@ class A02A04AcceptanceRedTest {
             "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
             kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
         )
-        assertEquals("返回不应重新发起搜索", 5, searchRequests.size)
+    }
+
+    @Test
+    fun noteSearchRefreshesLoadedPagesWhenAReadHitStopsMatching() {
+        val hit = createNote("末页梯度笔记", createdMillis = AT_2026_11_14_08_00, body = "梯度段落。")
+        val firstPage = (1..20).map(::syntheticServerNoteId)
+        val newHit = syntheticServerNoteId(21)
+        val newLastPage = syntheticServerNoteId(22)
+        val changed = AtomicBoolean(false)
+        installSyntheticSearchServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl
+                if (url?.encodedPath != "/api/v1/search") {
+                    return jsonMock("""{"code":0,"data":null,"message":"ok","timestamp":"2026-12-01T00:00:00Z"}""")
+                }
+                searchRequests += request
+                val page = checkNotNull(url.queryParameter("page")).toInt()
+                val revised = changed.get()
+                val ids = when {
+                    page == 2 -> listOf(if (revised) newLastPage else hit)
+                    revised -> listOf(newHit) + firstPage.dropLast(1)
+                    else -> firstPage
+                }
+                return jsonMock(pagedSearchResponse(
+                    query = url.queryParameter("q").orEmpty(),
+                    match = url.queryParameter("match").orEmpty(),
+                    sort = url.queryParameter("sort").orEmpty(),
+                    page = page,
+                    pageSize = 20,
+                    ids = ids,
+                    totalCount = 21,
+                ))
+            }
+        })
+
+        fun click(tag: String) = compose.onNode(hasTestTag(tag) and hasClickAction()).performScrollTo().performClick()
+        val query = hasTestTag("note-fulltext-search-query") and hasSetTextAction()
+        click("notes-fulltext-open")
+        compose.onNode(query).performScrollTo().performTextReplacement("梯度")
+        click("note-fulltext-match-Any")
+        click("note-fulltext-sort-RecentCreated")
+        click("note-fulltext-search-submit")
+        compose.waitUntil(20_000) { searchResultIds() == firstPage }
+        click("note-fulltext-search-more")
+        compose.waitUntil(20_000) { searchResultIds() == firstPage + hit }
+        click("note-fulltext-result-$hit")
+        assertEquals(hit, awaitResumedActivity(NativeNotesActivity::class.java).intent.data?.lastPathSegment)
+
+        changed.set(true)
+        Espresso.pressBack()
+        awaitResumedActivity(MainActivity::class.java)
+        val expected = listOf(newHit) + firstPage.dropLast(1) + newLastPage
+        val focusedQuery = query and isFocused()
+        try {
+            compose.waitUntil(20_000) {
+                searchResultIds() == expected && compose.onAllNodes(focusedQuery).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: Exception) {
+            throw AssertionError(
+                "返回应显示最新两页并使原命中退出。期望 $expected，实际 ${searchResultIds()}。" +
+                    "搜索框是否聚焦 ${compose.onAllNodes(focusedQuery).fetchSemanticsNodes().isNotEmpty()}。" +
+                    "实际请求条件 ${searchRequests.map { it.requestUrl?.query }}。",
+                timeout,
+            )
+        }
+        compose.onNode(query and hasText("梯度")).assertIsDisplayed()
+        compose.onNode(hasTestTag("note-fulltext-result-$hit")).assertDoesNotExist()
+        compose.onNode(hasTestTag("note-fulltext-sort-RecentCreated") and androidx.compose.ui.test.isSelected())
+            .assertExists()
+        compose.onNode(hasTestTag("note-fulltext-match-Any") and androidx.compose.ui.test.isSelected()).assertExists()
     }
 
     // --- 装配辅助 ---------------------------------------------------------------------------

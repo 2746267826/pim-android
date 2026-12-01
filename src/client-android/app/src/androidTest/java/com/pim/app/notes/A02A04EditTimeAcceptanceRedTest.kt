@@ -132,7 +132,8 @@ class A02A04EditTimeAcceptanceRedTest {
         val firstEditedAt = requireNotNull(firstNote.lastEditedAtMillis)
 
         // 读本篇冻结输入，核对正文、创建值和录音会话身份，并从包根读组包时刻。
-        val early = NoteMaterialStore.at(context.noBackupFilesDir).read(versionId)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val early = store.read(versionId)
         assertEquals("固定输入应对应本篇", id, early.document.id)
         assertEquals(
             "首次冻结只应包含本篇这次录音会话",
@@ -172,7 +173,7 @@ class A02A04EditTimeAcceptanceRedTest {
         assertEquals("首次保存录音材料不得改写本机正文", bodyBefore, notes.state.value.documents.getValue(id).blocks)
 
         // 同一冻结版本在 prepare 之后字节一致，身份与保存时刻都不随准备推进。
-        val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
+        val snapshot = store.uploadSnapshot(versionId)
         assertEquals("材料身份应对应本篇", id, snapshot.noteId)
         assertEquals("同一版本 prepare 前后 input 不变", earlyInputJson, snapshot.inputJson)
         scrollToRow(id)

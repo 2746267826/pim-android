@@ -190,12 +190,7 @@ jobs:
           disable-animations: true
           working-directory: src/client-android
           script: |
-            if [ "${{ inputs.suite || 'a02-07' }}" = "a04-search" ]; then
-              export A04_TEST_CLASSES="${{ inputs.test_classes }}"
-              bash "${{ github.workspace }}/qa-harness/scripts/qa/a04-search-forensics.sh"
-            else
-              bash "${{ github.workspace }}/qa-harness/scripts/qa/a02-07-forensics.sh"
-            fi
+            if [ "${{ inputs.suite || 'a02-07' }}" = "a04-search" ]; then A04_TEST_CLASSES="${{ inputs.test_classes }}" bash "${{ github.workspace }}/qa-harness/scripts/qa/a04-search-forensics.sh"; else bash "${{ github.workspace }}/qa-harness/scripts/qa/a02-07-forensics.sh"; fi
 
       - name: Collect isolated host evidence
         if: always()

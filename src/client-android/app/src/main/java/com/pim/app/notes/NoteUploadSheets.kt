@@ -198,6 +198,7 @@ internal fun NoteLibraryStatusDetails(
     processing: NoteProcessingEntry?,
     offline: Boolean,
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit,
+    onOpenUploadHistory: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     val style = MaterialTheme.typography.bodySmall
@@ -223,6 +224,10 @@ internal fun NoteLibraryStatusDetails(
                 style = style,
             )
             job.problem?.let { Text(it, style = style, color = MaterialTheme.colorScheme.error) }
+            TextButton(
+                onClick = onOpenUploadHistory,
+                modifier = Modifier.testTag("note-list-status-upload-history-$noteId"),
+            ) { Text("查看关联上传记录") }
             val hasCompleteReceipt = job.serverUpload?.let { receipt ->
                 receipt.noteId == job.noteId && receipt.versionId == job.versionId &&
                     receipt.phase in setOf("Uploaded", "Conflict") &&

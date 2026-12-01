@@ -398,7 +398,7 @@ class A02A04AcceptanceRedTest {
         assertFalse("成功重读不得进入读取失败状态", notes.state.value.loadFailed)
         assertNull("成功重读不得留下刷新失败状态", notes.state.value.refreshFailure)
         assertNull("读回后仓库不得再有该笔记文档", notes.state.value.documents[kept])
-        val emptyResults = hasText("没有匹配的本机笔记")
+        val emptyResults = hasText("没有匹配的笔记")
         compose.waitUntil(20_000) {
             compose.onAllNodes(emptyResults).fetchSemanticsNodes().isNotEmpty()
         }

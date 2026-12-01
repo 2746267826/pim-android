@@ -95,6 +95,12 @@ class NativeNotesAppearanceStateTest {
             attached
         }
         val web = checkNotNull(webOrNull(targetId))
+        compose.waitUntil(15_000) {
+            eval(web, "document.querySelector('.tiptap')?.getAttribute('contenteditable')") == "\"true\""
+        }
+        compose.waitUntil(15_000) {
+            eval(web, "document.querySelector('.tiptap')?.textContent?.contains('第5段')") == "true"
+        }
 
         eval(
             web,
@@ -103,7 +109,15 @@ class NativeNotesAppearanceStateTest {
                 "const s=getSelection();s.removeAllRanges();s.addRange(r);e.focus();" +
                 "document.execCommand('insertText',false,'切换前输入');true",
         )
-        compose.waitUntil(15_000) { note().blocks[4].string("text").contains("切换前输入") }
+        try {
+            compose.waitUntil(15_000) { note().blocks[4].string("text").contains("切换前输入") }
+        } catch (error: Throwable) {
+            throw AssertionError(
+                "typed suffix did not reach the note: snapshot=${eval(web, "window.PimEditor.snapshot(true)")}, " +
+                    "block=${note().blocks[4].string("text")}",
+                error,
+            )
+        }
         compose.waitUntil(15_000) {
             model.notes.state.value.savedRevisions[noteId] == note().revision
         }

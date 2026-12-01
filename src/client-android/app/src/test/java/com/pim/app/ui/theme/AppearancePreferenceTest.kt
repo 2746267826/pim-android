@@ -9,6 +9,7 @@ import com.pim.app.TestPimApp
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -101,6 +102,19 @@ class AppearancePreferenceTest {
         assertEquals(AppearanceMode.FollowSystem, AppearancePreference(unreadable).mode.value)
         AppearancePreference.applyAtStartup(unreadable)
         assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, AppCompatDelegate.getDefaultNightMode())
+    }
+
+    @Test
+    fun unreadableStoreKeepsTheVisibleChoiceAndReportsTheSaveFailure() {
+        val unreadable = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+                throw SecurityException("injected unreadable preference store")
+        }
+        val preference = AppearancePreference(unreadable)
+
+        assertFalse(preference.select(AppearanceMode.Dark))
+        assertEquals(AppearanceMode.Dark, preference.mode.value)
+        assertNotNull(preference.saveError.value)
     }
 
     @Test

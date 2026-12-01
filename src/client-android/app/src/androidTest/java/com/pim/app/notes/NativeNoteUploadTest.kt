@@ -753,24 +753,21 @@ class NativeNoteUploadTest {
         val guard = deps.usage().acquire("version:$versionA")
         val attemptsBeforeClose = jobs.read(job.id).retention.attempts
         var late: java.io.Closeable? = null
-        val protected = try {
+        try {
             finishEditorAndAwaitHoldRelease(noteId)
             awaitBackgroundRetentionAttempt(job.id, attemptsBeforeClose)
             val guarded = jobs.read(job.id)
             assertEquals(NoteRetentionState.Protected, guarded.retention.state)
             assertTrue("自动清理必须被版本占用挡住：${guarded.retention.reason}",
                 guarded.retention.reason.orEmpty().contains("固定版本"))
-            val engine = retentionEngine(
-                usage = deps.usage(),
-                beforeRetirement = {
-                    guard.close()
-                    late = deps.usage().acquire("note:$noteId")
-                },
-            )
-            runBlocking { engine.attempt(job.id) }
         } finally {
             guard.close()
         }
+        val engine = retentionEngine(
+            usage = deps.usage(),
+            beforeRetirement = { late = deps.usage().acquire("note:$noteId") },
+        )
+        val protected = runBlocking { engine.attempt(job.id) }
 
         try {
             assertEquals(NoteRetentionState.Protected, protected.retention.state)
@@ -812,21 +809,18 @@ class NativeNoteUploadTest {
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         val guard = deps.usage().acquire("version:$versionA")
         val attemptsBeforeClose = jobs.read(job.id).retention.attempts
-        val failed = try {
+        try {
             finishEditorAndAwaitHoldRelease(noteId)
             awaitBackgroundRetentionAttempt(job.id, attemptsBeforeClose)
             val guarded = jobs.read(job.id)
             assertEquals(NoteRetentionState.Protected, guarded.retention.state)
             assertTrue("自动清理必须被版本占用挡住：${guarded.retention.reason}",
                 guarded.retention.reason.orEmpty().contains("固定版本"))
-            val engine = retentionEngine(
-                usage = deps.usage(),
-                deleteBlobFile = { false },
-                beforeRetirement = { guard.close() },
-            )
-            runBlocking { engine.attempt(job.id) }
         } finally {
             guard.close()
+        }
+        val failed = runBlocking {
+            retentionEngine(usage = deps.usage(), deleteBlobFile = { false }).attempt(job.id)
         }
 
         assertEquals(NoteRetentionState.Failed, failed.retention.state)

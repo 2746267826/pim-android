@@ -11,6 +11,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
@@ -50,7 +51,7 @@ class NativeNotesActivity : ComponentActivity() {
         if (recordingRequests.onPermissionResult() == null) return@registerForActivityResult
         attemptPendingRecording()
     }
-    private val gallery = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    private val gallery = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) { model.cancelMaterial(); model.tell("已取消插入照片") }
         else model.importPhoto({ contentResolver.openInputStream(uri) ?: error("Cannot read photo") })
     }
@@ -154,7 +155,12 @@ class NativeNotesActivity : ComponentActivity() {
                     onRetry = model.notes::retry, photoFile = model.notes::photoFile,
                     onInsertPhoto = { id, anchor, capture ->
                         if (capture) takePhoto(id, anchor) else {
-                            try { model.prepareMaterial(id, anchor); gallery.launch("image/*") }
+                            try {
+                                model.prepareMaterial(id, anchor)
+                                gallery.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
                             catch (_: Exception) { model.cancelMaterial(); model.tell("无法保存插入位置或没有可用的照片选择器，原材料保留") }
                         }
                     },
@@ -208,6 +214,8 @@ class NativeNotesActivity : ComponentActivity() {
                     legacyMigrationActions = legacyMigrationActions,
                     onRequestRecordingPermissions = { model.selectedId.value?.let { requestRecording(it) } },
                     onOpenRecordingSettings = ::openRecordingSettings,
+                    photoDisplayFile = model.notes::photoDisplayFile,
+                    onPhotoEdit = model::updatePhotoEdit,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
                             NoteArtifactOverlay(

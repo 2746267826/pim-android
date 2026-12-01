@@ -194,6 +194,39 @@ class NoteFileStore(private val root: File) {
             ?: File(directory(id), "assets/$asset.jpg")
     }
 
+    /**
+     * Returns the body-display projection. The original photo file is never rewritten:
+     * derived bytes are a replaceable cache keyed by the edit recipe digest.
+     */
+    @Synchronized
+    fun photoDisplayFile(id: String, block: JsonObject): File {
+        require(block.string("kind") == "photo")
+        val edit = PhotoEdit.parse(block) ?: return photoFile(id, block.string("assetId"))
+        return renderPhotoDerived(id, block, edit)
+    }
+
+    @Synchronized
+    fun renderPhotoDerived(id: String, block: JsonObject, edit: PhotoEdit, maxSize: Int = 2400): File {
+        edit.validate()
+        require(block.string("kind") == "photo")
+        val target = File(directory(id), ".derived/${block.string("id")}-${edit.digest()}.jpg")
+        if (target.isFile && target.length() > 0) return target
+        val original = photoFile(id, block.string("assetId"))
+        require(original.isFile) { "Missing original photo" }
+        val bitmap = PhotoEditRenderer.render(original, edit, maxSize)
+            ?: error("Edited photo cannot be decoded")
+        try {
+            atomicWrite(target) { stream ->
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream)) {
+                    "Cannot encode derived photo"
+                }
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        return target
+    }
+
     @Synchronized fun exportDocument(note: NoteDocument, output: OutputStream) {
         note.validate()
         prepareInk(note, regenerate = true)

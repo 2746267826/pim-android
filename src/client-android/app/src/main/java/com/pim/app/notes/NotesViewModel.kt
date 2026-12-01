@@ -593,6 +593,26 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun updatePhotoEdit(id: String, blockId: String, edit: JsonObject?) {
+        if (busy.value) return
+        mutableBusy.value = true
+        viewModelScope.launch {
+            try {
+                notes.updatePhotoEdit(id, blockId, edit)
+                tell(
+                    if (edit == null) "已还原原图；原图文件未改变"
+                    else "图片编辑已保存，正文显示派生图；原图仍保留"
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                tell("图片编辑未保存；正文和原图未改变")
+            } finally {
+                mutableBusy.value = false
+            }
+        }
+    }
+
     fun export(note: NoteDocument, open: () -> java.io.OutputStream) {
         mutableBusy.value = true
         viewModelScope.launch {

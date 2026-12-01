@@ -25,6 +25,7 @@ import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -63,6 +64,8 @@ fun NativeNotesScreen(
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
     onContinueRecording: (RecordingSession) -> Unit = {},
+    photoDisplayFile: (String, JsonObject) -> File = { noteId, block -> photoFile(noteId, block.string("assetId")) },
+    onPhotoEdit: (String, String, JsonObject?) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -97,6 +100,13 @@ fun NativeNotesScreen(
                 var showAbout by rememberSaveable { mutableStateOf(false) }
                 var showSaveStatus by rememberSaveable { mutableStateOf(false) }
                 var showRecordingConflict by remember(note.id) { mutableStateOf(false) }
+                var photoViewerId by rememberSaveable { mutableStateOf<String?>(null) }
+                var photoEditorId by rememberSaveable { mutableStateOf<String?>(null) }
+                var photoDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+                // These payloads can contain a full stroke recipe. Keep them out of the saved-state
+                // Bundle so a large edit cannot make configuration changes fail with a size limit.
+                var photoClipboardJson by remember { mutableStateOf<String?>(null) }
+                var deletedPhotoJson by remember { mutableStateOf<String?>(null) }
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 val list = rememberLazyListState()
@@ -121,6 +131,13 @@ fun NativeNotesScreen(
                 val lastMarkdown = note.blocks.lastOrNull { it.string("kind") == "markdown" }
                 val showTextTools = editor.activeRichBlock != null && !preview && !busy && !committing
                 val dockClearance = d.noteDockClearance + if (showTextTools) d.minimumTouchTarget + d.spaceSmall else 0.dp
+                val photoClipboard = remember(photoClipboardJson) {
+                    photoClipboardJson?.let(PhotoClipboardEntry::decode)
+                }
+                val deletedPhoto = remember(deletedPhotoJson) {
+                    deletedPhotoJson?.let(DeletedPhoto::decode)
+                }?.takeIf { it.noteId == note.id && it.revision == note.revision }
+                val context = androidx.compose.ui.platform.LocalContext.current
                 fun leaveInput() { keyboard?.hide(); focus.clearFocus() }
                 fun afterInput(action: (NoteDocument) -> Unit) {
                     if (busy || committing) return
@@ -129,6 +146,80 @@ fun NativeNotesScreen(
                         try { editor.withCommitted(before = ::leaveInput) { action(checkNotNull(readDocument(note.id))) } }
                         catch (_: Exception) { onProblem("尚未确认正文输入或操作完成，原材料保留；请核对内容后重试。") }
                         finally { committing = false }
+                    }
+                }
+                fun copyPhoto(block: JsonObject, mode: PhotoClipboardMode) {
+                    val entry = PhotoClipboardEntry(mode, note.id, block.string("id"), block)
+                    photoClipboardJson = entry.encode()
+                    onProblem(
+                        if (mode == PhotoClipboardMode.Cut)
+                            "图片已剪切；在正文选好位置后，点“插入 → 粘贴照片”移动块。"
+                        else "图片已复制；在正文选好位置后，点“插入 → 粘贴照片”。"
+                    )
+                }
+                fun pastePhoto() {
+                    val entry = photoClipboard ?: return
+                    afterInput { current ->
+                        try {
+                            onChange(current.id) { document ->
+                                entry.paste(document, editor.insertion(current))
+                            }
+                            if (entry.mode == PhotoClipboardMode.Cut) photoClipboardJson = null
+                            onProblem(
+                                if (entry.mode == PhotoClipboardMode.Cut)
+                                    "照片已移动到当前位置；原图材料未改变"
+                                else "已在当前位置粘贴照片副本；原图材料未改变"
+                            )
+                        } catch (error: Exception) {
+                            onProblem(
+                                error.message?.takeIf { it.isNotBlank() }
+                                    ?: "粘贴位置已变化或剪切来源不存在，未粘贴；原图保留"
+                            )
+                        }
+                    }
+                }
+                fun deletePhoto(blockId: String) {
+                    photoDeleteId = null
+                    afterInput { current ->
+                        val index = current.blocks.indexOfFirst { it.string("id") == blockId }
+                        val block = current.blocks.getOrNull(index)
+                        if (block == null) {
+                            onProblem("照片已不在正文中，未删除")
+                            return@afterInput
+                        }
+                        try {
+                            onChange(current.id) { it.removeBlock(blockId) }
+                            deletedPhotoJson = DeletedPhoto(current.id, index, current.revision + 1, block).encode()
+                        } catch (_: Exception) {
+                            onProblem("照片未删除；正文和原图未改变")
+                        }
+                    }
+                }
+                fun restoreDeletedPhoto() {
+                    val pending = deletedPhoto ?: return
+                    afterInput { current ->
+                        try {
+                            onChange(current.id) {
+                                it.insertBlockAt(pending.index.coerceIn(0, it.blocks.size), pending.block)
+                            }
+                            deletedPhotoJson = null
+                        } catch (_: Exception) {
+                            onProblem("撤销删除失败；原图仍保留")
+                        }
+                    }
+                }
+                fun copyDisplayedPhoto(block: JsonObject) {
+                    scope.launch {
+                        val result = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                copyPhotoToSystemClipboard(context, photoDisplayFile(note.id, block)).getOrThrow()
+                            }
+                        }
+                        result.onSuccess {
+                            onProblem("当前显示的图片已复制到系统剪贴板")
+                        }.onFailure {
+                            onProblem("系统未允许复制图片到剪贴板；原图和正文未改变")
+                        }
                     }
                 }
                 val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
@@ -168,6 +259,17 @@ fun NativeNotesScreen(
                                 }
                                 item(key = "alerts") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                        deletedPhoto?.let {
+                                            PimStatusBanner(
+                                                "照片已从正文删除；原图仍保留在本机。",
+                                                PimStatusTone.Info,
+                                                Modifier.testTag("photo-delete-undo"),
+                                            )
+                                            TextButton(
+                                                onClick = ::restoreDeletedPhoto,
+                                                modifier = Modifier.testTag("photo-delete-undo-action"),
+                                            ) { Text("撤销删除") }
+                                        }
                                         if (note.id in state.errors) {
                                             PimStatusBanner(
                                                 "保存失败：${saveProblem ?: "本机文件写入失败"}。" +
@@ -263,7 +365,20 @@ fun NativeNotesScreen(
                                                 }
                                                 if (kotlin.math.abs(distance) > 1f) list.scrollBy(distance)
                                             } })
-                                        "photo" -> PhotoBlockView(photoFile(note.id, block.string("assetId")))
+                                        "photo" -> PhotoBlockItem(
+                                            block = block,
+                                            displayFile = { photoDisplayFile(note.id, block) },
+                                            actionsEnabled = !busy && !committing && !preview,
+                                            onView = { photoViewerId = block.string("id") },
+                                            onEdit = { photoEditorId = block.string("id") },
+                                            onRestoreOriginal = {
+                                                afterInput { onPhotoEdit(note.id, block.string("id"), null) }
+                                            },
+                                            onCopy = { copyPhoto(block, PhotoClipboardMode.Copy) },
+                                            onCut = { copyPhoto(block, PhotoClipboardMode.Cut) },
+                                            onCopyToClipboard = { copyDisplayedPhoto(block) },
+                                            onDelete = { photoDeleteId = block.string("id") },
+                                        )
                                         "ink" -> InkCard(block.string("id"), inkOf(block), preview || busy || committing) { ink ->
                                             onChange(note.id) { doc -> doc.replaceBlock(block.string("id")) { withInk(it, ink) } }
                                         }
@@ -276,6 +391,39 @@ fun NativeNotesScreen(
                                 }
                             }
                         }
+                    }
+                    note.blocks.firstOrNull { it.string("id") == photoViewerId }?.let { block ->
+                        PhotoViewerDialog(
+                            displayFile = { photoDisplayFile(note.id, block) },
+                            onClose = { photoViewerId = null },
+                        )
+                    }
+                    note.blocks.firstOrNull { it.string("id") == photoEditorId }?.let { block ->
+                        PhotoEditDialog(
+                            originalFile = { photoFile(note.id, block.string("assetId")) },
+                            initialEdit = PhotoEdit.parse(block),
+                            onCancel = { photoEditorId = null },
+                            onSave = { edit ->
+                                photoEditorId = null
+                                onPhotoEdit(note.id, block.string("id"), edit?.encode())
+                            },
+                        )
+                    }
+                    note.blocks.firstOrNull { it.string("id") == photoDeleteId }?.let { block ->
+                        AlertDialog(
+                            onDismissRequest = { photoDeleteId = null },
+                            title = { Text("删除这张照片？") },
+                            text = { Text("照片会从正文移除；原图按历史材料保留在本机。删除后可立即撤销这个图片块。") },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = { deletePhoto(block.string("id")) },
+                                    modifier = Modifier.testTag("photo-delete-confirm"),
+                                ) { Text("删除照片") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { photoDeleteId = null }) { Text("取消") }
+                            },
+                        )
                     }
                     NoteEditorTopBar(saved, note.id in state.errors, busy || committing, preview,
                         onBack = { afterInput { onOpen(null) } },
@@ -325,6 +473,8 @@ fun NativeNotesScreen(
                         }, onPauseResume = onPauseResume,
                         onRecordings = { leaveInput(); showRecordings = true },
                         onPhoto = { capture -> afterInput { current -> onInsertPhoto(current.id, editor.insertion(current), capture) } },
+                        onPastePhoto = ::pastePhoto,
+                        photoPasteAvailable = photoClipboard != null,
                         onInk = { afterInput { current -> onChange(current.id) { it.insert(editor.insertion(current), inkBlock(d.noteDefaultInkWidth.value)) } } },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(d.spaceLarge),
                         interruptedSession = ownInterrupted)

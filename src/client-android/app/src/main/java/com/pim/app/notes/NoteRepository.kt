@@ -164,6 +164,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     fun retry(id: String) { pending.trySend(id) }
     fun photoFile(noteId: String, assetId: String) = store.photoFile(noteId, assetId)
+    fun photoDisplayFile(noteId: String, block: JsonObject) = store.photoDisplayFile(noteId, block)
     fun saveInsertion(anchor: NoteInsertion) = store.saveInsertion(anchor)
     fun readInsertion(token: String) = store.readInsertion(token)
     fun removeInsertion(token: String) = store.removeInsertion(token)
@@ -216,6 +217,31 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         check(state.value.loaded && state.value.documents.containsKey(id)) { "Target document is unavailable" }
         val block = open().use { store.importPhoto(id, it) }
         update(id) { it.insert(anchor, block) }
+    }
+
+    suspend fun updatePhotoEdit(id: String, blockId: String, edit: JsonObject?) = withContext(Dispatchers.IO) {
+        initialize()
+        val note = state.value.documents[id] ?: error("Target document is unavailable")
+        val block = note.blocks.firstOrNull {
+            it.string("id") == blockId && it.string("kind") == "photo"
+        } ?: error("Photo block is no longer present")
+        val parsed = edit?.let {
+            PhotoEdit.fromJson(it).also { photoEdit -> photoEdit.validate() }
+        }
+        if (parsed != null) {
+            // Generate the display projection first. A failure leaves the note and original bytes untouched.
+            store.renderPhotoDerived(id, block, parsed, maxSize = 2400)
+        }
+        update(id) { current ->
+            current.replaceBlock(blockId) { currentBlock ->
+                require(currentBlock.string("kind") == "photo" &&
+                    currentBlock.string("assetId") == block.string("assetId")) {
+                    "Photo identity changed while editing"
+                }
+                val original = JsonObject(currentBlock - PhotoEdit.KEY)
+                if (parsed == null) original else JsonObject(original + (PhotoEdit.KEY to parsed.encode()))
+            }
+        }
     }
 
     suspend fun exportDocument(note: NoteDocument, open: () -> OutputStream) = withContext(Dispatchers.IO) {

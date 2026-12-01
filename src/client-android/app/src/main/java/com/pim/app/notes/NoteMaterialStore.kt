@@ -179,15 +179,25 @@ class NoteMaterialStore(
         require(note.blocks.none { it.string("kind") == "legacyQuickNote" }) {
             "旧快速记录附件仅保留授权引用，不能作为完整材料上传或导出；原始记录仍保存在来源服务器。"
         }
+        val seenPhotoAssets = mutableMapOf<String, String>()
         note.blocks.forEach { block -> when (block.string("kind")) {
             "markdown" -> Unit
             "photo" -> {
                 val hash = block.string("sha256")
                 require(validMaterialDigest(hash) && block.string("mimeType") in setOf("image/jpeg", "image/png", "image/webp"))
-                result += Source(NoteFileStore.photoPath(block), NoteMaterialKind.Photo, blockId = block.string("id"), expectedHash = hash) {
-                    val file = notes.photoFile(note.id, block.string("assetId"))
-                    require(file.isFile) { "Missing photo" }
-                    Content(file.length()) { file.inputStream() }
+                // Copy/paste reuses the same original asset across independent body blocks.
+                // The material manifest keeps one file per original asset, not one per block.
+                val assetId = block.string("assetId")
+                val previousHash = seenPhotoAssets.putIfAbsent(assetId, hash)
+                require(previousHash == null || previousHash == hash) {
+                    "Same photo asset is referenced with different content"
+                }
+                if (previousHash == null) {
+                    result += Source(NoteFileStore.photoPath(block), NoteMaterialKind.Photo, blockId = block.string("id"), expectedHash = hash) {
+                        val file = notes.photoFile(note.id, block.string("assetId"))
+                        require(file.isFile) { "Missing photo" }
+                        Content(file.length()) { file.inputStream() }
+                    }
                 }
             }
             "ink" -> result += Source(NoteFileStore.inkPath(block), NoteMaterialKind.InkPreview, blockId = block.string("id")) {

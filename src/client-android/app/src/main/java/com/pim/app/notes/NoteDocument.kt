@@ -54,6 +54,20 @@ data class NoteDocument(val source: JsonObject) {
         return withBlocks(blocks.take(index) + listOf(before, block, after) + blocks.drop(index + 1))
     }
 
+    fun removeBlock(id: String): NoteDocument {
+        require(blocks.any { it.string("id") == id }) { "Block no longer exists" }
+        val remaining = blocks.filterNot { it.string("id") == id }
+        require(remaining.isNotEmpty()) { "A note must keep at least one block" }
+        return withBlocks(remaining)
+    }
+
+    fun insertBlockAt(index: Int, block: JsonObject): NoteDocument {
+        require(index in 0..blocks.size) { "Block insertion index is out of range" }
+        require(validNoteId(block.string("id")))
+        require(blocks.none { it.string("id") == block.string("id") }) { "Duplicate block identity" }
+        return withBlocks(blocks.toMutableList().apply { add(index, block) })
+    }
+
     fun validate() {
         require(source.getValue("schemaVersion").jsonPrimitive.int == 1) { "Unsupported note version" }
         require(validNoteId(id) && revision >= 0 && title.length <= 500)
@@ -62,7 +76,10 @@ data class NoteDocument(val source: JsonObject) {
             require(validNoteId(it.string("id")))
             when (it.string("kind")) {
                 "markdown" -> it.string("text")
-                "photo" -> require(validNoteId(it.string("assetId")))
+                "photo" -> {
+                    require(validNoteId(it.string("assetId")))
+                    PhotoEdit.parse(it)?.validate()
+                }
                 "ink" -> inkOf(it).validate()
             }
         }

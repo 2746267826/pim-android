@@ -8,6 +8,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -28,6 +31,17 @@ fun PimAppTheme(
         AppearanceMode.FollowSystem -> systemDark
         AppearanceMode.Light -> false
         AppearanceMode.Dark -> true
+    }
+    val view = LocalView.current
+    val lastAppearance = remember { mutableStateOf(appearance) }
+    LaunchedEffect(appearance) {
+        if (lastAppearance.value == appearance) return@LaunchedEffect
+        lastAppearance.value = appearance
+        // AppCompat updates the Activity Resources for a manual choice, but with
+        // configChanges="uiMode" it does not dispatch that change to the view tree. Refresh
+        // Compose's configuration so returning to FollowSystem does not keep a stale dark
+        // override from the previous manual choice.
+        view.dispatchConfigurationChanged(view.context.resources.configuration)
     }
     PimTheme(darkTheme = dark) {
         PimSystemBars()

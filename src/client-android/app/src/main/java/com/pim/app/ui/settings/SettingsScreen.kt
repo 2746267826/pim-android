@@ -2,6 +2,7 @@ package com.pim.app.ui.settings
 
 import com.pim.app.BuildConfig
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -86,6 +87,7 @@ import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.ui.components.PimSection
 import com.pim.app.ui.permissions.permissionSettingRows
 import com.pim.app.ui.status.repeatConnectionProbePolling
+import com.pim.app.ui.theme.AppearanceMode
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.time.Instant
@@ -102,6 +104,9 @@ fun SettingsScreen(
      */
     scrollToPolicyTransitionHistory: Boolean = false,
     onPolicyTransitionHistoryScrolled: () -> Unit = {},
+    appearance: AppearanceMode = AppearanceMode.FollowSystem,
+    appearanceSaveError: String? = null,
+    onAppearanceChange: (AppearanceMode) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     keepAliveViewModel: KeepAliveViewModel = hiltViewModel(),
     eventMuteViewModel: EventMuteViewModel = hiltViewModel()
@@ -115,10 +120,13 @@ fun SettingsScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scrollState = rememberScrollState()
     val policyHistoryRequester = remember { BringIntoViewRequester() }
+
+    BackHandler(enabled = showAppearance) { showAppearance = false }
 
     // REQ-3（D-10）：从状态页告警的动作按钮进来时，把「策略切换历史」板块滚进视野。
     LaunchedEffect(scrollToPolicyTransitionHistory) {
@@ -171,6 +179,17 @@ fun SettingsScreen(
             onToggleManual = keepAliveViewModel::setManualCompleted,
             onBack = { showGuidance = false },
             modifier = modifier
+        )
+        return
+    }
+
+    if (showAppearance) {
+        AppearanceScreen(
+            appearance = appearance,
+            saveError = appearanceSaveError,
+            onSelect = onAppearanceChange,
+            onBack = { showAppearance = false },
+            modifier = modifier,
         )
         return
     }
@@ -238,6 +257,31 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("设置", style = MaterialTheme.typography.titleLarge)
+
+        PimSection("外观") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAppearance = true }
+                    .testTag("settings-appearance")
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("外观")
+                    Text(
+                        text = appearance.appearanceLabel(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    Icons.Default.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         PimSection("API 地址") {
             OutlinedTextField(

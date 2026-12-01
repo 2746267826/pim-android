@@ -12,7 +12,7 @@ import org.junit.Test
 
 class PimThemeTokensTest {
     @Test
-    fun primaryKeepsPimBlueAndSurfaceTintUsesTheSameResource() {
+    fun primaryKeepsPimBlueAndDarkSurfaceTintStaysBlack() {
         assertEquals(Color(0xFF1D63D8), PimLightColorScheme.primary)
         assertEquals(PimLightColorScheme.primary, PimLightColorScheme.surfaceTint)
         assertEquals(Color(0xFF93B7FF), PimDarkColorScheme.primary)

@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.mobile.sync.MobileSyncScheduler
@@ -12,6 +14,7 @@ import com.pim.app.recovery.ForegroundRecoveryObserver
 import com.pim.app.recovery.RunningStateRestorer
 import com.pim.app.ui.root.PimDestination
 import com.pim.app.ui.root.PimRootScreen
+import com.pim.app.ui.theme.AppearancePreference
 import dagger.hilt.android.AndroidEntryPoint
 import timber.log.Timber
 import javax.inject.Inject
@@ -25,12 +28,24 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var runningStateRestorer: RunningStateRestorer
 
+    @Inject
+    lateinit var appearancePreference: AppearancePreference
+
     private val activeDestination = mutableStateOf(PimDestination.Today)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         activeDestination.value = resolveDestination(intent)
-        setContent { PimRootScreen(initialDestination = activeDestination.value) }
+        setContent {
+            val appearance by appearancePreference.mode.collectAsStateWithLifecycle()
+            val appearanceSaveError by appearancePreference.saveError.collectAsStateWithLifecycle()
+            PimRootScreen(
+                initialDestination = activeDestination.value,
+                appearance = appearance,
+                appearanceSaveError = appearanceSaveError,
+                onAppearanceChange = { mode -> appearancePreference.select(mode) },
+            )
+        }
         lifecycle.addObserver(
             ForegroundRecoveryObserver(
                 scope = lifecycleScope,

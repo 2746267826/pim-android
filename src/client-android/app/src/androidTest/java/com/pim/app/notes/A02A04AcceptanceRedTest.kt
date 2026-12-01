@@ -358,7 +358,7 @@ class A02A04AcceptanceRedTest {
         assertTrue("读回后仓库不得再有该笔记行：${notes.state.value.entries.map { it.id }}",
             notes.state.value.entries.none { it.id == kept })
         assertTrue("读回后仓库不得再有该笔记文档", notes.state.value.documents[kept] == null)
-        val removedRow = compose.onAllNodesWithTag("note-open-$kept", useUnmergedTree = true)
+        val removedRow = compose.onAllNodes(hasTestTag("note-open-$kept"), useUnmergedTree = true)
         compose.waitUntil(20_000) { removedRow.fetchSemanticsNodes().isEmpty() }
         assertTrue("成功重读后不得残留该笔记的失败行", removedRow.fetchSemanticsNodes().isEmpty())
         if (notes.state.value.entries.isEmpty()) {

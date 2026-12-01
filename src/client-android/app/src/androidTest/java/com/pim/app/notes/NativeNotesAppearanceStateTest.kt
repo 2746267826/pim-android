@@ -89,7 +89,11 @@ class NativeNotesAppearanceStateTest {
         val targetBlock = blocks[4]
         val targetId = targetBlock.string("id")
         compose.onNodeWithTag("note-document").performScrollToIndex(6)
-        compose.waitUntil(15_000) { runOnUiThread { webOrNull(targetId) != null } }
+        compose.waitUntil(15_000) {
+            var attached = false
+            compose.runOnUiThread { attached = webOrNull(targetId) != null }
+            attached
+        }
         val web = checkNotNull(webOrNull(targetId))
 
         eval(
@@ -115,10 +119,12 @@ class NativeNotesAppearanceStateTest {
         )
         assertTrue("expected the real editor to keep focus: $selectionBefore", selectionBefore.contains("\"focused\":true"))
         compose.waitUntil(10_000) {
-            runOnUiThread {
-                ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+            var imeVisible = false
+            compose.runOnUiThread {
+                imeVisible = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
                     ?.isVisible(WindowInsetsCompat.Type.ime()) == true
             }
+            imeVisible
         }
         compose.waitForIdle()
 

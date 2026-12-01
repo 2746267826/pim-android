@@ -144,7 +144,9 @@ interface ApiService {
     @GET("native-notes")
     suspend fun listNativeNotes(
         @Query("offset") offset: Int = 0,
-        @Query("limit") limit: Int = 20
+        @Query("limit") limit: Int = 20,
+        @Query("sort") sort: String? = null,
+        @Query("cursor") cursor: String? = null,
     ): NativeNotePageDtoApiResponse
 
     @GET("native-notes/{noteId}/current")

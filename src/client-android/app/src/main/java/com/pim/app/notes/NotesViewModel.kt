@@ -13,9 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -74,7 +78,9 @@ class NotesViewModel @Inject constructor(
     private val mutableTaskSuggestionsSource = MutableStateFlow<NoteTaskSuggestionSource?>(null)
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
-    val cloudNotesState = cloudNotes.state
+    val cloudNotesState = combine(cloudNotes.state, noteSearch.sessionIdentityChanges) { state, generation ->
+        if (state.target?.generation == generation || state.target == null) state else CloudNotesState()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, CloudNotesState())
     private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState())
     val noteSearchState = mutableNoteSearch.asStateFlow()
     private val mutableSearchTarget = MutableStateFlow<NativeNoteSearchTarget?>(null)
@@ -88,6 +94,9 @@ class NotesViewModel @Inject constructor(
             noteSearch.sessionIdentityChanges.collect { keepCurrentNoteSearch() }
         }
         viewModelScope.launch {
+            noteSearch.sessionIdentityChanges.collectLatest { cloudNotes.refresh() }
+        }
+        viewModelScope.launch {
             notes.initialize()
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
@@ -95,7 +104,6 @@ class NotesViewModel @Inject constructor(
             uploads.initialize()
             asr.initialize()
             artifacts.initialize()
-            cloudNotes.refresh()
         }
     }
 

@@ -81,7 +81,12 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun dismissNoteTaskSuggestion(id: String, request: DismissNoteTaskSuggestionRequest): NoteTaskSuggestionDtoApiResponse = error("Unexpected task-suggestion dismissal")
     override suspend fun getSystemStatus(): SystemStatusDetailDtoApiResponse = error("Unexpected system status")
     override suspend fun beginNoteMaterialUpload(request: BeginNoteMaterialUploadRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected note upload")
-    override suspend fun listNativeNotes(offset: Int, limit: Int): NativeNotePageDtoApiResponse = error("Unexpected cloud note list")
+    override suspend fun listNativeNotes(
+        offset: Int,
+        limit: Int,
+        sort: String?,
+        cursor: String?,
+    ): NativeNotePageDtoApiResponse = error("Unexpected cloud note list")
     override suspend fun getCurrentNativeNoteVersion(noteId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected cloud note current read")
     override suspend fun cloneNativeNoteVersion(sourceVersionId: String, request: CloneNoteMaterialVersionRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected cloud note clone")
     override suspend fun getNoteMaterialVersion(versionId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected note read")

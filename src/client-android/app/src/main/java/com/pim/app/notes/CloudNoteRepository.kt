@@ -5,6 +5,7 @@ import com.pim.app.recording.RecordingSession
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.NativeNoteSummaryDto
 import com.pim.core.contract.NoteMaterialVersionDto
+import com.pim.core.network.ApiService
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.PimServerEndpoints
@@ -30,6 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import retrofit2.HttpException
 
 data class CloudNoteEntry(val summary: NativeNoteSummaryDto, val problem: String? = null)
 data class CloudNotesState(
@@ -38,6 +40,7 @@ data class CloudNotesState(
     val loading: Boolean = false,
     val unsupported: Boolean = false,
     val problem: String? = null,
+    internal val target: CloudNoteTarget? = null,
 )
 
 data class CloudNoteTarget(val binding: BoundUploadSession, val generation: Long)
@@ -79,31 +82,61 @@ class CloudNoteRepository @Inject constructor(
                 mutableState.value = CloudNotesState(loaded = true, problem = "登录后可查看云端笔记")
                 return@withLock
             }
-            mutableState.value = state.value.copy(loading = true, problem = null, unsupported = false)
+            val prior = state.value.takeIf { it.target == target } ?: CloudNotesState(target = target)
+            mutableState.value = prior.copy(loading = true, problem = null, unsupported = false)
             try {
                 val api = clients.noteUploadApiService(target.binding)
-                val collected = mutableListOf<CloudNoteEntry>()
-                var offset = 0
-                var total: Int
-                do {
-                    checkCurrent(target)
-                    val page = api.listNativeNotes(offset, PAGE_SIZE)
-                    val data = page.data
-                    if (page.code != 0 || data == null) throw IOException(page.message)
-                    total = data.total
-                    collected += data.items.map(::CloudNoteEntry)
-                    offset += data.items.size
-                    require(data.items.size <= PAGE_SIZE && offset <= total && offset < MAX_NOTES)
-                } while (offset < total && collected.size < MAX_NOTES)
+                val collected = try {
+                    readList(api, target)
+                } catch (error: HttpException) {
+                    if (error.code() != 409 || noteHttpErrorCode(error) != 40901) throw error
+                    readList(api, target)
+                }
                 checkCurrent(target)
-                mutableState.value = CloudNotesState(loaded = true, entries = collected)
+                mutableState.value = CloudNotesState(loaded = true, entries = collected, target = target)
             } catch (error: CancellationException) { throw error }
-            catch (error: retrofit2.HttpException) {
-                if (error.code() == 404) mutableState.value = CloudNotesState(
-                    loaded = true, unsupported = true, problem = "当前服务器暂不支持同步，仍可本机记录"
-                ) else mutableState.value = state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
-            } catch (_: Exception) {
-                if (target() == target) mutableState.value = state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+            catch (error: Exception) {
+                if (target() != target) return@withLock
+                mutableState.value = when ((error as? HttpException)?.code()) {
+                    404 -> CloudNotesState(
+                        loaded = true, unsupported = true, problem = "当前服务器暂不支持同步，仍可本机记录",
+                        target = target,
+                    )
+                    409 -> prior.copy(loaded = true, loading = false, problem = "云端笔记已更新，请重新刷新")
+                    else -> prior.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+                }
+            }
+        }
+    }
+
+    private suspend fun readList(api: ApiService, target: CloudNoteTarget): List<CloudNoteEntry> {
+        val collected = linkedMapOf<String, CloudNoteEntry>()
+        val seenCursors = mutableSetOf<String>()
+        var cursor: String? = null
+        var offset = 0
+        while (true) {
+            checkCurrent(target)
+            val page = api.listNativeNotes(offset = offset, limit = PAGE_SIZE, sort = "recent_edited", cursor = cursor)
+            val data = requireData(page.code, page.data, page.message)
+            require(data.offset == offset && data.items.size <= PAGE_SIZE && data.total in 0..MAX_NOTES)
+            for (summary in data.items) {
+                require(collected.putIfAbsent(summary.noteId, CloudNoteEntry(summary)) == null)
+            }
+            require(collected.size <= data.total)
+            val next = data.nextCursor
+            if (collected.size == data.total) {
+                require(next == null)
+                return collected.values.toList()
+            }
+            require(data.items.isNotEmpty())
+            if (next != null) {
+                require(next.isNotBlank() && seenCursors.add(next))
+                cursor = next
+                offset = 0
+            } else {
+                // Legacy servers omit nextCursor and continue using offset.
+                require(cursor == null)
+                offset = collected.size
             }
         }
     }
@@ -111,7 +144,8 @@ class CloudNoteRepository @Inject constructor(
     suspend fun restore(noteId: String): NoteDocument = withContext(Dispatchers.IO) {
         mutex.withLock {
             val target = target() ?: throw IOException("请登录后打开云端笔记")
-            val entry = state.value.entries.firstOrNull { it.summary.noteId == noteId }
+            val list = state.value.takeIf { it.target == target }
+            val entry = list?.entries?.firstOrNull { it.summary.noteId == noteId }
                 ?: throw IOException("云端笔记已不在当前列表中，请刷新")
             val summary = entry.summary
             checkCurrent(target)

@@ -20,6 +20,7 @@ import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -33,6 +34,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -61,17 +63,8 @@ class CloudNoteWebContinuationGoldenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         File(context.noBackupFilesDir, "notes/${golden.noteId}").deleteRecursively()
         File(context.noBackupFilesDir, "cloud-recording-archives/${golden.noteId}").deleteRecursively()
-        val auth = TokenManager(object : SecurePreferencesFactory {
-            override fun open() = context.getSharedPreferences("cloud-golden-${System.nanoTime()}", Context.MODE_PRIVATE)
-        }, nowMillis = { 1_000L })
-        val settings = ServerSettingsStore(context, auth)
-        settings.setBaseUrl(server.url("/api/v1/").toString())
-        val origin = com.pim.core.settings.PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
-        assertTrue(auth.saveOwned("golden-access", "golden-refresh", Long.MAX_VALUE, origin, golden.noteId, "golden"))
-
         server.dispatcher = golden.dispatcher
-        val provider = ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings)
-        val repository = CloudNoteRepository(context, provider, auth, settings)
+        val repository = repository(context, golden.noteId)
 
         repository.refresh()
         assertEquals(golden.noteId, repository.state.value.entries.single().summary.noteId)
@@ -93,7 +86,7 @@ class CloudNoteWebContinuationGoldenTest {
         }
         assertTrue(repository.hasReadOnlyRecordingArchive(golden.noteId))
 
-        val second = CloudNoteRepository(context, provider, auth, settings)
+        val second = repository(context, golden.noteId)
         second.refresh()
         try {
             second.restore(golden.noteId)
@@ -101,6 +94,53 @@ class CloudNoteWebContinuationGoldenTest {
         } catch (error: IllegalArgumentException) {
             assertTrue(error.message.orEmpty().contains("不会覆盖本机原件"))
         }
+    }
+
+    @Test
+    fun cloudListRestartsAnExpiredCursorAndKeepsAnUnknownEditTime() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val versionId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val owner = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        val stale = cloudNoteSummary(versionId, "11111111-1111-4111-8111-111111111111", "旧列表")
+        val unknown = cloudNoteSummary(versionId, "22222222-2222-4222-8222-222222222222", "旧笔记")
+            .copy(lastModifiedAt = null)
+        val edited = cloudNoteSummary(versionId, "33333333-3333-4333-8333-333333333333", "已编辑")
+        enqueueListPage(stale, nextCursor = "expired")
+        server.enqueue(MockResponse().setResponseCode(409).setHeader("Content-Type", "application/json")
+            .setBody("""{"code":40901,"message":"列表已更新"}"""))
+        enqueueListPage(unknown, nextCursor = "fresh")
+        enqueueListPage(edited, nextCursor = null)
+
+        val repository = repository(context, owner)
+        repository.refresh()
+
+        val state = repository.state.value
+        assertEquals(listOf(unknown.noteId, edited.noteId), state.entries.map { it.summary.noteId })
+        assertNull(state.entries.first().summary.lastModifiedAt)
+        assertNull(state.problem)
+        val urls = List(4) { checkNotNull(server.takeRequest(3, TimeUnit.SECONDS)?.requestUrl) }
+        assertEquals(listOf(null, "expired", null, "fresh"), urls.map { it.queryParameter("cursor") })
+        assertTrue(urls.all { it.queryParameter("offset") == "0" && it.queryParameter("sort") == "recent_edited" })
+    }
+
+    private fun repository(context: Context, ownerId: String): CloudNoteRepository {
+        val name = "cloud-golden-${System.nanoTime()}"
+        val auth = TokenManager(object : SecurePreferencesFactory {
+            override fun open() = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        }, nowMillis = { 1_000L })
+        val settings = ServerSettingsStore(context, auth)
+        settings.setBaseUrl(server.url("/api/v1/").toString())
+        val origin = com.pim.core.settings.PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
+        assertTrue(auth.saveOwned("golden-access", "golden-refresh", Long.MAX_VALUE, origin, ownerId, "golden"))
+        val provider = ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings)
+        return CloudNoteRepository(context, provider, auth, settings)
+    }
+
+    private fun enqueueListPage(summary: NativeNoteSummaryDto, nextCursor: String?) {
+        val page = NativeNotePageDto(items = listOf(summary), nextCursor = nextCursor, offset = 0, total = 2)
+        val payload = NativeNotePageDtoApiResponse(0, page, "ok", "2026-11-05T00:00:00Z")
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+            .setBody(Json.encodeToString(payload)))
     }
 
     private fun loadGoldenOrSkip(): Golden {
@@ -145,7 +185,9 @@ class CloudNoteWebContinuationGoldenTest {
                 )
                 val timestamp = "2026-11-05T00:00:00Z"
                 val page = NativeNotePageDto(
-                    listOf(cloudNoteSummary(manifest.versionId, manifest.noteId, input.document.title)), 0, 1,
+                    items = listOf(cloudNoteSummary(manifest.versionId, manifest.noteId, input.document.title)),
+                    offset = 0,
+                    total = 1,
                 )
                 val listResponse = json.encodeToString(NativeNotePageDtoApiResponse(0, page, "ok", timestamp))
                 val versionResponse = json.encodeToString(NoteMaterialVersionDtoApiResponse(0, version, "ok", timestamp))

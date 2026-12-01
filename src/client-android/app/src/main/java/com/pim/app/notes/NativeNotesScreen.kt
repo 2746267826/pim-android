@@ -105,8 +105,11 @@ fun NativeNotesScreen(
                 var materialScrollTarget by remember(note.id) { mutableStateOf<String?>(null) }
                 var sourceInsertion by remember(note.id) { mutableStateOf<NoteInsertion?>(null) }
                 var materialRefresh by remember(note.id) { mutableStateOf(0) }
+                val materialSignature = remember(note.blocks) {
+                    note.blocks.filter { it.string("kind") != "markdown" }.joinToString("\u0001") { it.toString() }
+                }
                 val materialHealth by produceState<Map<String, InkMaterialHealth>>(
-                    emptyMap(), note.id, note.blocks, materialRefresh,
+                    emptyMap(), note.id, materialSignature, materialRefresh,
                 ) {
                     value = runCatching { inspectMaterials(note.id) }.getOrDefault(emptyMap())
                 }

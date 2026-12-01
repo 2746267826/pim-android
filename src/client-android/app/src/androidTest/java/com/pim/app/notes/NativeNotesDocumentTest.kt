@@ -112,7 +112,9 @@ class NativeNotesDocumentTest {
         assertArrayEquals(bytes, file.readBytes())
         assertNotNull(NoteFileStore.photoPreview(file))
         openMaterial(photo.string("id"))
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isNotEmpty() }
+        awaitOrFail("the inserted photo material sheet must open from the rich document", 10_000) {
+            compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("照片材料").assertIsDisplayed()
         compose.onNodeWithText("关闭材料").performScrollTo().performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty() }
@@ -189,13 +191,17 @@ class NativeNotesDocumentTest {
             document.querySelector('.tiptap').focus();
             document.execCommand('insertText', false, '替换后'); true
         """.trimIndent())
-        compose.waitUntil(10_000) { note().blocks.size == 1 }
+        awaitOrFail("replacement across the sandwiched ink card must reach the native document", 10_000) {
+            note().blocks.size == 1
+        }
         assertEquals("the replacement must actually change the body", "替换后", note().blocks[0].string("text"))
         assertEquals("the surviving Markdown region keeps the first region identity", firstId, note().blocks[0].string("id"))
         assertFalse("the sandwiched material must leave the body", note().blocks.any { it.string("id") == inkId })
 
         eval("window.PimEditor.command('undo'); true")
-        compose.waitUntil(10_000) { note().blocks.size == 3 }
+        awaitOrFail("undo must restore the ink card and the trailing Markdown region", 10_000) {
+            note().blocks.size == 3
+        }
         assertEquals("undo restores the original block order", listOf(firstId, inkId, lastId),
             note().blocks.map { it.string("id") })
         assertEquals("undo restores the first region text", "前段", note().blocks[0].string("text"))
@@ -432,6 +438,18 @@ class NativeNotesDocumentTest {
         compose.waitUntil(10_000) { eval("Boolean(document.querySelector('[data-pim-material=\"$id\"]'))") == "true" }
         eval("document.querySelector('[data-pim-material=\"$id\"]').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));true")
         compose.waitForIdle()
+    }
+    private fun awaitOrFail(what: String, timeoutMillis: Long, condition: () -> Boolean) {
+        try {
+            compose.waitUntil(timeoutMillis, condition)
+        } catch (failure: Throwable) {
+            val actual = runCatching {
+                "blocks=" + note().blocks.joinToString { "${it.string("kind")}:${it.string("id")}" } +
+                    " | message=${model.message.value} | busy=${model.busy.value} | selected=${model.selectedId.value}" +
+                    " | richEditor=${webOrNull() != null}"
+            }.getOrElse { "state unavailable: $it" }
+            throw AssertionError("$what; actual $actual", failure)
+        }
     }
     private fun webOrNull(): OfflineMarkdownView? {
         var result: OfflineMarkdownView? = null

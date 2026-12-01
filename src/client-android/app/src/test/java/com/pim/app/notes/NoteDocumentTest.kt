@@ -69,6 +69,28 @@ class NoteDocumentTest {
         }
     }
 
+    @Test fun editorStructureChangeWireUsesNamedBlockObjects() {
+        val ink = inkBlock(320f)
+        val last = markdownBlock("后段")
+        val replace = DocumentStructureChange.fromWire(buildJsonObject {
+            put("type", "replace")
+            putJsonArray("removed") {
+                addJsonObject { put("id", ink.string("id")); put("kind", "ink") }
+                addJsonObject { put("id", last.string("id")); put("kind", "markdown") }
+            }
+        })
+        assertEquals(listOf(ink.string("id"), last.string("id")), replace?.removedIds)
+        assertTrue(replace?.restoredIds.isNullOrEmpty())
+
+        val restore = DocumentStructureChange.fromWire(buildJsonObject {
+            put("type", "restore")
+            putJsonArray("restored") {
+                addJsonObject { put("id", ink.string("id")); put("kind", "ink") }
+            }
+        })
+        assertEquals(listOf(ink.string("id")), restore?.restoredIds)
+    }
+
     @Test fun crossMaterialReplacementRetiresBytesAndUndoRestoresTheSameFourMaterialsInOrder() {
         val first = markdownBlock("前段")
         val materials = listOf(

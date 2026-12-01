@@ -152,12 +152,10 @@ class NoteFileStore(private val root: File) {
         note.validateForSave()
         val folder = directory(note.id).apply { check(isDirectory || mkdirs()) }
         val manifest = AtomicFile(File(folder, "note.json"))
-        var previous: NoteDocument? = null
         if (manifest.baseFile.exists() || File(folder, "note.json.bak").exists()) {
-            previous = readRecoverable(note.id)
-            require(previous.revision < note.revision || previous.source == note.source) { "Refusing stale document write" }
+            val existing = readRecoverable(note.id)
+            require(existing.revision < note.revision || existing.source == note.source) { "Refusing stale document write" }
         }
-        note.validateInkTransitionFrom(previous)
         prepareInk(note)
         // The editable source is authoritative; previews are regenerable, version-specific projections.
         atomicWrite(File(folder, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
@@ -177,16 +175,25 @@ class NoteFileStore(private val root: File) {
         }
     }
 
-    fun inspectInkMaterials(note: NoteDocument): Map<String, InkMaterialHealth> =
-        note.blocks.filter { it.string("kind") == "ink" }.associate { block ->
-            block.string("id") to inspectInkMaterial(note.id, block)
+    fun inspectInkMaterials(note: NoteDocument): Map<String, InkMaterialHealth> {
+        val savedById = runCatching { readRecoverable(note.id) }.getOrNull()
+            ?.blocks?.associateBy { it.string("id") }.orEmpty()
+        return note.blocks.filter { it.string("kind") == "ink" }.associate { block ->
+            block.string("id") to inspectInkMaterial(note.id, block, savedById[block.string("id")])
         }
+    }
 
     /**
      * Classifies one card and repairs only the derived preview when the editable source is
      * trustworthy. A same-card preview with a different source digest is never treated as current.
      */
     fun inspectInkMaterial(noteId: String, block: JsonObject): InkMaterialHealth {
+        val saved = runCatching { readRecoverable(noteId) }.getOrNull()
+            ?.blocks?.firstOrNull { it.string("id") == block.string("id") }
+        return inspectInkMaterial(noteId, block, saved)
+    }
+
+    private fun inspectInkMaterial(noteId: String, block: JsonObject, savedBlock: JsonObject?): InkMaterialHealth {
         require(block.string("kind") == "ink") { "Not an ink block" }
         val id = block.string("id")
         val folder = directory(noteId)
@@ -202,6 +209,22 @@ class NoteFileStore(private val root: File) {
         if (source != null) {
             if (expectedUsable) return InkMaterialHealth.healthy(id, expected, expectedHash)
             if (recovered != null) {
+                if (savedBlock != block) {
+                    // The card changed in memory but has not reached note.json yet. The older
+                    // preview belongs to the previous source revision, not to a corrupt pair.
+                    val rebuilt = runCatching { rebuildInkPreview(noteId, block) }.getOrNull()
+                    if (rebuilt != null && isUsablePreview(rebuilt)) {
+                        return InkMaterialHealth.healthy(id, rebuilt, expectedHash)
+                    }
+                    return InkMaterialHealth(
+                        blockId = id,
+                        problem = InkCardProblem.PreviewDamaged,
+                        sourceAvailable = true,
+                        canEdit = true,
+                        expectedHash = expectedHash,
+                        message = "这张手写卡的新预览尚未生成，当前从有效原稿显示并继续编辑；保存或重试会重建预览。",
+                    )
+                }
                 return InkMaterialHealth(
                     blockId = id,
                     problem = InkCardProblem.PairMismatch,
@@ -228,15 +251,17 @@ class NoteFileStore(private val root: File) {
             )
         }
 
-        if (recovered != null) {
+        val oldImage = if (expectedUsable) expected else recovered
+        val oldHash = if (expectedUsable) expectedHash else recoveredHash
+        if (oldImage != null) {
             return InkMaterialHealth(
                 blockId = id,
                 problem = InkCardProblem.SourceDamaged,
                 sourceAvailable = false,
                 canEdit = false,
-                previewFile = recovered,
+                previewFile = oldImage,
                 expectedHash = expectedHash,
-                recoveredHash = recoveredHash,
+                recoveredHash = oldHash,
                 message = "这张手写卡的原稿无法读取；已原位只读显示同卡可靠旧图。" +
                     "仅暂停这张卡写入，其他正文和正常卡片仍可编辑。",
             )

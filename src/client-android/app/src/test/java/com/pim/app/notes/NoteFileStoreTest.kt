@@ -384,6 +384,29 @@ class NoteFileStoreTest {
         assertEquals(corruptedBlock, store.readRecoverable(note.id).blocks[1])
     }
 
+    @Test fun previewRebuildFailureStaysEditableAndCanBeRetriedFromTheSameSource() {
+        val ink = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(30f, 40f))))))
+        val note = NoteDocument.create().withBlocks(listOf(markdownBlock("正文"), ink))
+        store.save(note)
+        val assets = File(temp.root, "${note.id}/assets")
+        check(assets.deleteRecursively())
+        assets.writeText("preview rebuild target is blocked")
+
+        val failed = store.inspectInkMaterials(store.readRecoverable(note.id)).getValue(ink.string("id"))
+        assertEquals(InkCardProblem.PreviewDamaged, failed.problem)
+        assertTrue("the valid source must remain editable after a preview failure", failed.canEdit)
+        assertTrue(failed.sourceAvailable)
+        assertNull(failed.previewFile)
+
+        check(assets.delete())
+        check(assets.mkdirs())
+        val rebuilt = store.inspectInkMaterials(store.readRecoverable(note.id)).getValue(ink.string("id"))
+        assertNull(rebuilt.problem)
+        assertTrue(rebuilt.canEdit)
+        assertTrue(rebuilt.previewFile!!.isFile)
+        assertEquals(ink, store.readRecoverable(note.id).blocks[1])
+    }
+
     @Test fun missingPhotoBlocksCompleteExportAndOriginalAssociationIsRetained() {
         val block = buildJsonObject { put("id", newNoteId()); put("kind", "photo"); put("assetId", newNoteId()) }
         val note = NoteDocument.create().withBlocks(listOf(block))

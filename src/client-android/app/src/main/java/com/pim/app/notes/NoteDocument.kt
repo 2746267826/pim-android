@@ -45,8 +45,13 @@ data class DocumentStructureChange(
     companion object {
         fun fromWire(value: JsonObject): DocumentStructureChange? {
             val type = value["type"]?.jsonPrimitive?.content ?: return null
-            val removed = value["removed"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
-            val restored = value["restored"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+            fun ids(key: String) = value[key]?.jsonArray?.map { entry ->
+                val block = entry.jsonObject
+                block.string("kind")
+                block.string("id")
+            }.orEmpty()
+            val removed = ids("removed")
+            val restored = ids("restored")
             return DocumentStructureChange(type, removed, restored)
         }
     }
@@ -73,9 +78,17 @@ data class DocumentBlocksUpdate(
  * Only a card that was already damaged on disk may keep an invalid payload. A normal card
  * cannot regress into an invalid write, and a damaged card can only be preserved or repaired.
  */
-internal fun NoteDocument.validateInkTransitionFrom(previous: NoteDocument?) {
+internal fun NoteDocument.validateInkTransitionFrom(
+    previous: NoteDocument?,
+    allowedDamagedIds: Set<String> = emptySet(),
+) {
     val previousById = previous?.blocks?.associateBy { it.string("id") }.orEmpty()
     blocks.filter { it.string("kind") == "ink" }.forEach { block ->
+        if (block.string("id") in allowedDamagedIds &&
+            runCatching { inkOf(block) }.isFailure
+        ) {
+            return@forEach
+        }
         val old = previousById[block.string("id")]
         if (old == null || runCatching { inkOf(old) }.isSuccess) {
             require(runCatching { inkOf(block) }.isSuccess) { "Editable ink payload is invalid" }

@@ -161,7 +161,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         if (transformed.source == old.source) return
         val next = transformed.nextRevision()
         next.validateForSave()
-        next.validateInkTransitionFrom(old)
+        next.validateInkTransitionFrom(old, displacedBlocks[id]?.blocks?.keys.orEmpty())
         publish(next)
     }
 
@@ -173,12 +173,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     @Synchronized
     fun updateDocumentBlocks(id: String, edited: List<JsonObject>, change: DocumentStructureChange?) {
         val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
-        val result = old.applyDocumentBlocks(edited, change, displacedBlocks[id] ?: DisplacedDocumentBlocks())
+        val stashBefore = displacedBlocks[id] ?: DisplacedDocumentBlocks()
+        val result = old.applyDocumentBlocks(edited, change, stashBefore)
         if (result.displaced.isEmpty) displacedBlocks.remove(id) else displacedBlocks[id] = result.displaced
         if (result.document.source == old.source) return
+        val oldIds = old.blocks.map { it.string("id") }.toSet()
+        val restoredFromStash = result.document.blocks.map { it.string("id") }.filter { id -> id !in oldIds && id in stashBefore.blocks }
         val next = result.document.nextRevision()
         next.validateForSave()
-        next.validateInkTransitionFrom(old)
+        next.validateInkTransitionFrom(old, restoredFromStash.toSet())
         publish(next)
     }
 

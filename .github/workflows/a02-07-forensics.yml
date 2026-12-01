@@ -125,13 +125,7 @@ jobs:
           disable-animations: true
           working-directory: src/client-android
           script: |
-            adb reverse tcp:$QA_PORT tcp:$QA_PORT
-            ./gradlew :app:connectedDebugAndroidTest --no-daemon \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.pim.app.notes.NativeNoteUploadTest#heldCompletionForOlderVersionLeavesNewerDraftPending,com.pim.app.notes.NativeNoteUploadTest#recoverableFailureRecoversFromPageWithSameJobAndVersion \
-              -Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=$QA_BASE
-            mkdir -p app/build/outputs/qa
-            adb pull /sdcard/Android/data/com.pim.app/files/native-note-upload-qa app/build/outputs/qa/screenshots || true
-            adb shell dumpsys activity activities > app/build/outputs/qa/activities.txt || true
+            bash "${{ github.workspace }}/scripts/qa/a02-07-forensics.sh"
 
       - name: Collect isolated host evidence
         if: always()
@@ -169,5 +163,6 @@ jobs:
             src/client-android/app/build/reports/androidTests/
             src/client-android/app/build/outputs/androidTest-results/
             src/client-android/app/build/outputs/qa/
+            src/client-android/gradle-connected.log
           retention-days: 14
           if-no-files-found: warn

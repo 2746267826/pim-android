@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# A02-07 专用取证：在固定 API 隔离宿主上跑两条跨 HTTP 仪器用例，并在模拟器退出前收图。
+# 模拟器 runner 会把 script 按行交给 sh，因此这里保留完整脚本与真实退出码。
+set -uo pipefail
+
+CLASSES="com.pim.app.notes.NativeNoteUploadTest#heldCompletionForOlderVersionLeavesNewerDraftPending,com.pim.app.notes.NativeNoteUploadTest#recoverableFailureShowsReasonAndInPlaceRetry,com.pim.app.notes.NativeNoteUploadTest#pausedFailureResumesSameJobAndVersionAndReadsBackCurrent"
+
+adb reverse "tcp:${QA_PORT}" "tcp:${QA_PORT}"
+echo "QA base: ${QA_BASE} port: ${QA_PORT}"
+adb reverse --list
+
+./gradlew :app:connectedDebugAndroidTest --no-daemon \
+  "-Pandroid.testInstrumentationRunnerArguments.class=${CLASSES}" \
+  "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}" \
+  2>&1 | tee gradle-connected.log
+GRADLE_EXIT=${PIPESTATUS[0]}
+echo "gradle-exit=${GRADLE_EXIT}"
+
+mkdir -p app/build/outputs/qa
+adb pull /sdcard/Android/data/com.pim.app/files/native-note-upload-qa app/build/outputs/qa/screenshots || true
+adb shell dumpsys activity activities > app/build/outputs/qa/activities.txt || true
+curl -s "http://127.0.0.1:${QA_PORT}/__qa/summary" > app/build/outputs/qa/summary-qa.json || true
+
+exit "${GRADLE_EXIT}"

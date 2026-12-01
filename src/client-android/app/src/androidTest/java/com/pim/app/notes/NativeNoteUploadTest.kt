@@ -852,8 +852,23 @@ class NativeNoteUploadTest {
         event("partial-blob-failed job=${job.id} pending=${failed.retention.pendingBlobHashes.size} " +
             "bytes=$firstReleased failures=${failed.retention.failures.size}")
 
-        runBlocking { deps.retention().retryNow() }
+        showMain()
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        val recordTag = "settings-retention-record-$versionA"
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag(recordTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(recordTag).performScrollTo().assertExists()
+        assertTrue("设置页必须显示可重试的失败原因：${textOf(recordTag)}",
+            textOf(recordTag).contains("清理失败"))
+        compose.onNodeWithTag("settings-retention-check").performScrollTo()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("settings-retention-check") and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-retention-check").performClick()
         compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Cleaned }
+        compose.waitUntil(20_000) { textOf(recordTag).contains("已清理") }
         val cleaned = jobs.read(job.id)
         assertTrue("手动入口重试后释放字节增加：${cleaned.retention.releasedBytes}",
             cleaned.retention.releasedBytes > firstReleased)

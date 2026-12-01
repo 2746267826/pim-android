@@ -193,15 +193,36 @@ class NativeNoteA01OfflineReadbackTest {
             Json.parseToJsonElement(current.inputJson).jsonObject
                 .getValue("note").jsonObject.getValue("title").jsonPrimitive.content,
         )
+        println("A01 upload/current readback passed noteId=$noteId versionId=$versionId")
 
         // A fresh repository session refreshes the real server list. The same noteId must be the
         // only row for this draft; no duplicate new note was created on reconnect.
+        val listed = runBlocking { reader().listNativeNotes(0, 50) }
+        assertEquals(0, listed.code)
+        val listedNote = checkNotNull(listed.data?.items?.firstOrNull { it.noteId == noteId }) {
+            "Server note list missing noteId=$noteId; code=${listed.code} total=${listed.data?.total} " +
+                "items=${listed.data?.items?.map { it.noteId }} message=${listed.message}"
+        }
+        assertEquals(title, listedNote.title)
+        println("A01 server list readback passed noteId=$noteId total=${listed.data?.total}")
+
         val cloud = cloudRepository()
         runBlocking { cloud.refresh() }
-        val entry = cloud.state.value.entries.single { it.summary.noteId == noteId }
+        val cloudState = cloud.state.value
+        assertEquals(
+            "cloud refresh must not fail: problem=${cloudState.problem} unsupported=${cloudState.unsupported}",
+            null,
+            cloudState.problem,
+        )
+        assertFalse("cloud refresh must not fall back as unsupported", cloudState.unsupported)
+        val entry = checkNotNull(cloudState.entries.firstOrNull { it.summary.noteId == noteId }) {
+            "Cloud entries missing noteId=$noteId; entries=${cloudState.entries.map { it.summary.noteId }} " +
+                "problem=${cloudState.problem} unsupported=${cloudState.unsupported}"
+        }
         assertEquals(versionId, entry.summary.currentVersionId)
         assertEquals(title, entry.summary.title)
-        assertEquals(1, cloud.state.value.entries.count { it.summary.noteId == noteId })
+        assertEquals(1, cloudState.entries.count { it.summary.noteId == noteId })
+        println("A01 cloud repository readback passed noteId=$noteId versionId=$versionId")
 
         // Clean this note's local cache, then read it back through the production cloud restore path.
         finishEditor()
@@ -214,13 +235,19 @@ class NativeNoteA01OfflineReadbackTest {
         assertEquals(noteId, restored.id)
         assertEquals(title, restored.title)
         assertEquals(pinnedSource, restored.source)
+        println("A01 cloud restore passed noteId=$noteId")
 
         val freshNotes = NoteRepository(context)
         runBlocking { freshNotes.initialize() }
         val fresh = freshNotes.state.value.documents.getValue(noteId)
         assertEquals(title, fresh.title)
-        assertEquals(body, fresh.blocks.first { it.string("kind") == "markdown" }.string("text"))
-        val restoredPhoto = fresh.blocks.first { it.string("kind") == "photo" }
+        val restoredMarkdown = checkNotNull(fresh.blocks.firstOrNull { it.string("kind") == "markdown" }) {
+            "Restored note has no markdown block; kinds=${fresh.blocks.map { it.string("kind") }}"
+        }
+        assertEquals(body, restoredMarkdown.string("text"))
+        val restoredPhoto = checkNotNull(fresh.blocks.firstOrNull { it.string("kind") == "photo" }) {
+            "Restored note has no photo block; kinds=${fresh.blocks.map { it.string("kind") }}"
+        }
         val restoredPhotoFile = freshNotes.photoFile(noteId, restoredPhoto.string("assetId"))
         assertEquals(restoredPhoto.string("sha256"), sha256(restoredPhotoFile.readBytes()))
 
@@ -232,9 +259,12 @@ class NativeNoteA01OfflineReadbackTest {
         assertEquals(recordingSession.id, archivedSession.id)
         assertEquals(noteId, archivedSession.noteId)
         assertEquals(recordingSession.samples, archivedSession.samples)
+        val chunk = checkNotNull(recordingSession.chunks.singleOrNull()) {
+            "Synthetic recording must have exactly one chunk; chunks=${recordingSession.chunks}"
+        }
         val archivedAudio = File(
             archiveRoot,
-            "$noteId/recordings/${recordingSession.id}/${recordingSession.chunks.single().fileName}",
+            "$noteId/recordings/${recordingSession.id}/${chunk.fileName}",
         )
         assertEquals(originalAudioHash, sha256(archivedAudio.readBytes()))
         println("A01 same-client clean-cache readback noteId=$noteId versionId=$versionId")

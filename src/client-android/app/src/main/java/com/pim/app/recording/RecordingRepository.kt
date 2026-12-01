@@ -71,10 +71,7 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
             ?: throw IllegalArgumentException("Recording session not found")
         require(!archive.damaged) { "A damaged recording cannot continue" }
         val session = requireNotNull(archive.session) { "A damaged recording cannot continue" }
-        require(session.phase == RecordingPhase.Interrupted && !session.active) {
-            "Only an interrupted recording can continue"
-        }
-        require(session.problem != RecordingProblem.Damaged) { "A damaged recording cannot continue" }
+        require(session.canContinue) { "Only a non-empty interrupted recording can continue" }
         require(noteId == null || session.noteId == noteId) { "Recording belongs to another note" }
         engine = RecordingEngine.reopen(store, session)
         mutableState.value = mutableState.value.copy(
@@ -133,9 +130,14 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
         val archives = store.archives(recover = false)
         val sessions = archives.mapNotNull { it.session }.filter { it.noteId == noteId }
         val ordered = sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
+        val included = ordered.filter { it.materializable }
+        // A manual stop before any sample is not a recording; keep its manifest/files for
+        // diagnosis but do not report it as a skipped recording in the whole-note version.
+        val excluded = ordered.filterNot { it.materializable }
+            .filterNot { it.samples == 0L && it.problem == RecordingProblem.Empty }
         return RecordingMaterialPlan(
-            included = ordered.filter { it.materializable },
-            excluded = ordered.filterNot { it.materializable },
+            included = included,
+            excluded = excluded,
             // A manifest can still say Recording/Paused after the final save failed. With no live
             // engine for that session it is stale: keep the raw files, report it as excluded, and
             // never let it block a later supplement or whole-note Finish.

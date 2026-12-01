@@ -11,15 +11,6 @@ name: Android Instrumented Tests
 #
 #  stable（默认，PR 必跑，由 ci.yml 调用并进 CI Gate）：排除 `@RequiresDevice`
 #    标注的用例，剩余用例必须全绿 —— 这是门禁真正「有牙」的部分，失败即红。
-#    此外按仓内已知 RED 清单 `src/client-android/qa/known-red/a02-a04-known-red.json`
-#    逐条排除清单内 `status=known-red` 的用例（精确到 `类#方法`，见
-#    `scripts/qa/known-red-filter.py`）；清单外的任何失败仍然让 stable 红。
-#    清单内用例改好后把 status 改为 `promoted`，排除自动解除、回到正式必过回归。
-#
-#  known-red-report（stable 模式并行跑）：用 `class=` 逐条执行清单内全部用例（含
-#    promoted），保留具名 XML，再由 `scripts/qa/known-red-report.py --scope inventory`
-#    判定：登记锚点命中的 known-red 失败算预期业务失败；新失败、error、跳过、未执行、
-#    提前通过都让本 job 红。报告通道不使用 `continue-on-error`，也不按类/包/注解豁免。
 #
 #  full（label `run-instrumented` / 手动触发）：跑全部用例（含真机依赖的），
 #    报告模式不阻塞。用于深度验证与真机能力回归。
@@ -125,22 +116,6 @@ jobs:
           script: echo "AVD snapshot generated for caching."
 
       # ---------- stable：排除真机依赖用例，必须全绿（门禁有牙的部分）----------
-      - name: Resolve known RED exclusions (exact class#method)
-        id: known-red
-        if: ${{ inputs.mode != 'full' && !contains(github.event.pull_request.labels.*.name, 'run-instrumented') }}
-        run: |
-          set -euo pipefail
-          value="$(python3 ../../scripts/qa/known-red-filter.py \
-            --inventory qa/known-red/a02-a04-known-red.json \
-            --selector known-red --argument notClass)"
-          if [ -n "$value" ]; then
-            # 写成完整的 -P 参数，空值时不出现空参数（空 class 过滤会被 gradle 当成任务名）。
-            echo "KNOWN_RED_GRADLE_ARGS=-Pandroid.testInstrumentationRunnerArguments.notClass=$value" >> "$GITHUB_ENV"
-            echo "stable 通道精确排除的已知 RED 用例：$value"
-          else
-            echo "清单内没有 known-red 用例（全部已迁回正式回归）。"
-          fi
-
       - name: Run stable connected tests (must pass)
         id: stable
         # 标签触发的是 full 模式，这里必须让位；否则标签 PR 会同时跑两遍。
@@ -155,30 +130,9 @@ jobs:
           disable-animations: true
           working-directory: src/client-android
           # --no-daemon：CI 上常驻 Gradle daemon 只会占内存。
-          # notClass：只按清单里的 类#方法 逐条排除已知 RED；其余用例一个不少，失败即红。
           script: >-
             ./gradlew :app:connectedDebugAndroidTest --no-daemon
             -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.pim.app.RequiresDevice
-            ${KNOWN_RED_GRADLE_ARGS:-};
-            rc=$?; echo "$rc" > "$RUNNER_TEMP/stable-gradle.rc"; exit $rc
-
-      # stable 通道同样出一份逐例报告：证明被排除的只有清单里的 known-red，
-      # 其余用例（#118 集成基线 200 − 清单内 known-red）仍按正式回归执行：
-      # 任何 known-red 漏进来、清单外新增失败或 promoted 未通过都判红。
-      - name: Judge stable suite (exact known RED exclusions)
-        id: judge-stable
-        if: ${{ always() && inputs.mode != 'full' && !contains(github.event.pull_request.labels.*.name, 'run-instrumented') }}
-        run: |
-          set -uo pipefail
-          mkdir -p app/build/reports/known-red
-          python3 ../../scripts/qa/known-red-report.py \
-            --inventory qa/known-red/a02-a04-known-red.json \
-            --results app/build/outputs/androidTest-results/connected/debug \
-            --gradle-rc-file "$RUNNER_TEMP/stable-gradle.rc" \
-            --scope stable \
-            --execution-artifact "instrumented-test-reports-${{ github.run_id }}" \
-            --out app/build/reports/known-red/stable-report.md \
-            --json-out app/build/reports/known-red/stable-report.json
 
       # ---------- full：跑全部用例，报告模式（不阻塞）----------
       - name: Run full connected tests (report only)
@@ -226,162 +180,5 @@ jobs:
           path: |
             src/client-android/app/build/reports/androidTests/
             src/client-android/app/build/outputs/androidTest-results/
-            src/client-android/app/build/reports/known-red/
-          retention-days: 14
-          if-no-files-found: warn
-
-  # ---------- 已知 RED 报告通道：清单内用例仍真实执行并留具名 XML ----------
-  # 为什么单独成 job：stable 把清单内用例排除后必须全绿；若在同一个 emulator 会话里
-  # 再跑一批“预期红”的用例，就会把“预期业务失败”和“装配故障”混在一起判。
-  # 这里用 class= 只跑清单内用例，先记录 gradle rc（预期失败会让 rc 非零），再由判定器
-  # 区分预期业务失败与新回归；判定器失败即 job 失败，从而经 connected-android 让 CI Gate 红。
-  known-red-report:
-    name: Known RED report (API 34)
-    if: ${{ (inputs.mode || '') == 'stable' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: .
-
-    steps:
-      - uses: actions/checkout@v4
-
-      # 判定器本身也要有牙：先用合成 XML 证明“新失败/锚点漂移/提前通过/跳过/缺失/
-      # 装配错误/整类排除”都会红，再拿真实模拟器结果去判定。
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install test prerequisites (PyYAML)
-        run: python3 -m pip install --disable-pip-version-check PyYAML
-
-      - name: Known RED report behaviour tests
-        run: bash scripts/ci/test-known-red-report.sh
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: ''
-          log-accepted-android-sdk-licenses: false
-
-      - name: Install Android SDK packages (if missing)
-        run: |
-          if [ ! -d "$ANDROID_HOME/platforms/android-36.1" ]; then
-            sdkmanager "platforms;android-36.1" "build-tools;36.1.0"
-          fi
-
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm
-
-      - uses: gradle/actions/setup-gradle@v3
-
-      - name: Resolve known RED class filter (exact class#method)
-        id: known-red
-        run: |
-          set -euo pipefail
-          value="$(python3 scripts/qa/known-red-filter.py \
-            --inventory src/client-android/qa/known-red/a02-a04-known-red.json \
-            --selector all --argument class)"
-          if [ -z "$value" ]; then
-            echo "::error::清单内没有可执行用例：空 class= 过滤等于什么都没跑，报告通道不能算通过。"
-            exit 1
-          fi
-          echo "KNOWN_RED_CLASSES=$value" >> "$GITHUB_ENV"
-          {
-            echo "### 已知 RED 报告通道（API 34）"
-            echo ""
-            echo "精确用例（\`class=\`，逐条到方法）："
-            echo ""
-            echo "\`$value\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: AVD cache
-        uses: actions/cache@v4
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-${{ runner.os }}-api34-x86_64-google_apis
-
-      - name: Create AVD snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: echo "AVD snapshot generated for caching."
-
-      # 预期业务失败会让 gradle 返回非零，所以这一步只记录 rc，不在这里判红；
-      # “预期失败 vs 装配故障/新回归”由下一步的判定器决定，不用 continue-on-error。
-      - name: Run known RED cases (record gradle rc)
-        id: run
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          working-directory: src/client-android
-          script: >-
-            ./gradlew :app:connectedDebugAndroidTest --no-daemon
-            "-Pandroid.testInstrumentationRunnerArguments.class=${KNOWN_RED_CLASSES}"
-            > "$RUNNER_TEMP/known-red-gradle.log" 2>&1;
-            echo $? > "$RUNNER_TEMP/known-red-gradle.rc"; exit 0
-
-      - name: Judge known RED results
-        id: judge
-        if: always()
-        run: |
-          set -uo pipefail
-          python3 scripts/qa/known-red-report.py \
-            --inventory src/client-android/qa/known-red/a02-a04-known-red.json \
-            --results src/client-android/app/build/outputs/androidTest-results/connected/debug \
-            --gradle-rc-file "$RUNNER_TEMP/known-red-gradle.rc" \
-            --scope inventory \
-            --execution-artifact "known-red-report-${{ github.run_id }}" \
-            --out "$RUNNER_TEMP/known-red-report.md" \
-            --json-out "$RUNNER_TEMP/known-red-report.json"
-
-      - name: Publish known RED summary
-        if: always()
-        run: |
-          set -uo pipefail
-          if [ -f "$RUNNER_TEMP/known-red-report.md" ]; then
-            {
-              echo ""
-              echo "### 已知 RED 判定"
-              echo ""
-              sed -n '1,200p' "$RUNNER_TEMP/known-red-report.md"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Upload known RED report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: known-red-report-${{ github.run_id }}
-          path: |
-            src/client-android/app/build/outputs/androidTest-results/
-            src/client-android/app/build/reports/androidTests/
-            ${{ runner.temp }}/known-red-report.md
-            ${{ runner.temp }}/known-red-report.json
-            ${{ runner.temp }}/known-red-gradle.log
-            ${{ runner.temp }}/known-red-gradle.rc
           retention-days: 14
           if-no-files-found: warn

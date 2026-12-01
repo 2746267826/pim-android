@@ -319,7 +319,6 @@ class A02A04AcceptanceRedTest {
             "读取失败应提供就地“重试”入口，页面级“重新打开页面”不算；实际可点击文本：${clickableTexts()}",
             retryNodes.isNotEmpty(),
         )
-
         // 修复损坏文件后点击重试：内容恢复，说明重试真的重新读取了本机数据。
         val repaired = NoteDocument.create().let { doc ->
             doc.copy(
@@ -335,18 +334,30 @@ class A02A04AcceptanceRedTest {
         repaired.validate()
         File(File(notesRoot, kept), "note.json").delete()
         NoteFileStore(notesRoot).save(repaired)
-        compose.onAllNodes(hasText("重试", substring = true) and hasClickAction())[0].performClick()
+        // 实测 run 46600063607：按文本取第一个“重试”可点节点会取到页面级动作，点击后磁盘
+        // 并未重新读取。这里精确点到本篇行内的重试入口，并先核磁盘与仓库真实读回，再看行。
+        compose.onAllNodes(hasTestTag("note-read-retry-$kept"))[0].performClick()
+        compose.waitUntil(30_000) {
+            notes.state.value.documents[kept]?.blocks?.any { it.string("text") == "重试后恢复的正文。" } == true
+        }
+        assertEquals(
+            "重试后仓库应保留 repaired 的 revision",
+            repaired.revision,
+            notes.state.value.savedRevisions[kept],
+        )
         compose.waitUntil(30_000) { rowTexts(kept).any { it.contains("失败前已加载的笔记") } }
 
         // 成功重读与读取失败必须是两种状态：删掉该笔记后重读，不得再出现失败原因。
         deleteNote(kept)
+        assertFalse("测试删除必须真实删掉磁盘目录，才可核读回", File(notesRoot, kept).exists())
         runBlocking { notes.reload() }
         assertFalse("成功重读不得进入读取失败状态", notes.state.value.loadFailed)
-        // 读回状态先于重组落地：等仓库已无该行且界面也真正移除旧行节点，再判失败行是否残留。
+        assertTrue("读回后仓库不得再有该笔记行：${notes.state.value.entries.map { it.id }}",
+            notes.state.value.entries.none { it.id == kept })
+        assertTrue("读回后仓库不得再有该笔记文档", notes.state.value.documents[kept] == null)
+        // 读回状态先于重组落地：界面移除旧行节点后再判失败行是否残留。
         compose.waitUntil(20_000) {
-            notes.state.value.entries.none { it.id == kept } &&
-                notes.state.value.documents[kept] == null &&
-                rowTexts(kept).isEmpty()
+            rowTexts(kept).isEmpty()
         }
         assertTrue("成功重读后不得残留该笔记的失败行", rowTexts(kept).isEmpty())
         if (notes.state.value.entries.isEmpty()) {

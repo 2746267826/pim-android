@@ -223,6 +223,18 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
         val listNotice = textOf("note-sync-line-$noteId")
         event("library-notice '$listNotice'")
+        val details = "note-list-status-details-$noteId"
+        expandLibraryStatus(noteId)
+        awaitText(details, "上传：正文待同步")
+        awaitText(details, "转写：等待当前版本上传")
+        awaitText(details, "整理：等待当前版本上传")
+        compose.onNodeWithTag("note-list-upload-receipt-${uploaded.id}", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("notes-sort-created").performClick()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        compose.onNodeWithTag(details, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("notes-sort-edited").performClick()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        compose.onNodeWithTag(details, useUnmergedTree = true).assertExists()
         shot("r2-library-after-release")
         showUploadHistory()
         compose.onNodeWithTag("note-upload-${uploaded.id}").performScrollTo().assertIsDisplayed()
@@ -258,7 +270,11 @@ class NativeNoteUploadTest {
         showLibrary()
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
         awaitText("note-sync-line-$noteId", "同步需重试")
-        compose.onNodeWithTag("note-upload-issue-$noteId").performClick()
+        expandLibraryStatus(noteId)
+        awaitText(details, "上传：等待网络或服务器确认")
+        awaitText(details, "服务器暂时未确认保存")
+        compose.onNodeWithTag("note-list-upload-receipt-${uploaded.id}", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-issue-$noteId").performScrollTo().performClick()
         val card = "note-upload-${failed.id}"
         compose.onNodeWithTag(card).performScrollTo().assertIsDisplayed()
         assertTrue(textOf(card).contains("服务器暂时未确认保存"))
@@ -292,6 +308,13 @@ class NativeNoteUploadTest {
         event("r2-confirmed job=${confirmed.id} version=$r2 revision=${confirmed.revision} note=$noteId")
         compose.onNodeWithTag("note-upload-history-close").performClick()
         awaitText("note-sync-line-$noteId", "正文已同步")
+        expandLibraryStatus(noteId)
+        val processing = runBlocking { reader().getNoteProcessingStatus(noteId, r2).data!! }
+            .toNoteProcessingStatusView(noteId, r2)
+        awaitText("note-list-upload-receipt-${confirmed.id}", "整版已确认")
+        awaitText(details, noteProcessingChainLine("转写", processing.asr))
+        awaitText(details, noteProcessingChainLine("整理", processing.derived))
+        compose.onNodeWithTag("note-list-upload-receipt-${uploaded.id}", useUnmergedTree = true).assertDoesNotExist()
         shot("r2-confirmed-library")
         openFromLibrary(noteId)
         awaitText("note-body-sync-status", "正文已同步")
@@ -428,6 +451,16 @@ class NativeNoteUploadTest {
 
     private fun awaitText(tag: String, text: String) {
         compose.waitUntil(20_000) { textOf(tag).contains(text) }
+    }
+
+    private fun expandLibraryStatus(noteId: String) {
+        val toggle = "note-list-status-toggle-$noteId"
+        val details = "note-list-status-details-$noteId"
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag(toggle))
+        if (compose.onAllNodesWithTag(details, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag(toggle, useUnmergedTree = true).performClick()
+        }
+        compose.onNodeWithTag(details, useUnmergedTree = true).assertExists()
     }
 
     private fun openFromLibrary(noteId: String) {

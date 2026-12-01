@@ -20,6 +20,7 @@ import com.pim.app.recording.*
 import com.pim.core.auth.*
 import com.pim.core.network.*
 import com.pim.core.settings.*
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -468,6 +469,84 @@ class NativeNoteUploadTest {
         assertEquals(snapshot.manifestJson, store.uploadSnapshot(r2).manifestJson)
         event("photo-replayed note=$noteId version=$r2 job=${uploaded.id} edited=$editedAt")
         shot("uploaded-after-pause-resume")
+    }
+
+    @Test fun savedRecordingKeepsBothClocksAndAudioAcrossSameVersionRetry() {
+        login("notes-qa-alice")
+        val term = "materialaudio${newNoteId().take(8)}"
+        val (model, initialVersion) = prepare(false, includePhoto = false, title = "录音首存 $term")
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val noteId = store.read(initialVersion).document.id
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val before = files.read(noteId)
+        val recordings = model.recordings
+
+        // Persist deterministic PCM for this note and enter the same save coordinator as the stop action.
+        val samples = ShortArray(RecordingPolicy.SAMPLE_RATE) { (it % 1024 - 512).toShort() }
+        val session = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            recordings.start(noteId)
+            recordings.append(samples, samples.size)
+            recordings.finish()
+            checkNotNull(recordings.state.value.session)
+        }
+        assertEquals(noteId, session.noteId)
+        assertTrue("录音应已持久落盘并可纳入材料", session.materializable)
+        val originalAudio = recordings.audioFiles(session).single().readBytes()
+        val stoppedAt = System.currentTimeMillis()
+        val materialSaves = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java).materialSaves()
+        assertTrue("首次停止应记账一次", runBlocking { materialSaves.accountStopped(noteId, session.id, stoppedAt) })
+        val afterStop = files.read(noteId)
+        assertEquals(stoppedAt, afterStop.lastEditedAtMillis)
+        assertEquals(before.createdAtMillis, afterStop.createdAtMillis)
+        assertEquals(before.blocks, afterStop.blocks)
+        assertEquals(before.revision + 1, afterStop.revision)
+        assertEquals(stoppedAt, afterStop.materialSavedRecordings[session.id])
+
+        val versionId = finishThroughProductionPage(noteId)
+        val frozen = store.read(versionId)
+        val snapshot = store.uploadSnapshot(versionId)
+        assertEquals(listOf(session.id), frozen.recordings.map { it.id })
+        assertEquals(before.blocks, frozen.document.blocks)
+        assertEquals(before.createdAtMillis, frozen.document.createdAtMillis)
+        assertEquals(stoppedAt, frozen.document.lastEditedAtMillis)
+        val audioIndex = snapshot.files.indexOfFirst { it.kind == NoteMaterialKind.AudioChunk }
+        assertTrue("固定包应包含录音字节", audioIndex >= 0)
+        val audio = snapshot.files[audioIndex]
+        assertEquals(session.id, audio.recordingId)
+        assertEquals(materialDigest(originalAudio.inputStream()), audio.sha256)
+        event("recording-saved note=$noteId session=${session.id} version=$versionId created=${before.createdAtMillis} edited=$stoppedAt")
+
+        qa("fault?kind=part&versionId=$versionId&count=0")
+        submit(versionId)
+        showLibrary()
+        val waiting = awaitPhase(versionId, NoteUploadPhase.WaitingForNetwork)
+        showUploadHistory()
+        qa("fault?kind=none")
+        compose.onNodeWithTag("note-upload-resume-${waiting.id}").performScrollTo().performClick()
+        val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        assertEquals(waiting.id, uploaded.id)
+        assertEquals(versionId, uploaded.versionId)
+        assertEquals(snapshot.revision, uploaded.revision)
+        assertEquals(digest(snapshot.inputJson), uploaded.inputSha256)
+
+        val current = readCurrent(noteId)
+        assertEquals(versionId, current.upload.currentVersionId)
+        assertEquals(snapshot.inputJson, current.inputJson)
+        assertEquals(snapshot.manifestJson, current.manifestJson)
+        val download = runBlocking { reader().downloadNoteMaterialFile(versionId, audioIndex) }
+        assertTrue("原录音字节应能从当前版下载", download.isSuccessful)
+        val recoveredAudio = checkNotNull(download.body()).use { it.bytes() }
+        assertArrayEquals(originalAudio, recoveredAudio)
+        val listRow = runBlocking { reader().listNativeNotes(offset = 0, limit = 50).data!!.items.single { it.noteId == noteId } }
+        val searchRow = runBlocking { reader(forSearch = true).search(query = term, scope = "note").data!!.items.single { it.id == noteId } }
+        fun String?.millis() = OffsetDateTime.parse(checkNotNull(this)).toInstant().toEpochMilli()
+        assertEquals(versionId, listRow.currentVersionId)
+        assertEquals(before.createdAtMillis, listRow.createdAt.millis())
+        assertEquals(before.createdAtMillis, searchRow.createdAt.millis())
+        assertEquals(stoppedAt, listRow.lastModifiedAt.millis())
+        assertEquals(stoppedAt, searchRow.updatedAt.millis())
+        assertEquals(stoppedAt, files.read(noteId).lastEditedAtMillis)
+        event("recording-replayed note=$noteId session=${session.id} version=$versionId job=${uploaded.id} sha256=${audio.sha256}")
     }
 
     /** 通过正式编辑页的 Markdown 源码输入面写入正文，等仓库把新修订保存到磁盘。 */

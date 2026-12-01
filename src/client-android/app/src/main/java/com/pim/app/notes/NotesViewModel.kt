@@ -189,8 +189,14 @@ class NotesViewModel @Inject constructor(
         val generation = noteSearch.sessionIdentityChanges.value
         if (noteSearchGeneration == generation) return true
         noteSearchGeneration = generation
-        closeNoteSearch()
+        resetNoteSearch(keepVisible = true)
         return false
+    }
+
+    private fun resetNoteSearch(keepVisible: Boolean) {
+        val visible = keepVisible && mutableNoteSearch.value.visible
+        closeNoteSearch()
+        if (visible) mutableNoteSearch.value = NoteSearchUiState(visible = true)
     }
 
     fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
@@ -294,7 +300,7 @@ class NotesViewModel @Inject constructor(
                 throw error
             } catch (_: NoteSearchSessionChangedException) {
                 ensureActive()
-                closeNoteSearch()
+                resetNoteSearch(keepVisible = true)
             } catch (error: Exception) {
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
@@ -310,7 +316,7 @@ class NotesViewModel @Inject constructor(
                         ensureActive()
                         if (!keepCurrentNoteSearch()) return@launch
                         if (noteSearch.target() != target) {
-                            closeNoteSearch()
+                            resetNoteSearch(keepVisible = true)
                             return@launch
                         }
                         val offline = mutableNetworkAvailability.value == NetworkAvailability.Unavailable
@@ -391,7 +397,7 @@ class NotesViewModel @Inject constructor(
                 throw error
             } catch (_: NoteSearchSessionChangedException) {
                 ensureActive()
-                closeNoteSearch()
+                resetNoteSearch(keepVisible = true)
             } catch (_: Exception) {
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
@@ -422,7 +428,7 @@ class NotesViewModel @Inject constructor(
         }
         if (!keepCurrentNoteSearch()) return
         if (noteSearch.target() != target) {
-            closeNoteSearch()
+            resetNoteSearch(keepVisible = true)
             return
         }
         val latest = mutableNoteSearch.value

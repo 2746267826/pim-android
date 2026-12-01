@@ -10,6 +10,7 @@ import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -76,7 +77,7 @@ class NoteSearchLateResponseTest {
                 .setHeadersDelay(2, TimeUnit.SECONDS)
                 .setBody(searchResponse()),
         )
-        val request = async(Dispatchers.IO) {
+        val request = async(SupervisorJob() + Dispatchers.IO) {
             repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1, expected)
         }
 

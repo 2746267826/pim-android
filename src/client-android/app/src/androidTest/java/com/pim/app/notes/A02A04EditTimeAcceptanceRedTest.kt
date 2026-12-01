@@ -93,12 +93,13 @@ class A02A04EditTimeAcceptanceRedTest {
     fun libraryMarksFirstNoteMaterialSaveAsLastEditWithoutChangingCreation() {
         val id = createNote("材料首存笔记", createdMillis = AT_2026_11_03_09_00, body = "11 月 3 日保存的正文。")
         scrollToRow(id)
+        val expectedCreated = minuteOf(AT_2026_11_03_09_00)
         assertTrue(
-            "列表应显示 11 月 3 日的创建时刻；实际行文本：${rowTexts(id)}",
-            rowTexts(id).any { it.contains("11月3日 09:00") } || rowTexts(id).any { it.contains("11-03") },
+            "列表应显示创建时刻 $expectedCreated；实际行文本：${rowTexts(id)}",
+            rowTexts(id).any { it.contains(expectedCreated) },
         )
         val createdToken = creationToken(id)
-        assertEquals("创建时间应显示 11 月 3 日保存时刻；实际行文本：${rowTexts(id)}", "11月3日 09:00", createdToken)
+        assertEquals("创建时间应显示 $expectedCreated；实际行文本：${rowTexts(id)}", expectedCreated, createdToken)
 
         // 真实录音引擎写一段合成 PCM，首次保存到本篇材料列表（正文未变）。
         val engine = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = id)

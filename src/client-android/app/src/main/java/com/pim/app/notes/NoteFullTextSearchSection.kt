@@ -66,15 +66,17 @@ internal fun NoteFullTextSearchSection(
     val match = NoteSearchMatch.entries.firstOrNull { it.name == matchName } ?: NoteSearchMatch.All
     val sort = NoteSearchSort.entries.firstOrNull { it.name == sortName } ?: NoteSearchSort.Relevance
     val queryFocus = remember { FocusRequester() }
+    val queryInView = remember { BringIntoViewRequester() }
     val resultInView = remember { BringIntoViewRequester() }
     val returnFocus = state.returnFocus
 
     LaunchedEffect(returnFocus) {
         if (returnFocus == null) return@LaunchedEffect
+        withFrameNanos {}
         if (returnFocus.noteId == null) {
             queryFocus.requestFocus()
+            queryInView.bringIntoView()
         } else {
-            withFrameNanos {}
             resultInView.bringIntoView()
         }
         onReturnFocusHandled(returnFocus)
@@ -119,7 +121,10 @@ internal fun NoteFullTextSearchSection(
             placeholder = { Text("多个关键词用空格分隔") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
-            modifier = Modifier.fillMaxWidth().focusRequester(queryFocus).testTag("note-fulltext-search-query"),
+            modifier = Modifier.fillMaxWidth()
+                .focusRequester(queryFocus)
+                .bringIntoViewRequester(queryInView)
+                .testTag("note-fulltext-search-query"),
         )
         FlowRow(
             Modifier.fillMaxWidth().testTag("note-fulltext-search-filters"),

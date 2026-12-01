@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -909,12 +910,11 @@ class A02A04AcceptanceRedTest {
             compose.waitUntil(20_000) {
                 searchResultIds() == expected && compose.onAllNodes(focusedQuery).fetchSemanticsNodes().isNotEmpty()
             }
-        } catch (timeout: Exception) {
+        } catch (_: ComposeTimeoutException) {
             throw AssertionError(
                 "返回应显示最新两页并使原命中退出。期望 $expected，实际 ${searchResultIds()}。" +
                     "搜索框是否聚焦 ${compose.onAllNodes(focusedQuery).fetchSemanticsNodes().isNotEmpty()}。" +
                     "实际请求条件 ${searchRequests.map { it.requestUrl?.query }}。",
-                timeout,
             )
         }
         compose.onNode(query and hasText("梯度")).assertIsDisplayed()

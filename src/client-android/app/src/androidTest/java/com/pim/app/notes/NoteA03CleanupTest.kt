@@ -80,7 +80,7 @@ class NoteA03CleanupTest {
         compose.onNodeWithTag("note-upload-notice-${first.id}", useUnmergedTree = true)
             .assertTextContains("上传未完成", substring = true)
         compose.onNodeWithTag("note-upload-issue-${first.id}", useUnmergedTree = true)
-            .assertIsDisplayed().performClick()
+            .performScrollTo().assertIsDisplayed().performClick()
 
         compose.onNodeWithText("仅显示《项目周会》关联的上传任务").assertExists()
         compose.onNodeWithTag("note-upload-${failed.id}").assertExists()

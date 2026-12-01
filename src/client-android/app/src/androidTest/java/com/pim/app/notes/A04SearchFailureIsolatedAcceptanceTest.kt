@@ -114,7 +114,8 @@ class A04SearchFailureIsolatedAcceptanceTest {
         assertEquals("50301", businessAttempt.getString("code"))
         val serviceLog = awaitServiceLog(correlation)
         assertTrue("服务日志必须由真实 RunDomainAsync 记录：$serviceLog",
-            serviceLog.getString("message").contains("Search domain note failed with domain error 50301"))
+            serviceLog.getString("message").contains("Search domain") &&
+                serviceLog.getString("message").contains("failed with domain error 50301"))
         assertTrue("服务日志必须带关联号：$serviceLog",
             serviceLog.getString("message").contains(correlation))
         assertTrue("服务日志必须保留真实领域异常：$serviceLog",

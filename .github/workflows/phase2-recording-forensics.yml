@@ -3,6 +3,12 @@ name: Phase 2 Recording Forensics
 # 仅 A01/C03/C15/C22 续验分支：在固定 API 与隔离回环宿主上跑正常入口仪器用例。
 # 该工作流独立于 ci.yml / android-instrumented.yml，不改变正式门禁语义。
 on:
+  push:
+    branches: ['2746267826/phase2-a01-c03-c15-c22-continuation']
+    paths:
+      - 'src/client-android/**'
+      - 'scripts/qa/**'
+      - '.github/workflows/phase2-recording-forensics.yml'
   workflow_dispatch:
     inputs:
       android_sha:

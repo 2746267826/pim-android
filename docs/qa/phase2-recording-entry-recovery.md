@@ -89,7 +89,15 @@ RED 运行：
   断言为找不到 `note-interrupted-recording-<noteId>`（`Failed to perform isDisplayed check`），
   是行为 RED，不是编译失败。
 
-修复后同一用例 GREEN：以本文件所在最终 head 的 Actions 结果为准；run/job/XML 见交付回执与 PR 描述。
+修复后同一用例 GREEN：
+
+- 快速对照 run `46690882975`，head `61da414b2b8c5e817cf083e25d71680fbb8345f5`，stable 模式。
+- job `Connected tests (API 34)` / `142797699295`；XML 路径同上；统计 188 项、0 failure、0 error、
+  14 skipped，`NativeNotesRecordingRecoveryUiTest` 目标用例 PASS。
+- 同一 head 的完整 `CI` run `46694550387`：`resolve-version`、`build-android`、`build-shell-android`、
+  `Contract freshness`、`Contract codegen freshness`、`Connected tests (stable)` 与 `CI Gate` 全绿；
+  `release` 因非 `master` 事件 skipped。完整 CI 的 connected XML 仍为 188 项、0 failure、0 error、
+  14 skipped，同一目标用例 PASS。
 
 该用例不调用调试录音页、不启动 AVD、不访问真实麦克风；`RecordingRepository` 的真实 manifest/WAV
 与 `noteId` 是本机生产路径。
@@ -101,9 +109,10 @@ RED 运行：
 - 作业：GitHub Actions `Android Instrumented Tests` → `Connected tests (API 34)`，stable 模式
   （`notAnnotation=com.pim.app.RequiresDevice`）。
 - 设备：仓库既有 `reactivecircus/android-emulator-runner` 的 API 34 `google_apis` x86_64 AVD。
-- 结果与 XML：最终 head 的 `CI` / `Android Instrumented Tests` stable run 见交付回执；XML 位于
-  `outputs/androidTest-results/connected/debug/TEST-emulator-5554 - <shard>-_app-.xml` 的
-  `instrumented-test-reports-<run_id>` artifact。
+- 结果与 XML：`Android Instrumented Tests` stable run `46690882975`（job `142797699295`）和完整
+  `CI` run `46694550387`（job `142810932755`）均为 188 项、0 failure、0 error、14 skipped；
+  XML 位于 `outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_app-.xml` 的
+  `instrumented-test-reports-46690882975` / `instrumented-test-reports-46694550387` artifact。
 - 模拟器只证明 Compose/状态/本机文件路径，不是真机录音证据。
 
 ### 固定隔离 Test API
@@ -122,12 +131,12 @@ RED 运行：
 
 | 条目 | 状态 | 说明 |
 | --- | --- | --- |
-| A01 现有笔记入口、权限反馈、另一篇录音归属 | `PASS`（待 GREEN 回填） | 当前主线 #96 实现 + 本切片回归 |
+| A01 现有笔记入口、权限反馈、另一篇录音归属 | `PASS`（stable run `46690882975`） | 当前主线 #96 实现 + 本切片回归 |
 | A01-FULL 完全断网新篇、重连自动发布、多端协同 | `NOT-VERIFIED` | 超出本切片；不得从本切片推断 |
 | C01 手动开始/结束、录音中继续编辑 | `PASS`（JVM/stable 状态） | 真实麦克风与真实 UI 长时行为另列 |
 | C02 暂停/继续/停止当前段/结束整篇 | `PASS`（JVM 服务/仓库） | 真机锁屏、通知操作 `NOT-VERIFIED` |
 | C22 冷启动文件发现、WAV 头修复、原笔记/会话身份 | `PASS`（JVM/模拟器） | 真实进程杀灭/设备重启 `NOT-VERIFIED` |
-| C22 列表中断标识与点按回原笔记 | `PASS`（修复后 stable connected） | RED/GREEN 见第 4 节 |
+| C22 列表中断标识与点按回原笔记 | `PASS`（runs `46690882975` / `46694550387`） | RED/GREEN 见第 4 节 |
 | C22 Ogg/Opus 与 C12 时间轴 | `NOT-VERIFIED` / 另单 | 当前 Android 本机录音是 16 kHz PCM WAV；C12 压缩格式不在本切片 |
 | C01 宽屏右上/窄屏左下、5 秒自动收起 | 不收入 | 视觉布局工单；本切片只收功能状态 |
 | L10 快捷入口录音 | 不收入 | #114 / L10 工单 |
@@ -138,7 +147,8 @@ RED 运行：
 - `git diff --check`：PASS（当前工作树）。
 - `bash scripts/ci/check-contract-kotlin.sh`：PASS，生成物与 `contract/openapi.json` 逐字节一致。
 - `bash scripts/ci/check-contract-freshness.sh`：PASS（快照与上游不可变 commit 逐字节一致）。
-- Android build/unit/connected：**不在本机执行**；只使用 GitHub Actions 的同一完整 SHA 结果。
+- Android build/unit/connected：**不在本机执行**；只使用 GitHub Actions 结果。完整 `CI`
+  run `46694550387` 在 head `61da414b2b8c5e817cf083e25d71680fbb8345f5` 上全绿。
 
 ## 8. 禁止项确认
 

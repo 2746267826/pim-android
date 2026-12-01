@@ -54,7 +54,7 @@ fun AppearanceScreen(
                         selected = appearance == mode,
                         onClick = { onSelect(mode) },
                         label = { Text(mode.appearanceLabel()) },
-                        modifier = Modifier.testTag("appearance-${mode.appearanceTag()}"),
+                        modifier = Modifier.testTag(mode.appearanceTag()),
                     )
                 }
             }
@@ -81,7 +81,7 @@ internal fun AppearanceMode.appearanceLabel(): String = when (this) {
 }
 
 internal fun AppearanceMode.appearanceTag(): String = when (this) {
-    AppearanceMode.FollowSystem -> "system"
-    AppearanceMode.Light -> "light"
-    AppearanceMode.Dark -> "dark"
+    AppearanceMode.FollowSystem -> "appearance-system"
+    AppearanceMode.Light -> "appearance-light"
+    AppearanceMode.Dark -> "appearance-dark"
 }

@@ -55,13 +55,13 @@ class AppearanceSettingsFlowTest {
         compose.onNodeWithTag("appearance-dark").assertIsSelected()
         assertSame("theme switch must not recreate the visible Activity", activityBeforeSwitch, compose.activity)
         assertEquals("Dark", preferences().getString("mode", null))
-        assertSurfaceColor("appearance-root", Color(0xFF000000))
+        waitForSurfaceColor("appearance-root", Color(0xFF000000))
 
         compose.onNodeWithTag("appearance-light").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("appearance-light").assertIsSelected()
         assertEquals("Light", preferences().getString("mode", null))
-        assertSurfaceColor("appearance-root", PimLightColorScheme.background)
+        waitForSurfaceColor("appearance-root", PimLightColorScheme.background)
 
         compose.onNodeWithTag("appearance-system").performClick()
         compose.onNodeWithTag("appearance-system").assertIsSelected()
@@ -69,10 +69,10 @@ class AppearanceSettingsFlowTest {
 
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         compose.waitForIdle()
-        assertSurfaceColor("appearance-root", Color(0xFF000000))
+        waitForSurfaceColor("appearance-root", Color(0xFF000000))
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         compose.waitForIdle()
-        assertSurfaceColor("appearance-root", PimLightColorScheme.background)
+        waitForSurfaceColor("appearance-root", PimLightColorScheme.background)
 
         compose.onNodeWithTag("appearance-back").performClick()
         compose.onNodeWithTag("settings-appearance").assertIsDisplayed()
@@ -84,6 +84,19 @@ class AppearanceSettingsFlowTest {
         assertEquals("$tag red", expected.red, actual.red, 0.01f)
         assertEquals("$tag green", expected.green, actual.green, 0.01f)
         assertEquals("$tag blue", expected.blue, actual.blue, 0.01f)
+    }
+
+    private fun waitForSurfaceColor(tag: String, expected: Color) {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+                val actual = pixels[2, 2]
+                kotlin.math.abs(expected.red - actual.red) <= 0.01f &&
+                    kotlin.math.abs(expected.green - actual.green) <= 0.01f &&
+                    kotlin.math.abs(expected.blue - actual.blue) <= 0.01f
+            }.getOrDefault(false)
+        }
+        assertSurfaceColor(tag, expected)
     }
 
     private fun preferences() =

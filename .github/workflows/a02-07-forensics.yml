@@ -7,6 +7,12 @@ on:
     branches: ['codex-linux/a02-a04-a02-07-forensics']
   workflow_dispatch:
     inputs:
+      suite:
+        description: 'Isolated suite: a02-07 or a04-search'
+        type: choice
+        options: ['a02-07', 'a04-search']
+        default: 'a02-07'
+        required: false
       android_sha:
         description: 'Exact Android commit to test (defaults to the dispatched commit)'
         type: string
@@ -15,6 +21,10 @@ on:
         description: 'Exact isolated Test API commit'
         type: string
         default: '20edae19b56d86711a135655faf4f89dcfe9ed13'
+        required: false
+      test_classes:
+        description: 'Optional instrumentation selector for a04-search (defaults to the whole A04 class)'
+        type: string
         required: false
 
 permissions:
@@ -26,7 +36,7 @@ concurrency:
 
 jobs:
   forensics:
-    name: A02-07 forensics (API 34 + isolated host)
+    name: Isolated forensics (API 34 + fixed host)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -147,7 +157,7 @@ jobs:
           disable-animations: true
           script: echo "AVD snapshot generated for caching."
 
-      - name: Run A02-07 forensics
+      - name: Run isolated forensics
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -158,7 +168,12 @@ jobs:
           disable-animations: true
           working-directory: src/client-android
           script: |
-            bash "${{ github.workspace }}/qa-harness/scripts/qa/a02-07-forensics.sh"
+            if [ "${{ inputs.suite || 'a02-07' }}" = "a04-search" ]; then
+              export A04_TEST_CLASSES="${{ inputs.test_classes }}"
+              bash "${{ github.workspace }}/qa-harness/scripts/qa/a04-search-forensics.sh"
+            else
+              bash "${{ github.workspace }}/qa-harness/scripts/qa/a02-07-forensics.sh"
+            fi
 
       - name: Collect isolated host evidence
         if: always()
@@ -191,7 +206,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: a02-07-forensics-${{ github.run_id }}
+          name: isolated-forensics-${{ inputs.suite || 'a02-07' }}-${{ github.run_id }}
           path: |
             src/client-android/app/build/reports/androidTests/
             src/client-android/app/build/outputs/androidTest-results/

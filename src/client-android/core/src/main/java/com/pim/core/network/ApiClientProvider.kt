@@ -62,6 +62,9 @@ class ApiClientProvider @Inject constructor(
         val client = okHttpClient.newBuilder().apply {
             // It must run before AuthInterceptor so identity is checked at every actual header attachment/retry.
             interceptors().add(0, BoundUploadTagInterceptor(binding, route))
+            if (route == BoundUploadRoute.NativeNotes) {
+                interceptors().add(NativeNoteListClockCompatInterceptor())
+            }
             if (usageResponseObserver != null) {
                 interceptors().add(0, MobileUsageResponseInterceptor(usageResponseObserver))
             }

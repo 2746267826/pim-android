@@ -15,6 +15,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val context = LocalContext.current
     val notes by model.notes.state.collectAsStateWithLifecycle()
     val cloudNotes by model.cloudNotesState.collectAsStateWithLifecycle()
+    val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
@@ -94,7 +95,27 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
                 context.startActivity(NativeNotesActivity.intent(context, restoredId, true))
             } },
             onRetryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
-            onRefreshNotes = model::refreshLibrary)
+            onRefreshNotes = model::refreshLibrary,
+            noteSearch = noteSearch,
+            onOpenNoteSearch = model::openNoteSearch,
+            onCloseNoteSearch = model::closeNoteSearch,
+            onSearchNotes = model::searchNotes,
+            onNoteSearchLoadMore = model::loadMoreNoteSearch,
+            onRetryNoteSearch = model::retryNoteSearch,
+            onOpenNoteSearchResult = { hit ->
+                model.openNoteSearchResult(hit)
+                val target = model.searchTarget.value
+                context.startActivity(
+                    NativeNotesActivity.intent(
+                        context,
+                        hit.noteId,
+                        true,
+                        searchQuery = target?.query,
+                        searchField = target?.field,
+                        searchIndex = target?.index,
+                    ),
+                )
+            })
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(com.pim.app.ui.theme.PimTheme.dimensions.spaceLarge)
             .padding(bottom = com.pim.app.ui.theme.PimTheme.dimensions.noteDockClearance))
         if (showAsr) NoteAsrSurface(

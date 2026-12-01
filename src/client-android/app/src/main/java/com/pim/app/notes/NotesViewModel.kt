@@ -8,6 +8,7 @@ import com.pim.core.contract.NoteAsrDestinationDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -36,6 +37,7 @@ class NotesViewModel @Inject constructor(
     val taskSuggestions: NoteTaskSuggestionRepository,
     val legacyQuickNoteMigration: LegacyQuickNoteMigrationRepository,
     val cloudNotes: CloudNoteRepository,
+    val noteSearch: NoteSearchRepository,
 ) : ViewModel() {
     val selectedId = saved.getStateFlow<String?>("noteId", null)
     private val mutableMessage = MutableStateFlow<String?>(null)
@@ -66,6 +68,11 @@ class NotesViewModel @Inject constructor(
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
     val cloudNotesState = cloudNotes.state
+    private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState())
+    val noteSearchState = mutableNoteSearch.asStateFlow()
+    private val mutableSearchTarget = MutableStateFlow<NativeNoteSearchTarget?>(null)
+    val searchTarget = mutableSearchTarget.asStateFlow()
+    private var noteSearchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -128,7 +135,143 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun open(id: String?) { if (!busy.value) { saved["noteId"] = id; mutableMessage.value = null; dismissCompletion() } }
+    fun open(id: String?) {
+        if (!busy.value) {
+            saved["noteId"] = id
+            mutableSearchTarget.value = null
+            mutableMessage.value = null
+            dismissCompletion()
+        }
+    }
+
+    fun openSearchTarget(target: NativeNoteSearchTarget) {
+        open(target.noteId)
+        mutableSearchTarget.value = target
+    }
+
+    fun openNoteSearch() {
+        mutableNoteSearch.value = mutableNoteSearch.value.copy(visible = true, error = null)
+    }
+
+    fun closeNoteSearch() {
+        noteSearchJob?.cancel()
+        mutableNoteSearch.value = NoteSearchUiState()
+    }
+
+    fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
+        val normalized = query.trim()
+        if (normalized.isEmpty()) return
+        noteSearchJob?.cancel()
+        mutableNoteSearch.value = mutableNoteSearch.value.copy(
+            visible = true,
+            query = normalized,
+            match = match,
+            sort = sort,
+            loading = true,
+            loadingMore = false,
+            hasSearched = true,
+            items = emptyList(),
+            totalCount = 0,
+            page = 0,
+            totalPages = 0,
+            error = null,
+            retryPage = null,
+            binding = null,
+        )
+        noteSearchJob = viewModelScope.launch {
+            try {
+                val page = noteSearch.search(normalized, match, sort, page = 1)
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loading = false,
+                    items = page.items,
+                    totalCount = page.totalCount,
+                    page = page.page,
+                    totalPages = page.totalPages,
+                    binding = page.binding,
+                    error = null,
+                    retryPage = null,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: NoteSearchSessionChangedException) {
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loading = false,
+                    error = NoteSearchFailure("账号或服务器已切换，请重新打开全文搜索", retryable = false),
+                    retryPage = null,
+                )
+            } catch (error: NoteSearchRequestException) {
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loading = false,
+                    error = error.failure,
+                    retryPage = 1,
+                )
+            } catch (error: Exception) {
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loading = false,
+                    error = NoteSearchFailure(error.message ?: "全文搜索失败，请重试"),
+                    retryPage = 1,
+                )
+            }
+        }
+    }
+
+    fun loadMoreNoteSearch() {
+        val state = mutableNoteSearch.value
+        if (state.loading || state.loadingMore || !state.hasMore || state.query.isBlank()) return
+        noteSearchJob?.cancel()
+        val nextPage = state.page + 1
+        mutableNoteSearch.value = state.copy(loadingMore = true, error = null)
+        noteSearchJob = viewModelScope.launch {
+            try {
+                val page = noteSearch.search(state.query, state.match, state.sort, page = nextPage)
+                val current = mutableNoteSearch.value
+                mutableNoteSearch.value = current.copy(
+                    loadingMore = false,
+                    items = mergeNoteSearchHits(current.items, page.items),
+                    totalCount = page.totalCount,
+                    page = page.page,
+                    totalPages = page.totalPages,
+                    binding = page.binding,
+                    error = null,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: NoteSearchRequestException) {
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loadingMore = false,
+                    error = error.failure,
+                    retryPage = nextPage,
+                )
+            } catch (error: Exception) {
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                    loadingMore = false,
+                    error = NoteSearchFailure(error.message ?: "加载更多搜索结果失败，请重试"),
+                    retryPage = nextPage,
+                )
+            }
+        }
+    }
+
+    fun retryNoteSearch() {
+        val state = mutableNoteSearch.value
+        if (state.query.isBlank()) return
+        if ((state.retryPage ?: 1) <= 1) {
+            searchNotes(state.query, state.match, state.sort)
+        } else {
+            mutableNoteSearch.value = state.copy(error = null)
+            loadMoreNoteSearch()
+        }
+    }
+
+    fun openNoteSearchResult(hit: NoteSearchHit) {
+        open(hit.noteId)
+        mutableSearchTarget.value = NativeNoteSearchTarget(
+            noteId = hit.noteId,
+            query = mutableNoteSearch.value.query,
+            field = hit.field,
+            index = hit.index,
+        )
+    }
 
     @Synchronized
     fun create(): String? {

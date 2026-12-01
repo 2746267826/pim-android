@@ -281,6 +281,35 @@ class BoundUploadSessionTest {
     }
 
     @Test
+    fun noteSearchRoutePermitsOnlyGetOnTheContractSearchPath() {
+        fun request(path: String, method: String = "GET") = Request.Builder()
+            .url(server.url(path))
+            .method(method, if (method == "GET") null else "{}".toRequestBody())
+            .build()
+
+        assertTrue(
+            BoundUploadRoute.NoteSearch.permits(
+                request("/api/v1/search?q=%E6%A2%AF%E5%BA%A6&scope=note&match=all&sort=relevance&page=1&pageSize=20")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NoteSearch.permits(
+                request("/api/v1/search", method = "POST")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NoteSearch.permits(
+                request("/api/v1/search/extra")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeNotes.permits(
+                request("/api/v1/search")
+            )
+        )
+    }
+
+    @Test
     fun nativeWorkbenchRoutePermitsOnlyItsExistingContractFamilies() {
         fun request(path: String, method: String = "GET") = Request.Builder()
             .url(server.url(path))

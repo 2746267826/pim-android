@@ -43,6 +43,13 @@ internal fun NoteLibraryScreen(
     onOpenCloudNote: (String) -> Unit = {},
     onRetryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
     onRefreshNotes: () -> Unit = {},
+    noteSearch: NoteSearchUiState = NoteSearchUiState(),
+    onOpenNoteSearch: (() -> Unit)? = null,
+    onCloseNoteSearch: () -> Unit = {},
+    onSearchNotes: (String, NoteSearchMatch, NoteSearchSort) -> Unit = { _, _, _ -> },
+    onNoteSearchLoadMore: () -> Unit = {},
+    onRetryNoteSearch: () -> Unit = {},
+    onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -168,6 +175,28 @@ internal fun NoteLibraryScreen(
                 Spacer(Modifier.height(d.spaceMedium))
                 OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
+                if (onOpenNoteSearch != null) {
+                    Spacer(Modifier.height(d.spaceSmall))
+                    OutlinedButton(
+                        onClick = onOpenNoteSearch,
+                        modifier = Modifier.fillMaxWidth().testTag("notes-fulltext-open"),
+                    ) {
+                        Icon(Icons.Default.Search, null)
+                        Spacer(Modifier.width(d.spaceSmall))
+                        Text("全文搜索")
+                    }
+                }
+                if (noteSearch.visible) {
+                    Spacer(Modifier.height(d.spaceSmall))
+                    NoteFullTextSearchSection(
+                        state = noteSearch,
+                        onClose = onCloseNoteSearch,
+                        onSearch = onSearchNotes,
+                        onLoadMore = onNoteSearchLoadMore,
+                        onRetry = onRetryNoteSearch,
+                        onOpenResult = onOpenNoteSearchResult,
+                    )
+                }
             }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
             recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->

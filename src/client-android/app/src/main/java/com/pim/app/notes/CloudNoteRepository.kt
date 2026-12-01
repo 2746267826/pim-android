@@ -44,6 +44,7 @@ class CloudNoteRepository @Inject constructor(
     private val clients: ApiClientProvider,
     private val sessions: TokenManager,
     private val settings: ServerSettingsStore,
+    private val searchBindings: NoteSearchBindingStore? = null,
 ) {
     private val store = NoteFileStore(File(context.noBackupFilesDir, "notes"))
     private val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
@@ -123,6 +124,11 @@ class CloudNoteRepository @Inject constructor(
             }
             if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
             store.installCloudDocument(restored.first, restored.second)
+            // The note body alone cannot prove its owner; record the restored revision so
+            // offline search and pending-edit overlays can fail closed after an identity switch.
+            runCatching {
+                searchBindings?.bind(restored.first.id, target.binding, restored.first.revision)
+            }
             restored.first
         }
     }

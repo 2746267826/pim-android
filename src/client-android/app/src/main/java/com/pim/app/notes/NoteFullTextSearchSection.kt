@@ -64,20 +64,44 @@ internal fun NoteFullTextSearchSection(
     OutlinedCard(Modifier.fillMaxWidth().testTag("note-fulltext-search-panel")) {
         Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("搜索服务器笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (state.cacheOnly) "搜索本机缓存" else "搜索服务器笔记",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 IconButton(onClick = onClose, modifier = Modifier.testTag("note-fulltext-search-close")) {
-                    Icon(Icons.Default.Close, "关闭服务器全文搜索")
+                    Icon(Icons.Default.Close, "关闭全文搜索")
                 }
             }
+            when {
+                state.offline -> PimStatusBanner(
+                    OFFLINE_SEARCH_BANNER,
+                    PimStatusTone.Info,
+                    Modifier.testTag("note-fulltext-offline-banner"),
+                )
+                state.cacheOnly -> PimStatusBanner(
+                    SERVER_UNREACHABLE_SEARCH_BANNER,
+                    PimStatusTone.Warning,
+                    Modifier.testTag("note-fulltext-offline-banner"),
+                )
+            }
             Text(
-                "检索服务器当前使用的标题、正文、转写、总结、概览和标签。本机未同步修改、离线缓存与冲突待确认内容不会由该接口返回。",
+                if (state.cacheOnly) {
+                    "仅检索当前账号和服务器在本机确认归属的标题与正文缓存；未缓存的处理结果不参与。"
+                } else {
+                    "联网时检索服务器当前内容；本机待同步改动按最新文字补充，并标记“正在同步”。"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("标题、正文、转写、总结、概览或标签") },
+                label = {
+                    Text(
+                        if (state.cacheOnly) "标题或正文" else "标题、正文、转写、总结、概览或标签",
+                    )
+                },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-query"),
@@ -116,7 +140,14 @@ internal fun NoteFullTextSearchSection(
                 modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-submit"),
             ) {
                 Icon(Icons.Default.Search, null); Spacer(Modifier.width(d.spaceSmall))
-                Text(if (state.loading) "正在搜索服务器" else "搜索")
+                Text(
+                    when {
+                        state.loading && state.cacheOnly -> "正在搜索本机缓存"
+                        state.loading -> "正在搜索服务器"
+                        state.cacheOnly -> "搜索本机缓存"
+                        else -> "搜索"
+                    },
+                )
             }
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (state.items.isEmpty()) {
@@ -127,7 +158,11 @@ internal fun NoteFullTextSearchSection(
             when {
                 state.hasSearched && !state.loading && state.items.isEmpty() && state.error == null ->
                     Text(
-                        "没有找到匹配内容。可减少关键词或切换为“任一包含”。",
+                        if (state.cacheOnly) {
+                            "本机缓存中没有找到匹配内容。仅检索当前账号和服务器已确认归属的标题与正文缓存。"
+                        } else {
+                            "没有找到匹配内容。可减少关键词或切换为“任一包含”。"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -206,6 +241,28 @@ private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit) {
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            when (hit.syncState) {
+                NoteSearchSyncState.Syncing -> Text(
+                    "正在同步",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("note-fulltext-sync-${hit.noteId}"),
+                )
+                NoteSearchSyncState.Synced -> Text(
+                    "已同步",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.testTag("note-fulltext-sync-${hit.noteId}"),
+                )
+                NoteSearchSyncState.None -> Unit
+            }
+            if (hit.localCache && hit.syncState == NoteSearchSyncState.None) {
+                Text(
+                    "本机缓存",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -139,6 +139,7 @@ class NoteSearchRepository @Inject constructor(
             throw NoteSearchRequestException(NoteSearchFailure(
                 message = "查询超时，未收到服务器响应",
                 retryable = true,
+                network = true,
             ))
         } catch (error: SerializationException) {
             checkCurrent(expected)
@@ -151,6 +152,7 @@ class NoteSearchRepository @Inject constructor(
             throw NoteSearchRequestException(NoteSearchFailure(
                 message = "未连接到服务器或连接中断",
                 retryable = true,
+                network = true,
             ))
         }
     }
@@ -200,6 +202,7 @@ class NoteSearchRepository @Inject constructor(
             message = message,
             correlationId = correlationId,
             retryable = status !in setOf(401, 403),
+            network = status == 408,
         )
     }
 

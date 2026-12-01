@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pim.app.recording.RecordingRepository
+import com.pim.app.status.NetworkAvailability
+import com.pim.app.status.NetworkStatusProvider
 import com.pim.core.contract.NoteAsrDestinationDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -42,6 +44,9 @@ class NotesViewModel @Inject constructor(
     val legacyQuickNoteMigration: LegacyQuickNoteMigrationRepository,
     val cloudNotes: CloudNoteRepository,
     val noteSearch: NoteSearchRepository,
+    private val networkStatus: NetworkStatusProvider,
+    private val searchBindings: NoteSearchBindingStore,
+    private val localSearch: NoteLocalSearchRepository,
 ) : ViewModel() {
     val selectedId = saved.getStateFlow<String?>("noteId", null)
     private val mutableMessage = MutableStateFlow<String?>(null)
@@ -79,10 +84,20 @@ class NotesViewModel @Inject constructor(
     private var noteSearchJob: Job? = null
     private var noteSearchGeneration = noteSearch.sessionIdentityChanges.value
     private var noteSearchAccount: BoundNoteSearchTarget? = null
+    private val mutableNetworkAvailability = MutableStateFlow(NetworkAvailability.Restricted)
 
     init {
         viewModelScope.launch {
             noteSearch.sessionIdentityChanges.collect { keepCurrentNoteSearch() }
+        }
+        viewModelScope.launch {
+            networkStatus.availability.collect { mutableNetworkAvailability.value = it }
+        }
+        viewModelScope.launch {
+            uploads.state.collect { state ->
+                // Upload progress can emit many times; only re-read local proofs after a job settles.
+                if (state.busyJobIds.isEmpty()) refreshSyncedSearchHits()
+            }
         }
         viewModelScope.launch {
             notes.initialize()
@@ -192,17 +207,27 @@ class NotesViewModel @Inject constructor(
             sort = sort,
             hasSearched = true,
         )
+        val offlineRequested = mutableNetworkAvailability.value == NetworkAvailability.Unavailable
         if (target == null) {
-            mutableNoteSearch.value = state.copy(error = NoteSearchFailure("请登录后搜索服务器笔记", retryable = false))
+            mutableNoteSearch.value = state.copy(
+                error = NoteSearchFailure(
+                    if (offlineRequested) "请登录后搜索本机缓存" else "请登录后搜索服务器笔记",
+                    retryable = false,
+                ),
+            )
             return
         }
-        requestNoteSearch(state, page = 1, target = target)
+        if (offlineRequested) {
+            requestOfflineNoteSearch(state, target, offline = true)
+        } else {
+            requestNoteSearch(state, page = 1, target = target)
+        }
     }
 
     fun loadMoreNoteSearch() {
         if (!keepCurrentNoteSearch()) return
         val state = mutableNoteSearch.value
-        if (state.loading || state.loadingMore || !state.hasMore || state.error != null) return
+        if (state.cacheOnly || state.loading || state.loadingMore || !state.hasMore || state.error != null) return
         val target = noteSearchAccount ?: return
         requestNoteSearch(state, state.page + 1, target)
     }
@@ -212,18 +237,45 @@ class NotesViewModel @Inject constructor(
         val state = mutableNoteSearch.value
         val page = state.retryPage ?: return
         val target = noteSearchAccount ?: return
-        requestNoteSearch(state, page, target)
+        if (state.cacheOnly) {
+            if (mutableNetworkAvailability.value == NetworkAvailability.Unavailable) {
+                requestOfflineNoteSearch(state, target, offline = true)
+            } else {
+                requestNoteSearch(state, page = 1, target = target)
+            }
+        } else {
+            requestNoteSearch(state, page, target)
+        }
     }
 
     private fun requestNoteSearch(state: NoteSearchUiState, page: Int, target: BoundNoteSearchTarget) {
         noteSearchJob?.cancel()
-        val pending = state.copy(loading = page == 1, loadingMore = page > 1, error = null, retryPage = null)
+        val pending = state.copy(
+            loading = page == 1,
+            loadingMore = page > 1,
+            error = null,
+            retryPage = null,
+            offline = false,
+            cacheOnly = false,
+        )
         mutableNoteSearch.value = pending
         noteSearchJob = viewModelScope.launch {
             try {
-                val response = noteSearch.search(state.query, state.match, state.sort, page, target)
+                val server = noteSearch.search(state.query, state.match, state.sort, page, target)
                 ensureActive()
                 if (!keepCurrentNoteSearch()) return@launch
+                val response = if (page == 1) {
+                    val pendingLocal = withContext(Dispatchers.IO) {
+                        localSearch.entries(target.binding, notes.state.value.documents)
+                            .filter { it.pendingSync }
+                    }
+                    ensureActive()
+                    if (!keepCurrentNoteSearch()) return@launch
+                    if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
+                    applyPendingLocalSearchOverlay(server, pendingLocal, state.query, state.match)
+                } else {
+                    server
+                }
                 mutableNoteSearch.value = pending.copy(
                     loading = false,
                     loadingMore = false,
@@ -242,14 +294,122 @@ class NotesViewModel @Inject constructor(
                 if (!keepCurrentNoteSearch()) return@launch
                 val fallback = if (page == 1) "全文搜索失败，请重试" else "加载更多搜索结果失败，请重试"
                 val failure = (error as? NoteSearchRequestException)?.failure ?: NoteSearchFailure(fallback)
+                if (page == 1 && failure.network) {
+                    val localEntries = runCatching {
+                        withContext(Dispatchers.IO) {
+                            localSearch.entries(target.binding, notes.state.value.documents)
+                        }
+                    }.getOrNull()
+                    if (localEntries != null) {
+                        ensureActive()
+                        if (!keepCurrentNoteSearch()) return@launch
+                        if (noteSearch.target() != target) {
+                            closeNoteSearch()
+                            return@launch
+                        }
+                        val offline = mutableNetworkAvailability.value == NetworkAvailability.Unavailable
+                        val hits = searchLocalNoteEntries(localEntries, state.query, state.match, state.sort)
+                        mutableNoteSearch.value = pending.copy(
+                            loading = false,
+                            loadingMore = false,
+                            items = hits,
+                            totalCount = hits.size,
+                            page = 1,
+                            totalPages = if (hits.isEmpty()) 0 else 1,
+                            offline = offline,
+                            cacheOnly = true,
+                        )
+                        return@launch
+                    }
+                }
                 mutableNoteSearch.value = pending.copy(
                     loading = false,
                     loadingMore = false,
+                    offline = if (page == 1) state.offline else pending.offline,
+                    cacheOnly = if (page == 1) state.cacheOnly else pending.cacheOnly,
                     error = failure,
                     retryPage = page.takeIf { failure.retryable },
                 )
             }
         }
+    }
+
+    private fun requestOfflineNoteSearch(
+        state: NoteSearchUiState,
+        target: BoundNoteSearchTarget,
+        offline: Boolean,
+    ) {
+        noteSearchJob?.cancel()
+        val pending = state.copy(
+            loading = true,
+            loadingMore = false,
+            error = null,
+            retryPage = null,
+            offline = offline,
+            cacheOnly = true,
+        )
+        mutableNoteSearch.value = pending
+        noteSearchJob = viewModelScope.launch {
+            try {
+                val entries = withContext(Dispatchers.IO) {
+                    localSearch.entries(target.binding, notes.state.value.documents)
+                }
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
+                val hits = searchLocalNoteEntries(entries, state.query, state.match, state.sort)
+                mutableNoteSearch.value = pending.copy(
+                    loading = false,
+                    items = hits,
+                    totalCount = hits.size,
+                    page = 1,
+                    totalPages = if (hits.isEmpty()) 0 else 1,
+                    offline = offline,
+                    cacheOnly = true,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: NoteSearchSessionChangedException) {
+                ensureActive()
+                closeNoteSearch()
+            } catch (_: Exception) {
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                mutableNoteSearch.value = pending.copy(
+                    loading = false,
+                    error = NoteSearchFailure("本机缓存读取失败，请重试", retryable = true),
+                    retryPage = 1,
+                    offline = offline,
+                    cacheOnly = true,
+                )
+            }
+        }
+    }
+
+    /**
+     * Keeps a matched pending hit visible after its upload is accepted, changing only the
+     * badge. The server index refresh is an API-side contract concern; dropping the local
+     * overlay before the server returns the new text would make the hit briefly disappear.
+     */
+    private suspend fun refreshSyncedSearchHits() {
+        val current = mutableNoteSearch.value
+        if (!current.visible) return
+        if (current.items.none { it.syncState == NoteSearchSyncState.Syncing }) return
+        val target = noteSearchAccount ?: return
+        if (!keepCurrentNoteSearch()) return
+        val entries = withContext(Dispatchers.IO) {
+            localSearch.entries(target.binding, notes.state.value.documents)
+        }
+        if (!keepCurrentNoteSearch()) return
+        if (noteSearch.target() != target) {
+            closeNoteSearch()
+            return
+        }
+        val latest = mutableNoteSearch.value
+        if (latest.items.none { it.syncState == NoteSearchSyncState.Syncing }) return
+        val updated = updateSyncedLocalSearchHits(latest.items, entries)
+        if (updated == latest.items) return
+        mutableNoteSearch.value = latest.copy(items = updated)
     }
 
     fun openNoteSearchResult(hit: NoteSearchHit): NativeNoteSearchTarget? {
@@ -270,13 +430,24 @@ class NotesViewModel @Inject constructor(
         val selected = selectedId.value
         if (selected != null && notes.state.value.documents.containsKey(selected)) return null
         val id = notes.create()
+        bindCreatedNote(id)
         open(id)
         return id
     }
 
-    fun createForLibraryLaunch(): String? = libraryLaunches.launch()
+    fun createForLibraryLaunch(): String? = libraryLaunches.launch()?.also(::bindCreatedNote)
 
     fun finishLibraryLaunch() = libraryLaunches.finish()
+
+    /**
+     * A note created under a signed-in identity is bound immediately. Notes created while
+     * signed out stay unbound and are excluded from every account's offline cache until an
+     * upload job or restore supplies an unambiguous owner/server proof.
+     */
+    private fun bindCreatedNote(noteId: String) {
+        val target = noteSearch.target() ?: return
+        runCatching { searchBindings.bind(noteId, target.binding) }
+    }
 
     fun openLegacyQuickNoteMigration() { viewModelScope.launch { legacyQuickNoteMigration.open() } }
     fun refreshLegacyQuickNoteMigration() {

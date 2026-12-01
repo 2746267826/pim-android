@@ -11,6 +11,8 @@ enum class NoteSearchSort(val wireValue: String, val label: String) {
     RecentCreated("recent_created", "最近创建"),
 }
 
+enum class NoteSearchSyncState { None, Syncing, Synced }
+
 data class NoteSearchField(
     val field: String,
     val label: String,
@@ -25,6 +27,8 @@ data class NoteSearchHit(
     val field: String?,
     val index: Int?,
     val updatedAt: String?,
+    val syncState: NoteSearchSyncState = NoteSearchSyncState.None,
+    val localCache: Boolean = false,
 )
 
 data class NoteSearchFailure(
@@ -32,6 +36,7 @@ data class NoteSearchFailure(
     val code: String? = null,
     val correlationId: String? = null,
     val retryable: Boolean = true,
+    val network: Boolean = false,
 )
 
 data class NoteSearchPage(
@@ -56,6 +61,8 @@ data class NoteSearchUiState(
     val totalPages: Int = 0,
     val error: NoteSearchFailure? = null,
     val retryPage: Int? = null,
+    val offline: Boolean = false,
+    val cacheOnly: Boolean = false,
 ) {
     val hasMore: Boolean get() = page > 0 && page < totalPages
 }

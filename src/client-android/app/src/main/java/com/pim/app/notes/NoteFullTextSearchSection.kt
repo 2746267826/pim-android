@@ -1,4 +1,5 @@
 @file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
     androidx.compose.material3.ExperimentalMaterial3Api::class,
 )
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
@@ -30,12 +33,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.ui.components.PimStatusBanner
@@ -50,6 +57,7 @@ internal fun NoteFullTextSearchSection(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onOpenResult: (NoteSearchHit) -> Unit,
+    onReturnFocusHandled: (NoteSearchReturnFocus) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     var query by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.query) }
@@ -57,6 +65,20 @@ internal fun NoteFullTextSearchSection(
     var sortName by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.sort.name) }
     val match = NoteSearchMatch.entries.firstOrNull { it.name == matchName } ?: NoteSearchMatch.All
     val sort = NoteSearchSort.entries.firstOrNull { it.name == sortName } ?: NoteSearchSort.Relevance
+    val queryFocus = remember { FocusRequester() }
+    val resultInView = remember { BringIntoViewRequester() }
+    val returnFocus = state.returnFocus
+
+    LaunchedEffect(returnFocus) {
+        if (returnFocus == null) return@LaunchedEffect
+        if (returnFocus.noteId == null) {
+            queryFocus.requestFocus()
+        } else {
+            withFrameNanos {}
+            resultInView.bringIntoView()
+        }
+        onReturnFocusHandled(returnFocus)
+    }
 
     LaunchedEffect(state.query, state.match, state.sort) {
         query = state.query
@@ -97,7 +119,7 @@ internal fun NoteFullTextSearchSection(
             placeholder = { Text("多个关键词用空格分隔") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
-            modifier = Modifier.fillMaxWidth().testTag("note-fulltext-search-query"),
+            modifier = Modifier.fillMaxWidth().focusRequester(queryFocus).testTag("note-fulltext-search-query"),
         )
         FlowRow(
             Modifier.fillMaxWidth().testTag("note-fulltext-search-filters"),
@@ -153,7 +175,17 @@ internal fun NoteFullTextSearchSection(
             )
         }
         state.items.forEach { hit ->
-            NoteSearchResultCard(hit, onOpen = { onOpenResult(hit) })
+            key(hit.noteId) {
+                NoteSearchResultCard(
+                    hit,
+                    onOpen = { onOpenResult(hit) },
+                    modifier = if (hit.noteId == returnFocus?.noteId) {
+                        Modifier.bringIntoViewRequester(resultInView)
+                    } else {
+                        Modifier
+                    },
+                )
+            }
         }
         state.error?.let { failure ->
             val retryLabel = if (state.items.isEmpty()) "重试搜索" else "重试加载"
@@ -208,11 +240,11 @@ private fun NoteSearchFailureNotice(
 }
 
 @Composable
-private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit) {
+private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit, modifier: Modifier) {
     val d = PimTheme.dimensions
     OutlinedCard(
         onClick = onOpen,
-        modifier = Modifier.fillMaxWidth().testTag("note-fulltext-result-${hit.noteId}"),
+        modifier = modifier.fillMaxWidth().testTag("note-fulltext-result-${hit.noteId}"),
     ) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
             Text(hit.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -54,6 +54,7 @@ internal fun NoteLibraryScreen(
     onNoteSearchLoadMore: () -> Unit = {},
     onRetryNoteSearch: () -> Unit = {},
     onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
+    onNoteSearchReturnFocus: (NoteSearchReturnFocus) -> Unit = {},
     deviceOffline: Boolean = false,
     asr: NoteAsrRepositoryState = NoteAsrRepositoryState(),
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
@@ -204,6 +205,7 @@ internal fun NoteLibraryScreen(
                         onLoadMore = onNoteSearchLoadMore,
                         onRetry = onRetryNoteSearch,
                         onOpenResult = onOpenNoteSearchResult,
+                        onReturnFocusHandled = onNoteSearchReturnFocus,
                     )
                 }
             }

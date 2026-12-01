@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -214,13 +213,11 @@ class A10ListStateAcceptanceTest {
             "页面上不得再出现旧的“本机”空命中文案",
             compose.onAllNodes(hasText("没有匹配的本机笔记")).fetchSemanticsNodes().isEmpty(),
         )
-        compose.waitUntil(30_000) {
-            val indexForKey = compose.onNodeWithTag("notes-library").fetchSemanticsNode()
-                .config[SemanticsProperties.IndexForKey]
-            indexForKey(first) == -1 && indexForKey(second) == -1
-        }
-        compose.onNodeWithTag("note-open-$first").assertIsNotDisplayed()
-        compose.onNodeWithTag("note-open-$second").assertIsNotDisplayed()
+        val indexForKey = compose.onNodeWithTag("notes-library").fetchSemanticsNode()
+            .config[SemanticsProperties.IndexForKey]
+        compose.waitUntil(30_000) { indexForKey(first) == -1 && indexForKey(second) == -1 }
+        assertEquals("空命中不得保留第一篇的列表键", -1, indexForKey(first))
+        assertEquals("空命中不得保留第二篇的列表键", -1, indexForKey(second))
 
         compose.onNodeWithTag("notes-search").performTextReplacement("")
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$first"))

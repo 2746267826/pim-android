@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.Manifest
 import android.os.Build
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -498,10 +500,9 @@ class NativeNoteUploadTest {
                 recordings.state.value.session?.let { it.noteId == noteId && it.active && it.samples >= 3200 } == true
             }
             sessionId = checkNotNull(recordings.state.value.session).id
-            compose.onNodeWithTag("note-recordings").performScrollTo().performClick()
-            val stop = compose.onNodeWithTag("note-stop-recording").performScrollTo().assertIsEnabled()
-            stopClickedAt = System.currentTimeMillis()
-            stop.performClick()
+            clickRecordingControl("更多文档操作")
+            clickRecordingControl("本篇录音")
+            stopClickedAt = clickRecordingControl("停止这次录音")
             compose.waitUntil(20_000) {
                 val state = model.notes.state.value
                 val saved = state.documents[noteId]
@@ -520,6 +521,7 @@ class NativeNoteUploadTest {
         val session = checkNotNull(recordings.state.value.session)
         assertEquals(sessionId, session.id)
         assertEquals(noteId, session.noteId)
+        assertEquals(RecordingPhase.Completed, session.phase)
         assertTrue("录音应已持久落盘并可纳入材料", session.materializable)
         val originalAudio = recordings.audioFiles(session).single().readBytes()
         val afterStop = files.read(noteId)
@@ -842,6 +844,34 @@ class NativeNoteUploadTest {
 
     private fun descendants(view: android.view.View): List<android.view.View> = listOf(view) +
         if (view is android.view.ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
+
+    // Audio frames can keep Compose busy while these controls remain usable.
+    private fun clickRecordingControl(label: String): Long {
+        val automation = instrumentation.uiAutomation
+        val appPackage = context.packageName
+        fun findLabel(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.isVisibleToUser && node.packageName?.toString() == appPackage &&
+                (node.text?.toString() == label || node.contentDescription?.toString() == label)
+            ) return node
+            for (index in 0 until node.childCount) {
+                val match = node.getChild(index)?.let(::findLabel)
+                if (match != null) return match
+            }
+            return null
+        }
+
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var control = automation.rootInActiveWindow?.let(::findLabel)
+            while (control != null && !control.isClickable) control = control.parent
+            if (control != null && control.isVisibleToUser && control.isEnabled) {
+                val clickedAt = System.currentTimeMillis()
+                if (control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return clickedAt
+            }
+            SystemClock.sleep(100)
+        }
+        error("录音期间未能点击可见控件：$label")
+    }
 
     private fun finishThroughProductionPage(noteId: String): String {
         val model = checkNotNull(editor).model

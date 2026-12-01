@@ -104,6 +104,7 @@ class NativeNotePhotoActionsTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("photo-editor-image").fetchSemanticsNodes().size == 1
         }
+        compose.waitForIdle()
         val bounds = compose.onNodeWithTag("photo-editor-canvas").fetchSemanticsNode().boundsInRoot
         val imageScale = minOf(bounds.width / 100f, bounds.height / 80f)
         val imageWidth = 100f * imageScale
@@ -112,14 +113,15 @@ class NativeNotePhotoActionsTest {
         val imageTop = (bounds.height - imageHeight) / 2f
         val canvasDescription = "canvas=${bounds.width}x${bounds.height}, image=${imageWidth}x$imageHeight"
         val density = compose.activity.resources.displayMetrics.density
-        val nudge = 12f * density
         compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
             down(Offset(imageLeft + imageWidth - 4f, imageTop + imageHeight - 4f))
-            // Cross touch slop close to the corner so onDragStart still finds the 22dp handle.
-            moveBy(Offset(-nudge, -nudge), 30)
+            // detectDragGestures reports the position after touch slop is crossed. Cross it with one
+            // 10dp horizontal move so that position stays inside the 22dp corner handle.
+            moveBy(Offset(-10f * density, 0f), 30)
             moveBy(Offset(-imageWidth * 0.3f, -imageHeight * 0.3f), 120)
             up()
         }
+        compose.waitForIdle()
         compose.onNodeWithTag("photo-edit-draw").performClick()
         compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
             down(center)

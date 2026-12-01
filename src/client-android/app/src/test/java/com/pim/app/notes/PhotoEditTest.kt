@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.content.ClipboardManager
-import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
 import com.pim.app.resetFileProviderPathCache
@@ -149,16 +148,11 @@ class PhotoEditTest {
 
     @Test fun systemClipboardCopyUsesOnlyThePrivateClipboardCache() {
         val app = ApplicationProvider.getApplicationContext<TestPimApp>()
+        val original = twoTonePng()
         val source = File(app.cacheDir, "photo-source.png").apply {
             parentFile!!.mkdirs()
-            writeBytes(twoTonePng())
+            writeBytes(original)
         }
-        val probe = File(app.cacheDir, "note-clipboard/probe.png").apply {
-            parentFile!!.mkdirs()
-            writeBytes(twoTonePng())
-        }
-        val probeUri = FileProvider.getUriForFile(app, "${app.packageName}.note-camera", probe)
-        assertEquals("${app.packageName}.note-camera", probeUri.authority)
         val result = copyPhotoToSystemClipboard(app, source)
         result.exceptionOrNull()?.let {
             val staged = File(app.cacheDir, "note-clipboard").listFiles()?.joinToString { file -> file.name }
@@ -172,7 +166,13 @@ class PhotoEditTest {
             .primaryClip?.getItemAt(0)?.uri
         assertNotNull(uri)
         assertEquals("${app.packageName}.note-camera", uri!!.authority)
-        assertTrue(uri.path.orEmpty().contains("/note-clipboard/"))
+        // FileProvider 的 URI 路径用 file_paths.xml 里的根名 note_clipboard，而不是磁盘目录名 note-clipboard。
+        assertEquals(listOf("note_clipboard"), uri.pathSegments.dropLast(1))
+        val staged = File(app.cacheDir, "note-clipboard").listFiles().orEmpty()
+        assertEquals(1, staged.size)
+        assertEquals(staged.single().name, uri.pathSegments.last())
+        assertNotEquals(source.name, staged.single().name)
+        assertArrayEquals(original, source.readBytes())
     }
 
     private fun twoTonePng(): ByteArray {

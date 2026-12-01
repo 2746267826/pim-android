@@ -749,36 +749,53 @@ class NativeNoteUploadTest {
         submit(versionA)
         val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
         compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
-        finishEditorAndAwaitHoldRelease(noteId)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+        val guard = deps.usage().acquire("version:$versionA")
+        val attemptsBeforeClose = jobs.read(job.id).retention.attempts
         var late: java.io.Closeable? = null
-        val engine = retentionEngine(
-            usage = deps.usage(),
-            beforeRetirement = { late = deps.usage().acquire("note:$noteId") },
-        )
+        val protected = try {
+            finishEditorAndAwaitHoldRelease(noteId)
+            awaitBackgroundRetentionAttempt(job.id, attemptsBeforeClose)
+            val guarded = jobs.read(job.id)
+            assertEquals(NoteRetentionState.Protected, guarded.retention.state)
+            assertTrue("自动清理必须被版本占用挡住：${guarded.retention.reason}",
+                guarded.retention.reason.orEmpty().contains("固定版本"))
+            val engine = retentionEngine(
+                usage = deps.usage(),
+                beforeRetirement = {
+                    guard.close()
+                    late = deps.usage().acquire("note:$noteId")
+                },
+            )
+            runBlocking { engine.attempt(job.id) }
+        } finally {
+            guard.close()
+        }
 
-        val protected = runBlocking { engine.attempt(job.id) }
+        try {
+            assertEquals(NoteRetentionState.Protected, protected.retention.state)
+            assertNotNull("最终复核边界必须允许登记晚到占用", late)
+            assertTrue(protected.retention.reason.orEmpty().contains("占用"))
+            assertTrue(File(context.noBackupFilesDir, "notes/$noteId").isDirectory)
+            assertTrue(File(context.noBackupFilesDir, "note-material-versions/$versionA").isDirectory)
+            assertTrue(File(context.noBackupFilesDir, "recordings/${snapshot.recordings.first().id}").isDirectory)
+            event("late-hold-protected job=${job.id} version=$versionA reason=${protected.retention.reason}")
 
-        assertEquals(NoteRetentionState.Protected, protected.retention.state)
-        assertNotNull("最终复核边界必须允许登记晚到占用", late)
-        assertTrue(protected.retention.reason.orEmpty().contains("占用"))
-        assertTrue(File(context.noBackupFilesDir, "notes/$noteId").isDirectory)
-        assertTrue(File(context.noBackupFilesDir, "note-material-versions/$versionA").isDirectory)
-        assertTrue(File(context.noBackupFilesDir, "recordings/${snapshot.recordings.first().id}").isDirectory)
-        event("late-hold-protected job=${job.id} version=$versionA reason=${protected.retention.reason}")
-
-        late!!.close()
-        runBlocking { deps.retention().retryNow() }
-        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Cleaned }
-        val cleaned = jobs.read(job.id)
-        assertFalse(File(context.noBackupFilesDir, "notes/$noteId").exists())
-        assertFalse(File(context.noBackupFilesDir, "note-material-versions/$versionA").exists())
-        val remote = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
-        assertEquals("Uploaded", remote.upload.phase)
-        assertEquals(snapshot.inputJson, remote.inputJson)
-        assertEquals(snapshot.manifestJson, remote.manifestJson)
-        event("late-hold-retry-cleaned job=${job.id} bytes=${cleaned.retention.releasedBytes}")
-        shot("late-hold-retry-cleaned")
+            late!!.close()
+            runBlocking { deps.retention().retryNow() }
+            compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Cleaned }
+            val cleaned = jobs.read(job.id)
+            assertFalse(File(context.noBackupFilesDir, "notes/$noteId").exists())
+            assertFalse(File(context.noBackupFilesDir, "note-material-versions/$versionA").exists())
+            val remote = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
+            assertEquals("Uploaded", remote.upload.phase)
+            assertEquals(snapshot.inputJson, remote.inputJson)
+            assertEquals(snapshot.manifestJson, remote.manifestJson)
+            event("late-hold-retry-cleaned job=${job.id} bytes=${cleaned.retention.releasedBytes}")
+            shot("late-hold-retry-cleaned")
+        } finally {
+            late?.close()
+        }
     }
 
     // Q07 隔离：固定版本和本机副本已删、仅 Blob 删除失败时必须保持 Failed 与待删清单；
@@ -792,11 +809,25 @@ class NativeNoteUploadTest {
         submit(versionA)
         val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
         compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
-        finishEditorAndAwaitHoldRelease(noteId)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
-        val engine = retentionEngine(usage = deps.usage(), deleteBlobFile = { false })
-
-        val failed = runBlocking { engine.attempt(job.id) }
+        val guard = deps.usage().acquire("version:$versionA")
+        val attemptsBeforeClose = jobs.read(job.id).retention.attempts
+        val failed = try {
+            finishEditorAndAwaitHoldRelease(noteId)
+            awaitBackgroundRetentionAttempt(job.id, attemptsBeforeClose)
+            val guarded = jobs.read(job.id)
+            assertEquals(NoteRetentionState.Protected, guarded.retention.state)
+            assertTrue("自动清理必须被版本占用挡住：${guarded.retention.reason}",
+                guarded.retention.reason.orEmpty().contains("固定版本"))
+            val engine = retentionEngine(
+                usage = deps.usage(),
+                deleteBlobFile = { false },
+                beforeRetirement = { guard.close() },
+            )
+            runBlocking { engine.attempt(job.id) }
+        } finally {
+            guard.close()
+        }
 
         assertEquals(NoteRetentionState.Failed, failed.retention.state)
         assertTrue(failed.retention.versionCopyReleased)
@@ -812,6 +843,10 @@ class NativeNoteUploadTest {
             assertTrue("删除失败的 Blob 仍在：$hash",
                 File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").isFile)
         }
+        val persistedFailure = NoteUploadStore.at(context.noBackupFilesDir).read(job.id)
+        assertEquals("新 Store 实例必须读回失败状态", NoteRetentionState.Failed, persistedFailure.retention.state)
+        assertEquals("待删 Blob 清单必须跨实例保留",
+            failed.retention.pendingBlobHashes, persistedFailure.retention.pendingBlobHashes)
         val firstReleased = failed.retention.releasedBytes
         assertTrue("部分失败仍按实际删除量记账", firstReleased > 0)
         event("partial-blob-failed job=${job.id} pending=${failed.retention.pendingBlobHashes.size} " +
@@ -926,6 +961,13 @@ class NativeNoteUploadTest {
         compose.waitUntil(10_000) {
             EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
                 .usage().firstHeld(listOf("note:$noteId")) == null
+        }
+    }
+
+    private fun awaitBackgroundRetentionAttempt(jobId: String, attemptsBefore: Int) {
+        compose.waitUntil(30_000) {
+            val retention = jobs.read(jobId).retention
+            retention.attempts > attemptsBefore && retention.state == NoteRetentionState.Protected
         }
     }
 

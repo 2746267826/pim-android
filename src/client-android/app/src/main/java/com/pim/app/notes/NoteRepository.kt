@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.Log
 import com.pim.app.nativework.quicknotes.isLegacyQuickNoteHtml
 import com.pim.core.contract.QuickNoteDetailDto
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -236,6 +237,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             reason = noteLibraryReadFailureText(error),
             attempt = attempt,
         )
+        Log.w(
+            READ_FAILURE_LOG_TAG,
+            "note-read-failure scope=${record.scope} reason=${record.reason} attempt=${record.attempt} noteId=${record.noteId.orEmpty()}",
+        )
         mutableState.value = state.value.copy(readFailures = state.value.readFailures + record)
         return record
     }
@@ -257,6 +262,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     reason = reason,
                     attempt = 1,
                     noteId = id,
+                )
+                Log.w(
+                    READ_FAILURE_LOG_TAG,
+                    "note-read-failure scope=${failed.scope} reason=${failed.reason} attempt=${failed.attempt} noteId=${failed.noteId.orEmpty()}",
                 )
                 mutableState.value = current.copy(
                     entries = dedupeNoteEntries(replaceNoteEntry(
@@ -301,6 +310,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             refreshFailures = 0
             mutableState.value = NotesState()
         }
+    }
+
+    companion object {
+        internal const val READ_FAILURE_LOG_TAG = "PimNoteRead"
     }
 
     @Synchronized fun create(): String {

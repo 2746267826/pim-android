@@ -122,8 +122,17 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           mkdir -p qa-root
-          (dotnet test pim-api/tests/Pim.UnitTests/Pim.UnitTests.csproj --filter FullyQualifiedName~TemporaryAndroidUploadHostTests -m:1 > qa-root/host.log 2>&1 &)
-          for i in $(seq 1 300); do [ -f qa-root/ready.json ] && break; sleep 3; done
+          dotnet test pim-api/tests/Pim.UnitTests/Pim.UnitTests.csproj --filter FullyQualifiedName~TemporaryAndroidUploadHostTests -m:1 > qa-root/host.log 2>&1 &
+          host_pid=$!
+          for i in $(seq 1 600); do
+            [ -f qa-root/ready.json ] && break
+            if ! kill -0 "$host_pid" 2>/dev/null; then
+              echo "isolated host exited before becoming ready"
+              tail -200 qa-root/host.log || true
+              exit 1
+            fi
+            sleep 3
+          done
           if [ ! -f qa-root/ready.json ]; then
             echo "isolated host did not become ready"; tail -120 qa-root/host.log || true; exit 1
           fi

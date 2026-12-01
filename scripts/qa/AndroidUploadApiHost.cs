@@ -78,18 +78,23 @@ public sealed class TemporaryAndroidUploadHostTests
             => JsonOrNull(parent, name) is { } value && value.ValueKind == JsonValueKind.String
                 ? value.GetString()
                 : null;
-        static async Task WriteNoteAsync(
+        static async Task<(string InputSha256, string NoteSha256, string ManifestSha256, string BlockId)> WriteNoteAsync(
             WebApplicationFactory<Program> factory,
             Guid owner,
             Guid noteId,
             Guid versionId,
+            Guid? baseVersionId,
             long revision,
             long createdAtMillis,
             long? updatedAtMillis,
             string title,
-            string body)
+            string body,
+            string? summary,
+            string? overview,
+            IReadOnlyList<string>? tags)
         {
-            var block = new { id = Guid.NewGuid().ToString("D"), kind = "markdown", text = body };
+            var blockId = Guid.NewGuid().ToString("D");
+            var block = new { id = blockId, kind = "markdown", text = body };
             var note = new Dictionary<string, object?>
             {
                 ["schemaVersion"] = 1,
@@ -100,6 +105,9 @@ public sealed class TemporaryAndroidUploadHostTests
                 ["blocks"] = new[] { block },
             };
             if (updatedAtMillis is { } updatedAt) note["updatedAtMillis"] = updatedAt;
+            if (!string.IsNullOrWhiteSpace(summary)) note["summary"] = summary;
+            if (!string.IsNullOrWhiteSpace(overview)) note["overview"] = overview;
+            if (tags is { Count: > 0 }) note["tags"] = tags;
             var noteJson = JsonSerializer.Serialize(note);
             var markdown = body;
             var inputJson = JsonSerializer.Serialize(new
@@ -128,12 +136,17 @@ public sealed class TemporaryAndroidUploadHostTests
             });
             var store = factory.Services.GetRequiredService<NoteMaterialUploadStore>();
             await store.BeginAsync(owner, new BeginNoteMaterialUploadRequest(
-                versionId, noteId, null, inputJson, manifestJson, true));
+                versionId, noteId, baseVersionId, inputJson, manifestJson, true));
             await store.UploadPartAsync(owner, versionId, 0, 0, Hash(noteBytes),
                 new MemoryStream(noteBytes), default);
             await store.UploadPartAsync(owner, versionId, 1, 0, Hash(markdownBytes),
                 new MemoryStream(markdownBytes), default);
             await store.CompleteAsync(owner, versionId);
+            return (
+                Hash(Encoding.UTF8.GetBytes(inputJson)),
+                Hash(noteBytes),
+                Hash(Encoding.UTF8.GetBytes(manifestJson)),
+                blockId);
         }
         static string Hash(byte[] value) =>
             Convert.ToHexString(SHA256.HashData(value)).ToLowerInvariant();
@@ -158,43 +171,71 @@ public sealed class TemporaryAndroidUploadHostTests
                 var seededVersionId = Guid.TryParse(context.Request.Query["versionId"].ToString(), out var requestedVersionId)
                     ? requestedVersionId
                     : Guid.NewGuid();
+                var baseVersionId = Guid.TryParse(context.Request.Query["baseVersionId"].ToString(), out var requestedBaseVersionId)
+                    ? requestedBaseVersionId
+                    : (Guid?)null;
                 var revision = LongQuery(context.Request, "revision", 1);
                 var createdAt = LongQuery(context.Request, "createdAtMillis",
                     DateTimeOffset.UtcNow.AddDays(-10).ToUnixTimeMilliseconds());
                 var hasUpdatedAt = long.TryParse(context.Request.Query["updatedAtMillis"].ToString(), out var updatedAt);
-                var title = kind == "title"
-                    ? $"{token} 标题命中 {suffix}"
-                    : $"正文命中 {suffix}";
-                var body = kind == "title"
-                    ? $"正文不包含目标词，仅标题可命中。{suffix}"
-                    : $"正文包含 {token}，用于真实搜索取证。{suffix}";
+                var title = context.Request.Query["title"].ToString() is { Length: > 0 } explicitTitle
+                    ? explicitTitle
+                    : kind == "title"
+                        ? $"{token} 标题命中 {suffix}"
+                        : $"来源命中 {kind} {suffix}";
+                var body = context.Request.Query["body"].ToString() is { Length: > 0 } explicitBody
+                    ? explicitBody
+                    : kind == "body"
+                        ? $"正文包含 {token}，用于真实搜索取证。{suffix}"
+                        : $"正文不包含目标词。{suffix}";
+                var summary = context.Request.Query["summary"].ToString() is { Length: > 0 } explicitSummary
+                    ? explicitSummary
+                    : kind == "summary" ? token : null;
+                var overview = context.Request.Query["overview"].ToString() is { Length: > 0 } explicitOverview
+                    ? explicitOverview
+                    : kind == "overview" ? token : null;
+                var explicitTags = context.Request.Query["tags"].ToString();
+                IReadOnlyList<string>? tags = explicitTags.Length > 0
+                    ? explicitTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    : kind == "tags" ? new[] { token } : null;
                 try
                 {
-                    await WriteNoteAsync(factory, owner, noteId, seededVersionId, revision, createdAt,
-                        hasUpdatedAt ? updatedAt : null, title, body);
+                    var hashes = await WriteNoteAsync(factory, owner, noteId, seededVersionId, baseVersionId,
+                        revision, createdAt, hasUpdatedAt ? updatedAt : null, title, body, summary, overview, tags);
+                    var seeded = new
+                    {
+                        owner = ownerName,
+                        noteId = noteId.ToString("D"),
+                        versionId = seededVersionId.ToString("D"),
+                        baseVersionId = baseVersionId?.ToString("D"),
+                        blockId = hashes.BlockId,
+                        kind,
+                        revision,
+                        createdAtMillis = createdAt,
+                        updatedAtMillis = hasUpdatedAt ? updatedAt : (long?)null,
+                        title,
+                        body,
+                        summary,
+                        overview,
+                        tags,
+                        inputSha256 = hashes.InputSha256,
+                        noteSha256 = hashes.NoteSha256,
+                        manifestSha256 = hashes.ManifestSha256,
+                    };
+                    lock (gate) seeds.Add(seeded);
+                    WriteEvent(
+                        $"search-seed owner={ownerName} note={noteId} version={seededVersionId} " +
+                        $"base={baseVersionId?.ToString("D") ?? "null"} revision={revision} kind={kind} " +
+                        $"created={createdAt} updated={(hasUpdatedAt ? updatedAt.ToString() : "null")} " +
+                        $"input={hashes.InputSha256}");
+                    await context.Response.WriteAsJsonAsync(seeded);
                 }
                 catch (Exception error)
                 {
                     WriteEvent($"search-seed-error owner={ownerName} note={noteId} error={error.GetType().Name}");
                     context.Response.StatusCode = 500;
                     await context.Response.WriteAsJsonAsync(new { error = error.Message });
-                    return;
                 }
-                var seeded = new
-                {
-                    owner = ownerName,
-                    noteId = noteId.ToString("D"),
-                    versionId = seededVersionId.ToString("D"),
-                    title,
-                    body,
-                    kind,
-                    revision,
-                    createdAtMillis = createdAt,
-                    updatedAtMillis = hasUpdatedAt ? updatedAt : (long?)null,
-                };
-                lock (gate) seeds.Add(seeded);
-                WriteEvent($"search-seed owner={ownerName} note={noteId} kind={kind} created={createdAt} updated={(hasUpdatedAt ? updatedAt.ToString() : "null")}");
-                await context.Response.WriteAsJsonAsync(seeded);
                 return;
             }
             if (path == "/__qa/fault")

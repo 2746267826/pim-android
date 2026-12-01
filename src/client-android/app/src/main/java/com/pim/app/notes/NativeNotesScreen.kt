@@ -87,6 +87,8 @@ fun NativeNotesScreen(
                     uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
+                    asr = asr, artifacts = artifacts, processing = processing,
+                    onRefreshProcessing = onRefreshProcessing,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
                     onLegacyQuickNotes = legacyMigrationActions.open,
                     onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,

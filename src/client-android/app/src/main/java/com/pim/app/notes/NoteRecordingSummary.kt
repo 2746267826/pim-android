@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingProblem
@@ -122,6 +123,8 @@ internal fun NoteRecordingLine(
     noteReadable: Boolean = true,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
+    maxLines: Int = 1,
+    textAlign: TextAlign = TextAlign.Start,
 ) {
     if (!noteReadable) return
     val summary = noteRecordingSummary(noteId, recording)
@@ -133,7 +136,8 @@ internal fun NoteRecordingLine(
             NoteRecordingState.Unreadable -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
-        maxLines = 1,
+        textAlign = textAlign,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }

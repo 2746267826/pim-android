@@ -188,6 +188,92 @@ internal fun NoteUploadJobs(
 }
 
 @Composable
+internal fun NoteLibraryStatusDetails(
+    noteId: String,
+    sync: NoteBodySyncStatus?,
+    job: NoteUploadJob?,
+    target: NoteUploadTarget?,
+    asr: NoteAsrRepositoryState,
+    artifacts: NoteArtifactRepositoryState,
+    processing: NoteProcessingEntry?,
+    offline: Boolean,
+    onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit,
+) {
+    val d = PimTheme.dimensions
+    val style = MaterialTheme.typography.bodySmall
+    Column(
+        Modifier.fillMaxWidth().testTag("note-list-status-details-$noteId"),
+        verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+    ) {
+        Divider()
+        if (job == null || target == null) {
+            Text("上传：${sync?.label ?: "登录后核对"}", style = style)
+            val waiting = when (sync?.state) {
+                null, NoteBodySyncState.BoundElsewhere -> "登录原账号后核对"
+                NoteBodySyncState.Unknown -> "状态未知"
+                else -> "等待当前版本上传"
+            }
+            Text("转写：$waiting", style = style)
+            Text("整理：$waiting", style = style)
+        } else {
+            Text("上传：${uploadPhaseText(job.phase)}", style = style)
+            Text(
+                uploadReceiptPhaseText(job),
+                Modifier.testTag("note-list-upload-receipt-${job.id}"),
+                style = style,
+            )
+            job.problem?.let { Text(it, style = style, color = MaterialTheme.colorScheme.error) }
+            val hasCompleteReceipt = job.serverUpload?.let { receipt ->
+                receipt.noteId == job.noteId && receipt.versionId == job.versionId &&
+                    receipt.phase in setOf("Uploaded", "Conflict") &&
+                    receipt.files.isNotEmpty() && receipt.files.all { it.isComplete() }
+            } == true
+            val canReadServer = hasCompleteReceipt && !offline
+            val refresh = { onRefreshProcessing(job.noteId, job.versionId, target) }
+            LaunchedEffect(job.id, target.binding, target.generation, canReadServer) {
+                if (canReadServer && processing == null) refresh()
+            }
+            val fallback = when {
+                processing?.syncing == true -> "正在读取"
+                processing?.problem != null -> "读取失败"
+                !hasCompleteReceipt -> "等待当前版本上传"
+                offline -> "离线，状态待核对"
+                else -> "状态待核对"
+            }
+            val server = processing?.status
+            val localAsr = asr.latestTaskFor(job, target)
+            val localArtifact = artifacts.latestTaskFor(job, target)
+            Text(
+                server?.let { noteProcessingChainLine("转写", it.asr) }
+                    ?: localAsr?.let { processingStatusLabel("转写", it, null, target) }
+                    ?: "转写：$fallback",
+                style = style,
+            )
+            Text(
+                server?.let { noteProcessingChainLine("整理", it.derived) }
+                    ?: localArtifact?.let { processingStatusLabel("整理", null, it, target) }
+                    ?: "整理：$fallback",
+                style = style,
+            )
+            processing?.problem?.let { Text(it, style = style, color = MaterialTheme.colorScheme.error) }
+            if (canReadServer) {
+                TextButton(onClick = refresh, enabled = processing?.syncing != true) {
+                    Text(if (processing?.problem != null) "重试读取处理状态" else "刷新处理状态")
+                }
+            }
+        }
+    }
+}
+
+private fun NoteAsrRepositoryState.latestTaskFor(job: NoteUploadJob, target: NoteUploadTarget) =
+    tasks.filter { it.versionId == job.versionId && it.noteId == job.noteId && it.binding == target.binding }
+        .maxByOrNull { it.updatedAtMillis }
+
+private fun NoteArtifactRepositoryState.latestTaskFor(job: NoteUploadJob, target: NoteUploadTarget) =
+    tasks.filter { it.materialVersionId == job.versionId && it.noteId == job.noteId && it.binding == target.binding }
+        .maxByOrNull { it.updatedAtMillis }
+
+@Composable
 private fun NoteProcessingStatuses(
     job: NoteUploadJob,
     target: NoteUploadTarget?,
@@ -196,16 +282,8 @@ private fun NoteProcessingStatuses(
     processing: NoteProcessingRepositoryState,
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit,
 ) {
-    val binding = target?.binding
-    val asrTask = binding?.let { current ->
-        asr.tasks.filter { it.versionId == job.versionId && it.noteId == job.noteId && it.binding == current }
-            .maxByOrNull { it.updatedAtMillis }
-    }
-    val artifactTask = binding?.let { current ->
-        artifacts.tasks.filter {
-            it.materialVersionId == job.versionId && it.noteId == job.noteId && it.binding == current
-        }.maxByOrNull { it.updatedAtMillis }
-    }
+    val asrTask = target?.let { asr.latestTaskFor(job, it) }
+    val artifactTask = target?.let { artifacts.latestTaskFor(job, it) }
     val entry = target?.let {
         processing.entry(it.binding, job.noteId, job.versionId, it.generation)
     }

@@ -26,6 +26,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val autoSubmitAuthorization by model.uploads.autoSubmitAuthorization.collectAsStateWithLifecycle()
     val asr by model.asr.state.collectAsStateWithLifecycle()
     val artifacts by model.artifacts.state.collectAsStateWithLifecycle()
+    val processing by model.processing.state.collectAsStateWithLifecycle()
     val artifactEntry by model.artifactEntry.collectAsStateWithLifecycle()
     val artifactConsentDone by model.artifactConsentDone.collectAsStateWithLifecycle()
     val artifactStarting by model.artifactStarting.collectAsStateWithLifecycle()
@@ -93,6 +94,8 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             deviceOffline = network == NetworkAvailability.Unavailable,
             onEnableAutoSubmit = model::enableAutoSubmit, onRevokeAutoSubmit = model::revokeAutoSubmit,
             onResumeUpload = model::resumeUpload, onPauseUpload = model::pauseUpload,
+            asr = asr, artifacts = artifacts, processing = processing,
+            onRefreshProcessing = model::refreshProcessing,
             asrTaskCount = asr.tasks.size, onAsr = { showAsr = true },
             onLegacyQuickNotes = legacyMigrationActions.open,
             cloudNotes = cloudNotes, onRefreshCloudNotes = model::refreshCloudNotes,

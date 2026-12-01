@@ -316,6 +316,8 @@ class NativeNoteUploadTest {
         awaitText(details, noteProcessingChainLine("整理", processing.derived))
         compose.onNodeWithTag("note-list-upload-receipt-${uploaded.id}", useUnmergedTree = true).assertDoesNotExist()
         shot("r2-confirmed-library")
+        compose.onNodeWithTag("note-list-status-toggle-$noteId", useUnmergedTree = true)
+            .performScrollTo().performClick()
         openFromLibrary(noteId)
         awaitText("note-body-sync-status", "正文已同步")
         shot("r2-confirmed-editor")

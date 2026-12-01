@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,8 +14,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.recording.RecordingState
@@ -52,6 +55,10 @@ internal fun NoteLibraryScreen(
     onRetryNoteSearch: () -> Unit = {},
     onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
     deviceOffline: Boolean = false,
+    asr: NoteAsrRepositoryState = NoteAsrRepositoryState(),
+    artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
+    processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
+    onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -235,6 +242,7 @@ internal fun NoteLibraryScreen(
             }
             if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item { Text("没有匹配的本机笔记", style = MaterialTheme.typography.bodyMedium) }
             items(entries, key = { it.id }) { entry ->
+                var statusExpanded by rememberSaveable { mutableStateOf(false) }
                 val note = state.documents[entry.id]
                 val bodySync = note?.takeIf { currentTarget != null }?.let {
                     noteBodySyncStatus(
@@ -249,6 +257,10 @@ internal fun NoteLibraryScreen(
                 }
                 val bodyUpload = bodySync?.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
                 val uploadNotice = noteUploadNotice(bodyUpload)
+                val recordingActive = recording.session?.let { it.noteId == entry.id && it.active } == true
+                val processingEntry = bodyUpload?.let { job ->
+                    currentTarget?.let { processing.entry(it.binding, job.noteId, job.versionId, it.generation) }
+                }
                 OutlinedCard(
                     onClick = { onOpen(entry.id) }, enabled = !entry.damaged && !busy,
                     modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}"),
@@ -295,39 +307,75 @@ internal fun NoteLibraryScreen(
                                         Text("排序按创建时间 ${noteDate(note)}", style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                    if (!recordingActive) NoteRecordingLine(entry.id, recording)
                                 }
-                                Column(
-                                    Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.End,
-                                    verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                                Row(
+                                    Modifier.weight(1f).heightIn(min = d.minimumTouchTarget)
+                                        .testTag("note-list-status-toggle-${entry.id}")
+                                        .semantics { stateDescription = if (statusExpanded) "已展开" else "已收起" }
+                                        .clickable(
+                                            role = Role.Button,
+                                            onClickLabel = if (statusExpanded) "收起本篇状态" else "展开本篇状态",
+                                        ) { statusExpanded = !statusExpanded },
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    bodySync?.let { sync ->
-                                        Text(
-                                            sync.label,
-                                            Modifier.testTag("note-sync-line-${entry.id}"),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = when (sync.tone) {
-                                                NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
-                                                NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
-                                                NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
-                                                NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            textAlign = TextAlign.End,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                    Column(
+                                        Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                                    ) {
+                                        bodySync?.let { sync ->
+                                            Text(
+                                                sync.label,
+                                                Modifier.testTag("note-sync-line-${entry.id}"),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = when (sync.tone) {
+                                                    NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
+                                                    NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                                    NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
+                                                    NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                textAlign = TextAlign.End,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        state.saveProblems[entry.id]?.let { problem ->
+                                            Text(
+                                                "本机保存失败：$problem",
+                                                Modifier.testTag("note-save-problem-${entry.id}"),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                textAlign = TextAlign.End,
+                                            )
+                                        }
+                                        if (recordingActive) {
+                                            NoteRecordingLine(entry.id, recording, maxLines = 2, textAlign = TextAlign.End)
+                                        } else {
+                                            Text(
+                                                processingEntry?.let {
+                                                    if (it.problem != null) "处理状态读取失败"
+                                                    else it.status?.let { status -> noteProcessingStateLabel(status.state) }
+                                                } ?: "处理状态",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                textAlign = TextAlign.End,
+                                            )
+                                        }
                                     }
-                                    state.saveProblems[entry.id]?.let { problem ->
-                                        Text(
-                                            "本机保存失败：$problem",
-                                            Modifier.testTag("note-save-problem-${entry.id}"),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error,
-                                            textAlign = TextAlign.End,
-                                        )
-                                    }
-                                    NoteRecordingLine(entry.id, recording)
+                                    Icon(
+                                        if (statusExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(d.iconSize),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
+                            }
+                            if (statusExpanded) {
+                                NoteLibraryStatusDetails(
+                                    entry.id, bodySync, bodyUpload, currentTarget, asr, artifacts, processingEntry,
+                                    deviceOffline, onRefreshProcessing,
+                                )
                             }
                         }
                         if (uploadNotice != null) {

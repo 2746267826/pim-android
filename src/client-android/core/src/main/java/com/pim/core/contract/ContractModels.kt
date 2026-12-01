@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // 本文件由工具生成，请勿手工修改 / GENERATED FILE — DO NOT EDIT BY HAND.
 //
-//   契约快照 : contract/openapi.json (sha256 ac6a77a8c343a29ee5df93f197c1ba5f2c4753c361259043cd4c459a8a4b1d27)
+//   契约快照 : contract/openapi.json (sha256 7c4a8d16d183d9bbb38f5c05ace699749075550d787b4055227c76392b3b87ab)
 //   生成器   : scripts/contract/generate-kotlin.py
 //   重新生成 : bash scripts/ci/generate-contract-kotlin.sh
 //   一致性   : bash scripts/ci/check-contract-kotlin.sh（CI 逐字节比对，改了就红）
@@ -700,9 +700,11 @@ data class GlobalSearchResult(
     val groups: List<SearchGroup>,
     val items: List<SearchResult>,
     val match: String,
+    val noteFields: String? = null,
     val page: Int,
     val pageSize: Int,
     val query: String,
+    val resultSetRevision: String? = null,
     val scope: String,
     val sort: String,
     val totalCount: Int,
@@ -1391,6 +1393,7 @@ data class MobileUsageSummaryResponseApiResponse(
 @Serializable
 data class NativeNotePageDto(
     val items: List<NativeNoteSummaryDto>,
+    val nextCursor: String? = null,
     val offset: Int,
     val total: Int,
 )
@@ -1432,7 +1435,7 @@ data class NativeNoteSummaryDto(
     val createdAt: String,
     val currentVersionId: String,
     val hasConflict: Boolean,
-    val lastModifiedAt: String,
+    val lastModifiedAt: String? = null,
     val noteId: String,
     val processing: NativeNoteProcessingSummaryDto,
     val title: String,
@@ -2649,9 +2652,16 @@ data class SearchEventOccurrence(
 /** 契约 `components.schemas.SearchFieldLocation`（response）。 */
 @Serializable
 data class SearchFieldLocation(
+    val evidenceId: String? = null,
+    val excerpt: String? = null,
     val field: String,
     val index: Int? = null,
     val label: String,
+    val pending: Boolean? = null,
+    val segmentIndex: Int? = null,
+    val sourceId: String? = null,
+    val taskId: String? = null,
+    val versionId: String? = null,
 )
 
 /** 契约 `components.schemas.SearchGroup`（response）。 */
@@ -2680,6 +2690,7 @@ data class SearchResult(
     val domain: String? = null,
     val eventOccurrence: SearchEventOccurrence? = null,
     val fieldLocations: List<SearchFieldLocation>? = null,
+    val hasConflict: Boolean? = null,
     val id: String,
     val matchedFields: List<String>? = null,
     val moduleName: String,

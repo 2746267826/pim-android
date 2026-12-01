@@ -176,6 +176,20 @@ app 测试 XML（`TEST-emulator-5554 - 14-_app-.xml`）：`tests=193 / failures=
 - `NativeNoteSummaryDto` 的 `createdAt`/`lastModifiedAt` 已可消费；`NoteLibraryScreen` 仍只渲染本地 `createdAtMillis`。服务端语义（`lastModifiedAt` ← 材料包根时间）见上文时间字段调查，客户端不据此伪造“最后正文编辑”。
 - `#93`/`#110` 两个契约刷新 PR 的 pin 与当前 `222ae27` 字节不同，未纳入本轮；本仓快照已是 `222ae27` 字节。
 
+## A02-07 正文修订与上传回执（源码 + 已有 Actions）
+
+权威汇编见 `/home/coder/.orca/bots/android/dispatch/20261201-a02-a04-pr118-a02-07-sync-sources.md`（本机队列源流为 `msg_0bd384cb94b6`，API 侧为 `android-a02-07-current-body-sync-receipt.md`）。源码固定在 `dae48e80c0991c58dc8cea2f63b14fee10b9f2dc`；该提交相对基线只改测试与文档，`notes/` 主源码与契约为基线内容。
+
+**身份链。** 编辑只走本机通道：`NoteRepository.update`（`NoteRepository.kt:154-165`）推进 `revision` 并落 `notes/<noteId>/note.json`；`checkpoint`（`:171-209`）成功后用 `savedRevisions[noteId]`、失败用 `saveProblems[noteId]`。冻结时才生成上传身份：`NoteMaterialStore.create`（`NoteMaterialStore.kt:22-35`）把当时 `note.id`/`revision` 写进 `input.json`，`NoteUploadStore.create`（`NoteUploadStore.kt:43-56`）记 `noteId`、冻结 `revision`、`versionId`、`inputSha256`/`manifestSha256`、绑定 `ownerId`/`serverIdentity`，`baseVersionId` 取同绑定下最近一个 `Uploaded` 的 `versionId`。服务端对应 `noteId`、`versionId`、`baseVersionId`、`currentVersionId`。
+
+**确认与失败来源。** `NoteUploadEngine.runLocked`（`NoteUploadEngine.kt:12-84`）以 begin→分块→complete 全序核 ID 与散列；`NoteMaterialReceipts.withServerReceipt`（`NoteMaterialReceipts.kt:98-138`）只在校验一致时写回执。失败按 `NoteUploadWorker.kt:30-69` 映射为 `WaitingForNetwork`/`Failed`/`NeedsLogin`，原因是同一任务上的 `problem`；「核对此版本并继续」复用同一 `jobId`/`versionId`。
+
+**两处口径订正。** `NoteStatusPresentation.kt:65-74` 把 `Uploaded` 映射为空提醒，因此某篇旧版成功回执晚到会收起该行的旧上传提示；只有编辑页「保存与上传状态」还会显示「材料上传：服务器已接收完整材料」且省略修订号。`currentVersionId` 是服务端**当前指针**，可与回执自身的 `versionId` 不同，`NoteUploadReconciler` 不把二者等同。
+
+**迟到回执的现状。** `rN` 在途、本机已存 `rN+1` 且 `rN+1` 尚无任务时，`latestUploadJobForNote`（`NoteStatusPresentation.kt:54-63`，只按 `noteId` + `createdAtMillis` + 阶段 + 任务 ID）仍展示 `rN`：成功则收起列表提示、`rN+1` 未被标成待同步；失败则列表继续报 `rN` 的异常。若 `rN+1` 已有更晚入队任务则取新任务。这是当前行为记录，A02-07 的“正文同步状态”仍无独立契约字段。
+
+**已证 / 缺证。** 已证：`61a637db` run `46516564677` / job `142193753342` / artifact `15425078218` 中 `NoteA03CleanupTest` 六例通过（注入 `Failed` 任务后从单篇进入关联记录、保存详情与底部录音条）；`bd111974` run `46532922037` / job `142251326748` / artifact `15433920987` 证本机保存与冻结版本读回（未发 HTTP）。缺证：Android 同篇真实传输失败与同 `jobId` 重试、隔离 API `/current` 读回 `currentVersionId`、迟到回执前后列表/编辑页的实际观察、同行上方真实同步异常与下方活动录音并列（需契约字段）。
+
 ## Android 实际写入序列（联调取证用例）
 
 用例：`app/src/androidTest/java/com/pim/app/notes/A02A04TimeFieldSerializationTest.kt`，只读真实生产仓库写下的文件（`note.json`、材料包 `input.json`、`manifest.json`），不引入候选字段。设备与通道同 stable 仪器测试（GitHub Actions `emulator-5554 - API 34`，google_apis x86_64，`notAnnotation=com.pim.app.RequiresDevice`）。

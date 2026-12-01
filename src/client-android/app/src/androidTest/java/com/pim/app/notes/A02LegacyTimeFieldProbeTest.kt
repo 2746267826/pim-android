@@ -81,6 +81,14 @@ class A02LegacyTimeFieldProbeTest {
             materials.freeze(notes.state.value.documents.getValue(created.id), emptyList())
         }
         seededMaterials += versionId
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val manifestFile = File(File(materialsRoot, versionId), "manifest.json")
+        val deadline = System.currentTimeMillis() + 60_000
+        while (!manifestFile.isFile && System.currentTimeMillis() < deadline) {
+            runCatching { store.prepare(versionId) }
+            Thread.sleep(250)
+        }
+        assertTrue("材料快照应完成准备（manifest 存在）", manifestFile.isFile)
         val input = readInput(versionId)
         val nested = input["note"]!!.jsonObject
         assertEquals("包内 revision 沿用编辑后的值", 1L, nested["revision"]!!.jsonPrimitive.long)
@@ -96,7 +104,7 @@ class A02LegacyTimeFieldProbeTest {
         trace("1304 仅材料快照", created.id, editedJson)
 
         // 4) 同一快照再次读回：内容一致、revision 不变。
-        val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
+        val snapshot = store.uploadSnapshot(versionId)
         assertEquals("同一快照 revision 不变", 1L, snapshot.revision)
         assertEquals(
             "同一快照内容一致",

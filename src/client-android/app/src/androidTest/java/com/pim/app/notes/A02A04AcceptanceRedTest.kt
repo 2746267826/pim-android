@@ -311,6 +311,7 @@ class A02A04AcceptanceRedTest {
     fun libraryLoadFailureOffersInPlaceRetry() {
         val title = "原位重试 ${newNoteId()}"
         val kept = createNote(title, createdMillis = AT_2026_11_15_08_00, body = "失败时必须保留。")
+        val neighbor = createNote("相邻的笔记", createdMillis = AT_2026_11_14_08_00, body = "刷新后仍可读。")
         scrollToRow(kept)
 
         // 可追溯的本机读取失败：损坏一篇笔记文件，经真实仓库重新读取。
@@ -370,14 +371,24 @@ class A02A04AcceptanceRedTest {
         library.performScrollToNode(hasTestTag("notes-top-more"))
         compose.onAllNodes(hasTestTag("notes-top-more"))[0].performClick()
         compose.onAllNodes(hasTestTag("notes-refresh"))[0].performClick()
-        compose.waitUntil(20_000) { notes.state.value.entries.none { it.id == kept } }
+        compose.waitUntil(20_000) {
+            val entries = notes.state.value.entries
+            entries.none { it.id == kept } && entries.any { it.id == neighbor }
+        }
         assertFalse("成功重读不得进入读取失败状态", notes.state.value.loadFailed)
         assertNull("成功重读不得留下刷新失败状态", notes.state.value.refreshFailure)
         assertNull("读回后仓库不得再有该笔记文档", notes.state.value.documents[kept])
-        val emptyLabel = if (notes.state.value.entries.isEmpty()) "从一页空白开始" else "没有匹配的本机笔记"
-        library.performScrollToNode(hasText(emptyLabel))
-        compose.onNode(hasText(emptyLabel)).assertIsDisplayed()
+        val emptyResults = hasText("没有匹配的本机笔记")
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(emptyResults).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(emptyResults).assertIsDisplayed()
         compose.onNode(hasTestTag("note-open-$kept"), useUnmergedTree = true).assertIsNotDisplayed()
+        library.performScrollToNode(hasTestTag("notes-search"))
+        compose.onNode(hasTestTag("notes-search") and hasSetTextAction()).performTextReplacement("")
+        mountRow(neighbor)
+        compose.onNodeWithTag("note-open-$neighbor", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(rowTexts(neighbor).any { it.contains("刷新后仍可读。") })
     }
 
     // --- A04 从列表进入全文搜索输入面 ---------------------------------------------------------

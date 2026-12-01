@@ -174,6 +174,7 @@ internal fun NoteLibraryScreen(
                             if (inks > 0) append(" · $inks 张手写")
                         }, style = MaterialTheme.typography.bodySmall,
                             color = if (entry.damaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        NoteRecordingLine(entry.id, recording, noteReadable = !entry.damaged)
                         if (uploadNotice != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(

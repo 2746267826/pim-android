@@ -73,6 +73,6 @@ class NoteRetentionStagingTest {
         assertFalse("恢复不能与正在进行的 stage/discard 重叠", recovering.isCompleted)
         release.complete(Unit)
         holder.join()
-        recovering.await()
+        assertTrue(recovering.await().isEmpty())
     }
 }

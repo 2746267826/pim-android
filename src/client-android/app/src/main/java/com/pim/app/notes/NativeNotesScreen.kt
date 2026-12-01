@@ -63,6 +63,8 @@ fun NativeNotesScreen(
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
     onContinueRecording: (RecordingSession) -> Unit = {},
+    onRetryLibraryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
+    onRefreshLibrary: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -85,7 +87,9 @@ fun NativeNotesScreen(
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
-                    onLegacyQuickNotes = legacyMigrationActions.open)
+                    onLegacyQuickNotes = legacyMigrationActions.open,
+                    onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
+                    onRefreshNotes = onRefreshLibrary)
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()

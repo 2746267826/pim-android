@@ -49,6 +49,8 @@ API 34 仪器（`connected-android` / `android-instrumented.yml`）：
 - `NotesViewModel.kt`：`retryLibraryLoad()`、`retryReadNote(id)`、`refreshLibrary()`。
 - `NotesHomeScreen.kt`：把上述三个动作接到 `NoteLibraryScreen` 的 `onRetryLoad`、
   `onRetryReadNote`、`onRefreshNotes`。
+- `NativeNotesScreen.kt` / `NativeNotesActivity.kt`：编辑页内嵌的同一列表也接上三个动作，
+  避免从编辑页进入列表时重试按钮变成空实现。
 - `NoteLibraryScreen.kt`：失败条渲染在 `LazyColumn` 之外（不插入行索引、不改变滚动偏移）；
   顶部「更多」新增「刷新本机记录」；损坏行渲染 `NoteRowReadProblem` 行内重试。
 - 新文件 `NoteLibraryLoadState.kt`（失败域、记录、文案、按 id 替换/去重）、

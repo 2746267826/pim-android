@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,24 +68,17 @@ internal fun NoteLibraryRefreshFailure(
     }
 }
 
-/** A single note row that could not be decoded keeps its identity and its own retry entry. */
+/**
+ * A single note row that could not be decoded keeps its identity and its own retry entry.
+ * The row's status text already states the reason, so this only adds the retry action.
+ */
 @Composable
 internal fun NoteRowReadProblem(
     entry: NoteEntry,
     busy: Boolean,
     onRetry: () -> Unit,
 ) {
-    val d = PimTheme.dimensions
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
-    ) {
-        Text(
-            entry.readProblem ?: "记录无法读取，原材料保留",
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-        )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(
             onClick = onRetry,
             enabled = !busy,

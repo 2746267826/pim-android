@@ -154,8 +154,8 @@ class A02ListReadRetryAcceptanceTest {
             compose.onAllNodes(hasText("从一页空白开始")).fetchSemanticsNodes().isEmpty(),
         )
         assertTrue(
-            "首读失败应在当前页提供重试；实际可点击：${clickableTexts()}",
-            clickableTexts().any { it.contains("重试读取") },
+            "首读失败应在当前页提供“重试读取”；实际可点击：${clickableTexts()}",
+            clickableTexts().any { it.trim() == "重试读取" },
         )
         assertEquals(
             "首读失败的重试入口必须是本页重试，而不是行内重试",
@@ -236,14 +236,18 @@ class A02ListReadRetryAcceptanceTest {
         )
         val visibleAfter = composedRowIds()
         assertEquals("刷新失败后首个可见行必须还是原来的浏览位置", anchor, visibleAfter.first())
-        assertTrue("已显示的笔记仍须可见：$visibleAfter", visibleAfter.containsAll(visibleBefore.take(2)))
+        val secondBefore = visibleBefore.getOrNull(1)
+        assertTrue(
+            "已显示的笔记仍须可见：before=$visibleBefore after=$visibleAfter",
+            secondBefore == null || visibleAfter.contains(secondBefore),
+        )
         assertTrue(
             "刷新失败不得显示成功空列表的“从一页空白开始”",
             compose.onAllNodes(hasText("从一页空白开始")).fetchSemanticsNodes().isEmpty(),
         )
         assertTrue(
-            "刷新失败应在当前页提供重试；实际可点击：${clickableTexts()}",
-            clickableTexts().any { it.contains("重试更新") },
+            "刷新失败应在当前页提供“重试更新”；实际可点击：${clickableTexts()}",
+            clickableTexts().any { it.trim() == "重试更新" },
         )
         assertEquals(
             "刷新失败的重试入口必须是本页重试",
@@ -347,7 +351,7 @@ class A02ListReadRetryAcceptanceTest {
 
     /** 当前已组合（可见）的笔记行，按语义树顺序取 noteId。 */
     private fun composedRowIds(): List<String> =
-        compose.onAllNodes(SemanticsMatcher("any semantics node") { true }, useUnmergedTree = true)
+        compose.onAllNodes(SemanticsMatcher("any semantics node") { _ -> true }, useUnmergedTree = true)
             .fetchSemanticsNodes()
             .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.TestTag) }
             .filter { it.startsWith("note-open-") }

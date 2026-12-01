@@ -216,9 +216,18 @@ class AppearanceScreenTest {
 
     private fun assertSurfaceColor(tag: String, expected: Color) {
         val pixels = composeRule.onNodeWithTag(tag).captureToImage().toPixelMap()
-        val actual = pixels[2, 2]
-        assertEquals("$tag red", expected.red, actual.red, 0.01f)
-        assertEquals("$tag green", expected.green, actual.green, 0.01f)
-        assertEquals("$tag blue", expected.blue, actual.blue, 0.01f)
+        val expectedArgb = expected.toArgb()
+        listOf(
+            "top-left" to pixels[2, 2],
+            "top-right" to pixels[pixels.width - 3, 2],
+            "bottom-left" to pixels[2, pixels.height - 3],
+            "bottom-right" to pixels[pixels.width - 3, pixels.height - 3],
+        ).forEach { (position, actual) ->
+            assertEquals(
+                "$tag $position expected #%08X but was #%08X".format(expectedArgb, actual.toArgb()),
+                expectedArgb,
+                actual.toArgb(),
+            )
+        }
     }
 }

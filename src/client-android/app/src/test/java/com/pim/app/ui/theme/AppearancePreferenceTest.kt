@@ -1,6 +1,8 @@
 package com.pim.app.ui.theme
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
@@ -77,6 +79,27 @@ class AppearancePreferenceTest {
 
         assertEquals(AppearanceMode.FollowSystem, AppearancePreference(context).mode.value)
         AppearancePreference.applyAtStartup(context)
+        assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, AppCompatDelegate.getDefaultNightMode())
+    }
+
+    @Test
+    fun wrongTypeStoredValueFallsBackToFollowSystemForReadAndStartup() {
+        preferences().edit().putInt("mode", 7).commit()
+
+        assertEquals(AppearanceMode.FollowSystem, AppearancePreference(context).mode.value)
+        AppearancePreference.applyAtStartup(context)
+        assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, AppCompatDelegate.getDefaultNightMode())
+    }
+
+    @Test
+    fun unreadablePreferencesFallBackToFollowSystemForReadAndStartup() {
+        val unreadable = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+                throw SecurityException("injected unreadable preference store")
+        }
+
+        assertEquals(AppearanceMode.FollowSystem, AppearancePreference(unreadable).mode.value)
+        AppearancePreference.applyAtStartup(unreadable)
         assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, AppCompatDelegate.getDefaultNightMode())
     }
 

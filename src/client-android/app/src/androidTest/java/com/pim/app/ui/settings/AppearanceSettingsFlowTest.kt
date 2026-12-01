@@ -3,29 +3,37 @@ package com.pim.app.ui.settings
 import android.content.Context
 import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
+import com.pim.app.ui.theme.AppearanceMode
+import com.pim.app.ui.theme.AppearanceQaEntryPoint
 import com.pim.app.ui.theme.PimLightColorScheme
+import dagger.hilt.android.EntryPointAccessors
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.abs
+import timber.log.Timber
 
 /**
  * First evidence path: the real launcher Activity, the real settings list and the real
@@ -42,21 +50,25 @@ class AppearanceSettingsFlowTest {
     @Before
     fun resetPreference() {
         preferences().edit().clear().commit()
+        appearancePreference().select(AppearanceMode.FollowSystem)
+        preferences().edit().clear().commit()
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        setSystemNightMode("no")
     }
 
     @After
     fun restoreDefault() {
+        appearancePreference().select(AppearanceMode.FollowSystem)
         preferences().edit().clear().commit()
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        runCatching { setSystemNightMode("no") }
     }
 
     @Test
     fun settingsEntryPersistsAllThreeChoicesAndRendersTheActualSurface() {
         val originalSystemNightMode = systemNightMode()
         try {
-            compose.onNodeWithTag("pim-nav-settings").performClick()
-            compose.onNodeWithTag("settings-appearance").performClick()
+            openAppearance()
 
             // Fresh app data: no preference has been written and the default is FollowSystem.
             assertNull(preferences().getString("mode", null))
@@ -124,6 +136,108 @@ class AppearanceSettingsFlowTest {
         }
     }
 
+    @Test
+    fun systemLightManualDarkThenFollowSystemReturnsToLightImmediately() {
+        setSystemNightMode("no")
+        openAppearance()
+        waitForFollowSystemSurface(dark = false)
+        compose.onNodeWithTag("appearance-system").assertIsSelected()
+        val activityBeforeManualChoice = compose.activity
+
+        compose.onNodeWithTag("appearance-dark").performClick()
+        compose.onNodeWithTag("appearance-dark").assertIsSelected()
+        compose.onNodeWithTag("appearance-system").assertIsNotSelected()
+        assertEquals("Dark", preferences().getString("mode", null))
+        waitForSurfaceColor("appearance-root", Color(0xFF000000))
+        assertSystemBars(Color(0xFF000000), lightIcons = false)
+
+        compose.onNodeWithTag("appearance-system").performClick()
+        compose.onNodeWithTag("appearance-system").assertIsSelected()
+        compose.onNodeWithTag("appearance-dark").assertIsNotSelected()
+        assertEquals("FollowSystem", preferences().getString("mode", null))
+        waitForSurfaceColor("appearance-root", PimLightColorScheme.background)
+        assertSystemBars(PimLightColorScheme.background, lightIcons = true)
+        assertSame(
+            "system light -> manual dark -> follow system must not recreate the Activity",
+            activityBeforeManualChoice,
+            compose.activity,
+        )
+    }
+
+    @Test
+    fun systemDarkManualLightThenFollowSystemReturnsToDarkImmediately() {
+        setSystemNightMode("yes")
+        openAppearance()
+        waitForFollowSystemSurface(dark = true)
+        compose.onNodeWithTag("appearance-system").assertIsSelected()
+        val activityBeforeManualChoice = compose.activity
+
+        compose.onNodeWithTag("appearance-light").performClick()
+        compose.onNodeWithTag("appearance-light").assertIsSelected()
+        compose.onNodeWithTag("appearance-system").assertIsNotSelected()
+        assertEquals("Light", preferences().getString("mode", null))
+        waitForSurfaceColor("appearance-root", PimLightColorScheme.background)
+        assertSystemBars(PimLightColorScheme.background, lightIcons = true)
+
+        compose.onNodeWithTag("appearance-system").performClick()
+        compose.onNodeWithTag("appearance-system").assertIsSelected()
+        compose.onNodeWithTag("appearance-light").assertIsNotSelected()
+        assertEquals("FollowSystem", preferences().getString("mode", null))
+        waitForSurfaceColor("appearance-root", Color(0xFF000000))
+        assertSystemBars(Color(0xFF000000), lightIcons = false)
+        assertSame(
+            "system dark -> manual light -> follow system must not recreate the Activity",
+            activityBeforeManualChoice,
+            compose.activity,
+        )
+    }
+
+    @Test
+    fun formalSettingsEntryShowsStorageFailureLogsAndRetries() {
+        setSystemNightMode("no")
+        openAppearance()
+        val preference = appearancePreference()
+        val originalPersist = preference.persistMode
+        val messages = mutableListOf<String>()
+        val tree = object : Timber.Tree() {
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                messages += message
+            }
+        }
+        Timber.plant(tree)
+        try {
+            preference.persistMode = { false }
+            compose.onNodeWithTag("appearance-dark").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("appearance-dark").assertIsSelected()
+            compose.onNodeWithTag("appearance-save-error").assertIsDisplayed()
+            assertNull(preferences().getString("mode", null))
+            assertTrue(
+                "expected a visible save-failure log entry, got $messages",
+                messages.any { it.contains("外观偏好写入失败") },
+            )
+
+            preference.persistMode = originalPersist
+            compose.onNodeWithTag("appearance-light").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("appearance-light").assertIsSelected()
+            assertEquals("Light", preferences().getString("mode", null))
+            assertEquals(
+                0,
+                compose.onAllNodesWithTag("appearance-save-error").fetchSemanticsNodes().size,
+            )
+        } finally {
+            preference.persistMode = originalPersist
+            Timber.uproot(tree)
+        }
+    }
+
+    private fun openAppearance() {
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.onNodeWithTag("settings-appearance").performClick()
+        compose.onNodeWithTag("appearance-root").assertIsDisplayed()
+    }
+
     private fun waitForFollowSystemSurface(dark: Boolean) {
         val expected = if (dark) Color(0xFF000000) else PimLightColorScheme.background
         try {
@@ -133,7 +247,7 @@ class AppearanceSettingsFlowTest {
                     (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                         Configuration.UI_MODE_NIGHT_YES
                 activityNight == dark && runCatching {
-                    colorMatches(samplePixel("appearance-root"), expected)
+                    colorMatches(backgroundSamples("appearance-root"), expected.toArgb())
                 }.getOrDefault(false)
             }
             assertSurfaceColor("appearance-root", expected)
@@ -143,39 +257,82 @@ class AppearanceSettingsFlowTest {
                 (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                     Configuration.UI_MODE_NIGHT_YES
             }.getOrNull()
-            val pixel = runCatching { samplePixel("appearance-root") }.getOrNull()
+            val samples = runCatching { backgroundSamples("appearance-root") }.getOrNull()
             val system = runCatching { systemNightMode() }.getOrElse { it.message ?: "unknown" }
             throw AssertionError(
                 "跟随系统未渲染为${if (dark) "深色" else "浅色"}：" +
-                    "system=$system, activityNight=$activityNight, pixel=$pixel",
+                    "system=$system, activityNight=$activityNight, samples=$samples",
                 error,
             )
         }
     }
 
     private fun assertSurfaceColor(tag: String, expected: Color) {
-        val actual = samplePixel(tag)
-        assertEquals("$tag red", expected.red, actual.red, 0.01f)
-        assertEquals("$tag green", expected.green, actual.green, 0.01f)
-        assertEquals("$tag blue", expected.blue, actual.blue, 0.01f)
+        val expectedArgb = expected.toArgb()
+        val samples = backgroundSamples(tag)
+        samples.forEach { (position, actual) ->
+            assertEquals(
+                "$tag $position expected ${hex(expectedArgb)} but was ${hex(actual)}",
+                expectedArgb,
+                actual,
+            )
+        }
+        Log.i("PimL11Evidence", "$tag exact background samples: ${samples.mapValues { hex(it.value) }}")
     }
 
-    private fun samplePixel(tag: String): Color {
+    private fun backgroundSamples(tag: String): Map<String, Int> {
         val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
-        return pixels[2, 2]
+        val width = pixels.width
+        val height = pixels.height
+        return linkedMapOf(
+            "top-left" to pixels[2, 2].toArgb(),
+            "top-right" to pixels[width - 3, 2].toArgb(),
+            "bottom-left" to pixels[2, height - 3].toArgb(),
+            "bottom-right" to pixels[width - 3, height - 3].toArgb(),
+        )
     }
 
-    private fun colorMatches(actual: Color, expected: Color): Boolean =
-        abs(actual.red - expected.red) <= 0.01f &&
-            abs(actual.green - expected.green) <= 0.01f &&
-            abs(actual.blue - expected.blue) <= 0.01f
+    private fun colorMatches(actual: Map<String, Int>, expected: Int): Boolean =
+        actual.isNotEmpty() && actual.values.all { it == expected }
 
     private fun waitForSurfaceColor(tag: String, expected: Color) {
+        val expectedArgb = expected.toArgb()
         compose.waitUntil(timeoutMillis = 10_000) {
-            runCatching { colorMatches(samplePixel(tag), expected) }.getOrDefault(false)
+            runCatching { colorMatches(backgroundSamples(tag), expectedArgb) }.getOrDefault(false)
         }
         assertSurfaceColor(tag, expected)
     }
+
+    private fun assertSystemBars(expected: Color, lightIcons: Boolean) {
+        val expectedArgb = expected.toArgb()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            val window = compose.activity.window
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            window.statusBarColor == expectedArgb &&
+                window.navigationBarColor == expectedArgb &&
+                controller.isAppearanceLightStatusBars == lightIcons &&
+                controller.isAppearanceLightNavigationBars == lightIcons
+        }
+        val window = compose.activity.window
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        assertEquals("status bar ${hex(window.statusBarColor)}", expectedArgb, window.statusBarColor)
+        assertEquals(
+            "navigation bar ${hex(window.navigationBarColor)}",
+            expectedArgb,
+            window.navigationBarColor,
+        )
+        assertEquals(lightIcons, controller.isAppearanceLightStatusBars)
+        assertEquals(lightIcons, controller.isAppearanceLightNavigationBars)
+        Log.i(
+            "PimL11Evidence",
+            "system bars status=${hex(window.statusBarColor)} " +
+                "navigation=${hex(window.navigationBarColor)} " +
+                "lightStatus=${controller.isAppearanceLightStatusBars} " +
+                "lightNavigation=${controller.isAppearanceLightNavigationBars}",
+        )
+    }
+
+    private fun hex(argb: Int): String = "#%08X".format(argb)
 
     /**
      * AppCompat's setDefaultNightMode only updates app resources. With configChanges="uiMode"
@@ -207,4 +364,8 @@ class AppearanceSettingsFlowTest {
 
     private fun preferences() =
         context.getSharedPreferences("pim_appearance", Context.MODE_PRIVATE)
+
+    private fun appearancePreference() =
+        EntryPointAccessors.fromApplication(context, AppearanceQaEntryPoint::class.java)
+            .appearancePreference()
 }

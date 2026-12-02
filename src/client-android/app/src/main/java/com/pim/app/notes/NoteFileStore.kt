@@ -50,7 +50,7 @@ class NoteFileStore(private val root: File) {
         return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
     }
 
-    suspend fun recoverRetentionStaging(): NoteRetentionStaging.RecoveryReport =
+    internal suspend fun recoverRetentionStaging(): NoteRetentionStaging.RecoveryReport =
         NoteRetentionStaging.recover(root)
 
     internal fun hasCommittedDeletionForCleanup(id: String): Boolean =

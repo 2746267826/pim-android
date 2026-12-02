@@ -31,7 +31,7 @@ class NoteMaterialStore(
         materialFileExists(inputFile(id))
     }
 
-    suspend fun recoverRetentionStaging(): NoteRetentionStaging.RecoveryReport =
+    internal suspend fun recoverRetentionStaging(): NoteRetentionStaging.RecoveryReport =
         NoteRetentionStaging.recover(root)
 
     internal fun hasCommittedDeletionForCleanup(id: String): Boolean =

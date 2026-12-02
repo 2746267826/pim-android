@@ -20,7 +20,7 @@ class RecordingFileStore(private val root: File) {
         return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
     }
 
-    suspend fun recoverRetentionStaging(): com.pim.app.notes.NoteRetentionStaging.RecoveryReport =
+    internal suspend fun recoverRetentionStaging(): com.pim.app.notes.NoteRetentionStaging.RecoveryReport =
         com.pim.app.notes.NoteRetentionStaging.recover(root)
 
     internal fun hasCommittedDeletionForCleanup(id: String): Boolean =

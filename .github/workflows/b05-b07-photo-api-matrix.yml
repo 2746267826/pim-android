@@ -4,8 +4,7 @@ name: B05-B07 Photo API 26-29 Matrix
 # android-instrumented.yml or release. It runs the same Android commit on the
 # legacy API levels whose AtomicFile.finishWrite() can leave note.json.bak.
 on:
-  push:
-    branches: ['codex-linux/b05-b07-photo-api-matrix-984ae33-a']
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -9,9 +9,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
@@ -66,36 +69,26 @@ class NotesViewModel @Inject constructor(
     private val mutableTaskSuggestionsSource = MutableStateFlow<NoteTaskSuggestionSource?>(null)
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
-    val cloudNotesState = cloudNotes.state
+    val cloudNotesState = combine(cloudNotes.state, uploads.identityFlow) { cloud, target ->
+        val binding = target?.binding
+        if (cloud.binding == binding) cloud else CloudNotesState(binding = binding)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, CloudNotesState())
 
     init {
         viewModelScope.launch {
             uploads.initialize()
-            // Set the identity synchronously, then let the repository read it again
-            // inside Dispatchers.IO. Passing a binding captured here would re-bind a
-            // stale account if the user switches while this coroutine is queued.
-            val target = uploads.target()
-            notes.useIdentity(target?.binding, target?.name.orEmpty())
-            notes.initialize()
-            selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
-                saved["noteId"] = null
-                if (!notes.state.value.loadFailed) {
-                    tell("笔记 $id 不属于当前账号和服务器，未打开；本机原件保留")
-                }
-            }
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
             materials.initialize()
             asr.initialize()
             artifacts.initialize()
-            cloudNotes.refresh()
         }
         viewModelScope.launch {
             uploads.identityFlow.collectLatest { target ->
-                // Hide the previous identity's entries/documents synchronously
-                // before the new binding starts loading. The repository keeps the
-                // old bytes on disk; only the projection is cleared.
+                // Both projections are cleared before either IO load starts. The
+                // repositories retain original bytes on disk.
                 notes.useIdentity(target?.binding, target?.name.orEmpty())
+                cloudNotes.resetForIdentity(target?.binding)
                 notes.initialize()
                 selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
                     saved["noteId"] = null
@@ -103,6 +96,7 @@ class NotesViewModel @Inject constructor(
                         tell("账号或服务器已变化，未继续显示不属于当前身份的笔记 $id；本机原件保留")
                     }
                 }
+                cloudNotes.refresh()
             }
         }
     }
@@ -710,6 +704,8 @@ class NotesViewModel @Inject constructor(
                 } + skippedNotice)
             } catch (error: CancellationException) {
                 if (error is kotlinx.coroutines.TimeoutCancellationException) tell("录音尚未确认停止，请检查状态并重试") else throw error
+            } catch (error: NoteOwnershipSaveBlockedException) {
+                tell(error.message ?: "本机归属文件不可读或身份不符，原文保留且未写入。")
             } catch (_: Exception) {
                 tell("本机记录保留，但未能安排完整材料准备；请检查保存、录音及存储状态后再次结束。没有上传或启动云处理")
             } finally { mutableBusy.value = false }

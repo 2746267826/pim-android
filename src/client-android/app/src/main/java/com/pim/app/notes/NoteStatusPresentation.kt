@@ -26,6 +26,7 @@ internal fun noteSaveStateLabel(state: NoteSaveState): String = when (state) {
 internal fun noteSaveProblemText(error: Throwable): String {
     val message = error.message.orEmpty()
     return when {
+        error is NoteOwnershipSaveBlockedException -> message
         error is SecurityException -> "没有写入本机存储的权限"
         message.contains("Permission denied", ignoreCase = true) -> "没有写入本机存储的权限"
         error is FileNotFoundException -> "本机存储目录不可用"

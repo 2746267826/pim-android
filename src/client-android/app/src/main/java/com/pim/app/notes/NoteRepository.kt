@@ -6,6 +6,7 @@ import com.pim.core.contract.QuickNoteDetailDto
 import com.pim.core.network.BoundUploadSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
@@ -51,6 +52,8 @@ enum class NoteHistoryUnavailableReason {
 }
 
 private const val OWNERSHIP_SAVE_BLOCKED = "本机归属文件不可读或身份不符，原文保留且未写入。"
+
+internal class NoteOwnershipSaveBlockedException : IOException(OWNERSHIP_SAVE_BLOCKED)
 
 @Singleton
 class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
@@ -576,14 +579,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         writes.withLock {
             // Capture the note and its journal under the same repository lock. A history
             // snapshot can then never be paired with a different note revision.
-            val (note, history) = synchronized(this@NoteRepository) {
+            val (note, history, binding) = synchronized(this@NoteRepository) {
                 val note = checkNotNull(state.value.documents[id])
                 val history = histories[id]?.takeIf {
                     it.matches(note) && NoteEditHistory.canStore(note)
                 }
-                note to history
+                Triple(note, history, currentIdentityLocked().binding)
             }
             checkpointGate?.invoke(note)
+            verifyCheckpointOwnership(note.id, binding)
             if (state.value.savedRevisions[id] != note.revision) saveNote(note)
             val preserveDamagedJournal = state.value.historyUnavailable[id] ==
                 NoteHistoryUnavailableReason.DamagedJournal
@@ -618,6 +622,17 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             }
             note
         }
+    }
+
+    private fun verifyCheckpointOwnership(id: String, binding: BoundUploadSession?) {
+        val ownerState = runCatching { store.ownerState(id) }
+            .getOrDefault(NoteOwnerState.Damaged)
+        val matches = when (ownerState) {
+            is NoteOwnerState.Present -> binding != null && ownerState.owner.binding() == binding
+            NoteOwnerState.Absent -> binding == null
+            NoteOwnerState.Damaged -> false
+        }
+        if (!matches) throw NoteOwnershipSaveBlockedException()
     }
 
     suspend fun insertPhoto(id: String, anchor: NoteInsertion, open: () -> InputStream) = withContext(Dispatchers.IO) {

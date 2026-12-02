@@ -54,6 +54,10 @@ internal fun NoteUploadHistoryDialog(
                         Text(
                             if (focusNoteId == null) "全部材料上传任务"
                             else "仅显示《${focusTitle ?: "未命名记录"}》关联的上传任务",
+                            Modifier.testTag(
+                                if (focusNoteId == null) "note-upload-history-scope-all"
+                                else "note-upload-history-note-$focusNoteId",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

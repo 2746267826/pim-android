@@ -128,7 +128,7 @@ class NoteA03StorageRecoveryUiTest {
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
             waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
-            waitFor("repository load failure") { notes.state.value.loadFailed }
+            waitFor("repository refresh failure") { notes.state.value.refreshFailure != null }
         } finally {
             restorePermissions(notesRoot, originalRoot)
         }
@@ -140,16 +140,17 @@ class NoteA03StorageRecoveryUiTest {
         assertNoNoteActivityLaunched()
         scrollToTop()
         compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("notes-load-failed").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("notes-refresh-error").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("notes-load-failed").assertIsDisplayed()
+        compose.onNodeWithTag("notes-refresh-error").assertIsDisplayed()
+        compose.onNodeWithText("更新失败", substring = true).assertIsDisplayed()
         compose.onNodeWithText("笔记正文、照片和手写已恢复", substring = true).assertDoesNotExist()
 
         restoreNotePermission(A3_ID)
-        compose.onNodeWithTag("notes-reload").performClick()
+        compose.onNodeWithTag("notes-refresh-retry").performClick()
         compose.waitUntil(20_000) {
             val state = notes.state.value
-            state.loaded && !state.loadFailed && !state.entries.any { it.damaged } &&
+            state.loaded && state.refreshFailure == null && !state.entries.any { it.damaged } &&
                 state.documents.containsKey(cloud.noteId)
         }
 
@@ -215,7 +216,7 @@ class NoteA03StorageRecoveryUiTest {
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
             waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
-            waitFor("repository load failure") { notes.state.value.loadFailed }
+            waitFor("repository refresh failure") { notes.state.value.refreshFailure != null }
         } finally {
             restorePermissions(notesRoot, originalRoot)
         }
@@ -225,12 +226,12 @@ class NoteA03StorageRecoveryUiTest {
         restoreNotePermission(A3_ID)
         scrollToTop()
         compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("notes-reload").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("notes-refresh-retry").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("notes-reload").performClick()
+        compose.onNodeWithTag("notes-refresh-retry").performClick()
         compose.waitUntil(20_000) {
             val state = notes.state.value
-            state.loaded && !state.loadFailed && state.documents.containsKey(cloud.noteId)
+            state.loaded && state.refreshFailure == null && state.documents.containsKey(cloud.noteId)
         }
         val merged = notes.state.value
         assertEquals(newer, markdownText(merged.documents.getValue(A2_ID)))
@@ -273,10 +274,9 @@ class NoteA03StorageRecoveryUiTest {
     @Test
     fun singleUnreadableManifestOffersSamePageRetryAndRecoversOriginalBytesAndMaterials() {
         showNotes()
-        compose.onNodeWithTag("note-partial-read-failed").assertIsDisplayed()
-        compose.onNodeWithTag("notes-reload").assertIsDisplayed()
         scrollTo("note-open-$A3_ID")
         compose.onNodeWithTag("note-open-$A3_ID").assertIsNotEnabled()
+        compose.onNodeWithTag("note-read-retry-$A3_ID").assertIsDisplayed()
 
         scrollTo("note-open-$B3_ID")
         compose.onNodeWithTag("note-open-$B3_ID").assertIsEnabled().performClick()
@@ -287,17 +287,13 @@ class NoteA03StorageRecoveryUiTest {
         showNotes()
 
         restoreNotePermission(A3_ID)
-        scrollToTop()
-        compose.onNodeWithTag("notes-reload").performClick()
+        scrollTo("note-open-$A3_ID")
+        compose.onNodeWithTag("note-read-retry-$A3_ID").performClick()
         compose.waitUntil(20_000) {
             val state = notes.state.value
             state.loaded && state.documents.containsKey(A3_ID) &&
                 state.entries.none { it.damaged }
         }
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("note-partial-read-failed").fetchSemanticsNodes().isEmpty()
-        }
-        compose.onNodeWithTag("note-partial-read-failed").assertDoesNotExist()
 
         scrollTo("note-open-$A3_ID")
         compose.onNodeWithTag("note-open-$A3_ID").assertIsEnabled().performClick()

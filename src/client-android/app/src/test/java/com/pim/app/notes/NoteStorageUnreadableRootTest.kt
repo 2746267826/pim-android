@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFilePermission
@@ -13,6 +14,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -36,7 +38,7 @@ class NoteStorageUnreadableRootTest {
         assertTrue(NoteFileStore(empty).entries().isEmpty())
 
         val notDirectory = temp.newFile("not-a-directory")
-        val error = assertThrows(IllegalStateException::class.java) {
+        val error = assertThrows(IOException::class.java) {
             NoteFileStore(notDirectory).entries()
         }
         assertTrue(error.message.orEmpty().contains("not a directory"))
@@ -58,8 +60,16 @@ class NoteStorageUnreadableRootTest {
 
         makeUnlistable(root)
         try {
-            assertThrows(IllegalStateException::class.java) { store.entries() }
-            assertThrows(IllegalStateException::class.java) { store.entries() }
+            val first = runCatching { store.entries() }.exceptionOrNull()
+            val second = runCatching { store.entries() }.exceptionOrNull()
+            assertTrue(
+                "An unlistable root must throw, not look empty: $first",
+                first is IOException || first is SecurityException,
+            )
+            assertTrue(
+                "Every retry must actually hit storage: $second",
+                second is IOException || second is SecurityException,
+            )
             assertArrayEquals(manifestBytes, manifest.readBytes())
             assertEquals(manifestKey, fileKey(manifest))
         } finally {
@@ -93,6 +103,7 @@ class NoteStorageUnreadableRootTest {
             repository.initialize()
             assertFalse(repository.state.value.loaded)
             assertTrue(repository.state.value.loadFailed)
+            assertTrue(repository.state.value.readFailures.count { it.scope == NoteLibraryReadScope.FirstRead } >= 2)
             assertTrue(repository.state.value.entries.isEmpty())
             assertThrows(IllegalStateException::class.java) { repository.create() }
             assertArrayEquals(manifestBytes, manifest.readBytes())
@@ -110,18 +121,20 @@ class NoteStorageUnreadableRootTest {
             assertEquals(note.title, repository.state.value.entries.single { it.id == note.id }.title)
 
             makeUnlistable(root)
-            repository.reload()
-            assertFalse(repository.state.value.loaded)
-            assertTrue(repository.state.value.loadFailed)
+            assertTrue(runCatching { runBlocking { repository.reload() } }.isFailure)
+            assertTrue(repository.state.value.loaded)
+            assertFalse(repository.state.value.loadFailed)
+            assertNotNull(repository.state.value.refreshFailure)
             assertEquals(note, repository.state.value.documents[note.id])
             assertEquals(note.title, repository.state.value.entries.single { it.id == note.id }.title)
             assertArrayEquals(manifestBytes, manifest.readBytes())
             assertEquals(manifestKey, fileKey(manifest))
 
             restorePermissions(root, originalPermissions)
-            repository.initialize()
+            repository.retryLoad()
             assertTrue(repository.state.value.loaded)
             assertFalse(repository.state.value.loadFailed)
+            assertNull(repository.state.value.refreshFailure)
             assertEquals(note, repository.state.value.documents[note.id])
             assertEquals(noteTreeDigest, treeDigest(File(root, note.id)))
         } finally {

@@ -70,22 +70,29 @@ class NoteA03StateMatrixTest {
         compose.setContent {
             PimTheme {
                 NoteLibraryScreen(
-                    state = NotesState(loadFailed = true),
+                    state = NotesState(
+                        loadFailed = true,
+                        loadFailure = NoteLibraryLoadFailure(
+                            scope = NoteLibraryReadScope.FirstRead,
+                            reason = "没有读取本机存储的权限",
+                        ),
+                    ),
                     selectedId = null,
                     recording = RecordingState(),
                     busy = false,
                     onCreate = {},
                     onOpen = {},
                     onExit = null,
-                    onReloadNotes = { reloads++ },
+                    onRetryLoad = { reloads++ },
                 )
             }
         }
 
-        compose.onNodeWithTag("notes-load-failed").assertIsDisplayed()
-        compose.onNodeWithText("本地记录暂时无法读取，原文件保留。").assertIsDisplayed()
+        compose.onNodeWithTag("notes-load-error").assertIsDisplayed()
+        compose.onNodeWithText("本机记录读取失败：没有读取本机存储的权限", substring = true)
+            .assertIsDisplayed()
         compose.onNode(hasText("请重新打开页面", substring = true)).assertDoesNotExist()
-        compose.onNodeWithTag("notes-reload").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("notes-load-retry").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, reloads) }
     }
 

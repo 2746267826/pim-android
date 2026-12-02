@@ -7,6 +7,8 @@ import android.app.Service
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import com.pim.app.notes.NoteMaterialSaveCoordinator
+import com.pim.app.notes.NoteRepository
 import java.io.File
 import java.util.UUID
 import org.junit.Assert.assertEquals
@@ -106,8 +108,10 @@ class RecordingServiceGateTest {
 
     private fun recordingService(): RecordingService {
         val app = ApplicationProvider.getApplicationContext<Application>()
+        val recordings = RecordingRepository(app)
         return Robolectric.buildService(RecordingService::class.java).get().apply {
-            repository = RecordingRepository(app)
+            repository = recordings
+            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptySet<String>() }
         }
     }
 

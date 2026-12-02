@@ -71,23 +71,24 @@ class NoteStorageFailureRetryUiTest {
         }
 
         makeUnlistable(notesRoot)
-        runBlocking { compose.activity.model.notes.reload() }
-        compose.waitUntil(15_000) { compose.activity.model.notes.state.value.loadFailed }
-        assertFalse(compose.activity.model.notes.state.value.loaded)
+        assertTrue(runCatching { runBlocking { compose.activity.model.notes.reload() } }.isFailure)
+        compose.waitUntil(15_000) { compose.activity.model.notes.state.value.refreshFailure != null }
+        assertTrue(compose.activity.model.notes.state.value.loaded)
+        assertFalse(compose.activity.model.notes.state.value.loadFailed)
         assertTrue(compose.activity.model.notes.state.value.documents.containsKey(note.id))
         assertEquals(body, compose.activity.model.notes.state.value.documents.getValue(note.id).blocks.single().string("text"))
 
-        compose.onNodeWithTag("notes-load-failed").assertIsDisplayed()
-        compose.onNodeWithText("本地记录暂时无法读取，原文件保留。").assertIsDisplayed()
-        compose.onNodeWithTag("notes-reload").assertIsDisplayed()
+        compose.onNodeWithTag("notes-refresh-error").assertIsDisplayed()
+        compose.onNodeWithText("更新失败", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("notes-refresh-retry").assertIsDisplayed()
         compose.onNodeWithTag("notes-empty").assertDoesNotExist()
-        compose.onNodeWithTag("notes-create").assertIsNotEnabled()
+        compose.onNodeWithTag("notes-create").assertIsEnabled()
 
         restorePermissions(notesRoot, requireNotNull(restoreModes[notesRoot]))
-        compose.onNodeWithTag("notes-reload").performClick()
+        compose.onNodeWithTag("notes-refresh-retry").performClick()
         compose.waitUntil(15_000) {
             compose.activity.model.notes.state.value.loaded &&
-                !compose.activity.model.notes.state.value.loadFailed &&
+                compose.activity.model.notes.state.value.refreshFailure == null &&
                 compose.activity.model.notes.state.value.documents.containsKey(note.id)
         }
         assertSame(activity, compose.activity)

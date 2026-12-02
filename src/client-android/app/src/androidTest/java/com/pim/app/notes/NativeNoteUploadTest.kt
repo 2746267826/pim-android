@@ -603,7 +603,8 @@ class NativeNoteUploadTest {
         val historyFile = File(context.noBackupFilesDir, "notes/.edit-history/$noteId.json")
         val shared = store.create(note.nextRevision(), snapshot.recordings)
         store.prepare(shared.id)
-        val sharedAssets = (snapshot.files + shared.files).map { it.sha256 }.distinct()
+        val sharedSnapshot = store.uploadSnapshot(shared.id)
+        val sharedAssets = (snapshot.files + sharedSnapshot.files).map { it.sha256 }.distinct()
 
         val cache = NoteEphemeralCache.at(context)
         val thumbnail = cache.thumbnailFor(photoFile)
@@ -727,7 +728,7 @@ class NativeNoteUploadTest {
         }
         val offlineMessage = textOf("note-upload-message-${job.id}")
         val offlineId = Regex("新笔记：([0-9a-f-]{36})").find(offlineMessage)?.groupValues?.get(1)
-            ?: fail("离线复制消息缺少新笔记身份：$offlineMessage")
+            ?: throw AssertionError("离线复制消息缺少新笔记身份：$offlineMessage")
         assertNotEquals(fixture.noteId, offlineId)
         val offline = files.read(offlineId)
         assertEquals(0L, offline.revision)
@@ -745,7 +746,7 @@ class NativeNoteUploadTest {
         }
         val localMergeMessage = textOf("note-upload-message-${job.id}")
         val localMergedId = Regex("保留本机冲突内容：([0-9a-f-]{36})").find(localMergeMessage)
-            ?.groupValues?.get(1) ?: fail("本机合并消息缺少新笔记身份：$localMergeMessage")
+            ?.groupValues?.get(1) ?: throw AssertionError("本机合并消息缺少新笔记身份：$localMergeMessage")
         val localMerged = files.read(localMergedId)
         assertTrue("保留本机合并稿必须保留本机冲突段落", localMerged.blocks.any {
             it.string("kind") == "markdown" && it.string("text").contains("C 本机段落")
@@ -763,7 +764,7 @@ class NativeNoteUploadTest {
         }
         val mergeMessage = textOf("note-upload-message-${job.id}")
         val mergedId = Regex("采用云端冲突内容：([0-9a-f-]{36})").find(mergeMessage)?.groupValues?.get(1)
-            ?: fail("合并消息缺少新笔记身份：$mergeMessage")
+            ?: throw AssertionError("合并消息缺少新笔记身份：$mergeMessage")
         assertNotEquals(fixture.noteId, mergedId)
         val merged = files.read(mergedId)
         assertEquals(0L, merged.revision)
@@ -1377,7 +1378,7 @@ class NativeNoteUploadTest {
         val recordingBytes = recordingFolders.sumOf(::folderBytes)
         val blobsBefore = blobFolder.listFiles().orEmpty()
             .filter { it.isFile }.associate { it.name to it.length() }
-        val partialDeletions = mutableListOf<Long>()
+        val partialDeletions = java.util.concurrent.CopyOnWriteArrayList<Long>()
         val targetDeleting = { file: File ->
             file.parentFile?.parentFile == notesRoot &&
                 file.name.startsWith("$noteId.") && file.name.endsWith(".deleting")
@@ -1386,8 +1387,9 @@ class NativeNoteUploadTest {
             if (!targetDeleting(file)) null
             else {
                 val victim = file.walkTopDown().filter { it.isFile }.sortedBy { it.path }.firstOrNull()
+                val victimBytes = victim?.length() ?: 0L
                 if (victim != null && victim.delete()) {
-                    partialDeletions += victim.length()
+                    partialDeletions += victimBytes
                     false
                 } else false
             }
@@ -1567,7 +1569,7 @@ class NativeNoteUploadTest {
      */
     @Test fun verifyConflictOriginalsAfterActualProcessRestart() {
         assumeTrue("requires the dedicated process-restart harness", keepIsolatedState())
-        val marker = restartMarker().takeIf { it.isFile } ?: fail("重启标记不存在；第一阶段未完成")
+        val marker = restartMarker().takeIf { it.isFile } ?: throw AssertionError("重启标记不存在；第一阶段未完成")
         val values = Properties().apply { marker.inputStream().use { load(it) } }
         assertNotEquals("必须由 harness 真正重启进程，不能复用同一进程",
             values.getProperty("pid"), android.os.Process.myPid().toString())

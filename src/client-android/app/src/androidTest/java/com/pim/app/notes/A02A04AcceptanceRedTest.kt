@@ -1299,7 +1299,11 @@ class A02A04AcceptanceRedTest {
         // reload; otherwise a real production read would correctly hide them.
         val store = NoteFileStore(notesRoot)
         seededNotes.forEach { id ->
-            store.writeOwner(id, NoteOwner.of(binding, "合成搜索账号"))
+            // Server-only IDs are registered for cleanup before a folder exists; the
+            // production restore path writes their owner once the note is installed.
+            if (File(notesRoot, id).isDirectory) {
+                store.writeOwner(id, NoteOwner.of(binding, "合成搜索账号"))
+            }
         }
         // 真实列表可能仍在显示旧会话的云端结果，切到合成会话后重新载入列表状态。
         runBlocking { notes.reload() }

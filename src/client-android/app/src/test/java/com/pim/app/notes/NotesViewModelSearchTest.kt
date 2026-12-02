@@ -1,18 +1,36 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.NetworkInfo
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.pim.app.TestPimApp
+import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.nativework.NativeWorkbenchSession
 import com.pim.app.nativework.NativeWorkbenchTransport
 import com.pim.app.recording.RecordingRepository
+import com.pim.app.settings.TrackingSettingsStore
+import com.pim.app.status.NetworkStatusProvider
 import com.pim.core.auth.AuthRefreshOperation
 import com.pim.core.auth.AuthRefreshResult
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
+import com.pim.core.contract.NativeNotePageDto
+import com.pim.core.contract.NativeNotePageDtoApiResponse
+import com.pim.core.contract.NativeNoteProcessingSummaryDto
+import com.pim.core.contract.NativeNoteRecordingSummaryDto
+import com.pim.core.contract.NativeNoteSummaryDto
+import com.pim.core.contract.NoteMaterialUploadDto
+import com.pim.core.contract.NoteMaterialUploadFileDto
+import com.pim.core.contract.NoteMaterialUploadLimitsDto
+import com.pim.core.contract.NoteMaterialVersionDto
+import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
+import com.pim.core.contract.NoteProcessingChainState
+import com.pim.core.contract.NoteProcessingState
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.ApiService
 import com.pim.core.network.AuthInterceptor
@@ -30,12 +48,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +73,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowNetwork
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.shadows.ShadowNetworkInfo
 
+/**
+ * QA counterexamples on the canonical #118 search state machine:
+ *
+ * - the identity captured for a page must survive the repository/HTTP boundary;
+ * - a response validated on IO must be discarded if the main thread publishes
+ *   after an owner/server switch;
+ * - opening a cloud hit may not fall through to the new identity while it waits
+ *   for the restore lock;
+ * - a whole-library reload after restoring another note must keep a failed or
+ *   not-yet-sampled local revision.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -72,6 +110,10 @@ class NotesViewModelSearchTest {
     private val nativeNoteRequests = AtomicInteger()
     private val switchBeforeAuth = AtomicReference<(() -> Unit)?>(null)
     private var delayNativeNotes = false
+    private var searchStatusCode = 200
+    private var cloudPage: String? = null
+    private var cloudVersion: String? = null
+    private var cloudFiles: Map<Int, ByteArray> = emptyMap()
 
     @Before
     fun setUp() {
@@ -79,6 +121,24 @@ class NotesViewModelSearchTest {
         secondServer.start()
         context = ApplicationProvider.getApplicationContext()
         runCatching { WorkManagerTestInitHelper.initializeTestWorkManager(context) }
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val shadowConnectivity = shadowOf(connectivity)
+        val network = ShadowNetwork.newInstance(1)
+        val info = ShadowNetworkInfo.newInstance(
+            NetworkInfo.DetailedState.CONNECTED,
+            ConnectivityManager.TYPE_WIFI,
+            0,
+            true,
+            true,
+        )
+        shadowConnectivity.addNetwork(network, info)
+        shadowConnectivity.setActiveNetworkInfo(info)
+        val capabilities = ShadowNetworkCapabilities.newInstance()
+        shadowOf(capabilities).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        shadowConnectivity.setNetworkCapabilities(network, capabilities)
+
         tokens = TokenManager(object : SecurePreferencesFactory {
             override fun open() = context.getSharedPreferences(
                 "view-model-search-${System.nanoTime()}",
@@ -135,12 +195,24 @@ class NotesViewModelSearchTest {
             notes = notes,
             store = LegacyQuickNoteMigrationStore(context),
         )
-        cloud = CloudNoteRepository(context, provider, tokens, settings)
-        search = NoteSearchRepository(provider, tokens, settings)
+        val bindings = NoteSearchBindingStore(context)
+        cloud = CloudNoteRepository(context, provider, tokens, settings, bindings)
+        search = NoteSearchRepository(
+            provider,
+            tokens,
+            settings,
+            StructuredLogRepository(
+                context,
+                TrackingSettingsStore(context.getSharedPreferences("view-model-search-logs", Context.MODE_PRIVATE)),
+            ),
+        )
         model = NotesViewModel(
             notes = notes,
             recordings = recordings,
             materials = materials,
+            materialSaves = NoteMaterialSaveCoordinator(notes, recordings) { noteId ->
+                materials.frozenRecordingIds(noteId)
+            },
             saved = SavedStateHandle(),
             uploads = uploads,
             asr = asr,
@@ -150,9 +222,13 @@ class NotesViewModelSearchTest {
             legacyQuickNoteMigration = legacy,
             cloudNotes = cloud,
             noteSearch = search,
+            networkStatus = NetworkStatusProvider(context),
+            searchBindings = bindings,
+            localSearch = NoteLocalSearchRepository(context, bindings),
         )
         awaitUntil { model.notes.state.value.loaded }
         awaitUntil { cloud.state.value.loaded }
+        model.openNoteSearch()
     }
 
     @After
@@ -160,7 +236,6 @@ class NotesViewModelSearchTest {
         search.afterResponseValidatedForTests = null
         model.notes.checkpointFailureForTests = null
         model.notes.checkpointBeforeSamplingForTests = null
-        model.restoreFromSearchOverrideForTests = null
         server.shutdown()
         secondServer.shutdown()
     }
@@ -171,18 +246,22 @@ class NotesViewModelSearchTest {
         searchPages[2] = page(page = 2, totalPages = 2, totalCount = 21, items = listOf(cloudB to "A 第二页"))
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
         awaitUntil { model.noteSearchState.value.items.size == 1 && !model.noteSearchState.value.loading }
-        assertEquals(ownerA, model.noteSearchState.value.target?.binding?.ownerId)
         assertEquals(1, searchRequests.get())
 
         switchBeforeAuth.set { owner(server, ownerB, "access-b") }
         model.loadMoreNoteSearch()
-        awaitUntil { model.noteSearchState.value.target == null && model.noteSearchState.value.items.isEmpty() }
+        awaitUntil {
+            model.noteSearchState.value.items.isEmpty() &&
+                !model.noteSearchState.value.loading &&
+                !model.noteSearchState.value.loadingMore
+        }
 
         assertNull("the switch hook must have run for the load-more request", switchBeforeAuth.get())
-        assertEquals(1, searchRequests.get())
+        assertEquals("the old page must never be sent after switching owners", 1, searchRequests.get())
         assertNull(model.searchTarget.value)
-        assertFalse(model.noteSearchState.value.loadingMore)
-        assertTrue(model.noteSearchState.value.error?.message.orEmpty().contains("账号或服务器已切换"))
+        assertTrue(model.noteSearchState.value.query.isEmpty())
+        assertEquals(0, model.noteSearchState.value.page)
+        assertEquals(0, model.noteSearchState.value.totalPages)
     }
 
     @Test
@@ -196,15 +275,19 @@ class NotesViewModelSearchTest {
         }
 
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
-        awaitUntil { switched.get() && model.noteSearchState.value.items.isEmpty() && !model.noteSearchState.value.loading }
+        awaitUntil {
+            switched.get() &&
+                model.noteSearchState.value.items.isEmpty() &&
+                !model.noteSearchState.value.loading
+        }
 
-        assertNull(model.noteSearchState.value.target)
         assertTrue(model.noteSearchState.value.items.isEmpty())
-        assertTrue(model.noteSearchState.value.error?.message.orEmpty().contains("账号或服务器已切换"))
+        assertNull(model.searchTarget.value)
+        assertEquals(1, searchRequests.get())
     }
 
     @Test
-    fun resumeRevalidationClearsOldTitlesExcerptsOpenTargetAndPageCursor() {
+    fun identitySwitchClearsOldTitlesExcerptsOpenTargetAndPageCursor() {
         searchPages[1] = page(page = 1, totalPages = 1, totalCount = 1, items = listOf(localA to "A 旧标题"))
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
         awaitUntil { model.noteSearchState.value.items.size == 1 && !model.noteSearchState.value.loading }
@@ -212,36 +295,30 @@ class NotesViewModelSearchTest {
         assertNotNull(model.searchTarget.value)
 
         owner(server, ownerB, "access-b")
-        model.revalidateNoteSearchSession()
+        awaitUntil { model.noteSearchState.value.items.isEmpty() && model.searchTarget.value == null }
 
         val state = model.noteSearchState.value
-        assertTrue(state.items.isEmpty())
+        assertTrue(state.query.isEmpty())
         assertEquals(0, state.page)
         assertEquals(0, state.totalPages)
         assertEquals(0, state.totalCount)
-        assertNull(state.target)
-        assertNull(model.searchTarget.value)
-        assertTrue(state.error?.message.orEmpty().contains("账号或服务器已切换"))
+        assertNull(state.returnFocus)
     }
 
     @Test
     fun retryUsesTheCapturedIdentityInsteadOfTheNewAccount() {
-        searchPages[1] = """
-            {"code":50301,"message":"索引暂不可用","timestamp":"2026-12-03T00:00:00Z"}
-        """.trimIndent()
+        searchStatusCode = 503
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
         awaitUntil { model.noteSearchState.value.retryPage == 1 && model.noteSearchState.value.error != null }
         assertEquals(1, searchRequests.get())
-        assertEquals(ownerA, model.noteSearchState.value.target?.binding?.ownerId)
 
         switchBeforeAuth.set { owner(server, ownerB, "access-b") }
         model.retryNoteSearch()
-        awaitUntil { model.noteSearchState.value.target == null }
+        awaitUntil { model.noteSearchState.value.items.isEmpty() && !model.noteSearchState.value.loading }
 
         assertNull("the retry must attempt the captured A request exactly once", switchBeforeAuth.get())
         assertEquals("the A retry must not be sent after switching to B", 1, searchRequests.get())
-        assertTrue(model.noteSearchState.value.items.isEmpty())
-        assertTrue(model.noteSearchState.value.error?.message.orEmpty().contains("账号或服务器已切换"))
+        assertNull(model.searchTarget.value)
     }
 
     @Test
@@ -262,17 +339,16 @@ class NotesViewModelSearchTest {
         settings.setBaseUrl(secondServer.url("/api/v1/").toString())
         owner(secondServer, ownerB, "access-b-second")
         runBlocking { refresh.await() }
-        awaitUntil { !model.busy.value }
+        awaitUntil { !model.busy.value && model.noteSearchState.value.items.isEmpty() }
 
         assertFalse(opened.get())
         assertNull(model.searchTarget.value)
-        assertNull(model.noteSearchState.value.target)
-        assertEquals(0, secondServer.requestCount)
+        assertEquals("the new server must receive no old-hit business request", 0, secondServer.requestCount)
         assertFalse(File(context.noBackupFilesDir, "notes/$cloudB").exists())
     }
 
     @Test
-    fun formalSearchRestoreKeepsDirtyDraftAndRetriesTheExactRevision() {
+    fun searchRestoreOfAnotherNoteKeepsTheFailedDraftAndRetriesTheExactRevision() {
         val a = model.notes.create()
         val r1Blocks = listOf(markdownBlock("A r1"), inkBlock(240f))
         model.notes.update(a) { it.withBlocks(r1Blocks) }
@@ -290,19 +366,8 @@ class NotesViewModelSearchTest {
         assertEquals(r2.revision - 1, model.notes.state.value.savedRevisions[a])
 
         val b = NoteDocument.create().withTitle("云端 B")
-        model.restoreFromSearchOverrideForTests = { id, expected ->
-            assertEquals(b.id, id)
-            assertEquals(ownerA, expected.binding.ownerId)
-            NoteFileStore(File(context.noBackupFilesDir, "notes")).installCloudDocument(b, emptyMap())
-            b
-        }
-        searchPages[1] = page(page = 1, totalPages = 1, totalCount = 1, items = listOf(b.id to "云端 B"))
-        model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
-        awaitUntil { model.noteSearchState.value.items.singleOrNull()?.noteId == b.id && !model.noteSearchState.value.loading }
-        val hit = model.noteSearchState.value.items.single()
-        val opened = AtomicReference<String?>(null)
-        model.openNoteSearchResult(hit) { opened.set(it.noteId) }
-        awaitUntil { opened.get() == b.id && !model.busy.value }
+        installCloudFixture(b)
+        openCloudHitFromSearch(b.id)
 
         assertEquals("search restore must not replace the unsaved A revision", r2.revision,
             model.notes.state.value.documents.getValue(a).revision)
@@ -321,17 +386,16 @@ class NotesViewModelSearchTest {
         assertEquals(r2.revision, model.notes.state.value.savedRevisions[a])
         assertFalse(a in model.notes.state.value.errors)
 
-        runBlocking { model.notes.reload() }
-        assertEquals("reload after retry must read the same r2", r2.revision,
-            model.notes.state.value.documents.getValue(a).revision)
-        assertEquals(r2.blocks, model.notes.state.value.documents.getValue(a).blocks)
+        val reread = NoteFileStore(File(context.noBackupFilesDir, "notes")).read(a)
+        assertEquals("retry must persist the exact r2", r2.revision, reread.revision)
+        assertEquals(r2.blocks, reread.blocks)
         model.open(a)
         awaitUntil { model.selectedId.value == a }
         assertEquals(r2.revision, model.notes.state.value.documents.getValue(a).revision)
     }
 
     @Test
-    fun reloadPreservesADraftBeforeTheSaveQueueSamplesIt() {
+    fun searchRestoreOfAnotherNoteKeepsADraftBeforeTheSaveQueueSamplesIt() {
         val a = model.notes.create()
         model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A r1"))) }
         awaitSaved(a)
@@ -346,25 +410,128 @@ class NotesViewModelSearchTest {
         assertTrue(entered.await(20, TimeUnit.SECONDS))
 
         val b = NoteDocument.create().withTitle("云端 B")
-        model.restoreFromSearchOverrideForTests = { _, _ ->
-            NoteFileStore(File(context.noBackupFilesDir, "notes")).installCloudDocument(b, emptyMap())
-            b
-        }
-        searchPages[1] = page(page = 1, totalPages = 1, totalCount = 1, items = listOf(b.id to "云端 B"))
-        model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
-        awaitUntil { model.noteSearchState.value.items.singleOrNull()?.noteId == b.id && !model.noteSearchState.value.loading }
-        val opened = AtomicReference<String?>(null)
-        model.openNoteSearchResult(model.noteSearchState.value.items.single()) { opened.set(it.noteId) }
-        awaitUntil { opened.get() == b.id && !model.busy.value }
+        installCloudFixture(b)
+        openCloudHitFromSearch(b.id)
+
         assertEquals("reload during the unsampled save window must keep r2", r2.revision,
             model.notes.state.value.documents.getValue(a).revision)
         assertEquals(r2.blocks, model.notes.state.value.documents.getValue(a).blocks)
+        assertNotNull(model.notes.state.value.documents[b.id])
 
-        gate.countDown()
         model.notes.checkpointBeforeSamplingForTests = null
+        gate.countDown()
         awaitSaved(a)
         assertEquals("the queued checkpoint must sample the latest r2", r2.revision,
             model.notes.state.value.savedRevisions[a])
+        assertEquals(r2.revision, NoteFileStore(File(context.noBackupFilesDir, "notes")).read(a).revision)
+    }
+
+    private fun openCloudHitFromSearch(noteId: String) {
+        searchPages[1] = page(page = 1, totalPages = 1, totalCount = 1, items = listOf(noteId to "云端 B"))
+        model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
+        awaitUntil {
+            model.noteSearchState.value.items.singleOrNull()?.noteId == noteId &&
+                !model.noteSearchState.value.loading
+        }
+        val opened = AtomicReference<String?>(null)
+        model.openNoteSearchResult(model.noteSearchState.value.items.single()) { opened.set(it.noteId) }
+        awaitUntil { opened.get() == noteId && !model.busy.value }
+        assertEquals(noteId, model.selectedId.value)
+    }
+
+    private fun installCloudFixture(note: NoteDocument) {
+        val versionId = newNoteId()
+        val noteBytes = note.source.toString().toByteArray(Charsets.UTF_8)
+        val documentBytes = note.blocks
+            .filter { it.string("kind") == "markdown" }
+            .joinToString("\n\n") { it.string("text") }
+            .toByteArray(Charsets.UTF_8)
+        val inputJson = buildJsonObject {
+            put("note", note.source)
+            put("recordings", JsonArray(emptyList()))
+            put("createdAtMillis", JsonPrimitive(1_000L))
+        }.toString()
+        val files = listOf(
+            NoteMaterialFile("note.json", NoteMaterialKind.Document, sha256(noteBytes), noteBytes.size.toLong()),
+            NoteMaterialFile("document.md", NoteMaterialKind.Markdown, sha256(documentBytes), documentBytes.size.toLong()),
+        )
+        val manifest = NoteMaterialManifest(
+            versionId = versionId,
+            noteId = note.id,
+            revision = note.revision,
+            inputSha256 = sha256(inputJson.toByteArray(Charsets.UTF_8)),
+            files = files,
+        )
+        val uploadFiles = files.mapIndexed { index, file ->
+            NoteMaterialUploadFileDto(
+                index = index,
+                kind = file.kind.name,
+                partCount = 1,
+                path = file.path,
+                sha256 = file.sha256,
+                sizeBytes = file.sizeBytes,
+                uploadedParts = listOf(0),
+            )
+        }
+        val upload = NoteMaterialUploadDto(
+            createdAt = "2026-12-03T00:00:00Z",
+            currentVersionId = versionId,
+            expiresAt = "2099-01-01T00:00:00Z",
+            files = uploadFiles,
+            hasConflict = false,
+            isCurrent = true,
+            limits = NoteMaterialUploadLimitsDto(
+                2048,
+                1_000_000,
+                10,
+                Long.MAX_VALUE,
+                64L * 1024 * 1024,
+                10,
+                5L * 1024 * 1024,
+                24,
+            ),
+            noteId = note.id,
+            phase = "Uploaded",
+            versionId = versionId,
+        )
+        val summary = NativeNoteSummaryDto(
+            audio = NativeNoteRecordingSummaryDto(
+                recordingCount = 0,
+                sampleRate = 16_000,
+                totalDurationMilliseconds = 0,
+                totalSamples = 0,
+            ),
+            createdAt = "2026-12-03T00:00:00Z",
+            currentVersionId = versionId,
+            hasConflict = false,
+            lastModifiedAt = "2026-12-03T00:00:00Z",
+            noteId = note.id,
+            processing = NativeNoteProcessingSummaryDto(
+                organizationState = NoteProcessingChainState.NOTAPPLICABLE,
+                state = NoteProcessingState.COMPLETED,
+                transcriptionState = NoteProcessingChainState.SUCCEEDED,
+                uploadCreatedAt = "2026-12-03T00:00:00Z",
+                uploadPhase = "Completed",
+            ),
+            title = note.title,
+        )
+        cloudPage = Json.encodeToString(
+            NativeNotePageDtoApiResponse(
+                0,
+                NativeNotePageDto(listOf(summary), 0, 1),
+                "ok",
+                "2026-12-03T00:00:00Z",
+            ),
+        )
+        cloudVersion = Json.encodeToString(
+            NoteMaterialVersionDtoApiResponse(
+                0,
+                NoteMaterialVersionDto(inputJson, Json.encodeToString(manifest), upload),
+                "ok",
+                "2026-12-03T00:00:00Z",
+            ),
+        )
+        cloudFiles = mapOf(0 to noteBytes, 1 to documentBytes)
     }
 
     private fun dispatcher() = object : Dispatcher() {
@@ -373,17 +540,36 @@ class NotesViewModelSearchTest {
             return when {
                 path.startsWith("/api/v1/search?") -> {
                     searchRequests.incrementAndGet()
-                    val page = request.requestUrl?.queryParameter("page")?.toIntOrNull() ?: 1
-                    MockResponse().setBody(searchPages[page] ?: errorPage(page))
+                    if (searchStatusCode != 200) {
+                        MockResponse().setResponseCode(searchStatusCode)
+                    } else {
+                        val page = request.requestUrl?.queryParameter("page")?.toIntOrNull() ?: 1
+                        MockResponse().setBody(searchPages[page] ?: errorPage(page))
+                    }
                 }
-                path.startsWith("/api/v1/native-notes") -> {
+                "/files/" in path -> {
+                    val index = path.substringAfterLast('/').toIntOrNull()
+                    val bytes = index?.let(cloudFiles::get)
+                    if (bytes == null) MockResponse().setResponseCode(404)
+                    else MockResponse().setBody(Buffer().write(bytes))
+                }
+                path.endsWith("/current") -> {
+                    val version = cloudVersion
+                    if (version == null) MockResponse().setResponseCode(404)
+                    else MockResponse().setBody(version)
+                        .setHeader("Content-Type", "application/json; charset=utf-8")
+                }
+                path.startsWith("/api/v1/native-notes?") -> {
                     nativeNoteRequests.incrementAndGet()
-                    if (delayNativeNotes) MockResponse()
-                        .setHeadersDelay(2, TimeUnit.SECONDS)
-                        .setResponseCode(404)
-                    else MockResponse().setResponseCode(404)
+                    val page = cloudPage
+                    if (page == null) {
+                        if (delayNativeNotes) MockResponse().setHeadersDelay(2, TimeUnit.SECONDS)
+                        MockResponse().setResponseCode(404)
+                    } else {
+                        MockResponse().setBody(page)
+                            .setHeader("Content-Type", "application/json; charset=utf-8")
+                    }
                 }
-                path.endsWith("/current") -> MockResponse().setResponseCode(404)
                 else -> MockResponse().setResponseCode(404)
             }
         }
@@ -430,6 +616,9 @@ class NotesViewModelSearchTest {
             id.take(4),
         ))
     }
+
+    private fun sha256(bytes: ByteArray) =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun awaitSaved(id: String) = awaitUntil(20_000) {
         val state = model.notes.state.value

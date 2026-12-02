@@ -132,9 +132,10 @@ class CloudNoteWebContinuationGoldenTest {
         val provider = ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings)
         val repository = CloudNoteRepository(context, provider, auth, settings)
         val target = checkNotNull(repository.target())
+        repository.refresh(target)
 
         try {
-            repository.restoreFromSearch(golden.noteId, target)
+            repository.restore(golden.noteId, target)
             throw AssertionError("the staged restore must fail while the staging parent is blocked")
         } catch (error: Exception) {
             assertTrue(error.message.orEmpty().contains("staging"))
@@ -146,7 +147,7 @@ class CloudNoteWebContinuationGoldenTest {
             File(notesRoot, "${unrelated.id}/note.json").readBytes())
 
         check(blocker.delete())
-        val restored = repository.restoreFromSearch(golden.noteId, target)
+        val restored = repository.restore(golden.noteId, target)
         assertEquals(golden.title, restored.title)
         assertEquals(golden.blockIds, restored.blocks.map { it.string("id") })
         golden.materials.filterKeys { it.startsWith("assets/") }.forEach { (path, bytes) ->

@@ -231,8 +231,7 @@ class NativeNoteA01OfflineReadbackTest {
         val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
         assertFalse(File(archiveRoot, noteId).exists())
 
-        val cloudTarget = checkNotNull(cloud.target())
-        val restored = runBlocking { cloud.restore(noteId, cloudTarget) }
+        val restored = runBlocking { cloud.restore(noteId) }
         assertEquals(noteId, restored.id)
         assertEquals(title, restored.title)
         assertEquals(pinnedSource, restored.source)

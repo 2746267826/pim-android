@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
@@ -44,13 +46,32 @@ internal fun NoteAsrSurface(
     state: NoteAsrRepositoryState,
     currentTarget: NoteUploadTarget?,
     initialVersionId: String?,
+    searchTarget: NativeNoteSearchTarget? = null,
     onDismiss: () -> Unit,
     actions: NoteAsrActions,
 ) {
     var selectedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
+    var transcriptTargetApplied by rememberSaveable(
+        searchTarget?.noteId,
+        searchTarget?.query,
+        searchTarget?.index,
+    ) { mutableStateOf(false) }
     var consentVersionId by rememberSaveable { mutableStateOf(initialVersionId) }
     val selected = state.tasks.firstOrNull { it.taskId == selectedTaskId }
+    val transcriptTarget = searchTarget?.takeIf { it.field == "transcript" }
+    val boundTasks = remember(state.tasks, currentTarget?.binding) {
+        state.tasks.filter { currentTarget == null || it.isBoundTo(currentTarget) }
+    }
+    val targetTask = remember(boundTasks, currentTarget?.binding, transcriptTarget) {
+        if (currentTarget == null) null else chooseTranscriptTask(boundTasks, transcriptTarget)
+    }
     LaunchedEffect(initialVersionId) { consentVersionId = initialVersionId }
+    LaunchedEffect(transcriptTarget?.noteId, transcriptTarget?.query, transcriptTarget?.index, targetTask?.taskId) {
+        if (transcriptTarget != null && !transcriptTargetApplied && targetTask != null) {
+            selectedTaskId = targetTask.taskId
+            transcriptTargetApplied = true
+        }
+    }
     BackHandler {
         if (selectedTaskId != null) selectedTaskId = null else onDismiss()
     }
@@ -70,6 +91,8 @@ internal fun NoteAsrSurface(
                 state = state,
                 currentTarget = currentTarget,
                 initialVersionId = initialVersionId,
+                searchTarget = transcriptTarget,
+                hasTargetTask = targetTask != null,
                 onDismiss = onDismiss,
                 onRefresh = actions.refresh,
                 onOpen = { selectedTaskId = it },
@@ -88,6 +111,7 @@ internal fun NoteAsrSurface(
                 onReplayStart = actions.replayStart,
                 onReplayRetry = actions.replayRetry,
                 onOpenDerived = actions.openDerived,
+                searchTarget = transcriptTarget,
             )
         }
     }
@@ -112,6 +136,8 @@ internal fun NoteAsrTaskList(
     state: NoteAsrRepositoryState,
     currentTarget: NoteUploadTarget?,
     initialVersionId: String?,
+    searchTarget: NativeNoteSearchTarget? = null,
+    hasTargetTask: Boolean = false,
     onDismiss: () -> Unit,
     onRefresh: () -> Unit,
     onOpen: (String) -> Unit,
@@ -146,6 +172,17 @@ internal fun NoteAsrTaskList(
         ) {
             if (state.syncing) item(key = "note-asr-loading") {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (searchTarget != null) item(key = "note-asr-search-target") {
+                PimStatusBanner(
+                    if (hasTargetTask) {
+                        "全文搜索命中：转写。已选择本机同一笔记的转写任务，正在打开逐段结果。"
+                    } else {
+                        "全文搜索命中：转写。本机没有绑定该笔记的转写任务；未自动创建收费任务，也不会伪造片段。"
+                    },
+                    if (hasTargetTask) PimStatusTone.Info else PimStatusTone.Warning,
+                    Modifier.testTag("note-asr-search-target"),
+                )
             }
             item(key = "note-asr-upload-consent-notice") {
                 PimStatusBanner(
@@ -315,6 +352,7 @@ private fun NoteAsrTaskDetail(
     onReplayStart: (String) -> Unit,
     onReplayRetry: (String) -> Unit,
     onOpenDerived: (String, String, String?) -> Unit,
+    searchTarget: NativeNoteSearchTarget? = null,
 ) {
     val d = PimTheme.dimensions
     val status = record.statusView(currentTarget)
@@ -331,6 +369,23 @@ private fun NoteAsrTaskDetail(
     var replayRetry by rememberSaveable { mutableStateOf(false) }
     val task = record.task
     val groups = record.recordingGroups()
+    val targetSegmentIndex = searchTarget?.index?.takeIf { it > 0 }?.minus(1)
+    val targetSegmentKnown = targetSegmentIndex != null &&
+        record.segments.any { it.index == targetSegmentIndex }
+    val targetSegment = remember(record.segments, searchTarget, targetSegmentIndex) {
+        searchTarget?.takeIf { it.field == "transcript" }?.let { target ->
+            if (targetSegmentIndex != null) {
+                record.segments.firstOrNull {
+                    it.index == targetSegmentIndex &&
+                        noteSearchTextMatches(it.transcript.orEmpty(), target.query)
+                }
+            } else {
+                record.segments.firstOrNull {
+                    noteSearchTextMatches(it.transcript.orEmpty(), target.query)
+                }
+            }
+        }
+    }
     val pendingRetryNeedsReplay = record.pendingRetry?.requiresExplicitReplay() == true
     LaunchedEffect(pendingRetryNeedsReplay) {
         if (pendingRetryNeedsReplay) {
@@ -360,6 +415,43 @@ private fun NoteAsrTaskDetail(
             item {
                 PimStatusBanner("${status.label} · ${status.detail}", statusTone(status.status),
                     Modifier.testTag("note-asr-phase-${record.taskId}"))
+            }
+            if (searchTarget != null) item(key = "note-asr-search-target") {
+                val excerpt = targetSegment?.transcript?.let { noteSearchExcerpt(it, searchTarget.query) }
+                OutlinedCard(
+                    Modifier.fillMaxWidth()
+                        .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                        .testTag("note-asr-search-target"),
+                ) {
+                    Column(
+                        Modifier.padding(d.spaceMedium),
+                        verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                            Text("全文搜索命中", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text("转写", style = MaterialTheme.typography.labelMedium)
+                            (targetSegment?.let { it.index + 1 } ?: targetSegmentIndex?.plus(1))?.let {
+                                Text("第 $it 段", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Text(
+                            when {
+                                state.segmentsLoadingTaskId == record.taskId -> "正在加载该任务的逐段转写…"
+                                excerpt != null -> "已定位到当前任务中的同一转写片段。"
+                                record.segments.isEmpty() -> "当前任务还没有可显示的逐段文字；不会伪造命中片段。"
+                                targetSegmentIndex != null && !targetSegmentKnown ->
+                                    "当前本机任务没有服务端声明的第 ${targetSegmentIndex + 1} 段；不会拿其他片段冒充。"
+                                else -> "服务端声明的转写片段未包含该搜索词；不会伪造高亮。"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        excerpt?.let {
+                            NoteSearchExcerptText(it, tag = "note-asr-search-excerpt")
+                        }
+                    }
+                }
             }
             if (record.canClaimWholeComplete()) item {
                 Button(

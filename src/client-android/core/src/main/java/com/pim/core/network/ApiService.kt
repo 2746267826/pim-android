@@ -432,13 +432,12 @@ interface ApiService {
     @GET("search")
     suspend fun search(
         @Query("q") query: String,
+        @Query("type") type: String? = null,
         @Query("scope") scope: String? = null,
         @Query("match") match: String? = null,
         @Query("sort") sort: String? = null,
         @Query("page") page: Int? = null,
         @Query("pageSize") pageSize: Int? = null,
-        @Query("type") type: String? = null,
-        @Query("limit") limit: Int? = null,
     ): GlobalSearchResultApiResponse
 
     // ICS 导入 —— 契约该 operation 是 multipart/form-data（`IcsImportForm`：`file` binary 必填、

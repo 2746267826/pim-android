@@ -246,9 +246,14 @@ class NativeNotesDocumentTest {
                 model.openSearchTarget(NativeNoteSearchTarget(dirty.id, "唯一词", "body", 2))
             }
             compose.waitUntil(10_000) {
-                compose.onAllNodes(hasText("位置待核对", substring = true)).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasText("未执行定位", substring = true)).fetchSemanticsNodes().isNotEmpty()
             }
-            assertTrue(compose.onAllNodes(hasText("已定位到正文", substring = true)).fetchSemanticsNodes().isEmpty())
+            assertTrue(compose.onAllNodes(hasText("已定位到命中位置", substring = true)).fetchSemanticsNodes().isEmpty())
+            assertTrue(
+                "a missing identity must not render a block hit banner",
+                compose.onAllNodes(hasTestTag("note-search-block-banner-${second.string("id")}"))
+                    .fetchSemanticsNodes().isEmpty(),
+            )
             assertEquals("the unsynchronized local body must stay untouched", dirty.blocks, note().blocks)
             assertEquals(dirty.revision, note().revision)
             assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
@@ -271,9 +276,11 @@ class NativeNotesDocumentTest {
             model.openSearchTarget(NativeNoteSearchTarget(clean.id, "唯一词", "body", 2))
         }
         compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("已定位到正文第 2 块", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("note-search-hit-block-${second.string("id")}"))
+                .fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodes(hasText("第 2 块", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
-        assertTrue(compose.onAllNodes(hasText("位置待核对", substring = true)).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasText("未执行定位", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     private fun create() {

@@ -823,16 +823,7 @@ class ScheduleWindowRepositoryTest {
         override suspend fun createTask(body: com.pim.core.contract.CreateTaskRequest) = error("not mocked")
         override suspend fun updateTask(id: String, body: com.pim.core.contract.UpdateTaskRequest) = error("not mocked")
         override suspend fun deleteTask(id: String) = error("not mocked")
-        override suspend fun search(
-            query: String,
-            scope: String?,
-            match: String?,
-            sort: String?,
-            page: Int?,
-            pageSize: Int?,
-            type: String?,
-            limit: Int?,
-        ) = error("not mocked")
+        override suspend fun search(query: String, type: String?, scope: String?, match: String?, sort: String?, page: Int?, pageSize: Int?) = error("not mocked")
         override suspend fun importIcs(body: RequestBody) = error("not mocked")
         override suspend fun exportIcs(start: String, end: String) = error("not mocked")
         override suspend fun syncOutlook(request: com.pim.core.contract.OutlookSyncRequest) = error("not mocked")
@@ -936,16 +927,7 @@ class ScheduleWindowRepositoryTest {
         override suspend fun createTask(body: com.pim.core.contract.CreateTaskRequest) = error("not mocked")
         override suspend fun updateTask(id: String, body: com.pim.core.contract.UpdateTaskRequest) = error("not mocked")
         override suspend fun deleteTask(id: String) = error("not mocked")
-        override suspend fun search(
-            query: String,
-            scope: String?,
-            match: String?,
-            sort: String?,
-            page: Int?,
-            pageSize: Int?,
-            type: String?,
-            limit: Int?,
-        ) = error("not mocked")
+        override suspend fun search(query: String, type: String?, scope: String?, match: String?, sort: String?, page: Int?, pageSize: Int?) = error("not mocked")
         override suspend fun importIcs(body: RequestBody) = error("not mocked")
         override suspend fun exportIcs(start: String, end: String) = error("not mocked")
         override suspend fun syncOutlook(request: com.pim.core.contract.OutlookSyncRequest) = error("not mocked")

@@ -1,5 +1,7 @@
 package com.pim.app.notes
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -8,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pim.app.status.NetworkAvailability
 import kotlinx.coroutines.launch
 
 @Composable
@@ -16,12 +19,19 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val notes by model.notes.state.collectAsStateWithLifecycle()
     val cloudNotes by model.cloudNotesState.collectAsStateWithLifecycle()
     val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
+    val openSearchEditor = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        model.refreshNoteSearchAfterReading()
+    }
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
+    val network by model.networkAvailability.collectAsStateWithLifecycle(
+        NetworkAvailability.Restricted,
+    )
     val autoSubmitAuthorization by model.uploads.autoSubmitAuthorization.collectAsStateWithLifecycle()
     val asr by model.asr.state.collectAsStateWithLifecycle()
     val artifacts by model.artifacts.state.collectAsStateWithLifecycle()
+    val processing by model.processing.state.collectAsStateWithLifecycle()
     val artifactEntry by model.artifactEntry.collectAsStateWithLifecycle()
     val artifactConsentDone by model.artifactConsentDone.collectAsStateWithLifecycle()
     val artifactStarting by model.artifactStarting.collectAsStateWithLifecycle()
@@ -45,7 +55,6 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 launchingNote = false
                 model.finishLibraryLaunch()
-                model.revalidateNoteSearchSession()
             }
         }
         lifecycle.addObserver(observer)
@@ -87,33 +96,40 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             },
             onOpen = { id -> if (id != null) context.startActivity(NativeNotesActivity.intent(context, id, true)) },
             onExit = null, uploads = uploads, currentTarget = target, autoSubmitAuthorization = autoSubmitAuthorization,
+            deviceOffline = network == NetworkAvailability.Unavailable,
             onEnableAutoSubmit = model::enableAutoSubmit, onRevokeAutoSubmit = model::revokeAutoSubmit,
             onResumeUpload = model::resumeUpload, onPauseUpload = model::pauseUpload,
+            asr = asr, artifacts = artifacts, processing = processing,
+            onRefreshProcessing = model::refreshProcessing,
             asrTaskCount = asr.tasks.size, onAsr = { showAsr = true },
             onLegacyQuickNotes = legacyMigrationActions.open,
             cloudNotes = cloudNotes, onRefreshCloudNotes = model::refreshCloudNotes,
             onOpenCloudNote = { id -> model.openCloudNote(id) { restoredId ->
                 context.startActivity(NativeNotesActivity.intent(context, restoredId, true))
             } },
+            onRetryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
+            onRefreshNotes = model::refreshLibrary,
             noteSearch = noteSearch,
             onOpenNoteSearch = model::openNoteSearch,
             onCloseNoteSearch = model::closeNoteSearch,
             onSearchNotes = model::searchNotes,
-            onLoadMoreNoteSearch = model::loadMoreNoteSearch,
+            onNoteSearchLoadMore = model::loadMoreNoteSearch,
             onRetryNoteSearch = model::retryNoteSearch,
+            onNoteSearchReturnFocus = model::consumeNoteSearchReturnFocus,
             onOpenNoteSearchResult = { hit ->
                 model.openNoteSearchResult(hit) { target ->
-                    context.startActivity(NativeNotesActivity.intent(
-                        context = context,
-                        id = target.noteId,
-                        fromLibrary = true,
-                        searchField = target.field,
-                        searchIndex = target.index,
-                        searchQuery = target.query,
-                    ))
+                    openSearchEditor.launch(
+                        NativeNotesActivity.intent(
+                            context,
+                            target.noteId,
+                            true,
+                            searchQuery = target.query,
+                            searchField = target.field,
+                            searchIndex = target.index,
+                        ),
+                    )
                 }
-            },
-        )
+            })
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(com.pim.app.ui.theme.PimTheme.dimensions.spaceLarge)
             .padding(bottom = com.pim.app.ui.theme.PimTheme.dimensions.noteDockClearance))
         if (showAsr) NoteAsrSurface(

@@ -35,13 +35,6 @@ class ApiClientProvider @Inject constructor(
         boundUploadApiService(binding, BoundUploadRoute.NativeNotes)
 
     /**
-     * Full-text search is bound to the same owner/server snapshot as note reads.
-     * It permits only GET /api/v1/search and rechecks identity at header injection.
-     */
-    fun noteSearchApiService(binding: BoundUploadSession): ApiService =
-        boundUploadApiService(binding, BoundUploadRoute.NoteSearch)
-
-    /**
      * Mobile usage ingestion is bound to the owner/server that owns the local outbox.
      * It can call only POST /api/v1/mobile/usage/events and rechecks identity at header injection.
      */
@@ -60,6 +53,13 @@ class ApiClientProvider @Inject constructor(
      */
     fun workbenchApiService(binding: BoundUploadSession): ApiService =
         boundUploadApiService(binding, BoundUploadRoute.NativeWorkbench)
+
+    /**
+     * Full-text search is bound to the account/server visible when the search
+     * view opened; a delayed page can only read GET /api/v1/search.
+     */
+    fun noteSearchApiService(binding: BoundUploadSession): ApiService =
+        boundUploadApiService(binding, BoundUploadRoute.NoteSearch)
 
     private fun boundUploadApiService(
         binding: BoundUploadSession,

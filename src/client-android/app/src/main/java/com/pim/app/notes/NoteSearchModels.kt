@@ -1,7 +1,5 @@
 package com.pim.app.notes
 
-import com.pim.core.network.BoundUploadSession
-
 enum class NoteSearchMatch(val wireValue: String, val label: String) {
     All("all", "全部包含"),
     Any("any", "任一包含"),
@@ -12,6 +10,15 @@ enum class NoteSearchSort(val wireValue: String, val label: String) {
     RecentEdited("recent_edited", "最近编辑"),
     RecentCreated("recent_created", "最近创建"),
 }
+
+enum class NoteSearchSyncState { None, Syncing, Synced, Conflict }
+
+enum class NoteSearchLocalField(val wireValue: String, val label: String) {
+    Title("title", "标题"),
+    Body("body", "正文"),
+}
+
+internal val DefaultNoteSearchLocalFields = setOf(NoteSearchLocalField.Title, NoteSearchLocalField.Body)
 
 data class NoteSearchField(
     val field: String,
@@ -27,6 +34,8 @@ data class NoteSearchHit(
     val field: String?,
     val index: Int?,
     val updatedAt: String?,
+    val syncState: NoteSearchSyncState = NoteSearchSyncState.None,
+    val localCache: Boolean = false,
 )
 
 data class NoteSearchFailure(
@@ -34,6 +43,9 @@ data class NoteSearchFailure(
     val code: String? = null,
     val correlationId: String? = null,
     val retryable: Boolean = true,
+    val httpStatus: Int? = null,
+    val diagnosticId: String? = null,
+    val network: Boolean = false,
 )
 
 data class NoteSearchPage(
@@ -42,8 +54,13 @@ data class NoteSearchPage(
     val page: Int,
     val pageSize: Int,
     val totalPages: Int,
-    val target: BoundNoteSearchTarget,
+    /** Server total before local pending-edit overlay; keeps continuation independent of filtering. */
+    val serverTotalCount: Int = totalCount,
+    /** Change to the displayed unique count introduced by this page's local overlay. */
+    val localCountDelta: Int = 0,
 )
+
+data class NoteSearchReturnFocus(val noteId: String?)
 
 data class NoteSearchUiState(
     val visible: Boolean = false,
@@ -59,11 +76,14 @@ data class NoteSearchUiState(
     val totalPages: Int = 0,
     val error: NoteSearchFailure? = null,
     val retryPage: Int? = null,
-    val target: BoundNoteSearchTarget? = null,
-    val searchGeneration: Long = 0,
+    val offline: Boolean = false,
+    val cacheOnly: Boolean = false,
+    val localFields: Set<NoteSearchLocalField> = setOf(NoteSearchLocalField.Title, NoteSearchLocalField.Body),
+    val localCountDelta: Int = 0,
+    val sessionGeneration: Long = 0,
+    val returnFocus: NoteSearchReturnFocus? = null,
 ) {
     val hasMore: Boolean get() = page > 0 && page < totalPages
-    val binding: BoundUploadSession? get() = target?.binding
 }
 
 internal fun mergeNoteSearchHits(

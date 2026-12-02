@@ -306,7 +306,8 @@ class NativeNoteC22ProcessDeathTest {
             put("title", title)
             put("sessionId", original.id)
             put("pid", android.os.Process.myPid())
-            put("createdAtMillis", createdAt)
+            put("noteCreatedAtMillis", createdAt)
+            put("sessionCreatedAtMillis", original.createdAtMillis)
             put("firstSaveAtMillis", firstSaveAt)
             put("originalSamples", original.samples)
             put("originalFileName", originalChunk.fileName)
@@ -333,7 +334,8 @@ class NativeNoteC22ProcessDeathTest {
         val noteId = seed.getValue("noteId").jsonPrimitive.content
         val sessionId = seed.getValue("sessionId").jsonPrimitive.content
         val title = seed.getValue("title").jsonPrimitive.content
-        val createdAt = seed.getValue("createdAtMillis").jsonPrimitive.long
+        val noteCreatedAt = seed.getValue("noteCreatedAtMillis").jsonPrimitive.long
+        val sessionCreatedAt = seed.getValue("sessionCreatedAtMillis").jsonPrimitive.long
         val firstSaveAt = seed.getValue("firstSaveAtMillis").jsonPrimitive.long
         val originalSamples = seed.getValue("originalSamples").jsonPrimitive.long
         val originalFileName = seed.getValue("originalFileName").jsonPrimitive.content
@@ -358,6 +360,7 @@ class NativeNoteC22ProcessDeathTest {
         val repository = activity.model.recordings
         val recovered = compose.waitForSession(repository, sessionId)
         assertEquals(noteId, recovered.noteId)
+        assertEquals("进程恢复必须保留原录音会话的创建时刻", sessionCreatedAt, recovered.createdAtMillis)
         assertEquals(RecordingPhase.Interrupted, recovered.phase)
         assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
         assertTrue("恢复后必须保留已保存原片与续录片段", recovered.samples >= originalSamples)
@@ -365,7 +368,7 @@ class NativeNoteC22ProcessDeathTest {
             "恢复后必须保留续录的首个已检查点",
             recovered.samples >= originalSamples + RecordingPolicy.SAMPLE_RATE,
         )
-        assertEquals(createdAt, checkNotNull(activity.model.notes.state.value.documents.getValue(noteId).createdAtMillis))
+        assertEquals(noteCreatedAt, checkNotNull(activity.model.notes.state.value.documents.getValue(noteId).createdAtMillis))
         assertEquals(
             "进程终止不得改写已保存的最后编辑时刻",
             firstSaveAt,
@@ -415,7 +418,7 @@ class NativeNoteC22ProcessDeathTest {
         val saved = requireNotNull(repository.state.value.session)
         assertEquals(sessionId, saved.id)
         assertEquals(noteId, saved.noteId)
-        assertEquals(createdAt, saved.createdAtMillis)
+        assertEquals("继续保存必须沿用原录音会话的创建时刻", sessionCreatedAt, saved.createdAtMillis)
         assertEquals(listOf(1, 2, 3), saved.chunks.map { it.segment }.distinct())
         assertTrue(saved.samples > recovered.samples)
         val appended = saved.chunks.last()
@@ -433,7 +436,7 @@ class NativeNoteC22ProcessDeathTest {
         assertTrue("停止录音的保存时刻必须晚于本次续录开始", secondSaveAt >= continuationResumedAt)
         assertEquals("最后编辑精确取停止时落盘的保存时刻", secondSaveAt, afterStop.lastEditedAtMillis)
         assertEquals(saved.samples, afterStop.materialSavedSamples.getValue(sessionId))
-        assertEquals(createdAt, afterStop.createdAtMillis)
+        assertEquals(noteCreatedAt, afterStop.createdAtMillis)
 
         android.os.SystemClock.sleep(50)
         val finishRequestedAt = System.currentTimeMillis()
@@ -443,14 +446,15 @@ class NativeNoteC22ProcessDeathTest {
         assertEquals("整篇组包同一份音频不得再次推进最后编辑", secondSaveAt, after.lastEditedAtMillis)
         assertEquals(secondSaveAt, after.materialSavedRecordings.getValue(sessionId))
         assertEquals(saved.samples, after.materialSavedSamples.getValue(sessionId))
-        assertEquals(createdAt, after.createdAtMillis)
+        assertEquals(noteCreatedAt, after.createdAtMillis)
         val onDisk = NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId)
         assertEquals(secondSaveAt, onDisk.lastEditedAtMillis)
         assertEquals(saved.samples, onDisk.materialSavedSamples.getValue(sessionId))
         val post = buildJsonObject {
             put("noteId", noteId)
             put("sessionId", sessionId)
-            put("createdAtMillis", createdAt)
+            put("noteCreatedAtMillis", noteCreatedAt)
+            put("sessionCreatedAtMillis", sessionCreatedAt)
             put("firstSaveAtMillis", firstSaveAt)
             put("seedContinuationStartedAtMillis", seedContinuationStartedAt)
             put("continuationResumedAtMillis", continuationResumedAt)

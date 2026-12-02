@@ -233,13 +233,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         samples: Long,
         knownSamples: Map<String, Long>,
     ): Boolean {
-        if (sessionId !in materialSavedRecordings) return true
-        // 旧账本只有会话身份，没有样本数；冻结包/已保存材料中的原样本数可作为基线。
-        // 两边都没有时才按“已计入但样本未知”拒绝，避免升级后重复计同一次保存。
         val accounted = materialSavedSamples[sessionId]
-        val frozen = knownSamples[sessionId]
-        if (accounted == null && frozen == null) return false
-        return samples > maxOf(accounted ?: 0L, frozen ?: 0L)
+        val baseline = knownSamples[sessionId]
+        if (sessionId !in materialSavedRecordings && accounted == null && baseline == null) {
+            return true
+        }
+        // 旧账本只有会话身份，没有样本数；冻结包/已保存材料中的原样本数仍可作为基线。
+        // 两边都没有时才按“已计入但样本未知”拒绝，避免升级后重复计同一次保存。
+        if (accounted == null && baseline == null) return false
+        return samples > maxOf(accounted ?: 0L, baseline ?: 0L)
     }
 
     private fun commit(transformed: NoteDocument) {

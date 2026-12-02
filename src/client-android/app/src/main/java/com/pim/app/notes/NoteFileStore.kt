@@ -69,8 +69,7 @@ class NoteFileStore(private val root: File) {
                 .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
         }
 
-    fun read(id: String) = NoteDocument.decode(committedBytes(File(directory(id), "note.json")).toString(Charsets.UTF_8))
-        .also { require(it.id == id) }
+    fun read(id: String): NoteDocument = readCommittedNote(id, File(directory(id), "note.json"))
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
@@ -507,6 +506,38 @@ class NoteFileStore(private val root: File) {
             }
         }
     }
+
+    /**
+     * Reads the first complete manifest between the confirmed base file and the legacy
+     * AtomicFile backup. A complete base always wins, so a newer confirmed revision can
+     * never roll back to an older backup. If an interrupted legacy writer left the base
+     * empty, truncated or otherwise unreadable, a complete backup remains recoverable
+     * through the normal read/list path. This selection is read-only and never renames,
+     * rewrites or deletes either candidate.
+     */
+    private fun readCommittedNote(id: String, manifest: File): NoteDocument =
+        locksFor(manifest).commit.readLock().withLock {
+            val backup = File(manifest.path + ".bak")
+            var firstFailure: Throwable? = null
+            for (candidate in listOf(manifest, backup)) {
+                if (!candidate.isFile) continue
+                val bytes = try {
+                    candidate.readBytes()
+                } catch (error: Exception) {
+                    if (firstFailure == null) firstFailure = error
+                    continue
+                }
+                val decoded = runCatching {
+                    NoteDocument.decode(bytes.toString(Charsets.UTF_8)).also {
+                        require(it.id == id) { "Note manifest identity changed" }
+                    }
+                }
+                val document = decoded.getOrNull()
+                if (document != null) return@withLock document
+                if (firstFailure == null) firstFailure = decoded.exceptionOrNull()
+            }
+            throw firstFailure ?: IOException("No readable note manifest for $id")
+        }
 
     private fun committedBytes(file: File): ByteArray =
         locksFor(file).commit.readLock().withLock {

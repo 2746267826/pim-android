@@ -435,6 +435,47 @@ class RecordingMaterialSaveTest {
     }
 
     @Test
+    fun repositoryWriteComparesFrozenBaselineWhenLocalLedgerIsMissing() = runBlocking {
+        val materials = NoteMaterialStore.at(app.noBackupFilesDir)
+        val h = harness(materials)
+        val id = h.seedNote()
+        val session = h.seedInterruptedRecording(id)
+        val originalClock = h.clock(id)
+        val frozen = materials.create(h.notes.state.value.documents.getValue(id), listOf(session))
+        seededMaterials += frozen.id
+        val known = materializedRecordingSamples(materials.entries(), id)
+        assertEquals(mapOf(session.id to session.samples), known)
+
+        assertFalse(
+            "本机账本缺失但冻结包已有同样本数时不得判新",
+            h.notes.recordMaterialSave(
+                id,
+                originalClock + 1_000,
+                mapOf(session.id to session.samples),
+                baselineSamples = known,
+            ),
+        )
+        assertEquals(originalClock, h.clock(id))
+        assertTrue(h.notes.state.value.documents.getValue(id).materialSavedRecordings.isEmpty())
+
+        val continued = continueSavedRecording(session)
+        val secondSaveAt = originalClock + 20_000
+        assertTrue(
+            "冻结包基线之后真正追加音频必须判新",
+            h.notes.recordMaterialSave(
+                id,
+                secondSaveAt,
+                mapOf(session.id to continued.samples),
+                baselineSamples = known,
+            ),
+        )
+        val saved = h.notes.state.value.documents.getValue(id)
+        assertEquals(secondSaveAt, saved.lastEditedAtMillis)
+        assertEquals(secondSaveAt, saved.materialSavedRecordings.getValue(session.id))
+        assertEquals(continued.samples, saved.materialSavedSamples.getValue(session.id))
+    }
+
+    @Test
     fun appendedAudioSaveReordersTwoNotesInLocalRecentEditedSearch() = runBlocking {
         val h = harness()
         val continuedNote = h.seedNote()

@@ -1,0 +1,117 @@
+name: B05-B07 Photo API 26-29 Matrix
+
+# Evidence-only harness. It is intentionally not part of PR #126, CI Gate,
+# android-instrumented.yml or release. It runs the same Android commit on the
+# legacy API levels whose AtomicFile.finishWrite() can leave note.json.bak.
+on:
+  push:
+    branches: ['codex-linux/b05-b07-photo-api-matrix']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b05-b07-photo-api-matrix-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  manifest-matrix:
+    name: API ${{ matrix.api }} manifest durability
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 27, 28, 29]
+    defaults:
+      run:
+        working-directory: src/client-android
+    env:
+      ANDROID_QA_SHA: 639dfc8e492b8f5a41cc53f68ceaa6c5cb0c1dc4
+      MATRIX_API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ANDROID_QA_SHA }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: qa-harness
+
+      - name: Verify Android and harness commits
+        working-directory: ${{ github.workspace }}
+        run: |
+          [[ "$ANDROID_QA_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$ANDROID_QA_SHA"
+          test "$(git -C qa-harness rev-parse HEAD)" = "${{ github.sha }}"
+          mkdir -p qa-root
+          jq -n --arg android "$ANDROID_QA_SHA" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+            --arg api "${{ matrix.api }}" --arg harness "${{ github.sha }}" \
+            '{androidCommit: $android, androidTree: $tree, apiLevel: $api, harnessCommit: $harness}' \
+            > qa-root/checkout.json
+          cat qa-root/checkout.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android SDK packages (if missing)
+        run: |
+          if [ ! -d "$ANDROID_HOME/platforms/android-36.1" ]; then
+            sdkmanager "platforms;android-36.1" "build-tools;36.1.0"
+          fi
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Run API matrix slice
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: src/client-android
+          script: bash "${{ github.workspace }}/qa-harness/scripts/qa/b05-b07-photo-api-matrix.sh"
+
+      - name: Verify device API and summarize XML
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          test -f qa-root/device-api.txt
+          head -1 qa-root/device-api.txt
+          test "$(head -1 qa-root/device-api.txt)" = "${{ matrix.api }}"
+          find qa-root -type f -exec sha256sum {} \; | sort > qa-root/SHA256SUMS
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          files = sorted(glob.glob('qa-root/xml/*.xml'))
+          if not files:
+              print('NO RESULT XML')
+          for f in files:
+              root = ET.parse(f).getroot()
+              print(f, root.attrib)
+          PY
+
+      - name: Upload API matrix evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b05-b07-photo-api${{ matrix.api }}-${{ github.run_id }}
+          path: qa-root
+          retention-days: 14
+          if-no-files-found: warn

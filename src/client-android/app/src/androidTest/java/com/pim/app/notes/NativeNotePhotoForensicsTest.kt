@@ -295,9 +295,11 @@ class NativeNotePhotoForensicsTest {
         qaEvent("event" to "cloud-restore-refresh-clicked", "noteId" to fixture.noteId,
             "listReadsBefore" to listReadsBefore, "problemBefore" to problemBefore)
         try {
+            compose.waitUntil(90_000) { nativeNoteReads("list") > listReadsBefore }
             compose.waitUntil(90_000) {
-                library.cloudNotesState.value.entries.any { it.summary.noteId == fixture.noteId } ||
-                    nativeNoteReads("list") > listReadsBefore
+                val state = library.cloudNotesState.value
+                !state.loading && state.problem == null &&
+                    state.entries.any { it.summary.noteId == fixture.noteId }
             }
         } catch (error: Throwable) {
             val state = library.cloudNotesState.value
@@ -317,7 +319,6 @@ class NativeNotePhotoForensicsTest {
                 error,
             )
         }
-        compose.waitUntil(30_000) { !library.cloudNotesState.value.loading }
         val refreshed = library.cloudNotesState.value
         assertEquals("Cloud note refresh failed: problem=${refreshed.problem}, message=${library.message.value}",
             null, refreshed.problem)

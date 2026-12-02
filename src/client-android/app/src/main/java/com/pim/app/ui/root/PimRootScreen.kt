@@ -27,19 +27,26 @@ import com.pim.app.nativework.NativeWorkbenchScreen
 import com.pim.app.ui.schedule.SchedulePolicyScreen
 import com.pim.app.ui.settings.SettingsScreen
 import com.pim.app.ui.status.StatusCenterScreen
+import com.pim.app.ui.theme.AppearanceMode
+import com.pim.app.ui.theme.PimAppTheme
 import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.today.TodayScreen
 import com.pim.app.ui.tracks.TracksScreen
 
 @Composable
-fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
+fun PimRootScreen(
+    initialDestination: PimDestination = PimDestination.Today,
+    appearance: AppearanceMode = AppearanceMode.FollowSystem,
+    appearanceSaveError: String? = null,
+    onAppearanceChange: (AppearanceMode) -> Unit = {},
+) {
     var selected by rememberSaveable(initialDestination.name) { mutableStateOf(initialDestination) }
     var savedTracksUrl by rememberSaveable { mutableStateOf<String?>(null) }
     // WO-ANDROID-POLICY-TRANSITION-20260928 REQ-3（D-10）：状态页写入失败告警的动作按钮
     // 要把用户带到设置页「策略切换历史」板块（不新建二级页面）。
     var scrollToPolicyHistory by rememberSaveable { mutableStateOf(false) }
 
-    PimTheme {
+    PimAppTheme(appearance = appearance) {
       BoxWithConstraints {
         val wide = maxWidth >= 600.dp
         if (selected in PimDestination.more) BackHandler { selected = PimDestination.More }
@@ -96,7 +103,10 @@ fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
                 PimDestination.Settings -> SettingsScreen(
                     modifier = modifier,
                     scrollToPolicyTransitionHistory = scrollToPolicyHistory,
-                    onPolicyTransitionHistoryScrolled = { scrollToPolicyHistory = false }
+                    onPolicyTransitionHistoryScrolled = { scrollToPolicyHistory = false },
+                    appearance = appearance,
+                    appearanceSaveError = appearanceSaveError,
+                    onAppearanceChange = onAppearanceChange,
                 )
             }
             }

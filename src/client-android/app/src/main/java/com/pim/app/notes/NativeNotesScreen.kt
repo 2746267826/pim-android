@@ -77,7 +77,10 @@ fun NativeNotesScreen(
             onDismissMessage(it)
         }
     }
-    Surface(Modifier.fillMaxSize(), color = if (note == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface) {
+    Surface(
+        Modifier.fillMaxSize().testTag("notes-root"),
+        color = if (note == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
+    ) {
         Box(Modifier.fillMaxSize().imePadding()) {
             if (note == null) {
                 NoteLibraryScreen(state, selectedId, recording, busy, onCreate, onOpen, onExit,

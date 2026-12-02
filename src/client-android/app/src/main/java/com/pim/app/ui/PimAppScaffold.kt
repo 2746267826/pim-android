@@ -76,6 +76,7 @@ import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.mobile.sync.MobileSyncCoordinator
 import com.pim.app.mobile.sync.MobileSyncScheduler
 import com.pim.app.mobile.sync.MobileSyncState
+import com.pim.app.ui.theme.PimAppTheme
 
 import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginResult
@@ -113,7 +114,7 @@ fun PimAppScaffold(
         locationViewModel.startCapture()
     }
 
-    MaterialTheme {
+    PimAppTheme {
         Scaffold(
             topBar = {
                 Column {

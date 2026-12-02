@@ -12,11 +12,30 @@ import org.junit.Test
 
 class PimThemeTokensTest {
     @Test
-    fun primaryKeepsPimBlueAndSurfaceTintUsesTheSameResource() {
+    fun primaryKeepsPimBlueAndDarkSurfaceTintStaysBlack() {
         assertEquals(Color(0xFF1D63D8), PimLightColorScheme.primary)
         assertEquals(PimLightColorScheme.primary, PimLightColorScheme.surfaceTint)
-        assertEquals(PimDarkColorScheme.primary, PimDarkColorScheme.surfaceTint)
+        assertEquals(Color(0xFF93B7FF), PimDarkColorScheme.primary)
+        assertEquals(Color(0xFF000000), PimDarkColorScheme.surfaceTint)
         assertEquals(PimLightColorScheme.primary, PimDarkColorScheme.inversePrimary)
+    }
+
+    @Test
+    fun darkUiSurfacesUsePureBlackForOled() {
+        val black = Color(0xFF000000)
+        listOf(
+            PimDarkColorScheme.background,
+            PimDarkColorScheme.surface,
+            PimDarkColorScheme.surfaceVariant,
+            PimDarkColorScheme.primaryContainer,
+            PimDarkColorScheme.secondaryContainer,
+            PimDarkColorScheme.tertiaryContainer,
+            PimDarkColorScheme.errorContainer,
+            PimDarkColorScheme.inverseSurface,
+            PimDarkColorScheme.surfaceTint,
+            PimDarkStatusColors.successContainer,
+            PimDarkStatusColors.warningContainer,
+        ).forEach { assertEquals(black, it) }
     }
 
     @Test

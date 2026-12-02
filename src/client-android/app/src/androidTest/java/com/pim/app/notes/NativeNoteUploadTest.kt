@@ -23,6 +23,7 @@ import com.pim.app.recording.*
 import com.pim.core.auth.*
 import com.pim.core.contract.NoteProcessingChainState
 import com.pim.core.contract.NoteProcessingState
+import com.pim.core.contract.NoteProcessingStatusDto
 import com.pim.core.network.*
 import com.pim.core.settings.*
 import dagger.hilt.android.EntryPointAccessors
@@ -52,6 +53,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.OffsetDateTime
 import java.util.UUID
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Run only on the dedicated QA emulator with the isolated loopback Test API harness. */
@@ -776,6 +778,415 @@ class NativeNoteUploadTest {
         )
     }
 
+    // F06: read the same fixed version from the production library row. The complete upload
+    // receipt is separate from ASR and derived state; ASR can advance while derived still waits.
+    @Test fun f06LibraryShowsUploadReceiptAndIndependentProcessingProgress() {
+        val marker = "f06${newNoteId().take(8)}"
+        val originalToken = "F06-ORIGINAL-$marker"
+        val (noteId, versionId, sessionId) = prepareRecordingMaterial(
+            "F06 同篇状态 $marker",
+            "# F06 固定原文 $marker\n\n$originalToken",
+        )
+        configureLoopbackModels()
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val original = store.read(versionId)
+        val snapshot = store.uploadSnapshot(versionId)
+        val uploaded = submitAndAwaitUploaded(versionId)
+        event(
+            "f06-source android=${Build.MANUFACTURER}/${Build.MODEL} sdk=${Build.VERSION.SDK_INT} " +
+                "app=${context.packageManager.getPackageInfo(context.packageName, 0).versionName} " +
+                "api=$base note=$noteId version=$versionId revision=${snapshot.revision} " +
+                "job=${uploaded.id} session=$sessionId"
+        )
+
+        showLibrary()
+        expandLibraryStatus(noteId)
+        val details = "note-list-status-details-$noteId"
+        awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+        val beforeStart = readProcessing(noteId, versionId)
+        assertEquals("上传完整时处理任务尚未完成", NoteProcessingState.PENDINGPROCESSING, beforeStart.state)
+        assertEquals(NoteProcessingChainState.PENDINGSTART, beforeStart.asr.state)
+        assertEquals(NoteProcessingChainState.PENDINGSTART, beforeStart.derived.state)
+        val beforeStartView = beforeStart.toNoteProcessingStatusView(noteId, versionId)
+        awaitText(details, noteProcessingChainLine("转写", beforeStartView.asr))
+        awaitText(details, noteProcessingChainLine("整理", beforeStartView.derived))
+        shot("f06-upload-complete-tasks-pending")
+
+        val owner = checkNotNull(freshTokens().snapshot().ownerId)
+        val (processingId, asrTaskId, derivedTaskId) = startManualProcessing(noteId, versionId)
+        val queued = awaitProcessing(noteId, versionId) {
+            it.asr.state == NoteProcessingChainState.QUEUED &&
+                it.derived.state == NoteProcessingChainState.WAITINGFORASR
+        }
+        assertEquals(NoteProcessingState.PROCESSING, queued.state)
+        event(
+            "f06-started note=$noteId version=$versionId processing=$processingId " +
+                "asr=$asrTaskId derived=$derivedTaskId state=${queued.state} " +
+                "asrState=${queued.asr.state} derivedState=${queued.derived.state}"
+        )
+        refreshLibraryProcessing(noteId)
+        val queuedView = queued.toNoteProcessingStatusView(noteId, versionId)
+        awaitText(details, noteProcessingChainLine("转写", queuedView.asr))
+        awaitText(details, noteProcessingChainLine("整理", queuedView.derived))
+        shot("f06-tasks-queued")
+
+        val asrReceipt = driveProcessing(owner, asrTaskId, derivedTaskId, stage = "asr")
+        val asrDone = awaitProcessing(noteId, versionId) {
+            it.asr.state == NoteProcessingChainState.SUCCEEDED &&
+                it.derived.state == NoteProcessingChainState.WAITINGFORASR
+        }
+        assertEquals("转写完成时整理仍未开始", NoteProcessingState.PARTIALLYCOMPLETED, asrDone.state)
+        event(
+            "f06-asr-advanced note=$noteId receipt=$asrReceipt state=${asrDone.state} " +
+                "asrState=${asrDone.asr.state} derivedState=${asrDone.derived.state}"
+        )
+        refreshLibraryProcessing(noteId)
+        val asrDoneView = asrDone.toNoteProcessingStatusView(noteId, versionId)
+        awaitText(details, noteProcessingChainLine("转写", asrDoneView.asr))
+        awaitText(details, noteProcessingChainLine("整理", asrDoneView.derived))
+        awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+        shot("f06-asr-done-derived-waiting")
+
+        val derivedReceipt = driveProcessing(owner, asrTaskId, derivedTaskId, stage = "derived")
+        val complete = awaitProcessing(noteId, versionId) { it.state == NoteProcessingState.COMPLETED }
+        event(
+            "f06-derived-advanced note=$noteId receipt=$derivedReceipt state=${complete.state} " +
+                "asrState=${complete.asr.state} derivedState=${complete.derived.state} " +
+                "artifacts=${complete.artifacts.map { it.artifactId }}"
+        )
+        refreshLibraryProcessing(noteId)
+        val completeView = complete.toNoteProcessingStatusView(noteId, versionId)
+        awaitText(details, noteProcessingChainLine("转写", completeView.asr))
+        awaitText(details, noteProcessingChainLine("整理", completeView.derived))
+        awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+        shot("f06-both-complete")
+
+        // A newer fixed version owns a different task identity. The earlier success must not be
+        // displayed as the current material's completed processing.
+        showLibrary()
+        openFromLibrary(noteId)
+        editBodyThroughProductionEditor("F06 新版本正文 $marker")
+        val edited = files.read(noteId)
+        assertTrue("新版本磁盘修订应晚于固定版本", edited.revision > snapshot.revision)
+        val newerVersion = finishThroughProductionPage(noteId, notVersion = versionId)
+        val newerSnapshot = store.uploadSnapshot(newerVersion)
+        assertEquals(noteId, newerSnapshot.noteId)
+        assertNotEquals(versionId, newerVersion)
+        assertTrue(newerSnapshot.revision > snapshot.revision)
+        assertEquals("旧固定包在编辑后应保持输入字节", snapshot.inputJson, store.uploadSnapshot(versionId).inputJson)
+        assertEquals("旧固定包在编辑后应保持清单字节", snapshot.manifestJson, store.uploadSnapshot(versionId).manifestJson)
+        assertEquals("旧固定包在编辑后应保持正文", original.document.blocks, store.read(versionId).document.blocks)
+        val newerUpload = submitAndAwaitUploaded(newerVersion)
+        val newerStatus = readProcessing(noteId, newerVersion)
+        assertNotEquals("旧版本成功不得填成新版本完成", NoteProcessingState.COMPLETED, newerStatus.state)
+        assertNotEquals(NoteProcessingChainState.SUCCEEDED, newerStatus.asr.state)
+        assertNotEquals(complete.asr.taskId, newerStatus.asr.taskId)
+        assertNotEquals(complete.derived.taskId, newerStatus.derived.taskId)
+        val stillOld = readProcessing(noteId, versionId)
+        assertEquals(NoteProcessingState.COMPLETED, stillOld.state)
+        assertEquals(asrTaskId, stillOld.asr.taskId)
+        assertEquals(derivedTaskId, stillOld.derived.taskId)
+        showLibrary()
+        expandLibraryStatus(noteId)
+        awaitText("note-list-upload-receipt-${newerUpload.id}", "整版已确认")
+        val newerView = newerStatus.toNoteProcessingStatusView(noteId, newerVersion)
+        awaitText(details, noteProcessingChainLine("转写", newerView.asr))
+        awaitText(details, noteProcessingChainLine("整理", newerView.derived))
+        assertFalse("新版本行不得显示旧版本完成态", textOf(details).contains("转写：已完成"))
+        event(
+            "f06-version-isolation note=$noteId fixed=$versionId newer=$newerVersion " +
+                "fixedRev=${snapshot.revision} newerRev=${newerSnapshot.revision} " +
+                "fixedState=${stillOld.state} newerState=${newerStatus.state} newerUpload=${newerUpload.id}"
+        )
+        shot("f06-newer-version-isolated")
+    }
+
+    // F06 failure: the upload receipt stays complete while ASR exposes its actual failure and the
+    // derived chain remains waiting; the list must not synthesize a completed state.
+    @Test fun f06LibraryShowsAsrFailureWhileUploadReceiptStaysComplete() {
+        val marker = "f06fail${newNoteId().take(8)}"
+        val (noteId, versionId, _) = prepareRecordingMaterial(
+            "F06 失败状态 $marker",
+            "# F06 失败原文 $marker",
+        )
+        configureLoopbackModels()
+        val uploaded = submitAndAwaitUploaded(versionId)
+        val owner = checkNotNull(freshTokens().snapshot().ownerId)
+        val (processingId, asrTaskId, derivedTaskId) = startManualProcessing(noteId, versionId)
+        setModelAudioFailure(true)
+        try {
+            val receipt = runCatching { driveProcessing(owner, asrTaskId, derivedTaskId) }
+                .getOrElse { error ->
+                    event("f06-failure-drive-error ${error.message}")
+                    "error:${error.message}"
+                }
+            val failed = awaitProcessing(noteId, versionId, timeoutMillis = 120_000) {
+                it.asr.state == NoteProcessingChainState.NEEDSATTENTION ||
+                    it.asr.state == NoteProcessingChainState.STOPPED
+            }
+            assertEquals(NoteProcessingState.NEEDSATTENTION, failed.state)
+            assertTrue("ASR 失败应带可读原因", failed.asr.errors.isNotEmpty())
+            assertEquals(NoteProcessingChainState.WAITINGFORASR, failed.derived.state)
+            event(
+                "f06-failure note=$noteId version=$versionId processing=$processingId " +
+                    "asr=$asrTaskId derived=$derivedTaskId receipt=$receipt state=${failed.state} " +
+                    "asrState=${failed.asr.state} errors=${failed.asr.errors}"
+            )
+            showLibrary()
+            expandLibraryStatus(noteId)
+            val details = "note-list-status-details-$noteId"
+            awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+            refreshLibraryProcessing(noteId)
+            val view = failed.toNoteProcessingStatusView(noteId, versionId)
+            awaitText(details, noteProcessingChainLine("转写", view.asr))
+            awaitText(details, noteProcessingChainLine("整理", view.derived))
+            assertTrue("列表应显示失败原因", textOf(details).contains(failed.asr.errors.first()))
+            shot("f06-asr-failure")
+        } finally {
+            setModelAudioFailure(false)
+            setModelDelays(0, 50)
+        }
+    }
+
+    // B13: keep a real ASR job running (and the pipeline held before derived), save a different
+    // revision of the same note through the production editor, then release. The fixed A package
+    // and A's outputs stay on A; B reopens with the new body.
+    @Test fun b13EditingDuringProcessingKeepsFixedInputAndOutputOnOriginal() {
+        val marker = "b13${newNoteId().take(8)}"
+        val originalToken = "B13-ORIGINAL-$marker"
+        val editToken = "B13-EDITED-$marker"
+        val (noteId, versionId, sessionId) = prepareRecordingMaterial(
+            "B13 处理期间续编 $marker",
+            "# B13 固定原文 $marker\n\n$originalToken",
+        )
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val original = store.read(versionId)
+        val snapshot = store.uploadSnapshot(versionId)
+        assertTrue("固定原文应包含 A 标记", original.document.blocks.any { it.string("text").contains(originalToken) })
+        val uploaded = submitAndAwaitUploaded(versionId)
+        configureLoopbackModels()
+        val owner = checkNotNull(freshTokens().snapshot().ownerId)
+        val (processingId, asrTaskId, derivedTaskId) = startManualProcessing(noteId, versionId)
+        setModelDelays(audioMs = 20_000, textMs = 50)
+        val heldBefore = summary().getValue("processingHeld").jsonPrimitive.int
+        val executor = Executors.newSingleThreadExecutor()
+        val releaseFuture = executor.submit<String> {
+            driveProcessing(owner, asrTaskId, derivedTaskId, holdAfterAsr = true)
+        }
+        try {
+            val running = awaitProcessing(noteId, versionId, timeoutMillis = 90_000) {
+                it.asr.state == NoteProcessingChainState.RUNNING
+            }
+            event(
+                "b13-asr-running note=$noteId version=$versionId processing=$processingId " +
+                    "asr=$asrTaskId derived=$derivedTaskId state=${running.state} " +
+                    "uploadJob=${uploaded.id} session=$sessionId"
+            )
+            showLibrary()
+            openFromLibrary(noteId)
+            editBodyThroughProductionEditor("$editToken 处理期间新增正文")
+            val edited = files.read(noteId)
+            assertEquals(noteId, edited.id)
+            assertTrue("编辑后的本机修订应晚于固定版本", edited.revision > snapshot.revision)
+            assertTrue("编辑正文应已落盘", edited.blocks.any { it.string("text").contains(editToken) })
+            val newerVersion = finishThroughProductionPage(noteId, notVersion = versionId)
+            val newerSnapshot = store.uploadSnapshot(newerVersion)
+            val newerDocument = files.read(noteId)
+            assertEquals(noteId, newerSnapshot.noteId)
+            assertNotEquals(versionId, newerVersion)
+            assertTrue(newerSnapshot.revision > snapshot.revision)
+            assertEquals(newerDocument.revision, newerSnapshot.revision)
+            assertTrue("B 包应含新增正文", newerSnapshot.inputJson.contains(editToken))
+            assertEquals("处理期间编辑不得改写固定包输入", snapshot.inputJson, store.uploadSnapshot(versionId).inputJson)
+            assertEquals("处理期间编辑不得改写固定包清单", snapshot.manifestJson, store.uploadSnapshot(versionId).manifestJson)
+            assertEquals("处理期间编辑不得改写固定包正文", original.document.blocks, store.read(versionId).document.blocks)
+            val serverDuring = readCurrent(noteId)
+            assertEquals("服务器当前仍应指向固定版本 A", versionId, serverDuring.upload.versionId)
+            assertEquals(versionId, serverDuring.upload.currentVersionId)
+            assertEquals(snapshot.inputJson, serverDuring.inputJson)
+            assertEquals(snapshot.manifestJson, serverDuring.manifestJson)
+            assertTrue("B 在释放前不得自动入上传队列", jobs.jobs().none { it.versionId == newerVersion })
+            awaitProcessingHeld(heldBefore)
+            val during = readProcessing(noteId, versionId)
+            assertEquals(NoteProcessingChainState.SUCCEEDED, during.asr.state)
+            assertEquals(NoteProcessingChainState.WAITINGFORASR, during.derived.state)
+            assertEquals(NoteProcessingState.PARTIALLYCOMPLETED, during.state)
+            event(
+                "b13-edited note=$noteId fixed=$versionId newer=$newerVersion " +
+                    "fixedRev=${snapshot.revision} newerRev=${newerSnapshot.revision} " +
+                    "during=${during.state} asrState=${during.asr.state} derivedState=${during.derived.state}"
+            )
+            qa("processing-release")
+            val receipt = releaseFuture.get(3, TimeUnit.MINUTES)
+            event("b13-released note=$noteId receipt=$receipt")
+            val completed = awaitProcessing(noteId, versionId, timeoutMillis = 180_000) {
+                it.state == NoteProcessingState.COMPLETED
+            }
+            assertEquals(NoteProcessingChainState.SUCCEEDED, completed.asr.state)
+            assertEquals(NoteProcessingChainState.SUCCEEDED, completed.derived.state)
+            assertEquals(versionId, completed.versionId)
+            event(
+                "b13-complete note=$noteId version=$versionId processing=${completed.processingId} " +
+                    "asr=$asrTaskId derived=$derivedTaskId artifacts=${completed.artifacts.map { it.artifactId }}"
+            )
+        } finally {
+            runCatching { qa("processing-release") }
+            setModelDelays(0, 50)
+            setModelAudioFailure(false)
+            executor.shutdownNow()
+        }
+
+        val asr = runBlocking { reader().getNoteAsrTask(asrTaskId).data!! }
+        assertEquals(noteId, asr.noteId)
+        assertEquals(versionId, asr.versionId)
+        assertEquals(digest(snapshot.inputJson), asr.inputSha256)
+        assertEquals(digest(snapshot.manifestJson), asr.manifestSha256)
+        val segments = runBlocking { reader().getNoteAsrSegments(asrTaskId, offset = 0, limit = 20).data!!.items }
+        assertTrue(
+            "A 的转写分片仍应关联 A 的录音",
+            segments.any {
+                it.recordingId == sessionId && it.status == "Succeeded" &&
+                    (it.transcript ?: "").contains("真实浏览器核对")
+            }
+        )
+        val derived = runBlocking { reader().getNoteDerivedTask(derivedTaskId).data!! }
+        assertEquals(noteId, derived.noteId)
+        assertEquals(versionId, derived.sourceVersionId)
+        assertEquals(asrTaskId, derived.asrTaskId)
+        assertEquals(digest(snapshot.inputJson), derived.inputSha256)
+        assertEquals(digest(snapshot.manifestJson), derived.manifestSha256)
+        val serverAfter = readCurrent(noteId)
+        assertEquals(versionId, serverAfter.upload.versionId)
+        assertEquals(snapshot.inputJson, serverAfter.inputJson)
+        assertEquals(snapshot.manifestJson, serverAfter.manifestJson)
+        assertEquals(original.document.blocks, store.read(versionId).document.blocks)
+
+        showLibrary()
+        openFromLibrary(noteId)
+        val reopened = files.read(noteId)
+        assertTrue("B 重开应读到新增正文", reopened.blocks.any { it.string("text").contains(editToken) })
+        compose.waitUntil(10_000) {
+            editor?.model?.notes?.state?.value?.documents?.get(noteId)
+                ?.blocks?.any { it.string("text").contains(editToken) } == true
+        }
+        event(
+            "b13-readback note=$noteId fixed=$versionId asr=$asrTaskId@${asr.updatedAt} " +
+                "derived=$derivedTaskId@${derived.updatedAt} recording=$sessionId reopenedRev=${reopened.revision}"
+        )
+        shot("b13-b-reopened")
+    }
+
+    private fun prepareRecordingMaterial(title: String, body: String): Triple<String, String, String> {
+        login("notes-qa-alice")
+        disableAutoProcessing()
+        val (_, initialVersion) = prepare(false, includePhoto = false, title = title, body = body)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val noteId = store.read(initialVersion).document.id
+        val recordings = checkNotNull(editor).model.recordings
+        val samples = ShortArray(RecordingPolicy.SAMPLE_RATE) { (it % 1024 - 512).toShort() }
+        val session = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            recordings.start(noteId)
+            recordings.append(samples, samples.size)
+            recordings.finish()
+            checkNotNull(recordings.state.value.session)
+        }
+        val stoppedAt = System.currentTimeMillis()
+        val materialSaves = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java).materialSaves()
+        assertTrue("首次停止录音应记账一次", runBlocking { materialSaves.accountStopped(noteId, session.id, stoppedAt) })
+        val versionId = finishThroughProductionPage(noteId)
+        return Triple(noteId, versionId, session.id)
+    }
+
+    private fun disableAutoProcessing() {
+        val current = apiJson("GET", "native-notes/processing/preferences").getValue("data").jsonObject
+        if (current.getValue("autoProcessingEnabled").jsonPrimitive.content == "false") return
+        apiJson("PUT", "native-notes/processing/preferences", buildJsonObject {
+            put("autoProcessingEnabled", false)
+            put("expectedRevision", current.getValue("revision").jsonPrimitive.content)
+        })
+    }
+
+    private fun submitAndAwaitUploaded(versionId: String): NoteUploadJob {
+        submit(versionId)
+        return awaitPhase(versionId, NoteUploadPhase.Uploaded)
+    }
+
+    private fun startManualProcessing(noteId: String, versionId: String): Triple<String, String, String> {
+        val accepted = apiJson("POST", "native-notes/processing/start", buildJsonObject {
+            put("noteId", noteId)
+            put("versionId", versionId)
+        }).getValue("data").jsonObject
+        return Triple(
+            accepted.getValue("processingId").jsonPrimitive.content,
+            accepted.getValue("asr").jsonObject.getValue("taskId").jsonPrimitive.content,
+            accepted.getValue("derived").jsonObject.getValue("taskId").jsonPrimitive.content,
+        )
+    }
+
+    private fun readProcessing(noteId: String, versionId: String): NoteProcessingStatusDto =
+        checkNotNull(runBlocking { reader().getNoteProcessingStatus(noteId, versionId).data })
+
+    private fun awaitProcessing(
+        noteId: String,
+        versionId: String,
+        timeoutMillis: Long = 90_000,
+        predicate: (NoteProcessingStatusDto) -> Boolean,
+    ): NoteProcessingStatusDto {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        var last: NoteProcessingStatusDto? = null
+        while (System.currentTimeMillis() < deadline) {
+            last = readProcessing(noteId, versionId)
+            if (predicate(last)) return last
+            Thread.sleep(250)
+        }
+        fail("处理状态未达预期，最后状态：$last")
+        return checkNotNull(last)
+    }
+
+    private fun refreshLibraryProcessing(noteId: String) {
+        val details = "note-list-status-details-$noteId"
+        expandLibraryStatus(noteId)
+        val refresh = (hasText("刷新处理状态") or hasText("重试读取处理状态")) and
+            hasAnyAncestor(hasTestTag(details))
+        compose.onNode(refresh, useUnmergedTree = true).performScrollTo().performClick()
+    }
+
+    private fun awaitProcessingHeld(previous: Int) {
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            if (summary().getValue("processingHeld").jsonPrimitive.int > previous) return
+            Thread.sleep(250)
+        }
+        fail("隔离宿主未进入处理窗口")
+    }
+
+    private fun setModelDelays(audioMs: Int, textMs: Int) {
+        modelControl("delay", buildJsonObject {
+            put("audioDelayMs", audioMs)
+            put("textDelayMs", textMs)
+        })
+    }
+
+    private fun setModelAudioFailure(enabled: Boolean) {
+        modelControl("audio-fail", buildJsonObject { put("enabled", enabled) })
+    }
+
+    private fun modelControl(path: String, body: JsonObject) {
+        val modelUrl = checkNotNull(InstrumentationRegistry.getArguments().getString("nativeNotesQaModelUrl")) {
+            "No isolated loopback model URL supplied"
+        }
+        val request = Request.Builder()
+            .url("$modelUrl/control/$path")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        qaClient.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "model control $path -> HTTP ${response.code}: $text" }
+        }
+    }
+
     private fun configureLoopbackModels(): JsonObject {
         val modelUrl = InstrumentationRegistry.getArguments().getString("nativeNotesQaModelUrl")
         require(!modelUrl.isNullOrBlank()) { "No isolated loopback model URL supplied" }
@@ -795,8 +1206,9 @@ class NativeNoteUploadTest {
             return apiJsonAs(admin, "POST", "ai/models", body)
                 .getValue("data").jsonObject.getValue("id").jsonPrimitive.content
         }
-        val textId = saveModel("e139 Android processing", "e139-android-vision", listOf("Text", "Vision"))
-        val asrId = saveModel("e139 Android transcription", "mimo-v2.5-asr", listOf("Transcription"), "mimo-asr")
+        val suffix = newNoteId().take(8)
+        val textId = saveModel("e139 Android processing $suffix", "e139-android-vision", listOf("Text", "Vision"))
+        val asrId = saveModel("e139 Android transcription $suffix", "mimo-v2.5-asr", listOf("Transcription"), "mimo-asr")
         val revision = apiJsonAs(admin, "GET", "ai/model-settings")
             .getValue("data").jsonObject.getValue("revision").jsonPrimitive.content
         apiJsonAs(admin, "PUT", "ai/model-settings", buildJsonObject {
@@ -855,10 +1267,21 @@ class NativeNoteUploadTest {
         }
     }
 
-    private fun driveProcessing(owner: String, asrTaskId: String, derivedTaskId: String): String {
+    private fun driveProcessing(
+        owner: String,
+        asrTaskId: String,
+        derivedTaskId: String,
+        stage: String = "both",
+        holdAfterAsr: Boolean = false,
+    ): String {
         val origin = PimServerEndpoints.from(base).trustedOrigin
+        val url = buildString {
+            append("$origin/__qa/processing-run?owner=$owner&asrTaskId=$asrTaskId&derivedTaskId=$derivedTaskId")
+            if (stage != "both") append("&stage=$stage")
+            if (holdAfterAsr) append("&holdAfterAsr=true")
+        }
         val request = Request.Builder()
-            .url("$origin/__qa/processing-run?owner=$owner&asrTaskId=$asrTaskId&derivedTaskId=$derivedTaskId")
+            .url(url)
             .get()
             .build()
         val client = qaClient.newBuilder()
@@ -943,7 +1366,7 @@ class NativeNoteUploadTest {
         error("录音期间未能点击可见控件：$label；当前窗口可见文本：$visibleLabels")
     }
 
-    private fun finishThroughProductionPage(noteId: String): String {
+    private fun finishThroughProductionPage(noteId: String, notVersion: String? = null): String {
         val model = checkNotNull(editor).model
         compose.onNodeWithTag("note-finish").assertIsEnabled().performClick()
         compose.waitUntil(15_000) {
@@ -952,7 +1375,8 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("note-confirm-finish").assertIsDisplayed().performClick()
         compose.waitUntil(30_000) {
             val completion = model.completion.value ?: return@waitUntil false
-            model.materials.state.value.entries.any { it.id == completion.versionId && it.phase == NoteMaterialPhase.Ready }
+            completion.versionId != notVersion &&
+                model.materials.state.value.entries.any { it.id == completion.versionId && it.phase == NoteMaterialPhase.Ready }
         }
         val completion = checkNotNull(model.completion.value)
         assertEquals(noteId, completion.noteId)
@@ -1038,6 +1462,7 @@ class NativeNoteUploadTest {
         largeAudio: Boolean,
         includePhoto: Boolean = true,
         title: String = "上传验收固定稿A",
+        body: String = "# 合成课堂\n\n保留全部原文和材料。",
     ): Pair<NotesViewModel, String> {
         compose.onNodeWithTag("pim-nav-notes").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("notes-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
@@ -1054,7 +1479,7 @@ class NativeNoteUploadTest {
         val noteId = model.selectedId.value!!
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
         val blocks = buildList {
-            add(markdownBlock("# 合成课堂\n\n保留全部原文和材料。"))
+            add(markdownBlock(body))
             if (includePhoto) add(files.importPhoto(noteId, syntheticPhoto().inputStream()))
             add(withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(10f, 20f), InkPoint(80f, 90f)))))))
         }

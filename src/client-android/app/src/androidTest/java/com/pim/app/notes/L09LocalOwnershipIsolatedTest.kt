@@ -349,6 +349,12 @@ class L09LocalOwnershipIsolatedTest {
             val state = mainNotesModel().notes.state.value
             state.loaded && !state.documents.containsKey(noteId) && !state.entries.any { it.id == noteId }
         }
+        // Recreate the LazyColumn with a fresh semantics tree. Compose 1.5.4 can
+        // retain a removed keyed item in the old list's semantics after the data
+        // already moved to the empty state.
+        compose.onNodeWithTag("pim-nav-today").performClick()
+        compose.waitForIdle()
+        openNotes()
         awaitNoListTitle(title, noteId)
 
         instrumentation.runOnMainSync {

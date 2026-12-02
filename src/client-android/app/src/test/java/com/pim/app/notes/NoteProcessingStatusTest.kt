@@ -108,6 +108,9 @@ class NoteProcessingStatusTest {
                 "errors": ["synthetic ASR warning"],
                 "failedItems": 1,
                 "hasResult": false,
+                "items": [
+                  {"key": "material-1", "state": "Succeeded"}
+                ],
                 "kind": "Asr",
                 "phase": "transcribing",
                 "revision": null,
@@ -125,6 +128,7 @@ class NoteProcessingStatusTest {
                 "errors": [],
                 "failedItems": 0,
                 "hasResult": false,
+                "items": [],
                 "kind": "Derived",
                 "phase": null,
                 "revision": null,
@@ -149,10 +153,12 @@ class NoteProcessingStatusTest {
             }
         """.trimIndent()
 
-        val view = NoteJson.decodeFromString<NoteProcessingStatusDto>(json)
-            .toNoteProcessingStatusView(noteId, versionId)
+        val decoded = NoteJson.decodeFromString<NoteProcessingStatusDto>(json)
+        val view = decoded.toNoteProcessingStatusView(noteId, versionId)
 
         assertEquals(NoteProcessingState.PROCESSING, view.state)
+        assertEquals("material-1", decoded.asr.items.single().key)
+        assertEquals("Succeeded", decoded.asr.items.single().state)
         assertEquals(NoteProcessingTaskKind.ASR, view.asr.kind)
         assertEquals(NoteProcessingChainState.RUNNING, view.asr.state)
         assertEquals(NoteProcessingTaskKind.DERIVED, view.derived.kind)
@@ -567,6 +573,7 @@ class NoteProcessingStatusTest {
         errors = emptyList(),
         failedItems = 0,
         hasResult = hasResult,
+        items = emptyList(),
         kind = kind,
         phase = phase,
         revision = null,

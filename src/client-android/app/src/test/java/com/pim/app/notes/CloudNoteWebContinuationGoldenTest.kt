@@ -112,10 +112,13 @@ class CloudNoteWebContinuationGoldenTest {
         val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
         File(notesRoot, golden.noteId).deleteRecursively()
         File(archiveRoot, golden.noteId).deleteRecursively()
+        File(notesRoot, ".cloud-staging").deleteRecursively()
+        File(archiveRoot, ".staging").deleteRecursively()
         val unrelated = NoteDocument.create().withTitle("本机既有原稿")
         NoteFileStore(notesRoot).installCloudDocument(unrelated, emptyMap())
         val unrelatedBytes = File(notesRoot, "${unrelated.id}/note.json").readBytes()
         check(notesRoot.isDirectory || notesRoot.mkdirs())
+        File(notesRoot, ".cloud-staging").deleteRecursively()
         val blocker = File(notesRoot, ".cloud-staging").apply { writeText("blocked") }
 
         val auth = TokenManager(object : SecurePreferencesFactory {

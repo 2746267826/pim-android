@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // 本文件由工具生成，请勿手工修改 / GENERATED FILE — DO NOT EDIT BY HAND.
 //
-//   契约快照 : contract/openapi.json (sha256 ac6a77a8c343a29ee5df93f197c1ba5f2c4753c361259043cd4c459a8a4b1d27)
+//   契约快照 : contract/openapi.json (sha256 63168eee8ce56162e9ad84fefdc1f37c3760097ef4bd41ca9a9ae8e0b56cd92e)
 //   生成器   : scripts/contract/generate-kotlin.py
 //   重新生成 : bash scripts/ci/generate-contract-kotlin.sh
 //   一致性   : bash scripts/ci/check-contract-kotlin.sh（CI 逐字节比对，改了就红）
@@ -2003,6 +2003,7 @@ data class NoteProcessingChainDto(
     val errors: List<String>,
     val failedItems: Int,
     val hasResult: Boolean,
+    val items: List<NoteProcessingItemDto>,
     val kind: NoteProcessingTaskKind,
     val phase: String? = null,
     val revision: String? = null,
@@ -2047,6 +2048,14 @@ data class NoteProcessingIssueDto(
     val task: NoteProcessingTaskKind? = null,
 )
 
+/** 契约 `components.schemas.NoteProcessingItemDto`（response）。 */
+@Serializable
+data class NoteProcessingItemDto(
+    val error: String? = null,
+    val key: String,
+    val state: String,
+)
+
 /** 契约 `components.schemas.NoteProcessingState`（response）。 */
 /**
  * 契约枚举 `NoteProcessingState`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
@@ -2082,6 +2091,8 @@ data class NoteProcessingStatusDto(
     val noteId: String,
     val pendingReason: String? = null,
     val processingId: String,
+    val recycleStopped: Boolean? = null,
+    val resumePending: Boolean? = null,
     val scope: String,
     val state: NoteProcessingState,
     val updatedAt: String,

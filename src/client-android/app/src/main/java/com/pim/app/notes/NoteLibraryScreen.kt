@@ -57,6 +57,7 @@ internal fun NoteLibraryScreen(
     }
     val entries = state.entries.filter { entry -> search.isBlank() || entry.title.contains(search, true) ||
         state.documents[entry.id]?.blocks?.any { it.string("kind") == "markdown" && it.string("text").contains(search, true) } == true }
+    val interruptedByNote = interruptedRecordingsByNote(recording)
     Column(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = d.noteDocumentMaxWidth).weight(1f).fillMaxWidth().testTag("notes-library"),
@@ -175,6 +176,16 @@ internal fun NoteLibraryScreen(
                             if (entry.degraded) append(" · 有手写卡待恢复")
                         }, style = MaterialTheme.typography.bodySmall,
                             color = if (entry.damaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!entry.damaged && interruptedByNote.containsKey(entry.id)) {
+                            Text(
+                                "录音已中断，点按查看并继续",
+                                modifier = Modifier.testTag("note-interrupted-recording-${entry.id}"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PimTheme.statusColors.onWarningContainer,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (uploadNotice != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(

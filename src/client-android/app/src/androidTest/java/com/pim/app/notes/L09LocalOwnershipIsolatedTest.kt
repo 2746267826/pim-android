@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.Log
 import android.content.Intent
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -348,7 +349,7 @@ class L09LocalOwnershipIsolatedTest {
             val state = mainNotesModel().notes.state.value
             state.loaded && !state.documents.containsKey(noteId) && !state.entries.any { it.id == noteId }
         }
-        awaitNoListTitle(title)
+        awaitNoListTitle(title, noteId)
 
         instrumentation.runOnMainSync {
             context.startActivity(
@@ -365,10 +366,10 @@ class L09LocalOwnershipIsolatedTest {
         logoutToLoginGate()
         loginAtGate("notes-qa-bob")
         openNotes()
-        awaitNoListTitle(title)
+        awaitNoListTitle(title, noteId)
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
         compose.onNodeWithTag("notes-search").performTextReplacement(marker)
-        awaitNoListTitle(title)
+        awaitNoListTitle(title, noteId)
         compose.onNodeWithTag("notes-search").performTextReplacement("")
         qaEvent(
             "damaged-owner-sidecar",
@@ -648,13 +649,28 @@ class L09LocalOwnershipIsolatedTest {
         )
     }
 
-    private fun awaitNoListTitle(text: String, timeoutMillis: Long = 30_000) {
+    private fun awaitNoListTitle(
+        text: String,
+        noteId: String,
+        timeoutMillis: Long = 30_000,
+    ) {
         try {
             compose.waitUntil(timeoutMillis) {
                 compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("notes-library")))
                     .fetchSemanticsNodes().isEmpty()
             }
         } catch (timedOut: androidx.compose.ui.test.ComposeTimeoutException) {
+            val state = mainNotesModel().notes.state.value
+            val ownerState = runCatching {
+                NoteFileStore(File(context.noBackupFilesDir, "notes")).ownerState(noteId)
+            }.getOrNull()
+            Log.i(
+                "L09NoListTitle",
+                "timeout loaded=${state.loaded} entries=${state.entries.map { it.id to it.title }} " +
+                    "documents=${state.documents.keys} binding=${state.binding} " +
+                    "ownerName=${state.ownerName} loadFailed=${state.loadFailed} " +
+                    "saveProblems=${state.saveProblems} ownerState=$ownerState",
+            )
             compose.onAllNodesWithText(text).printToLog("L09NoListTitle")
             throw timedOut
         }

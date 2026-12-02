@@ -211,10 +211,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                                 )
                             }
                         }
-                        diskDocuments.forEach { (id, document) ->
-                            if (id !in dirtyIds) {
-                                mergedDocuments[id] = document
-                                mergedEntries += entries.first { it.id == id }
+                        entries.forEach { entry ->
+                            if (entry.id !in dirtyIds) {
+                                mergedEntries += entry
+                                diskDocuments[entry.id]?.let { mergedDocuments[entry.id] = it }
                             }
                         }
 

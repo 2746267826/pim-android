@@ -441,14 +441,16 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         id: String,
         savedAtMillis: Long,
         sessionSamples: Map<String, Long>,
+        baselineSamples: Map<String, Long> = emptyMap(),
         transform: (NoteDocument) -> NoteDocument = { it },
     ): Boolean {
         require(savedAtMillis >= 0 &&
-            sessionSamples.all { (sessionId, samples) -> validNoteId(sessionId) && samples >= 0 })
+            sessionSamples.all { (sessionId, samples) -> validNoteId(sessionId) && samples >= 0 } &&
+            baselineSamples.all { (sessionId, samples) -> validNoteId(sessionId) && samples >= 0 })
         val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
         val transformed = transform(old)
         val fresh = sessionSamples.filter { (sessionId, samples) ->
-            old.hasNewMaterialAudio(sessionId, samples)
+            old.hasNewMaterialAudio(sessionId, samples, baselineSamples[sessionId])
         }
         if (fresh.isEmpty()) {
             if (transformed.source != old.source) commit(transformed)
@@ -458,12 +460,19 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         return true
     }
 
-    private fun NoteDocument.hasNewMaterialAudio(sessionId: String, samples: Long): Boolean {
-        if (sessionId !in materialSavedRecordings) return true
-        // 旧账本只有会话身份，没有样本数；把它当作“已计入但样本未知”，宁可不再推进，
-        // 也不把升级后的同一次保存重复计一次。新账本会同时写入样本数。
-        val accounted = materialSavedSamples[sessionId] ?: return false
-        return samples > accounted
+    private fun NoteDocument.hasNewMaterialAudio(
+        sessionId: String,
+        samples: Long,
+        baselineSamples: Long? = null,
+    ): Boolean {
+        val accounted = materialSavedSamples[sessionId]
+        if (sessionId !in materialSavedRecordings && accounted == null && baselineSamples == null) {
+            return true
+        }
+        // 旧账本只有会话身份，没有样本数；冻结包里的样本基线仍然可信，可用于判断续录。
+        // 两边都没有样本数时才按“已计入但样本未知”处理，避免升级后重复计一次。
+        if (accounted == null && baselineSamples == null) return false
+        return samples > maxOf(accounted ?: 0L, baselineSamples ?: 0L)
     }
 
     private fun commit(transformed: NoteDocument) {

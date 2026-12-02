@@ -44,6 +44,7 @@ class NoteMaterialSaveCoordinator internal constructor(
                     noteId,
                     savedAtMillis,
                     mapOf(session.id to session.samples),
+                    frozen,
                 )
                 if (advanced) notes.checkpoint(noteId)
                 advanced
@@ -71,7 +72,7 @@ class NoteMaterialSaveCoordinator internal constructor(
                 session.takeIf { hasNewAudio(note, it, frozen, legacy) }
                     ?.let { it.id to it.samples }
             }.toMap()
-            notes.recordMaterialSave(noteId, savedAtMillis, fresh) { current ->
+            notes.recordMaterialSave(noteId, savedAtMillis, fresh, frozen) { current ->
                 if (current.source.containsKey("endedAtMillis")) current
                 else current.copy(source = JsonObject(current.source +
                     ("endedAtMillis" to JsonPrimitive(endedAtMillis))))

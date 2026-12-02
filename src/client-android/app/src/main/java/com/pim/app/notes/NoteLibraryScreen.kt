@@ -113,9 +113,17 @@ internal fun NoteLibraryScreen(
                 OutlinedTextField(search, { search = it }, label = { Text("搜索笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
             }
-            if (state.loadFailed) item {
-                Column(Modifier.fillMaxWidth().testTag("notes-load-failed")) {
-                    PimStatusBanner("本地记录暂时无法读取，原文件保留。", PimStatusTone.Error)
+            if (state.loadFailed || state.partialReadFailed) item {
+                Column(
+                    Modifier.fillMaxWidth().testTag(
+                        if (state.loadFailed) "notes-load-failed" else "note-partial-read-failed",
+                    ),
+                ) {
+                    PimStatusBanner(
+                        if (state.loadFailed) "本地记录暂时无法读取，原文件保留。"
+                        else "部分记录暂时无法读取，原文件保留。",
+                        PimStatusTone.Error,
+                    )
                     TextButton(
                         onClick = onReloadNotes,
                         modifier = Modifier.testTag("notes-reload"),

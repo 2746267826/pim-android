@@ -90,7 +90,12 @@ class NotesViewModel @Inject constructor(
     fun retryNotesLoad() {
         viewModelScope.launch {
             notes.initialize()
-            if (notes.state.value.loadFailed) tell("本地记录仍未读取成功；原文件保留，可稍后重试")
+            val state = notes.state.value
+            if (!state.loaded || state.loadFailed) {
+                tell("本地记录仍未读取成功；原文件保留，可稍后重试")
+            } else if (state.partialReadFailed) {
+                tell("仍有记录暂时无法读取；原文件保留，可稍后重试")
+            }
         }
     }
 
@@ -104,7 +109,14 @@ class NotesViewModel @Inject constructor(
             mutableBusy.value = true
             try {
                 val restored = cloudNotes.restore(noteId)
-                notes.reload()
+                val reloaded = notes.reload()
+                val restoredDocument = notes.state.value.documents[restored.id]
+                val restoredEntry = notes.state.value.entries.firstOrNull { it.id == restored.id }
+                if (!reloaded || !notes.state.value.loaded || restoredDocument == null ||
+                    restoredEntry == null || restoredEntry.damaged) {
+                    tell("云端笔记已保存到本机，但本机记录暂时无法读取；原文件保留，请在当前页重新读取后打开。")
+                    return@launch
+                }
                 open(restored.id)
                 onRestored(restored.id)
                 if (cloudNotes.hasReadOnlyRecordingArchive(noteId)) {

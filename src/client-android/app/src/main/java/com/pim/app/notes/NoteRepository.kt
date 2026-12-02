@@ -32,7 +32,9 @@ data class NotesState(
     val errors: Set<String> = emptySet(),
     val saveProblems: Map<String, String> = emptyMap(),
     val loadFailed: Boolean = false
-)
+) {
+    val partialReadFailed: Boolean get() = entries.any { it.damaged }
+}
 
 data class NoteHistoryAvailability(
     val canUndo: Boolean = false,
@@ -60,6 +62,14 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val initialization = Mutex()
     private val writes = Mutex()
 
+    private data class LoadedNotes(
+        val entries: List<NoteEntry>,
+        val documents: Map<String, NoteDocument>,
+        val histories: Map<String, NoteEditHistory>,
+        val historyUnavailable: Map<String, NoteHistoryUnavailableReason>,
+        val importQuarantine: NoteImportQuarantineSummary,
+    )
+
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
         scope.launch {
@@ -80,44 +90,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         initialization.withLock {
-            if (state.value.loaded && !state.value.loadFailed) return@withLock
+            if (state.value.loaded && !state.value.loadFailed && !state.value.partialReadFailed) return@withLock
             try {
-                val entries = store.entries()
-                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-                runCatching { store.recoverAbandonedImports() }
-                val importQuarantine = runCatching { store.importQuarantineSummary() }
-                    .getOrDefault(NoteImportQuarantineSummary())
-                val restoredHistories = mutableMapOf<String, NoteEditHistory>()
-                val unavailableHistories = mutableMapOf<String, NoteHistoryUnavailableReason>()
-                documents.forEach { (id, document) ->
-                    if (!NoteEditHistory.canStore(document)) {
-                        unavailableHistories[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
-                    } else if (!editHistory.exists(id)) {
-                        restoredHistories[id] = NoteEditHistory.initial(document)
-                    } else {
-                        val result = runCatching { editHistory.read(id)?.reconcile(document) }
-                        val restored = result.getOrNull()
-                        if (restored == null || restored.noteId != id) {
-                            unavailableHistories[id] = NoteHistoryUnavailableReason.DamagedJournal
-                        } else {
-                            restoredHistories[id] = restored
-                        }
-                    }
-                }
                 synchronized(this@NoteRepository) {
-                    histories.clear()
-                    histories.putAll(restoredHistories)
-                    mutableState.value = NotesState(
-                        loaded = true,
-                        entries = entries,
-                        documents = documents,
-                        savedRevisions = documents.mapValues { it.value.revision },
-                        editHistory = documents.mapValues { (id, _) ->
-                            histories[id]?.availability() ?: NoteHistoryAvailability()
-                        },
-                        historyUnavailable = unavailableHistories,
-                        importQuarantine = importQuarantine,
-                    )
+                    publishLoaded(loadNotes(recoverImports = true))
                 }
             } catch (error: CancellationException) { throw error }
             catch (_: Exception) {
@@ -128,35 +104,154 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    suspend fun reload() = withContext(Dispatchers.IO) {
+    suspend fun reload(): Boolean = withContext(Dispatchers.IO) {
         try {
             synchronized(this@NoteRepository) {
-                val entries = store.entries()
-                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-                val restored = mutableMapOf<String, NoteEditHistory>()
-                documents.forEach { (id, document) ->
-                    if (NoteEditHistory.canStore(document)) {
-                        runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
-                    }
-                }
-                histories.clear()
-                histories.putAll(restored)
-                mutableState.value = state.value.copy(
-                    loaded = true,
-                    entries = entries,
-                    documents = documents,
-                    savedRevisions = documents.mapValues { it.value.revision },
-                    editHistory = documents.mapValues { (id, _) -> histories[id]?.availability() ?: NoteHistoryAvailability() },
-                    loadFailed = false,
-                )
+                publishLoaded(loadNotes(recoverImports = false))
             }
+            true
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             synchronized(this@NoteRepository) {
                 mutableState.value = state.value.copy(loaded = false, loadFailed = true)
             }
+            false
         }
+    }
+
+    private fun loadNotes(recoverImports: Boolean): LoadedNotes {
+        val entries = store.entries()
+        val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
+        if (recoverImports) runCatching { store.recoverAbandonedImports() }
+        val importQuarantine = if (recoverImports) {
+            runCatching { store.importQuarantineSummary() }.getOrDefault(state.value.importQuarantine)
+        } else {
+            state.value.importQuarantine
+        }
+        val restoredHistories = mutableMapOf<String, NoteEditHistory>()
+        val unavailableHistories = mutableMapOf<String, NoteHistoryUnavailableReason>()
+        documents.forEach { (id, document) ->
+            if (!NoteEditHistory.canStore(document)) {
+                unavailableHistories[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
+            } else if (!editHistory.exists(id)) {
+                restoredHistories[id] = NoteEditHistory.initial(document)
+            } else {
+                val result = runCatching { editHistory.read(id)?.reconcile(document) }
+                val restored = result.getOrNull()
+                if (restored == null || restored.noteId != id) {
+                    unavailableHistories[id] = NoteHistoryUnavailableReason.DamagedJournal
+                } else {
+                    restoredHistories[id] = restored
+                }
+            }
+        }
+        return LoadedNotes(
+            entries = entries,
+            documents = documents,
+            histories = restoredHistories,
+            historyUnavailable = unavailableHistories,
+            importQuarantine = importQuarantine,
+        )
+    }
+
+    private fun publishLoaded(loaded: LoadedNotes) {
+        val old = state.value
+        val inMemoryHistories = histories.toMap()
+        val preserved = old.documents.filter { (id, document) ->
+            val baseline = old.savedRevisions[id]
+            val hasProblem = id in old.errors || old.saveProblems.containsKey(id)
+            val newerThanBaseline = when (baseline) {
+                null -> loaded.documents[id]?.source != document.source
+                else -> document.revision > baseline
+            }
+            hasProblem || newerThanBaseline
+        }
+        val documents = loaded.documents.toMutableMap()
+        val entries = loaded.entries.toMutableList()
+        val savedRevisions = loaded.documents.mapValues { it.value.revision }.toMutableMap()
+        val mergedHistories = loaded.histories.toMutableMap()
+        val historyUnavailable = loaded.historyUnavailable.toMutableMap()
+        val errors = old.errors.filter { it in preserved.keys }.toMutableSet()
+        val saveProblems = old.saveProblems.filterKeys { it in preserved.keys }.toMutableMap()
+        val conflicts = mutableMapOf<String, String>()
+
+        preserved.forEach { (id, document) ->
+            val disk = loaded.documents[id]
+            documents[id] = document
+            val baseline = old.savedRevisions[id]
+            if (disk == null) {
+                if (baseline == null) savedRevisions.remove(id)
+                else savedRevisions[id] = baseline
+            } else {
+                savedRevisions[id] = disk.revision
+                val diskAdvanced = baseline == null || disk.revision > baseline
+                if (diskAdvanced && disk.source != document.source) {
+                    conflicts[id] = "磁盘上的副本已更新；当前未保存输入保留，未覆盖磁盘记录。"
+                }
+            }
+
+            val history = inMemoryHistories[id]?.takeIf { it.matches(document) }
+            when {
+                history != null -> {
+                    mergedHistories[id] = history
+                    historyUnavailable.remove(id)
+                }
+                !NoteEditHistory.canStore(document) -> {
+                    mergedHistories.remove(id)
+                    historyUnavailable[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
+                }
+                else -> {
+                    val initial = NoteEditHistory.initialOrNull(document)
+                    if (initial != null) {
+                        mergedHistories[id] = initial
+                        historyUnavailable.remove(id)
+                    } else {
+                        mergedHistories.remove(id)
+                        historyUnavailable[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
+                    }
+                }
+            }
+
+            if (id in old.errors) errors += id
+            old.saveProblems[id]?.let { saveProblems[id] = it }
+
+            val entry = NoteEntry(
+                id,
+                document.title,
+                damaged = loaded.entries.firstOrNull { it.id == id }?.damaged == true,
+            )
+            val diskIndex = entries.indexOfFirst { it.id == id }
+            if (diskIndex >= 0) {
+                entries[diskIndex] = entry
+            } else {
+                val oldIndex = old.entries.indexOfFirst { it.id == id }
+                if (oldIndex >= 0) entries.add(oldIndex.coerceAtMost(entries.size), entry)
+                else entries.add(0, entry)
+            }
+        }
+        conflicts.forEach { (id, problem) ->
+            saveProblems[id] = problem
+            errors += id
+        }
+        errors += saveProblems.keys
+
+        histories.clear()
+        histories.putAll(mergedHistories)
+        mutableState.value = NotesState(
+            loaded = true,
+            entries = entries,
+            documents = documents,
+            savedRevisions = savedRevisions,
+            editHistory = documents.mapValues { (id, _) ->
+                mergedHistories[id]?.availability() ?: NoteHistoryAvailability()
+            },
+            historyUnavailable = historyUnavailable.filterKeys { it in documents },
+            importQuarantine = loaded.importQuarantine,
+            errors = errors,
+            saveProblems = saveProblems,
+            loadFailed = false,
+        )
     }
 
     @Synchronized fun create(): String {

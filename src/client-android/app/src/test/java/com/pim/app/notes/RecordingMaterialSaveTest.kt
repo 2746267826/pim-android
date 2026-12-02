@@ -299,6 +299,57 @@ class RecordingMaterialSaveTest {
     }
 
     @Test
+    fun oldLedgerWithoutSamplesUsesFrozenBaselineForNewAudio() = runBlocking {
+        val materials = NoteMaterialStore.at(app.noBackupFilesDir)
+        val h = harness(materials)
+        val id = h.seedNote()
+        val session = h.seedRecording(id, problem = RecordingProblem.Input)
+        val firstSaveAt = h.clock(id) + 1_000
+
+        // #118 旧候选的本机账本形状：只有首次计入时刻，没有 materialSavedSamples。
+        assertTrue(h.notes.recordMaterialSave(id, firstSaveAt, listOf(session.id)))
+        h.notes.checkpoint(id)
+        val oldLedger = h.notes.state.value.documents.getValue(id)
+        assertEquals(mapOf(session.id to firstSaveAt), oldLedger.materialSavedRecordings)
+        assertNull(oldLedger.materialSavedSamples[session.id])
+
+        // 旧冻结包保存了这次录音的实际样本数，可作为旧账本的基线。
+        val frozen = materials.create(oldLedger, listOf(session))
+        seededMaterials += frozen.id
+        assertEquals(
+            mapOf(session.id to session.samples),
+            materializedRecordingSamples(materials.entries(), id),
+        )
+
+        // 零新增对照：同一会话、同一样本数不得推进，也不得补写样本账本。
+        assertFalse(
+            "旧账本加冻结基线但零新增不得推进",
+            h.coordinator.accountStopped(id, session.id, firstSaveAt + 10_000),
+        )
+        val zeroNew = h.notes.state.value.documents.getValue(id)
+        assertEquals(firstSaveAt, zeroNew.lastEditedAtMillis)
+        assertEquals(mapOf(session.id to firstSaveAt), zeroNew.materialSavedRecordings)
+        assertNull(zeroNew.materialSavedSamples[session.id])
+
+        // 真实新增：同 session 追加实际 PCM，应推进本次保存并保留首存时刻。
+        val continued = h.continueRecording(session, RecordingPolicy.SAMPLE_RATE / 2)
+        assertTrue(continued.samples > session.samples)
+        val secondSaveAt = firstSaveAt + 20_000
+        assertTrue(
+            "旧账本有冻结样本基线时同会话新增音频必须推进本次保存",
+            h.coordinator.accountStopped(id, continued.id, secondSaveAt),
+        )
+        val saved = h.notes.state.value.documents.getValue(id)
+        assertEquals(secondSaveAt, saved.lastEditedAtMillis)
+        assertEquals(firstSaveAt, saved.materialSavedRecordings.getValue(session.id))
+        assertEquals(continued.samples, saved.materialSavedSamples.getValue(session.id))
+        val onDisk = NoteFileStore(notesRoot).read(id)
+        assertEquals(secondSaveAt, onDisk.lastEditedAtMillis)
+        assertEquals(firstSaveAt, onDisk.materialSavedRecordings.getValue(session.id))
+        assertEquals(continued.samples, onDisk.materialSavedSamples.getValue(session.id))
+    }
+
+    @Test
     fun packageClockIsTheEditClockAndLegacyUnknownStaysOnCreation() = runBlocking {
         val materials = NoteMaterialStore.at(app.noBackupFilesDir)
         val h = harness()

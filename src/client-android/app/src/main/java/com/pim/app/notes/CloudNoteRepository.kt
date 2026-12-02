@@ -14,6 +14,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -24,8 +25,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 
 data class CloudNoteEntry(val summary: NativeNoteSummaryDto, val problem: String? = null)
 data class CloudNotesState(
@@ -116,7 +120,7 @@ class CloudNoteRepository @Inject constructor(
             require(current.upload.noteId == noteId && current.upload.versionId == summary.currentVersionId && current.upload.isCurrent) {
                 "云端版本已变化，请刷新后重试"
             }
-            val restored = restoreVersion(current, target)
+            val restored = restoreVersion(current, target, summary.lastModifiedAt)
             checkCurrent(target)
             if (restored.third.isNotEmpty()) {
                 require(!File(archiveRoot, noteId).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
@@ -129,7 +133,11 @@ class CloudNoteRepository @Inject constructor(
 
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory
 
-    private suspend fun restoreVersion(version: NoteMaterialVersionDto, target: CloudNoteTarget): Triple<NoteDocument, Map<String, ByteArray>, Map<String, ByteArray>> {
+    private suspend fun restoreVersion(
+        version: NoteMaterialVersionDto,
+        target: CloudNoteTarget,
+        lastModifiedAt: String?,
+    ): Triple<NoteDocument, Map<String, ByteArray>, Map<String, ByteArray>> {
         val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; isLenient = false }
         val input = json.parseToJsonElement(version.inputJson).jsonObject
         require(input.keys.containsAll(setOf("note", "recordings"))) { "云端笔记缺少正文或材料清单" }
@@ -204,7 +212,8 @@ class CloudNoteRepository @Inject constructor(
         require(localFiles.keys == expectedPaths) { "云端照片或笔迹材料不完整" }
         require(sha256(version.inputJson) == manifest.inputSha256)
         validateRecordings(json, input.getValue("recordings") as JsonArray, note.id, descriptors, recordings)
-        return Triple(note, localFiles, recordings)
+        val packagedAt = (input["createdAtMillis"] as? JsonPrimitive)?.longOrNull
+        return Triple(note.toLocalCloudDocument(lastModifiedAt, packagedAt), localFiles, recordings)
     }
 
     private fun validateRecordings(json: kotlinx.serialization.json.Json, elements: JsonArray, noteId: String,
@@ -280,4 +289,23 @@ class CloudNoteRepository @Inject constructor(
         private const val MAX_FILE_BYTES = 32L * 1024 * 1024
         private const val MAX_VERSION_BYTES = NoteFileStore.MAX_CLOUD_RESTORE_BYTES
     }
+}
+
+internal fun NoteDocument.toLocalCloudDocument(lastModifiedAt: String?, packagedAt: Long?): NoteDocument {
+    // The frozen note is the only local source that can prove an edit clock. The service's
+    // lastModifiedAt is derived from the package root; on older packages that root is the
+    // grouping time. Read the verified value before stripping the contract-only field.
+    val verifiedEdit = (source["updatedAtMillis"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
+        ?: lastEditedAtMillis
+    val local = copy(source = JsonObject(source - "updatedAtMillis" - "lastEditedAtMillis"))
+    val createdAt = createdAtMillis ?: return local
+    val serverClock = lastModifiedAt?.let { value ->
+        runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
+    }?.takeIf { it >= createdAt } ?: return local
+
+    // When the service clock equals the package root, it may be the legacy grouping time.
+    // Trust the verified edit clock instead; a legacy package without one stays unknown.
+    val groupedAt = packagedAt?.coerceAtLeast(createdAt)
+    val editedAt = if (serverClock == groupedAt) verifiedEdit else serverClock
+    return editedAt?.takeIf { it >= createdAt }?.let(local::withLastEditedAt) ?: local
 }

@@ -148,7 +148,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     @Synchronized fun create(): String {
         check(state.value.loaded)
-        val note = NoteDocument.create()
+        // 创建与首次编辑取同一个时刻，避免“最后编辑”早于“创建”的倒置。
+        val created = NoteDocument.create()
+        val note = created.withLastEditedAt(created.createdAtMillis ?: System.currentTimeMillis())
         publish(note)
         return note.id
     }
@@ -156,7 +158,83 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     @Synchronized fun update(id: String, transform: (NoteDocument) -> NoteDocument) {
         val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
         val transformed = transform(old)
+        // 普通编辑保持旧语义：内容没变的 no-op 不产生修订，也不推进编辑时钟。
         if (transformed.source == old.source) return
+        // 内容变更按本次用户保存时刻推进“最后编辑”；后台组包、prepare、上传和处理不经过这里。
+        commit(transformed.withLastEditedAt(System.currentTimeMillis()))
+    }
+
+    /**
+     * 材料保存附带的记账写入（如整篇结束标记）。只有本次确实首次纳入了新材料时才由
+     * [advanceEditClock] 推进“最后编辑”；空组包、同版再组包和补传保持原值。
+     */
+    @Synchronized fun updateMaterialSave(
+        id: String,
+        advanceEditClock: Boolean,
+        transform: (NoteDocument) -> NoteDocument,
+    ) {
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
+        val transformed = transform(old)
+        val contentChanged = transformed.source != old.source
+        if (!contentChanged && !advanceEditClock) return
+        commit(if (advanceEditClock) transformed.withLastEditedAt(System.currentTimeMillis()) else transformed)
+    }
+
+    /**
+     * 材料保存的持久记账入口：新的录音会话身份、实际样本数与本次保存时钟一起写进当前
+     * 文档，随后由 [checkpoint] 一次性原子落盘。没有新会话时只执行 [transform]（例如写
+     * endedAtMillis），不推进“最后编辑”。返回是否真的计入了新的实际音频。
+     */
+    @Synchronized fun recordMaterialSave(
+        id: String,
+        savedAtMillis: Long,
+        sessionSamples: Map<String, Long>,
+        transform: (NoteDocument) -> NoteDocument = { it },
+    ): Boolean {
+        require(savedAtMillis >= 0 && sessionSamples.values.all { it >= 0 })
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
+        val transformed = transform(old)
+        val fresh = sessionSamples.filter { (sessionId, samples) ->
+            old.hasNewMaterialAudio(sessionId, samples)
+        }
+        if (fresh.isEmpty()) {
+            if (transformed.source != old.source) commit(transformed)
+            return false
+        }
+        commit(transformed.withMaterialSavedRecordings(fresh, savedAtMillis))
+        return true
+    }
+
+    /**
+     * 兼容旧调用方：只按会话身份判断是否首次计入，不声明样本数。
+     */
+    @Synchronized fun recordMaterialSave(
+        id: String,
+        savedAtMillis: Long,
+        sessionIds: Collection<String>,
+        transform: (NoteDocument) -> NoteDocument = { it },
+    ): Boolean {
+        require(savedAtMillis >= 0 && sessionIds.all(::validNoteId))
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
+        val transformed = transform(old)
+        val fresh = sessionIds.distinct().filter { it !in old.materialSavedRecordings }
+        if (fresh.isEmpty()) {
+            if (transformed.source != old.source) commit(transformed)
+            return false
+        }
+        commit(transformed.withMaterialSavedRecordings(fresh, savedAtMillis))
+        return true
+    }
+
+    private fun NoteDocument.hasNewMaterialAudio(sessionId: String, samples: Long): Boolean {
+        if (sessionId !in materialSavedRecordings) return true
+        // 旧账本只有会话身份，没有样本数；把它当作“已计入但样本未知”，宁可不再推进，
+        // 也不把升级后的同一次保存重复计一次。新账本会同时写入样本数。
+        val accounted = materialSavedSamples[sessionId] ?: return false
+        return samples > accounted
+    }
+
+    private fun commit(transformed: NoteDocument) {
         val next = transformed.nextRevision()
         next.validate()
         publish(next)
@@ -304,7 +382,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             ?: return false
         val target = if (forward) history.cursor + 1 else history.cursor - 1
         if (target !in history.snapshots.indices) return false
+        // 撤销/重做是用户对正文的内容动作，按本次操作时刻推进“最后编辑”。
         val next = current.withHistoryContent(history.movedTo(target).current())
+            .withLastEditedAt(System.currentTimeMillis())
         val nextHistory = history.movedTo(target, next.revision)
         histories[id] = nextHistory
         publish(next, recordHistory = false)
@@ -331,7 +411,13 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     val history = histories[note.id]?.takeIf { it.matches(previous) }
                         ?: NoteEditHistory.initial(previous)
                     val key = previous.historyEditKey(note)
-                    if (key.isNotEmpty()) histories[note.id] = history.record(note, key, System.currentTimeMillis())
+                    histories[note.id] = if (key.isNotEmpty()) {
+                        history.record(note, key, System.currentTimeMillis())
+                    } else {
+                        // 只有编辑时钟/修订前进（如材料首存、撤销重做）时没有新的可撤销动作，
+                        // 但仍要把历史重新绑定到新修订，否则下一次 matches 失配会丢整条 undo/redo 链。
+                        history.copy(revision = note.revision)
+                    }
                 }
             } else {
                 NoteEditHistory.initialOrNull(note)?.let { histories[note.id] = it }

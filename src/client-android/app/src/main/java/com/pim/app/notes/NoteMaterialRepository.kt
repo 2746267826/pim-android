@@ -47,6 +47,18 @@ class NoteMaterialRepository @Inject constructor(
         input.id
     }
 
+    /**
+     * 直接读磁盘上的材料版本，供材料保存入口在记账前判断哪些录音会话已经落盘。
+     * 不走 [state]，因此不依赖材料仓库是否已 `initialize` 完成，也把 `Preparing`/`Failed`
+     * 的版本算作已首次保存（重试或重启不得再推进编辑时钟）。
+     */
+    suspend fun frozenRecordingSamples(noteId: String): Map<String, Long> = withContext(Dispatchers.IO) {
+        materializedRecordingSamples(store.entries(), noteId)
+    }
+
+    suspend fun frozenRecordingIds(noteId: String): Set<String> =
+        frozenRecordingSamples(noteId).keys
+
     fun retry(id: String) {
         scope.launch {
             try {

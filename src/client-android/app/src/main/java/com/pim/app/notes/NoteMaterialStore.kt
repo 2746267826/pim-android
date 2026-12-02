@@ -21,7 +21,9 @@ class NoteMaterialStore(
 
     fun create(note: NoteDocument, sessions: List<RecordingSession>): NoteMaterialInput = synchronized(diskLock) {
         note.validate()
-        val candidate = NoteMaterialInput(newNoteId(), System.currentTimeMillis(), note.source,
+        // 固定 API 用包根级 createdAtMillis 作为列表/搜索的 lastModifiedAt；它必须取本篇最近一次
+        // 内容或材料保存时钟，而不是组包/补传时刻，否则补传会把笔记“最后编辑”推后。
+        val candidate = NoteMaterialInput(newNoteId(), packageClock(note), packagedSource(note),
             sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id })))
         validate(candidate)
         // Duplicate taps/retries reuse a durable request, including its original recording set.
@@ -218,6 +220,26 @@ class NoteMaterialStore(
     }
 
     private fun identity(input: NoteMaterialInput) = noteMaterialIdentity(input.document, input.recordings)
+
+    /**
+     * 冻结稿的 `note` 是对外契约形状：本机可信编辑时钟以 `updatedAtMillis` 写出，未知时省略，
+     * 且不再带出本机内部账本。包内 `note.json`、`inputJson.note` 与清单摘要都取自同一份
+     * [packagedSource]，因此三者一致；同版补传复用已冻结的原 JSON。
+     */
+    private fun packagedSource(note: NoteDocument): JsonObject {
+        val base = note.source - "lastEditedAtMillis" - "updatedAtMillis" -
+            NOTE_MATERIAL_SAVED_RECORDINGS - NOTE_MATERIAL_SAVED_SAMPLES
+        val editedAt = note.lastEditedAtMillis ?: return JsonObject(base)
+        return JsonObject(base + ("updatedAtMillis" to JsonPrimitive(editedAt)))
+    }
+
+    /**
+     * 未知编辑时间的旧稿以创建时间作为服务端可接受的最小值；这只影响固定包根时刻，
+     * 不会在本机稿里伪造 `lastEditedAtMillis`。
+     */
+    private fun packageClock(note: NoteDocument): Long =
+        maxOf(note.lastEditedAtMillis ?: note.createdAtMillis ?: System.currentTimeMillis(),
+            note.createdAtMillis ?: 0L)
 
     private fun bytes(path: String, kind: NoteMaterialKind, text: String, recordingId: String? = null) =
         Source(path, kind, recordingId = recordingId, expectedHash = materialDigest(text)) {

@@ -671,6 +671,7 @@ class L09LocalOwnershipIsolatedTest {
                     "ownerName=${state.ownerName} loadFailed=${state.loadFailed} " +
                     "saveProblems=${state.saveProblems} ownerState=$ownerState",
             )
+            compose.onAllNodesWithTag("notes-library").printToLog("L09ListFull", maxDepth = 10)
             compose.onAllNodesWithText(text).printToLog("L09NoListTitle")
             throw timedOut
         }

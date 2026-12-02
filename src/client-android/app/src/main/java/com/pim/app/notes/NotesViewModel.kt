@@ -158,7 +158,7 @@ class NotesViewModel @Inject constructor(
                     tell("账号或服务器已切换，未打开旧身份下载的云端笔记")
                     return@launch
                 }
-                open(restored.id)
+                select(restored.id)
                 onRestored(restored.id)
                 if (cloudNotes.hasReadOnlyRecordingArchive(noteId)) {
                     tell("笔记正文、照片和手写已恢复；录音原件已安全归档，但当前版本不支持编辑或在笔记内播放录音。")
@@ -170,12 +170,15 @@ class NotesViewModel @Inject constructor(
     }
 
     fun open(id: String?) {
-        if (!busy.value) {
-            saved["noteId"] = id
-            mutableSearchTarget.value = null
-            mutableMessage.value = null
-            dismissCompletion()
-        }
+        if (!busy.value) select(id)
+    }
+
+    /** Commits a selection from a coroutine that already owns the busy state. */
+    private fun select(id: String?) {
+        saved["noteId"] = id
+        mutableSearchTarget.value = null
+        mutableMessage.value = null
+        dismissCompletion()
     }
 
     fun openSearchTarget(target: NativeNoteSearchTarget) {
@@ -557,7 +560,7 @@ class NotesViewModel @Inject constructor(
                     tell("云端笔记未能载入本机，未打开空白正文")
                     return@launch
                 }
-                open(restored.id)
+                select(restored.id)
                 val restoredTarget = target.copy(noteId = restored.id)
                 mutableSearchTarget.value = restoredTarget
                 noteSearchReadHit = hit

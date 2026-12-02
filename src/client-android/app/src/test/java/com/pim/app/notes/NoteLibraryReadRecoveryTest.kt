@@ -138,32 +138,50 @@ class NoteLibraryReadRecoveryTest {
             val firstWithRecord = observed.first { state ->
                 state.readFailures.count { it.scope == NoteLibraryReadScope.Refresh } == 1
             }
+            val firstRecord = firstWithRecord.readFailures.single { it.scope == NoteLibraryReadScope.Refresh }
+            val firstFailure = checkNotNull(firstWithRecord.refreshFailure) {
+                "首个刷新失败记录必须与 refreshFailure 同快照出现"
+            }
             assertEquals(
                 "新增刷新失败记录与 refreshFailure 必须出现在同一快照",
                 1,
-                firstWithRecord.refreshFailure?.attempt,
+                firstFailure.attempt,
             )
             assertEquals(
                 listOf(1),
                 firstWithRecord.readFailures.filter { it.scope == NoteLibraryReadScope.Refresh }.map { it.attempt },
             )
+            assertEquals(firstRecord.scope, firstFailure.scope)
+            assertEquals(firstRecord.reason, firstFailure.reason)
+            assertEquals(firstRecord.attempt, firstFailure.attempt)
             assertEquals("刷新失败必须保留既有行序", listOf(newer, older), firstWithRecord.entries.map { it.id })
+            assertTrue(firstWithRecord.loaded)
+            assertNull(firstWithRecord.loadFailure)
 
             val beforeSecond = observed.size
             assertTrue(runCatching { repository.reload() }.isFailure)
             val secondWithRecord = observed.drop(beforeSecond).first { state ->
                 state.readFailures.count { it.scope == NoteLibraryReadScope.Refresh } == 2
             }
+            val secondRecord = secondWithRecord.readFailures.last { it.scope == NoteLibraryReadScope.Refresh }
+            val secondFailure = checkNotNull(secondWithRecord.refreshFailure) {
+                "第二次刷新失败记录必须与 refreshFailure 同快照出现"
+            }
             assertEquals(
                 "第二次刷新失败记录与 refreshFailure 必须出现在同一快照",
                 2,
-                secondWithRecord.refreshFailure?.attempt,
+                secondFailure.attempt,
             )
             assertEquals(
                 listOf(1, 2),
                 secondWithRecord.readFailures.filter { it.scope == NoteLibraryReadScope.Refresh }.map { it.attempt },
             )
+            assertEquals(secondRecord.scope, secondFailure.scope)
+            assertEquals(secondRecord.reason, secondFailure.reason)
+            assertEquals(secondRecord.attempt, secondFailure.attempt)
             assertEquals("第二次刷新失败必须保留既有行序", listOf(newer, older), secondWithRecord.entries.map { it.id })
+            assertTrue(secondWithRecord.loaded)
+            assertNull(secondWithRecord.loadFailure)
         } finally {
             collector.cancelAndJoin()
         }
@@ -184,30 +202,46 @@ class NoteLibraryReadRecoveryTest {
             val firstWithRecord = observed.first { state ->
                 state.readFailures.count { it.scope == NoteLibraryReadScope.FirstRead } == 1
             }
+            val firstRecord = firstWithRecord.readFailures.single { it.scope == NoteLibraryReadScope.FirstRead }
+            val firstFailure = checkNotNull(firstWithRecord.loadFailure) {
+                "首个首读失败记录必须与 loadFailure 同快照出现"
+            }
             assertEquals(
                 "新增首读失败记录与 loadFailure 必须出现在同一快照",
                 1,
-                firstWithRecord.loadFailure?.attempt,
+                firstFailure.attempt,
             )
+            assertEquals(firstRecord.scope, firstFailure.scope)
+            assertEquals(firstRecord.reason, firstFailure.reason)
+            assertEquals(firstRecord.attempt, firstFailure.attempt)
             assertTrue(firstWithRecord.loadFailed)
             assertFalse(firstWithRecord.loaded)
+            assertNull(firstWithRecord.refreshFailure)
 
             val beforeSecond = observed.size
             repository.initialize()
             val secondWithRecord = observed.drop(beforeSecond).first { state ->
                 state.readFailures.count { it.scope == NoteLibraryReadScope.FirstRead } == 2
             }
+            val secondRecord = secondWithRecord.readFailures.last { it.scope == NoteLibraryReadScope.FirstRead }
+            val secondFailure = checkNotNull(secondWithRecord.loadFailure) {
+                "第二次首读失败记录必须与 loadFailure 同快照出现"
+            }
             assertEquals(
                 "第二次首读失败记录与 loadFailure 必须出现在同一快照",
                 2,
-                secondWithRecord.loadFailure?.attempt,
+                secondFailure.attempt,
             )
             assertEquals(
                 listOf(1, 2),
                 secondWithRecord.readFailures.filter { it.scope == NoteLibraryReadScope.FirstRead }.map { it.attempt },
             )
+            assertEquals(secondRecord.scope, secondFailure.scope)
+            assertEquals(secondRecord.reason, secondFailure.reason)
+            assertEquals(secondRecord.attempt, secondFailure.attempt)
             assertTrue(secondWithRecord.loadFailed)
             assertFalse(secondWithRecord.loaded)
+            assertNull(secondWithRecord.refreshFailure)
         } finally {
             collector.cancelAndJoin()
         }

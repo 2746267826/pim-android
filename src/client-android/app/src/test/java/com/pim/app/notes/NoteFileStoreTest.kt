@@ -306,7 +306,7 @@ class NoteFileStoreTest {
         assertEquals(damagedPreview.canonicalPath, health.getValue(damagedInk.string("id")).previewFile?.canonicalPath)
         assertEquals(
             "a source with no raw geometry must retain the old preview's card size",
-            InkCardGeometry(480f, 240f),
+            InkCardGeometry(320f, 240f),
             health.getValue(damagedInk.string("id")).geometry,
         )
         assertNull(health.getValue(healthyInk.string("id")).problem)

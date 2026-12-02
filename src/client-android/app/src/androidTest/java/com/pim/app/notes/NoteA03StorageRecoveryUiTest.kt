@@ -137,10 +137,10 @@ class NoteA03StorageRecoveryUiTest {
             notes.state.value.documents.containsKey(cloud.noteId),
         )
         assertNoNoteActivityLaunched()
+        scrollToTop()
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("notes-load-failed").fetchSemanticsNodes().isNotEmpty()
         }
-        scrollToTop()
         compose.onNodeWithTag("notes-load-failed").assertIsDisplayed()
         compose.onNodeWithText("笔记正文、照片和手写已恢复", substring = true).assertDoesNotExist()
 
@@ -291,7 +291,7 @@ class NoteA03StorageRecoveryUiTest {
         compose.waitUntil(20_000) {
             val state = notes.state.value
             state.loaded && state.documents.containsKey(A3_ID) &&
-                state.entries.none { it.id == A3_ID && it.damaged }
+                state.entries.none { it.damaged }
         }
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("note-partial-read-failed").fetchSemanticsNodes().isEmpty()
@@ -341,6 +341,7 @@ class NoteA03StorageRecoveryUiTest {
     }
 
     private fun prepareLocalFixtures() {
+        clearNotesRoot()
         cleanupFiles()
         runBlocking { notes.reload() }
         val store = NoteFileStore(notesRoot())
@@ -380,6 +381,12 @@ class NoteA03StorageRecoveryUiTest {
                 .withId(B3_ID),
         )
         runBlocking { notes.reload() }
+    }
+
+    private fun clearNotesRoot() {
+        notesRoot().listFiles().orEmpty()
+            .filter { it.isDirectory && it.name.firstOrNull() != '.' }
+            .forEach { it.deleteRecursively() }
     }
 
     private fun cleanupFiles() {

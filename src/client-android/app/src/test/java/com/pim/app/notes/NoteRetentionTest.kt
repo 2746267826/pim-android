@@ -12,6 +12,7 @@ import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -429,6 +430,69 @@ class NoteRetentionTest {
                     minOf(file.sizeBytes, 1_048_576L),
                     materials.uploadPart(second.id, index, 0, 1_048_576).size.toLong())
             }
+        }
+    }
+
+    @Test fun unreadableSiblingReferenceIndexFailsClosedAndKeepsSharedBlob() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val secondNote = fixture.note.nextRevision()
+        val second = fixture.materials.create(secondNote, listOf(fixture.session))
+        fixture.materials.prepare(second.id)
+        val secondSnapshot = fixture.materials.uploadSnapshot(second.id)
+        val candidates = fixture.snapshot.files.map { it.sha256 }
+        val shared = candidates.toSet().intersect(secondSnapshot.files.map { it.sha256 }.toSet())
+        val unique = candidates.toSet() - shared
+        assertTrue("夹具必须包含共享 Blob", shared.isNotEmpty())
+        assertTrue("夹具必须包含仅 A 引用的 Blob", unique.isNotEmpty())
+
+        val versionDirectory = File(temp.root, "note-material-versions/${second.id}")
+        val manifest = File(versionDirectory, "manifest.json")
+        val journal = File(versionDirectory, "files.json")
+        val manifestBackup = File(manifest.path + ".bak")
+        val journalBackup = File(journal.path + ".bak")
+        val manifestBytes = manifest.readBytes()
+        val journalBytes = journal.readBytes()
+        val blocked = try {
+            assertTrue(manifest.setReadable(false, false))
+            assertTrue(journal.setReadable(false, false))
+            if (manifestBackup.exists()) assertTrue(manifestBackup.setReadable(false, false))
+            if (journalBackup.exists()) assertTrue(journalBackup.setReadable(false, false))
+            fixture.materials.deleteUnreferencedBlobsForVersion(fixture.snapshot.versionId, candidates)
+        } finally {
+            manifest.setReadable(true, false)
+            journal.setReadable(true, false)
+            if (manifestBackup.exists()) manifestBackup.setReadable(true, false)
+            if (journalBackup.exists()) journalBackup.setReadable(true, false)
+        }
+
+        assertTrue("索引不可读必须以共享材料引用索引错误失败：${blocked.failures}",
+            blocked.failures.any { it.contains("共享材料引用索引暂时不可读") })
+        assertEquals("所有候选必须进入待重试集合", candidates.distinct(), blocked.failedHashes)
+        assertTrue("索引不可读时不得删除任何 Blob", blocked.deletedHashes.isEmpty())
+        assertArrayEquals("manifest.json 原字节不得被改写", manifestBytes, manifest.readBytes())
+        assertArrayEquals("files.json 原字节不得被改写", journalBytes, journal.readBytes())
+        candidates.forEach { hash ->
+            assertTrue("索引不可读时必须保留候选 Blob：$hash",
+                File(temp.root, "note-material-versions/blobs/$hash").isFile)
+        }
+
+        val recovered = fixture.materials.deleteUnreferencedBlobsForVersion(
+            fixture.snapshot.versionId,
+            candidates,
+        )
+        assertTrue("索引恢复后完整扫描必须成功：${recovered.failures}", recovered.failures.isEmpty())
+        shared.forEach { hash ->
+            assertTrue("B 仍引用的共享 Blob 必须保留：$hash",
+                File(temp.root, "note-material-versions/blobs/$hash").isFile)
+        }
+        unique.forEach { hash ->
+            assertFalse("无其他引用的候选 Blob 必须仍可删除：$hash",
+                File(temp.root, "note-material-versions/blobs/$hash").exists())
+        }
+        secondSnapshot.files.forEachIndexed { index, file ->
+            assertEquals("B 的固定版必须逐文件读回：${file.path}",
+                minOf(file.sizeBytes, 1_048_576L),
+                fixture.materials.uploadPart(second.id, index, 0, 1_048_576).size.toLong())
         }
     }
 

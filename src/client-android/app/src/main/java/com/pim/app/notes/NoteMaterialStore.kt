@@ -19,6 +19,11 @@ internal data class BlobCleanupResult(
     val deletedBytes: Long = 0,
 )
 
+internal sealed interface BlobReferenceScan {
+    data class Known(val hashes: Set<String>) : BlobReferenceScan
+    data class Indeterminate(val reason: String) : BlobReferenceScan
+}
+
 class NoteMaterialStore(
     private val root: File,
     private val notes: NoteFileStore,
@@ -133,22 +138,60 @@ class NoteMaterialStore(
     }
 
     fun blobHashesReferencedElsewhere(excludedVersionId: String): Set<String> = synchronized(diskLock) {
-        referencedBlobHashesLocked(excludedVersionId)
+        when (val scan = referencedBlobHashesLocked(excludedVersionId)) {
+            is BlobReferenceScan.Known -> scan.hashes
+            is BlobReferenceScan.Indeterminate -> throw IllegalStateException(scan.reason)
+        }
     }
 
-    private fun referencedBlobHashesLocked(excludedVersionId: String): Set<String> {
-        return folders().filter { it.name != excludedVersionId }.flatMap { folder ->
-            val hashes = mutableSetOf<String>()
-            runCatching {
-                val manifest = NoteJson.decodeFromString<NoteMaterialManifest>(readMaterialFile(File(folder, "manifest.json")))
-                hashes += manifest.files.map { it.sha256 }
+    /**
+     * A fixed version is part of the shared-blob reference index as soon as either its
+     * completeness manifest or its prepare journal exists. Any unreadable or malformed
+     * index makes the whole scan indeterminate: callers must not treat missing references
+     * as absent references.
+     */
+    private fun referencedBlobHashesLocked(excludedVersionId: String): BlobReferenceScan {
+        val versionFolders = try {
+            folders()
+        } catch (error: Exception) {
+            return BlobReferenceScan.Indeterminate(
+                "共享材料引用索引暂时不可读：无法列出本机固定版本（${error.message ?: error.javaClass.simpleName}）",
+            )
+        }
+        val hashes = mutableSetOf<String>()
+        for (folder in versionFolders) {
+            if (folder.name == excludedVersionId) continue
+            val manifest = File(folder, "manifest.json")
+            val journal = File(folder, "files.json")
+            val manifestExists = materialFileExists(manifest)
+            val journalExists = materialFileExists(journal)
+            // A version directory with only input.json is still preparing and has not
+            // pinned any shared blob yet. It is not part of the reference index.
+            if (!manifestExists && !journalExists) continue
+            if (manifestExists) {
+                val parsed = try {
+                    NoteJson.decodeFromString<NoteMaterialManifest>(readMaterialFile(manifest))
+                } catch (error: Exception) {
+                    return BlobReferenceScan.Indeterminate(
+                        "共享材料引用索引暂时不可读：固定版本 ${folder.name} 的 manifest.json" +
+                            "（${error.message ?: error.javaClass.simpleName}）",
+                    )
+                }
+                hashes += parsed.files.map { it.sha256 }
             }
-            runCatching {
-                val journal = NoteJson.decodeFromString<List<NoteMaterialFile>>(readMaterialFile(File(folder, "files.json")))
-                hashes += journal.map { it.sha256 }
+            if (journalExists) {
+                val parsed = try {
+                    NoteJson.decodeFromString<List<NoteMaterialFile>>(readMaterialFile(journal))
+                } catch (error: Exception) {
+                    return BlobReferenceScan.Indeterminate(
+                        "共享材料引用索引暂时不可读：固定版本 ${folder.name} 的 files.json" +
+                            "（${error.message ?: error.javaClass.simpleName}）",
+                    )
+                }
+                hashes += parsed.map { it.sha256 }
             }
-            hashes
-        }.toSet()
+        }
+        return BlobReferenceScan.Known(hashes)
     }
 
     fun recordingIdsReferencedElsewhere(excludedVersionId: String): Set<String> = synchronized(diskLock) {
@@ -170,13 +213,20 @@ class NoteMaterialStore(
         candidates: Collection<String>,
         delete: (File) -> Boolean = { it.delete() },
     ): BlobCleanupResult = synchronized(diskLock) {
-        val keep = referencedBlobHashesLocked(excludedVersionId)
+        val wanted = candidates.distinct().filter(::validMaterialDigest)
+        val scan = referencedBlobHashesLocked(excludedVersionId)
+        if (scan is BlobReferenceScan.Indeterminate) {
+            // Fail closed: keep every candidate byte and path untouched and let the
+            // existing retryable failure state ask for a complete scan again.
+            return@synchronized if (wanted.isEmpty()) BlobCleanupResult()
+            else BlobCleanupResult(failures = listOf(scan.reason), failedHashes = wanted)
+        }
+        val keep = (scan as BlobReferenceScan.Known).hashes
         val failures = mutableListOf<String>()
         val failedHashes = mutableListOf<String>()
         val deletedHashes = mutableListOf<String>()
         var deletedBytes = 0L
-        candidates.distinct().forEach { hash ->
-            if (!validMaterialDigest(hash)) return@forEach
+        wanted.forEach { hash ->
             if (hash in keep) return@forEach
             val file = blobs.file(hash)
             if (!file.isFile) return@forEach

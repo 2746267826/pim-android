@@ -1073,6 +1073,169 @@ class NativeNoteUploadTest {
         shot("late-blob-kept")
     }
 
+    // Q07 隔离：另一篇固定版的共享材料引用索引不可读时，正式设置清理必须 fail-closed：
+    // 候选 Blob 原字节与路径全部保留、任务进入可重试失败并明确显示原因；恢复索引后同一
+    // 设置入口重新完整扫描，只删除确实无人引用的候选，B 的固定版仍可逐文件读回和导出。
+    @Test fun unreadableSiblingBlobIndexBlocksCleanupUntilSettingsRetryAndRecovery() {
+        login("notes-qa-alice")
+        val sharedPhotoColor = 0xFF000000.toInt() or (System.nanoTime().toInt() and 0x00FFFFFF)
+        val (model, versionA) = prepare(false, photoColor = sharedPhotoColor)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val snapshotA = store.uploadSnapshot(versionA)
+        val noteA = snapshotA.noteId
+        val photoBlockA = files.read(noteA).blocks.first { it.string("kind") == "photo" }
+        val sharedPhotoBytes = files.photoFile(noteA, photoBlockA.string("assetId")).readBytes()
+
+        // 另一篇笔记 B 冻结不同正文/材料，只与 A 共享完全相同的照片 Blob。
+        val noteB = model.notes.create()
+        val photoBlockB = files.importPhoto(noteB, sharedPhotoBytes.inputStream())
+        compose.runOnUiThread {
+            model.notes.update(noteB) {
+                it.withTitle("索引故障固定稿B").withBlocks(
+                    listOf(markdownBlock("# B 独立正文\n\n不与 A 共享正文或手写。"), photoBlockB),
+                )
+            }
+        }
+        compose.waitUntil(10_000) {
+            val note = model.notes.state.value.documents[noteB]
+            note != null && model.notes.state.value.savedRevisions[noteB] == note.revision
+        }
+        val versionB = runBlocking {
+            model.materials.freeze(model.notes.state.value.documents.getValue(noteB), emptyList())
+        }
+        compose.waitUntil(30_000) {
+            model.materials.state.value.entries.any { it.id == versionB && it.phase == NoteMaterialPhase.Ready }
+        }
+        val snapshotB = store.uploadSnapshot(versionB)
+        val candidates = snapshotA.files.map { it.sha256 }
+        val shared = candidates.toSet().intersect(snapshotB.files.map { it.sha256 }.toSet())
+        val unique = candidates.toSet() - shared
+        val sharedPhoto = snapshotA.files.single { it.kind == NoteMaterialKind.Photo && it.sha256 in shared }
+        assertTrue("两篇固定版必须共享同一照片 Blob", shared.contains(sharedPhoto.sha256))
+        assertTrue("A 必须具备仅自己引用的候选 Blob", unique.isNotEmpty())
+
+        submit(versionA)
+        val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
+
+        val versionBFolder = File(context.noBackupFilesDir, "note-material-versions/$versionB")
+        val manifestB = File(versionBFolder, "manifest.json")
+        val journalB = File(versionBFolder, "files.json")
+        val manifestBackupB = File(manifestB.path + ".bak")
+        val journalBackupB = File(journalB.path + ".bak")
+        val originalManifest = manifestB.readBytes()
+        val originalJournal = journalB.readBytes()
+        val sharedBlob = File(context.noBackupFilesDir, "note-material-versions/blobs/${sharedPhoto.sha256}")
+        val sharedBefore = sharedBlob.readBytes()
+        fun restoreIndexes() {
+            manifestB.setReadable(true, false)
+            journalB.setReadable(true, false)
+            if (manifestBackupB.exists()) manifestBackupB.setReadable(true, false)
+            if (journalBackupB.exists()) journalBackupB.setReadable(true, false)
+        }
+        try {
+            assertTrue("必须真实撤销 B manifest.json 读权限", manifestB.setReadable(false, false))
+            assertTrue("必须真实撤销 B files.json 读权限", journalB.setReadable(false, false))
+            if (manifestBackupB.exists()) assertTrue(manifestBackupB.setReadable(false, false))
+            if (journalBackupB.exists()) assertTrue(journalBackupB.setReadable(false, false))
+            assertFalse("B manifest.json 必须实际不可读", manifestB.canRead())
+            assertFalse("B files.json 必须实际不可读", journalB.canRead())
+            event(
+                "index-fault-armed noteA=$noteA versionA=$versionA noteB=$noteB versionB=$versionB " +
+                    "shared=${shared.size} unique=${unique.size} photo=${sharedPhoto.sha256}",
+            )
+
+            finishEditorAndAwaitHoldRelease(noteA)
+            compose.waitUntil(60_000) { jobs.read(job.id).retention.state == NoteRetentionState.Failed }
+            val blocked = jobs.read(job.id)
+            assertTrue("索引不可读必须进入可重试失败：${blocked.retention.reason}",
+                blocked.retention.reason.orEmpty().contains("清理"))
+            assertTrue("失败详情必须明确指出共享材料引用索引暂时不可读：${blocked.retention.failures}",
+                blocked.retention.failures.any { it.contains("共享材料引用索引暂时不可读") })
+            assertTrue("共享 Blob 必须进入待重试集合", blocked.retention.pendingBlobHashes.contains(sharedPhoto.sha256))
+            assertTrue("固定版本目录已释放，Blob 仍需续清", blocked.retention.versionCopyReleased)
+            assertFalse("A 固定版本目录不得因索引故障恢复",
+                File(context.noBackupFilesDir, "note-material-versions/$versionA").exists())
+            assertTrue("共享 Blob 字节与路径必须保留", sharedBlob.isFile)
+            assertArrayEquals("共享 Blob 原字节不得改变", sharedBefore, sharedBlob.readBytes())
+
+            showMain()
+            compose.onNodeWithTag("pim-nav-settings").performClick()
+            val recordTag = "settings-retention-record-$versionA"
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag(recordTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(recordTag).performScrollTo().assertExists()
+            assertTrue("设置页必须显示清理失败：${textOf(recordTag)}", textOf(recordTag).contains("清理失败"))
+            assertTrue("设置页必须显示索引不可读原因：${textOf(recordTag)}",
+                textOf(recordTag).contains("共享材料引用索引暂时不可读"))
+            val attemptsBeforeBlockedRetry = jobs.read(job.id).retention.attempts
+            compose.onNodeWithTag("settings-retention-check").performScrollTo()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag("settings-retention-check") and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("settings-retention-check").performClick()
+            compose.waitUntil(30_000) { jobs.read(job.id).retention.attempts > attemptsBeforeBlockedRetry }
+            val stillBlocked = jobs.read(job.id)
+            assertEquals("持续索引故障不能记成已清理", NoteRetentionState.Failed, stillBlocked.retention.state)
+            assertTrue("设置重试后仍需明确索引原因",
+                stillBlocked.retention.failures.any { it.contains("共享材料引用索引暂时不可读") })
+            assertEquals("索引故障期间不得新增释放量",
+                blocked.retention.releasedBytes, stillBlocked.retention.releasedBytes)
+            assertArrayEquals("索引故障期间共享 Blob 必须原样保留", sharedBefore, sharedBlob.readBytes())
+            event(
+                "index-fault-blocked job=${job.id} attempts=${stillBlocked.retention.attempts} " +
+                    "state=${stillBlocked.retention.state} released=${stillBlocked.retention.releasedBytes} " +
+                    "pending=${stillBlocked.retention.pendingBlobHashes.size}",
+            )
+            shot("index-fault-blocked")
+        } finally {
+            restoreIndexes()
+        }
+        assertArrayEquals("恢复后 B manifest.json 原字节必须一致", originalManifest, manifestB.readBytes())
+        assertArrayEquals("恢复后 B files.json 原字节必须一致", originalJournal, journalB.readBytes())
+
+        val attemptsBeforeRecovery = jobs.read(job.id).retention.attempts
+        compose.onNodeWithTag("settings-retention-check").performScrollTo()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("settings-retention-check") and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-retention-check").performClick()
+        compose.waitUntil(60_000) {
+            val current = jobs.read(job.id).retention
+            current.state == NoteRetentionState.Cleaned && current.attempts > attemptsBeforeRecovery
+        }
+        val cleaned = jobs.read(job.id)
+        assertTrue("恢复后待重试 Blob 必须清空", cleaned.retention.pendingBlobHashes.isEmpty())
+        assertTrue("恢复后共享 Blob 必须仍在", sharedBlob.isFile)
+        assertArrayEquals("恢复后共享 Blob 必须逐字节一致", sharedBefore, sharedBlob.readBytes())
+        unique.forEach { hash ->
+            assertFalse("完整扫描成功后无其他引用的候选仍应删除：$hash",
+                File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").exists())
+        }
+        snapshotB.files.forEach { file ->
+            val bytes = store.readMaterialBytes(versionB, file.path)
+            assertEquals("B 固定版逐文件长度必须可读回：${file.path}", file.sizeBytes, bytes.size.toLong())
+            assertEquals("B 固定版逐文件摘要必须可读回：${file.path}", file.sha256, digestBytes(bytes))
+        }
+        val exported = ByteArrayOutputStream()
+        store.export(versionB, exported)
+        assertTrue("B 固定版必须仍可导出", exported.size() > 0)
+        compose.waitUntil(20_000) { textOf("settings-retention-record-$versionA").contains("已清理") }
+        val remoteA = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
+        assertEquals("Uploaded", remoteA.upload.phase)
+        assertEquals(snapshotA.files.map { it.path to it.sha256 }, remoteA.upload.files.map { it.path to it.sha256 })
+        event(
+            "index-fault-recovered job=${job.id} released=${cleaned.retention.releasedBytes} " +
+                "paths=${cleaned.retention.deletedPaths} shared=${shared.size} unique=${unique.size} " +
+                "versionB=$versionB bytes=${snapshotB.manifestJson.length}",
+        )
+        shot("index-fault-recovered")
+    }
+
     // Q07 隔离：最终复核之后、删除提交之前仍允许登记编辑占用；该占用必须保留原件，
     // 释放后同一任务的正式手动入口仍能完成清理。
     @Test fun lateEditorHoldAtCleanupGateProtectsUntilManualRetry() {

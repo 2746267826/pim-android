@@ -133,8 +133,8 @@ class NativeNotePhotoForensicsTest {
         compose.waitForIdle()
     }
 
-    @Test fun editedCopiedPhotoUploadsOneOriginalAndReadsBackTwoBlocks() {
-        val fixture = uploadEditedCopiedPhoto()
+    @Test fun editedPhotoUploadsOriginalAndReadsBackFixedServiceInput() {
+        val fixture = uploadEditedPhoto()
         shot("uploaded-editor")
 
         val current = runBlocking { checkNotNull(reader().getCurrentNativeNoteVersion(fixture.noteId).data) }
@@ -148,19 +148,17 @@ class NativeNotePhotoForensicsTest {
         val remoteNote = input.getValue("note").jsonObject
         val remotePhotos = remoteNote.getValue("blocks").jsonArray.map { it.jsonObject }
             .filter { it.string("kind") == "photo" }
-        assertEquals(2, remotePhotos.size)
-        assertEquals(2, remotePhotos.map { it.string("id") }.distinct().size)
-        assertEquals(setOf(fixture.originalBlockId, fixture.copiedBlockId), remotePhotos.map { it.string("id") }.toSet())
-        assertEquals(1, remotePhotos.map { it.string("assetId") }.distinct().size)
-        assertEquals(fixture.assetId, remotePhotos.first().string("assetId"))
-        assertTrue(remotePhotos.all { it["edit"] is JsonObject })
-        assertEquals(PhotoEdit.parse(remotePhotos[0]), PhotoEdit.parse(remotePhotos[1]))
-        assertTrue(remotePhotos.all { it.string("sha256") == fixture.originalSha })
+        assertEquals(1, remotePhotos.size)
+        val remotePhotoBlock = remotePhotos.single()
+        assertEquals(fixture.photoId, remotePhotoBlock.string("id"))
+        assertEquals(fixture.assetId, remotePhotoBlock.string("assetId"))
+        assertEquals(fixture.originalSha, remotePhotoBlock.string("sha256"))
+        assertEquals(fixture.edit, PhotoEdit.parse(remotePhotoBlock))
 
         val manifest = Json.parseToJsonElement(current.manifestJson).jsonObject
         val manifestFiles = manifest.getValue("files").jsonArray.map { it.jsonObject }
         val photoFiles = manifestFiles.filter { it.string("kind") == "Photo" }
-        assertEquals("Material list must count the shared original once", 1, photoFiles.size)
+        assertEquals(1, photoFiles.size)
         assertEquals("assets/${fixture.assetId}.png", photoFiles.single().string("path"))
         assertEquals(fixture.originalSha, photoFiles.single().string("sha256"))
 
@@ -176,9 +174,10 @@ class NativeNotePhotoForensicsTest {
             download(current.upload.versionId, serverNoteJson.index).toString(Charsets.UTF_8)
         )
         val directPhotos = directNote.blocks.filter { it.string("kind") == "photo" }
-        assertEquals(2, directPhotos.size)
-        assertEquals(setOf(fixture.originalBlockId, fixture.copiedBlockId), directPhotos.map { it.string("id") }.toSet())
-        assertTrue(directPhotos.all { it.string("assetId") == fixture.assetId && PhotoEdit.parse(it) == fixture.edit })
+        assertEquals(1, directPhotos.size)
+        assertEquals(fixture.photoId, directPhotos.single().string("id"))
+        assertEquals(fixture.assetId, directPhotos.single().string("assetId"))
+        assertEquals(fixture.edit, PhotoEdit.parse(directPhotos.single()))
 
         val documentExport = File(context.cacheDir, "b05-b07-document-${fixture.versionId}.zip")
         compose.runOnUiThread { model.export(note()) { documentExport.outputStream() } }
@@ -192,9 +191,10 @@ class NativeNotePhotoForensicsTest {
             documentEntries.getValue("note.json").toString(Charsets.UTF_8)
         )
         val exportedPhotos = exportedNote.blocks.filter { it.string("kind") == "photo" }
-        assertEquals(2, exportedPhotos.size)
-        assertEquals(setOf(fixture.originalBlockId, fixture.copiedBlockId), exportedPhotos.map { it.string("id") }.toSet())
-        assertTrue(exportedPhotos.all { it.string("assetId") == fixture.assetId && PhotoEdit.parse(it) == fixture.edit })
+        assertEquals(1, exportedPhotos.size)
+        assertEquals(fixture.photoId, exportedPhotos.single().string("id"))
+        assertEquals(fixture.assetId, exportedPhotos.single().string("assetId"))
+        assertEquals(fixture.edit, PhotoEdit.parse(exportedPhotos.single()))
 
         val materialExport = unzip(
             ByteArrayOutputStream().also { NoteMaterialStore.at(context.noBackupFilesDir).export(fixture.versionId, it) }
@@ -213,30 +213,37 @@ class NativeNotePhotoForensicsTest {
         ).jsonObject
         val pinnedPhotos = pinned.getValue("note").jsonObject.getValue("blocks").jsonArray
             .map { it.jsonObject }.filter { it.string("kind") == "photo" }
-        assertEquals(2, pinnedPhotos.size)
-        assertEquals(fixture.originalSha, pinnedPhotos.first().string("sha256"))
-        assertTrue(pinnedPhotos.all { it["edit"] is JsonObject })
+        assertEquals(1, pinnedPhotos.size)
+        assertEquals(fixture.photoId, pinnedPhotos.single().string("id"))
+        assertEquals(fixture.originalSha, pinnedPhotos.single().string("sha256"))
+        assertEquals(fixture.edit, PhotoEdit.parse(pinnedPhotos.single()))
         shot("material-export")
 
         val ai = qa("derived-input?owner=notes-qa-alice&versionId=${fixture.versionId}")
         val aiPhotos = ai.getValue("photoBlocks").jsonArray.map { it.jsonObject }
-        assertEquals(2, aiPhotos.size)
-        assertEquals(2, aiPhotos.map { it.string("id") }.distinct().size)
-        assertTrue(aiPhotos.all { it.getValue("hasEdit").jsonPrimitive.boolean })
-        assertEquals(aiPhotos[0].string("editJson"), aiPhotos[1].string("editJson"))
+        assertEquals(1, aiPhotos.size)
+        val aiPhoto = aiPhotos.single()
+        assertEquals(fixture.photoId, aiPhoto.string("id"))
+        assertTrue(aiPhoto.getValue("hasEdit").jsonPrimitive.boolean)
+        assertEquals(fixture.edit, PhotoEdit.parse(Json.parseToJsonElement(aiPhoto.string("editJson")).jsonObject))
         assertEquals(1, ai.getValue("manifestPhotos").jsonArray.size)
         val snapshotImages = ai.getValue("snapshot").jsonObject.getValue("images").jsonArray.map { it.jsonObject }
-        assertEquals("Two body blocks must not duplicate the immutable material file", 1, snapshotImages.size)
+        assertEquals(1, snapshotImages.size)
         val snapshotImage = snapshotImages.single()
         assertEquals("assets/${fixture.assetId}.png", snapshotImage.string("path"))
         assertEquals(fixture.originalSha, snapshotImage.string("sha256"))
         assertEquals("Photo", snapshotImage.string("kind"))
+        assertEquals(fixture.photoId, snapshotImage.stringOrNull("blockId"))
         val imageChecks = ai.getValue("imageChecks").jsonArray.map { it.jsonObject }
         val check = imageChecks.single()
         assertNull(check.stringOrNull("readError"))
-        assertEquals(fixture.originalSha, check.string("actualSha256"))
-        assertNotEquals(fixture.derivedOriginalSha, check.string("actualSha256"))
-        assertNotEquals(fixture.derivedCopiedSha, check.string("actualSha256"))
+        assertEquals(
+            "The fixed API ignores the photo edit recipe and feeds the immutable original to AI",
+            fixture.originalSha,
+            check.string("actualSha256"),
+        )
+        assertNotEquals(fixture.derivedSha, check.string("actualSha256"))
+        assertEquals(fixture.photoId, check.stringOrNull("blockId"))
         val imageSteps = ai.getValue("plan").jsonObject.getValue("steps").jsonArray
             .map { it.jsonObject }.filter { it.string("kind") == "ImageEvidence" }
         assertEquals(1, imageSteps.size)
@@ -244,19 +251,13 @@ class NativeNotePhotoForensicsTest {
         assertEquals(1, plannedImages.size)
         assertEquals("assets/${fixture.assetId}.png", plannedImages.single().string("path"))
         assertEquals(fixture.originalSha, plannedImages.single().string("sha256"))
-        assertEquals(
-            "The fixed API maps both body blocks onto one source path and one block identity",
-            snapshotImages.single().stringOrNull("blockId"),
-            check.stringOrNull("blockId"),
-        )
-        assertTrue(checkNotNull(snapshotImages.single().stringOrNull("blockId")) in
-            setOf(fixture.originalBlockId, fixture.copiedBlockId))
+        assertEquals(fixture.photoId, plannedImages.single().stringOrNull("blockId"))
         assertEquals(0, ai.getValue("snapshot").jsonObject.getValue("issues").jsonArray.size)
         shot("ai-input")
     }
 
     @Test fun cloudRestoreRebuildsDerivedFromOriginalRecipe() {
-        val fixture = uploadEditedCopiedPhoto()
+        val fixture = uploadEditedPhoto()
         val current = runBlocking { checkNotNull(reader().getCurrentNativeNoteVersion(fixture.noteId).data) }
         val serverNoteEntry = current.upload.files.single { it.path == "note.json" }
         val serverNoteBytes = download(current.upload.versionId, serverNoteEntry.index)
@@ -300,12 +301,12 @@ class NativeNotePhotoForensicsTest {
 
         val restored = note()
         val restoredPhotos = restored.blocks.filter { it.string("kind") == "photo" }
-        assertEquals(2, restoredPhotos.size)
-        assertEquals(setOf(fixture.originalBlockId, fixture.copiedBlockId), restoredPhotos.map { it.string("id") }.toSet())
-        assertEquals(1, restoredPhotos.map { it.string("assetId") }.distinct().size)
-        assertEquals(fixture.assetId, restoredPhotos.first().string("assetId"))
-        assertEquals(fixture.originalSha, restoredPhotos.first().string("sha256"))
-        assertTrue(restoredPhotos.all { PhotoEdit.parse(it) == fixture.edit })
+        assertEquals(1, restoredPhotos.size)
+        val restoredPhoto = restoredPhotos.single()
+        assertEquals(fixture.photoId, restoredPhoto.string("id"))
+        assertEquals(fixture.assetId, restoredPhoto.string("assetId"))
+        assertEquals(fixture.originalSha, restoredPhoto.string("sha256"))
+        assertEquals(fixture.edit, PhotoEdit.parse(restoredPhoto))
         val restoredOriginal = model.notes.photoFile(fixture.noteId, fixture.assetId)
         assertArrayEquals(fixture.originalBytes, restoredOriginal.readBytes())
         assertEquals(fixture.originalSha, sha256(restoredOriginal.readBytes()))
@@ -321,15 +322,11 @@ class NativeNotePhotoForensicsTest {
         assertFalse(File(folder, "assets").listFiles().orEmpty().any { it.name.contains(".derived") })
         assertArrayEquals(serverPhotoBytes, assetFiles.single().readBytes())
 
-        val restoredDerived = restoredPhotos.associate { block ->
-            val file = model.notes.photoDisplayFile(fixture.noteId, block)
-            assertTrue("Derived file must be a local projection: ${file.path}", file.path.contains("/.derived/"))
-            block.string("id") to file.readBytes()
-        }
-        assertArrayEquals(fixture.derivedOriginalBytes, restoredDerived.getValue(fixture.originalBlockId))
-        assertArrayEquals(fixture.derivedCopiedBytes, restoredDerived.getValue(fixture.copiedBlockId))
-        assertFalse(restoredDerived.getValue(fixture.originalBlockId).contentEquals(fixture.originalBytes))
-        assertFalse(restoredDerived.getValue(fixture.copiedBlockId).contentEquals(fixture.originalBytes))
+        val restoredDerived = model.notes.photoDisplayFile(fixture.noteId, restoredPhoto)
+        assertTrue("Derived file must be a local projection: ${restoredDerived.path}",
+            restoredDerived.path.contains("/.derived/"))
+        assertArrayEquals(fixture.derivedBytes, restoredDerived.readBytes())
+        assertFalse(restoredDerived.readBytes().contentEquals(fixture.originalBytes))
 
         val manifest = Json.parseToJsonElement(current.manifestJson).jsonObject
         val manifestPhotos = manifest.getValue("files").jsonArray.map { it.jsonObject }
@@ -339,22 +336,77 @@ class NativeNotePhotoForensicsTest {
         shot("restored-note")
     }
 
+    @Test fun copiedPhotoBlocksRejectedByFixedMaterialContract() {
+        val fixture = uploadEditedPhoto(copy = true, awaited = NoteUploadPhase.Failed)
+        val copiedId = checkNotNull(fixture.copiedPhotoId) { "Copy must keep its own body block id" }
+        assertNotEquals(fixture.photoId, copiedId)
+        val localPhotos = note().blocks.filter { it.string("kind") == "photo" }
+        assertEquals(2, localPhotos.size)
+        assertEquals(setOf(fixture.photoId, copiedId), localPhotos.map { it.string("id") }.toSet())
+        assertTrue(localPhotos.all {
+            it.string("assetId") == fixture.assetId && it.string("sha256") == fixture.originalSha &&
+                PhotoEdit.parse(it) == fixture.edit
+        })
+        assertArrayEquals(fixture.originalBytes,
+            model.notes.photoFile(fixture.noteId, fixture.assetId).readBytes())
+
+        val material = unzip(
+            ByteArrayOutputStream().also {
+                NoteMaterialStore.at(context.noBackupFilesDir).export(fixture.versionId, it)
+            }.toByteArray()
+        )
+        assertArrayEquals(fixture.originalBytes, material.getValue("assets/${fixture.assetId}.png"))
+        val manifestPhotos = Json.parseToJsonElement(
+            material.getValue("materials.json").toString(Charsets.UTF_8)
+        ).jsonObject.getValue("files").jsonArray.map { it.jsonObject }
+            .filter { it.string("kind") == "Photo" }
+        assertEquals("Local material must count the shared original once", 1, manifestPhotos.size)
+        val pinnedPhotos = Json.parseToJsonElement(
+            material.getValue("material-version.json").toString(Charsets.UTF_8)
+        ).jsonObject.getValue("note").jsonObject.getValue("blocks").jsonArray
+            .map { it.jsonObject }.filter { it.string("kind") == "photo" }
+        assertEquals(2, pinnedPhotos.size)
+        assertEquals(setOf(fixture.photoId, copiedId), pinnedPhotos.map { it.string("id") }.toSet())
+        assertTrue(pinnedPhotos.all {
+            it.string("assetId") == fixture.assetId && it.string("sha256") == fixture.originalSha &&
+                PhotoEdit.parse(it) == fixture.edit
+        })
+
+        val job = jobs.jobs().single { it.versionId == fixture.versionId }
+        assertEquals(NoteUploadPhase.Failed, job.phase)
+        assertTrue(job.problem.orEmpty().contains("服务器未接受此材料"))
+
+        val summary = qa("summary")
+        assertEquals(0, summary.getValue("receivedParts").jsonPrimitive.int)
+        assertEquals(0, summary.getValue("completedCalls").jsonPrimitive.int)
+        val events = summary.getValue("events").jsonArray.map { it.jsonPrimitive.content }
+        val rejectedEvents = events.filter { it.contains("begin-upload-rejected") }
+        assertEquals(1, rejectedEvents.size)
+        val rejected = rejectedEvents.single()
+        assertTrue(rejected.contains("status=400"))
+        val body = Json.parseToJsonElement(rejected.substringAfter("body=")).jsonObject
+        assertEquals(40001, body.getValue("code").jsonPrimitive.int)
+        assertEquals("原稿包含重复附件路径", body.string("message"))
+        shot("copied-rejected")
+    }
+
     private data class PhotoFixture(
         val noteId: String,
         val versionId: String,
         val originalBytes: ByteArray,
         val originalSha: String,
         val assetId: String,
-        val originalBlockId: String,
-        val copiedBlockId: String,
+        val photoId: String,
+        val copiedPhotoId: String?,
         val edit: PhotoEdit,
-        val derivedOriginalSha: String,
-        val derivedCopiedSha: String,
-        val derivedOriginalBytes: ByteArray,
-        val derivedCopiedBytes: ByteArray,
+        val derivedSha: String,
+        val derivedBytes: ByteArray,
+        val copiedDerivedSha: String?,
+        val copiedDerivedBytes: ByteArray?,
     )
 
-    private fun uploadEditedCopiedPhoto(): PhotoFixture {
+    private fun uploadEditedPhoto(copy: Boolean = false,
+        awaited: NoteUploadPhase = NoteUploadPhase.Uploaded): PhotoFixture {
         login("notes-qa-alice")
         openNewEditor()
         compose.onNodeWithTag("note-title").performTextReplacement("B05-B07 正文照片取证")
@@ -374,6 +426,9 @@ class NativeNotePhotoForensicsTest {
         val assetId = photo.string("assetId")
         val originalSha = sha256(bytes)
         assertEquals(originalSha, photo.string("sha256"))
+        val blockOrder = note().blocks.map { it.string("id") }
+        assertEquals("Photo must be inserted at the prepared body anchor",
+            blockOrder.indexOf(markdown.string("id")) + 1, blockOrder.indexOf(photoId))
         val originalFile = model.notes.photoFile(noteId, assetId)
         assertArrayEquals(bytes, originalFile.readBytes())
         saved()
@@ -422,29 +477,35 @@ class NativeNotePhotoForensicsTest {
         assertArrayEquals(bytes, originalFile.readBytes())
         saved()
 
-        openPhotoMenu(photoId)
-        compose.onNodeWithTag("photo-copy-$photoId").performClick()
-        selectBody(markdown.string("id"), "", 0)
-        compose.onNodeWithTag("note-insert-menu").performClick()
-        compose.onNodeWithTag("note-insert-photo-paste").performClick()
-        compose.waitUntil(15_000) { note().blocks.count { it.string("kind") == "photo" } == 2 }
-        val photos = note().blocks.filter { it.string("kind") == "photo" }
-        val copied = photos.single { it.string("id") != photoId }
-        assertEquals(assetId, copied.string("assetId"))
-        assertEquals(originalSha, copied.string("sha256"))
-        assertEquals(edit, PhotoEdit.parse(copied))
-        assertArrayEquals(bytes, originalFile.readBytes())
-        saved()
-        shot("photo-copied")
+        val copied = if (copy) {
+            openPhotoMenu(photoId)
+            compose.onNodeWithTag("photo-copy-$photoId").performClick()
+            selectBody(markdown.string("id"), "", 0)
+            compose.onNodeWithTag("note-insert-menu").performClick()
+            compose.onNodeWithTag("note-insert-photo-paste").performClick()
+            compose.waitUntil(15_000) { note().blocks.count { it.string("kind") == "photo" } == 2 }
+            val photos = note().blocks.filter { it.string("kind") == "photo" }
+            val copiedPhoto = photos.single { it.string("id") != photoId }
+            assertEquals(assetId, copiedPhoto.string("assetId"))
+            assertEquals(originalSha, copiedPhoto.string("sha256"))
+            assertEquals(edit, PhotoEdit.parse(copiedPhoto))
+            assertArrayEquals(bytes, originalFile.readBytes())
+            saved()
+            shot("photo-copied")
+            copiedPhoto
+        } else null
 
-        val derivedOriginalFile = model.notes.photoDisplayFile(noteId, edited)
-        val derivedCopiedFile = model.notes.photoDisplayFile(noteId, copied)
-        assertTrue(derivedOriginalFile.path.contains("/.derived/"))
-        assertTrue(derivedCopiedFile.path.contains("/.derived/"))
-        val derivedOriginalBytes = derivedOriginalFile.readBytes()
-        val derivedCopiedBytes = derivedCopiedFile.readBytes()
-        assertFalse(derivedOriginalBytes.contentEquals(bytes))
-        assertFalse(derivedCopiedBytes.contentEquals(bytes))
+        val derivedFile = model.notes.photoDisplayFile(noteId, edited)
+        assertTrue("Derived file must be a local projection: ${derivedFile.path}",
+            derivedFile.path.contains("/.derived/"))
+        val derivedBytes = derivedFile.readBytes()
+        assertFalse(derivedBytes.contentEquals(bytes))
+        val copiedDerivedBytes = copied?.let {
+            val file = model.notes.photoDisplayFile(noteId, it)
+            assertTrue("Copied derived file must be a local projection: ${file.path}",
+                file.path.contains("/.derived/"))
+            file.readBytes().also { value -> assertFalse(value.contentEquals(bytes)) }
+        }
 
         compose.onNodeWithTag("note-finish").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1 }
@@ -455,19 +516,19 @@ class NativeNotePhotoForensicsTest {
         compose.waitForIdle()
 
         submitThroughProductionPage(versionId)
-        compose.waitUntil(180_000) {
-            jobs.jobs().any { it.versionId == versionId && it.phase == NoteUploadPhase.Uploaded }
+        compose.waitUntil(if (awaited == NoteUploadPhase.Uploaded) 180_000 else 60_000) {
+            jobs.jobs().any { it.versionId == versionId && it.phase == awaited }
         }
         qaEvent(
             "noteId" to noteId,
             "versionId" to versionId,
             "assetId" to assetId,
-            "originalBlockId" to photoId,
-            "copiedBlockId" to copied.string("id"),
+            "photoId" to photoId,
+            "copiedPhotoId" to copied?.string("id"),
             "originalSha256" to originalSha,
             "originalBytes" to bytes.size,
-            "derivedOriginalSha256" to sha256(derivedOriginalBytes),
-            "derivedCopiedSha256" to sha256(derivedCopiedBytes),
+            "derivedSha256" to sha256(derivedBytes),
+            "copiedDerivedSha256" to copiedDerivedBytes?.let(::sha256),
             "edit" to edit.toString(),
         )
         return PhotoFixture(
@@ -476,13 +537,13 @@ class NativeNotePhotoForensicsTest {
             originalBytes = bytes,
             originalSha = originalSha,
             assetId = assetId,
-            originalBlockId = photoId,
-            copiedBlockId = copied.string("id"),
+            photoId = photoId,
+            copiedPhotoId = copied?.string("id"),
             edit = edit,
-            derivedOriginalSha = sha256(derivedOriginalBytes),
-            derivedCopiedSha = sha256(derivedCopiedBytes),
-            derivedOriginalBytes = derivedOriginalBytes,
-            derivedCopiedBytes = derivedCopiedBytes,
+            derivedSha = sha256(derivedBytes),
+            derivedBytes = derivedBytes,
+            copiedDerivedSha = copiedDerivedBytes?.let(::sha256),
+            copiedDerivedBytes = copiedDerivedBytes,
         )
     }
 

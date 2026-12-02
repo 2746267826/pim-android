@@ -530,6 +530,20 @@ public sealed class TemporaryAndroidUploadHostTests
                 if (header.Key is not ("Host" or "Transfer-Encoding"))
                     if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray())) request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
+            if (!response.IsSuccessStatusCode && context.Request.Method == "POST" &&
+                path == "/api/v1/native-notes/versions")
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
+                var body = Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 1600));
+                WriteEvent($"begin-upload-rejected status={(int)response.StatusCode} body=" +
+                    Regex.Replace(body, "[\\r\\n]+", " "));
+                context.Response.StatusCode = (int)response.StatusCode;
+                foreach (var header in response.Headers.Concat(response.Content.Headers))
+                    if (header.Key is not ("Transfer-Encoding" or "Content-Length"))
+                        context.Response.Headers[header.Key] = header.Value.ToArray();
+                await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+                return;
+            }
             var isNativeNoteList = path == "/api/v1/native-notes" && context.Request.Method == "GET";
             var isNativeNoteCurrent = context.Request.Method == "GET" &&
                 path.StartsWith("/api/v1/native-notes/", StringComparison.Ordinal) &&

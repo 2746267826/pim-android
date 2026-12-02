@@ -317,7 +317,9 @@ class A02ListReadRetryAcceptanceTest {
 
     private fun seedOnDisk(title: String, folderMillis: Long, body: String): String {
         val document = noteDocument(title, body)
-        NoteFileStore(notesRoot).save(document)
+        val store = NoteFileStore(notesRoot)
+        store.save(document)
+        store.writeOwner(document.id, ReadyRootSession.noteOwner())
         // 列表按目录 lastModified 倒序；固定值让行序与断言不依赖毫秒抖动。
         File(notesRoot, document.id).setLastModified(folderMillis)
         seededNotes += document.id

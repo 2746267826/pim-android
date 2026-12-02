@@ -258,7 +258,9 @@ class A10ListStateAcceptanceTest {
         val seed = NoteDocument.create()
         val document = seed.copy(source = JsonObject(seed.source + noteFields(title, body)))
         document.validate()
-        NoteFileStore(notesRoot).save(document)
+        val store = NoteFileStore(notesRoot)
+        store.save(document)
+        store.writeOwner(document.id, ReadyRootSession.noteOwner())
         File(notesRoot, document.id).setLastModified(folderMillis)
         seededNotes += document.id
         return document.id

@@ -378,7 +378,9 @@ class A02A04EditTimeAcceptanceRedTest {
             ),
         )
         document.validate()
-        NoteFileStore(notesRoot).save(document)
+        val store = NoteFileStore(notesRoot)
+        store.save(document)
+        store.writeOwner(document.id, ReadyRootSession.noteOwner())
         val id = document.id
         seededNotes += id
         runBlocking { notes.reload() }

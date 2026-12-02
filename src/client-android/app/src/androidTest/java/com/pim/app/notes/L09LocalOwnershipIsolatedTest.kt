@@ -1,0 +1,537 @@
+package com.pim.app.notes
+
+import android.content.Context
+import android.content.Intent
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaPlayer
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.closeSoftKeyboard
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.pim.app.MainActivity
+import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingSession
+import com.pim.app.ui.root.RootSessionTestEntryPoint
+import com.pim.core.auth.TokenManager
+import com.pim.core.settings.PimServerEndpoints
+import com.pim.core.settings.ServerSettingsStore
+import dagger.hilt.android.EntryPointAccessors
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+
+/**
+ * L09 本机归属回归：正式首启、登录、笔记页和录音页都走真实入口，服务器使用
+ * 隔离 Test API。测试只使用宿主预置的合成账号，不记录密码或令牌。
+ *
+ * 覆盖：账号 A 的本机草稿与可播放录音、待传任务只归 A；同服账号 B 的列表、
+ * 直达入口和上传记录都看不到 A；切回 A 重开同一 noteId 恢复正文与录音；
+ * 设置取消保留旧会话；成功换服后根导航回到登录。
+ */
+class L09LocalOwnershipIsolatedTest {
+    private val compose = createAndroidComposeRule<MainActivity>()
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = compose.activity.applicationContext
+    private val http = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+    private lateinit var base: String
+    private var editor: NativeNotesActivity? = null
+    private var secondServer: MockWebServer? = null
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() {
+            val supplied = InstrumentationRegistry.getArguments().getString("nativeNotesQaApi")
+            assumeTrue("No isolated L09 API supplied", supplied != null)
+            base = checkNotNull(supplied)
+            val target = PimServerEndpoints.from(base)
+            require(target.webOrigin.host == "127.0.0.1" && target.webOrigin.port != 5858) {
+                "L09 QA must use its own loopback port"
+            }
+            clearServerAndSession()
+            qaText("reset")
+        }
+
+        override fun after() {
+            runCatching { qaText("reset") }
+            runCatching { clearServerAndSession() }
+        }
+    }).around(compose)
+
+    @After
+    fun closeEditorAndSecondServer() {
+        editor?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+        editor = null
+        secondServer?.shutdown()
+        secondServer = null
+    }
+
+    @Test
+    fun localDraftRecordingAndPendingQueueStayWithAliceAndBobOnlySeesOwnIdentity() {
+        val marker = "L09L" + UUID.randomUUID().toString().replace("-", "").take(10)
+        val aliceTitle = "合成甲本机草稿 $marker"
+        val aliceBody = "合成甲的正文 $marker"
+        val bobTitle = "合成乙本机草稿 $marker"
+        val bobBody = "合成乙的正文 $marker"
+
+        connectFirstRunAndLogin("notes-qa-alice")
+        val aliceSession = tokenManager().snapshot()
+        assertEquals("notes-qa-alice", aliceSession.ownerName)
+        val aliceId = checkNotNull(aliceSession.ownerId) { "正式登录后必须有账号 ID" }
+        assertEquals("首启登录必须绑定隔离服务器", origin(), aliceSession.serverIdentity)
+
+        openNotes()
+        val noteId = createDraft(aliceTitle, aliceBody)
+        val recording = recordPlayableClip(noteId)
+        assertTrue(
+            "草稿尚未提交时不得出现上传任务",
+            NoteUploadStore.at(context.noBackupFilesDir).jobs().none { it.noteId == noteId },
+        )
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("note-recordings").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val pending = createPendingUpload(noteId, recording)
+        assertEquals(aliceId.lowercase(), pending.ownerId)
+        assertEquals(origin(), pending.serverIdentity)
+        assertNotEquals("待传任务不得在上传前完成", NoteUploadPhase.Uploaded, pending.phase)
+        val aliceTarget = checkNotNull(editor!!.model.uploads.target()) {
+            "甲仍应是当前上传目标"
+        }
+        assertTrue(
+            "甲的上传记录必须包含自己的待传任务",
+            editor!!.model.uploads.state.value.forTarget(aliceTarget).jobs.any { it.id == pending.id },
+        )
+        qaEvent(
+            "alice-local-draft",
+            mapOf(
+                "noteId" to noteId,
+                "ownerId" to aliceId,
+                "server" to origin(),
+                "recordingId" to recording.id,
+                "audioBytes" to editor!!.model.recordings.audioFiles(recording).sumOf { it.length() }.toString(),
+                "uploadPhase" to pending.phase.name,
+            ),
+        )
+        finishEditor()
+
+        // 设置里取消未保存的地址修改，必须保留已提交的服务器和旧会话。
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
+        }
+        val persistedBeforeCancel = serverSettingsStore().getBaseUrl()
+        val accessBeforeCancel = tokenManager().snapshot().tokens?.accessToken
+        compose.onNodeWithTag("settings-api-address").performScrollTo()
+            .performTextReplacement("http://127.0.0.1:9/api/v1/")
+        compose.onNodeWithTag("settings-api-cancel").performScrollTo().performClick()
+        compose.waitUntil(20_000) { serverSettingsStore().getBaseUrl() == persistedBeforeCancel }
+        compose.onNodeWithTag("settings-api-address").assertTextContains(persistedBeforeCancel)
+        compose.onNodeWithText("已取消未保存的地址修改。").assertExists()
+        assertEquals("取消地址修改不得更换服务器", origin(), aliceSession.serverIdentity)
+        assertEquals("取消地址修改不得更换 access", accessBeforeCancel, tokenManager().snapshot().tokens?.accessToken)
+
+        // 同一服务器的第二个账号：列表、直达入口和上传记录都不得看到甲的本机内容。
+        logoutToLoginGate()
+        loginAtGate("notes-qa-bob")
+        val bobSession = tokenManager().snapshot()
+        assertEquals("notes-qa-bob", bobSession.ownerName)
+        val bobId = checkNotNull(bobSession.ownerId)
+        assertNotEquals("乙不得继承甲的账号 ID", aliceId, bobId)
+        openNotes()
+        assertNoText(aliceTitle)
+        val bobTarget = checkNotNull(mainNotesModel().uploads.target()) { "乙登录后必须有当前上传目标" }
+        assertEquals(origin(), bobTarget.binding.serverIdentity)
+        assertEquals(bobId.lowercase(), bobTarget.binding.ownerId)
+        val bobJobs = NoteUploadsState(
+            loaded = true,
+            jobs = NoteUploadStore.at(context.noBackupFilesDir).load().jobs,
+        ).forTarget(bobTarget)
+        assertTrue(
+            "乙的上传记录不得包含甲的任务",
+            bobJobs.jobs.none { it.id == pending.id },
+        )
+        openUploadHistory()
+        assertTrue(
+            "乙的上传记录页面不得显示甲的待传任务",
+            compose.onAllNodesWithTag("note-upload-${pending.id}").fetchSemanticsNodes().isEmpty(),
+        )
+        compose.onNodeWithTag("note-upload-history-close").performClick()
+
+        // 乙的正式列表不能打开甲的 noteId；直达编辑页也只能显示当前身份的内容。
+        instrumentation.runOnMainSync {
+            context.startActivity(
+                NativeNotesActivity.intent(context, noteId, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
+        }
+        editor = awaitEditor()
+        compose.waitForIdle()
+        assertNull("乙不得通过直达入口打开甲的本机草稿", editor!!.model.selectedId.value)
+        assertTrue(
+            "乙的直达页不得显示甲的标题",
+            compose.onAllNodesWithText(aliceTitle).fetchSemanticsNodes().isEmpty(),
+        )
+        finishEditor()
+
+        val bobNoteId = createDraft(bobTitle, bobBody)
+        assertNotEquals(noteId, bobNoteId)
+        assertNoText(aliceTitle)
+        finishEditor()
+
+        // 切回甲：同一 noteId、标题、正文和音频都必须恢复，待传任务仍绑定原账号/服务器。
+        logoutToLoginGate()
+        loginAtGate("notes-qa-alice")
+        openNotes()
+        awaitText(aliceTitle, 120_000)
+        compose.onNodeWithTag("note-open-$noteId").performScrollTo().performClick()
+        editor = awaitEditor()
+        compose.waitUntil(30_000) {
+            editor!!.model.notes.state.value.documents[noteId]?.title == aliceTitle
+        }
+        val reopened = editor!!.model.notes.state.value.documents.getValue(noteId)
+        assertTrue("重开同一 noteId 必须保留正文", reopened.blocks.any { it.string("text") == aliceBody })
+        assertEquals("重开同一 noteId 必须保留标题", aliceTitle, reopened.title)
+        val recordings = editor!!.model.recordings.materialSessions(noteId)
+        assertTrue("重开时必须能重新列出已有录音", recordings.any { it.id == recording.id })
+        assertPlayable(recording)
+        val afterSwitch = NoteUploadStore.at(context.noBackupFilesDir).jobs().firstOrNull { it.id == pending.id }
+        assertEquals("待传任务必须继续绑定原账号", aliceId.lowercase(), afterSwitch?.ownerId)
+        assertEquals("待传任务必须继续绑定原服务器", origin(), afterSwitch?.serverIdentity)
+        assertNotEquals("待传任务不得因切号而变成已上传", NoteUploadPhase.Uploaded, afterSwitch?.phase)
+        val aliceTargetAfterSwitch = checkNotNull(editor!!.model.uploads.target())
+        assertTrue(
+            "甲切回后应重新看到自己的待传任务",
+            editor!!.model.uploads.state.value.forTarget(aliceTargetAfterSwitch).jobs.any { it.id == pending.id },
+        )
+        finishEditor()
+        openUploadHistory()
+        compose.onNodeWithTag("note-upload-${pending.id}").performScrollTo()
+        assertTrue(
+            "甲的上传记录必须显示自己的待传任务",
+            compose.onAllNodesWithTag("note-upload-${pending.id}").fetchSemanticsNodes().isNotEmpty(),
+        )
+        compose.onNodeWithTag("note-upload-history-close").performClick()
+
+        // 成功保存不同服务器后，根导航必须清除旧认证并回到登录。
+        val secondBase = startSecondServer()
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-api-address").performScrollTo().performTextReplacement(secondBase)
+        closeSoftKeyboard()
+        compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("成功换服必须保存新地址", secondBase, serverSettingsStore().getBaseUrl())
+        assertNull("成功换服必须清除旧认证", tokenManager().snapshot().tokens)
+        assertTrue(
+            "成功换服后必须回到登录页",
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty(),
+        )
+        qaEvent(
+            "server-switch",
+            mapOf(
+                "from" to origin(),
+                "to" to secondBase,
+                "loginGate" to "true",
+                "oldTokensCleared" to "true",
+            ),
+        )
+    }
+
+    private fun connectFirstRunAndLogin(username: String) {
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("first-run-server").performTextReplacement(base)
+        compose.waitForIdle()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("first-run-connect").performScrollTo().performClick()
+        runCatching {
+            compose.waitUntil(90_000) {
+                compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithTag("first-run-error").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        assertTrue(
+            "首启连接失败：persisted=${serverSettingsStore().getBaseUrl()}",
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "Android 正式入口不得提供注册",
+            compose.onAllNodesWithText("注册").fetchSemanticsNodes().isEmpty(),
+        )
+        submitLogin(username)
+    }
+
+    private fun loginAtGate(username: String) {
+        submitLogin(username)
+    }
+
+    private fun submitLogin(username: String) {
+        compose.onNodeWithTag("login-username").performTextReplacement(username)
+        compose.onNodeWithTag("login-password").performTextReplacement(FIXTURE_PASSWORD)
+        compose.waitForIdle()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("login-submit").performScrollTo().performClick()
+        compose.waitUntil(90_000) {
+            tokenManager().snapshot().ownerName == username &&
+                compose.onAllNodesWithTag("pim-nav-today").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun logoutToLoginGate() {
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithText("退出登录").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("退出登录").performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun openNotes() {
+        compose.onNodeWithTag("pim-nav-notes").performClick()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("notes-library").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntil(30_000) {
+            val model = mainNotesModel()
+            val target = model.uploads.target()
+            val notes = model.notes.state.value
+            model.uploads.state.value.loaded && notes.loaded && notes.binding == target?.binding
+        }
+    }
+
+    private fun mainNotesModel(): NotesViewModel =
+        ViewModelProvider(compose.activity)[NotesViewModel::class.java]
+
+    private fun createDraft(title: String, body: String): String {
+        compose.onNodeWithTag("notes-create").performClick()
+        editor = awaitEditor()
+        val activity = checkNotNull(editor)
+        compose.waitUntil(30_000) { activity.model.selectedId.value != null }
+        val id = checkNotNull(activity.model.selectedId.value)
+        compose.runOnUiThread {
+            activity.model.notes.update(id) { it.withTitle(title).withBlocks(listOf(markdownBlock(body))) }
+        }
+        compose.waitUntil(30_000) {
+            val note = activity.model.notes.state.value.documents[id]
+            note != null && note.title == title &&
+                activity.model.notes.state.value.savedRevisions[id] == note.revision
+        }
+        return id
+    }
+
+    private fun recordPlayableClip(noteId: String): RecordingSession {
+        val activity = checkNotNull(editor)
+        compose.runOnUiThread { activity.model.recordings.start(noteId) }
+        compose.waitUntil(15_000) { activity.model.recordings.state.value.active }
+        val pcm = ShortArray(32_000) { (it % 1000).toShort() }
+        compose.runOnUiThread { activity.model.recordings.append(pcm, pcm.size) }
+        compose.runOnUiThread { activity.model.recordings.finish() }
+        compose.waitUntil(15_000) {
+            activity.model.recordings.state.value.session?.let {
+                it.noteId == noteId && it.phase == RecordingPhase.Completed
+            } == true
+        }
+        val session = checkNotNull(activity.model.recordings.state.value.session)
+        assertPlayable(session)
+        return session
+    }
+
+    private fun assertPlayable(session: RecordingSession) {
+        val activity = checkNotNull(editor)
+        val files = activity.model.recordings.audioFiles(session)
+        assertTrue("录音必须留下可播放的音频文件", files.isNotEmpty())
+        files.forEach { file -> assertTrue("音频块不得为空：${file.name}", file.isFile && file.length() > 44) }
+        val first = files.first()
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(first.absolutePath)
+            assertTrue("音频必须至少有一个可解析轨道", extractor.trackCount >= 1)
+            assertEquals(16_000, extractor.getTrackFormat(0).getInteger(MediaFormat.KEY_SAMPLE_RATE))
+        } finally {
+            extractor.release()
+        }
+        val player = MediaPlayer()
+        try {
+            player.setDataSource(first.absolutePath)
+            player.prepare()
+            player.start()
+            compose.waitUntil(5_000) { player.currentPosition > 0 }
+        } finally {
+            player.release()
+        }
+    }
+
+    private fun createPendingUpload(noteId: String, recording: RecordingSession): NoteUploadJob {
+        val activity = checkNotNull(editor)
+        val versionId = runBlocking {
+            activity.model.materials.freeze(
+                activity.model.notes.state.value.documents.getValue(noteId),
+                listOf(recording),
+            )
+        }
+        compose.waitUntil(60_000) {
+            activity.model.materials.state.value.entries.any {
+                it.id == versionId && it.phase == NoteMaterialPhase.Ready
+            }
+        }
+        // Keep the queued job pending while the account is switched.
+        qaText("fault?kind=part&versionId=$versionId")
+        val target = checkNotNull(activity.model.uploads.target()) { "当前登录必须能作为上传目标" }
+        val jobId = runBlocking { activity.model.uploads.submit(versionId, target) }
+        runBlocking { activity.model.uploads.pause(jobId) }
+        return NoteUploadStore.at(context.noBackupFilesDir).jobs().first { it.id == jobId }
+    }
+
+    private fun openUploadHistory() {
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-top-more"))
+        compose.onNodeWithTag("notes-top-more").performClick()
+        compose.onNodeWithTag("notes-upload-history-open").performClick()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("note-upload-history").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun awaitEditor(): NativeNotesActivity {
+        compose.waitUntil(30_000) { resumedEditor() != null }
+        return checkNotNull(resumedEditor())
+    }
+
+    private fun resumedEditor(): NativeNotesActivity? {
+        var found: NativeNotesActivity? = null
+        instrumentation.runOnMainSync {
+            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<NativeNotesActivity>()
+                .firstOrNull()
+        }
+        return found
+    }
+
+    private fun finishEditor() {
+        val activity = editor ?: return
+        instrumentation.runOnMainSync { activity.finish() }
+        compose.waitUntil(30_000) { resumedEditor() == null }
+        editor = null
+        compose.waitForIdle()
+    }
+
+    private fun startSecondServer(): String {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return if (request.path?.endsWith("/api/version") == true) {
+                    MockResponse().setResponseCode(200)
+                        .addHeader("Content-Type", "application/json")
+                        .setBody("""{"code":0,"data":{"version":"isolated"}}""")
+                } else {
+                    MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        server.start()
+        secondServer = server
+        return server.url("/api/v1/").toString()
+    }
+
+    private fun awaitText(text: String, timeoutMillis: Long) {
+        compose.waitUntil(timeoutMillis) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun assertNoText(text: String) {
+        assertTrue(
+            "当前身份页面不应显示「$text」",
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty(),
+        )
+    }
+
+    private fun qaText(path: String): String {
+        val request = Request.Builder().url("${origin()}/__qa/$path".toHttpUrl()).get().build()
+        return http.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "QA $path 失败 HTTP ${response.code}: $body" }
+            body
+        }
+    }
+
+    private fun qaEvent(phase: String, fields: Map<String, String>) {
+        val payload = org.json.JSONObject().put("phase", phase)
+        fields.forEach { (key, value) -> payload.put(key, value) }
+        val request = Request.Builder()
+            .url("${origin()}/__qa/event".toHttpUrl())
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            check(response.isSuccessful) { "QA event 失败 HTTP ${response.code}: $body" }
+        }
+    }
+
+    private fun origin(): String = PimServerEndpoints.from(base).trustedOrigin
+
+    private fun tokenManager(): TokenManager = EntryPointAccessors.fromApplication(
+        ApplicationProvider.getApplicationContext<Context>(),
+        RootSessionTestEntryPoint::class.java,
+    ).tokenManager()
+
+    private fun serverSettingsStore(): ServerSettingsStore = EntryPointAccessors.fromApplication(
+        ApplicationProvider.getApplicationContext<Context>(),
+        RootSessionTestEntryPoint::class.java,
+    ).serverSettingsStore()
+
+    private fun clearServerAndSession() {
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        tokenManager().clear()
+    }
+
+    private companion object {
+        const val FIXTURE_PASSWORD = "password123"
+        val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    }
+}

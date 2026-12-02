@@ -556,8 +556,7 @@ class NativeNoteUploadTest {
         assertEquals("上传验收固定稿A", NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId).title)
         shot("uploaded-cloud-restored")
 
-        showMain()
-        compose.onNodeWithTag("pim-nav-settings").performClick()
+        returnToMainSettings()
         compose.onNodeWithTag("settings-retention").performScrollTo().assertExists()
         compose.onNodeWithTag("settings-retention-record-$versionId").performScrollTo().assertExists()
         assertTrue(textOf("settings-retention-record-$versionId").contains("已清理"))
@@ -1276,6 +1275,23 @@ class NativeNoteUploadTest {
         instrumentation.runOnMainSync { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
         compose.waitForIdle()
     }
+
+    /** 云端卡片打开的是正式编辑页；先按真实退出时序关闭，再等主导航完成重组。 */
+    private fun returnToMainSettings() {
+        instrumentation.runOnMainSync {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<NativeNotesActivity>()
+                .forEach { it.finish() }
+        }
+        editor = null
+        showMain()
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasTestTag("pim-nav-settings"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+    }
+
     private fun showLibrary() { showMain(); compose.onNodeWithTag("pim-nav-notes").performClick() }
     private fun showUploadHistory() {
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-top-more"))

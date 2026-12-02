@@ -701,6 +701,7 @@ class SettingsViewModel @Inject constructor(
             it.copy(
                 permissions = snapshot,
                 continuousCollectionEnabled = collectionIntent,
+                isLoggedIn = hasCurrentServerSession(),
                 appVersion = vn,
                 versionCode = vc,
                 gitSha = sha

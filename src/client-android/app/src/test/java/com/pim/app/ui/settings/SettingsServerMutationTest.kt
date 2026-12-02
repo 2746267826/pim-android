@@ -378,6 +378,26 @@ class SettingsServerMutationTest {
     }
 
     @Test
+    fun onResumeRefreshesLoginStateAfterSessionChangesOutsideSettings() {
+        val fixture = fixture()
+        assertTrue(fixture.viewModel.state.value.isLoggedIn)
+
+        assertTrue(fixture.tokenManager.clear())
+        fixture.viewModel.onResume()
+        assertFalse(
+            "settings must drop a session cleared outside the page",
+            fixture.viewModel.state.value.isLoggedIn,
+        )
+
+        assertTrue(fixture.tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, SERVER_A_IDENTITY))
+        fixture.viewModel.onResume()
+        assertTrue(
+            "settings must pick up a session created at the login gate",
+            fixture.viewModel.state.value.isLoggedIn,
+        )
+    }
+
+    @Test
     fun logoutWhenTokenClearFailsDoesNotClearOrigin() {
         val fixture = fixture(failSessionClear = true)
         assertTrue(fixture.webViewSiteDataCleaner.clearedOrigins.isEmpty())

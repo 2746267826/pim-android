@@ -59,7 +59,8 @@ import org.junit.rules.RuleChain
  *
  * 覆盖：账号 A 的本机草稿与可播放录音、待传任务只归 A；同服账号 B 的列表、
  * 直达入口和上传记录都看不到 A；切回 A 重开同一 noteId 恢复正文与录音；
- * 设置取消保留旧会话；成功换服后根导航回到登录。
+ * 设置取消保留旧会话；退出后从门禁登录第二账号时设置页重新显示退出；
+ * 成功换服后旧待传任务仍归原账号/服务器，根导航回到登录。
  */
 class L09LocalOwnershipIsolatedTest {
     private val compose = createAndroidComposeRule<MainActivity>()
@@ -148,10 +149,7 @@ class L09LocalOwnershipIsolatedTest {
         finishEditor()
 
         // 设置里取消未保存的地址修改，必须保留已提交的服务器和旧会话。
-        compose.onNodeWithTag("pim-nav-settings").performClick()
-        compose.waitUntil(60_000) {
-            compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
-        }
+        openSettings()
         val persistedBeforeCancel = serverSettingsStore().getBaseUrl()
         val accessBeforeCancel = tokenManager().snapshot().tokens?.accessToken
         compose.onNodeWithTag("settings-api-address").performScrollTo()
@@ -161,7 +159,10 @@ class L09LocalOwnershipIsolatedTest {
         compose.onNodeWithTag("settings-api-address").assertTextContains(persistedBeforeCancel)
         compose.onNodeWithText("已取消未保存的地址修改。").assertExists()
         assertEquals("取消地址修改不得更换服务器", origin(), aliceSession.serverIdentity)
-        assertEquals("取消地址修改不得更换 access", accessBeforeCancel, tokenManager().snapshot().tokens?.accessToken)
+        assertTrue(
+            "取消地址修改不得更换 access",
+            accessBeforeCancel != null && accessBeforeCancel == tokenManager().snapshot().tokens?.accessToken,
+        )
 
         // 同一服务器的第二个账号：列表、直达入口和上传记录都不得看到甲的本机内容。
         logoutToLoginGate()
@@ -247,10 +248,7 @@ class L09LocalOwnershipIsolatedTest {
 
         // 成功保存不同服务器后，根导航必须清除旧认证并回到登录。
         val secondBase = startSecondServer()
-        compose.onNodeWithTag("pim-nav-settings").performClick()
-        compose.waitUntil(60_000) {
-            compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
-        }
+        openSettings()
         compose.onNodeWithTag("settings-api-address").performScrollTo().performTextReplacement(secondBase)
         closeSoftKeyboard()
         compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
@@ -263,6 +261,15 @@ class L09LocalOwnershipIsolatedTest {
             "成功换服后必须回到登录页",
             compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty(),
         )
+        val pendingAfterServerSwitch =
+            NoteUploadStore.at(context.noBackupFilesDir).jobs().firstOrNull { it.id == pending.id }
+        assertEquals("换服后待传任务必须继续绑定甲账号", aliceId.lowercase(), pendingAfterServerSwitch?.ownerId)
+        assertEquals("换服后待传任务必须继续绑定原服务器", origin(), pendingAfterServerSwitch?.serverIdentity)
+        assertNotEquals(
+            "换服后待传任务不得变成已上传",
+            NoteUploadPhase.Uploaded,
+            pendingAfterServerSwitch?.phase,
+        )
         qaEvent(
             "server-switch",
             mapOf(
@@ -270,6 +277,9 @@ class L09LocalOwnershipIsolatedTest {
                 "to" to secondBase,
                 "loginGate" to "true",
                 "oldTokensCleared" to "true",
+                "pendingOwnerId" to (pendingAfterServerSwitch?.ownerId ?: ""),
+                "pendingServer" to (pendingAfterServerSwitch?.serverIdentity ?: ""),
+                "pendingPhase" to (pendingAfterServerSwitch?.phase?.name ?: ""),
             ),
         )
     }

@@ -94,7 +94,8 @@ internal data class NoteEditHistory(
         }
 
         private fun content(note: NoteDocument): String =
-            JsonObject(note.source - "revision" - NOTE_MATERIAL_SAVED_RECORDINGS).toString()
+            JsonObject(note.source - "revision" - NOTE_MATERIAL_SAVED_RECORDINGS -
+                NOTE_MATERIAL_SAVED_SAMPLES).toString()
 
         private val encodedJson = Json { encodeDefaults = true }
 
@@ -181,7 +182,12 @@ internal class NoteEditHistoryStore(private val root: File) {
 internal fun NoteDocument.withHistoryContent(content: JsonObject): NoteDocument {
     // 录音材料记账不是可撤销内容：撤销/重做只恢复正文，已计入的会话必须继续计入。
     val saved = source[NOTE_MATERIAL_SAVED_RECORDINGS]
-    val restored = if (saved == null) content else JsonObject(content + (NOTE_MATERIAL_SAVED_RECORDINGS to saved))
+    val samples = source[NOTE_MATERIAL_SAVED_SAMPLES]
+    val restored = buildMap<String, kotlinx.serialization.json.JsonElement> {
+        putAll(content)
+        if (saved != null) put(NOTE_MATERIAL_SAVED_RECORDINGS, saved)
+        if (samples != null) put(NOTE_MATERIAL_SAVED_SAMPLES, samples)
+    }
     return copy(source = JsonObject(restored + ("revision" to JsonPrimitive(revision + 1)))).also { it.validate() }
 }
 
@@ -191,7 +197,8 @@ internal fun NoteDocument.withHistoryContent(content: JsonObject): NoteDocument 
  * 当前文档失配，进而让 [NoteEditHistory.matches] 判 false 并丢失 undo/redo 链。
  */
 internal fun JsonObject.comparableContent(): JsonObject =
-    JsonObject(this - "revision" - "lastEditedAtMillis" - NOTE_MATERIAL_SAVED_RECORDINGS)
+    JsonObject(this - "revision" - "lastEditedAtMillis" - NOTE_MATERIAL_SAVED_RECORDINGS -
+        NOTE_MATERIAL_SAVED_SAMPLES)
 
 internal fun NoteDocument.historyEditKey(next: NoteDocument): String {
     val content = source.comparableContent()

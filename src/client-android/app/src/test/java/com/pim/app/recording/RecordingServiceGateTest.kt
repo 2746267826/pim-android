@@ -111,7 +111,7 @@ class RecordingServiceGateTest {
         val recordings = RecordingRepository(app)
         return Robolectric.buildService(RecordingService::class.java).get().apply {
             repository = recordings
-            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptySet<String>() }
+            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptyMap() }
         }
     }
 

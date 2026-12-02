@@ -464,7 +464,9 @@ class NoteFileStore(private val root: File) {
                 zip.putNextEntry(ZipEntry(name)); write(); zip.closeEntry()
             }
             entry("note.json") {
-                zip.write(JsonObject(note.source - NOTE_MATERIAL_SAVED_RECORDINGS).toString().toByteArray(Charsets.UTF_8))
+                val exported = JsonObject(note.source - NOTE_MATERIAL_SAVED_RECORDINGS -
+                    NOTE_MATERIAL_SAVED_SAMPLES)
+                zip.write(exported.toString().toByteArray(Charsets.UTF_8))
             }
             entry("document.md") { zip.write(markdown(note).toByteArray(Charsets.UTF_8)) }
             materials.forEach { path -> entry(path) { File(folder, path).inputStream().use { it.copyTo(zip) } } }

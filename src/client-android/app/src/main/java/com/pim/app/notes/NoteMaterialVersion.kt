@@ -91,7 +91,22 @@ internal fun NoteMaterialEntry.matches(note: NoteDocument, sessions: List<Record
  * 也已写在本机，重试或进程重启后同一会话不得再次推进“最后编辑”。
  */
 internal fun materializedRecordingIds(entries: List<NoteMaterialEntry>, noteId: String): Set<String> =
+    materializedRecordingSamples(entries, noteId).keys
+
+/**
+ * 已落盘版本中每个录音会话的最大样本数。只有当前会话样本数超过这个值，才说明续录新增
+ * 了实际音频；仅重新组包、补传或重试同一份材料不推进会话时钟。
+ */
+internal fun materializedRecordingSamples(
+    entries: List<NoteMaterialEntry>,
+    noteId: String,
+): Map<String, Long> {
+    val samples = mutableMapOf<String, Long>()
     entries.asSequence()
         .filter { it.noteId == noteId }
-        .flatMap { entry -> entry.recordings.asSequence().map { it.id } }
-        .toSet()
+        .flatMap { it.recordings.asSequence() }
+        .forEach { session ->
+            samples[session.id] = maxOf(samples[session.id] ?: 0L, session.samples)
+        }
+    return samples
+}

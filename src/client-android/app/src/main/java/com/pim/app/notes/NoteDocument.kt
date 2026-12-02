@@ -16,6 +16,13 @@ internal fun JsonObject.string(key: String): String = getValue(key).jsonPrimitiv
  */
 internal const val NOTE_MATERIAL_SAVED_RECORDINGS = "materialSavedRecordings"
 
+/**
+ * 同一份本机材料记账的样本数：只有同一会话新增了实际音频并再次成功保存，才允许再次
+ * 推进本篇“最后编辑”。旧账本没有这一项时按“已计入但样本未知”处理，避免升级后把同一
+ * 份音频重复计一次。
+ */
+internal const val NOTE_MATERIAL_SAVED_SAMPLES = "materialSavedSamples"
+
 internal const val INK_LEGACY_COLOR = "#263b85"
 internal const val INK_COLOR_INK = "#252b35"
 internal const val INK_COLOR_RED = "#b8373c"
@@ -59,6 +66,14 @@ data class NoteDocument(val source: JsonObject) {
                 if (validNoteId(id) && millis != null && millis >= 0) id to millis else null
             }.toMap()
 
+    /** 上述会话在最近一次计入时的实际样本数；旧账本缺项时保持未知。 */
+    val materialSavedSamples: Map<String, Long> get() =
+        (source[NOTE_MATERIAL_SAVED_SAMPLES] as? JsonObject).orEmpty()
+            .mapNotNull { (id, value) ->
+                val samples = (value as? JsonPrimitive)?.longOrNull
+                if (validNoteId(id) && samples != null && samples >= 0) id to samples else null
+            }.toMap()
+
     fun withTitle(title: String) = copy(source = JsonObject(source + ("title" to JsonPrimitive(title))))
     fun withBlocks(blocks: List<JsonObject>) = copy(source = JsonObject(source + ("blocks" to JsonArray(blocks))))
     fun withLastEditedAt(millis: Long) = copy(source = JsonObject(source + ("lastEditedAtMillis" to JsonPrimitive(millis))))
@@ -70,10 +85,36 @@ data class NoteDocument(val source: JsonObject) {
     fun withMaterialSavedRecordings(sessionIds: Collection<String>, savedAtMillis: Long): NoteDocument {
         require(savedAtMillis >= 0 && sessionIds.all(::validNoteId)) { "Invalid recording material save" }
         val saved = materialSavedRecordings.toMutableMap()
-        sessionIds.distinct().forEach { saved[it] = savedAtMillis }
+        // 首次计入时刻保持不变；后续新增音频只更新样本账本与“最后编辑”。
+        sessionIds.distinct().forEach { id -> if (id !in saved) saved[id] = savedAtMillis }
         val clock = maxOf(savedAtMillis, lastEditedAtMillis ?: savedAtMillis)
         val withSaves = JsonObject(source + (NOTE_MATERIAL_SAVED_RECORDINGS to
             JsonObject(saved.mapValues { (_, millis) -> JsonPrimitive(millis) })))
+        return copy(source = JsonObject(withSaves + ("lastEditedAtMillis" to JsonPrimitive(clock))))
+    }
+
+    /**
+     * 把会话身份、实际样本数与本次保存时钟写进同一份来源，并推进本篇“最后编辑”。
+     * 会话的首次计入时刻保持不变；时钟保持单调：若本机时钟回拨，文档时钟不退回。
+     */
+    fun withMaterialSavedRecordings(sessionSamples: Map<String, Long>, savedAtMillis: Long): NoteDocument {
+        require(savedAtMillis >= 0 &&
+            sessionSamples.all { (id, samples) -> validNoteId(id) && samples >= 0 }) {
+            "Invalid recording material save"
+        }
+        val saved = materialSavedRecordings.toMutableMap()
+        val counted = materialSavedSamples.toMutableMap()
+        sessionSamples.forEach { (id, samples) ->
+            if (id !in saved) saved[id] = savedAtMillis
+            counted[id] = samples
+        }
+        val clock = maxOf(savedAtMillis, lastEditedAtMillis ?: savedAtMillis)
+        val withSaves = JsonObject(source + mapOf(
+            NOTE_MATERIAL_SAVED_RECORDINGS to
+                JsonObject(saved.mapValues { (_, millis) -> JsonPrimitive(millis) }),
+            NOTE_MATERIAL_SAVED_SAMPLES to
+                JsonObject(counted.mapValues { (_, samples) -> JsonPrimitive(samples) }),
+        ))
         return copy(source = JsonObject(withSaves + ("lastEditedAtMillis" to JsonPrimitive(clock))))
     }
     fun replaceBlock(id: String, transform: (JsonObject) -> JsonObject): NoteDocument {

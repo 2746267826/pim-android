@@ -32,7 +32,11 @@ class NoteSearchRepository @Inject constructor(
     private val sessions: TokenManager,
     private val settings: ServerSettingsStore,
 ) {
+    /** Test seam for the narrow window between IO validation and the main-thread publish. */
+    internal var afterResponseValidatedForTests: (() -> Unit)? = null
+
     fun currentTarget(): BoundUploadSession? = target()?.binding
+    fun currentSearchTarget(): BoundNoteSearchTarget? = target()
 
     fun target(): BoundNoteSearchTarget? = runCatching {
         val origin = PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
@@ -52,6 +56,7 @@ class NoteSearchRepository @Inject constructor(
     }.getOrNull()
 
     suspend fun search(
+        expected: BoundNoteSearchTarget,
         query: String,
         match: NoteSearchMatch,
         sort: NoteSearchSort,
@@ -61,7 +66,6 @@ class NoteSearchRepository @Inject constructor(
         val normalized = query.trim()
         require(normalized.isNotEmpty()) { "请输入搜索关键词" }
         require(page >= 1 && pageSize in 1..MAX_PAGE_SIZE) { "搜索分页参数无效" }
-        val expected = target() ?: throw IOException("请登录后搜索服务器笔记")
         checkCurrent(expected)
         try {
             val response = clients.noteSearchApiService(expected.binding).search(
@@ -112,13 +116,15 @@ class NoteSearchRepository @Inject constructor(
                 throw InvalidSearchResponseException("搜索响应中的总页数无效")
             }
             val hits = group.items.map(::toHit)
+            checkCurrent(expected)
+            afterResponseValidatedForTests?.invoke()
             NoteSearchPage(
                 items = hits,
                 totalCount = group.totalCount,
                 page = data.page,
                 pageSize = data.pageSize,
                 totalPages = data.totalPages,
-                binding = expected.binding,
+                target = expected,
             )
         } catch (error: NoteSearchRequestException) {
             throw error
@@ -161,10 +167,7 @@ class NoteSearchRepository @Inject constructor(
             throw InvalidSearchResponseException("搜索响应包含无效笔记身份")
         }
         val locations = item.fieldLocations.orEmpty()
-        if (locations.any { location ->
-                val index = location.index
-                index != null && index <= 0
-            }) {
+        if (locations.any { location -> !validFieldLocation(location) }) {
             throw InvalidSearchResponseException("搜索响应包含无效命中位置")
         }
         val primary = preferredField(locations)
@@ -179,6 +182,21 @@ class NoteSearchRepository @Inject constructor(
             index = primary?.index,
             updatedAt = item.updatedAt,
         )
+    }
+
+    /**
+     * The server owns the location model. API-built transcript hits are zero-based
+     * (a successful transcription can legitimately point at index 0), while the
+     * editable body and its derived prose stay one-based. Unknown prose fields keep
+     * the strict one-based default instead of being silently accepted.
+     */
+    private fun validFieldLocation(location: SearchFieldLocation): Boolean {
+        val index = location.index ?: return true
+        return when (location.field) {
+            "transcript" -> index >= 0
+            "title", "tags" -> true
+            else -> index > 0
+        }
     }
 
     private fun preferredField(locations: List<SearchFieldLocation>): SearchFieldLocation? {

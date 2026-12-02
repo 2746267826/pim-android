@@ -69,7 +69,7 @@ class NoteSearchRepositoryTest {
     fun searchUsesTheFormalContractAndMapsServerOwnedFieldLocations() = runBlocking {
         server.enqueue(MockResponse().setBody(success(ITEM)))
 
-        val page = repository.search(" 梯度 ", NoteSearchMatch.All, NoteSearchSort.RecentEdited, 2)
+        val page = repository.search(repository.target()!!, " 梯度 ", NoteSearchMatch.All, NoteSearchSort.RecentEdited, 2)
 
         val request = server.takeRequest()
         assertEquals(
@@ -91,7 +91,7 @@ class NoteSearchRepositoryTest {
                 PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin,
                 ownerA,
             ),
-            page.binding,
+            page.target.binding,
         )
     }
 
@@ -105,7 +105,7 @@ class NoteSearchRepositoryTest {
               "generatedAt":"2026-11-29T00:00:00Z"}}
         """.trimIndent()))
 
-        val page = repository.search("不存在", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
+        val page = repository.search(repository.target()!!, "不存在", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
 
         assertTrue(page.items.isEmpty())
         assertEquals(0, page.totalCount)
@@ -120,7 +120,7 @@ class NoteSearchRepositoryTest {
         )))
 
         try {
-            repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.RecentEdited, 2)
+            repository.search(repository.target()!!, "梯度", NoteSearchMatch.All, NoteSearchSort.RecentEdited, 2)
             fail("mismatched page echo must be rejected")
         } catch (error: NoteSearchRequestException) {
             assertEquals("搜索响应与请求条件不一致", error.failure.message)
@@ -135,7 +135,7 @@ class NoteSearchRepositoryTest {
         ))))
 
         try {
-            repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.RecentEdited, 2)
+            repository.search(repository.target()!!, "梯度", NoteSearchMatch.All, NoteSearchSort.RecentEdited, 2)
             fail("invalid note identity must be rejected")
         } catch (error: NoteSearchRequestException) {
             assertEquals("搜索响应包含无效笔记身份", error.failure.message)
@@ -155,7 +155,7 @@ class NoteSearchRepositoryTest {
         """.trimIndent()))
 
         try {
-            repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
+            repository.search(repository.target()!!, "梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
             fail("domain failure must be surfaced")
         } catch (error: NoteSearchRequestException) {
             assertEquals("50001", error.failure.code)
@@ -171,7 +171,7 @@ class NoteSearchRepositoryTest {
             .addHeader("X-Correlation-Id", "corr-search-503"))
 
         try {
-            repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
+            repository.search(repository.target()!!, "梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
             fail("503 must be surfaced")
         } catch (error: NoteSearchRequestException) {
             assertEquals("服务暂不可用（503）", error.failure.message)
@@ -191,7 +191,7 @@ class NoteSearchRepositoryTest {
         }), tokens, settings)
 
         try {
-            isolated.search("梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
+            isolated.search(isolated.target()!!, "梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
             fail("session switch must stop the query")
         } catch (_: NoteSearchSessionChangedException) {
         } catch (_: UploadSessionChangedException) {
@@ -209,8 +209,9 @@ class NoteSearchRepositoryTest {
                 server.enqueue(MockResponse()
                     .setHeadersDelay(2, TimeUnit.SECONDS)
                     .setBody(success(ITEM)))
+                val captured = repository.target()!!
                 val request = async(Dispatchers.IO) {
-                    repository.search("梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
+                    repository.search(captured, "梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
                 }
 
                 assertTrue(server.takeRequest(5, TimeUnit.SECONDS) != null)
@@ -233,6 +234,91 @@ class NoteSearchRepositoryTest {
         assertEquals(ownerA, first?.ownerId)
         assertEquals(ownerB, second?.ownerId)
         assertTrue(first != second)
+    }
+
+    @Test
+    fun transcriptZeroIndexIsValidWhileABodyHitOnTheSamePageStillMaps() = runBlocking {
+        server.enqueue(MockResponse().setBody(successItems(ITEM, TRANSCRIPT_ITEM)))
+
+        val page = repository.search(
+            repository.target()!!,
+            "梯度",
+            NoteSearchMatch.All,
+            NoteSearchSort.RecentEdited,
+            2,
+        )
+
+        assertEquals(2, page.items.size)
+        val body = page.items.single { it.noteId == noteId }
+        assertEquals("body", body.field)
+        assertEquals(2, body.index)
+        val transcript = page.items.single { it.noteId == transcriptNoteId }
+        assertEquals("transcript", transcript.field)
+        assertEquals(0, transcript.index)
+        assertEquals("转写", transcript.fields.single().label)
+        assertEquals(0, transcript.fields.single().index)
+    }
+
+    @Test
+    fun bodyZeroIndexStillFailsTheWholePage() = runBlocking {
+        server.enqueue(MockResponse().setBody(success(ITEM.replace(
+            "{\"field\":\"body\",\"label\":\"正文\",\"index\":2}",
+            "{\"field\":\"body\",\"label\":\"正文\",\"index\":0}",
+        ))))
+
+        try {
+            repository.search(
+                repository.target()!!,
+                "梯度",
+                NoteSearchMatch.All,
+                NoteSearchSort.RecentEdited,
+                2,
+            )
+            fail("body index 0 must keep the page-level failure")
+        } catch (error: NoteSearchRequestException) {
+            assertEquals("搜索响应包含无效命中位置", error.failure.message)
+        }
+    }
+
+    @Test
+    fun summaryAndOverviewZeroIndexesKeepTheirOneBasedBoundary() = runBlocking {
+        for (field in listOf("summary", "overview")) {
+            server.enqueue(MockResponse().setBody(success(ITEM.replace(
+                "{\"field\":\"body\",\"label\":\"正文\",\"index\":2}",
+                "{\"field\":\"$field\",\"label\":\"摘要\",\"index\":0}",
+            ))))
+            try {
+                repository.search(
+                    repository.target()!!,
+                    "梯度",
+                    NoteSearchMatch.All,
+                    NoteSearchSort.RecentEdited,
+                    2,
+                )
+                fail("$field index 0 must keep the page-level failure")
+            } catch (error: NoteSearchRequestException) {
+                assertEquals("搜索响应包含无效命中位置", error.failure.message)
+            }
+        }
+    }
+
+    @Test
+    fun capturedTargetIsNotSentToAnotherServerRoot() = runBlocking {
+        val captured = repository.target()!!
+        val second = MockWebServer().apply { start() }
+        try {
+            settings.setBaseUrl(second.url("/api/v1/").toString())
+            owner(ownerB, "access-b")
+
+            try {
+                repository.search(captured, "梯度", NoteSearchMatch.All, NoteSearchSort.Relevance, 1)
+                fail("a target captured on server A must never be sent to server B")
+            } catch (_: NoteSearchSessionChangedException) {
+            }
+            assertEquals(0, second.requestCount)
+        } finally {
+            second.shutdown()
+        }
     }
 
     private fun provider(beforeAuth: (() -> Unit)? = null): ApiClientProvider {
@@ -266,7 +352,19 @@ class NoteSearchRepositoryTest {
           "generatedAt":"2026-11-29T00:00:00Z"}}
     """.trimIndent()
 
+    private fun successItems(vararg items: String): String {
+        val joined = items.joinToString(",")
+        return """
+            {"code":0,"message":"ok","timestamp":"2026-11-29T00:00:00Z","data":{
+              "items":[$joined],"page":2,"pageSize":20,"totalCount":45,"totalPages":3,
+              "query":"梯度","scope":"note","match":"all","sort":"recent_edited",
+              "groups":[{"domain":"note","label":"笔记","totalCount":45,"items":[$joined]}],
+              "generatedAt":"2026-11-29T00:00:00Z"}}
+        """.trimIndent()
+    }
+
     companion object {
+        private const val transcriptNoteId = "22222222-2222-4222-8222-222222222222"
         private const val ITEM = """
             {"id":"11111111-1111-4111-8111-111111111111","moduleName":"notes","type":"note",
              "title":"梯度与学习率","snippet":"梯度下降的课堂记录",
@@ -275,6 +373,15 @@ class NoteSearchRepositoryTest {
              "matchedFields":["正文"],"sourceState":"server",
              "updatedAt":"2026-11-29T00:00:00Z","createdAt":"2026-11-28T00:00:00Z",
              "score":58.0,"sortKey":"note|11111111-1111-4111-8111-111111111111"}
+        """
+        private const val TRANSCRIPT_ITEM = """
+            {"id":"22222222-2222-4222-8222-222222222222","moduleName":"notes","type":"note",
+             "title":"课堂转写","snippet":"梯度出现在成功转写里",
+             "url":"/native-notes?note=22222222-2222-4222-8222-222222222222",
+             "domain":"note","fieldLocations":[{"field":"transcript","label":"转写","index":0}],
+             "matchedFields":["转写"],"sourceState":"server",
+             "updatedAt":"2026-11-29T00:00:00Z","createdAt":"2026-11-28T00:00:00Z",
+             "score":41.0,"sortKey":"note|22222222-2222-4222-8222-222222222222"}
         """
     }
 }

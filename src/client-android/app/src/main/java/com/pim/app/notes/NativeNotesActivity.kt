@@ -273,7 +273,7 @@ class NativeNotesActivity : ComponentActivity() {
             noteId = id,
             query = intent.getStringExtra(SEARCH_QUERY).orEmpty(),
             field = field,
-            index = intent.getIntExtra(SEARCH_INDEX, 0).takeIf { it > 0 },
+            index = intent.getIntExtra(SEARCH_INDEX, -1).takeIf { it >= 0 },
         ))
     }
 
@@ -491,7 +491,7 @@ class NativeNotesActivity : ComponentActivity() {
             .putExtra(NOTE_ID, id)
             .putExtra(FROM_LIBRARY, fromLibrary)
             .putExtra(SEARCH_FIELD, searchField)
-            .putExtra(SEARCH_INDEX, searchIndex ?: 0)
+            .putExtra(SEARCH_INDEX, searchIndex ?: -1)
             .putExtra(SEARCH_QUERY, searchQuery)
             .apply {
                 if (id != null) data = Uri.Builder().scheme("pim-note").authority("local").appendPath(id).build()

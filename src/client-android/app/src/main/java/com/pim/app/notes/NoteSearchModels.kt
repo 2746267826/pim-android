@@ -42,7 +42,7 @@ data class NoteSearchPage(
     val page: Int,
     val pageSize: Int,
     val totalPages: Int,
-    val binding: BoundUploadSession,
+    val target: BoundNoteSearchTarget,
 )
 
 data class NoteSearchUiState(
@@ -59,9 +59,11 @@ data class NoteSearchUiState(
     val totalPages: Int = 0,
     val error: NoteSearchFailure? = null,
     val retryPage: Int? = null,
-    val binding: BoundUploadSession? = null,
+    val target: BoundNoteSearchTarget? = null,
+    val searchGeneration: Long = 0,
 ) {
     val hasMore: Boolean get() = page > 0 && page < totalPages
+    val binding: BoundUploadSession? get() = target?.binding
 }
 
 internal fun mergeNoteSearchHits(

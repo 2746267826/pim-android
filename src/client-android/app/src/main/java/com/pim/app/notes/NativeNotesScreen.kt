@@ -116,15 +116,18 @@ fun NativeNotesScreen(
                 val keyboard = LocalSoftwareKeyboardController.current
                 val list = rememberLazyListState()
                 val activeSearchTarget = searchTarget?.takeIf { it.noteId == note.id }
-                val searchTargetBlock = activeSearchTarget?.index?.let { note.blocks.getOrNull(it - 1) }
-                LaunchedEffect(note.id, activeSearchTarget) {
+                val searchResolution = activeSearchTarget?.let { target ->
+                    resolveNoteSearchTarget(
+                        target = target,
+                        blocks = note.blocks,
+                        dirty = state.savedRevisions[note.id] != note.revision ||
+                            note.id in state.errors || note.id in state.saveProblems,
+                    )
+                }
+                LaunchedEffect(note.id, activeSearchTarget, searchResolution?.scrollItemIndex, note.revision) {
                     if (activeSearchTarget == null) return@LaunchedEffect
-                    val item = when (activeSearchTarget.field) {
-                        "body" -> if (searchTargetBlock != null) (activeSearchTarget.index ?: 0) + 1 else 0
-                        "title", "tags" -> 0
-                        else -> 0
-                    }
-                    list.scrollToItem(item.coerceAtLeast(0))
+                    val item = searchResolution?.scrollItemIndex ?: return@LaunchedEffect
+                    list.scrollToItem(item)
                 }
                 var viewportBounds by remember { mutableStateOf<Rect?>(null) }
                 val saved = state.savedRevisions[note.id] == note.revision && !editor.pending && !committing
@@ -215,17 +218,15 @@ fun NativeNotesScreen(
                                         }
                                         activeSearchTarget?.let { target ->
                                             val fieldLabel = noteSearchFieldLabel(target.field)
-                                            val location = when {
-                                                target.field == "body" && searchTargetBlock != null ->
-                                                    "已定位到正文第 ${target.index} 块"
-                                                target.field == "title" || target.field == "tags" ->
-                                                    "已在笔记头部显示命中来源"
-                                                target.field == "body" ->
-                                                    "未找到该正文块，可能已被其他修改替换"
-                                                else ->
-                                                    "该内容不在当前正文编辑页展示，请从对应处理页查看"
-                                            }
-                                            PimStatusBanner("全文搜索命中：$fieldLabel。$location。", PimStatusTone.Info)
+                                            val resolution = searchResolution ?: NoteSearchTargetResolution(
+                                                scrollItemIndex = null,
+                                                located = false,
+                                                message = "命中位置待核对",
+                                            )
+                                            PimStatusBanner(
+                                                "全文搜索命中：$fieldLabel。${resolution.message}。",
+                                                if (resolution.located) PimStatusTone.Info else PimStatusTone.Warning,
+                                            )
                                         }
                                         recording.problem?.takeIf { ownSession != null }?.let {
                                             PimStatusBanner(it.message, PimStatusTone.Error)

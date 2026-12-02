@@ -72,6 +72,8 @@ class NotesViewModel @Inject constructor(
     private val mutableSearchTarget = MutableStateFlow<NativeNoteSearchTarget?>(null)
     val searchTarget = mutableSearchTarget.asStateFlow()
     private var noteSearchGeneration = 0L
+    internal var restoreFromSearchOverrideForTests:
+        (suspend (String, BoundNoteSearchTarget) -> NoteDocument)? = null
 
     init {
         viewModelScope.launch {
@@ -109,24 +111,26 @@ class NotesViewModel @Inject constructor(
      */
     fun revalidateNoteSearchSession() {
         val current = mutableNoteSearch.value
-        if (current.binding == null) return
-        if (noteSearch.currentTarget() == current.binding) return
-        noteSearchGeneration += 1
-        mutableNoteSearch.value = NoteSearchUiState(
-            visible = current.visible,
-            error = NoteSearchFailure(
-                message = "账号或服务器已切换，旧搜索结果已清除；请重新搜索。",
-                retryable = false,
-            ),
-        )
-        mutableSearchTarget.value = null
+        val expected = current.target ?: return
+        if (noteSearch.currentSearchTarget() == expected) return
+        resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
     }
 
     fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
+        startSearch(noteSearch.currentSearchTarget(), query, match, sort)
+    }
+
+    private fun startSearch(
+        expected: BoundNoteSearchTarget?,
+        query: String,
+        match: NoteSearchMatch,
+        sort: NoteSearchSort,
+    ) {
         val normalized = query.trim()
         if (normalized.isEmpty()) return
-        val binding = noteSearch.currentTarget()
-        if (binding == null) {
+        mutableSearchTarget.value = null
+        if (expected == null) {
+            noteSearchGeneration += 1
             mutableNoteSearch.value = NoteSearchUiState(
                 visible = mutableNoteSearch.value.visible,
                 query = normalized,
@@ -151,12 +155,13 @@ class NotesViewModel @Inject constructor(
             totalPages = 0,
             error = null,
             retryPage = null,
-            binding = binding,
+            target = expected,
+            searchGeneration = generation,
         )
         viewModelScope.launch {
             try {
-                val result = noteSearch.search(normalized, match, sort, 1)
-                if (generation != noteSearchGeneration) return@launch
+                val result = noteSearch.search(expected, normalized, match, sort, 1)
+                if (!retainSearchRequest(expected, generation)) return@launch
                 mutableNoteSearch.value = mutableNoteSearch.value.copy(
                     loading = false,
                     items = mergeNoteSearchHits(emptyList(), result.items),
@@ -165,22 +170,23 @@ class NotesViewModel @Inject constructor(
                     totalPages = result.totalPages,
                     error = null,
                     retryPage = null,
-                    binding = result.binding,
+                    target = expected,
+                    searchGeneration = generation,
                 )
             } catch (error: CancellationException) {
                 throw error
             } catch (error: NoteSearchRequestException) {
-                if (generation != noteSearchGeneration) return@launch
+                if (!retainSearchRequest(expected, generation)) return@launch
                 mutableNoteSearch.value = mutableNoteSearch.value.copy(
                     loading = false,
                     error = error.failure,
                     retryPage = 1,
                 )
             } catch (error: NoteSearchSessionChangedException) {
-                if (generation != noteSearchGeneration) return@launch
+                if (!retainSearchRequest(expected, generation)) return@launch
                 resetSearchAfterSessionChange(error.message)
             } catch (error: Exception) {
-                if (generation != noteSearchGeneration) return@launch
+                if (!retainSearchRequest(expected, generation)) return@launch
                 mutableNoteSearch.value = mutableNoteSearch.value.copy(
                     loading = false,
                     error = NoteSearchFailure(error.message ?: "搜索失败，请重试", retryable = true),
@@ -193,38 +199,42 @@ class NotesViewModel @Inject constructor(
     fun loadMoreNoteSearch() {
         val current = mutableNoteSearch.value
         if (current.loading || current.loadingMore || !current.hasMore) return
-        val generation = noteSearchGeneration
+        val expected = current.target ?: return
+        val generation = current.searchGeneration
+        if (!retainSearchRequest(expected, generation)) return
         val nextPage = current.page + 1
         mutableNoteSearch.value = current.copy(loadingMore = true, error = null, retryPage = null)
         viewModelScope.launch {
             try {
-                val result = noteSearch.search(current.query, current.match, current.sort, nextPage)
-                if (generation != noteSearchGeneration) return@launch
-                mutableNoteSearch.value = mutableNoteSearch.value.copy(
+                val result = noteSearch.search(expected, current.query, current.match, current.sort, nextPage)
+                if (!retainSearchRequest(expected, generation)) return@launch
+                val published = mutableNoteSearch.value
+                mutableNoteSearch.value = published.copy(
                     loadingMore = false,
-                    items = mergeNoteSearchHits(current.items, result.items),
+                    items = mergeNoteSearchHits(published.items, result.items),
                     totalCount = result.totalCount,
                     page = result.page,
                     totalPages = result.totalPages,
                     error = null,
                     retryPage = null,
-                    binding = result.binding,
+                    target = expected,
+                    searchGeneration = generation,
                 )
             } catch (error: CancellationException) {
                 throw error
             } catch (error: NoteSearchRequestException) {
-                if (generation != noteSearchGeneration) return@launch
+                if (!retainSearchRequest(expected, generation)) return@launch
                 mutableNoteSearch.value = mutableNoteSearch.value.copy(
                     loadingMore = false,
                     error = error.failure,
                     retryPage = nextPage,
                 )
             } catch (error: NoteSearchSessionChangedException) {
-                if (generation != noteSearchGeneration) return@launch
+                if (!retainSearchRequest(expected, generation)) return@launch
                 resetSearchAfterSessionChange(error.message)
             } catch (error: Exception) {
-                if (generation != noteSearchGeneration) return@launch
-                mutableNoteSearch.value = current.copy(
+                if (!retainSearchRequest(expected, generation)) return@launch
+                mutableNoteSearch.value = mutableNoteSearch.value.copy(
                     loadingMore = false,
                     error = NoteSearchFailure(error.message ?: "加载更多失败，请重试", retryable = true),
                     retryPage = nextPage,
@@ -236,17 +246,19 @@ class NotesViewModel @Inject constructor(
     fun retryNoteSearch() {
         val current = mutableNoteSearch.value
         if (current.retryPage != null && current.retryPage > 1) loadMoreNoteSearch()
-        else searchNotes(current.query, current.match, current.sort)
+        else startSearch(current.target, current.query, current.match, current.sort)
     }
 
     fun openNoteSearchResult(hit: NoteSearchHit, onOpened: (NativeNoteSearchTarget) -> Unit) {
         if (busy.value) return
         val search = mutableNoteSearch.value
-        if (search.binding == null || noteSearch.currentTarget() != search.binding) {
+        val expected = search.target
+        if (expected == null || noteSearch.currentSearchTarget() != expected) {
             resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
             tell("账号或服务器已切换，未打开旧搜索结果")
             return
         }
+        val generation = search.searchGeneration
         val target = NativeNoteSearchTarget(
             noteId = hit.noteId,
             query = search.query,
@@ -258,22 +270,23 @@ class NotesViewModel @Inject constructor(
             mutableBusy.value = true
             try {
                 if (!notes.state.value.documents.containsKey(hit.noteId)) {
-                    cloudNotes.restoreFromSearch(hit.noteId)
+                    restoreFromSearchOverrideForTests?.invoke(hit.noteId, expected)
+                        ?: cloudNotes.restoreFromSearch(hit.noteId, expected)
+                    if (!retainSearchRequest(expected, generation)) return@launch
                     notes.reload()
+                    if (!retainSearchRequest(expected, generation)) return@launch
                 } else {
                     tell("本机已有这篇笔记，已打开本机副本；服务器最新内容不会自动覆盖本机。")
                 }
-                if (noteSearch.currentTarget() == search.binding) {
+                if (retainSearchRequest(expected, generation)) {
                     opened = target
                 } else {
-                    resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
+                    return@launch
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (noteSearch.currentTarget() != search.binding) {
-                    resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
-                } else {
+                if (retainSearchRequest(expected, generation)) {
                     tell(error.message ?: "云端笔记安全校验未通过，未安装空白或损坏内容")
                 }
             } finally {
@@ -281,6 +294,22 @@ class NotesViewModel @Inject constructor(
             }
             opened?.let(onOpened)
         }
+    }
+
+    /**
+     * A page is publishable only while the exact immutable owner/server identity
+     * and search generation that started it are still current. An identity switch
+     * clears every old title, excerpt, page cursor and open target instead of
+     * merging the late response into the new account.
+     */
+    private fun retainSearchRequest(expected: BoundNoteSearchTarget, generation: Long): Boolean {
+        if (generation != noteSearchGeneration) return false
+        if (noteSearch.currentSearchTarget() != expected) {
+            resetSearchAfterSessionChange("账号或服务器已切换，旧搜索结果已清除；请重新搜索。")
+            return false
+        }
+        val current = mutableNoteSearch.value
+        return current.searchGeneration == generation && current.target == expected
     }
 
     private fun resetSearchAfterSessionChange(message: String?) {
@@ -305,11 +334,24 @@ class NotesViewModel @Inject constructor(
 
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
+        val expected = cloudNotes.target()
+        if (expected == null) {
+            tell("请登录后打开云端笔记")
+            return
+        }
         viewModelScope.launch {
             mutableBusy.value = true
             try {
                 val restored = cloudNotes.restore(noteId)
+                if (cloudNotes.target() != expected) {
+                    tell("账号或服务器已切换，未打开旧身份下载的云端笔记")
+                    return@launch
+                }
                 notes.reload()
+                if (cloudNotes.target() != expected) {
+                    tell("账号或服务器已切换，未打开旧身份下载的云端笔记")
+                    return@launch
+                }
                 open(restored.id)
                 onRestored(restored.id)
                 if (cloudNotes.hasReadOnlyRecordingArchive(noteId)) {

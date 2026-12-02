@@ -223,6 +223,53 @@ class NativeNotesDocumentTest {
         }
     }
 
+    @Test fun unsynchronizedLocalBlocksDoNotClaimTheServerSearchPosition() {
+        create()
+        val first = markdownBlock("服务器第一段")
+        val second = markdownBlock("服务器第二段唯一词")
+        compose.runOnUiThread {
+            model.notes.update(note().id) { it.withBlocks(listOf(first, second)).nextRevision() }
+        }
+        saved()
+        compose.runOnUiThread {
+            model.notes.update(note().id) {
+                it.withBlocks(listOf(markdownBlock("本机插在命中之前的无匹配块"), first, second)).nextRevision()
+            }
+        }
+        val dirty = note()
+        assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
+
+        compose.runOnUiThread {
+            model.openSearchTarget(NativeNoteSearchTarget(dirty.id, "唯一词", "body", 2))
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("位置待核对", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(compose.onAllNodes(hasText("已定位到正文", substring = true)).fetchSemanticsNodes().isEmpty())
+        assertEquals("the unsynchronized local body must stay untouched", dirty.blocks, note().blocks)
+        assertEquals(dirty.revision, note().revision)
+        assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
+    }
+
+    @Test fun synchronizedLocalBlockStillReportsTheSearchPosition() {
+        create()
+        val first = markdownBlock("服务器第一段")
+        val second = markdownBlock("服务器第二段唯一词")
+        compose.runOnUiThread {
+            model.notes.update(note().id) { it.withBlocks(listOf(first, second)).nextRevision() }
+        }
+        saved()
+        val clean = note()
+
+        compose.runOnUiThread {
+            model.openSearchTarget(NativeNoteSearchTarget(clean.id, "唯一词", "body", 2))
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("已定位到正文第 2 块", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(compose.onAllNodes(hasText("位置待核对", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+
     private fun create() {
         compose.waitUntil(10_000) { model.notes.state.value.loaded }
         compose.onNodeWithTag("notes-create").performClick()

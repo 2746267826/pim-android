@@ -60,6 +60,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val initialization = Mutex()
     private val writes = Mutex()
 
+    /** Test seams for deterministic reload/checkpoint interleavings. */
+    internal var checkpointBeforeSamplingForTests: (() -> Unit)? = null
+    internal var checkpointFailureForTests: (() -> Unit)? = null
+
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
         scope.launch {
@@ -125,24 +129,90 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     suspend fun reload() = withContext(Dispatchers.IO) {
-        synchronized(this@NoteRepository) {
+        writes.withLock {
             val entries = store.entries()
-            val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-            val restored = mutableMapOf<String, NoteEditHistory>()
-            documents.forEach { (id, document) ->
-                if (NoteEditHistory.canStore(document)) {
-                    runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+            val diskDocuments = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
+            val diskHistories = mutableMapOf<String, NoteEditHistory>()
+            val diskUnavailable = mutableMapOf<String, NoteHistoryUnavailableReason>()
+            diskDocuments.forEach { (id, document) ->
+                if (!NoteEditHistory.canStore(document)) {
+                    diskUnavailable[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
+                } else if (!editHistory.exists(id)) {
+                    diskHistories[id] = NoteEditHistory.initial(document)
+                } else {
+                    val restored = runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()
+                    if (restored == null || restored.noteId != id) {
+                        diskUnavailable[id] = NoteHistoryUnavailableReason.DamagedJournal
+                    } else {
+                        diskHistories[id] = restored
+                    }
                 }
             }
-            histories.clear()
-            histories.putAll(restored)
-            mutableState.value = state.value.copy(
-                loaded = true,
-                entries = entries,
-                documents = documents,
-                savedRevisions = documents.mapValues { it.value.revision },
-                editHistory = documents.mapValues { (id, _) -> histories[id]?.availability() ?: NoteHistoryAvailability() },
-            )
+            synchronized(this@NoteRepository) {
+                val before = state.value
+                // A whole-database reload is used after restoring another note. It must
+                // never replace an in-memory revision that is still waiting for (or
+                // failed) persistence with an older disk copy. The repository lock is
+                // shared with checkpoint sampling, so "not yet sampled" is covered too.
+                val dirtyIds = before.documents.values.mapNotNull { document ->
+                    document.id.takeIf {
+                        before.savedRevisions[it] != document.revision ||
+                            it in before.errors ||
+                            it in before.saveProblems
+                    }
+                }.toSet()
+                val mergedDocuments = LinkedHashMap<String, NoteDocument>()
+                val mergedEntries = mutableListOf<NoteEntry>()
+                before.entries.forEach { entry ->
+                    if (entry.id in dirtyIds) {
+                        val document = before.documents[entry.id] ?: return@forEach
+                        mergedDocuments[entry.id] = document
+                        mergedEntries += entry
+                    }
+                }
+                before.documents.forEach { (id, document) ->
+                    if (id in dirtyIds && id !in mergedDocuments) {
+                        mergedDocuments[id] = document
+                        mergedEntries += NoteEntry(id, document.title)
+                    }
+                }
+                diskDocuments.forEach { (id, document) ->
+                    if (id !in dirtyIds) {
+                        mergedDocuments[id] = document
+                        mergedEntries += entries.first { it.id == id }
+                    }
+                }
+                histories.keys.removeAll { it !in dirtyIds }
+                histories.putAll(diskHistories.filterKeys { it !in dirtyIds })
+                val mergedSavedRevisions = diskDocuments
+                    .filterKeys { it !in dirtyIds }
+                    .mapValues { it.value.revision }
+                    .toMutableMap()
+                dirtyIds.forEach { id ->
+                    val saved = before.savedRevisions[id]
+                    if (saved == null) mergedSavedRevisions.remove(id) else mergedSavedRevisions[id] = saved
+                }
+                val mergedHistoryUnavailable = diskUnavailable
+                    .filterKeys { it !in dirtyIds }
+                    .toMutableMap()
+                dirtyIds.forEach { id ->
+                    before.historyUnavailable[id]?.let { mergedHistoryUnavailable[id] = it }
+                }
+                mutableState.value = before.copy(
+                    loaded = true,
+                    entries = mergedEntries,
+                    documents = mergedDocuments,
+                    savedRevisions = mergedSavedRevisions,
+                    editHistory = mergedDocuments.mapValues { (id, _) ->
+                        histories[id]?.takeIf { it.matches(mergedDocuments.getValue(id)) }?.availability()
+                            ?: before.editHistory[id]
+                            ?: NoteHistoryAvailability()
+                    },
+                    historyUnavailable = mergedHistoryUnavailable,
+                    errors = before.errors.filterTo(mutableSetOf()) { it in dirtyIds },
+                    saveProblems = before.saveProblems.filterKeys { it in dirtyIds },
+                )
+            }
         }
     }
 
@@ -169,7 +239,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     fun removeInsertion(token: String) = store.removeInsertion(token)
 
     suspend fun checkpoint(id: String): NoteDocument = withContext(Dispatchers.IO) {
+        checkpointBeforeSamplingForTests?.invoke()
         writes.withLock {
+            checkpointFailureForTests?.invoke()
             // Capture the note and its journal under the same repository lock. A history
             // snapshot can then never be paired with a different note revision.
             val (note, history) = synchronized(this@NoteRepository) {

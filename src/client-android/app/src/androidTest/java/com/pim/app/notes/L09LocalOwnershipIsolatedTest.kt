@@ -57,6 +57,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -409,19 +410,30 @@ class L09LocalOwnershipIsolatedTest {
                 lateDiskRead.complete(Unit)
                 releaseLateDiskRead.await()
             }
+            val bobProjectionBeforeLateReload = notes.state.value
             releaseReload.complete(Unit)
             runBlocking { withTimeout(30_000) { lateDiskRead.await() } }
 
             assertEquals("迟到重载不得把仓库切回甲", bobTarget.binding, notes.state.value.binding)
             assertEquals("迟到重载不得把账号切回甲", "notes-qa-bob", notes.state.value.ownerName)
-            assertFalse("迟到重载发布前必须处于未完成状态", notes.state.value.loaded)
+            // #118 made reload() an in-place refresh when the same identity is already
+            // loaded, so loaded stays true here. The invariant is that the blocked
+            // refresh must not publish anything, least of all Alice's projection.
+            assertSame(
+                "迟到重载在磁盘读取完成前不得发布新投影",
+                bobProjectionBeforeLateReload,
+                notes.state.value,
+            )
             assertFalse("迟到重载不得发布甲的文档", notes.state.value.documents.containsKey(noteId))
             assertFalse("迟到重载不得发布甲的列表项", notes.state.value.entries.any { it.id == noteId })
 
             releaseLateDiskRead.complete(Unit)
             compose.waitUntil(60_000) {
                 val state = notes.state.value
-                state.loaded && state.binding == bobTarget.binding && state.ownerName == "notes-qa-bob"
+                state !== bobProjectionBeforeLateReload &&
+                    state.loaded &&
+                    state.binding == bobTarget.binding &&
+                    state.ownerName == "notes-qa-bob"
             }
             notes.diskReadGate = null
 

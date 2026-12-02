@@ -5,7 +5,7 @@ name: B05-B07 Photo API 26-29 Matrix
 # legacy API levels whose AtomicFile.finishWrite() can leave note.json.bak.
 on:
   push:
-    branches: ['codex-linux/b05-b07-photo-api-matrix-1768a86']
+    branches: ['codex-linux/b05-b07-photo-api-matrix-1768a86-b']
 
 permissions:
   contents: read

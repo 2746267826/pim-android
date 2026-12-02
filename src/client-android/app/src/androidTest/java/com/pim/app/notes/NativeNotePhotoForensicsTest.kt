@@ -502,7 +502,7 @@ class NativeNotePhotoForensicsTest {
         // that row to keep the live null-field contract check deterministic.
         val seededNoteId = qa(
             "search-seed?owner=notes-qa-alice&token=seed&kind=body&suffix=null-last-modified",
-        ).getString("noteId")
+        ).string("noteId")
         val direct = runCatching { runBlocking { reader().listNativeNotes(0, 50) } }
         val rawRead = qa("summary").getValue("nativeNoteReads").jsonArray.map { it.jsonObject }
             .lastOrNull { read ->

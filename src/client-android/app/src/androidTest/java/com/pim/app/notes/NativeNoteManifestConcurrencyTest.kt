@@ -93,6 +93,9 @@ class NativeNoteManifestConcurrencyTest {
             val reopened = NoteFileStore(root)
             assertEquals("The confirmed base must win over a stale backup", second, reopened.read(first.id))
             assertEquals(second, reopened.readForCreate(first.id))
+            val listed = reopened.entries().single { it.id == first.id }
+            assertEquals(second.title, listed.title)
+            assertFalse("A confirmed note must stay healthy while a stale backup is present", listed.damaged)
             assertArrayEquals(secondBytes, manifest.readBytes())
             assertTrue("The stale backup must remain visible until the retry retires it", backup.isFile)
 
@@ -109,4 +112,42 @@ class NativeNoteManifestConcurrencyTest {
             root.deleteRecursively()
         }
     }
+
+    @Test fun emptyBaseWithCompleteBackupReadsBackupAndEntriesStayHealthy() =
+        legacyInterruptedWriterRecoversCompleteBackup(ByteArray(0))
+
+    @Test fun truncatedBaseWithCompleteBackupReadsBackupAndEntriesStayHealthy() =
+        legacyInterruptedWriterRecoversCompleteBackup("{".toByteArray())
+
+    private fun legacyInterruptedWriterRecoversCompleteBackup(baseBytes: ByteArray) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "manifest-interrupted-writer-${UUID.randomUUID()}")
+        check(root.mkdirs()) { "Cannot create interrupted-writer root" }
+        try {
+            val complete = NoteDocument.create().withTitle("recoverable-backup")
+            NoteFileStore(root).save(complete)
+            val folder = File(root, complete.id)
+            val manifest = File(folder, "note.json")
+            val backup = File(folder, "note.json.bak")
+            val completeBytes = manifest.readBytes()
+            backup.writeBytes(completeBytes)
+            manifest.writeBytes(baseBytes)
+            assertArrayEquals("The interrupted base must be on disk", baseBytes, manifest.readBytes())
+
+            val reopened = NoteFileStore(root)
+            assertEquals(
+                "A complete note.json.bak must be recovered through the normal read path",
+                complete,
+                reopened.read(complete.id),
+            )
+            val entry = reopened.entries().single { it.id == complete.id }
+            assertFalse("A recoverable backup must not be listed as damaged", entry.damaged)
+            assertEquals(complete.title, entry.title)
+            assertArrayEquals("read(id) must not rewrite the interrupted base", baseBytes, manifest.readBytes())
+            assertArrayEquals("read(id) must preserve the complete backup", completeBytes, backup.readBytes())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }

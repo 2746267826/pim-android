@@ -21,9 +21,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NoteInkRetryTest {
     @Test fun retryMergesAnExternalSameCardRepairIntoNewerUnsavedBodyAndCheckpoint() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -77,8 +79,13 @@ class NoteInkRetryTest {
         }
         assertTrue("retry must read the repaired card from disk before checkpoint", diskRead.await(10, TimeUnit.SECONDS))
 
+        repository.update(id) {
+            it.replaceBlock(first.string("id")) { block ->
+                withText(block, "交错后正文")
+            }
+        }
         val checkpointDuringRetry = repository.checkpoint(id)
-        assertEquals("the checkpoint must persist the newer unsaved body", "未提交正文", checkpointDuringRetry.blocks[0].string("text"))
+        assertEquals("the checkpoint must persist the newer interleaved body", "交错后正文", checkpointDuringRetry.blocks[0].string("text"))
         assertEquals("the repaired card must still wait for the same-card retry", corruptedBlock, store.readRecoverable(id).blocks[1])
 
         resume.countDown()
@@ -89,14 +96,14 @@ class NoteInkRetryTest {
             listOf(first.string("id"), repairedInk.string("id"), otherInk.string("id"), tail.string("id")),
             merged.blocks.map { it.string("id") },
         )
-        assertEquals("the newer unsaved body must survive the same-card repair", "未提交正文", merged.blocks[0].string("text"))
+        assertEquals("the newer interleaved body must survive the same-card repair", "交错后正文", merged.blocks[0].string("text"))
         assertEquals("the repaired card must use the bytes read from disk", repairedInk, merged.blocks[1])
         assertEquals("an unrelated ink card must keep its identity and bytes", otherInk, merged.blocks[2])
         assertEquals("the trailing Markdown must keep its identity and text", tail, merged.blocks[3])
 
         repository.checkpoint(id)
         val persisted = store.read(id)
-        assertEquals("the final disk read must expose the unsaved body", "未提交正文", persisted.blocks[0].string("text"))
+        assertEquals("the final disk read must expose the interleaved body", "交错后正文", persisted.blocks[0].string("text"))
         assertEquals("the final disk read must expose the repaired same-card bytes", repairedInk, persisted.blocks[1])
         assertEquals("the final disk read must keep the unrelated card", otherInk, persisted.blocks[2])
         assertArrayEquals("the preview bytes for the repaired source must remain readable", oldPreviewBytes, preview.readBytes())

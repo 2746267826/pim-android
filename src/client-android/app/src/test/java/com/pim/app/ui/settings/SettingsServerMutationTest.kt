@@ -32,6 +32,7 @@ import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginTransport
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
+import com.pim.core.settings.ServerSessionCommitResult
 import com.pim.core.settings.ServerSettingsStore
 import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicInteger
@@ -139,6 +140,19 @@ class SettingsServerMutationTest {
         assertEquals(
             SERVER_A_ORIGIN,
             PimServerEndpoints.from(fixture.serverSettings.getBaseUrl()).trustedOrigin,
+        )
+        var allowedForOldTarget = false
+        assertEquals(
+            ServerSessionCommitResult.Committed,
+            fixture.serverSettings.commitSessionIfCurrentServer(SERVER_A_ORIGIN) {
+                allowedForOldTarget = true
+                true
+            },
+        )
+        assertTrue("后续请求必须仍可使用原服务器目标", allowedForOldTarget)
+        assertEquals(
+            ServerSessionCommitResult.ServerChanged,
+            fixture.serverSettings.commitSessionIfCurrentServer(SERVER_B_ORIGIN) { true },
         )
     }
 

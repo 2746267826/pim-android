@@ -1,0 +1,264 @@
+package com.pim.app.notes
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.pim.app.TestPimApp
+import com.pim.app.recording.RecordingEngine
+import com.pim.app.recording.RecordingFileStore
+import com.pim.app.recording.RecordingPolicy
+import com.pim.app.recording.RecordingProblem
+import com.pim.app.recording.RecordingRepository
+import com.pim.app.recording.RecordingSession
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.long
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = TestPimApp::class)
+class RecordingMaterialSaveTest {
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private val notesRoot get() = File(app.noBackupFilesDir, "notes")
+    private val recordingsRoot get() = File(app.noBackupFilesDir, "recordings")
+    private val materialsRoot get() = File(app.noBackupFilesDir, "note-material-versions")
+    private val seededNotes = mutableListOf<String>()
+    private val seededRecordings = mutableListOf<String>()
+    private val seededMaterials = mutableListOf<String>()
+
+    private class Harness(
+        val notes: NoteRepository,
+        val recordings: RecordingRepository,
+        val coordinator: NoteMaterialSaveCoordinator,
+    )
+
+    private fun harness(materials: NoteMaterialStore? = null): Harness {
+        val notes = NoteRepository(app)
+        val recordings = RecordingRepository(app)
+        val frozenIds: suspend (String) -> Set<String> = { noteId ->
+            materials?.let { materializedRecordingIds(it.entries(), noteId) }.orEmpty()
+        }
+        return Harness(notes, recordings, NoteMaterialSaveCoordinator(notes, recordings, frozenIds))
+    }
+
+    private suspend fun Harness.seedNote(): String {
+        notes.initialize()
+        val id = notes.create()
+        seededNotes += id
+        notes.checkpoint(id)
+        return id
+    }
+
+    private fun Harness.seedRecording(noteId: String): RecordingSession {
+        val engine = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = noteId)
+        engine.append(ShortArray(RecordingPolicy.SAMPLE_RATE), RecordingPolicy.SAMPLE_RATE)
+        engine.finish()
+        seededRecordings += engine.session.id
+        return engine.session
+    }
+
+    private fun Harness.clock(id: String): Long =
+        requireNotNull(notes.state.value.documents.getValue(id).lastEditedAtMillis)
+
+    @Test
+    fun stoppedRecordingWritesClockAndSessionIntoOneNoteFile() = runBlocking {
+        val h = harness()
+        val id = h.seedNote()
+        val session = h.seedRecording(id)
+        val created = h.clock(id)
+        val savedAt = created + 1_000
+
+        assertTrue("首次停止录音应计入本篇", h.coordinator.accountStopped(id, session.id, savedAt))
+        val saved = h.notes.state.value.documents.getValue(id)
+        assertEquals(savedAt, saved.lastEditedAtMillis)
+        assertEquals(mapOf(session.id to savedAt), saved.materialSavedRecordings)
+        assertFalse(
+            "新账本不再写会话 marker",
+            File(File(recordingsRoot, session.id), "material-saved").exists(),
+        )
+
+        val onDisk = NoteFileStore(notesRoot).read(id)
+        assertEquals("编辑时钟应与会话身份同一次写入落盘", savedAt, onDisk.lastEditedAtMillis)
+        assertEquals(mapOf(session.id to savedAt), onDisk.materialSavedRecordings)
+        assertEquals(saved.revision, onDisk.revision)
+
+        val reread = NoteRepository(app).also { it.initialize() }.state.value.documents.getValue(id)
+        assertEquals(savedAt, reread.lastEditedAtMillis)
+        assertEquals(mapOf(session.id to savedAt), reread.materialSavedRecordings)
+
+        assertFalse("同一会话重试不得再计", h.coordinator.accountStopped(id, session.id, savedAt + 1_000))
+        assertEquals(savedAt, h.clock(id))
+        assertEquals(mapOf(session.id to savedAt), h.notes.state.value.documents.getValue(id).materialSavedRecordings)
+    }
+
+    @Test
+    fun finishingWithoutNewMaterialKeepsTheRecordedClock() = runBlocking {
+        val h = harness()
+        val id = h.seedNote()
+        val session = h.seedRecording(id)
+        val stopAt = h.clock(id) + 1_000
+        assertTrue(h.coordinator.accountStopped(id, session.id, stopAt))
+
+        val finishAt = stopAt + 1_000
+        val (plan, finished) = h.coordinator.accountWholeNoteFinish(id, finishAt, finishAt)
+        assertEquals(listOf(session.id), plan.included.map { it.id })
+        assertEquals("只结束无新增不得推进时钟", stopAt, finished.lastEditedAtMillis)
+        assertEquals(finishAt, (finished.source["endedAtMillis"] as JsonPrimitive).long)
+        assertEquals(mapOf(session.id to stopAt), finished.materialSavedRecordings)
+        val revisionAfterFinish = finished.revision
+
+        val (_, retried) = h.coordinator.accountWholeNoteFinish(id, finishAt + 1_000, finishAt + 1_000)
+        assertEquals("重复结束不得推进时钟", stopAt, retried.lastEditedAtMillis)
+        assertEquals("重复结束不得产生新修订", revisionAfterFinish, retried.revision)
+        assertEquals("已结束时刻不得被重试改写", finishAt, (retried.source["endedAtMillis"] as JsonPrimitive).long)
+
+        val reread = NoteRepository(app).also { it.initialize() }.state.value.documents.getValue(id)
+        assertEquals(stopAt, reread.lastEditedAtMillis)
+        assertEquals(mapOf(session.id to stopAt), reread.materialSavedRecordings)
+        assertEquals(finishAt, (reread.source["endedAtMillis"] as JsonPrimitive).long)
+    }
+
+    @Test
+    fun newRecordingAfterEndedAdvancesOnceAndPackagesWithoutLocalBookkeeping() = runBlocking {
+        val materialStore = NoteMaterialStore.at(app.noBackupFilesDir)
+        val h = harness(materialStore)
+        val id = h.seedNote()
+        val first = h.seedRecording(id)
+        val stopAt = h.clock(id) + 1_000
+        assertTrue(h.coordinator.accountStopped(id, first.id, stopAt))
+        val firstFinish = stopAt + 1_000
+        h.coordinator.accountWholeNoteFinish(id, firstFinish, firstFinish)
+
+        val second = h.seedRecording(id)
+        val secondFinish = firstFinish + 1_000
+        val (plan, snapshot) = h.coordinator.accountWholeNoteFinish(id, secondFinish, secondFinish)
+        assertEquals(setOf(first.id, second.id), plan.included.map { it.id }.toSet())
+        assertEquals("结束后的新录音应推进到本次保存时钟", secondFinish, snapshot.lastEditedAtMillis)
+        assertEquals(mapOf(first.id to stopAt, second.id to secondFinish), snapshot.materialSavedRecordings)
+
+        val frozen = materialStore.create(snapshot, plan.included)
+        seededMaterials += frozen.id
+        assertNull("本机记账不得进入冻结稿", frozen.note[NOTE_MATERIAL_SAVED_RECORDINGS])
+        assertNull("冻结稿仍只带契约时钟", frozen.note["lastEditedAtMillis"])
+        assertEquals(secondFinish, (frozen.note["updatedAtMillis"] as JsonPrimitive).long)
+        assertEquals(snapshot.revision, frozen.document.revision)
+        assertEquals(
+            setOf(first.id, second.id),
+            h.notes.state.value.documents.getValue(id).materialSavedRecordings.keys,
+        )
+        assertEquals(
+            "同内容同录音再次组包应复用同一冻结版本",
+            frozen.id,
+            materialStore.create(snapshot, plan.included).id,
+        )
+
+        val reread = NoteMaterialStore.at(app.noBackupFilesDir).read(frozen.id)
+        assertNull(reread.note[NOTE_MATERIAL_SAVED_RECORDINGS])
+    }
+
+    @Test
+    fun undoRedoKeepsRecordedSessionsAccounted() = runBlocking {
+        val h = harness()
+        val id = h.seedNote()
+        val session = h.seedRecording(id)
+        assertTrue(h.coordinator.accountStopped(id, session.id, h.clock(id) + 1_000))
+        assertFalse("材料首存不是可撤销动作", h.notes.state.value.editHistory.getValue(id).canUndo)
+
+        h.notes.update(id) { it.withTitle("第二次内容") }
+        h.notes.checkpoint(id)
+        assertTrue(h.notes.state.value.editHistory.getValue(id).canUndo)
+        assertTrue(h.notes.undo(id))
+        h.notes.checkpoint(id)
+        assertTrue(
+            "撤销不得抹掉已计入会话",
+            session.id in h.notes.state.value.documents.getValue(id).materialSavedRecordings,
+        )
+        assertTrue(h.notes.redo(id))
+        h.notes.checkpoint(id)
+        assertTrue(
+            "重做不得抹掉已计入会话",
+            session.id in h.notes.state.value.documents.getValue(id).materialSavedRecordings,
+        )
+
+        val beforeFinish = h.clock(id)
+        h.coordinator.accountWholeNoteFinish(id, beforeFinish + 1_000, beforeFinish + 1_000)
+        assertEquals("已计入会话不得在整篇结束时重计", beforeFinish, h.clock(id))
+    }
+
+    @Test
+    fun failedOrEmptyRecordingIsNotCounted() = runBlocking {
+        val h = harness()
+        val id = h.seedNote()
+        val empty = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = id)
+        empty.finish()
+        seededRecordings += empty.session.id
+        val failing = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = id)
+        failing.append(ShortArray(RecordingPolicy.SAMPLE_RATE), RecordingPolicy.SAMPLE_RATE)
+        failing.finish(RecordingProblem.Storage)
+        seededRecordings += failing.session.id
+        val before = h.clock(id)
+
+        assertFalse(h.coordinator.accountStopped(id, empty.session.id, before + 1_000))
+        assertFalse(h.coordinator.accountStopped(id, failing.session.id, before + 2_000))
+        assertEquals("没有有效录音材料不得推进时钟", before, h.clock(id))
+        assertTrue(h.notes.state.value.documents.getValue(id).materialSavedRecordings.isEmpty())
+
+        val plan = h.recordings.materialPlan(id)
+        assertTrue("空录音与写失败录音都不进入材料", plan.included.isEmpty())
+        h.coordinator.accountWholeNoteFinish(id, before + 3_000, before + 3_000)
+        assertEquals("整篇结束也不得为失败录音推进时钟", before, h.clock(id))
+    }
+
+    @Test
+    fun legacyMarkerAndFrozenVersionAreRecognizedOnce() = runBlocking {
+        val markerHarness = harness()
+        val markerNote = markerHarness.seedNote()
+        val markerSession = markerHarness.seedRecording(markerNote)
+        val markerClock = markerHarness.clock(markerNote)
+        File(File(recordingsRoot, markerSession.id), "material-saved").writeText(markerNote)
+        assertFalse(
+            "旧 marker 已计入会话不得再计",
+            markerHarness.coordinator.accountStopped(markerNote, markerSession.id, markerClock + 1_000),
+        )
+        assertEquals(markerClock, markerHarness.clock(markerNote))
+        assertTrue(markerHarness.notes.state.value.documents.getValue(markerNote).materialSavedRecordings.isEmpty())
+
+        val materialStore = NoteMaterialStore.at(app.noBackupFilesDir)
+        val frozenHarness = harness(materialStore)
+        val frozenNote = frozenHarness.seedNote()
+        val frozenSession = frozenHarness.seedRecording(frozenNote)
+        val frozenClock = frozenHarness.clock(frozenNote)
+        val input = materialStore.create(
+            frozenHarness.notes.state.value.documents.getValue(frozenNote),
+            listOf(frozenSession),
+        )
+        seededMaterials += input.id
+        assertFalse(
+            "已有冻包已计入会话不得再计",
+            frozenHarness.coordinator.accountStopped(frozenNote, frozenSession.id, frozenClock + 1_000),
+        )
+        assertEquals(frozenClock, frozenHarness.clock(frozenNote))
+        assertTrue(frozenHarness.notes.state.value.documents.getValue(frozenNote).materialSavedRecordings.isEmpty())
+    }
+
+    @After
+    fun cleanUp() {
+        seededMaterials.forEach { File(materialsRoot, it).deleteRecursively() }
+        seededMaterials.clear()
+        seededRecordings.forEach { File(recordingsRoot, it).deleteRecursively() }
+        seededRecordings.clear()
+        seededNotes.forEach { id ->
+            File(notesRoot, id).deleteRecursively()
+            File(File(notesRoot, ".edit-history"), "$id.json").delete()
+        }
+        seededNotes.clear()
+    }
+}

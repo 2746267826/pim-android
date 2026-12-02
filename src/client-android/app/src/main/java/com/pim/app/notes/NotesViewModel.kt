@@ -4,17 +4,22 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pim.app.recording.RecordingRepository
+import com.pim.app.status.NetworkAvailability
+import com.pim.app.status.NetworkStatusProvider
 import com.pim.core.contract.NoteAsrDestinationDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 data class NoteCompletion(
     val noteId: String,
@@ -28,6 +33,7 @@ class NotesViewModel @Inject constructor(
     val notes: NoteRepository,
     val recordings: RecordingRepository,
     val materials: NoteMaterialRepository,
+    private val materialSaves: NoteMaterialSaveCoordinator,
     private val saved: SavedStateHandle,
     val uploads: NoteUploadRepository,
     val asr: NoteAsrRepository,
@@ -36,7 +42,16 @@ class NotesViewModel @Inject constructor(
     val taskSuggestions: NoteTaskSuggestionRepository,
     val legacyQuickNoteMigration: LegacyQuickNoteMigrationRepository,
     val cloudNotes: CloudNoteRepository,
+    val noteSearch: NoteSearchRepository,
+    networkStatus: NetworkStatusProvider,
+    private val searchBindings: NoteSearchBindingStore,
+    private val localSearch: NoteLocalSearchRepository,
 ) : ViewModel() {
+    val networkAvailability = networkStatus.availability.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        NetworkAvailability.Restricted,
+    )
     val selectedId = saved.getStateFlow<String?>("noteId", null)
     private val mutableMessage = MutableStateFlow<String?>(null)
     val message = mutableMessage.asStateFlow()
@@ -66,8 +81,25 @@ class NotesViewModel @Inject constructor(
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
     val cloudNotesState = cloudNotes.state
+    private var noteSearchGeneration = noteSearch.sessionIdentityChanges.value
+    private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState(sessionGeneration = noteSearchGeneration))
+    val noteSearchState = mutableNoteSearch.asStateFlow()
+    private val mutableSearchTarget = MutableStateFlow<NativeNoteSearchTarget?>(null)
+    val searchTarget = mutableSearchTarget.asStateFlow()
+    private var noteSearchJob: Job? = null
+    private var noteSearchAccount: BoundNoteSearchTarget? = null
+    private var noteSearchReadHit: NoteSearchHit? = null
 
     init {
+        viewModelScope.launch {
+            noteSearch.sessionIdentityChanges.collect { keepCurrentNoteSearch() }
+        }
+        viewModelScope.launch {
+            uploads.state.collect { state ->
+                // Upload progress can emit many times; only re-read local proofs after a job settles.
+                if (state.busyJobIds.isEmpty()) refreshSyncedSearchHits()
+            }
+        }
         viewModelScope.launch {
             notes.initialize()
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
@@ -84,6 +116,29 @@ class NotesViewModel @Inject constructor(
         viewModelScope.launch {
             cloudNotes.refresh()
             cloudNotes.state.value.problem?.let(::tell)
+        }
+    }
+
+    /** In-place retry of whichever list read failed; recorded failures are never cleared here. */
+    fun retryLibraryLoad() {
+        viewModelScope.launch { notes.retryLoad() }
+    }
+
+    /** Re-reads one damaged row only; every other row and the browsing position stay untouched. */
+    fun retryReadNote(noteId: String) {
+        viewModelScope.launch { notes.retryReadNote(noteId) }
+    }
+
+    /**
+     * Explicit refresh of the displayed list. On failure the repository keeps the existing rows
+     * and only attaches [com.pim.app.notes.NotesState.refreshFailure], so the library surfaces the
+     * error without replacing content.
+     */
+    fun refreshLibrary() {
+        viewModelScope.launch {
+            runCatching { notes.reload() }.onFailure { failure ->
+                tell("更新本机记录失败：${noteLibraryReadFailureText(failure)}，已显示的列表保持不变")
+            }
         }
     }
 
@@ -105,7 +160,410 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun open(id: String?) { if (!busy.value) { saved["noteId"] = id; mutableMessage.value = null; dismissCompletion() } }
+    fun open(id: String?) {
+        if (!busy.value) {
+            saved["noteId"] = id
+            mutableSearchTarget.value = null
+            mutableMessage.value = null
+            dismissCompletion()
+        }
+    }
+
+    fun openSearchTarget(target: NativeNoteSearchTarget) {
+        open(target.noteId)
+        mutableSearchTarget.value = target
+    }
+
+    fun openNoteSearch() {
+        keepCurrentNoteSearch()
+        mutableNoteSearch.value = mutableNoteSearch.value.copy(visible = true)
+    }
+
+    fun closeNoteSearch() {
+        resetNoteSearch(keepVisible = false)
+    }
+
+    private fun keepCurrentNoteSearch(): Boolean {
+        val generation = noteSearch.sessionIdentityChanges.value
+        if (noteSearchGeneration == generation) return true
+        noteSearchGeneration = generation
+        resetNoteSearch(keepVisible = true)
+        return false
+    }
+
+    private fun resetNoteSearch(keepVisible: Boolean) {
+        val visible = keepVisible && mutableNoteSearch.value.visible
+        noteSearchJob?.cancel()
+        noteSearchAccount = null
+        noteSearchReadHit = null
+        mutableSearchTarget.value = null
+        mutableNoteSearch.value = NoteSearchUiState(
+            visible = visible,
+            sessionGeneration = noteSearchGeneration,
+        )
+    }
+
+    fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
+        val normalized = query.trim()
+        if (normalized.isEmpty() || !keepCurrentNoteSearch() || !mutableNoteSearch.value.visible) return
+        noteSearchJob?.cancel()
+        noteSearchReadHit = null
+        val target = noteSearch.target()
+        if (!keepCurrentNoteSearch()) return
+        noteSearchAccount = target
+        val state = NoteSearchUiState(
+            visible = true,
+            query = normalized,
+            match = match,
+            sort = sort,
+            hasSearched = true,
+            sessionGeneration = noteSearchGeneration,
+        )
+        val offlineRequested = networkAvailability.value == NetworkAvailability.Unavailable
+        if (target == null) {
+            mutableNoteSearch.value = state.copy(
+                error = NoteSearchFailure(
+                    if (offlineRequested) "请登录后搜索本机缓存" else "请登录后搜索服务器笔记",
+                    retryable = false,
+                ),
+            )
+            return
+        }
+        if (offlineRequested) {
+            requestOfflineNoteSearch(state, target, offline = true)
+        } else {
+            requestNoteSearch(state, page = 1, target = target)
+        }
+    }
+
+    fun loadMoreNoteSearch() {
+        if (!keepCurrentNoteSearch()) return
+        val state = mutableNoteSearch.value
+        if (state.cacheOnly || state.loading || state.loadingMore || !state.hasMore || state.error != null) return
+        val target = noteSearchAccount ?: return
+        requestNoteSearch(state, state.page + 1, target)
+    }
+
+    fun retryNoteSearch() {
+        if (!keepCurrentNoteSearch()) return
+        val state = mutableNoteSearch.value
+        val failedPage = state.retryPage ?: return
+        val target = noteSearchAccount ?: return
+        val returningFrom = noteSearchReadHit
+        val page = if (returningFrom == null) failedPage else 1
+        if (page == 1 && networkAvailability.value == NetworkAvailability.Unavailable) {
+            requestOfflineNoteSearch(state, target, offline = true, returningFrom = returningFrom)
+        } else {
+            requestNoteSearch(state, page, target, returningFrom)
+        }
+    }
+
+    fun refreshNoteSearchAfterReading() {
+        if (!keepCurrentNoteSearch()) return
+        val hit = noteSearchReadHit ?: return
+        val state = mutableNoteSearch.value
+        val target = noteSearchAccount ?: return
+        if (!state.visible || state.page == 0 || noteSearch.target() != target) return
+        if (networkAvailability.value == NetworkAvailability.Unavailable) {
+            requestOfflineNoteSearch(state, target, offline = true, returningFrom = hit)
+        } else {
+            requestNoteSearch(state, page = 1, target = target, returningFrom = hit)
+        }
+    }
+
+    fun consumeNoteSearchReturnFocus(focus: NoteSearchReturnFocus) {
+        val state = mutableNoteSearch.value
+        if (state.returnFocus === focus) {
+            mutableNoteSearch.value = state.copy(returnFocus = null)
+        }
+    }
+
+    private fun requestNoteSearch(
+        state: NoteSearchUiState,
+        page: Int,
+        target: BoundNoteSearchTarget,
+        returningFrom: NoteSearchHit? = null,
+    ) {
+        noteSearchJob?.cancel()
+        val pending = state.copy(
+            loading = page == 1,
+            loadingMore = page > 1,
+            error = null,
+            retryPage = null,
+            returnFocus = null,
+        )
+        mutableNoteSearch.value = pending
+        noteSearchJob = viewModelScope.launch {
+            var requestedPage = page
+            try {
+                suspend fun fetchPage(number: Int): NoteSearchPage {
+                    requestedPage = number
+                    return noteSearch.search(
+                        state.query, state.match, state.sort, number, target,
+                        retryOf = state.error?.diagnosticId?.takeIf { state.retryPage == number },
+                    )
+                }
+                val server = fetchPage(page)
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                val pendingLocal = localSearch.entries(target.binding, notes.state.value.documents)
+                    .filter { it.pendingSync || it.hasConflict }
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
+                fun overlay(result: NoteSearchPage) = applyPendingLocalSearchOverlay(
+                    result, pendingLocal, state.query, state.match, state.localFields,
+                )
+                var response = overlay(server)
+                var merged = mergeOverlaidSearchPage(state.items, state.localCountDelta, response)
+                val loadedPage = if (returningFrom != null) state.page else page
+                while (response.page < minOf(loadedPage, response.totalPages)) {
+                    response = overlay(fetchPage(response.page + 1))
+                    merged = mergeOverlaidSearchPage(merged.items, merged.countDelta, response)
+                }
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
+                val totalCount = (response.serverTotalCount + merged.countDelta)
+                    .coerceAtLeast(merged.items.size)
+                mutableNoteSearch.value = pending.copy(
+                    loading = false,
+                    loadingMore = false,
+                    items = merged.items,
+                    totalCount = totalCount,
+                    page = response.page,
+                    totalPages = response.totalPages,
+                    offline = false,
+                    cacheOnly = false,
+                    localCountDelta = merged.countDelta,
+                    returnFocus = returningFrom?.let { finishSearchReturn(it, state.items, merged.items) },
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: NoteSearchSessionChangedException) {
+                ensureActive()
+                resetNoteSearch(keepVisible = true)
+            } catch (error: Exception) {
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                val fallback = if (requestedPage == 1) "全文搜索失败，请重试" else "加载更多搜索结果失败，请重试"
+                val failure = (error as? NoteSearchRequestException)?.failure ?: NoteSearchFailure(fallback)
+                if (returningFrom != null && failure.network &&
+                    networkAvailability.value == NetworkAvailability.Unavailable
+                ) {
+                    requestOfflineNoteSearch(state, target, offline = true, returningFrom = returningFrom)
+                    return@launch
+                }
+                if (page == 1 && returningFrom == null && failure.network) {
+                    val localEntries = runCatching {
+                        localSearch.entries(target.binding, notes.state.value.documents)
+                    }.getOrNull()
+                    if (localEntries != null) {
+                        ensureActive()
+                        if (!keepCurrentNoteSearch()) return@launch
+                        if (noteSearch.target() != target) {
+                            resetNoteSearch(keepVisible = true)
+                            return@launch
+                        }
+                        val offline = networkAvailability.value == NetworkAvailability.Unavailable
+                        val hits = searchLocalNoteEntries(
+                            localEntries,
+                            state.query,
+                            state.match,
+                            state.sort,
+                            state.localFields,
+                        )
+                        mutableNoteSearch.value = pending.copy(
+                            loading = false,
+                            loadingMore = false,
+                            items = hits,
+                            totalCount = hits.size,
+                            page = 1,
+                            totalPages = if (hits.isEmpty()) 0 else 1,
+                            offline = offline,
+                            cacheOnly = true,
+                            localCountDelta = 0,
+                            error = failure,
+                            retryPage = 1,
+                        )
+                        return@launch
+                    }
+                }
+                mutableNoteSearch.value = pending.copy(
+                    loading = false,
+                    loadingMore = false,
+                    error = failure,
+                    retryPage = requestedPage.takeIf { failure.retryable },
+                )
+            }
+        }
+    }
+
+    private fun requestOfflineNoteSearch(
+        state: NoteSearchUiState,
+        target: BoundNoteSearchTarget,
+        offline: Boolean,
+        returningFrom: NoteSearchHit? = null,
+    ) {
+        noteSearchJob?.cancel()
+        val pending = state.copy(
+            loading = true,
+            loadingMore = false,
+            error = null,
+            retryPage = null,
+            offline = offline,
+            cacheOnly = true,
+            returnFocus = null,
+        )
+        mutableNoteSearch.value = pending
+        noteSearchJob = viewModelScope.launch {
+            try {
+                val entries = localSearch.entries(target.binding, notes.state.value.documents)
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                if (noteSearch.target() != target) throw NoteSearchSessionChangedException()
+                val hits = searchLocalNoteEntries(
+                    entries,
+                    state.query,
+                    state.match,
+                    state.sort,
+                    state.localFields,
+                )
+                mutableNoteSearch.value = pending.copy(
+                    loading = false,
+                    items = hits,
+                    totalCount = hits.size,
+                    page = 1,
+                    totalPages = if (hits.isEmpty()) 0 else 1,
+                    offline = offline,
+                    cacheOnly = true,
+                    localCountDelta = 0,
+                    returnFocus = returningFrom?.let { finishSearchReturn(it, state.items, hits) },
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: NoteSearchSessionChangedException) {
+                ensureActive()
+                resetNoteSearch(keepVisible = true)
+            } catch (_: Exception) {
+                ensureActive()
+                if (!keepCurrentNoteSearch()) return@launch
+                mutableNoteSearch.value = pending.copy(
+                    loading = false,
+                    error = NoteSearchFailure("本机缓存读取失败，请重试", retryable = true),
+                    retryPage = 1,
+                    offline = offline,
+                    cacheOnly = true,
+                )
+            }
+        }
+    }
+
+    private fun finishSearchReturn(
+        opened: NoteSearchHit,
+        previous: List<NoteSearchHit>,
+        refreshed: List<NoteSearchHit>,
+    ): NoteSearchReturnFocus? {
+        noteSearchReadHit = null
+        val stillMatches = refreshed.any { hit ->
+            hit.noteId == opened.noteId && (opened.field == null || hit.fields.any { field ->
+                field.field == opened.field && field.index == opened.index
+            })
+        }
+        return when {
+            !stillMatches -> NoteSearchReturnFocus(noteId = null)
+            refreshed != previous -> NoteSearchReturnFocus(opened.noteId)
+            else -> null
+        }
+    }
+
+    /**
+     * Keeps a matched pending hit visible after its upload is accepted, changing only the
+     * badge. The server index refresh is an API-side contract concern; dropping the local
+     * overlay before the server returns the new text would make the hit briefly disappear.
+     */
+    private suspend fun refreshSyncedSearchHits() {
+        val current = mutableNoteSearch.value
+        if (!current.visible) return
+        if (current.items.none { it.syncState == NoteSearchSyncState.Syncing }) return
+        val target = noteSearchAccount ?: return
+        if (!keepCurrentNoteSearch()) return
+        val entries = localSearch.entries(target.binding, notes.state.value.documents)
+        if (!keepCurrentNoteSearch()) return
+        if (noteSearch.target() != target) {
+            resetNoteSearch(keepVisible = true)
+            return
+        }
+        val latest = mutableNoteSearch.value
+        if (latest.items.none { it.syncState == NoteSearchSyncState.Syncing }) return
+        val updated = updateSyncedLocalSearchHits(latest.items, entries)
+        if (updated == latest.items) return
+        mutableNoteSearch.value = latest.copy(items = updated)
+    }
+
+    fun openNoteSearchResult(hit: NoteSearchHit, onReady: (NativeNoteSearchTarget) -> Unit) {
+        if (busy.value) return
+        if (!keepCurrentNoteSearch()) return
+        val search = mutableNoteSearch.value
+        if (hit !in search.items) return
+        val account = noteSearchAccount ?: return
+        if (noteSearch.target() != account) return
+        mutableNoteSearch.value = mutableNoteSearch.value.copy(returnFocus = null)
+        val target = NativeNoteSearchTarget(
+            noteId = hit.noteId,
+            query = search.query,
+            field = hit.field,
+            index = hit.index,
+        )
+        if (notes.state.value.documents.containsKey(target.noteId)) {
+            val marker = searchBindings.readRecord(target.noteId)
+            val conflictingJobs = uploads.state.value.jobs.any { job ->
+                job.noteId == target.noteId &&
+                    (job.ownerId != account.binding.ownerId || job.serverIdentity != account.binding.serverIdentity)
+            }
+            if (conflictingJobs ||
+                (searchBindings.hasMarker(target.noteId) && marker?.binding != account.binding)
+            ) {
+                tell("这篇本机笔记属于其他账号或服务器，或无法确认归属")
+                return
+            }
+            noteSearchReadHit = hit
+            onReady(target)
+            return
+        }
+        viewModelScope.launch {
+            mutableBusy.value = true
+            try {
+                cloudNotes.refresh()
+                if (!keepCurrentNoteSearch() || noteSearch.target() != account) return@launch
+                val restored = cloudNotes.restore(target.noteId)
+                notes.reload()
+                if (!keepCurrentNoteSearch() || noteSearch.target() != account) return@launch
+                val latest = mutableNoteSearch.value
+                if (latest.query != search.query || latest.match != search.match || latest.sort != search.sort ||
+                    latest.localFields != search.localFields || hit !in latest.items
+                ) return@launch
+                if (notes.state.value.documents[restored.id] == null) {
+                    tell("云端笔记未能载入本机，未打开空白正文")
+                    return@launch
+                }
+                open(restored.id)
+                val restoredTarget = target.copy(noteId = restored.id)
+                mutableSearchTarget.value = restoredTarget
+                noteSearchReadHit = hit
+                onReady(restoredTarget)
+                if (cloudNotes.hasReadOnlyRecordingArchive(restored.id)) {
+                    tell("笔记正文、照片和手写已恢复；录音原件已安全归档，但当前版本不支持编辑或在笔记内播放录音。")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                tell(error.message ?: "服务器笔记未能安全恢复，未打开空白正文")
+            } finally {
+                mutableBusy.value = false
+            }
+        }
+    }
 
     @Synchronized
     fun create(): String? {
@@ -113,13 +571,24 @@ class NotesViewModel @Inject constructor(
         val selected = selectedId.value
         if (selected != null && notes.state.value.documents.containsKey(selected)) return null
         val id = notes.create()
+        bindCreatedNote(id)
         open(id)
         return id
     }
 
-    fun createForLibraryLaunch(): String? = libraryLaunches.launch()
+    fun createForLibraryLaunch(): String? = libraryLaunches.launch()?.also(::bindCreatedNote)
 
     fun finishLibraryLaunch() = libraryLaunches.finish()
+
+    /**
+     * A note created under a signed-in identity is bound immediately. Notes created while
+     * signed out stay unbound and are excluded from every account's offline cache until an
+     * upload job or restore supplies an unambiguous owner/server proof.
+     */
+    private fun bindCreatedNote(noteId: String) {
+        val target = noteSearch.target() ?: return
+        runCatching { searchBindings.bind(noteId, target.binding) }
+    }
 
     fun openLegacyQuickNoteMigration() { viewModelScope.launch { legacyQuickNoteMigration.open() } }
     fun refreshLegacyQuickNoteMigration() {
@@ -638,17 +1107,14 @@ class NotesViewModel @Inject constructor(
     fun finishLocal(id: String, sessionId: String?) {
         if (busy.value) return
         mutableBusy.value = true
+        val savedAtMillis = System.currentTimeMillis()
         viewModelScope.launch {
             try {
                 if (sessionId != null) withTimeout(10_000) {
                     recordings.state.first { it.session?.id != sessionId || !it.active }
                 }
-                notes.update(id) { note ->
-                    if (note.source.containsKey("endedAtMillis")) note
-                    else note.copy(source = JsonObject(note.source + ("endedAtMillis" to JsonPrimitive(System.currentTimeMillis()))))
-                }
-                val snapshot = notes.checkpoint(id)
-                val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.materialPlan(id) }
+                // 保存时钟取用户按下结束的时刻；停止入口与整篇组包共用同一记账锁。
+                val (plan, snapshot) = materialSaves.accountWholeNoteFinish(id, savedAtMillis)
                 val versionId = materials.freeze(snapshot, plan.included)
                 val registration = try { uploads.submitIfAuthorized(versionId) }
                 catch (error: CancellationException) { throw error }

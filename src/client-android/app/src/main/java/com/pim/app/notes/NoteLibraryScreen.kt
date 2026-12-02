@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,8 +14,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.components.PimStatusBanner
@@ -41,6 +45,21 @@ internal fun NoteLibraryScreen(
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
+    onRetryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
+    onRefreshNotes: () -> Unit = {},
+    noteSearch: NoteSearchUiState = NoteSearchUiState(),
+    onOpenNoteSearch: (() -> Unit)? = null,
+    onCloseNoteSearch: () -> Unit = {},
+    onSearchNotes: (String, NoteSearchMatch, NoteSearchSort) -> Unit = { _, _, _ -> },
+    onNoteSearchLoadMore: () -> Unit = {},
+    onRetryNoteSearch: () -> Unit = {},
+    onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
+    onNoteSearchReturnFocus: (NoteSearchReturnFocus) -> Unit = {},
+    deviceOffline: Boolean = false,
+    asr: NoteAsrRepositoryState = NoteAsrRepositoryState(),
+    artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
+    processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
+    onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -50,6 +69,7 @@ internal fun NoteLibraryScreen(
     var uploadHistoryNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudBusyId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudRequestStarted by remember { mutableStateOf(false) }
+    var sortByCreated by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(busy, cloudBusyId) {
         if (cloudBusyId == null) cloudRequestStarted = false
         else if (busy) cloudRequestStarted = true
@@ -57,8 +77,53 @@ internal fun NoteLibraryScreen(
     }
     val entries = state.entries.filter { entry -> search.isBlank() || entry.title.contains(search, true) ||
         state.documents[entry.id]?.blocks?.any { it.string("kind") == "markdown" && it.string("text").contains(search, true) } == true }
+        .sortedWith(
+            if (sortByCreated) compareByDescending { entry -> state.documents[entry.id]?.createdAtMillis ?: 0L }
+            // 最近编辑：编辑时间未知的旧记录以创建时间参与同一组比较，仅用于排序。
+            else compareByDescending { entry ->
+                state.documents[entry.id]?.let { it.lastEditedAtMillis ?: it.createdAtMillis } ?: 0L
+            },
+        )
     val interruptedByNote = interruptedRecordingsByNote(recording)
     Column(modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = PimTheme.dimensions.spaceLarge),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall),
+        ) {
+            Text("排序", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { sortByCreated = false }, modifier = Modifier.testTag("notes-sort-edited")) {
+                Text("最近编辑")
+            }
+            TextButton(onClick = { sortByCreated = true }, modifier = Modifier.testTag("notes-sort-created")) {
+                Text("最近创建")
+            }
+        }
+        // List read failures are rendered outside the LazyColumn so a compact notice can never
+        // insert an item above the rows: the list's item indices and scroll offset stay stable and
+        // the browsing position survives an update failure.
+        state.loadFailure?.let { failure ->
+            Box(Modifier.fillMaxWidth().padding(horizontal = d.spaceLarge)) {
+                NoteLibraryFirstReadFailure(failure, busy, onRetryLoad)
+            }
+        }
+        if (state.loadFailure == null && state.loadFailed) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = d.spaceLarge)) {
+                NoteLibraryFirstReadFailure(
+                    NoteLibraryLoadFailure(
+                        scope = NoteLibraryReadScope.FirstRead,
+                        reason = state.readFailures.lastOrNull()?.reason ?: "本机记录读取失败",
+                    ),
+                    busy,
+                    onRetryLoad,
+                )
+            }
+        }
+        state.refreshFailure?.let { failure ->
+            Box(Modifier.fillMaxWidth().padding(horizontal = d.spaceLarge)) {
+                NoteLibraryRefreshFailure(failure, busy, onRetryLoad)
+            }
+        }
         LazyColumn(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = d.noteDocumentMaxWidth).weight(1f).fillMaxWidth().testTag("notes-library"),
             contentPadding = PaddingValues(start = d.spaceLarge, end = d.spaceLarge, bottom = d.spaceLarge),
@@ -76,6 +141,16 @@ internal fun NoteLibraryScreen(
                             modifier = Modifier.testTag("notes-top-more"),
                         ) { Icon(Icons.Default.MoreHoriz, "更多") }
                         DropdownMenu(expanded = showTopMore, onDismissRequest = { showTopMore = false }) {
+                            DropdownMenuItem(
+                                text = { Text("刷新本机记录") },
+                                leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                modifier = Modifier.testTag("notes-refresh"),
+                                enabled = state.loaded && !busy,
+                                onClick = {
+                                    showTopMore = false
+                                    onRefreshNotes()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -109,10 +184,32 @@ internal fun NoteLibraryScreen(
                     )
                 }
                 Spacer(Modifier.height(d.spaceMedium))
-                OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
+                OutlinedTextField(search, { search = it }, label = { Text("搜索笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
+                if (onOpenNoteSearch != null) {
+                    Spacer(Modifier.height(d.spaceSmall))
+                    OutlinedButton(
+                        onClick = onOpenNoteSearch,
+                        modifier = Modifier.fillMaxWidth().testTag("notes-fulltext-open"),
+                    ) {
+                        Icon(Icons.Default.Search, null)
+                        Spacer(Modifier.width(d.spaceSmall))
+                        Text("全文搜索")
+                    }
+                }
+                if (noteSearch.visible) {
+                    Spacer(Modifier.height(d.spaceSmall))
+                    NoteFullTextSearchSection(
+                        state = noteSearch,
+                        onClose = onCloseNoteSearch,
+                        onSearch = onSearchNotes,
+                        onLoadMore = onNoteSearchLoadMore,
+                        onRetry = onRetryNoteSearch,
+                        onOpenResult = onOpenNoteSearchResult,
+                        onReturnFocusHandled = onNoteSearchReturnFocus,
+                    )
+                }
             }
-            if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
             recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"
@@ -132,9 +229,25 @@ internal fun NoteLibraryScreen(
                     }
                 }
             }
-            if (!state.loaded && !state.loadFailed) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (!state.loaded && !state.loadFailed) item {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = d.spaceMedium).testTag("notes-loading"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(d.spaceMedium),
+                ) {
+                    LinearProgressIndicator(Modifier.weight(1f))
+                    Text(
+                        "正在读取记录…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (state.loaded && state.entries.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = d.noteHeaderClearance).testTag("notes-empty"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceVariant) {
                         Icon(Icons.Default.EditNote, null, Modifier.padding(d.spaceExtraLarge).size(d.minimumTouchTarget),
                             tint = MaterialTheme.colorScheme.primary)
@@ -142,14 +255,33 @@ internal fun NoteLibraryScreen(
                     Spacer(Modifier.height(d.spaceExtraLarge))
                     Text("从一页空白开始", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(d.spaceSmall))
-                    Text("写笔记、拍照片，也可以随手写下来。\n需要时再开启录音，全程可以离线。",
+                    Text("写笔记、拍照片，也可以随手写下来。\n需要时再开启录音。",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item { Text("没有匹配的本机笔记", style = MaterialTheme.typography.bodyMedium) }
+            if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item {
+                Text("没有匹配的笔记", Modifier.testTag("notes-no-results"), style = MaterialTheme.typography.bodyMedium)
+            }
             items(entries, key = { it.id }) { entry ->
+                var statusExpanded by rememberSaveable { mutableStateOf(false) }
                 val note = state.documents[entry.id]
-                val uploadNotice = noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
+                val bodySync = note?.takeIf { currentTarget != null }?.let {
+                    noteBodySyncStatus(
+                        uploads.jobs,
+                        it.id,
+                        it.revision,
+                        currentTarget,
+                        jobsLoaded = uploads.loaded,
+                        loadFailed = uploads.loadFailed,
+                        deviceOffline = deviceOffline,
+                    )
+                }
+                val bodyUpload = bodySync?.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
+                val uploadNotice = noteUploadNotice(bodyUpload)
+                val recordingActive = recording.session?.let { it.noteId == entry.id && it.active } == true
+                val processingEntry = bodyUpload?.let { job ->
+                    currentTarget?.let { processing.entry(it.binding, job.noteId, job.versionId, it.generation) }
+                }
                 OutlinedCard(
                     onClick = { onOpen(entry.id) }, enabled = !entry.damaged && !busy,
                     modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}"),
@@ -167,23 +299,119 @@ internal fun NoteLibraryScreen(
                             ?.string("text")?.replace('\n', ' ')?.take(180)
                         if (snippet != null) Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (entry.damaged) "无法读取，原材料保留" else buildString {
-                            append(note?.let(::noteDate).orEmpty())
-                            val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
-                            val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
-                            if (photos > 0) append(" · $photos 张照片")
-                            if (inks > 0) append(" · $inks 张手写")
-                        }, style = MaterialTheme.typography.bodySmall,
-                            color = if (entry.damaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (!entry.damaged && interruptedByNote.containsKey(entry.id)) {
-                            Text(
-                                "录音已中断，点按查看并继续",
-                                modifier = Modifier.testTag("note-interrupted-recording-${entry.id}"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PimTheme.statusColors.onWarningContainer,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        if (entry.damaged) {
+                            Text(entry.readProblem ?: "无法读取，原材料保留", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error)
+                            NoteRowReadProblem(entry, busy) { onRetryReadNote(entry.id) }
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                    Text(buildString {
+                                        append("创建 ${note?.let(::noteDate).orEmpty()}")
+                                        val photos = note?.blocks?.count { it.string("kind") == "photo" } ?: 0
+                                        val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
+                                        if (photos > 0) append(" · $photos 张照片")
+                                        if (inks > 0) append(" · $inks 张手写")
+                                    }, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(buildString {
+                                        append("最后编辑 ")
+                                        append(note?.lastEditedAtMillis?.let(::noteTime) ?: "编辑时间未知")
+                                    }, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    // 未知编辑时间只在比较时取创建值；单独标出，避免把它当成已确认的编辑时刻。
+                                    if (note != null && note.lastEditedAtMillis == null) {
+                                        Text("排序按创建时间 ${noteDate(note)}", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (interruptedByNote.containsKey(entry.id)) {
+                                        Text(
+                                            "录音已中断，点按查看并继续",
+                                            modifier = Modifier.testTag("note-interrupted-recording-${entry.id}"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = PimTheme.statusColors.onWarningContainer,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (!recordingActive) NoteRecordingLine(entry.id, recording)
+                                }
+                                Row(
+                                    Modifier.weight(1f).heightIn(min = d.minimumTouchTarget)
+                                        .testTag("note-list-status-toggle-${entry.id}")
+                                        .semantics { stateDescription = if (statusExpanded) "已展开" else "已收起" }
+                                        .clickable(
+                                            role = Role.Button,
+                                            onClickLabel = if (statusExpanded) "收起本篇状态" else "展开本篇状态",
+                                        ) { statusExpanded = !statusExpanded },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(
+                                        Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                                    ) {
+                                        bodySync?.let { sync ->
+                                            Text(
+                                                sync.label,
+                                                Modifier.testTag("note-sync-line-${entry.id}"),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = when (sync.tone) {
+                                                    NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
+                                                    NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                                    NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
+                                                    NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                textAlign = TextAlign.End,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        state.saveProblems[entry.id]?.let { problem ->
+                                            Text(
+                                                "本机保存失败：$problem",
+                                                Modifier.testTag("note-save-problem-${entry.id}"),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                textAlign = TextAlign.End,
+                                            )
+                                        }
+                                        if (recordingActive) {
+                                            NoteRecordingLine(entry.id, recording, maxLines = 2, textAlign = TextAlign.End)
+                                        } else {
+                                            Text(
+                                                processingEntry?.let {
+                                                    if (it.problem != null) "处理状态读取失败"
+                                                    else it.status?.let { status -> noteProcessingStateLabel(status.state) }
+                                                } ?: "处理状态",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                textAlign = TextAlign.End,
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        if (statusExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(d.iconSize),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (statusExpanded) {
+                                NoteLibraryStatusDetails(
+                                    entry.id, bodySync, bodyUpload, currentTarget, asr, artifacts, processingEntry,
+                                    deviceOffline, onRefreshProcessing,
+                                    onOpenUploadHistory = {
+                                        uploadHistoryNoteId = entry.id
+                                        showUploadHistory = true
+                                    },
+                                )
+                            }
                         }
                         if (uploadNotice != null) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -194,6 +422,7 @@ internal fun NoteLibraryScreen(
                                     color = when (uploadNotice.tone) {
                                         NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
                                         NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                        NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
                                         NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                     maxLines = 2,
@@ -208,6 +437,18 @@ internal fun NoteLibraryScreen(
                                     modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
                                 ) { Text("查看上传记录") }
                             }
+                        } else if (bodySync?.jobId != null && bodySync.canOpenUploads) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    onClick = {
+                                        uploadHistoryNoteId = entry.id
+                                        showUploadHistory = true
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
+                                ) { Text("查看同步记录") }
+                            }
                         }
                     }
                 }
@@ -220,7 +461,7 @@ internal fun NoteLibraryScreen(
                         Text(if (cloudNotes.loading) "正在刷新" else "刷新")
                     }
                 }
-                Text("列表会自动查找云端副本；点选后才下载并校验到本机。本机已有同一笔记时不会自动覆盖。",
+                Text("列表会自动查找云端副本；点选后校验并下载。已有同一笔记时不会覆盖。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 cloudNotes.problem?.let { problem ->
                     PimStatusBanner(problem, if (cloudNotes.unsupported) PimStatusTone.Info else PimStatusTone.Warning)
@@ -259,10 +500,10 @@ internal fun NoteLibraryScreen(
                     OutlinedButton(onClick = onLegacyQuickNotes,
                         modifier = Modifier.fillMaxWidth().testTag("legacy-quicknote-migration-open")) {
                         Icon(Icons.Default.MoveToInbox, null); Spacer(Modifier.width(d.spaceSmall))
-                        Text("迁移旧快速记录到本机笔记")
+                        Text("迁移旧快速记录")
                     }
                     Spacer(Modifier.height(d.spaceSmall))
-                    Text("离线文档包仅用于文件交换、备份或恢复旧包，不是日常云端笔记列表的同步步骤。包内可能含录音；网页端导入不支持录音，不能作为通用互导格式。",
+                    Text("离线文档包用于备份或恢复旧包，不是日常同步步骤。包内可能含录音；网页端不支持导入录音。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(d.spaceSmall))
                     OutlinedButton(onClick = { if (!busy) onImport() }, enabled = !busy,
@@ -298,6 +539,9 @@ internal fun NoteLibraryScreen(
 internal fun noteDate(note: NoteDocument): String = (note.source["createdAtMillis"] as? JsonPrimitive)?.longOrNull?.let {
     SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(it))
 }.orEmpty()
+
+internal fun noteTime(millis: Long): String =
+    SimpleDateFormat("M月d日 HH:mm", Locale.SIMPLIFIED_CHINESE).format(Date(millis))
 
 internal fun noteDisplayTitle(state: NotesState, id: String): String =
     state.documents[id]?.title?.takeIf { it.isNotBlank() }

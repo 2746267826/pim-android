@@ -66,7 +66,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      * computes or publishes the same-card repair. It stays outside the repository monitor so
      * a test can publish a newer body revision inside that window.
      */
-    internal var afterInkRetryLatestRead: (() -> Unit)? = null
+    @Volatile internal var afterInkRetryLatestRead: (() -> Unit)? = null
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
@@ -217,32 +217,50 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             val diskValid = diskBlock?.let { runCatching { inkOf(it) }.isSuccess } == true
             afterDiskRead()
             writes.withLock {
-                val latest = synchronized(this@NoteRepository) { state.value.documents[id] } ?: current
-                val latestBlock = latest.blocks.firstOrNull {
-                    it.string("id") == blockId && it.string("kind") == "ink"
-                }
-                afterInkRetryLatestRead?.invoke()
-                val applied = if (diskBlock != null && diskValid && latestBlock != null) {
-                    val latestValid = runCatching { inkOf(latestBlock) }.isSuccess
-                    if (!latestValid && diskBlock != latestBlock) {
-                        val next = latest.replaceBlock(blockId) { checkNotNull(diskBlock) }.nextRevision()
-                        next.validateForSave()
-                        next.validateInkTransitionFrom(latest)
-                        publish(next)
-                        next
-                    } else {
-                        latest
+                var applied: NoteDocument? = null
+                while (applied == null) {
+                    val latest = synchronized(this@NoteRepository) { state.value.documents[id] }
+                        ?: throw IllegalArgumentException("Document is not loaded")
+                    val latestBlock = latest.blocks.firstOrNull {
+                        it.string("id") == blockId && it.string("kind") == "ink"
                     }
-                } else {
-                    latest
+                    afterInkRetryLatestRead?.invoke()
+                    val repair = if (diskBlock != null && diskValid && latestBlock != null) {
+                        val latestValid = runCatching { inkOf(latestBlock) }.isSuccess
+                        if (!latestValid && diskBlock != latestBlock) {
+                            latest.replaceBlock(blockId) { checkNotNull(diskBlock) }.nextRevision().also {
+                                it.validateForSave()
+                                it.validateInkTransitionFrom(latest)
+                            }
+                        } else {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                    applied = synchronized(this@NoteRepository) {
+                        val observed = state.value.documents[id]
+                            ?: throw IllegalArgumentException("Document is not loaded")
+                        when {
+                            // A body edit or reload published a different snapshot after the
+                            // repair was computed. Discard it and merge into the newer snapshot.
+                            observed !== latest -> null
+                            repair != null -> {
+                                publish(repair)
+                                repair
+                            }
+                            else -> observed
+                        }
+                    }
                 }
-                val block = applied.blocks.firstOrNull {
+                val stable = checkNotNull(applied)
+                val block = stable.blocks.firstOrNull {
                     it.string("id") == blockId && it.string("kind") == "ink"
                 }
                 if (block != null && runCatching { inkOf(block) }.isSuccess) {
                     runCatching { store.rebuildInkPreview(id, block) }
                 }
-                store.inspectInkMaterials(applied)
+                store.inspectInkMaterials(stable)
             }
         }
 

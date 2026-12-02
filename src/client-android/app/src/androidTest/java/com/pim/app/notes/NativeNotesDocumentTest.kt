@@ -592,10 +592,12 @@ class NativeNotesDocumentTest {
                 model.notes.state.value.savedRevisions[noteId],
             )
 
+            val newerRevision = note().revision
+            assertTrue("the newer body must not lose its revision before resume", newerRevision >= edited.revision)
             resume.countDown()
             awaitOrFail("retry must merge the same-card repair into the newer rich body", 20_000) {
                 val current = note()
-                runCatching { inkOf(current.blocks[1]) }.isSuccess && current.revision > edited.revision
+                runCatching { inkOf(current.blocks[1]) }.isSuccess && current.revision > newerRevision
             }
             val merged = note()
             assertEquals("the same note id must remain selected", noteId, merged.id)
@@ -609,7 +611,7 @@ class NativeNotesDocumentTest {
             assertEquals("the middle Markdown must keep its identity", middle.string("id"), merged.blocks[2].string("id"))
             assertEquals("the unrelated card must keep identity and bytes", other, merged.blocks[3])
             assertEquals("the tail must keep its identity", tail.string("id"), merged.blocks[4].string("id"))
-            assertEquals("the merge must publish one revision over the rich edit", edited.revision + 1, merged.revision)
+            assertEquals("the merge must publish one revision over the rich edit", newerRevision + 1, merged.revision)
 
             saved()
             val persisted = store.read(noteId)

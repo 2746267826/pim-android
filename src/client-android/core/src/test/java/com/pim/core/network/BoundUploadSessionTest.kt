@@ -276,6 +276,26 @@ class BoundUploadSessionTest {
     }
 
     @Test
+    fun nativeNotesListUsesTheBoundAccountOnTheCollectionPath() {
+        server.enqueue(MockResponse().setResponseCode(200))
+        val client = boundClient(BoundUploadRoute.NativeNotes, gate)
+        val request = Request.Builder()
+            .url(server.url("/api/v1/native-notes?offset=0&limit=50"))
+            .build()
+
+        client.execute(request).use { assertEquals(200, it.code) }
+        val recorded = server.takeRequest()
+        assertEquals("GET", recorded.method)
+        assertEquals("/api/v1/native-notes?offset=0&limit=50", recorded.path)
+        assertEquals("Bearer access-a", recorded.getHeader("Authorization"))
+
+        assertFalse(BoundUploadRoute.NativeNotes.permits(request.newBuilder().post("{}".toRequestBody()).build()))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(
+            request.newBuilder().url(server.url("/api/v1/native-notes-other")).build()
+        ))
+    }
+
+    @Test
     fun mobileUsageRouteIsExactPostPathAndNativeNotesRuleRemainsUnchanged() {
         val mobileUsage = Request.Builder()
             .url(server.url("/api/v1/mobile/usage/events"))
@@ -316,6 +336,35 @@ class BoundUploadSessionTest {
         assertFalse(BoundUploadRoute.NativeNotes.permits(
             nativeNotesList.newBuilder().post("{}".toRequestBody()).build()
         ))
+    }
+
+    @Test
+    fun noteSearchRoutePermitsOnlyGetOnTheContractSearchPath() {
+        fun request(path: String, method: String = "GET") = Request.Builder()
+            .url(server.url(path))
+            .method(method, if (method == "GET") null else "{}".toRequestBody())
+            .build()
+
+        assertTrue(
+            BoundUploadRoute.NoteSearch.permits(
+                request("/api/v1/search?q=%E6%A2%AF%E5%BA%A6&scope=note&match=all&sort=relevance&page=1&pageSize=20")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NoteSearch.permits(
+                request("/api/v1/search", method = "POST")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NoteSearch.permits(
+                request("/api/v1/search/extra")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeNotes.permits(
+                request("/api/v1/search")
+            )
+        )
     }
 
     @Test

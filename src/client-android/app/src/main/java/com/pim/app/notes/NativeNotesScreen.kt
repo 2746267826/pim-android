@@ -2,6 +2,7 @@ package com.pim.app.notes
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -59,11 +60,14 @@ fun NativeNotesScreen(
     legacyMigration: LegacyQuickNoteMigrationState = LegacyQuickNoteMigrationState(),
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
     initialAsr: Boolean = false,
+    searchTarget: NativeNoteSearchTarget? = null,
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
     onContinueRecording: (RecordingSession) -> Unit = {},
-    onRetryLoad: (() -> Unit)? = null,
+    onRetryLibraryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
+    onRefreshLibrary: () -> Unit = {},
+    deviceOffline: Boolean = false,
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -85,9 +89,12 @@ fun NativeNotesScreen(
                     uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
+                    asr = asr, artifacts = artifacts, processing = processing,
+                    onRefreshProcessing = onRefreshProcessing,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
                     onLegacyQuickNotes = legacyMigrationActions.open,
-                    onRetryLoad = onRetryLoad)
+                    onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
+                    onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline)
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
@@ -102,6 +109,10 @@ fun NativeNotesScreen(
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 val list = rememberLazyListState()
+                val landing = rememberNoteSearchLanding(note, searchTarget)
+                val bodyLanding = landing?.takeIf {
+                    it.field == "body" && it.blockId != null && it.status != NoteSearchLandingStatus.Missing
+                }
                 var viewportBounds by remember { mutableStateOf<Rect?>(null) }
                 val saved = state.savedRevisions[note.id] == note.revision && !editor.pending && !committing
                 val ownSession = recording.session?.takeIf { it.noteId == note.id }
@@ -121,11 +132,34 @@ fun NativeNotesScreen(
                     .filter { it.noteId == note.id }.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
                 val ownInterrupted = sessions.lastOrNull { it.canContinue }
                 val latest = materials.entries.firstOrNull { it.noteId == note.id }
-                val latestUpload = latestUploadJobForNote(uploads.jobs, note.id)
+                val bodySync = noteBodySyncStatus(
+                    uploads.jobs,
+                    note.id,
+                    note.revision,
+                    uploadTarget,
+                    localDraftPending = !saved,
+                    jobsLoaded = uploads.loaded,
+                    loadFailed = uploads.loadFailed,
+                    deviceOffline = deviceOffline,
+                )
+                val bodyUpload = bodySync.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
                 val saveProblem = state.saveProblems[note.id]
                 val lastMarkdown = note.blocks.lastOrNull { it.string("kind") == "markdown" }
                 val showTextTools = editor.activeRichBlock != null && !preview && !busy && !committing
                 val dockClearance = d.noteDockClearance + if (showTextTools) d.minimumTouchTarget + d.spaceSmall else 0.dp
+                LaunchedEffect(note.id, searchTarget) {
+                    val current = landing ?: return@LaunchedEffect
+                    if (bodyLanding != null) {
+                        val index = note.blocks.indexOfFirst { it.string("id") == current.blockId }
+                        if (index >= 0) list.scrollToItem(index + 2)
+                    } else {
+                        list.scrollToItem(0)
+                    }
+                }
+                LaunchedEffect(searchTarget?.noteId, searchTarget?.field, note.id) {
+                    val target = searchTarget ?: return@LaunchedEffect
+                    if (target.noteId == note.id && target.field == "transcript") showAsr = true
+                }
                 fun leaveInput() { keyboard?.hide(); focus.clearFocus() }
                 fun afterInput(action: (NoteDocument) -> Unit) {
                     if (busy || committing) return
@@ -167,9 +201,21 @@ fun NativeNotesScreen(
                                 verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
                             ) {
                                 item(key = "heading") {
-                                    NoteDocumentHeading(note, !busy && !committing, preview, latest, latest?.matches(note, sessions) == false, sessions.size,
-                                        onTitle = { title -> onChange(note.id) { it.withTitle(title) } },
-                                        onMaterials = { leaveInput(); showMaterials = true }, onRecordings = { leaveInput(); showRecordings = true })
+                                    Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                        val current = landing
+                                        if (current != null) {
+                                            val derivedHit = current.status == NoteSearchLandingStatus.Found &&
+                                                current.field in setOf("summary", "overview", "tags")
+                                            if (derivedHit) NoteSearchDerivedCard(current)
+                                            else if (bodyLanding == null) NoteSearchLandingNotice(current)
+                                        }
+                                        NoteDocumentHeading(note, !busy && !committing, preview, latest,
+                                            latest?.matches(note, sessions) == false, sessions.size,
+                                            onTitle = { title -> onChange(note.id) { it.withTitle(title) } },
+                                            onMaterials = { leaveInput(); showMaterials = true },
+                                            onRecordings = { leaveInput(); showRecordings = true },
+                                            searchHit = current?.status == NoteSearchLandingStatus.Found && current.field == "title")
+                                    }
                                 }
                                 item(key = "alerts") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
@@ -255,7 +301,24 @@ fun NativeNotesScreen(
                                     }
                                 }
                                 items(note.blocks, key = { it.string("id") }) { block ->
-                                    when (block.string("kind")) {
+                                    val blockId = block.string("id")
+                                    val blockLanding = bodyLanding?.takeIf { it.blockId == blockId }
+                                    val bodyHit = blockLanding?.takeIf { it.status == NoteSearchLandingStatus.Found }
+                                    val changeNotice = blockLanding?.status?.bodyChangeNotice
+                                    Column(
+                                        Modifier.fillMaxWidth().then(
+                                            when {
+                                                bodyHit != null -> Modifier.testTag("note-search-hit-block-$blockId")
+                                                    .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                                                    .padding(d.spaceSmall)
+                                                changeNotice != null -> Modifier.testTag("note-search-context-$blockId")
+                                                else -> Modifier
+                                            },
+                                        ),
+                                    ) {
+                                        if (bodyHit != null) NoteSearchBlockHit(bodyHit)
+                                        changeNotice?.let { PimStatusBanner(it, PimStatusTone.Info) }
+                                        when (block.string("kind")) {
                                         "markdown" -> MarkdownBlockView(block, preview, !busy && !committing, editor,
                                             readCurrentText = { readDocument(note.id)?.blocks?.firstOrNull { it.string("id") == block.string("id") }?.string("text") },
                                             onText = { text -> onChange(note.id) { doc -> doc.replaceBlock(block.string("id")) { JsonObject(it + ("text" to JsonPrimitive(text))) } } },
@@ -277,6 +340,7 @@ fun NativeNotesScreen(
                                         }
                                         "legacyQuickNote" -> LegacyQuickNoteSourceBlock(block)
                                         else -> PimStatusBanner("未知扩展块已保留，当前版本不能编辑它。", PimStatusTone.Warning)
+                                        }
                                     }
                                 }
                                 item(key = "document-end") {
@@ -298,7 +362,8 @@ fun NativeNotesScreen(
                         canUndo = state.editHistory[note.id]?.canUndo == true,
                         canRedo = state.editHistory[note.id]?.canRedo == true,
                         onUndo = { afterInput { onUndo(note.id) } },
-                        onRedo = { afterInput { onRedo(note.id) } })
+                        onRedo = { afterInput { onRedo(note.id) } },
+                        bodySync = if (uploadTarget != null) bodySync else null)
                     if (showSaveStatus) NoteSaveStatusDialog(
                         state = noteSaveState(
                             saved = saved,
@@ -306,7 +371,8 @@ fun NativeNotesScreen(
                             needsReview = editor.reviewIds.isNotEmpty(),
                         ),
                         saveProblem = saveProblem,
-                        latestUpload = latestUpload,
+                        latestUpload = bodyUpload,
+                        bodySync = bodySync,
                         onRetrySave = {
                             showSaveStatus = false
                             onRetry(note.id)
@@ -388,6 +454,7 @@ fun NativeNotesScreen(
                 state = asr,
                 currentTarget = uploadTarget,
                 initialVersionId = asrVersionId,
+                searchTarget = searchTarget?.takeIf { it.noteId == note?.id && it.field == "transcript" },
                 onDismiss = { showAsr = false },
                 actions = asrActions,
             )

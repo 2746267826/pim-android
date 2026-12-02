@@ -31,6 +31,17 @@ data class NoteUploadJob(
     override fun toString() = "NoteUploadJob(id=$id, phase=$phase, bytes=$uploadedBytes/$totalBytes)"
 }
 
+/**
+ * Explicit user retry keeps the durable job/version identity. Only client-side
+ * backoff is reset so the same intent can run immediately instead of creating
+ * another material version or another queue record.
+ */
+internal fun NoteUploadJob.queuedForExplicitRetry(): NoteUploadJob = copy(
+    phase = NoteUploadPhase.Queued,
+    problem = null,
+    consecutiveFailures = 0,
+)
+
 data class NoteUploadsState(
     val loaded: Boolean = false,
     val jobs: List<NoteUploadJob> = emptyList(),

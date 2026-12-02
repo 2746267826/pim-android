@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.Log
 import com.pim.app.nativework.quicknotes.isLegacyQuickNoteHtml
 import com.pim.core.contract.QuickNoteDetailDto
 import com.pim.core.network.BoundUploadSession
@@ -36,7 +37,13 @@ data class NotesState(
     val importQuarantine: NoteImportQuarantineSummary = NoteImportQuarantineSummary(),
     val errors: Set<String> = emptySet(),
     val saveProblems: Map<String, String> = emptyMap(),
-    val loadFailed: Boolean = false
+    val loadFailed: Boolean = false,
+    /** Why the list's first read failed; null once a read succeeded or before the first attempt. */
+    val loadFailure: NoteLibraryLoadFailure? = null,
+    /** Why the latest reread of an already displayed list failed; rows above are kept as-is. */
+    val refreshFailure: NoteLibraryLoadFailure? = null,
+    /** Every actual read failure, retained across successful retries (A10 可追溯). */
+    val readFailures: List<NoteLibraryReadFailureRecord> = emptyList(),
 )
 
 data class NoteHistoryAvailability(
@@ -72,6 +79,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private var activeBinding: BoundUploadSession? = null
     private var activeOwnerName: String = ""
     private var identityEpoch = 0L
+    private var firstReadFailures = 0
+    private var refreshFailures = 0
     private val detachedSaves = mutableMapOf<String, PendingNoteWrite>()
     private val detachedSaveProblems = mutableMapOf<String, String>()
     /** Deterministic JVM failure seam for note file writes; production leaves it null. */
@@ -99,6 +108,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private data class ScopedLoad(
         val identity: IdentitySnapshot,
         val pending: Map<String, PendingNoteWrite>,
+        val scope: NoteLibraryReadScope,
+        val previous: NotesState?,
+        val readFailures: List<NoteLibraryReadFailureRecord>,
     )
 
     init {
@@ -310,7 +322,13 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     internal suspend fun settlePendingSaveNowForTest(id: String) {
         val plan = synchronized(this) {
             val pending = detachedSaves[id] ?: return
-            ScopedLoad(currentIdentityLocked(), mapOf(id to pending))
+            ScopedLoad(
+                identity = currentIdentityLocked(),
+                pending = mapOf(id to pending),
+                scope = NoteLibraryReadScope.Refresh,
+                previous = null,
+                readFailures = state.value.readFailures,
+            )
         }
         settleDetachedSaves(plan)
     }
@@ -321,19 +339,36 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      * this reload; a later background save may remove the map entry, but the captured
      * revision still has to be overlaid over an older note.json read.
      */
-    private fun prepareLoad(identity: IdentitySnapshot): ScopedLoad? = synchronized(this) {
+    private fun prepareLoad(
+        identity: IdentitySnapshot,
+        scope: NoteLibraryReadScope,
+        clearProjection: Boolean,
+    ): ScopedLoad? = synchronized(this) {
         if (identityEpoch != identity.epoch) return null
+        val previous = state.value
         captureUnsavedLocked()
         val pending = detachedSaves
             .filterValues { it.binding == identity.binding }
             .toMap()
-        histories.clear()
-        mutableState.value = NotesState(
-            loaded = false,
-            binding = identity.binding,
-            ownerName = identity.ownerName,
+        val sameIdentity = previous.binding == identity.binding &&
+            previous.ownerName == identity.ownerName
+        val readFailures = if (sameIdentity) previous.readFailures else emptyList()
+        if (clearProjection) {
+            histories.clear()
+            mutableState.value = NotesState(
+                loaded = false,
+                binding = identity.binding,
+                ownerName = identity.ownerName,
+                readFailures = readFailures,
+            )
+        }
+        ScopedLoad(
+            identity = identity,
+            pending = pending,
+            scope = scope,
+            previous = previous.takeIf { scope == NoteLibraryReadScope.Refresh },
+            readFailures = readFailures,
         )
-        ScopedLoad(identity, pending)
     }
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
@@ -346,7 +381,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             ) {
                 return@withLock
             }
-            val plan = prepareLoad(identity) ?: return@withLock
+            val plan = prepareLoad(
+                identity,
+                NoteLibraryReadScope.FirstRead,
+                clearProjection = true,
+            ) ?: return@withLock
             loadScopedLocked(plan)
         }
     }
@@ -357,8 +396,113 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         reloadCaptureGate?.invoke()
         initialization.withLock {
             if (!isCurrent(identity)) return@withLock
-            val plan = prepareLoad(identity) ?: return@withLock
+            val sameIdentity = state.value.loaded &&
+                state.value.binding == identity.binding &&
+                state.value.ownerName == identity.ownerName
+            val plan = prepareLoad(
+                identity,
+                if (sameIdentity) NoteLibraryReadScope.Refresh else NoteLibraryReadScope.FirstRead,
+                clearProjection = !sameIdentity,
+            ) ?: return@withLock
             loadScopedLocked(plan)
+        }
+    }
+
+    /**
+     * In-place retry for whichever list read failed last. Both scopes keep the same note ids:
+     * [initialize] reuses the loaded-empty false state and [reload] replaces rows keyed by id,
+     * so a retry cannot duplicate or skip a row. Failures stay recorded in [NotesState.readFailures].
+     */
+    suspend fun retryLoad() {
+        withContext(Dispatchers.IO) {
+            when {
+                state.value.loadFailure != null -> initialize()
+                state.value.refreshFailure != null -> try {
+                    reload()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // reload() already recorded the refresh failure in state.
+                }
+                // Nothing is displayed yet (e.g. the process just started and no read succeeded):
+                // attempting the first read is the only useful action, and it is the same
+                // production entry the ViewModel uses at launch. A failed attempt records a
+                // FirstRead failure.
+                !state.value.loaded -> initialize()
+                else -> Unit
+            }
+        }
+    }
+
+    private fun recordReadFailure(scope: NoteLibraryReadScope, error: Exception): NoteLibraryReadFailureRecord {
+        val attempt = when (scope) {
+            NoteLibraryReadScope.FirstRead -> ++firstReadFailures
+            NoteLibraryReadScope.Refresh -> ++refreshFailures
+            NoteLibraryReadScope.Note -> 1
+        }
+        val record = NoteLibraryReadFailureRecord(
+            scope = scope,
+            reason = noteLibraryReadFailureText(error),
+            attempt = attempt,
+        )
+        Log.w(
+            READ_FAILURE_LOG_TAG,
+            "note-read-failure scope=${record.scope} reason=${record.reason} attempt=${record.attempt} noteId=${record.noteId.orEmpty()}",
+        )
+        mutableState.value = state.value.copy(readFailures = state.value.readFailures + record)
+        return record
+    }
+
+    /**
+     * Re-reads exactly one damaged row. The row keeps its position and stable id: success replaces
+     * it with the decoded note, failure keeps it as a readable error row with the new reason.
+     */
+    suspend fun retryReadNote(id: String) = withContext(Dispatchers.IO) {
+        synchronized(this@NoteRepository) {
+            val current = state.value
+            if (current.entries.none { it.id == id }) return@synchronized
+            val result = runCatching { store.read(id) }
+            val document = result.getOrNull()
+            if (document == null) {
+                val reason = noteRowReadProblemText(result.exceptionOrNull())
+                val failed = NoteLibraryReadFailureRecord(
+                    scope = NoteLibraryReadScope.Note,
+                    reason = reason,
+                    attempt = 1,
+                    noteId = id,
+                )
+                Log.w(
+                    READ_FAILURE_LOG_TAG,
+                    "note-read-failure scope=${failed.scope} reason=${failed.reason} attempt=${failed.attempt} noteId=${failed.noteId.orEmpty()}",
+                )
+                mutableState.value = current.copy(
+                    entries = dedupeNoteEntries(replaceNoteEntry(
+                        current.entries,
+                        NoteEntry(id, "无法读取的记录（原材料保留）", damaged = true, readProblem = reason),
+                    )),
+                    readFailures = current.readFailures + failed,
+                )
+                return@synchronized
+            }
+            val history = runCatching {
+                if (!NoteEditHistory.canStore(document)) null
+                else editHistory.read(id)?.reconcile(document) ?: NoteEditHistory.initial(document)
+            }.getOrNull()
+            if (history != null) histories[id] = history else histories.remove(id)
+            mutableState.value = current.copy(
+                entries = dedupeNoteEntries(replaceNoteEntry(
+                    current.entries,
+                    NoteEntry(document.id, document.title),
+                )),
+                documents = current.documents + (id to document),
+                savedRevisions = current.savedRevisions + (id to document.revision),
+                editHistory = current.editHistory + (id to (histories[id]?.availability() ?: NoteHistoryAvailability())),
+                historyUnavailable = if (history != null) {
+                    current.historyUnavailable - id
+                } else {
+                    current.historyUnavailable + (id to NoteHistoryUnavailableReason.SnapshotTooLarge)
+                },
+            )
         }
     }
 
@@ -478,6 +622,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 if (!isCurrent(identity)) return
                 histories.clear()
                 histories.putAll(restoredHistories)
+                firstReadFailures = 0
+                refreshFailures = 0
                 mutableState.value = NotesState(
                     loaded = true,
                     binding = binding,
@@ -493,19 +639,38 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     },
                     historyUnavailable = unavailableHistories,
                     importQuarantine = importQuarantine,
+                    readFailures = plan.readFailures,
                 )
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             synchronized(this) {
                 if (!isCurrent(identity)) return
+                if (plan.scope == NoteLibraryReadScope.Refresh) {
+                    val record = recordReadFailure(NoteLibraryReadScope.Refresh, error)
+                    mutableState.value = state.value.copy(
+                        refreshFailure = NoteLibraryLoadFailure(
+                            scope = NoteLibraryReadScope.Refresh,
+                            reason = record.reason,
+                            attempt = record.attempt,
+                        ),
+                    )
+                    throw error
+                }
+                val record = recordReadFailure(NoteLibraryReadScope.FirstRead, error)
                 histories.clear()
                 mutableState.value = NotesState(
-                    loaded = true,
+                    loaded = false,
                     binding = binding,
                     ownerName = identity.ownerName,
                     loadFailed = true,
+                    loadFailure = NoteLibraryLoadFailure(
+                        scope = NoteLibraryReadScope.FirstRead,
+                        reason = record.reason,
+                        attempt = record.attempt,
+                    ),
+                    readFailures = state.value.readFailures,
                 )
             }
         }
@@ -545,10 +710,30 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         return unattributed
     }
 
+    /**
+     * Test seam: forgets only the in-memory snapshot, as a fresh process would. Disk reads stay
+     * real, so an acceptance test can drive a genuine first-read failure after other tests have
+     * already loaded the shared Hilt singleton. Production code never calls this.
+     */
+    internal fun resetInMemoryStateForTest() {
+        synchronized(this@NoteRepository) {
+            histories.clear()
+            firstReadFailures = 0
+            refreshFailures = 0
+            mutableState.value = NotesState()
+        }
+    }
+
+    companion object {
+        internal const val READ_FAILURE_LOG_TAG = "PimNoteRead"
+    }
+
     @Synchronized fun create(): String {
         check(state.value.loaded) { "Local notes are still loading" }
         val binding = activeBinding
-        val note = NoteDocument.create()
+        // 创建与首次编辑取同一个时刻，避免“最后编辑”早于“创建”的倒置。
+        val created = NoteDocument.create()
+        val note = created.withLastEditedAt(created.createdAtMillis ?: System.currentTimeMillis())
         saveNote(note)
         // Logged-out/direct-editor mode keeps the pre-L09 device-local draft. It carries
         // no guessed account; a later login will not claim it.
@@ -560,7 +745,53 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     @Synchronized fun update(id: String, transform: (NoteDocument) -> NoteDocument) {
         val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
         val transformed = transform(old)
+        // 普通编辑保持旧语义：内容没变的 no-op 不产生修订，也不推进编辑时钟。
         if (transformed.source == old.source) return
+        // 内容变更按本次用户保存时刻推进“最后编辑”；后台组包、prepare、上传和处理不经过这里。
+        commit(transformed.withLastEditedAt(System.currentTimeMillis()))
+    }
+
+    /**
+     * 材料保存附带的记账写入（如整篇结束标记）。只有本次确实首次纳入了新材料时才由
+     * [advanceEditClock] 推进“最后编辑”；空组包、同版再组包和补传保持原值。
+     */
+    @Synchronized fun updateMaterialSave(
+        id: String,
+        advanceEditClock: Boolean,
+        transform: (NoteDocument) -> NoteDocument,
+    ) {
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
+        val transformed = transform(old)
+        val contentChanged = transformed.source != old.source
+        if (!contentChanged && !advanceEditClock) return
+        // 首次纳入新材料时即使正文（source）没变也要推进编辑时钟；其余情况只记账内容。
+        commit(if (advanceEditClock) transformed.withLastEditedAt(System.currentTimeMillis()) else transformed)
+    }
+
+    /**
+     * 材料保存的持久记账入口：新的录音会话身份与本次保存时钟一起写进当前文档，随后由
+     * [checkpoint] 一次性原子落盘。没有新会话时只执行 [transform]（例如写 endedAtMillis），
+     * 不推进“最后编辑”。返回是否真的计入了新会话。
+     */
+    @Synchronized fun recordMaterialSave(
+        id: String,
+        savedAtMillis: Long,
+        sessionIds: Collection<String>,
+        transform: (NoteDocument) -> NoteDocument = { it },
+    ): Boolean {
+        require(savedAtMillis >= 0)
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
+        val transformed = transform(old)
+        val fresh = sessionIds.distinct().filter { it !in old.materialSavedRecordings }
+        if (fresh.isEmpty()) {
+            if (transformed.source != old.source) commit(transformed)
+            return false
+        }
+        commit(transformed.withMaterialSavedRecordings(fresh, savedAtMillis))
+        return true
+    }
+
+    private fun commit(transformed: NoteDocument) {
         val next = transformed.nextRevision()
         next.validate()
         publish(next)
@@ -744,7 +975,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             ?: return false
         val target = if (forward) history.cursor + 1 else history.cursor - 1
         if (target !in history.snapshots.indices) return false
+        // 撤销/重做是用户对正文的内容动作，按本次操作时刻推进“最后编辑”。
         val next = current.withHistoryContent(history.movedTo(target).current())
+            .withLastEditedAt(System.currentTimeMillis())
         val nextHistory = history.movedTo(target, next.revision)
         histories[id] = nextHistory
         publish(next, recordHistory = false)
@@ -776,7 +1009,13 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     val history = histories[note.id]?.takeIf { it.matches(previous) }
                         ?: NoteEditHistory.initial(previous)
                     val key = previous.historyEditKey(note)
-                    if (key.isNotEmpty()) histories[note.id] = history.record(note, key, System.currentTimeMillis())
+                    histories[note.id] = if (key.isNotEmpty()) {
+                        history.record(note, key, System.currentTimeMillis())
+                    } else {
+                        // 只有编辑时钟/修订前进（如材料首存、撤销重做）时没有新的可撤销动作，
+                        // 但仍要把历史重新绑定到新修订，否则下一次 matches 失配会丢整条 undo/redo 链。
+                        history.copy(revision = note.revision)
+                    }
                 }
             } else {
                 NoteEditHistory.initialOrNull(note)?.let { histories[note.id] = it }

@@ -21,7 +21,7 @@ class NoteMaterialStore(
 
     fun create(note: NoteDocument, sessions: List<RecordingSession>): NoteMaterialInput = synchronized(diskLock) {
         note.validate()
-        val candidate = NoteMaterialInput(newNoteId(), System.currentTimeMillis(), note.source,
+        val candidate = NoteMaterialInput(newNoteId(), System.currentTimeMillis(), packagedSource(note),
             sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id })))
         validate(candidate)
         // Duplicate taps/retries reuse a durable request, including its original recording set.
@@ -218,6 +218,17 @@ class NoteMaterialStore(
     }
 
     private fun identity(input: NoteMaterialInput) = noteMaterialIdentity(input.document, input.recordings)
+
+    /**
+     * 冻结稿的 `note` 是对外契约形状：本机可信编辑时钟以 `updatedAtMillis` 写出，未知时省略，
+     * 且不再带出本机内部字段 `lastEditedAtMillis`。包内 `note.json`、`inputJson.note` 与清单
+     * 摘要都取自同一份 [packagedSource]，因此三者一致；同版补传复用已冻结的原 JSON。
+     */
+    private fun packagedSource(note: NoteDocument): JsonObject {
+        val base = note.source - "lastEditedAtMillis" - "updatedAtMillis" - NOTE_MATERIAL_SAVED_RECORDINGS
+        val editedAt = note.lastEditedAtMillis ?: return JsonObject(base)
+        return JsonObject(base + ("updatedAtMillis" to JsonPrimitive(editedAt)))
+    }
 
     private fun bytes(path: String, kind: NoteMaterialKind, text: String, recordingId: String? = null) =
         Source(path, kind, recordingId = recordingId, expectedHash = materialDigest(text)) {

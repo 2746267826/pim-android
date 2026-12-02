@@ -37,7 +37,7 @@ internal fun noteSaveProblemText(error: Throwable): String {
     }
 }
 
-internal enum class NoteUploadNoticeTone { Error, Warning, Info }
+internal enum class NoteUploadNoticeTone { Error, Warning, Info, Success }
 
 internal data class NoteUploadNotice(val label: String, val tone: NoteUploadNoticeTone)
 

@@ -82,6 +82,7 @@ class NoteProcessingStatusUiTest {
         errors = emptyList(),
         failedItems = 0,
         hasResult = false,
+        items = emptyList(),
         kind = kind,
         phase = null,
         revision = null,

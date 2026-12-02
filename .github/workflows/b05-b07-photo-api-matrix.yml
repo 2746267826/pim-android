@@ -34,7 +34,7 @@ jobs:
       run:
         working-directory: src/client-android
     env:
-      ANDROID_QA_SHA: 984ae337c7304ffaea9d56c2b6e343f3e206df0f
+      ANDROID_QA_SHA: 60079585e56b37d227098cc8e7aee64314aed1c7
       MATRIX_API: ${{ matrix.api }}
     steps:
       - uses: actions/checkout@v4

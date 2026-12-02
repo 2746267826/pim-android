@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -428,6 +429,7 @@ class NoteA03StorageRecoveryUiTest {
     private fun cachedFixture(): CloudFixture? = fixture
 
     private fun showNotes() {
+        awaitLibraryResumed()
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag("pim-nav-notes").fetchSemanticsNodes().isNotEmpty()
         }
@@ -465,6 +467,7 @@ class NoteA03StorageRecoveryUiTest {
         instrumentation.runOnMainSync { if (!activity.isFinishing) activity.finish() }
         editor = null
         compose.waitUntil(10_000) { resumedNativeActivities().isEmpty() }
+        awaitLibraryResumed()
         compose.waitForIdle()
     }
 
@@ -485,6 +488,13 @@ class NoteA03StorageRecoveryUiTest {
         }
         editor = null
         SystemClock.sleep(300)
+        awaitLibraryResumed()
+    }
+
+    private fun awaitLibraryResumed() {
+        compose.waitUntil(15_000) {
+            compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
     }
 
     private fun resumedNativeActivities(): List<NativeNotesActivity> {

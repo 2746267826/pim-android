@@ -188,13 +188,14 @@ class RecordingServiceRecoveryTest {
         val before = requireNotNull(notes.state.value.documents.getValue(noteId).lastEditedAtMillis)
         val requestedAt = System.currentTimeMillis()
 
+        assertFalse(shadowOf(service).isStoppedBySelf)
         service.onStartCommand(commandIntent(service, RecordingController.FINISH, sessionId), 0, 2)
-        await("user stop advanced the note clock") {
-            notes.state.value.documents.getValue(noteId).lastEditedAtMillis?.let { it > before } == true
-        }
+        // The note's state is published before its checkpoint returns. The service stops after it.
+        await("recording service stopped") { shadowOf(service).isStoppedBySelf }
         val saved = notes.state.value.documents.getValue(noteId)
         val savedAt = requireNotNull(saved.materialSavedRecordings[sessionId])
         assertEquals("编辑时钟应与会话保存时钟同源", savedAt, saved.lastEditedAtMillis)
+        assertTrue("停止录音应推进编辑时钟", savedAt > before)
         assertTrue("保存时钟应取用户按下结束的时刻", savedAt >= requestedAt)
         assertFalse("停止录音不得结束整篇", saved.source.containsKey("endedAtMillis"))
         assertEquals(RecordingPhase.Completed, recordings.state.value.session?.phase)

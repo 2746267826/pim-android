@@ -115,6 +115,57 @@ class SettingsServerMutationTest {
     }
 
     @Test
+    fun memoryUpdatedThenDiskCommitFailureRestoresOldServerAndSession() {
+        val fixture = fixture()
+        fixture.serverPreferences.enqueueCommitResultAfterMemoryWrite(false)
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        assertFalse(fixture.viewModel.saveApiAddress())
+
+        val state = fixture.viewModel.state.value
+        assertEquals(
+            "a failed disk commit must not leave the process on the new target",
+            SERVER_A_URL,
+            fixture.serverSettings.getBaseUrl(),
+        )
+        assertEquals(SERVER_A_URL, state.apiAddress)
+        assertEquals(SERVER_A_URL, state.savedApiAddress)
+        assertTrue(state.isLoggedIn)
+        assertEquals("access-a", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
+        assertNull(fixture.tokenManager.getAccessTokenForServer(SERVER_B_URL))
+        assertEquals("API 地址无法写入本地设置，请重试。", state.apiError)
+        assertEquals("API 地址保存失败。", state.apiStatus)
+        assertTrue(fixture.webViewSiteDataCleaner.clearedOrigins.isEmpty())
+        assertEquals(
+            SERVER_A_ORIGIN,
+            PimServerEndpoints.from(fixture.serverSettings.getBaseUrl()).trustedOrigin,
+        )
+    }
+
+    @Test
+    fun memoryUpdatedThenDiskCommitFailureBlocksProbeAndLogin() {
+        var probes = 0
+        var logins = 0
+        val fixture = fixture(
+            onProbeStarted = { probes++ },
+            loginTransport = ServerBoundLoginTransport { _, _ ->
+                logins++
+                error("login must not run after a failed address commit")
+            },
+        )
+        fixture.serverPreferences.enqueueCommitResultAfterMemoryWrite(false)
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        fixture.viewModel.testConnection()
+        fixture.viewModel.login("alice", "secret")
+
+        assertEquals(0, probes)
+        assertEquals(0, logins)
+        assertEquals(SERVER_A_URL, fixture.serverSettings.getBaseUrl())
+        assertEquals("API 地址无法写入本地设置，请重试。", fixture.viewModel.state.value.apiError)
+    }
+
+    @Test
     fun sessionBoundToDestinationSurvivesUrlSwitch() {
         val fixture = fixture(startWithSession = false)
         check(fixture.tokenManager.save("access-b", "refresh-b", Long.MAX_VALUE, SERVER_B_ORIGIN))
@@ -1367,10 +1418,17 @@ private class FakeWebViewSiteDataCleaner(
 private class ScriptedCommitSharedPreferences(
     private val delegate: SharedPreferences
 ) : SharedPreferences {
-    private val commitResults = ArrayDeque<Boolean>()
+    private data class CommitOutcome(val result: Boolean, val writeMemoryFirst: Boolean)
+
+    private val commitResults = ArrayDeque<CommitOutcome>()
 
     fun enqueueCommitResult(result: Boolean) {
-        commitResults.addLast(result)
+        commitResults.addLast(CommitOutcome(result, writeMemoryFirst = false))
+    }
+
+    /** Simulates Android 14 SharedPreferencesImpl: commitToMemory() runs before the disk write fails. */
+    fun enqueueCommitResultAfterMemoryWrite(result: Boolean) {
+        commitResults.addLast(CommitOutcome(result, writeMemoryFirst = true))
     }
 
     override fun getAll() = delegate.getAll()
@@ -1426,8 +1484,12 @@ private class ScriptedCommitSharedPreferences(
         }
 
         override fun commit(): Boolean {
-            val shouldCommit = if (commitResults.isEmpty()) true else commitResults.removeFirst()
-            if (!shouldCommit) return false
+            val outcome = if (commitResults.isEmpty()) CommitOutcome(true, false) else commitResults.removeFirst()
+            if (outcome.writeMemoryFirst) {
+                if (!delegate.commit()) return false
+                return outcome.result
+            }
+            if (!outcome.result) return false
             return delegate.commit()
         }
 

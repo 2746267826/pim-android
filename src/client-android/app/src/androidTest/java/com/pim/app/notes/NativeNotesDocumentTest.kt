@@ -484,6 +484,11 @@ class NativeNotesDocumentTest {
                 reader.await()
             }
             assertFalse("a completed writer must retire note.json.new", newManifest.exists())
+            assertEquals(
+                "the released writer must commit the latest body exactly",
+                "读取后正文",
+                store.readRecoverable(noteId).blocks[0].string("text"),
+            )
             assertEquals("the repair must retain the unsaved body", "读取后正文", note().blocks[0].string("text"))
             assertEquals("the repair must use the valid same-card disk source", ink, note().blocks[1])
             assertEquals("the repair must keep the same card identity", ink.string("id"), note().blocks[1].string("id"))

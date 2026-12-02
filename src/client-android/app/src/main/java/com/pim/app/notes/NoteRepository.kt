@@ -185,7 +185,12 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                                     it in before.errors ||
                                     it in before.saveProblems
                             }
-                        }.toSet()
+                        }.filterTo(mutableSetOf()) { id ->
+                            // Keep an unsaved draft while its note folder still exists, and always
+                            // keep a brand-new note that has never reached disk. A previously saved
+                            // note whose folder was removed is a deletion, not a draft to resurrect.
+                            File(notesRoot, id).isDirectory || before.savedRevisions[id] == null
+                        }
                         val mergedDocuments = LinkedHashMap<String, NoteDocument>()
                         val mergedEntries = mutableListOf<NoteEntry>()
                         before.entries.forEach { entry ->

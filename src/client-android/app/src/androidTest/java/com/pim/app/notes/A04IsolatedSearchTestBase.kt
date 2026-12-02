@@ -171,7 +171,8 @@ abstract class A04IsolatedSearchTestBase {
         }
     }
 
-    protected fun submit(query: String, sortTag: String? = null) {
+    protected fun submit(query: String, sortTag: String? = null, matchTag: String? = null) {
+        if (matchTag != null) click(matchTag)
         if (sortTag != null) click(sortTag)
         compose.onNode(hasTestTag("note-fulltext-search-query") and hasSetTextAction())
             .performScrollTo().performTextReplacement(query)

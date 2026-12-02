@@ -4,6 +4,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
@@ -20,6 +23,33 @@ import org.junit.Test
  * 核对返回字段、结果卡来源和原生阅读页的当前版本卡片。
  */
 class A04SearchSourcesIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
+    @Test
+    fun summarySourceOpensSummaryTabAndRestoresSearchContext() {
+        assertTabLanding(
+            kind = "summary",
+            expectedTab = "summary",
+            targetTag = "note-reading-summary-hit",
+        )
+    }
+
+    @Test
+    fun overviewSourceOpensOverviewTabAndRestoresSearchContext() {
+        assertTabLanding(
+            kind = "overview",
+            expectedTab = "overview",
+            targetTag = "note-reading-overview-hit",
+        )
+    }
+
+    @Test
+    fun tagsSourceOpensSummaryTabHighlightsHeaderTagsAndRestoresSearchContext() {
+        assertTabLanding(
+            kind = "tags",
+            expectedTab = "summary",
+            targetTag = "note-search-hit-tags",
+        )
+    }
+
     @Test
     fun publishedSearchReturnsSummaryOverviewAndTagsAsIndependentSources() {
         val token = newToken("A04来源")
@@ -96,5 +126,111 @@ class A04SearchSourcesIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
                 hasTestTag("note-fulltext-result-${seed.noteId}") and hasClickAction(),
             ).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /**
+     * A04-04 的页面级判据：必须命中真实页签和目标节点，且返回后搜索条件、已加载行序
+     * 与刚点击的命中都还在。目标笔记刻意放在最近创建排序的最后，以证明返回时仍能
+     * 定位到原结果，而不是只看笔记页是否打开。
+     */
+    private fun assertTabLanding(kind: String, expectedTab: String, targetTag: String) {
+        val token = newToken("A04页签$kind")
+        val target = seed(
+            "notes-qa-carol", token, kind, "目标",
+            at("2026-11-20T08:00:00Z"), at("2026-11-20T08:00:00Z"),
+        )
+        val fillers = (1..7).map { index ->
+            seed(
+                "notes-qa-carol", token, "body", "填充$index",
+                at("2026-11-${20 + index}T08:00:00Z"), at("2026-11-${20 + index}T08:00:00Z"),
+            )
+        }
+        val expectedOrder = fillers.reversed().map { it.noteId } + target.noteId
+
+        login("notes-qa-carol")
+        openSearch()
+        val before = searchCalls().size
+        submit(
+            token,
+            matchTag = "note-fulltext-match-Any",
+            sortTag = "note-fulltext-sort-RecentCreated",
+        )
+        val call = awaitSearch(before, "$kind 来源没有返回真实服务结果") {
+            it.optString("q") == token && it.optInt("status") == 200 &&
+                it.optString("sort") == "recent_created"
+        }
+        awaitResults(expectedOrder)
+        assertTrue("来源搜索必须经过真实认证", call.optBoolean("authenticated"))
+        assertEquals("来源搜索必须限定笔记范围", "note", call.optString("scope"))
+        assertEquals("返回前应使用任一包含匹配", "any", call.optString("match"))
+        assertEquals("最近创建排序必须由服务端返回", expectedOrder, resultIds())
+
+        openResult(target.noteId)
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(
+                hasTestTag("note-reading-tab-$expectedTab") and isSelected(),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "总结/概览/标签命中必须选中目标页签，实际可见：${visibleTexts()}",
+            compose.onAllNodes(hasTestTag("note-reading-tab-$expectedTab") and isSelected())
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "命中不能只打开笔记而默认停在正文页签",
+            compose.onAllNodes(hasTestTag("note-reading-tab-document") and isSelected())
+                .fetchSemanticsNodes().isEmpty(),
+        )
+        awaitTag(targetTag)
+        compose.onNodeWithTag(targetTag, useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(
+            "目标节点必须显示真实命中的当前版本内容：${textsUnderTag(targetTag)}",
+            textsUnderTag(targetTag).any { it.contains(token) },
+        )
+
+        backToSearch()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasText(token))
+                    .fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "返回后必须保留查询词",
+            compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasText(token))
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后必须保留笔记搜索范围",
+            compose.onAllNodes(hasTestTag("note-fulltext-scope-note"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后必须保留任一包含匹配方式",
+            compose.onAllNodes(hasTestTag("note-fulltext-match-Any") and isSelected())
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后必须保留最近创建排序",
+            compose.onAllNodes(hasTestTag("note-fulltext-sort-RecentCreated") and isSelected())
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回后必须保留已加载结果",
+            compose.onAllNodes(hasText("已加载 ${expectedOrder.size} / ${expectedOrder.size} 篇", substring = true))
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertEquals("返回后结果行序不得漂移", expectedOrder, resultIds())
+        compose.onNodeWithTag("note-fulltext-result-${target.noteId}", useUnmergedTree = true)
+            .assertIsDisplayed()
+
+        openResult(target.noteId)
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(
+                hasTestTag("note-reading-tab-$expectedTab") and isSelected(),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(targetTag, useUnmergedTree = true).assertIsDisplayed()
     }
 }

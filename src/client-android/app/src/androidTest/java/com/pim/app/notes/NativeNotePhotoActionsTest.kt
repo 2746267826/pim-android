@@ -406,6 +406,7 @@ class NativeNotePhotoActionsTest {
         var earlyFaultArmed = false
         var finalFaultArmed = false
         var finalFaultDeletedNew = false
+        var finalFaultEnabled = false
         var hookDerivedObserved = false
         var hookOriginalReadable = false
         var editorOpenAfterFailure = false
@@ -450,12 +451,17 @@ class NativeNotePhotoActionsTest {
             fun armFinalReplaceFault() {
                 finalFaultArmed = false
                 finalFaultDeletedNew = false
+                finalFaultEnabled = true
                 model.notes.setNoteManifestAfterFsyncHookForTest {
+                    if (!finalFaultEnabled) return@setNoteManifestAfterFsyncHookForTest
                     finalFaultArmed = true
                     finalFaultDeletedNew = fault.isFile && fault.delete()
                     check(finalFaultDeletedNew) {
                         "Could not remove note.json.new after fsync at ${fault.path}"
                     }
+                    // A queued body checkpoint must not turn the same failure into a success
+                    // before the editor observes that the durable revision is still the old one.
+                    if (finalFaultEnabled) armFinalReplaceFault()
                 }
             }
 
@@ -543,11 +549,13 @@ class NativeNotePhotoActionsTest {
                 stage = "await-start-write-error"
                 awaitEditorFailure("startWrite note.json failure")
                 assertTrue("The exact note.json write fault must remain visible", fault.isDirectory)
+                stage = "arm-final-replace-fault"
+                // Arm the replacement fault before lifting the startWrite blocker so a queued
+                // body checkpoint cannot persist the note in between.
+                armFinalReplaceFault()
                 assertTrue(File(fault, "blocker").delete())
                 assertTrue(fault.delete())
                 earlyFaultArmed = false
-                stage = "arm-final-replace-fault"
-                armFinalReplaceFault()
                 compose.onNodeWithTag("photo-edit-save").performClick()
             }
 
@@ -558,6 +566,7 @@ class NativeNotePhotoActionsTest {
             assertFalse("The failed final replacement must not leave note.json.new", fault.exists())
 
             stage = "retry-after-final-replace-fault"
+            finalFaultEnabled = false
             model.notes.setNoteManifestWriteHookForTest(null)
             model.notes.setNoteManifestAfterFsyncHookForTest(null)
             compose.onNodeWithTag("photo-edit-save").performClick()
@@ -611,6 +620,7 @@ class NativeNotePhotoActionsTest {
             assertTrue(File(folder, ".derived/$photoId-${edit.digest()}.jpg").isFile)
             stage = "done"
         } finally {
+            finalFaultEnabled = false
             model.notes.setNoteManifestWriteHookForTest(null)
             model.notes.setNoteManifestAfterFsyncHookForTest(null)
             runCatching {

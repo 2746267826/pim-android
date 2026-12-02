@@ -3,7 +3,7 @@
 # 只读取隔离账号与合成图片；不接触生产库。
 set -uo pipefail
 
-CLASSES="${PHOTO_TEST_CLASSES:-com.pim.app.notes.NativeNotePhotoForensicsTest,com.pim.app.notes.NativeNotePhotoActionsTest}"
+CLASSES="${PHOTO_TEST_CLASSES:-com.pim.app.notes.NativeNotePhotoForensicsTest,com.pim.app.notes.NativeNotePhotoActionsTest,com.pim.app.notes.NativeNoteManifestConcurrencyTest}"
 
 adb reverse "tcp:${QA_PORT}" "tcp:${QA_PORT}"
 echo "QA base: ${QA_BASE} port: ${QA_PORT}"

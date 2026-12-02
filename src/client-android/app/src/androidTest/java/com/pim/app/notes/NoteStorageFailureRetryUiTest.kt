@@ -4,8 +4,9 @@ import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -142,17 +143,23 @@ class NoteStorageFailureRetryUiTest {
         compose.onNodeWithTag("notes-upload-history-open").performClick()
         compose.onNodeWithTag("note-upload-history").assertIsDisplayed()
         compose.onNodeWithText("部分上传任务无法读取，原文件保留；其余任务继续处理。").assertIsDisplayed()
-        compose.onNodeWithTag("note-upload-${job.id}")
-            .assertIsDisplayed()
-            .assertTextContains("r${job.revision}", substring = true)
+        compose.onNodeWithTag("note-upload-${job.id}").assertIsDisplayed()
+        compose.onNode(
+            hasText("r${job.revision}", substring = true) and
+                hasAnyAncestor(hasTestTag("note-upload-${job.id}")),
+            useUnmergedTree = true,
+        ).assertExists()
 
         restorePermissions(uploadsRoot, requireNotNull(restoreModes[uploadsRoot]))
         compose.onNodeWithTag("note-upload-reload").performClick()
         compose.waitUntil(15_000) { !compose.activity.model.uploads.state.value.loadFailed }
         assertSame(activity, compose.activity)
-        compose.onNodeWithTag("note-upload-${job.id}")
-            .assertIsDisplayed()
-            .assertTextContains("r${job.revision}", substring = true)
+        compose.onNodeWithTag("note-upload-${job.id}").assertIsDisplayed()
+        compose.onNode(
+            hasText("r${job.revision}", substring = true) and
+                hasAnyAncestor(hasTestTag("note-upload-${job.id}")),
+            useUnmergedTree = true,
+        ).assertExists()
         val restored = compose.activity.model.uploads.state.value.jobs.single { it.id == job.id }
         assertEquals(job.versionId, restored.versionId)
         assertEquals(job.inputSha256, restored.inputSha256)

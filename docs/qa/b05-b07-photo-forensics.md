@@ -9,15 +9,19 @@ PNG，不接触 `pim_prod`。
 
 ## 状态
 
-待最终 Actions run 回填。以下 SHA、job、artifact、XML、原件摘要与逐项状态以最新
-同 SHA run 为准；失败首轮只作为原件保留，不用于交付。
+首轮 `320eaa5` 的两例 180 秒超时已定位为固定 API 拒绝同源多块材料，而不是正式入口
+未提交或上传未完成。取证用例已拆为单照片正例（插入、编辑、上传、读回、云端重建）与
+同源复制负例（本地身份成立、正式上传被固定契约拒绝）；最终同 SHA 的 Actions run、
+job、artifact、XML 与原件摘要记入独立交付报告，仓库不提交生成产物。
 
 ## 覆盖
 
-- 正式笔记编辑页的导入回调插入合成图片，正式照片编辑（裁剪 + 圈画）与同源复制。
+- 正式笔记编辑页的导入回调插入合成图片，正式照片编辑（裁剪 + 圈画），单照片结束与上传。
 - 正式结束与上传入口，`/current`、固定材料包、服务原图下载、文档包与材料包导出。
 - 正式云端读回入口恢复同篇，核正文块、原图、配方与本地派生图重建。
-- 固定 API 的 AI 处理输入快照与覆盖计划。
+- 同源复制保留独立块 ID、同一 `assetId`、`sha256` 与 edit 配方；固定 API 的正式上传
+  以 HTTP 400 / code 40001 拒绝该材料版本，负例保留请求状态与服务端原因。
+- 固定 API 的 AI 处理输入快照与覆盖计划；当前实际输入是原图，未应用 edit 配方。
 - B07 返修：复制/剪切后的显式正文落点、撤销历史与原材料身份；裁剪四角、整框移动、
   最小裁剪、保存失败草稿保留与重试。
 
@@ -46,6 +50,17 @@ PNG，不接触 `pim_prod`。
 
 ## 固定 API 缺口（B07 L113）
 
+### 同源多块材料
+
+固定 API `20edae19` 的 `NoteMaterialManifestValidator` 以
+`assets/<assetId>.<ext>` 作为材料路径主键。第二个使用同一 `assetId` 的 photo 块会触发
+“原稿包含重复附件路径”（HTTP 400，code 40001），整个 `POST /api/v1/native-notes/versions`
+在分片上传前被拒绝。因而“同源复制到第二个正文位置后一次上传并读回两个块”在当前正式
+契约下为 `BLOCKED`；客户端没有伪造第二个 `assetId`，也没有改正式契约。隔离宿主记录
+`begin-upload-rejected` 状态与响应体，负例断言 `receivedParts=0`、`completedCalls=0`。
+
+### AI 派生图输入
+
 固定 API `20edae19` 的 `NoteDerivedSnapshotBuilder` 对 `photo` 块只按
 `assets/<assetId>.<ext>` 生成一个图片来源，不读取照片 `edit` 配方；同一 `assetId`
 的两个正文块在 `imageBlocks` 字典中只保留一个 `blockId`。因此 AI 实际处理输入是
@@ -63,8 +78,16 @@ PNG，不接触 `pim_prod`。
 
 ## 原件
 
+- 首轮行为失败 run `46781330686`（`885d3af`）：8 例中 4 例失败，集中在照片复制粘贴及
+  撤销等待；XML 为 `TEST-emulator-5554 - 14-_app-.xml`，SHA-256
+  `6a12b8d53778feb6e9fa072afd0cdc4a06180ae36e8e529aa2ab511cbfb948bb`。
+- 首失败 run `46787556453`（`320eaa5`）：8 例中 2 例在
+  `uploadEditedCopiedPhoto` 的 `Uploaded` 等待处 180 秒超时；XML 为
+  `TEST-emulator-5554 - 14-_app-.xml`，SHA-256
+  `9742e8f91f3d6c717e607b1f628ac1a95bc335adb5094ba88b7b2a5923b00491`。
+  该轮宿主没有请求事件日志，根因由固定 API 校验器源码与后续负例实跑确认。
 - 首失败 run `46777269119`（`5e8b898`）：`qaEvent` 使用已废弃的
-  `response.code()`，AndroidTest 编译失败，产物无 XML。日志保留在
-  `/tmp/b05-run-46777269119-failed.log`，SHA-256 待回填。
+  `response.code()`，AndroidTest 编译失败，产物无 XML；失败日志 SHA-256
+  `e20ec21ab787aa08949cfe23d7001112b6ee1ea04c60783e23e28113e70fcd27`。
 - 更早失败 run `46771185452`、`46774081888` 仅记录 Retrofit 响应属性/方法调用
   编译错误，不作为行为证据。

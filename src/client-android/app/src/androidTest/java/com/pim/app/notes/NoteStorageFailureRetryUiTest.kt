@@ -12,9 +12,12 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
+import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
@@ -28,9 +31,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 
 class NoteStorageFailureRetryUiTest {
-    @get:Rule val compose = createAndroidComposeRule<NativeNotesActivity>()
+    private val compose = createAndroidComposeRule<NativeNotesActivity>()
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val notesRoot get() = File(app.noBackupFilesDir, "notes")
     private val uploadsRoot get() = File(app.noBackupFilesDir, "note-uploads")
@@ -39,6 +44,37 @@ class NoteStorageFailureRetryUiTest {
     private val createdNotes = mutableListOf<String>()
     private val createdMaterials = mutableListOf<String>()
     private val createdJobs = mutableListOf<String>()
+    private lateinit var libraryNote: NoteDocument
+    private var libraryBody: String = ""
+
+    /**
+     * Seeds the original library through the production singleton before the page opens, so the
+     * failure case starts from an already displayed note instead of an empty-to-filled transition.
+     */
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() {
+            val repository = EntryPointAccessors.fromApplication(app, NotesQaEntryPoint::class.java).notes()
+            val body = "不可枚举根目录恢复后仍可打开的正文-${System.nanoTime()}"
+            val note = NoteDocument.create()
+                .withTitle("恢复前的原笔记")
+                .withBlocks(listOf(markdownBlock(body)))
+            NoteFileStore(notesRoot).save(note)
+            runBlocking { repository.reload() }
+            libraryNote = note
+            libraryBody = body
+            createdNotes += note.id
+        }
+
+        override fun after() {
+            restoreModes.forEach { (root, permissions) -> restorePermissions(root, permissions) }
+            runCatching {
+                runBlocking {
+                    EntryPointAccessors.fromApplication(app, NotesQaEntryPoint::class.java).notes().reload()
+                }
+            }
+        }
+    }).around(compose)
 
     @After fun restorePermissionsAndRemoveOwnedFixtures() {
         restoreModes.forEach { (root, permissions) -> restorePermissions(root, permissions) }
@@ -60,17 +96,11 @@ class NoteStorageFailureRetryUiTest {
         requirePosixPermissions(notesRoot)
         compose.waitUntil(15_000) { compose.activity.model.notes.state.value.loaded }
         val activity = compose.activity
-        val body = "不可枚举根目录恢复后仍可打开的正文-${System.nanoTime()}"
-        val note = NoteDocument.create()
-            .withTitle("恢复前的原笔记")
-            .withBlocks(listOf(markdownBlock(body)))
-        createdNotes += note.id
-        NoteFileStore(notesRoot).save(note)
-        runBlocking { compose.activity.model.notes.reload() }
+        val note = libraryNote
+        val body = libraryBody
         compose.waitUntil(15_000) {
             compose.activity.model.notes.state.value.documents.containsKey(note.id)
         }
-        assertTrue(compose.activity.model.notes.state.value.entries.any { it.id == note.id })
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag("note-open-${note.id}").fetchSemanticsNodes().isNotEmpty()
         }
@@ -86,7 +116,15 @@ class NoteStorageFailureRetryUiTest {
         compose.onNodeWithTag("notes-refresh-error").assertIsDisplayed()
         compose.onNodeWithText("更新失败", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("notes-refresh-retry").assertIsDisplayed()
-        compose.onNodeWithTag("notes-empty").assertDoesNotExist()
+        val state = compose.activity.model.notes.state.value
+        val emptyNodes = compose.onAllNodesWithTag("notes-empty").fetchSemanticsNodes()
+        assertTrue(
+            "读取失败时不得显示空库（loaded=${state.loaded} loadFailed=${state.loadFailed} " +
+                "entries=${state.entries.map { it.id }} documents=${state.documents.keys} " +
+                "refreshFailure=${state.refreshFailure}）\n" +
+                compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 12),
+            emptyNodes.isEmpty(),
+        )
         compose.onNodeWithTag("notes-create").assertIsEnabled()
 
         restorePermissions(notesRoot, requireNotNull(restoreModes[notesRoot]))

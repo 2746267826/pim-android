@@ -704,12 +704,12 @@ class NativeNoteUploadTest {
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("note-conflict-refresh-${job.id}").fetchSemanticsNodes().isNotEmpty()
         }
+        awaitEnabled("note-conflict-refresh-${job.id}")
         compose.onNodeWithTag("note-conflict-refresh-${job.id}").performScrollTo().performClick()
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithTag("note-conflict-keep-server-${job.id}").fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitEnabled("note-conflict-keep-server-${job.id}")
         assertTrue("服务器当前版本摘要必须指向冲突另一端：${textOf("note-upload-conflict-server-${job.id}")}",
             textOf("note-upload-conflict-server-${job.id}").contains(fixture.versionB))
+        awaitEnabled("note-conflict-merge-preview-${job.id}")
         compose.onNodeWithTag("note-conflict-merge-preview-${job.id}").performScrollTo().performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("note-conflict-merge-summary-${job.id}").fetchSemanticsNodes().isNotEmpty()
@@ -721,6 +721,7 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("note-conflict-paragraph-${job.id}-0", useUnmergedTree = true).assertExists()
         shot("conflict-merge-preview")
 
+        awaitEnabled("note-conflict-copy-text-${job.id}")
         compose.onNodeWithTag("note-conflict-copy-text-${job.id}").performScrollTo().performClick()
         compose.waitUntil(20_000) { textOf("note-upload-message-${job.id}").contains("已复制本机固定版本正文") }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -728,6 +729,7 @@ class NativeNoteUploadTest {
         assertTrue("复制按钮必须只复制本机冲突正文：$copied", copied.contains("C 本机段落"))
         assertFalse("复制按钮不得把云端当前版本冒充本机离线稿：$copied", copied.contains("B 云端段落"))
 
+        awaitEnabled("note-conflict-copy-offline-${job.id}")
         compose.onNodeWithTag("note-conflict-copy-offline-${job.id}").performScrollTo().performClick()
         compose.waitUntil(30_000) {
             textOf("note-upload-message-${job.id}").contains("已离线复制本机固定版本到新笔记")
@@ -746,6 +748,7 @@ class NativeNoteUploadTest {
         assertTrue("离线复制不得创建上传任务", jobs.jobs().none { it.noteId == offlineId })
         event("conflict-offline-copy note=$offlineId source=${fixture.noteId} message=$offlineMessage")
 
+        awaitEnabled("note-conflict-merge-local-${job.id}")
         compose.onNodeWithTag("note-conflict-merge-local-${job.id}").performScrollTo().performClick()
         compose.waitUntil(60_000) {
             textOf("note-upload-message-${job.id}").contains("保留本机冲突内容")
@@ -764,6 +767,7 @@ class NativeNoteUploadTest {
             (localPhotoIds + remotePhotoIds).size, localMerged.blocks.count { it.string("kind") == "photo" })
         assertTrue("合并稿不得创建上传任务", jobs.jobs().none { it.noteId == localMergedId })
 
+        awaitEnabled("note-conflict-merge-server-${job.id}")
         compose.onNodeWithTag("note-conflict-merge-server-${job.id}").performScrollTo().performClick()
         compose.waitUntil(60_000) {
             textOf("note-upload-message-${job.id}").contains("采用云端冲突内容")
@@ -814,10 +818,9 @@ class NativeNoteUploadTest {
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("note-conflict-refresh-${serverSide.job.id}").fetchSemanticsNodes().isNotEmpty()
         }
+        awaitEnabled("note-conflict-refresh-${serverSide.job.id}")
         compose.onNodeWithTag("note-conflict-refresh-${serverSide.job.id}").performScrollTo().performClick()
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithTag("note-conflict-keep-server-${serverSide.job.id}").fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitEnabled("note-conflict-keep-server-${serverSide.job.id}")
         assertTrue("服务器当前版本摘要必须指向冲突另一端：${textOf("note-upload-conflict-server-${serverSide.job.id}")}",
             textOf("note-upload-conflict-server-${serverSide.job.id}").contains(serverSide.versionB))
         compose.onNodeWithTag("note-conflict-keep-server-${serverSide.job.id}").performScrollTo().performClick()
@@ -857,9 +860,7 @@ class NativeNoteUploadTest {
         )
         showLibrary()
         showUploadHistory()
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("note-conflict-keep-local-${localSide.job.id}").fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitEnabled("note-conflict-keep-local-${localSide.job.id}")
         compose.onNodeWithTag("note-conflict-keep-local-${localSide.job.id}").performScrollTo().performClick()
         compose.waitUntil(60_000) {
             val job = jobs.read(localSide.job.id)
@@ -1948,6 +1949,12 @@ class NativeNoteUploadTest {
     private fun awaitPhase(version: String, phase: NoteUploadPhase): NoteUploadJob {
         compose.waitUntil(120_000) { jobs.jobs().any { it.versionId == version && it.phase == phase } }
         return jobs.jobs().first { it.versionId == version && it.phase == phase }
+    }
+    private fun awaitEnabled(tag: String, timeoutMs: Long = 30_000) {
+        compose.waitUntil(timeoutMs) {
+            compose.onAllNodes(hasTestTag(tag) and isEnabled(), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
     private fun showMain() {
         instrumentation.runOnMainSync { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }

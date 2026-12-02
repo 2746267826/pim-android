@@ -88,9 +88,11 @@ class NoteMaterialSaveCoordinator internal constructor(
         legacy: Set<String>,
     ): Boolean {
         val ledgerSamples = note.materialSavedSamples[session.id]
-        if (session.id in note.materialSavedRecordings && ledgerSamples == null) {
-            // 旧账本只有会话身份，没有样本数。按“已计入但样本未知”处理，避免升级后把同一次
-            // 保存重复计一次；新账本会同时写入样本数，后续新增音频仍可再次推进。
+        if (session.id in note.materialSavedRecordings && ledgerSamples == null &&
+            frozen[session.id] == null
+        ) {
+            // 旧账本只有会话身份，没有样本数，且没有冻结包可作基线。按“已计入但样本未知”
+            // 处理，避免升级后把同一次保存重复计一次；有冻结样本时仍按实际新增计算。
             return false
         }
         val known = maxOf(ledgerSamples ?: 0L, frozen[session.id] ?: 0L)

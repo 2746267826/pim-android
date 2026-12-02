@@ -6,6 +6,11 @@ set -uo pipefail
 CLASSES="${A04_TEST_CLASSES:-com.pim.app.notes.A04SearchIsolatedAcceptanceTest}"
 
 adb reverse "tcp:${QA_PORT}" "tcp:${QA_PORT}"
+if [ -n "${QA_MODEL_URL:-}" ]; then
+  MODEL_PORT="${QA_MODEL_URL##*:}"
+  MODEL_PORT="${MODEL_PORT%%/*}"
+  adb reverse "tcp:${MODEL_PORT}" "tcp:${MODEL_PORT}"
+fi
 echo "QA base: ${QA_BASE} port: ${QA_PORT}"
 adb reverse --list
 

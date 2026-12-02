@@ -337,7 +337,13 @@ class NativeNotePhotoForensicsTest {
     }
 
     @Test fun copiedPhotoBlocksRejectedByFixedMaterialContract() {
-        val fixture = uploadEditedPhoto(copy = true, awaited = NoteUploadPhase.Failed)
+        var baselineParts = 0
+        var baselineCompleted = 0
+        val fixture = uploadEditedPhoto(copy = true, awaited = NoteUploadPhase.Failed) {
+            val before = qa("summary")
+            baselineParts = before.getValue("receivedParts").jsonPrimitive.int
+            baselineCompleted = before.getValue("completedCalls").jsonPrimitive.int
+        }
         val copiedId = checkNotNull(fixture.copiedPhotoId) { "Copy must keep its own body block id" }
         assertNotEquals(fixture.photoId, copiedId)
         val localPhotos = note().blocks.filter { it.string("kind") == "photo" }
@@ -377,8 +383,8 @@ class NativeNotePhotoForensicsTest {
         assertTrue(job.problem.orEmpty().contains("服务器未接受此材料"))
 
         val summary = qa("summary")
-        assertEquals(0, summary.getValue("receivedParts").jsonPrimitive.int)
-        assertEquals(0, summary.getValue("completedCalls").jsonPrimitive.int)
+        assertEquals(baselineParts, summary.getValue("receivedParts").jsonPrimitive.int)
+        assertEquals(baselineCompleted, summary.getValue("completedCalls").jsonPrimitive.int)
         val events = summary.getValue("events").jsonArray.map { it.jsonPrimitive.content }
         val rejectedEvents = events.filter { it.contains("begin-upload-rejected") }
         assertEquals(1, rejectedEvents.size)
@@ -406,7 +412,8 @@ class NativeNotePhotoForensicsTest {
     )
 
     private fun uploadEditedPhoto(copy: Boolean = false,
-        awaited: NoteUploadPhase = NoteUploadPhase.Uploaded): PhotoFixture {
+        awaited: NoteUploadPhase = NoteUploadPhase.Uploaded,
+        beforeSubmit: () -> Unit = {}): PhotoFixture {
         login("notes-qa-alice")
         openNewEditor()
         compose.onNodeWithTag("note-title").performTextReplacement("B05-B07 正文照片取证")
@@ -515,6 +522,7 @@ class NativeNotePhotoForensicsTest {
         compose.onNodeWithTag("note-continue-editing").performClick()
         compose.waitForIdle()
 
+        beforeSubmit()
         submitThroughProductionPage(versionId)
         compose.waitUntil(if (awaited == NoteUploadPhase.Uploaded) 180_000 else 60_000) {
             jobs.jobs().any { it.versionId == versionId && it.phase == awaited }

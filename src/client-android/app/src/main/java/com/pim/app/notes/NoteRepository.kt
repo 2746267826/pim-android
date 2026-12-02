@@ -146,6 +146,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                             reason = record.reason,
                             attempt = record.attempt,
                         ),
+                        readFailures = state.value.readFailures + record,
                     )
                 }
             }
@@ -197,6 +198,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                             reason = record.reason,
                             attempt = record.attempt,
                         ),
+                        readFailures = state.value.readFailures + record,
                     )
                 }
                 throw error
@@ -245,7 +247,6 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             READ_FAILURE_LOG_TAG,
             "note-read-failure scope=${record.scope} reason=${record.reason} attempt=${record.attempt} noteId=${record.noteId.orEmpty()}",
         )
-        mutableState.value = state.value.copy(readFailures = state.value.readFailures + record)
         return record
     }
 

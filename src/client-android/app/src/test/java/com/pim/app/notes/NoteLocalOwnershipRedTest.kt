@@ -448,7 +448,7 @@ class NoteLocalOwnershipRedTest {
         materials.prepare(materialInput.id)
         val materialFiles = materials.uploadSnapshot(materialInput.id).files
         val materialBytes = materialFiles.associate { file ->
-            File(root, "note-material-versions/blobs/${file.sha256}").readBytes()
+            file.sha256 to File(root, "note-material-versions/blobs/${file.sha256}").readBytes()
         }
 
         repository.saveFault = { throw IOException("pending v2") }

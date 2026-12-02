@@ -198,6 +198,9 @@ class RecordingServiceRecoveryTest {
         assertTrue("保存时钟应取用户按下结束的时刻", savedAt >= requestedAt)
         assertFalse("停止录音不得结束整篇", saved.source.containsKey("endedAtMillis"))
         assertEquals(RecordingPhase.Completed, recordings.state.value.session?.phase)
+        await("note checkpoint persisted") {
+            notes.state.value.savedRevisions[noteId] == saved.revision
+        }
 
         val onDisk = NoteFileStore(File(app.noBackupFilesDir, "notes")).read(noteId)
         assertEquals(savedAt, onDisk.lastEditedAtMillis)

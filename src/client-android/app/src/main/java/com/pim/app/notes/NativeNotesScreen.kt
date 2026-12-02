@@ -61,6 +61,7 @@ fun NativeNotesScreen(
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
     initialAsr: Boolean = false,
     searchTarget: NativeNoteSearchTarget? = null,
+    onSearchReadingInputPending: (String, Boolean) -> Unit = { _, _ -> },
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
@@ -100,6 +101,23 @@ fun NativeNotesScreen(
                 val scope = rememberCoroutineScope()
                 val editor = rememberSaveable(saver = remember(scope) { NoteEditorCoordinator.saver(scope) }) { NoteEditorCoordinator(scope) }
                 var committing by remember { mutableStateOf(false) }
+                LaunchedEffect(
+                    note.id,
+                    searchTarget?.noteId,
+                    editor.pending,
+                    editor.reviewIds,
+                    committing,
+                ) {
+                    if (searchTarget?.noteId == note.id) {
+                        onSearchReadingInputPending(
+                            note.id,
+                            editor.pending || editor.reviewIds.isNotEmpty() || committing,
+                        )
+                    }
+                }
+                DisposableEffect(note.id, searchTarget?.noteId) {
+                    onDispose { onSearchReadingInputPending(note.id, false) }
+                }
                 var showMaterials by rememberSaveable { mutableStateOf(false) }
                 var showRecordings by rememberSaveable { mutableStateOf(false) }
                 var confirmFinish by rememberSaveable { mutableStateOf(false) }

@@ -217,6 +217,7 @@ class NativeNotesActivity : ComponentActivity() {
                     onRetryLibraryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
                     onRefreshLibrary = model::refreshLibrary,
                     searchTarget = searchTarget,
+                    onSearchReadingInputPending = model::setReadingEditorPending,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
                             NoteArtifactOverlay(
@@ -245,6 +246,7 @@ class NativeNotesActivity : ComponentActivity() {
         refreshRecordingPermissions()
         recoverRestoredPermissionWait()
         attemptPendingRecording()
+        model.startSearchReading()
     }
     override fun onSaveInstanceState(outState: Bundle) {
         val pending = recordingRequests.pending()
@@ -253,7 +255,7 @@ class NativeNotesActivity : ComponentActivity() {
         outState.putString(PENDING_PERMISSION_SESSION, pending?.sessionId)
         super.onSaveInstanceState(outState)
     }
-    override fun onStop() { stopPlayback(); super.onStop() }
+    override fun onStop() { model.stopSearchReading(); stopPlayback(); super.onStop() }
     override fun onDestroy() {
         if (isFinishing) recordingRequests.cancel()
         super.onDestroy()
@@ -271,6 +273,7 @@ class NativeNotesActivity : ComponentActivity() {
                 index = index,
             ),
         )
+        model.startSearchReading()
     }
 
     private fun takePhoto(id: String, anchor: NoteInsertion) {

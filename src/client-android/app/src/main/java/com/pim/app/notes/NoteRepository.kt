@@ -91,6 +91,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         initialization.withLock {
             if (state.value.loaded) return@withLock
             try {
+                // A process can die between the two directory renames of a cloud revision swap.
+                // Restore the verified previous/new package before listing the library.
+                store.recoverCloudStaging()
                 val entries = store.entries()
                 val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
                 runCatching { store.recoverAbandonedImports() }
@@ -152,6 +155,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     suspend fun reload() = withContext(Dispatchers.IO) {
         initialization.withLock {
             try {
+                store.recoverCloudStaging()
                 val entries = store.entries()
                 val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
                 val restored = mutableMapOf<String, NoteEditHistory>()
@@ -332,6 +336,59 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         if (transformed.source == old.source) return
         // 内容变更按本次用户保存时刻推进“最后编辑”；后台组包、prepare、上传和处理不经过这里。
         commit(transformed.withLastEditedAt(System.currentTimeMillis()))
+    }
+
+    /**
+     * Publishes a fully verified server revision over one clean local cloud copy.
+     *
+     * The staged material is written before this call takes the repository lock, so the
+     * visible note and the in-memory model change together only when the local revision is
+     * still exactly the revision the caller verified. A concurrent edit wins: it bumps the
+     * revision, the replacement is discarded, and the previous readable copy stays in place.
+     */
+    suspend fun replaceCloudDocument(
+        note: NoteDocument,
+        files: Map<String, ByteArray>,
+        expectedRevision: Long,
+        cloudVersionId: String? = null,
+        onPublished: (() -> Unit)? = null,
+        canPublish: () -> Boolean = { true },
+    ): Boolean = withContext(Dispatchers.IO) {
+        val staged = store.stageCloudDocument(note, files, cloudVersionId)
+        try {
+            writes.withLock {
+                synchronized(this@NoteRepository) {
+                    val current = state.value
+                    if (!canPublish() ||
+                        current.documents[note.id]?.revision != expectedRevision ||
+                        current.savedRevisions[note.id] != expectedRevision
+                    ) return@synchronized false
+                    store.publishStagedCloudDocument(staged, note.id)
+                    histories.remove(note.id)
+                    runCatching { editHistory.delete(note.id) }
+                    val entry = NoteEntry(note.id, note.title)
+                    mutableState.value = current.copy(
+                        entries = dedupeNoteEntries(
+                            if (current.entries.any { it.id == note.id }) {
+                                replaceNoteEntry(current.entries, entry)
+                            } else {
+                                current.entries + entry
+                            },
+                        ),
+                        documents = current.documents + (note.id to note),
+                        savedRevisions = current.savedRevisions + (note.id to note.revision),
+                        editHistory = current.editHistory + (note.id to NoteHistoryAvailability()),
+                        historyUnavailable = current.historyUnavailable - note.id,
+                        errors = current.errors - note.id,
+                        saveProblems = current.saveProblems - note.id,
+                    )
+                    onPublished?.invoke()
+                    true
+                }
+            }
+        } finally {
+            if (staged.exists()) staged.deleteRecursively()
+        }
     }
 
     /**

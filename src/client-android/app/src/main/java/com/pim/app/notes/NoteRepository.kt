@@ -91,6 +91,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     internal var identityCaptureGate: (suspend () -> Unit)? = null
     internal var reloadCaptureGate: (suspend () -> Unit)? = null
     internal var diskReadGate: (suspend () -> Unit)? = null
+    internal var loadPublishedGate: (suspend () -> Unit)? = null
     internal var checkpointGate: (suspend (NoteDocument) -> Unit)? = null
 
     private data class PendingNoteWrite(
@@ -642,6 +643,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     readFailures = plan.readFailures,
                 )
             }
+            loadPublishedGate?.invoke()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

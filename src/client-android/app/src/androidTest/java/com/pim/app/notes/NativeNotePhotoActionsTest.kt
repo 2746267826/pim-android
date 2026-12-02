@@ -510,6 +510,7 @@ class NativeNotePhotoActionsTest {
             compose.onNodeWithTag("photo-edit-error").assertTextContains("未保存", substring = true)
             assertTrue(model.notes.state.value.errors.contains(noteId))
             assertTrue(model.notes.state.value.saveProblems[noteId].orEmpty().isNotBlank())
+            compose.waitUntil(5_000) { backup.isFile }
             assertTrue("The AOSP API 26-29 terminal state must leave note.json.bak", backup.isFile)
             assertArrayEquals(
                 "The surviving backup must still hold the previous revision A",

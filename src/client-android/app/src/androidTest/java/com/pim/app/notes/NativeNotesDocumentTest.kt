@@ -281,21 +281,6 @@ class NativeNotesDocumentTest {
             val historyBeforeReload = model.notes.state.value.editHistory[noteId]?.undoDepth ?: 0
             assertTrue("the unsaved body must have edit history", historyBeforeReload > 0)
 
-            val markdownId = dirtyBody.blocks.first { it.string("kind") == "markdown" }.string("id")
-            val editedOnlyMarkdown = listOf(
-                JsonObject(dirtyBody.blocks.first { it.string("id") == markdownId } + ("text" to JsonPrimitive("跨材料暂存正文"))),
-            )
-            compose.runOnUiThread {
-                model.notes.updateDocumentBlocks(
-                    noteId,
-                    editedOnlyMarkdown,
-                    DocumentStructureChange("replace", removedIds = listOf(ink.string("id"), photo.string("id"), tail.string("id"))),
-                )
-            }
-            val displaced = note()
-            assertEquals("the cross-material edit must leave one Markdown block", 1, displaced.blocks.size)
-            assertEquals("跨材料暂存正文", displaced.blocks[0].string("text"))
-
             val restoredNote = NoteDocument.create().withTitle("云端恢复的 B")
             NoteFileStore(root).installCloudDocument(restoredNote, emptyMap())
             val restoredId = restoredNote.id
@@ -313,7 +298,7 @@ class NativeNotesDocumentTest {
             )
             assertEquals(
                 "reload must keep the higher in-memory revision",
-                displaced.revision,
+                dirtyBody.revision,
                 model.notes.state.value.documents.getValue(noteId).revision,
             )
             assertEquals(
@@ -321,7 +306,16 @@ class NativeNotesDocumentTest {
                 savedRevision,
                 model.notes.state.value.savedRevisions[noteId],
             )
-            assertEquals("the draft body must survive the whole-database reload", displaced.blocks, model.notes.state.value.documents.getValue(noteId).blocks)
+            assertEquals(
+                "the unsaved r2 body must survive the whole-database reload",
+                listOf(first.string("id"), ink.string("id"), photo.string("id"), tail.string("id")),
+                model.notes.state.value.documents.getValue(noteId).blocks.map { it.string("id") },
+            )
+            assertEquals(
+                "the reloaded draft must keep the exact unsaved r2 text",
+                "云端恢复前正文 r2",
+                model.notes.state.value.documents.getValue(noteId).blocks[0].string("text"),
+            )
             assertTrue(
                 "the draft edit history must survive the whole-database reload",
                 (model.notes.state.value.editHistory[noteId]?.undoDepth ?: 0) >= historyBeforeReload,
@@ -332,6 +326,69 @@ class NativeNotesDocumentTest {
             compose.runOnUiThread { model.open(restoredId) }
             compose.waitUntil(5_000) { model.selectedId.value == restoredId }
             assertEquals("the restored note must be openable", restoredNote, note())
+            compose.runOnUiThread { model.open(noteId) }
+            compose.waitUntil(5_000) { model.selectedId.value == noteId }
+            assertEquals("reopening A after the cloud restore must still show the unsaved r2 draft", dirtyBody, note())
+
+            // Save through the production queue, not a direct checkpoint, then read the exact
+            // r2 body and material identities back from disk before any later edit.
+            model.notes.backgroundSaves = true
+            model.notes.retry(noteId)
+            compose.waitUntil(20_000) {
+                model.notes.state.value.savedRevisions[noteId] == dirtyBody.revision
+            }
+            val savedR2 = NoteFileStore(root).read(noteId)
+            assertEquals("the queued save must persist the exact unsaved r2 body", dirtyBody, savedR2)
+            assertEquals(
+                "the queued save must keep the original material order",
+                listOf(first.string("id"), ink.string("id"), photo.string("id"), tail.string("id")),
+                savedR2.blocks.map { it.string("id") },
+            )
+            assertEquals(photoBefore.toList(), photoFile.readBytes().toList())
+            assertEquals(inkBefore.toList(), inkPreview.readBytes().toList())
+            compose.runOnUiThread { model.open(null) }
+            compose.waitUntil(5_000) { model.selectedId.value == null }
+            compose.runOnUiThread { model.open(noteId) }
+            compose.waitUntil(5_000) { model.selectedId.value == noteId }
+            assertEquals("reopening A after the queued save must read the exact r2 revision", savedR2, note())
+
+            // A later cross-material edit is still an unpublished draft; a second formal whole
+            // database reload must not drop its r3 body, displaced stash or material identity.
+            model.notes.backgroundSaves = false
+            val savedR2Revision = model.notes.state.value.savedRevisions.getValue(noteId)
+            val markdownId = note().blocks.first { it.string("kind") == "markdown" }.string("id")
+            val editedOnlyMarkdown = listOf(
+                JsonObject(note().blocks.first { it.string("id") == markdownId } + ("text" to JsonPrimitive("跨材料暂存正文"))),
+            )
+            compose.runOnUiThread {
+                model.notes.updateDocumentBlocks(
+                    noteId,
+                    editedOnlyMarkdown,
+                    DocumentStructureChange("replace", removedIds = listOf(ink.string("id"), photo.string("id"), tail.string("id"))),
+                )
+            }
+            val displaced = note()
+            assertEquals("the cross-material edit must leave one Markdown block", 1, displaced.blocks.size)
+            assertEquals("跨材料暂存正文", displaced.blocks[0].string("text"))
+
+            val reopened = AtomicReference(false)
+            compose.runOnUiThread { model.openCloudNote(restoredId) { reopened.set(true) } }
+            compose.waitUntil(10_000) { reopened.get() && !model.busy.value }
+            assertEquals(
+                "the second whole-database reload must keep the r3 draft revision",
+                displaced.revision,
+                model.notes.state.value.documents.getValue(noteId).revision,
+            )
+            assertEquals(
+                "the second reload must keep the old saved revision until the r3 checkpoint",
+                savedR2Revision,
+                model.notes.state.value.savedRevisions[noteId],
+            )
+            assertEquals(
+                "the second reload must keep the unpublished cross-material body",
+                displaced.blocks,
+                model.notes.state.value.documents.getValue(noteId).blocks,
+            )
 
             // The replacement removed the material from the body. Reload must retain the
             // displaced stash long enough for the editor to restore the same identities.
@@ -433,6 +490,7 @@ class NativeNotesDocumentTest {
             assertTrue("the same-card retry must leave the ink preview readable", File(root, "$noteId/${NoteFileStore.inkPath(ink)}").isFile)
 
             runBlocking { model.notes.checkpoint(noteId) }
+            assertEquals("the repaired body must commit with the same card", "读取后正文", store.read(noteId).blocks[0].string("text"))
             assertEquals("the repaired card and body must commit together", ink, store.read(noteId).blocks[1])
             val oldDisk = store.read(noteId)
             val savedBeforeFailure = oldDisk.revision
@@ -469,6 +527,8 @@ class NativeNotesDocumentTest {
             assertTrue("reload must keep the save problem text", reloadedFailure.saveProblems[noteId].orEmpty().isNotBlank())
             assertEquals("reload must keep the failed draft revision", failedState.savedRevisions[noteId], reloadedFailure.savedRevisions[noteId])
             assertEquals("reload must keep the failed draft body", "最终替换失败后的草稿", reloadedFailure.documents.getValue(noteId).blocks[0].string("text"))
+            assertEquals("reload must keep the repaired same-card identity", ink.string("id"), reloadedFailure.documents.getValue(noteId).blocks[1].string("id"))
+            assertEquals("reload must keep the repaired same-card source", ink, reloadedFailure.documents.getValue(noteId).blocks[1])
 
             model.notes.setNoteManifestAfterFsyncHookForTest(null)
             model.notes.retry(noteId)

@@ -96,16 +96,16 @@ internal object NoteRetentionRecovery {
             return
         }
 
-        val detail = "$label暂存清理未完成：${entry.reason ?: "状态不明确"}"
+        val detail = "${label}暂存清理未完成：${entry.reason ?: "状态不明确"}"
         runCatching {
             jobs.update(job.id) { current ->
                 val protected = current.phase == NoteUploadPhase.Conflict ||
                     (current.everConflicted && current.localResolutionEvidence == null)
                 val reason = if (entry.committed) {
-                    "已提交删除的$label暂存副本仍有文件无法删除：" +
+                    "已提交删除的${label}暂存副本仍有文件无法删除：" +
                         "${entry.reason ?: "状态不明确"}；不会恢复为完整原件；可再次检查"
                 } else {
-                    "$label暂存原件恢复失败：${entry.reason ?: "状态不明确"}；可再次检查"
+                    "${label}暂存原件恢复失败：${entry.reason ?: "状态不明确"}；可再次检查"
                 }
                 current.copy(
                     retention = current.retention.copy(

@@ -25,6 +25,12 @@ class RecordingLiveUpdateCapabilityTest {
         })
     }
 
+    @Test fun `API 36 runtime check failure falls back`() {
+        assertFalse(RecordingLiveUpdateCapability.supportsLiveUpdates(36) {
+            throw IllegalStateException("platform check failed")
+        })
+    }
+
     @Test fun `newer API remains supported without a full SDK check`() {
         var checked = false
         assertTrue(RecordingLiveUpdateCapability.supportsLiveUpdates(37) {

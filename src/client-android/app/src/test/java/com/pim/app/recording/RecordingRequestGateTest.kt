@@ -65,4 +65,18 @@ class RecordingRequestGateTest {
         assertTrue(gate.begin("note-b"))
         assertEquals(PendingRecordingRequest("note-b", RecordingRequestPhase.AwaitingPermission), gate.pending())
     }
+
+    @Test fun continuationTargetSurvivesPermissionAndProcessRecreationOneRequestAtATime() {
+        val gate = RecordingRequestGate()
+        assertTrue(gate.begin("note-a", "session-a"))
+        assertEquals("session-a", gate.pending()?.sessionId)
+        assertEquals("session-a", gate.onPermissionResult()?.sessionId)
+        assertTrue(gate.complete("note-a"))
+        assertNull(gate.pending())
+
+        gate.restore(PendingRecordingRequest("note-b", RecordingRequestPhase.AwaitingPermission, "session-b"))
+        assertEquals("session-b", gate.claimRestoredPermissionWait()?.sessionId)
+        assertEquals("session-b", gate.onPermissionResult()?.sessionId)
+        assertTrue(gate.complete("note-b"))
+    }
 }

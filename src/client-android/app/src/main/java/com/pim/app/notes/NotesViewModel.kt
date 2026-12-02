@@ -16,7 +16,12 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-data class NoteCompletion(val noteId: String, val versionId: String)
+data class NoteCompletion(
+    val noteId: String,
+    val versionId: String,
+    val skippedRecordings: Int = 0,
+    val unattributableArchives: Int = 0,
+)
 
 @HiltViewModel
 class NotesViewModel @Inject constructor(
@@ -866,17 +871,25 @@ class NotesViewModel @Inject constructor(
                     else note.copy(source = JsonObject(note.source + ("endedAtMillis" to JsonPrimitive(System.currentTimeMillis()))))
                 }
                 val snapshot = notes.checkpoint(id)
-                val sessions = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.materialSessions(id) }
-                val versionId = materials.freeze(snapshot, sessions)
+                val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.materialPlan(id) }
+                val versionId = materials.freeze(snapshot, plan.included)
                 val registration = try { uploads.submitIfAuthorized(versionId) }
                 catch (error: CancellationException) { throw error }
                 catch (_: Exception) { NoteAutoSubmitRegistration(authorized = false, scheduled = false) }
-                mutableCompletion.value = NoteCompletion(id, versionId)
+                mutableCompletion.value = NoteCompletion(
+                    id,
+                    versionId,
+                    skippedRecordings = plan.skippedRecordings,
+                    unattributableArchives = plan.unattributableArchives,
+                )
+                val skippedNotice = if (plan.skippedRecordings > 0) {
+                    "；${plan.skippedRecordings} 条失败或无法归属的录音未纳入本版，原始材料仍保留"
+                } else ""
                 tell(when {
                     !registration.authorized -> "完整材料已保存在本机；未自动上传。可在材料版本中核对目标后上传"
                     registration.scheduled -> "完整材料已保存；持续授权已按结束时账号和服务器锁定，材料齐备后加入后台上传队列"
                     else -> "完整材料已保存；自动上传授权有效，但后台安排未确认，请检查材料版本后重试"
-                })
+                } + skippedNotice)
             } catch (error: CancellationException) {
                 if (error is kotlinx.coroutines.TimeoutCancellationException) tell("录音尚未确认停止，请检查状态并重试") else throw error
             } catch (_: Exception) {

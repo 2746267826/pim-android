@@ -117,7 +117,7 @@ class NativeWorkbenchEnvelopeTest {
     }
 
     @Test
-    fun deviceDeleteUsesTypedResultAndEventDeleteRequiresDeletedAck() = runBlocking {
+    fun deviceDeleteUsesTypedResultAndEventDeleteRequiresStructuredAck() = runBlocking {
         val deviceResult = DeviceDeleteResultDto(
             deviceId = "device-1",
             tables = emptyList(),
@@ -152,60 +152,50 @@ class NativeWorkbenchEnvelopeTest {
         assertTrue(wrongDevice.message.orEmpty().contains("与请求不一致"))
 
         val event = event()
-        val missingAck = assertThrows(NativeWorkbenchRequestException::class.java) {
+        val blankAck = assertThrows(NativeWorkbenchRequestException::class.java) {
             runBlocking {
                 NativeWorkbenchRepository(
-                    api(OutlookWriteResultApiResponse(code = 0, data = null, message = "ok", timestamp = "now"))
+                    api(deleteEventResult(status = "  "))
                 ).deleteEvent(event)
             }
         }
-        assertTrue(missingAck.message.orEmpty().contains("未返回数据"))
+        assertTrue(blankAck.message.orEmpty().contains("未返回确认信息"))
 
         NativeWorkbenchRepository(
-            api(
-                OutlookWriteResultApiResponse(
-                    code = 0,
-                    data = OutlookWriteResult(status = "deleted"),
-                    message = "ok",
-                    timestamp = "now",
-                )
-            )
+            api(deleteEventResult())
         ).deleteEvent(event)
 
-        for (status in listOf("", "false", "error")) {
-            val rejected = assertThrows(NativeWorkbenchRequestException::class.java) {
+        for (confirmation in listOf("false", " FALSE ", "FaLsE")) {
+            val falseAck = assertThrows(NativeWorkbenchRequestException::class.java) {
                 runBlocking {
                     NativeWorkbenchRepository(
-                        api(
-                            OutlookWriteResultApiResponse(
-                                code = 0,
-                                data = OutlookWriteResult(status = status),
-                                message = "ok",
-                                timestamp = "now",
-                            )
-                        )
+                        api(deleteEventResult(status = confirmation))
                     ).deleteEvent(event)
                 }
             }
-            assertTrue(rejected.message.orEmpty().contains("未确认删除结果"))
+            assertTrue(falseAck.message.orEmpty().contains("未返回确认信息"))
         }
 
         val failedAck = assertThrows(NativeWorkbenchRequestException::class.java) {
             runBlocking {
                 NativeWorkbenchRepository(
-                    api(
-                        OutlookWriteResultApiResponse(
-                            code = 5,
-                            data = OutlookWriteResult(status = "deleted"),
-                            message = "delete denied",
-                            timestamp = "now",
-                        )
-                    )
+                    api(deleteEventResult(code = 5, message = "delete denied"))
                 ).deleteEvent(event)
             }
         }
         assertTrue(failedAck.message.orEmpty().contains("delete denied"))
     }
+
+    private fun deleteEventResult(
+        code: Int = 0,
+        status: String = "deleted",
+        message: String = "ok",
+    ) = OutlookWriteResultApiResponse(
+        code = code,
+        data = OutlookWriteResult(status = status),
+        message = message,
+        timestamp = "now",
+    )
 
     private fun api(response: Any): ApiService =
         Proxy.newProxyInstance(

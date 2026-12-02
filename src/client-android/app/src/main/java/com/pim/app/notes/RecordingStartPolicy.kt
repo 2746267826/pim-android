@@ -5,7 +5,7 @@ import com.pim.app.recording.RecordingPermissions
 internal sealed interface RecordingStartDecision {
     data object WaitForDocument : RecordingStartDecision
 
-    data class Start(val noteId: String) : RecordingStartDecision
+    data class Start(val noteId: String, val sessionId: String? = null) : RecordingStartDecision
 
     data class Stop(val message: String) : RecordingStartDecision
 }
@@ -20,9 +20,14 @@ internal object RecordingStartPolicy {
         noteSaved: Boolean,
         recordingBusy: Boolean,
         permissions: RecordingPermissions,
+        requestedSessionId: String? = null,
+        recordingsLoaded: Boolean = true,
     ): RecordingStartDecision {
         if (notesLoadFailed) {
             return RecordingStartDecision.Stop("本机笔记初始化失败，未开始此前请求的录音；请重新打开笔记后重试。")
+        }
+        if (requestedSessionId != null && !recordingsLoaded) {
+            return RecordingStartDecision.WaitForDocument
         }
         if (!notesLoaded) return RecordingStartDecision.WaitForDocument
         if (selectedNoteId != requestedNoteId) {
@@ -40,6 +45,6 @@ internal object RecordingStartPolicy {
         if (!permissions.canStart) {
             return RecordingStartDecision.Stop(permissions.message)
         }
-        return RecordingStartDecision.Start(requestedNoteId)
+        return RecordingStartDecision.Start(requestedNoteId, requestedSessionId)
     }
 }

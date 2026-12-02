@@ -29,6 +29,8 @@ import com.pim.app.recording.*
 import com.pim.app.ui.theme.PimTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -169,6 +171,12 @@ class NativeNotesActivity : ComponentActivity() {
                         }
                     },
                     onRecord = { id -> stopPlayback(); requestRecording(id) },
+                    onContinueRecording = { session ->
+                        stopPlayback()
+                        val noteId = session.noteId
+                        if (noteId == null) model.tell("这条录音没有关联笔记，无法继续")
+                        else requestRecording(noteId, session)
+                    },
                     onPauseResume = {
                         recording.session?.let {
                             val error = if (it.phase == RecordingPhase.Paused) RecordingController.resume(this, it.id)
@@ -210,7 +218,7 @@ class NativeNotesActivity : ComponentActivity() {
                     processing = processing, onRefreshProcessing = model::refreshProcessing,
                     legacyMigration = legacyMigration,
                     legacyMigrationActions = legacyMigrationActions,
-                    onRequestRecordingPermissions = { model.selectedId.value?.let(::requestRecording) },
+                    onRequestRecordingPermissions = { model.selectedId.value?.let { requestRecording(it) } },
                     onOpenRecordingSettings = ::openRecordingSettings,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
@@ -246,6 +254,7 @@ class NativeNotesActivity : ComponentActivity() {
         val pending = recordingRequests.pending()
         outState.putString(PENDING_PERMISSION_NOTE, pending?.noteId)
         outState.putString(PENDING_PERMISSION_PHASE, pending?.phase?.name)
+        outState.putString(PENDING_PERMISSION_SESSION, pending?.sessionId)
         super.onSaveInstanceState(outState)
     }
     override fun onStop() { stopPlayback(); super.onStop() }
@@ -281,7 +290,7 @@ class NativeNotesActivity : ComponentActivity() {
     }
     private fun cameraFile(token: String): File { require(validNoteId(token)); return File(cacheDir, "note-camera/$token.jpg") }
 
-    private fun requestRecording(id: String) {
+    private fun requestRecording(id: String, continuingSession: RecordingSession? = null) {
         if (model.notes.state.value.savedRevisions[id] != model.notes.state.value.documents[id]?.revision) {
             model.tell("请先等待本地保存完成，再开始录音")
             return
@@ -294,14 +303,11 @@ class NativeNotesActivity : ComponentActivity() {
         refreshRecordingPermissions()
         val current = recordingPermissions
         if (current.canStart) {
-            startRecording(id)
+            startRecording(id, continuingSession)
             return
         }
-        if (!current.canRequest) {
-            model.tell(current.message)
-            return
-        }
-        if (!recordingRequests.begin(id)) return
+        if (!current.canRequest) { model.tell(current.message); return }
+        if (!recordingRequests.begin(id, continuingSession?.id)) return
         val runtimePermissions = current.runtimePermissionsToRequest(Build.VERSION.SDK_INT)
         if (runtimePermissions.isEmpty()) {
             recordingRequests.cancel()
@@ -316,7 +322,7 @@ class NativeNotesActivity : ComponentActivity() {
         }
     }
 
-    private fun startRecording(id: String) {
+    private fun startRecording(id: String, continuingSession: RecordingSession? = null) {
         if (model.selectedId.value != id) {
             model.tell("已切换到其他笔记，未开始此前请求的录音。")
             return
@@ -336,10 +342,18 @@ class NativeNotesActivity : ComponentActivity() {
             model.tell("已有录音正在开启或进行中，请先返回原笔记或结束该段录音")
             return
         }
+        if (continuingSession != null) {
+            if (interruptedSession(continuingSession.id, id) == null) {
+                model.tell("这条录音状态已变化，未继续；请重新打开「本篇录音」后重试")
+                return
+            }
+        }
         val current = RecordingPermissionsInspector.inspect(this)
         recordingPermissions = current
         if (!current.canStart) { model.tell(current.message); return }
-        RecordingController.start(this, id)?.let { model.tell(it.message) }
+        val problem = if (continuingSession == null) RecordingController.start(this, id)
+            else RecordingController.continueInterrupted(this, continuingSession.id)
+        problem?.let { model.tell(it.message) }
     }
 
     private fun restorePendingRecordingRequest(savedInstanceState: Bundle?) {
@@ -347,7 +361,9 @@ class NativeNotesActivity : ComponentActivity() {
         val phase = savedInstanceState.getString(PENDING_PERMISSION_PHASE)
             ?.let { stored -> runCatching { RecordingRequestPhase.valueOf(stored) }.getOrNull() }
             ?: RecordingRequestPhase.AwaitingPermission
-        recordingRequests.restore(PendingRecordingRequest(noteId, phase))
+        val sessionId = savedInstanceState.getString(PENDING_PERMISSION_SESSION)
+            ?.takeIf(::validSessionId)
+        recordingRequests.restore(PendingRecordingRequest(noteId, phase, sessionId))
         // A retained non-configuration instance means this is a configuration change, where the
         // pending result is still delivered to the re-registered activity-result callback. Only
         // process recreation loses that delivery and needs the one-time recovery path.
@@ -373,7 +389,8 @@ class NativeNotesActivity : ComponentActivity() {
     private fun observeNotesForPendingRecording() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                model.notes.state.collect { attemptPendingRecording() }
+                combine(model.notes.state, model.recordings.state) { _, _ -> }
+                    .collect { attemptPendingRecording() }
             }
         }
     }
@@ -394,11 +411,20 @@ class NativeNotesActivity : ComponentActivity() {
             noteSaved = document != null && notes.savedRevisions[request.noteId] == document.revision,
             recordingBusy = model.recordings.state.value.let { it.active || it.preparing },
             permissions = recordingPermissions,
+            requestedSessionId = request.sessionId,
+            recordingsLoaded = model.recordings.state.value.initialized,
         )
         when (decision) {
             RecordingStartDecision.WaitForDocument -> Unit
-            is RecordingStartDecision.Start ->
-                if (recordingRequests.complete(request.noteId)) startRecording(decision.noteId)
+            is RecordingStartDecision.Start -> if (recordingRequests.complete(request.noteId)) {
+                val continuing = decision.sessionId?.let { sessionId ->
+                    interruptedSession(sessionId, decision.noteId) ?: run {
+                        model.tell("这条录音已无法继续；原材料仍保留，请从「本篇录音」重新选择")
+                        return
+                    }
+                }
+                startRecording(decision.noteId, continuing)
+            }
             is RecordingStartDecision.Stop ->
                 if (recordingRequests.complete(request.noteId)) model.tell(decision.message)
         }
@@ -411,6 +437,15 @@ class NativeNotesActivity : ComponentActivity() {
     private fun openRecordingSettings(setting: RecordingPermissionSetting) {
         try { startActivity(setting.createIntent(this)) }
         catch (_: Exception) { model.tell("没有可用的系统设置页面；请从系统设置打开 PIM 的权限和通知") }
+    }
+
+    private fun interruptedSession(sessionId: String, noteId: String): RecordingSession? {
+        val current = model.recordings.state.value
+        return (listOfNotNull(current.session) + current.archives.mapNotNull { it.session })
+            .firstOrNull {
+                it.id == sessionId && it.noteId == noteId &&
+                    it.phase == RecordingPhase.Interrupted && it.problem != RecordingProblem.Damaged
+            }
     }
 
     private fun playSegment(session: RecordingSession, segment: Int) {
@@ -443,6 +478,8 @@ class NativeNotesActivity : ComponentActivity() {
         private const val SEARCH_QUERY = "native_note_search_query"
         private const val PENDING_PERMISSION_NOTE = "native_note_pending_permission"
         private const val PENDING_PERMISSION_PHASE = "native_note_pending_permission_phase"
+        private const val PENDING_PERMISSION_SESSION = "native_note_pending_permission_session"
+        private fun validSessionId(id: String) = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
         fun intent(
             context: Context,
             id: String? = null,

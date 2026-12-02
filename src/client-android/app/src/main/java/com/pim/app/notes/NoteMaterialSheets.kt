@@ -119,9 +119,11 @@ internal fun NoteMaterialsSheet(
 @Composable
 internal fun NoteRecordingsSheet(
     sessions: List<RecordingSession>, recording: RecordingState, playing: String?,
-    onDismiss: () -> Unit, onPlay: (RecordingSession, Int) -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit
+    onDismiss: () -> Unit, onPlay: (RecordingSession, Int) -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit,
+    onContinueInterrupted: (RecordingSession) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
+    val orderedSessions = sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
         LazyColumn(Modifier.fillMaxWidth().testTag("note-recordings-sheet"),
@@ -131,26 +133,66 @@ internal fun NoteRecordingsSheet(
                 Text("每段单独保留。逐段转写会先显示当前账号的实际 ASR 目标并单独征求同意；上传材料本身不会发送给模型。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (sessions.isEmpty()) Text("还没有录音，关闭面板后点击左下角开始。", Modifier.padding(top = d.spaceLarge))
+                if (orderedSessions.isEmpty()) Text("还没有录音，关闭面板后点击左下角开始。", Modifier.padding(top = d.spaceLarge))
             }
-            items(sessions, key = { it.id }) { session ->
+            items(orderedSessions, key = { it.id }) { session ->
                 Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-                    val index = sessions.indexOf(session) + 1
+                    val index = orderedSessions.indexOf(session) + 1
                     Text("录音 $index · ${recordingDuration(session.durationMillis)}", style = MaterialTheme.typography.titleMedium)
-                    Text(when (session.phase) {
-                        RecordingPhase.Recording -> "录音中"
-                        RecordingPhase.Paused -> "已暂停，暂停时间不计入时长"
-                        RecordingPhase.Completed -> "已保存本机"
-                        RecordingPhase.Interrupted -> "录音已中断，已保存的材料保留"
+                    Text(when {
+                        session.phase == RecordingPhase.Paused && session.problem != null ->
+                            "录音无法继续，原始材料仍保留在本机"
+                        session.phase == RecordingPhase.Recording && session.problem != null ->
+                            "录音无法继续，原始材料仍保留在本机"
+                        session.phase == RecordingPhase.Recording -> "录音中"
+                        session.phase == RecordingPhase.Paused -> "已暂停，暂停时间不计入时长"
+                        session.phase == RecordingPhase.Interrupted && session.samples == 0L &&
+                            session.problem == RecordingProblem.Empty ->
+                            "没有采集到有效音频，未保存为录音"
+                        session.phase == RecordingPhase.Completed -> "已保存本机"
+                        session.canContinue -> "录音已中断，可继续本次录音；已保存的材料保留"
+                        else -> "录音无法继续，原始材料仍保留在本机"
                     }, color = if (session.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall)
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("note-recording-status-${session.id}"))
+                    if (recording.autoResumed && recording.session?.id == session.id && session.phase == RecordingPhase.Recording) {
+                        Text(
+                            "已自动续接，正在录音；仍是同一条录音，编号不变",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("note-recording-auto-resumed"),
+                        )
+                    }
+                    if (session.samples > 0 && session.materializable.not() && session.phase == RecordingPhase.Interrupted) {
+                        Text(
+                            "这条录音不会纳入新的整篇材料版本，但文件、时长和失败原因都保留；可继续正常补录或结束本篇。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     session.problem?.let { Text(it.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    if (session.active) {
+                    if (session.active && session.problem == null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                             TextButton(onClick = onPauseResume) { Text(if (session.phase == RecordingPhase.Paused) "继续录音" else "暂停录音") }
                             TextButton(onClick = onStop, modifier = Modifier.testTag("note-stop-recording")) { Text("停止这次录音") }
                         }
                         Text("停止后仍可写笔记、再录一段；右上角“结束”才会固定整篇材料。", style = MaterialTheme.typography.bodySmall)
+                    } else if (session.canContinue) {
+                        val nextSegment = if (session.currentSegmentSamples > 0) session.currentSegment + 1 else session.currentSegment
+                        OutlinedButton(
+                            onClick = { onContinueInterrupted(session) },
+                            enabled = !recording.active && !recording.preparing,
+                            modifier = Modifier.fillMaxWidth().testTag("note-continue-interrupted-recording-sheet"),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, null)
+                            Spacer(Modifier.width(d.spaceSmall))
+                            Text(
+                                "继续本次录音 · 内部第 $nextSegment 段",
+                                modifier = Modifier.testTag("note-continue-interrupted-recording-label"),
+                            )
+                        }
+                        Text("仍归为录音 $index；继续后追加内部段，不会新建录音编号。", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     session.chunks.map { it.segment }.distinct().forEach { segment ->
                         val isPlaying = playing == "${session.id}:$segment"
@@ -160,7 +202,7 @@ internal fun NoteRecordingsSheet(
                             modifier = Modifier.fillMaxWidth()) {
                             Icon(if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow, null)
                             Spacer(Modifier.width(d.spaceSmall))
-                            Text(if (isPlaying) "停止回放" else "第 $segment 段 · ${recordingDuration(millis)}")
+                            Text(if (isPlaying) "停止回放" else "同一录音内部第 $segment 段 · ${recordingDuration(millis)}")
                         }
                     }
                     Divider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -174,7 +216,8 @@ internal fun NoteRecordingsSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteCompletionSheet(
-    version: NoteMaterialEntry?, onDismiss: () -> Unit, autoSubmitTarget: NoteUploadTarget? = null,
+    version: NoteMaterialEntry?, onDismiss: () -> Unit, skippedRecordings: Int = 0,
+    unattributableArchives: Int = 0, autoSubmitTarget: NoteUploadTarget? = null,
     autoSubmitEnabled: Boolean = false, onEnableAutoSubmit: (NoteUploadTarget) -> Unit = {}, onRevokeAutoSubmit: () -> Unit = {},
     onMaterials: () -> Unit, onLibrary: () -> Unit
 ) {
@@ -190,6 +233,22 @@ internal fun NoteCompletionSheet(
                 NoteMaterialPhase.Failed -> "原始记录已保存，但完整材料准备失败。请在材料版本中查看并重试。"
                 else -> "完整材料正在本机后台准备，你可以离开页面，也可以继续编辑或补录。"
             }, style = MaterialTheme.typography.bodyMedium)
+            if (skippedRecordings > 0) {
+                Text(
+                    "有 $skippedRecordings 条录音未纳入本版" +
+                        if (unattributableArchives > 0) {
+                            "（其中 $unattributableArchives 个损坏会话无法确定归属）"
+                        } else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("note-completion-skipped-recordings"),
+                )
+                Text(
+                    "这些录音的原始文件、时长和失败状态仍保留在本机；可在“本篇录音”中查看。后续正常补录和再次结束不会受它们阻塞。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(if (autoSubmitEnabled) "已对当前账号和服务器开启持续授权：之后结束记录后，完整材料会自动加入后台上传队列。上传不自动发起付费转写或 AI 分析。"
                 else "材料先保存在本机。可在笔记库开启或撤销持续上传授权，或在材料版本中逐版核对后上传。上传不自动发起付费转写或 AI 分析。", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

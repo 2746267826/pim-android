@@ -52,6 +52,11 @@ data class NoteRetentionSummary(
     val pendingBytes: Long = 0,
     val failedCount: Int = 0,
     val crossDeviceBlockedCount: Int = 0,
+    val ephemeralFiles: Int = 0,
+    val ephemeralBytes: Long = 0,
+    val playerCacheFiles: Int = 0,
+    val thumbnailCacheFiles: Int = 0,
+    val pageRestoreCacheFiles: Int = 0,
     val items: List<NoteRetentionItem> = emptyList(),
 )
 
@@ -75,6 +80,7 @@ class NoteRetentionRepository @Inject constructor(
     private val notes = NoteFileStore(notesRoot)
     private val recordings = com.pim.app.recording.RecordingFileStore(recordingRoot)
     private val history = NoteEditHistoryStore(File(notesRoot, ".edit-history"))
+    private val ephemeral = NoteEphemeralCache.at(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialization = Mutex()
     private var initialized = false
@@ -136,11 +142,20 @@ class NoteRetentionRepository @Inject constructor(
         summary()
     }
 
+    suspend fun clearEphemeralCache(): NoteEphemeralCache.ClearResult = withContext(Dispatchers.IO) {
+        ephemeral.clear()
+    }
+
+    suspend fun ephemeralStats(): NoteEphemeralCache.Stats = withContext(Dispatchers.IO) {
+        ephemeral.stats()
+    }
+
     suspend fun summary(): NoteRetentionSummary = withContext(Dispatchers.IO) {
         val materialEntries = runCatching { materials.entries() }.getOrDefault(emptyList())
         val entryByVersion = materialEntries.associateBy { it.id }
         val currentJobs = jobs.jobs()
         val jobVersions = currentJobs.map { it.versionId }.toSet()
+        val cache = ephemeral.stats()
         val items = currentJobs
             .filter { it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict) ||
                 it.retention.state != NoteRetentionState.Pending }
@@ -216,6 +231,11 @@ class NoteRetentionRepository @Inject constructor(
             pendingBytes = pendingBytes,
             failedCount = failedCount,
             crossDeviceBlockedCount = crossDeviceBlockedCount,
+            ephemeralFiles = cache.files,
+            ephemeralBytes = cache.bytes,
+            playerCacheFiles = cache.playerFiles,
+            thumbnailCacheFiles = cache.thumbnailFiles,
+            pageRestoreCacheFiles = cache.pageRestoreFiles,
             items = items,
         )
     }

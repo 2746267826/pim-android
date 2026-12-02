@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -39,6 +40,7 @@ fun NativeNotesScreen(
     readDocument: (String) -> NoteDocument?, onProblem: (String) -> Unit,
     onChange: (String, (NoteDocument) -> NoteDocument) -> Unit, onRetry: (String) -> Unit,
     photoFile: (String, String) -> File,
+    onRestorePhoto: suspend (String, String) -> Boolean = { _, _ -> false },
     onInsertPhoto: (String, NoteInsertion, Boolean) -> Unit, onRecord: (String) -> Unit,
     onPauseResume: () -> Unit, onFinish: (String) -> Unit,
     onPlay: (RecordingSession, Int) -> Unit, onExport: (NoteDocument) -> Unit,
@@ -53,6 +55,7 @@ fun NativeNotesScreen(
     onEnableAutoSubmit: (String, NoteUploadTarget) -> Unit = { _, _ -> },
     onUpload: (String, NoteUploadTarget) -> Unit = { _, _ -> }, onResumeUpload: (String) -> Unit = {}, onPauseUpload: (String) -> Unit = {},
     onRefreshUploadReceipt: (String) -> Unit = {}, onPromoteUploadConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
     asr: NoteAsrRepositoryState = NoteAsrRepositoryState(), asrActions: NoteAsrActions = NoteAsrActions(),
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
@@ -92,6 +95,9 @@ fun NativeNotesScreen(
                     asr = asr, artifacts = artifacts, processing = processing,
                     onRefreshProcessing = onRefreshProcessing,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
+                    onRefreshUploadReceipt = onRefreshUploadReceipt,
+                    onPromoteUploadConflict = onPromoteUploadConflict,
+                    onConflictAction = onConflictAction,
                     onLegacyQuickNotes = legacyMigrationActions.open,
                     onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
                     onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline)
@@ -106,6 +112,18 @@ fun NativeNotesScreen(
                 var showAbout by rememberSaveable { mutableStateOf(false) }
                 var showSaveStatus by rememberSaveable { mutableStateOf(false) }
                 var showRecordingConflict by remember(note.id) { mutableStateOf(false) }
+                val cacheContext = LocalContext.current
+                val ephemeral = remember(cacheContext) { NoteEphemeralCache.at(cacheContext) }
+                LaunchedEffect(note.id) {
+                    ephemeral.pageRestore(note.id)?.let { editor.restore(it.blockId, it.offset) }
+                }
+                DisposableEffect(note.id) {
+                    onDispose {
+                        runCatching { editor.insertion(note) }.getOrNull()?.let { anchor ->
+                            runCatching { ephemeral.savePageRestore(note.id, anchor.blockId, anchor.offset) }
+                        }
+                    }
+                }
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 val list = rememberLazyListState()
@@ -330,7 +348,10 @@ fun NativeNotesScreen(
                                                 }
                                                 if (kotlin.math.abs(distance) > 1f) list.scrollBy(distance)
                                             } })
-                                        "photo" -> PhotoBlockView(photoFile(note.id, block.string("assetId")))
+                                        "photo" -> PhotoBlockView(
+                                            photoFile(note.id, block.string("assetId")),
+                                            { onRestorePhoto(note.id, NoteFileStore.photoPath(block)) },
+                                        )
                                         "ink" -> InkCard(block.string("id"), inkOf(block), preview || busy || committing) { ink ->
                                             onChange(note.id) { doc -> doc.replaceBlock(block.string("id")) { withInk(it, ink) } }
                                         }
@@ -426,6 +447,7 @@ fun NativeNotesScreen(
                     onRefreshUploadReceipt = onRefreshUploadReceipt,
                     onRefreshProcessing = onRefreshProcessing,
                     onPromoteConflict = onPromoteUploadConflict,
+                    onConflictAction = onConflictAction,
                     onAsr = { asrVersionId = it; showAsr = true })
                 if (showRecordings) NoteRecordingsSheet(sessions, recording, playing, { showRecordings = false }, onPlay, onPauseResume, onStopRecording,
                     onContinueInterrupted = { session -> showRecordings = false; afterInput { onContinueRecording(session) } })

@@ -81,6 +81,62 @@ class NoteRetentionTest {
         assertEquals(0, serverApi.reads)
     }
 
+    @Test fun partialCommittedStagingDeletionIsAccumulatedBeforeTheRetrySucceeds() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+
+        NoteRetentionRecovery.apply(
+            jobs,
+            NoteRetentionStagingRecovery(
+                notes = NoteRetentionStaging.RecoveryReport(
+                    entries = listOf(
+                        NoteRetentionStaging.RecoveryEntry(
+                            id = fixture.note.id,
+                            committed = true,
+                            succeeded = false,
+                            deletedFiles = 1,
+                            deletedBytes = 7,
+                            remainingFiles = 2,
+                            remainingBytes = 11,
+                            reason = "partial delete",
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val failed = jobs.read(job.id)
+        assertEquals(NoteRetentionState.Failed, failed.retention.state)
+        assertEquals("first round's real deletion must be kept", 1, failed.retention.deletedPaths)
+        assertEquals("first round's real bytes must be kept", 7, failed.retention.releasedBytes)
+        assertTrue(failed.retention.reason.orEmpty().contains("可再次检查"))
+
+        NoteRetentionRecovery.apply(
+            jobs,
+            NoteRetentionStagingRecovery(
+                notes = NoteRetentionStaging.RecoveryReport(
+                    entries = listOf(
+                        NoteRetentionStaging.RecoveryEntry(
+                            id = fixture.note.id,
+                            committed = true,
+                            succeeded = true,
+                            deletedFiles = 2,
+                            deletedBytes = 11,
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val cleaned = jobs.read(job.id)
+        assertEquals("the successful round must append only the remaining files",
+            3, cleaned.retention.deletedPaths)
+        assertEquals("the successful round must append only the remaining bytes",
+            18, cleaned.retention.releasedBytes)
+        assertEquals(NoteRetentionState.Failed, cleaned.retention.state)
+    }
+
     @Test fun anotherCurrentStaleReceiptAndChangedRevisionAllKeepOriginals() = runBlocking {
         val fixture = MixedMaterialFixture.install(temp.root)
         val jobs = NoteUploadStore.at(temp.root)

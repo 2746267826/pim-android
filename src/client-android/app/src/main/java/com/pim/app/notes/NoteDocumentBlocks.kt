@@ -39,18 +39,55 @@ import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.theme.pimColor
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PhotoBlockView(file: File) {
-    val bitmap by produceState<android.graphics.Bitmap?>(null, file.path) {
-        value = withContext(Dispatchers.IO) { runCatching { NoteFileStore.photoPreview(file) }.getOrNull() }
+internal fun PhotoBlockView(file: File, onRestoreFromCloud: (suspend () -> Boolean)? = null) {
+    val context = LocalContext.current
+    var restoreAttempt by remember(file.path) { mutableIntStateOf(0) }
+    var restoring by remember(file.path) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val cacheFile by produceState<File?>(null, file.path, file.length(), file.lastModified(), restoreAttempt) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { NoteEphemeralCache.at(context).thumbnailFor(file) }.getOrNull()
+        }
+    }
+    val bitmap by produceState<android.graphics.Bitmap?>(
+        null, file.path, cacheFile?.path, cacheFile?.length(), restoreAttempt,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { cacheFile?.let { NoteFileStore.photoPreview(it) } }.getOrNull()
+                ?: runCatching { NoteFileStore.photoPreview(file) }.getOrNull()
+        }
     }
     val image = bitmap
     if (image != null) Image(image.asImageBitmap(), "笔记照片",
         Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
             .clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit)
-    else Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            if (!file.isFile) "照片不在本机；可只读取这一张，不需要整版下载。"
+            else "照片读取中或原文件不可读取；原材料仍保留",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (!file.isFile && onRestoreFromCloud != null) {
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        restoring = true
+                        val restored = runCatching { onRestoreFromCloud() }.getOrDefault(false)
+                        restoring = false
+                        if (restored) restoreAttempt++
+                    }
+                },
+                enabled = !restoring,
+                modifier = Modifier.testTag("note-photo-restore-${file.nameWithoutExtension}"),
+            ) {
+                Text(if (restoring) "正在从云端按需读取" else "从云端按需读取这张照片")
+            }
+        }
+    }
 }
 
 private data class InkColorChoice(val key: String, val label: String, val color: String)

@@ -14,6 +14,14 @@ import androidx.compose.ui.unit.dp
 import com.pim.core.network.BoundUploadSession
 import com.pim.app.ui.theme.PimTheme
 
+internal enum class NoteConflictAction {
+    PreviewMerge,
+    MergeKeepLocal,
+    MergeAdoptServer,
+    CopyLocalOffline,
+    CopyLocalText,
+}
+
 internal fun uploadPhaseText(phase: NoteUploadPhase): String = when (phase) {
     NoteUploadPhase.Queued -> "等待网络上传"
     NoteUploadPhase.Uploading -> "正在上传材料"
@@ -92,6 +100,7 @@ internal fun NoteUploadJobs(
     onRefreshReceipt: (String) -> Unit = {},
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
     onPromoteConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
 ) {
     val d = PimTheme.dimensions
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
@@ -190,7 +199,8 @@ internal fun NoteUploadJobs(
                     }
                     if (visibility.showConflict) {
                         if (showConflictActions) NoteUploadConflictPanel(job, localMaterial, busy,
-                            visibility.allowPromotion, visibility.allowRefreshReceipt, onRefreshReceipt, onPromoteConflict)
+                            visibility.allowPromotion, visibility.allowRefreshReceipt, onRefreshReceipt, onPromoteConflict,
+                            state.mergePreviews[job.id], onConflictAction)
                         else Text("服务器保留了双方完整材料；请在材料版本中查看双方摘要并显式选择保留版本。",
                             style = MaterialTheme.typography.bodySmall)
                     }
@@ -330,6 +340,8 @@ private fun NoteUploadConflictPanel(
     refreshEnabled: Boolean,
     onRefreshReceipt: (String) -> Unit,
     onPromoteConflict: (String, String) -> Unit,
+    mergePreview: NoteConflictMergePreview?,
+    onConflictAction: (String, NoteConflictAction) -> Unit,
 ) {
     val d = PimTheme.dimensions
     Text("版本冲突 · 双方材料均保留", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
@@ -381,6 +393,60 @@ private fun NoteUploadConflictPanel(
                 Text(if (busy) "正在核对双方摘要" else "重新核对双方摘要")
             }
         }
+    }
+    Spacer(Modifier.height(d.spaceSmall))
+    Text("合并可相容内容与离线复制", style = MaterialTheme.typography.titleSmall)
+    Text("不同稳定 ID 的段落、照片和手写块会保留双方；同一段或同一材料两侧改动不同时必须选择。合并稿是新本机笔记，不会自动上传或改变服务端冲突。",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    mergePreview?.let { preview ->
+        Text("可无损合并 ${preview.blocks.size - preview.conflicts.size} 个块 · 冲突 ${preview.conflicts.size} 个 · " +
+            "新增材料 本机 ${preview.localOnlyBlockIds.size} / 云端 ${preview.remoteOnlyBlockIds.size}",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("note-conflict-merge-summary-${job.id}"))
+        preview.conflicts.take(3).forEachIndexed { index, conflict ->
+            when (conflict) {
+                is NoteMergeConflict.Paragraph -> Column(
+                    Modifier.fillMaxWidth().testTag("note-conflict-paragraph-${job.id}-$index"),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text("段落冲突（同一段两侧不同）", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                    Text("本机：${conflict.localText.take(120)}", style = MaterialTheme.typography.bodySmall)
+                    Text("云端：${conflict.remoteText.take(120)}", style = MaterialTheme.typography.bodySmall)
+                }
+                is NoteMergeConflict.Material -> Text(
+                    "材料冲突：${conflict.reason}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("note-conflict-material-${job.id}-$index"),
+                )
+            }
+        }
+    } ?: Text("先比较双方内容；不会自动改变当前版本。", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { onConflictAction(job.id, NoteConflictAction.PreviewMerge) },
+        enabled = refreshEnabled,
+        modifier = Modifier.fillMaxWidth().testTag("note-conflict-merge-preview-${job.id}")) {
+        Text("比较可合并段落与材料")
+    }
+    Button(onClick = { onConflictAction(job.id, NoteConflictAction.MergeKeepLocal) },
+        enabled = promotionEnabled && mergePreview != null,
+        modifier = Modifier.fillMaxWidth().testTag("note-conflict-merge-local-${job.id}")) {
+        Text("创建合并稿并保留本机冲突内容")
+    }
+    Button(onClick = { onConflictAction(job.id, NoteConflictAction.MergeAdoptServer) },
+        enabled = promotionEnabled && mergePreview != null,
+        modifier = Modifier.fillMaxWidth().testTag("note-conflict-merge-server-${job.id}")) {
+        Text("采用云端冲突内容并创建合并稿")
+    }
+    TextButton(onClick = { onConflictAction(job.id, NoteConflictAction.CopyLocalOffline) },
+        enabled = promotionEnabled,
+        modifier = Modifier.testTag("note-conflict-copy-offline-${job.id}")) {
+        Text("离线复制本机版本到新笔记")
+    }
+    TextButton(onClick = { onConflictAction(job.id, NoteConflictAction.CopyLocalText) },
+        enabled = promotionEnabled,
+        modifier = Modifier.testTag("note-conflict-copy-text-${job.id}")) {
+        Text("复制本机冲突正文")
     }
 }
 

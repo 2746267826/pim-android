@@ -71,17 +71,7 @@ internal object NoteRetentionRecovery {
             if (!entry.committed || (entry.deletedFiles == 0 && entry.deletedBytes == 0L)) return
             val updated = runCatching {
                 jobs.update(job.id) { current ->
-                    val released = current.retention.releasedBytes
-                    val bytes = if (entry.deletedBytes > Long.MAX_VALUE - released) Long.MAX_VALUE
-                    else released + entry.deletedBytes
-                    current.copy(
-                        retention = current.retention.copy(
-                            deletedPaths = (current.retention.deletedPaths.toLong() + entry.deletedFiles)
-                                .coerceAtMost(1_000_000L).toInt(),
-                            releasedBytes = bytes,
-                            updatedAtMillis = System.currentTimeMillis(),
-                        ),
-                    )
+                    current.accumulateActualDeletion(entry.deletedFiles, entry.deletedBytes)
                 }
             }
             updated.onFailure {
@@ -107,17 +97,24 @@ internal object NoteRetentionRecovery {
                 } else {
                     "${label}暂存原件恢复失败：${entry.reason ?: "状态不明确"}；可再次检查"
                 }
-                current.copy(
-                    retention = current.retention.copy(
+                // A `.deleting` round can remove some files and still fail. Those bytes are
+                // already gone from disk, so they must be accumulated on the failing round;
+                // the later successful round only reports the then-remaining files.
+                val withActualDeletion = if (entry.committed) {
+                    current.accumulateActualDeletion(entry.deletedFiles, entry.deletedBytes)
+                } else current
+                val base = withActualDeletion.retention
+                withActualDeletion.copy(
+                    retention = base.copy(
                         state = if (protected) NoteRetentionState.Protected else NoteRetentionState.Failed,
-                        reason = if (protected && !current.retention.reason.isNullOrBlank()) {
-                            "${current.retention.reason}；$reason"
+                        reason = if (protected && !base.reason.isNullOrBlank()) {
+                            "${base.reason}；$reason"
                         } else {
                             reason
                         },
                         updatedAtMillis = System.currentTimeMillis(),
-                        failures = (listOf(detail) + current.retention.failures).distinct().take(32),
-                        crossDeviceResolutionBlocked = current.retention.crossDeviceResolutionBlocked || protected,
+                        failures = (listOf(detail) + base.failures).distinct().take(32),
+                        crossDeviceResolutionBlocked = base.crossDeviceResolutionBlocked || protected,
                     ),
                 )
             }
@@ -128,6 +125,21 @@ internal object NoteRetentionRecovery {
             "Note retention staging not cleaned: job=${job.id} label=$label id=${entry.id} " +
                 "committed=${entry.committed} files=${entry.remainingFiles} bytes=${entry.remainingBytes} " +
                 "reason=${entry.reason}",
+        )
+    }
+
+    private fun NoteUploadJob.accumulateActualDeletion(files: Int, bytes: Long): NoteUploadJob {
+        if (files <= 0 && bytes <= 0) return this
+        val current = retention
+        val released = current.releasedBytes
+        val totalBytes = if (bytes > Long.MAX_VALUE - released) Long.MAX_VALUE else released + bytes
+        return copy(
+            retention = current.copy(
+                deletedPaths = (current.deletedPaths.toLong() + files.coerceAtLeast(0))
+                    .coerceAtMost(1_000_000L).toInt(),
+                releasedBytes = totalBytes,
+                updatedAtMillis = System.currentTimeMillis(),
+            ),
         )
     }
 }

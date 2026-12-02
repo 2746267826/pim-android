@@ -253,6 +253,15 @@ class NoteFileStore(private val root: File) {
         }
     }
 
+    /** 只回收尚未发布正文清单的半成品副本；已发布笔记必须走正式清理流程。 */
+    internal fun deleteUnpublished(id: String) {
+        require(validNoteId(id))
+        val folder = File(root, id)
+        if (folder.isDirectory && !File(folder, "note.json").exists() && !File(folder, "note.json.bak").exists()) {
+            folder.deleteRecursively()
+        }
+    }
+
     fun photoFile(id: String, asset: String): File {
         require(validNoteId(asset))
         return listOf("jpg", "png", "webp").map { File(directory(id), "assets/$asset.$it") }.firstOrNull { it.isFile }

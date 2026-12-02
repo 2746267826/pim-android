@@ -60,6 +60,12 @@ class RecordingFileStore(private val root: File) {
         return File(directory(id), chunk.fileName)
     }
 
+    /** F09 离线副本失败时回收尚未发布的半成品录音目录。 */
+    internal fun unpublishedDirectory(id: String): File {
+        require(validId(id))
+        return directory(id)
+    }
+
     /**
      * 兼容旧版“会话 marker”账本：910e878 曾把已计入会话写在录音目录旁。新写入统一进入
      * note.json，这里只读旧标记，保证升级后旧稿不会被再计一次。

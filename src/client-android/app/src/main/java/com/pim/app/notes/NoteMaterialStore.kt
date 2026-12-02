@@ -248,6 +248,18 @@ class NoteMaterialStore(
             readMaterialFile(manifestFile(id)), committed.files, input.recordings)
     }
 
+    /** Read one pinned file by its manifest path; used by F09 copy/merge without unpacking a whole version. */
+    internal fun readMaterialBytes(id: String, path: String): ByteArray = synchronized(diskLock) {
+        val input = read(id)
+        val file = manifest(input).files.singleOrNull { it.path == path }
+            ?: throw IllegalArgumentException("固定版本中没有该材料：$path")
+        require(file.sizeBytes in 0..MAX_READABLE_MATERIAL_BYTES) { "固定材料超过单文件读取上限" }
+        val bytes = blobs.file(file.sha256).readBytes()
+        require(bytes.size.toLong() == file.sizeBytes &&
+            materialDigest(bytes.inputStream()) == file.sha256) { "固定材料读取校验失败：$path" }
+        bytes
+    }
+
     fun uploadPart(id: String, fileIndex: Int, partIndex: Int, partSize: Int, checkActive: () -> Unit = {}): ByteArray = synchronized(diskLock) {
         require(partSize in 1..1_048_576 && partIndex >= 0)
         val snapshot = uploadSnapshot(id)
@@ -438,6 +450,7 @@ class NoteMaterialStore(
     companion object {
         // Worker and editor stores share one disk transaction boundary in this single-process app.
         private val diskLock = Any()
+        private const val MAX_READABLE_MATERIAL_BYTES = 64L * 1024 * 1024
         fun at(noBackupDirectory: File) = NoteMaterialStore(File(noBackupDirectory, "note-material-versions"),
             NoteFileStore(File(noBackupDirectory, "notes")), RecordingFileStore(File(noBackupDirectory, "recordings")))
     }

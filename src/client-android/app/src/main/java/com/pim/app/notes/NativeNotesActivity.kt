@@ -178,6 +178,7 @@ class NativeNotesActivity : ComponentActivity() {
                     readDocument = { model.notes.state.value.documents[it] }, onProblem = model::tell,
                     onChange = { id, change -> model.notes.update(id, change) },
                     onRetry = model.notes::retry, photoFile = model.notes::photoFile,
+                    onRestorePhoto = model::restoreCloudMaterial,
                     onInsertPhoto = { id, anchor, capture ->
                         if (capture) takePhoto(id, anchor) else {
                             try { model.prepareMaterial(id, anchor); gallery.launch("image/*") }
@@ -229,6 +230,7 @@ class NativeNotesActivity : ComponentActivity() {
                     onResumeUpload = model::resumeUpload, onPauseUpload = model::pauseUpload,
                     onRefreshUploadReceipt = model::refreshUploadReceipt,
                     onPromoteUploadConflict = model::promoteUploadConflict,
+                    onConflictAction = model::handleConflictAction,
                     asr = asr, asrActions = asrActions, artifacts = artifacts,
                     processing = processing, onRefreshProcessing = model::refreshProcessing,
                     legacyMigration = legacyMigration,
@@ -487,9 +489,12 @@ class NativeNotesActivity : ComponentActivity() {
         fun next(index: Int) {
             if (playing != key || index >= files.size) { stopPlayback(); return }
             try {
+                val cached = runCatching {
+                    NoteEphemeralCache.at(this).playerFile(session.id, segment, files[index])
+                }.getOrElse { files[index] }
                 player?.release()
                 player = MediaPlayer().apply {
-                    setDataSource(files[index].absolutePath)
+                    setDataSource(cached.absolutePath)
                     setOnPreparedListener { it.start() }; setOnCompletionListener { next(index + 1) }
                     setOnErrorListener { _, _, _ -> model.tell("录音回放失败，原材料保留"); stopPlayback(); true }
                     prepareAsync()

@@ -33,6 +33,8 @@ data class NoteRetentionUiState(
     val summary: NoteRetentionSummary = NoteRetentionSummary(),
     val busy: Boolean = false,
     val message: String? = null,
+    val cacheBusy: Boolean = false,
+    val cacheMessage: String? = null,
 )
 
 @HiltViewModel
@@ -83,6 +85,31 @@ class NoteRetentionViewModel @Inject constructor(
             }
         }
     }
+
+    fun clearEphemeralCache() {
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(cacheBusy = true, cacheMessage = null)
+            try {
+                val result = repository.clearEphemeralCache()
+                mutableState.value = NoteRetentionUiState(
+                    summary = repository.summary(),
+                    cacheMessage = if (result.succeeded) {
+                        "已清理临时缓存 ${result.deletedFiles} 个文件 · " +
+                            "${result.deletedBytes / 1024} KiB"
+                    } else {
+                        "临时缓存仍有 ${result.remainingFiles} 个文件清理失败；可再次检查"
+                    },
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    cacheBusy = false,
+                    cacheMessage = "清理临时缓存失败：${error.message ?: "未确认"}",
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -128,11 +155,29 @@ fun NoteRetentionSettingsSection(viewModel: NoteRetentionViewModel = hiltViewMod
             modifier = Modifier.testTag("settings-retention-pending"),
         )
         Text(
-            "播放器、缩略图与页面恢复缓存由系统临时缓存管理，当前未单独统计或清理。",
+            "临时缓存：${summary.ephemeralFiles} 个文件 · " +
+                android.text.format.Formatter.formatShortFileSize(context, summary.ephemeralBytes) +
+                "（播放器 ${summary.playerCacheFiles} / 缩略图 ${summary.thumbnailCacheFiles} / " +
+                "页面恢复 ${summary.pageRestoreCacheFiles}）。与持久正文、固定版本、录音、历史和共享 Blob 分离。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("settings-retention-temp"),
         )
+        OutlinedButton(
+            onClick = viewModel::clearEphemeralCache,
+            enabled = !state.busy && !state.cacheBusy,
+            modifier = Modifier.fillMaxWidth().testTag("settings-retention-cache-clear"),
+        ) {
+            Text(if (state.cacheBusy) "正在清理临时缓存" else "清理播放器、缩略图与页面恢复缓存")
+        }
+        state.cacheMessage?.let { message ->
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("settings-retention-cache-message"),
+            )
+        }
         OutlinedButton(
             onClick = viewModel::checkAndRetry,
             enabled = !state.busy,

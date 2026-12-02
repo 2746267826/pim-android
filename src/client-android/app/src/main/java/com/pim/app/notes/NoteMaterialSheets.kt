@@ -28,6 +28,7 @@ internal fun NoteMaterialsSheet(
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     onRefreshUploadReceipt: (String) -> Unit = {}, onPromoteConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
@@ -96,6 +97,7 @@ internal fun NoteMaterialsSheet(
                                 onRefreshReceipt = onRefreshUploadReceipt,
                                 onRefreshProcessing = onRefreshProcessing,
                                 onPromoteConflict = onPromoteConflict,
+                                onConflictAction = onConflictAction,
                             )
                         }
                         if (version.phase == NoteMaterialPhase.Preparing)

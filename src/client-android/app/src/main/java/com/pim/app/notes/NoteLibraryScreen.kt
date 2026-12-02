@@ -59,6 +59,9 @@ internal fun NoteLibraryScreen(
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
+    onRefreshUploadReceipt: (String) -> Unit = {},
+    onPromoteUploadConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -499,6 +502,9 @@ internal fun NoteLibraryScreen(
             focusTitle = uploadHistoryNoteId?.let { noteDisplayTitle(state, it) },
             onResume = onResumeUpload,
             onPause = onPauseUpload,
+            onRefreshUploadReceipt = onRefreshUploadReceipt,
+            onPromoteConflict = onPromoteUploadConflict,
+            onConflictAction = onConflictAction,
             onShowAll = { uploadHistoryNoteId = null },
             onDismiss = { showUploadHistory = false },
         )

@@ -78,6 +78,11 @@ internal class NoteEditorCoordinator(private val scope: CoroutineScope, restored
         }
     }
     fun select(anchor: NoteInsertion) { selectedBlock = anchor.blockId; insertions[anchor.blockId] = anchor; activeRichBlock = null }
+    fun restore(blockId: String, offset: Int) {
+        if (offset < 0) return
+        selectedBlock = blockId
+        insertions[blockId] = NoteInsertion(blockId, offset)
+    }
     fun remember(anchor: NoteInsertion, focused: Boolean, marks: Set<String>) {
         insertions[anchor.blockId] = anchor
         if (focused) { selectedBlock = anchor.blockId; activeRichBlock = anchor.blockId; activeMarks = marks }

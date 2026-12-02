@@ -39,6 +39,7 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Properties
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
@@ -48,7 +49,7 @@ class NativeNoteUploadTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
         // Each case owns its faults, holds, and upload jobs. The reset also releases a hold left by
         // a crashed case so the isolated host never keeps a request parked across cases.
-        override fun before() { isolatedServerOnly(); qa("reset") }
+        override fun before() { isolatedServerOnly(); if (!keepIsolatedState()) qa("reset") }
         override fun after() { cleanupIsolatedFaults() }
     }).around(GrantPermissionRule.grant(*(
         if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
@@ -73,6 +74,8 @@ class NativeNoteUploadTest {
     private fun cleanupIsolatedFaults() {
         if (!::base.isInitialized) return
         NoteRetentionStaging.deletionOverrideForTest = null
+        NoteEphemeralCache.deletionOverrideForTest = null
+        if (keepIsolatedState()) return
         try {
             WorkManager.getInstance(context).cancelAllWorkByTag(NoteUploadWorker.TAG)
                 .result.get(10, TimeUnit.SECONDS)
@@ -80,6 +83,10 @@ class NativeNoteUploadTest {
             qa("reset")
         }
     }
+
+    /** 进程重启取证由独占 harness 分两次 instrumentation 调用；普通用例不保留宿主状态。 */
+    private fun keepIsolatedState(): Boolean =
+        InstrumentationRegistry.getArguments().getString("nativeNotesQaKeepState") == "true"
 
     @Test fun ordinaryAccountUploadsAllMixedMaterialBeyondFourMiBWhileEditingNewDraft() {
         login("notes-qa-alice")
@@ -554,6 +561,21 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("cloud-note-open-$noteId").performClick()
         compose.waitUntil(60_000) { File(context.noBackupFilesDir, "notes/$noteId/note.json").isFile }
         assertEquals("上传验收固定稿A", NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId).title)
+
+        // Q07 按需读取：只删除并恢复目标照片文件，生产仓库必须按清单索引只读回这一项。
+        val photo = snapshot.files.first { it.kind == NoteMaterialKind.Photo }
+        val restoredPhoto = File(context.noBackupFilesDir, "notes/$noteId/${photo.path}")
+        assertTrue("云端整版恢复后目标照片应在本机", restoredPhoto.isFile)
+        assertTrue("删除本机目标照片以模拟按需读取", restoredPhoto.delete())
+        val single = runBlocking {
+            EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+                .cloudNotes().restoreMaterialFile(noteId, photo.path)
+        }
+        assertEquals("按需读取只能发布目标文件", restoredPhoto.absolutePath, single.absolutePath)
+        assertTrue("按需读取后目标照片必须重新落盘", restoredPhoto.isFile)
+        assertEquals("按需读取必须核对清单长度", photo.sizeBytes, restoredPhoto.length())
+        assertEquals("按需读取必须核对清单摘要", photo.sha256, digestBytes(restoredPhoto.readBytes()))
+        event("cloud-single-file note=$noteId path=${photo.path} bytes=${photo.sizeBytes} sha=${photo.sha256}")
         shot("uploaded-cloud-restored")
 
         returnToMainSettings()
@@ -561,6 +583,296 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("settings-retention-record-$versionId").performScrollTo().assertExists()
         assertTrue(textOf("settings-retention-record-$versionId").contains("已清理"))
         shot("uploaded-retention-settings")
+    }
+
+    // Q07 隔离：播放器、缩略图和页面恢复缓存有独立清理入口。正式设置页先遇到一次
+    // 删除失败时保留具体缓存文件并显示可重试；再次点击只清缓存，不动持久正文、
+    // 固定版本、录音、编辑历史和共享 Blob。清理后同篇笔记仍可从本机打开。
+    @Test fun ephemeralCachesClearFromSettingsWithoutTouchingPersistentMaterials() {
+        login("notes-qa-alice")
+        val (model, versionA) = prepare(false, audioSeconds = 1)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = store.uploadSnapshot(versionA)
+        val noteId = snapshot.noteId
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val note = files.read(noteId)
+        val photoBlock = note.blocks.first { it.string("kind") == "photo" }
+        val photoFile = files.photoFile(noteId, photoBlock.string("assetId"))
+        val history = NoteEditHistoryStore(File(context.noBackupFilesDir, "notes/.edit-history"))
+        history.save(NoteEditHistory.initial(note))
+        val historyFile = File(context.noBackupFilesDir, "notes/.edit-history/$noteId.json")
+        val shared = store.create(note.nextRevision(), snapshot.recordings)
+        store.prepare(shared.id)
+        val sharedAssets = (snapshot.files + shared.files).map { it.sha256 }.distinct()
+
+        val cache = NoteEphemeralCache.at(context)
+        val thumbnail = cache.thumbnailFor(photoFile)
+        assertNotNull("缩略图缓存应可生成", thumbnail)
+        val session = snapshot.recordings.single()
+        val recordingStore = RecordingFileStore(File(context.noBackupFilesDir, "recordings"))
+        val player = cache.playerFile(session.id, 1, recordingStore.audioFile(session.id, session.chunks.first()))
+        val blockId = note.blocks.first { it.string("kind") == "markdown" }.string("id")
+        cache.savePageRestore(noteId, blockId, 2)
+        assertEquals(3, cache.stats().files)
+        event("cache-seeded player=${player.name} thumb=${thumbnail!!.name} note=$noteId")
+
+        val noteFolder = File(context.noBackupFilesDir, "notes/$noteId")
+        val materialFolder = File(context.noBackupFilesDir, "note-material-versions/$versionA")
+        val sharedFolder = File(context.noBackupFilesDir, "note-material-versions/${shared.id}")
+        val recordingFolder = File(context.noBackupFilesDir, "recordings/${session.id}")
+        assertTrue(noteFolder.isDirectory)
+        assertTrue(materialFolder.isDirectory)
+        assertTrue(sharedFolder.isDirectory)
+        assertTrue(recordingFolder.isDirectory)
+        assertTrue(historyFile.isFile)
+        sharedAssets.forEach { hash ->
+            assertTrue("共享 Blob 应存在：$hash",
+                File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").isFile)
+        }
+
+        NoteEphemeralCache.deletionOverrideForTest = { file -> file.parentFile?.name != "player" }
+        returnToMainSettings()
+        val clear = { compose.onNodeWithTag("settings-retention-cache-clear").performScrollTo() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("settings-retention-cache-clear") and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        clear(); compose.onNodeWithTag("settings-retention-cache-clear").performClick()
+        compose.waitUntil(20_000) { textOf("settings-retention-cache-message").contains("仍有") }
+        assertTrue("持续删除失败的播放器缓存必须保留", player.isFile)
+        assertEquals("失败轮仍必须按实际删除计量", 1, cache.stats().playerFiles)
+        event("cache-clear-failed remaining=${cache.stats().files} message='${textOf("settings-retention-cache-message")}'")
+        shot("cache-clear-failed")
+
+        NoteEphemeralCache.deletionOverrideForTest = null
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("settings-retention-cache-clear") and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        clear(); compose.onNodeWithTag("settings-retention-cache-clear").performClick()
+        compose.waitUntil(20_000) { textOf("settings-retention-cache-message").contains("已清理") }
+        assertEquals("临时缓存应全部清理", 0, cache.stats().files)
+        assertFalse(player.exists())
+        assertFalse(thumbnail!!.exists())
+
+        assertTrue("正文不得随临时缓存清理", noteFolder.isDirectory)
+        assertTrue("固定版本不得随临时缓存清理", materialFolder.isDirectory)
+        assertTrue("共享版本不得随临时缓存清理", sharedFolder.isDirectory)
+        assertTrue("录音不得随临时缓存清理", recordingFolder.isDirectory)
+        assertTrue("编辑历史不得随临时缓存清理", historyFile.isFile)
+        sharedAssets.forEach { hash ->
+            assertTrue("共享 Blob 不得随临时缓存清理：$hash",
+                File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").isFile)
+        }
+        showLibrary(); openFromLibrary(noteId)
+        assertEquals(note.title, files.read(noteId).title)
+        assertTrue("同篇照片原件仍可读取", photoFile.isFile)
+        event("cache-cleared note=$noteId persistent=ok files=${cache.stats().files}")
+        shot("cache-cleared-persistent-note")
+    }
+
+    // F09 隔离：真实冲突面板逐按钮执行重新核对、合并预览、离线复制和采用云端冲突
+    // 创建合并稿。两边不同 ID 的照片自动合并；同一段正文两侧不同必须冲突；合并稿
+    // 使用全新 note 身份，不绑定原上传任务，原 A/B/C 完整版本与回执均保留。
+    @Test fun conflictPanelMergesCompatibleMaterialCopiesOfflineAndAdoptsServerParagraph() {
+        login("notes-qa-alice")
+        val fixture = createConflictWithDifferentPhotos(
+            title = "F09 合并验收固定稿",
+            localText = "C 本机段落，保留本机冲突原件。",
+            remoteText = "B 云端段落，另一设备已写入。",
+        )
+        val job = fixture.job
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val localPhotoIds = NoteJson.decodeFromString<NoteMaterialInput>(
+            store.uploadSnapshot(fixture.versionC).inputJson,
+        ).document.blocks.filter { it.string("kind") == "photo" }.map { it.string("id") }.toSet()
+        val remotePhotoIds = NoteJson.decodeFromString<NoteMaterialInput>(
+            store.uploadSnapshot(fixture.versionB).inputJson,
+        ).document.blocks.filter { it.string("kind") == "photo" }.map { it.string("id") }.toSet()
+        val noteFolder = File(context.noBackupFilesDir, "notes/${fixture.noteId}")
+        val versionCFolder = File(context.noBackupFilesDir, "note-material-versions/${fixture.versionC}")
+
+        // 只通过正式上传记录面板操作，不直接调用仓库的合并方法。
+        showLibrary()
+        showUploadHistory()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-conflict-refresh-${job.id}").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-conflict-refresh-${job.id}").performScrollTo().performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-upload-conflict-server-${job.id}").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-conflict-merge-preview-${job.id}").performScrollTo().performClick()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("note-conflict-merge-summary-${job.id}").fetchSemanticsNodes().isNotEmpty()
+        }
+        val summary = textOf("note-conflict-merge-summary-${job.id}")
+        assertTrue("逐段比较必须报告真实冲突：$summary", summary.contains("冲突 1 个"))
+        assertTrue("本机新增照片应识别为可合并材料：$summary", summary.contains("本机 1"))
+        assertTrue("云端新增照片应识别为可合并材料：$summary", summary.contains("云端 1"))
+        compose.onNodeWithTag("note-conflict-paragraph-${job.id}-0", useUnmergedTree = true).assertExists()
+        shot("conflict-merge-preview")
+
+        compose.onNodeWithTag("note-conflict-copy-text-${job.id}").performScrollTo().performClick()
+        compose.waitUntil(20_000) { textOf("note-upload-message-${job.id}").contains("已复制本机固定版本正文") }
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val copied = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
+        assertTrue("复制按钮必须只复制本机冲突正文：$copied", copied.contains("C 本机段落"))
+        assertFalse("复制按钮不得把云端当前版本冒充本机离线稿：$copied", copied.contains("B 云端段落"))
+
+        compose.onNodeWithTag("note-conflict-copy-offline-${job.id}").performScrollTo().performClick()
+        compose.waitUntil(30_000) {
+            textOf("note-upload-message-${job.id}").contains("已离线复制本机固定版本到新笔记")
+        }
+        val offlineMessage = textOf("note-upload-message-${job.id}")
+        val offlineId = Regex("新笔记：([0-9a-f-]{36})").find(offlineMessage)?.groupValues?.get(1)
+            ?: fail("离线复制消息缺少新笔记身份：$offlineMessage")
+        assertNotEquals(fixture.noteId, offlineId)
+        val offline = files.read(offlineId)
+        assertEquals(0, offline.revision)
+        assertTrue("离线副本必须保留本机段落", offline.blocks.any {
+            it.string("kind") == "markdown" && it.string("text").contains("C 本机段落")
+        })
+        assertEquals("离线副本必须保留本机固定版本的全部照片",
+            localPhotoIds.size, offline.blocks.count { it.string("kind") == "photo" })
+        assertTrue("离线复制不得创建上传任务", jobs.jobs().none { it.noteId == offlineId })
+        event("conflict-offline-copy note=$offlineId source=${fixture.noteId} message=$offlineMessage")
+
+        compose.onNodeWithTag("note-conflict-merge-local-${job.id}").performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            textOf("note-upload-message-${job.id}").contains("保留本机冲突内容")
+        }
+        val localMergeMessage = textOf("note-upload-message-${job.id}")
+        val localMergedId = Regex("保留本机冲突内容：([0-9a-f-]{36})").find(localMergeMessage)
+            ?.groupValues?.get(1) ?: fail("本机合并消息缺少新笔记身份：$localMergeMessage")
+        val localMerged = files.read(localMergedId)
+        assertTrue("保留本机合并稿必须保留本机冲突段落", localMerged.blocks.any {
+            it.string("kind") == "markdown" && it.string("text").contains("C 本机段落")
+        })
+        assertFalse("保留本机合并稿不得把云端段落冒充本机内容", localMerged.blocks.any {
+            it.string("kind") == "markdown" && it.string("text").contains("B 云端段落")
+        })
+        assertEquals("保留本机合并稿必须自动保留双方相容材料",
+            (localPhotoIds + remotePhotoIds).size, localMerged.blocks.count { it.string("kind") == "photo" })
+        assertTrue("合并稿不得创建上传任务", jobs.jobs().none { it.noteId == localMergedId })
+
+        compose.onNodeWithTag("note-conflict-merge-server-${job.id}").performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            textOf("note-upload-message-${job.id}").contains("采用云端冲突内容")
+        }
+        val mergeMessage = textOf("note-upload-message-${job.id}")
+        val mergedId = Regex("采用云端冲突内容：([0-9a-f-]{36})").find(mergeMessage)?.groupValues?.get(1)
+            ?: fail("合并消息缺少新笔记身份：$mergeMessage")
+        assertNotEquals(fixture.noteId, mergedId)
+        val merged = files.read(mergedId)
+        assertEquals(0, merged.revision)
+        assertTrue("采用云端只替换冲突段落，必须使用另一端正文", merged.blocks.any {
+            it.string("kind") == "markdown" && it.string("text").contains("B 云端段落")
+        })
+        assertFalse("本机冲突段落不应冒充已自动解决", merged.blocks.any {
+            it.string("kind") == "markdown" && it.string("text").contains("C 本机段落")
+        })
+        assertEquals("相容材料必须自动保留双方：本机照片与云端照片的并集",
+            (localPhotoIds + remotePhotoIds).size, merged.blocks.count { it.string("kind") == "photo" })
+        assertEquals(1, merged.blocks.count { it.string("kind") == "ink" })
+        assertTrue("合并稿不得创建上传任务", jobs.jobs().none { it.noteId == mergedId })
+        assertTrue("原冲突任务不得被合并稿改写", jobs.read(job.id).phase == NoteUploadPhase.Conflict)
+        assertTrue("原冲突本机正文必须保留", noteFolder.isDirectory)
+        assertTrue("原冲突候选固定版本必须保留", versionCFolder.isDirectory)
+        assertEquals("C", runBlocking { reader().getNoteMaterialVersion(fixture.versionC).data!! }.upload.phase)
+        assertEquals("B", runBlocking { reader().getNoteMaterialVersion(fixture.versionB).data!! }.upload.phase)
+        event(
+            "conflict-merge-adopted note=$mergedId source=${fixture.noteId} " +
+                "photos=${merged.blocks.count { it.string("kind") == "photo" }} local=$localMergedId",
+        )
+        shot("conflict-merge-adopted")
+    }
+
+    // F09 隔离：冲突面板的“保留服务器版本”和“保留本机版本”分别走正式按钮和
+    // 生产 CAS 入口；每次都核对权威服务回执，不能用另一个 current 或客户端 phase
+    // 推断本机已经解决该候选。
+    @Test fun conflictPanelKeepServerAndKeepLocalButtonsUseTheirOwnReceipts() {
+        login("notes-qa-alice")
+        val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+
+        val serverSide = createConflictWithDifferentPhotos(
+            title = "F09 面板保留服务器版本",
+            localText = "C 面板候选段落",
+            remoteText = "B 服务器当前段落",
+        )
+        showLibrary()
+        showUploadHistory()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-conflict-refresh-${serverSide.job.id}").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-conflict-refresh-${serverSide.job.id}").performScrollTo().performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-upload-conflict-server-${serverSide.job.id}").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-conflict-keep-server-${serverSide.job.id}").performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            val job = jobs.read(serverSide.job.id)
+            job.phase == NoteUploadPhase.Uploaded && job.resolutionVersionId == serverSide.versionB
+        }
+        val serverChoice = jobs.read(serverSide.job.id)
+        assertEquals(serverSide.versionB, serverChoice.resolutionVersionId)
+        assertTrue("服务器选边必须来自服务器 CAS 回执", serverChoice.serverUpload?.isCurrent == true)
+        assertEquals(serverSide.versionB, serverChoice.serverUpload?.currentVersionId)
+        assertTrue("冲突历史必须保留", serverChoice.everConflicted)
+        assertNull("选服务器版本不能伪造本机解决回执", serverChoice.localResolutionEvidence)
+
+        runBlocking { deps.retention().retryNow() }
+        val serverProtected = jobs.read(serverSide.job.id)
+        assertEquals(NoteRetentionState.Protected, serverProtected.retention.state)
+        assertTrue("只看到另一个 current 时本机候选必须保留",
+            File(context.noBackupFilesDir, "notes/${serverSide.noteId}").isDirectory)
+        assertTrue("未选中的本机候选固定版本必须保留",
+            File(context.noBackupFilesDir, "note-material-versions/${serverSide.versionC}").isDirectory)
+        assertEquals("C", runBlocking { reader().getNoteMaterialVersion(serverSide.versionC).data!! }.upload.phase)
+        assertEquals(serverSide.versionB, runBlocking { reader().getCurrentNativeNoteVersion(serverSide.noteId).data!! }.upload.versionId)
+        event(
+            "conflict-panel-keep-server job=${serverSide.job.id} selected=${serverSide.versionB} " +
+                "state=${serverProtected.retention.state} reason=${serverProtected.retention.reason}",
+        )
+        shot("conflict-panel-keep-server")
+
+        finishEditorAndAwaitHoldRelease(serverSide.noteId)
+        compose.onNodeWithTag("note-upload-history-close").performClick()
+        compose.waitForIdle()
+        val localSide = createConflictWithDifferentPhotos(
+            title = "F09 面板保留本机版本",
+            localText = "C 面板本机最终段落",
+            remoteText = "B 面板云端当前段落",
+        )
+        showLibrary()
+        showUploadHistory()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-conflict-keep-local-${localSide.job.id}").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-conflict-keep-local-${localSide.job.id}").performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            val job = jobs.read(localSide.job.id)
+            job.phase == NoteUploadPhase.Uploaded && job.localResolutionEvidence != null
+        }
+        val localChoice = jobs.read(localSide.job.id)
+        assertEquals(localSide.versionC, localChoice.resolutionVersionId)
+        assertNotNull("本机选边必须有本机明确解决回执", localChoice.localResolutionEvidence)
+        assertTrue("服务端必须确认本机选中的版本为 current", localChoice.serverUpload?.isCurrent == true)
+        assertEquals(localSide.versionC, localChoice.serverUpload?.currentVersionId)
+        assertEquals("C", runBlocking { reader().getNoteMaterialVersion(localSide.versionC).data!! }.upload.phase)
+        assertEquals(localSide.versionC, runBlocking {
+            reader().getCurrentNativeNoteVersion(localSide.noteId).data!!.upload.versionId
+        })
+        store.uploadSnapshot(localSide.versionA)
+        store.uploadSnapshot(localSide.versionB)
+        store.uploadSnapshot(localSide.versionC)
+        event(
+            "conflict-panel-keep-local job=${localSide.job.id} selected=${localSide.versionC} " +
+                "evidence=${localChoice.localResolutionEvidence}",
+        )
+        shot("conflict-panel-keep-local")
     }
 
     // Q07/F09 冲突分支：完整 Conflict 保留双方本机原件；只有本机显式选版并得到服务端
@@ -1037,6 +1349,358 @@ class NativeNoteUploadTest {
         }
     }
 
+    // Q07 隔离：每一轮 .deleting 只实际删掉一部分文件就返回失败时，本轮真实释放的
+    // 文件数和字节数必须立即累计；设置入口重试只追加下一轮剩余量，解除故障后的
+    // 最终合计等于各轮实际释放总和，且云端逐文件仍可读回。
+    @Test fun partialCommittedStagingDeletionAccumulatesEverySettingsRetry() {
+        login("notes-qa-alice")
+        val (_, versionA) = prepare(false, audioSeconds = 1)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = store.uploadSnapshot(versionA)
+        val noteId = snapshot.noteId
+        val notesRoot = File(context.noBackupFilesDir, "notes")
+        val noteFolder = File(notesRoot, noteId)
+        val versionFolder = File(context.noBackupFilesDir, "note-material-versions/$versionA")
+        val blobFolder = File(context.noBackupFilesDir, "note-material-versions/blobs")
+        val deletingFolder = { deletedNoteFolder(notesRoot, noteId) }
+        submit(versionA)
+        val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
+
+        val before = jobs.read(job.id).retention
+        val versionFiles = folderFiles(versionFolder)
+        val versionBytes = folderBytes(versionFolder)
+        val recordingFolders = snapshot.recordings.map {
+            File(context.noBackupFilesDir, "recordings/${it.id}")
+        }
+        val recordingFiles = recordingFolders.sumOf(::folderFiles)
+        val recordingBytes = recordingFolders.sumOf(::folderBytes)
+        val blobsBefore = blobFolder.listFiles().orEmpty()
+            .filter { it.isFile }.associate { it.name to it.length() }
+        val partialDeletions = mutableListOf<Long>()
+        val targetDeleting = { file: File ->
+            file.parentFile?.parentFile == notesRoot &&
+                file.name.startsWith("$noteId.") && file.name.endsWith(".deleting")
+        }
+        NoteRetentionStaging.deletionOverrideForTest = { file ->
+            if (!targetDeleting(file)) null
+            else {
+                val victim = file.walkTopDown().filter { it.isFile }.sortedBy { it.path }.firstOrNull()
+                if (victim != null && victim.delete()) {
+                    partialDeletions += victim.length()
+                    false
+                } else false
+            }
+        }
+        var residual: File? = null
+        try {
+            finishEditorAndAwaitHoldRelease(noteId)
+            compose.waitUntil(60_000) {
+                jobs.read(job.id).retention.state == NoteRetentionState.Failed && deletingFolder() != null
+            }
+            val firstFailed = jobs.read(job.id)
+            val residualFolder = checkNotNull(deletingFolder())
+            residual = residualFolder
+            val firstPartialFiles = partialDeletions.size
+            val firstPartialBytes = partialDeletions.sum()
+            assertTrue("首轮必须真实删掉一部分正文文件", firstPartialFiles > 0 && firstPartialBytes > 0)
+            assertTrue("首轮仍必须保留真实残件", folderFiles(residualFolder) > 0)
+            val blobsAfterFirst = blobFolder.listFiles().orEmpty()
+                .filter { it.isFile }.associate { it.name to it.length() }
+            val deletedBlobEntries = blobsBefore.filterKeys { it !in blobsAfterFirst }
+            val expectedFirstBytes = versionBytes + recordingBytes + deletedBlobEntries.values.sum() + firstPartialBytes
+            val expectedFirstPaths = versionFiles + recordingFiles + firstPartialFiles
+            assertEquals("首轮实际释放字节必须完整累计",
+                expectedFirstBytes, firstFailed.retention.releasedBytes - before.releasedBytes)
+            assertEquals("首轮实际删除路径必须完整累计",
+                expectedFirstPaths, firstFailed.retention.deletedPaths - before.deletedPaths)
+            assertTrue("首轮必须明确记录部分失败：${firstFailed.retention.reason}",
+                firstFailed.retention.reason.orEmpty().contains("删除"))
+            assertTrue("固定版本目录必须先释放", firstFailed.retention.versionCopyReleased)
+            assertFalse("已提交删除的正文不能回到正式目录", File(notesRoot, noteId).exists())
+            event(
+                "partial-staging-first job=${job.id} version=$versionA note=$noteId " +
+                    "partial=$firstPartialFiles/$firstPartialBytes released=${firstFailed.retention.releasedBytes} " +
+                    "paths=${firstFailed.retention.deletedPaths} residual=${folderFiles(residualFolder)}/${folderBytes(residualFolder)}",
+            )
+
+            showMain()
+            compose.onNodeWithTag("pim-nav-settings").performClick()
+            val recordTag = "settings-retention-record-$versionA"
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag(recordTag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(recordTag).performScrollTo().assertExists()
+            val attemptsBeforeSecond = jobs.read(job.id).retention.attempts
+            compose.onNodeWithTag("settings-retention-check").performScrollTo()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag("settings-retention-check") and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("settings-retention-check").performClick()
+            compose.waitUntil(30_000) { jobs.read(job.id).retention.attempts > attemptsBeforeSecond }
+            val secondFailed = jobs.read(job.id)
+            assertEquals(NoteRetentionState.Failed, secondFailed.retention.state)
+            val secondPartialFiles = partialDeletions.size - firstPartialFiles
+            val secondPartialBytes = partialDeletions.drop(firstPartialFiles).sum()
+            assertTrue("设置重试也必须真实删掉下一部分正文文件", secondPartialFiles > 0 && secondPartialBytes > 0)
+            assertEquals("设置重试只追加本轮实际释放字节",
+                secondPartialBytes, secondFailed.retention.releasedBytes - firstFailed.retention.releasedBytes)
+            assertEquals("设置重试只追加本轮实际删除路径",
+                secondPartialFiles, secondFailed.retention.deletedPaths - firstFailed.retention.deletedPaths)
+            val residualAfterSecond = checkNotNull(deletingFolder())
+            val remainingFiles = folderFiles(residualAfterSecond)
+            val remainingBytes = folderBytes(residualAfterSecond)
+            assertEquals("上一轮已删部分不能重复计量",
+                firstPartialBytes + secondPartialBytes + versionBytes + recordingBytes + deletedBlobEntries.values.sum(),
+                secondFailed.retention.releasedBytes - before.releasedBytes)
+            event(
+                "partial-staging-second job=${job.id} attempts=${secondFailed.retention.attempts} " +
+                    "partial=$secondPartialFiles/$secondPartialBytes released=${secondFailed.retention.releasedBytes} " +
+                    "residual=$remainingFiles/$remainingBytes",
+            )
+            shot("partial-staging-second-failed")
+
+            NoteRetentionStaging.deletionOverrideForTest = null
+            val attemptsBeforeFinal = secondFailed.retention.attempts
+            compose.onNodeWithTag("settings-retention-check").performScrollTo()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag("settings-retention-check") and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("settings-retention-check").performClick()
+            compose.waitUntil(60_000) {
+                val current = jobs.read(job.id).retention
+                current.state == NoteRetentionState.Cleaned && current.attempts > attemptsBeforeFinal
+            }
+            val cleaned = jobs.read(job.id)
+            assertNull("续删完成后暂存残件必须消失", deletingFolder())
+            assertFalse("残件目录必须真正回收", residualAfterSecond.exists())
+            assertEquals("最终字节必须等于各轮实际释放总和",
+                secondFailed.retention.releasedBytes + remainingBytes,
+                cleaned.retention.releasedBytes)
+            assertEquals("最终路径必须等于各轮实际删除总和",
+                secondFailed.retention.deletedPaths + remainingFiles,
+                cleaned.retention.deletedPaths)
+            compose.waitUntil(20_000) { textOf(recordTag).contains("已清理") }
+            val remote = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
+            assertEquals("Uploaded", remote.upload.phase)
+            assertEquals(snapshot.inputJson, remote.inputJson)
+            assertEquals(snapshot.manifestJson, remote.manifestJson)
+            assertEquals(snapshot.files.map { it.path to it.sha256 }, remote.upload.files.map { it.path to it.sha256 })
+            val api = reader()
+            snapshot.files.forEachIndexed { index, file ->
+                val response = runBlocking { api.downloadNoteMaterialFile(versionA, index) }
+                assertTrue("部分续删完成后云端文件仍可读回：${file.path}", response.isSuccessful)
+                val bytes = checkNotNull(response.body()).bytes()
+                assertEquals(file.sizeBytes, bytes.size.toLong())
+                assertEquals(file.sha256, digestBytes(bytes))
+            }
+            event(
+                "partial-staging-cleaned job=${job.id} bytes=${cleaned.retention.releasedBytes} " +
+                    "paths=${cleaned.retention.deletedPaths} remaining=$remainingFiles/$remainingBytes",
+            )
+            shot("partial-staging-cleaned")
+        } finally {
+            NoteRetentionStaging.deletionOverrideForTest = null
+            val leftover = residual ?: runCatching { deletingFolder() }.getOrNull()
+            runCatching { leftover?.setWritable(true) }
+            runCatching { leftover?.deleteRecursively() }
+        }
+    }
+
+    /**
+     * 实际进程重启第一阶段：在真实冲突中留下 A/B/C 三个固定版本、本机正文、录音和
+     * 共享 Blob，然后由 harness 执行 `adb shell am force-stop com.pim.app`。本用例不
+     * 清理宿主或服务端状态；第二阶段在新的 instrumentation/App 进程中读回。
+     */
+    @Test fun prepareConflictOriginalsForActualProcessRestart() {
+        assumeTrue("requires the dedicated process-restart harness", keepIsolatedState())
+        login("notes-qa-alice")
+        val fixture = createConflictWithDifferentPhotos(
+            title = "F09 实际进程重启固定稿",
+            localText = "C 重启前本机冲突段落",
+            remoteText = "B 重启前云端当前段落",
+        )
+        finishEditorAndAwaitHoldRelease(fixture.noteId)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshots = listOf(fixture.versionA, fixture.versionB, fixture.versionC).associateWith {
+            store.uploadSnapshot(it)
+        }
+        val conflict = jobs.read(fixture.job.id)
+        assertEquals(NoteUploadPhase.Conflict, conflict.phase)
+        assertTrue(conflict.serverUpload?.hasConflict == true)
+        val session = snapshots.getValue(fixture.versionC).recordings.single()
+        assertTrue(File(context.noBackupFilesDir, "recordings/${session.id}").isDirectory)
+        assertTrue(File(context.noBackupFilesDir, "notes/${fixture.noteId}/note.json").isFile)
+        val marker = restartMarker()
+        val restartProperties = Properties().apply {
+            setProperty("pid", android.os.Process.myPid().toString())
+            setProperty("account", "notes-qa-alice")
+            setProperty("server", PimServerEndpoints.from(base).trustedOrigin)
+            setProperty("noteId", fixture.noteId)
+            setProperty("jobId", fixture.job.id)
+            setProperty("versionA", fixture.versionA)
+            setProperty("versionB", fixture.versionB)
+            setProperty("versionC", fixture.versionC)
+            setProperty("inputA", digest(snapshots.getValue(fixture.versionA).inputJson))
+            setProperty("manifestA", digest(snapshots.getValue(fixture.versionA).manifestJson))
+            setProperty("inputB", digest(snapshots.getValue(fixture.versionB).inputJson))
+            setProperty("manifestB", digest(snapshots.getValue(fixture.versionB).manifestJson))
+            setProperty("inputC", digest(snapshots.getValue(fixture.versionC).inputJson))
+            setProperty("manifestC", digest(snapshots.getValue(fixture.versionC).manifestJson))
+            setProperty("recordingId", session.id)
+            setProperty("blobHashes", snapshots.getValue(fixture.versionC).files.map { it.sha256 }.distinct().joinToString(","))
+        }
+        marker.outputStream().use { restartProperties.store(it, "PIM Q07/F09 actual process restart marker") }
+        event(
+            "process-restart-prepare pid=${android.os.Process.myPid()} note=${fixture.noteId} " +
+                "job=${fixture.job.id} a=${fixture.versionA} b=${fixture.versionB} c=${fixture.versionC}",
+        )
+        shot("process-restart-prepared")
+    }
+
+    /**
+     * 实际进程重启第二阶段：新进程必须读回冲突任务、本机正文、A/B/C 固定版本、录音、
+     * 同篇服务器回执和冲突面板。这里不调用登录或恢复仓库，避免把“本机内存还在”
+     * 冒充成持久恢复。
+     */
+    @Test fun verifyConflictOriginalsAfterActualProcessRestart() {
+        assumeTrue("requires the dedicated process-restart harness", keepIsolatedState())
+        val marker = restartMarker().takeIf { it.isFile } ?: fail("重启标记不存在；第一阶段未完成")
+        val values = Properties().apply { marker.inputStream().use { load(it) } }
+        assertNotEquals("必须由 harness 真正重启进程，不能复用同一进程",
+            values.getProperty("pid"), android.os.Process.myPid().toString())
+        val noteId = values.getProperty("noteId")
+        val jobId = values.getProperty("jobId")
+        val versionA = values.getProperty("versionA")
+        val versionB = values.getProperty("versionB")
+        val versionC = values.getProperty("versionC")
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val note = files.read(noteId)
+        assertTrue("重启后本机正文必须仍在", File(context.noBackupFilesDir, "notes/$noteId/note.json").isFile)
+        assertTrue("重启后正文必须是冲突候选对应的本机修订", note.title.contains("实际进程重启"))
+        val job = jobs.read(jobId)
+        assertEquals(NoteUploadPhase.Conflict, job.phase)
+        assertEquals(noteId, job.noteId)
+        assertEquals(versionC, job.versionId)
+        assertTrue("重启后服务器回执必须仍是完整 Conflict", job.serverUpload?.hasConflict == true)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        listOf(
+            Triple(versionA, "inputA", "manifestA"),
+            Triple(versionB, "inputB", "manifestB"),
+            Triple(versionC, "inputC", "manifestC"),
+        ).forEach { (version, inputKey, manifestKey) ->
+            assertTrue("重启后固定版本必须仍在：$version",
+                File(context.noBackupFilesDir, "note-material-versions/$version").isDirectory)
+            val snapshot = store.uploadSnapshot(version)
+            assertEquals("重启后 input 固定字节必须一致：$version", values.getProperty(inputKey), digest(snapshot.inputJson))
+            assertEquals("重启后 manifest 固定字节必须一致：$version", values.getProperty(manifestKey), digest(snapshot.manifestJson))
+        }
+        val recordingId = values.getProperty("recordingId")
+        assertTrue("重启后冲突候选录音必须仍在",
+            File(context.noBackupFilesDir, "recordings/$recordingId").isDirectory)
+        values.getProperty("blobHashes").split(',').filter { it.isNotBlank() }.forEach { hash ->
+            assertTrue("重启后共享 Blob 必须仍在：$hash",
+                File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").isFile)
+        }
+        assertEquals("重启后云端 current 不能被本地推断改写",
+            versionB, runBlocking { reader().getCurrentNativeNoteVersion(noteId).data!! }.upload.versionId)
+        assertEquals("重启后冲突候选仍须在云端完整保存",
+            "Conflict", runBlocking { reader().getNoteMaterialVersion(versionC).data!! }.upload.phase)
+
+        showLibrary()
+        showUploadHistory()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-conflict-refresh-$jobId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-conflict-refresh-$jobId").performScrollTo().assertExists()
+        compose.onNodeWithTag("note-conflict-keep-local-$jobId").assertExists()
+        compose.onNodeWithTag("note-conflict-keep-server-$jobId").assertExists()
+        compose.onNodeWithTag("note-conflict-merge-preview-$jobId").assertExists()
+        event(
+            "process-restart-verified pid=${android.os.Process.myPid()} note=$noteId job=$jobId " +
+                "versions=$versionA,$versionB,$versionC recording=$recordingId",
+        )
+        shot("process-restart-verified")
+    }
+
+    private data class ConflictPhotoFixture(
+        val noteId: String,
+        val versionA: String,
+        val versionB: String,
+        val versionC: String,
+        val job: NoteUploadJob,
+    )
+
+    /**
+     * A 是共同基线；C 是冲突候选，带本机新增照片；B 是另一设备当前版，带另一张新增
+     * 照片。C 先冻结成 stale-base=A 的任务，再上传 B 制造完整 Conflict。
+     */
+    private fun createConflictWithDifferentPhotos(
+        title: String,
+        localText: String,
+        remoteText: String,
+    ): ConflictPhotoFixture {
+        val (model, versionA) = prepare(false, title = title)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+        val snapshotA = store.uploadSnapshot(versionA)
+        val noteId = snapshotA.noteId
+        submit(versionA)
+        awaitPhase(versionA, NoteUploadPhase.Uploaded)
+
+        editBodyThroughProductionEditor(localText)
+        val localPhoto = files.importPhoto(noteId, syntheticPhoto(0xFF2A6E48.toInt()).inputStream())
+        compose.runOnUiThread {
+            model.notes.update(noteId) { it.withBlocks(it.blocks + localPhoto) }
+        }
+        awaitSaved(model, noteId)
+        val versionC = finishThroughProductionPage(noteId)
+        val snapshotC = store.uploadSnapshot(versionC)
+        val target = checkNotNull(EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+            .uploads().target())
+        val conflictJob = jobs.create(snapshotC, target.binding.serverIdentity, target.binding.ownerId, target.name)
+        assertEquals("冲突候选必须基于 A", versionA, conflictJob.baseVersionId)
+
+        editBodyThroughProductionEditor(remoteText)
+        val remotePhoto = files.importPhoto(noteId, syntheticPhoto(0xFF6E2A44.toInt()).inputStream())
+        compose.runOnUiThread {
+            model.notes.update(noteId) { document ->
+                document.withBlocks(
+                    document.blocks.filter { it.string("id") != localPhoto.string("id") } + remotePhoto,
+                )
+            }
+        }
+        awaitSaved(model, noteId)
+        val versionB = finishThroughProductionPage(noteId)
+        val snapshotB = store.uploadSnapshot(versionB)
+        assertNotEquals(versionA, versionB)
+        assertNotEquals(versionC, versionB)
+        submit(versionB)
+        awaitPhase(versionB, NoteUploadPhase.Uploaded)
+        runBlocking {
+            EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
+                .uploads().resume(conflictJob.id)
+        }
+        val conflict = awaitPhase(versionC, NoteUploadPhase.Conflict)
+        assertEquals("Conflict", conflict.serverUpload?.phase)
+        assertTrue(conflict.serverUpload?.hasConflict == true)
+        assertEquals("B", runBlocking { reader().getNoteMaterialVersion(versionB).data!! }.upload.phase)
+        event(
+            "conflict-photo-fixture note=$noteId a=$versionA b=$versionB c=$versionC job=${conflict.id} " +
+                "localPhoto=${localPhoto.string("assetId")} remotePhoto=${remotePhoto.string("assetId")}",
+        )
+        return ConflictPhotoFixture(noteId, versionA, versionB, versionC, conflict)
+    }
+
+    private fun awaitSaved(model: NotesViewModel, noteId: String) {
+        compose.waitUntil(20_000) {
+            val document = model.notes.state.value.documents[noteId]
+            document != null && model.notes.state.value.savedRevisions[noteId] == document.revision
+        }
+    }
+
     /** 通过正式编辑页的 Markdown 源码输入面写入正文，等仓库把新修订保存到磁盘。 */
     private fun editBodyThroughProductionEditor(text: String) {
         val activity = checkNotNull(editor)
@@ -1092,6 +1756,8 @@ class NativeNoteUploadTest {
     private fun deletedNoteFolder(notesRoot: File, noteId: String): File? =
         File(notesRoot, ".retention-staging").listFiles().orEmpty()
             .firstOrNull { it.isDirectory && it.name.startsWith("$noteId.") && it.name.endsWith(".deleting") }
+
+    private fun restartMarker() = File(context.noBackupFilesDir, "q07-f09-process-restart.properties")
 
     private fun folderFiles(folder: File): Int = folder.walkTopDown().count { it.isFile }
 

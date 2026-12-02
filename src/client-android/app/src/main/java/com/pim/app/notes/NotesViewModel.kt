@@ -555,6 +555,19 @@ class NotesViewModel @Inject constructor(
         }
     }
     fun tell(text: String) { mutableMessage.value = text }
+
+    /**
+     * Q07 单文件按需读取：只下载并校验调用方点击的这一张照片，不重新下载整版。
+     * 只有本机正文外壳已存在时才允许写回，避免在空白目录里制造半份云端笔记。
+     */
+    suspend fun restoreCloudMaterial(noteId: String, path: String): Boolean = runCatching {
+        cloudNotes.restoreMaterialFile(noteId, path)
+        tell("已按需读取云端材料：${path.substringAfterLast('/')}")
+        true
+    }.getOrElse { error ->
+        tell("按需读取云端材料失败：${error.message ?: "未确认"}；本机原件未改变")
+        false
+    }
     fun dismissMessage(text: String) { if (mutableMessage.value == text) mutableMessage.value = null }
     fun dismissCompletion() { mutableCompletion.value = null }
 
@@ -635,6 +648,47 @@ class NotesViewModel @Inject constructor(
         }
         catch (error: CancellationException) { throw error }
         catch (_: Exception) { tell("未能确认保留版本；双方材料与本机回执仍保留") }
+    } }
+
+    fun handleConflictAction(jobId: String, action: NoteConflictAction) { viewModelScope.launch {
+        try {
+            when (action) {
+                NoteConflictAction.PreviewMerge -> {
+                    uploads.previewConflictMerge(jobId)
+                    tell("已比较双方可合并段落与材料；冲突项需显式选择")
+                }
+                NoteConflictAction.MergeKeepLocal -> {
+                    val noteId = uploads.materializeConflictMerge(jobId, adoptServerConflicts = false)
+                    tell("已创建合并稿（保留本机冲突内容）：${noteId.take(8)}")
+                }
+                NoteConflictAction.MergeAdoptServer -> {
+                    val noteId = uploads.materializeConflictMerge(jobId, adoptServerConflicts = true)
+                    tell("已创建合并稿（采用云端冲突内容）：${noteId.take(8)}")
+                }
+                NoteConflictAction.CopyLocalOffline -> {
+                    val noteId = uploads.copyConflictVersionToNewNote(jobId, uploads.state.value.jobs
+                        .firstOrNull { it.id == jobId }?.versionId ?: return@launch)
+                    tell("已离线复制本机版本到新笔记：${noteId.take(8)}")
+                }
+                NoteConflictAction.CopyLocalText -> {
+                    uploads.copyConflictTextToClipboard(jobId)
+                    tell("已复制本机固定版本正文；原冲突双方仍保留")
+                }
+            }
+        }
+        catch (error: CancellationException) { throw error }
+        catch (error: Exception) {
+            tell(when (action) {
+                NoteConflictAction.CopyLocalOffline ->
+                    "离线复制失败：${error.message ?: "本机固定版本无法读取"}；原冲突材料未改变"
+                NoteConflictAction.MergeAdoptServer, NoteConflictAction.MergeKeepLocal ->
+                    "未能创建合并稿：${error.message ?: "服务器或本机材料未确认"}；双方原件仍保留"
+                NoteConflictAction.CopyLocalText ->
+                    "未能复制本机正文：${error.message ?: "本机固定版本无法读取"}"
+                NoteConflictAction.PreviewMerge ->
+                    "未能比较双方内容：${error.message ?: "服务器当前版本未确认"}"
+            })
+        }
     } }
 
     fun refreshProcessing(noteId: String, versionId: String, target: NoteUploadTarget) {

@@ -85,6 +85,7 @@ data class NoteUploadsState(
     val loadFailed: Boolean = false,
     val busyJobIds: Set<String> = emptySet(),
     val jobMessages: Map<String, String> = emptyMap(),
+    val mergePreviews: Map<String, NoteConflictMergePreview> = emptyMap(),
 )
 
 class NoteUploadStore(private val root: File) {

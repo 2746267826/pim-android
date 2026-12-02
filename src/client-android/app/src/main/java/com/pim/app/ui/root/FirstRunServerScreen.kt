@@ -65,6 +65,8 @@ class FirstRunServerViewModel @Inject constructor(
     private val _connected = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val connected: SharedFlow<Unit> = _connected.asSharedFlow()
     private var connectJob: Job? = null
+    /** Deterministic test seam; production leaves it null. */
+    internal var cancellationCleanupGate: (suspend () -> Unit)? = null
 
     private fun initialState(): FirstRunServerUiState {
         return FirstRunServerUiState(
@@ -133,6 +135,7 @@ class FirstRunServerViewModel @Inject constructor(
             val probeResult = try {
                 connectionProbe.probe(target)
             } catch (cancelled: CancellationException) {
+                cancellationCleanupGate?.invoke()
                 serverSettingsStore.discardStagedBaseUrl()
                 throw cancelled
             } catch (failure: Exception) {

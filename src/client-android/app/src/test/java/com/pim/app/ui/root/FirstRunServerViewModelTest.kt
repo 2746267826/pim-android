@@ -19,9 +19,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -294,6 +296,94 @@ class FirstRunServerViewModelTest {
     }
 
     @Test
+    fun staleCancellationCleanupKeepsTheNextCandidateWhenTheAddressChanges() = runBlocking {
+        assertStaleCancellationCleanupKeepsTheNextCandidate(sameAddress = false)
+    }
+
+    @Test
+    fun staleCancellationCleanupKeepsTheNextCandidateOnSameAddressRetry() = runBlocking {
+        assertStaleCancellationCleanupKeepsTheNextCandidate(sameAddress = true)
+    }
+
+    @Test
+    fun tokenClearFailureAfterAddressCommitKeepsTheOldSessionAndReportsItsOwnError() {
+        val authPreferences = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("first_run_auth_clear_failure", Context.MODE_PRIVATE)
+        )
+        val localTokens = TokenManager(
+            securePreferencesFactory = FirstRunTestSecurePreferencesFactory(authPreferences),
+            nowMillis = { 1_000L },
+        )
+        val localSettings = ServerSettingsStore(context, localTokens)
+        localSettings.setBaseUrl(OLD_SERVER_URL)
+        assertTrue(
+            localTokens.saveOwned(
+                "access-old",
+                "refresh-old",
+                Long.MAX_VALUE,
+                OLD_SERVER_ORIGIN,
+                ALICE_ID,
+                "Alice",
+            )
+        )
+        authPreferences.resetCommits()
+        authPreferences.failOnCommit = 1
+        val viewModel = FirstRunServerViewModel(localSettings, ConnectionProbe { reachable() })
+        viewModel.updateAddress(SERVER_URL)
+
+        viewModel.connectAndContinue()
+
+        assertEquals(OLD_SERVER_URL, localSettings.getBaseUrl())
+        assertTrue(
+            "session-clear failure must not be reported as an address write failure",
+            viewModel.state.value.error?.contains("旧会话") == true ||
+                viewModel.state.value.error?.contains("登录状态") == true,
+        )
+        assertEquals("access-old", localTokens.getAccessTokenForServer(OLD_SERVER_URL))
+        assertEquals(OLD_SERVER_ORIGIN, localTokens.snapshot().serverIdentity)
+    }
+
+    private fun assertStaleCancellationCleanupKeepsTheNextCandidate(sameAddress: Boolean) {
+        val firstAddress = SERVER_URL
+        val secondAddress = if (sameAddress) SERVER_URL else SECOND_SERVER_URL
+        val firstProbe = CompletableDeferred<ConnectionProbeResult>()
+        val secondProbe = CompletableDeferred<ConnectionProbeResult>()
+        var probes = 0
+        val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
+            if (probes++ == 0) firstProbe.await() else secondProbe.await()
+        })
+        viewModel.updateAddress(firstAddress)
+        viewModel.connectAndContinue()
+        assertTrue(viewModel.state.value.isBusy)
+
+        val cleanupEntered = CompletableDeferred<Unit>()
+        val cleanupRelease = CompletableDeferred<Unit>()
+        viewModel.cancellationCleanupGate = {
+            cleanupEntered.complete(Unit)
+            cleanupRelease.await()
+        }
+        viewModel.cancelPendingConnection()
+        dispatcher.scheduler.runCurrent()
+        withTimeout(5_000) { cleanupEntered.await() }
+
+        val changeBeforeSecond = settings.changeFlow.value
+        viewModel.updateAddress(secondAddress)
+        viewModel.connectAndContinue()
+        assertTrue("the second request must be staged while its probe is pending", viewModel.state.value.isBusy)
+        assertFalse(viewModel.state.value.error != null)
+
+        cleanupRelease.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+        secondProbe.complete(reachable())
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(secondAddress, settings.getBaseUrl())
+        assertNull(viewModel.state.value.error)
+        assertEquals(changeBeforeSecond + 1, settings.changeFlow.value)
+        assertFalse(viewModel.state.value.isBusy)
+    }
+
+    @Test
     fun failedProbePreservesAnExistingAddressAndSession() {
         settings.setBaseUrl(OLD_SERVER_URL)
         assertTrue(
@@ -370,6 +460,7 @@ class FirstRunServerViewModelTest {
         const val AUTH_PREFS = "first_run_auth_test"
         const val SERVER_URL = "https://pim.example.com/api/v1/"
         const val SERVER_ORIGIN = "https://pim.example.com"
+        const val SECOND_SERVER_URL = "https://second.example/api/v1/"
         const val OLD_SERVER_URL = "https://old.example/api/v1/"
         const val OLD_SERVER_ORIGIN = "https://old.example"
         const val ALICE_ID = "11111111-1111-4111-8111-111111111111"

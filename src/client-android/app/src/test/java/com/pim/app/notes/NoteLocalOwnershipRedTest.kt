@@ -10,7 +10,12 @@ import com.pim.core.auth.TokenManager
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -83,6 +88,71 @@ class NoteLocalOwnershipRedTest {
         val reopened = repository.state.value.documents.getValue(id)
         assertEquals("Alice 本机草稿", reopened.title)
         assertTrue(reopened.blocks.any { it.string("text") == "Alice 的正文" })
+    }
+
+    @Test
+    fun lateNoArgReloadCannotRebindAfterBobHasLoaded() = runBlocking {
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.initialize()
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("Alice 迟到重载稿").withBlocks(listOf(markdownBlock("不应在 Bob 后出现")))
+        }
+        repository.checkpoint(id)
+
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        repository.identityCaptureGate = {
+            entered.complete(Unit)
+            release.await()
+        }
+        val lateReload = launch(Dispatchers.Default) { repository.reload() }
+        withTimeout(5_000) { entered.await() }
+        repository.identityCaptureGate = null
+
+        signIn(BOB_ID, "Bob")
+        repository.useIdentity(BOB_BINDING, "Bob")
+        repository.reload()
+        assertTrue(repository.state.value.documents.isEmpty())
+        assertEquals(BOB_BINDING, repository.state.value.binding)
+
+        release.complete(Unit)
+        lateReload.join()
+
+        assertEquals("late reload must not rebind the repository", BOB_BINDING, repository.state.value.binding)
+        assertTrue("Bob must not see Alice's late request", repository.state.value.documents.isEmpty())
+        assertFalse(repository.state.value.entries.any { it.id == id })
+        assertEquals("access-Bob", tokens.getAccessTokenForServer(SERVER_A_URL))
+    }
+
+    @Test
+    fun independentLateInitializeCannotPublishAliceAfterBobHasLoaded() = runBlocking {
+        val notes = NoteFileStore(File(root, "notes"))
+        val aliceNote = NoteDocument.create().withTitle("Alice 初始化旧稿")
+        notes.save(aliceNote)
+        notes.writeOwner(aliceNote.id, NoteOwner.of(ALICE_BINDING, "Alice"))
+
+        val lateRepository = NoteRepository(context)
+        lateRepository.useIdentity(ALICE_BINDING, "Alice")
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        lateRepository.identityCaptureGate = {
+            entered.complete(Unit)
+            release.await()
+        }
+        val lateInitialize = launch(Dispatchers.Default) { lateRepository.initialize() }
+        withTimeout(5_000) { entered.await() }
+        lateRepository.identityCaptureGate = null
+
+        signIn(BOB_ID, "Bob")
+        lateRepository.useIdentity(BOB_BINDING, "Bob")
+        lateRepository.initialize()
+        release.complete(Unit)
+        lateInitialize.join()
+
+        assertEquals(BOB_BINDING, lateRepository.state.value.binding)
+        assertTrue(lateRepository.state.value.documents.isEmpty())
+        assertFalse(lateRepository.state.value.entries.any { it.id == aliceNote.id })
     }
 
     @Test
@@ -206,6 +276,173 @@ class NoteLocalOwnershipRedTest {
             repository.state.value.saveProblems.containsKey(id),
         )
         assertEquals("Alice 最新草稿", NoteFileStore(File(root, "notes")).read(id).title)
+    }
+
+    @Test
+    fun reloadCapturesTheNewestRevisionPublishedAfterItsFirstCapture() = runBlocking {
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.initialize()
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("重载 v1").withBlocks(listOf(markdownBlock("v1")))
+        }
+        repository.checkpoint(id)
+
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        repository.reloadCaptureGate = {
+            entered.complete(Unit)
+            release.await()
+        }
+        val reload = launch(Dispatchers.Default) { repository.reload() }
+        withTimeout(5_000) { entered.await() }
+
+        repository.saveFault = { throw IOException("defer v2 save") }
+        repository.update(id) {
+            it.withTitle("重载 v2").withBlocks(listOf(markdownBlock("v2")))
+        }
+        release.complete(Unit)
+        reload.join()
+
+        val current = repository.state.value.documents.getValue(id)
+        assertEquals("重载 v2", current.title)
+        assertTrue(current.blocks.any { it.string("text") == "v2" })
+
+        repository.saveFault = null
+        repository.reload()
+        assertEquals("重载 v2", NoteFileStore(File(root, "notes")).read(id).title)
+    }
+
+    @Test
+    fun reloadKeepsV2WhenBackgroundSaveFinishesBetweenDiskReadAndPendingLookup() = runBlocking {
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.initialize()
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("竞态 v1").withBlocks(listOf(markdownBlock("v1")))
+        }
+        repository.checkpoint(id)
+
+        repository.saveFault = { throw IOException("first settle fails") }
+        repository.update(id) {
+            it.withTitle("竞态 v2").withBlocks(listOf(markdownBlock("v2")))
+        }
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        repository.diskReadGate = {
+            entered.complete(Unit)
+            release.await()
+        }
+        val reload = launch(Dispatchers.Default) { repository.reload() }
+        withTimeout(5_000) { entered.await() }
+
+        repository.saveFault = null
+        repository.retry(id)
+        awaitRevision(File(root, "notes"), id, 2, "竞态 v2")
+        release.complete(Unit)
+        reload.join()
+
+        val current = repository.state.value.documents.getValue(id)
+        assertEquals("竞态 v2", current.title)
+        assertTrue(current.blocks.any { it.string("text") == "v2" })
+        repository.reload()
+        assertEquals("竞态 v2", NoteFileStore(File(root, "notes")).read(id).title)
+    }
+
+    @Test
+    fun validOwnerSidecarWithBadBackupStaysPresentAndUnmodified() = runBlocking {
+        val notesRoot = File(root, "notes")
+        val notes = NoteFileStore(notesRoot)
+        val note = NoteDocument.create().withTitle("有效主文件")
+        notes.save(note)
+        notes.writeOwner(note.id, NoteOwner.of(ALICE_BINDING, "Alice"))
+        val folder = File(notesRoot, note.id)
+        val main = File(folder, "owner.json")
+        val mainBytes = main.readBytes()
+        val badBackup = File(folder, "owner.json.bak").apply { writeText("{invalid backup") }
+        val backupBytes = badBackup.readBytes()
+        val material = File(folder, "recording.m4a").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val materialBytes = material.readBytes()
+
+        assertTrue(notes.ownerState(note.id) is NoteOwnerState.Present)
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.initialize()
+        assertTrue(repository.state.value.documents.containsKey(note.id))
+        assertArrayEquals(mainBytes, main.readBytes())
+        assertArrayEquals(backupBytes, badBackup.readBytes())
+        assertArrayEquals(materialBytes, material.readBytes())
+    }
+
+    @Test
+    fun ownerNewFileIsRecoverableAndNotVisibleWithoutIdentity() = runBlocking {
+        val notesRoot = File(root, "notes")
+        val notes = NoteFileStore(notesRoot)
+        val note = NoteDocument.create().withTitle("待恢复归属")
+        notes.save(note)
+        notes.writeOwner(note.id, NoteOwner.of(ALICE_BINDING, "Alice"))
+        val folder = File(notesRoot, note.id)
+        val pending = File(folder, "owner.json.new")
+        assertTrue(File(folder, "owner.json").renameTo(pending))
+        val pendingBytes = pending.readBytes()
+        val material = File(folder, "recording.m4a").apply { writeBytes(byteArrayOf(7, 8, 9)) }
+        val materialBytes = material.readBytes()
+
+        assertTrue(notes.ownerState(note.id) is NoteOwnerState.Present)
+        repository.useIdentity(null, "")
+        repository.initialize()
+        assertFalse(repository.state.value.documents.containsKey(note.id))
+
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.reload()
+        assertTrue(repository.state.value.documents.containsKey(note.id))
+        assertArrayEquals(pendingBytes, pending.readBytes())
+        assertArrayEquals(materialBytes, material.readBytes())
+    }
+
+    @Test
+    fun damagedOwnerAfterPendingRevisionHidesEveryIdentityAndPreservesBytes() = runBlocking {
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.initialize()
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("待写正文").withBlocks(listOf(markdownBlock("已落盘 v1")))
+        }
+        repository.checkpoint(id)
+
+        val notesRoot = File(root, "notes")
+        val noteJson = File(notesRoot, "$id/note.json")
+        val noteBytes = noteJson.readBytes()
+        val ownerJson = File(notesRoot, "$id/owner.json")
+        val materials = NoteMaterialStore.at(root)
+        val materialInput = materials.create(repository.state.value.documents.getValue(id), emptyList())
+        materials.prepare(materialInput.id)
+        val materialFiles = materials.uploadSnapshot(materialInput.id).files
+        val materialBytes = materialFiles.associate { it.sha256 to File(root, "blobs/${it.sha256}").readBytes() }
+
+        repository.saveFault = { throw IOException("pending v2") }
+        repository.update(id) {
+            it.withTitle("不应覆盖损坏 sidecar").withBlocks(listOf(markdownBlock("未落盘 v2")))
+        }
+        ownerJson.writeText("{damaged owner")
+        val damagedOwnerBytes = ownerJson.readBytes()
+        assertTrue(NoteFileStore(notesRoot).ownerState(id) is NoteOwnerState.Damaged)
+
+        repository.saveFault = null
+        repository.reload()
+        assertFalse(repository.state.value.documents.containsKey(id))
+
+        repository.useIdentity(BOB_BINDING, "Bob")
+        repository.reload()
+        assertFalse(repository.state.value.documents.containsKey(id))
+
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.reload()
+        assertFalse(repository.state.value.documents.containsKey(id))
+        assertArrayEquals(noteBytes, noteJson.readBytes())
+        assertArrayEquals(damagedOwnerBytes, ownerJson.readBytes())
+        materialBytes.forEach { (hash, bytes) ->
+            assertArrayEquals(bytes, File(root, "blobs/$hash").readBytes())
+        }
     }
 
     @Test
@@ -351,5 +588,20 @@ class NoteLocalOwnershipRedTest {
         const val BOB_ID = "22222222-2222-4222-8222-222222222222"
         val ALICE_BINDING = com.pim.core.network.BoundUploadSession(SERVER_A_ORIGIN, ALICE_ID)
         val BOB_BINDING = com.pim.core.network.BoundUploadSession(SERVER_A_ORIGIN, BOB_ID)
+    }
+
+    private suspend fun awaitRevision(
+        notesRoot: File,
+        id: String,
+        revision: Int,
+        title: String,
+    ) {
+        withTimeout(5_000) {
+            while (true) {
+                val note = runCatching { NoteFileStore(notesRoot).read(id) }.getOrNull()
+                if (note?.revision == revision && note.title == title) return@withTimeout
+                delay(10)
+            }
+        }
     }
 }

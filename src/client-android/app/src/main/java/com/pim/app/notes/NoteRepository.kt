@@ -73,6 +73,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     internal var saveFault: ((String) -> Unit)? = null
     /** Deterministic JVM failure seam for the fail-closed load path; production leaves it null. */
     internal var scopedLoadFault: (() -> Unit)? = null
+    /** Deterministic interleaving seams for identity, reload and disk-read tests. */
+    internal var identityCaptureGate: (suspend () -> Unit)? = null
+    internal var reloadCaptureGate: (suspend () -> Unit)? = null
+    internal var diskReadGate: (suspend () -> Unit)? = null
 
     private data class PendingNoteWrite(
         val binding: BoundUploadSession?,
@@ -226,6 +230,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         binding: BoundUploadSession? = activeBinding,
         ownerName: String = activeOwnerName,
     ) = withContext(Dispatchers.IO) {
+        identityCaptureGate?.invoke()
         val epoch = bindIdentity(binding, ownerName)
         initialization.withLock {
             if (state.value.loaded && activeBinding == binding && activeOwnerName == ownerName) {
@@ -239,10 +244,12 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         binding: BoundUploadSession? = activeBinding,
         ownerName: String = activeOwnerName,
     ) = withContext(Dispatchers.IO) {
+        identityCaptureGate?.invoke()
         val epoch = synchronized(this@NoteRepository) {
             captureUnsavedLocked()
             bindIdentity(binding, ownerName)
         }
+        reloadCaptureGate?.invoke()
         initialization.withLock { loadScopedLocked(binding, ownerName, epoch) }
     }
 
@@ -284,6 +291,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             val documentsById = entriesById.values.filterNot { it.damaged }.mapNotNull { entry ->
                 runCatching { entry.id to store.read(entry.id) }.getOrNull()
             }.toMap().toMutableMap()
+            diskReadGate?.invoke()
             val savedRevisions = documentsById.mapValues { it.value.revision }.toMutableMap()
             val pendingForBinding = synchronized(this) {
                 detachedSaves.filterValues { it.binding == binding }

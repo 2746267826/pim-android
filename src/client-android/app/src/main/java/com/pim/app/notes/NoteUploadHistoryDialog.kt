@@ -39,7 +39,8 @@ internal fun NoteUploadHistoryDialog(
     onDismiss: () -> Unit,
 ) {
     val d = PimTheme.dimensions
-    val jobs = focusNoteId?.let { noteId -> state.jobs.filter { it.noteId == noteId } } ?: state.jobs
+    val scoped = state.forTarget(target)
+    val jobs = focusNoteId?.let { noteId -> scoped.jobs.filter { it.noteId == noteId } } ?: scoped.jobs
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             Modifier.fillMaxWidth().fillMaxHeight(.88f).testTag("note-upload-history"),
@@ -99,7 +100,7 @@ internal fun NoteUploadHistoryDialog(
                         )
                     }
                     NoteUploadJobs(
-                        state = state.copy(jobs = jobs),
+                        state = scoped.copy(jobs = jobs),
                         target = target,
                         onResume = onResume,
                         onPause = onPause,

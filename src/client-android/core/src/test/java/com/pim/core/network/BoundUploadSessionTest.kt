@@ -258,6 +258,24 @@ class BoundUploadSessionTest {
     }
 
     @Test
+    fun nativeNotesListRequestUsesTheBoundAccountToken() {
+        server.enqueue(MockResponse().setResponseCode(200))
+        val client = boundClient(BoundUploadRoute.NativeNotes, gate)
+        val list = Request.Builder()
+            .url(server.url("/api/v1/native-notes?offset=0&limit=20"))
+            .get()
+            .build()
+
+        client.execute(list).use { response ->
+            assertEquals(200, response.code)
+        }
+
+        val recorded = server.takeRequest()
+        assertEquals("/api/v1/native-notes?offset=0&limit=20", recorded.path)
+        assertEquals("Bearer access-a", recorded.getHeader("Authorization"))
+    }
+
+    @Test
     fun nativeNotesListUsesTheBoundAccountOnTheCollectionPath() {
         server.enqueue(MockResponse().setResponseCode(200))
         val client = boundClient(BoundUploadRoute.NativeNotes, gate)
@@ -309,6 +327,15 @@ class BoundUploadSessionTest {
             nativeNotesList.newBuilder().url(server.url("/api/v1/native-notes-extra")).build()
         ))
         assertFalse(BoundUploadRoute.MobileUsage.permits(nativeNotes))
+
+        val nativeNotesList = Request.Builder()
+            .url(server.url("/api/v1/native-notes?offset=0&limit=20"))
+            .get()
+            .build()
+        assertTrue(BoundUploadRoute.NativeNotes.permits(nativeNotesList))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(
+            nativeNotesList.newBuilder().post("{}".toRequestBody()).build()
+        ))
     }
 
     @Test

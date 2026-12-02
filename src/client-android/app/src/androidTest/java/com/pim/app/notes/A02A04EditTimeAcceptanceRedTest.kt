@@ -19,6 +19,7 @@ import com.pim.app.recording.RecordingEngine
 import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingRepository
+import com.pim.app.testutil.ReadyRootSession
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import java.text.SimpleDateFormat
@@ -66,11 +67,17 @@ class A02A04EditTimeAcceptanceRedTest {
 
     @Before
     fun openProductionNoteLibrary() {
+        ReadyRootSession.seed(context)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         notes = deps.notes()
         recordings = deps.recordings()
         materials = deps.materials()
         compose.waitForIdle()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction())
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         assertTrue(
             "底部导航应有“笔记”入口",
             compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction()).fetchSemanticsNodes().isNotEmpty(),
@@ -371,7 +378,9 @@ class A02A04EditTimeAcceptanceRedTest {
             ),
         )
         document.validate()
-        NoteFileStore(notesRoot).save(document)
+        val store = NoteFileStore(notesRoot)
+        store.save(document)
+        store.writeOwner(document.id, ReadyRootSession.noteOwner())
         val id = document.id
         seededNotes += id
         runBlocking { notes.reload() }

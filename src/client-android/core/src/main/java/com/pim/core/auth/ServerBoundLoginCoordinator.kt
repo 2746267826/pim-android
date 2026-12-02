@@ -65,7 +65,10 @@ class ServerBoundLoginCoordinator @Inject constructor(
                 )
             }
         ) {
-            ServerSessionCommitResult.Committed -> ServerBoundLoginResult.Success
+            ServerSessionCommitResult.Committed -> {
+                serverSettingsStore.rememberLoginUsername(auth.user.username, serverIdentity)
+                ServerBoundLoginResult.Success
+            }
             ServerSessionCommitResult.ServerChanged -> ServerBoundLoginResult.StaleServer
             ServerSessionCommitResult.SaveFailed -> ServerBoundLoginResult.SessionSaveFailed
             ServerSessionCommitResult.InvalidServer -> ServerBoundLoginResult.Failure(

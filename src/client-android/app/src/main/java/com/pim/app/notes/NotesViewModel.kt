@@ -15,7 +15,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -80,7 +82,10 @@ class NotesViewModel @Inject constructor(
     private val mutableTaskSuggestionsSource = MutableStateFlow<NoteTaskSuggestionSource?>(null)
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
-    val cloudNotesState = cloudNotes.state
+    val cloudNotesState = combine(cloudNotes.state, uploads.identityFlow) { cloud, target ->
+        val binding = target?.binding
+        if (cloud.binding == binding) cloud else CloudNotesState(binding = binding)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, CloudNotesState())
     private var noteSearchGeneration = noteSearch.sessionIdentityChanges.value
     private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState(sessionGeneration = noteSearchGeneration))
     val noteSearchState = mutableNoteSearch.asStateFlow()
@@ -101,14 +106,28 @@ class NotesViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            notes.initialize()
+            uploads.initialize()
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
             materials.initialize()
-            uploads.initialize()
             asr.initialize()
             artifacts.initialize()
-            cloudNotes.refresh()
+        }
+        viewModelScope.launch {
+            uploads.identityFlow.collectLatest { target ->
+                // Both projections are cleared before either IO load starts. The
+                // repositories retain original bytes on disk.
+                notes.useIdentity(target?.binding, target?.name.orEmpty())
+                cloudNotes.resetForIdentity(target?.binding)
+                notes.initialize()
+                selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
+                    saved["noteId"] = null
+                    if (!notes.state.value.loadFailed) {
+                        tell("账号或服务器已变化，未继续显示不属于当前身份的笔记 $id；本机原件保留")
+                    }
+                }
+                cloudNotes.refresh()
+            }
         }
     }
 
@@ -161,11 +180,23 @@ class NotesViewModel @Inject constructor(
     }
 
     fun open(id: String?) {
-        if (!busy.value) {
-            saved["noteId"] = id
-            mutableSearchTarget.value = null
-            mutableMessage.value = null
-            dismissCompletion()
+        if (busy.value) return
+        if (id != null && notes.state.value.loaded && !notes.state.value.documents.containsKey(id)) {
+            saved["noteId"] = null
+            tell("该笔记不属于当前账号和服务器，未打开；本机原件保留")
+            return
+        }
+        saved["noteId"] = id
+        mutableSearchTarget.value = null
+        mutableMessage.value = null
+        dismissCompletion()
+    }
+
+    fun retryNotesLoad() {
+        viewModelScope.launch {
+            runCatching { notes.reload() }.onFailure { failure ->
+                tell("更新本机记录失败：${noteLibraryReadFailureText(failure)}，已显示的列表保持不变")
+            }
         }
     }
 
@@ -1135,6 +1166,8 @@ class NotesViewModel @Inject constructor(
                 } + skippedNotice)
             } catch (error: CancellationException) {
                 if (error is kotlinx.coroutines.TimeoutCancellationException) tell("录音尚未确认停止，请检查状态并重试") else throw error
+            } catch (error: NoteOwnershipSaveBlockedException) {
+                tell(error.message ?: "本机归属文件不可读或身份不符，原文保留且未写入。")
             } catch (_: Exception) {
                 tell("本机记录保留，但未能安排完整材料准备；请检查保存、录音及存储状态后再次结束。没有上传或启动云处理")
             } finally { mutableBusy.value = false }

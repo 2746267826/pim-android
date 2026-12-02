@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelProvider
 import com.pim.app.MainActivity
+import com.pim.app.testutil.ReadyRootSession
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -50,6 +51,7 @@ class A02ListReadRetryAcceptanceTest {
 
     @Before
     fun openProductionNoteLibrary() {
+        ReadyRootSession.seed(context)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         notes = deps.notes()
         compose.waitForIdle()
@@ -315,7 +317,9 @@ class A02ListReadRetryAcceptanceTest {
 
     private fun seedOnDisk(title: String, folderMillis: Long, body: String): String {
         val document = noteDocument(title, body)
-        NoteFileStore(notesRoot).save(document)
+        val store = NoteFileStore(notesRoot)
+        store.save(document)
+        store.writeOwner(document.id, ReadyRootSession.noteOwner())
         // 列表按目录 lastModified 倒序；固定值让行序与断言不依赖毫秒抖动。
         File(notesRoot, document.id).setLastModified(folderMillis)
         seededNotes += document.id

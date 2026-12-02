@@ -65,7 +65,7 @@ class NoteEditHistoryTest {
     @Test fun wholeDocumentUndoRedoSurvivesRepositoryRecreationAndCrossesBlockModes() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val repository = NoteRepository(app)
-        repository.initialize()
+        repository.initialize(TestNoteIdentity.binding)
         val id = repository.create()
         val original = repository.state.value.documents.getValue(id)
         val photo = JsonObject(
@@ -83,7 +83,7 @@ class NoteEditHistoryTest {
         repository.checkpoint(id)
 
         val reopened = NoteRepository(app)
-        reopened.initialize()
+        reopened.initialize(TestNoteIdentity.binding)
         assertTrue(reopened.state.value.editHistory.getValue(id).canUndo)
         assertTrue(reopened.undo(id))
         val undone = reopened.state.value.documents.getValue(id)
@@ -101,7 +101,7 @@ class NoteEditHistoryTest {
     @Test fun newEditAfterUndoClearsRedoAndCorruptJournalFallsBackWithoutOpeningNoteLoss() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val repository = NoteRepository(app)
-        repository.initialize()
+        repository.initialize(TestNoteIdentity.binding)
         val id = repository.create()
         repository.update(id) { it.withTitle("A") }
         // Rapid same-field edits intentionally coalesce into one reviewable action.
@@ -117,13 +117,16 @@ class NoteEditHistoryTest {
         val damaged = NoteDocument.create().let { note ->
             note.copy(source = JsonObject(note.source + ("id" to JsonPrimitive(damagedId))))
         }
-        NoteFileStore(notesRoot).save(damaged)
+        NoteFileStore(notesRoot).apply {
+            save(damaged)
+            writeOwner(damagedId, TestNoteIdentity.owner)
+        }
         File(notesRoot, ".edit-history/$damagedId.json").apply {
             parentFile!!.mkdirs()
             writeText("damaged journal, retain me")
         }
         val reopened = NoteRepository(app)
-        reopened.initialize()
+        reopened.initialize(TestNoteIdentity.binding)
         assertEquals(damagedId, reopened.state.value.documents.getValue(damagedId).id)
         assertEquals(NoteHistoryAvailability(), reopened.state.value.editHistory.getValue(damagedId))
         assertEquals(
@@ -138,7 +141,7 @@ class NoteEditHistoryTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val notesRoot = File(app.noBackupFilesDir, "notes")
         val repository = NoteRepository(app)
-        repository.initialize()
+        repository.initialize(TestNoteIdentity.binding)
         val id = repository.create()
         repository.update(id) {
             it.withBlocks(listOf(markdownBlock("x".repeat(NoteEditHistory.MAX_SNAPSHOT_BYTES + 1))))

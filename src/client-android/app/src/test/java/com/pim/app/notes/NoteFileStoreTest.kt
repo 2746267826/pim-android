@@ -330,7 +330,7 @@ class NoteFileStoreTest {
     @Test fun backgroundSaverPersistsLatestRevisionWithoutStartingAnyService() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val repository = NoteRepository(app)
-        repository.initialize()
+        repository.initialize(TestNoteIdentity.binding)
         val id = repository.create()
         repeat(30) { n -> repository.update(id) { it.withTitle("修订 $n") } }
         withTimeout(10_000) { repository.state.first { it.savedRevisions[id] == it.documents[id]?.revision } }
@@ -342,10 +342,13 @@ class NoteFileStoreTest {
 
     @Test fun coldPhotoResultWaitsForDocumentLoadRatherThanReportingAnUntrackedInsert() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val repository = NoteRepository(app)
+        val repository = NoteRepository(app).apply { useIdentity(TestNoteIdentity.binding) }
         assertThrows(IllegalStateException::class.java) { repository.update(newNoteId()) { it } }
         val note = NoteDocument.create()
-        NoteFileStore(File(app.noBackupFilesDir, "notes")).save(note)
+        NoteFileStore(File(app.noBackupFilesDir, "notes")).apply {
+            save(note)
+            writeOwner(note.id, TestNoteIdentity.owner)
+        }
         val bytes = ByteArrayOutputStream().also { output ->
             val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output); bitmap.recycle()

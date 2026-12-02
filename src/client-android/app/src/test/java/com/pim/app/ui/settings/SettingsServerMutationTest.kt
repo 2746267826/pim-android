@@ -32,8 +32,10 @@ import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginTransport
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
+import com.pim.core.settings.ServerSessionCommitResult
 import com.pim.core.settings.ServerSettingsStore
 import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -96,7 +98,7 @@ class SettingsServerMutationTest {
     }
 
     @Test
-    fun saveCommitFailureAfterTokenClearReloadsServerAWithoutSession() {
+    fun saveCommitFailureReloadsServerAWithOldSession() {
         val fixture = fixture()
         fixture.serverPreferences.enqueueCommitResult(false)
         fixture.viewModel.updateApiAddress(SERVER_B_URL)
@@ -105,11 +107,99 @@ class SettingsServerMutationTest {
 
         val state = fixture.viewModel.state.value
         assertEquals(SERVER_A_URL, state.apiAddress)
-        assertFalse(state.isLoggedIn)
+        assertTrue(state.isLoggedIn)
+        assertEquals("access-a", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
         assertTrue(state.continuousCollectionEnabled)
         assertTrue(fixture.trackingSettings.read().continuousCollectionEnabled)
         assertEquals("API 地址无法写入本地设置，请重试。", state.apiError)
         assertEquals("API 地址保存失败。", state.apiStatus)
+    }
+
+    @Test
+    fun memoryUpdatedThenDiskCommitFailureRestoresOldServerAndSession() {
+        val fixture = fixture()
+        fixture.serverPreferences.enqueueCommitResultAfterMemoryWrite(false)
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        assertFalse(fixture.viewModel.saveApiAddress())
+
+        val state = fixture.viewModel.state.value
+        assertEquals(
+            "a failed disk commit must not leave the process on the new target",
+            SERVER_A_URL,
+            fixture.serverSettings.getBaseUrl(),
+        )
+        assertEquals(SERVER_A_URL, state.apiAddress)
+        assertEquals(SERVER_A_URL, state.savedApiAddress)
+        assertTrue(state.isLoggedIn)
+        assertEquals("access-a", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
+        assertNull(fixture.tokenManager.getAccessTokenForServer(SERVER_B_URL))
+        assertEquals("API 地址无法写入本地设置，请重试。", state.apiError)
+        assertEquals("API 地址保存失败。", state.apiStatus)
+        assertTrue(fixture.webViewSiteDataCleaner.clearedOrigins.isEmpty())
+        assertEquals(
+            SERVER_A_ORIGIN,
+            PimServerEndpoints.from(fixture.serverSettings.getBaseUrl()).trustedOrigin,
+        )
+        var allowedForOldTarget = false
+        assertEquals(
+            ServerSessionCommitResult.Committed,
+            fixture.serverSettings.commitSessionIfCurrentServer(SERVER_A_ORIGIN) {
+                allowedForOldTarget = true
+                true
+            },
+        )
+        assertTrue("后续请求必须仍可使用原服务器目标", allowedForOldTarget)
+        assertEquals(
+            ServerSessionCommitResult.ServerChanged,
+            fixture.serverSettings.commitSessionIfCurrentServer(SERVER_B_ORIGIN) { true },
+        )
+    }
+
+    @Test
+    fun memoryUpdatedThenDiskCommitFailureShowsReasonAndCanBeRetried() {
+        val fixture = fixture()
+        fixture.serverPreferences.enqueueCommitResultAfterMemoryWrite(false)
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        assertFalse(fixture.viewModel.saveApiAddress())
+
+        val failed = fixture.viewModel.state.value
+        assertEquals("API 地址无法写入本地设置，请重试。", failed.apiError)
+        assertEquals("API 地址保存失败。", failed.apiStatus)
+        assertEquals(SERVER_A_URL, fixture.serverSettings.getBaseUrl())
+        assertEquals("access-a", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
+
+        // The failed save restored the persisted address in the field; a retry starts
+        // from the user's intended address and must not reuse the failed memory write.
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+        assertTrue("用户重试保存必须继续", fixture.viewModel.saveApiAddress())
+        assertEquals(SERVER_B_URL, fixture.serverSettings.getBaseUrl())
+        assertEquals(SERVER_B_URL, fixture.viewModel.state.value.apiAddress)
+        assertNull("成功换服后旧会话必须清除", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
+    }
+
+    @Test
+    fun memoryUpdatedThenDiskCommitFailureBlocksProbeAndLogin() {
+        var probes = 0
+        var logins = 0
+        val fixture = fixture(
+            onProbeStarted = { probes++ },
+            loginTransport = ServerBoundLoginTransport { _, _ ->
+                logins++
+                error("login must not run after a failed address commit")
+            },
+        )
+        fixture.serverPreferences.enqueueCommitResultAfterMemoryWrite(false)
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        fixture.viewModel.testConnection()
+        fixture.viewModel.login("alice", "secret")
+
+        assertEquals(0, probes)
+        assertEquals(0, logins)
+        assertEquals(SERVER_A_URL, fixture.serverSettings.getBaseUrl())
+        assertEquals("API 地址无法写入本地设置，请重试。", fixture.viewModel.state.value.apiError)
     }
 
     @Test
@@ -150,10 +240,8 @@ class SettingsServerMutationTest {
     }
 
     @Test
-    fun failedSessionClearAbortsUrlSwitch() {
+    fun failedSessionClearRollsBackUrlSwitch() {
         val fixture = fixture(failSessionClear = true)
-        fixture.serverPreferences.enqueueCommitResult(true)
-        fixture.serverPreferences.enqueueCommitResult(false)
         fixture.viewModel.updateApiAddress(SERVER_B_URL)
 
         assertFalse(fixture.viewModel.saveApiAddress())
@@ -161,6 +249,7 @@ class SettingsServerMutationTest {
 
         val actualServerUrl = fixture.serverSettings.getBaseUrl()
         val state = fixture.viewModel.state.value
+        assertEquals(SERVER_A_URL, actualServerUrl)
         assertEquals(actualServerUrl, state.apiAddress)
         assertEquals(
             !fixture.tokenManager.getAccessTokenForServer(actualServerUrl).isNullOrBlank(),
@@ -169,6 +258,35 @@ class SettingsServerMutationTest {
         assertTrue(fixture.trackingSettings.read().continuousCollectionEnabled)
         assertEquals("旧会话无法清除，请重试。", state.apiError)
         assertEquals("API 地址保存失败，无法清理旧会话。", state.apiStatus)
+    }
+
+    @Test
+    fun testConnectionAfterOriginSwitchStopsForRelogin() {
+        var probes = 0
+        val fixture = fixture(onProbeStarted = { probes++ })
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        fixture.viewModel.testConnection()
+
+        assertEquals(0, probes)
+        assertEquals("服务器已更换，请重新登录。", fixture.viewModel.state.value.apiStatus)
+    }
+
+    @Test
+    fun loginAfterOriginSwitchStopsBeforeContactingTheNewServer() {
+        var loginCalls = 0
+        val fixture = fixture(
+            loginTransport = ServerBoundLoginTransport { _, _ ->
+                loginCalls++
+                error("login must not run after a server switch")
+            }
+        )
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        fixture.viewModel.login("alice", "secret")
+
+        assertEquals(0, loginCalls)
+        assertEquals("服务器已更换，请重新登录。", fixture.viewModel.state.value.loginStatus)
     }
 
     @Test
@@ -204,7 +322,7 @@ class SettingsServerMutationTest {
 
         val state = fixture.viewModel.state.value
         assertEquals(SERVER_A_URL, fixture.serverSettings.getBaseUrl())
-        assertEquals("insecure-http", state.apiError)
+        assertEquals("地址问题：远程服务器必须使用 HTTPS", state.apiError)
         assertEquals("API 地址无效，无法保存。", state.apiStatus)
     }
 
@@ -219,7 +337,23 @@ class SettingsServerMutationTest {
     }
 
     @Test
-    fun saveCommitFailureAfterTokenClearClearsOldOrigin() {
+    fun cancelApiAddressEditRestoresPersistedAddressAndKeepsSession() {
+        val fixture = fixture()
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+        assertEquals(SERVER_B_URL, fixture.viewModel.state.value.apiAddress)
+
+        fixture.viewModel.cancelApiAddressEdit()
+
+        val state = fixture.viewModel.state.value
+        assertEquals(SERVER_A_URL, state.apiAddress)
+        assertEquals(SERVER_A_URL, state.savedApiAddress)
+        assertTrue(state.isLoggedIn)
+        assertEquals("access-a", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
+        assertEquals("已取消未保存的地址修改。", state.apiStatus)
+    }
+
+    @Test
+    fun saveCommitFailureDoesNotClearOldOrigin() {
         val fixture = fixture()
         fixture.serverPreferences.enqueueCommitResult(false)
         fixture.viewModel.updateApiAddress(SERVER_B_URL)
@@ -228,8 +362,8 @@ class SettingsServerMutationTest {
 
         val state = fixture.viewModel.state.value
         assertEquals(SERVER_A_URL, state.apiAddress)
-        assertFalse(state.isLoggedIn)
-        assertEquals(listOf(SERVER_A_ORIGIN), fixture.webViewSiteDataCleaner.clearedOrigins)
+        assertTrue(state.isLoggedIn)
+        assertTrue(fixture.webViewSiteDataCleaner.clearedOrigins.isEmpty())
     }
 
     @Test
@@ -241,6 +375,26 @@ class SettingsServerMutationTest {
 
         assertFalse(fixture.viewModel.state.value.isLoggedIn)
         assertEquals(listOf(SERVER_A_ORIGIN), fixture.webViewSiteDataCleaner.clearedOrigins)
+    }
+
+    @Test
+    fun onResumeRefreshesLoginStateAfterSessionChangesOutsideSettings() {
+        val fixture = fixture()
+        assertTrue(fixture.viewModel.state.value.isLoggedIn)
+
+        assertTrue(fixture.tokenManager.clear())
+        fixture.viewModel.onResume()
+        assertFalse(
+            "settings must drop a session cleared outside the page",
+            fixture.viewModel.state.value.isLoggedIn,
+        )
+
+        assertTrue(fixture.tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, SERVER_A_IDENTITY))
+        fixture.viewModel.onResume()
+        assertTrue(
+            "settings must pick up a session created at the login gate",
+            fixture.viewModel.state.value.isLoggedIn,
+        )
     }
 
     @Test
@@ -306,7 +460,7 @@ class SettingsServerMutationTest {
     }
 
     @Test
-    fun collectionServerSaveFailureAfterTokenClearClearsOldOrigin() {
+    fun collectionServerSaveFailureDoesNotClearOldOrigin() {
         val fixture = fixture()
         fixture.serverPreferences.enqueueCommitResult(false)
         fixture.viewModel.updateApiAddress(SERVER_B_URL)
@@ -315,12 +469,12 @@ class SettingsServerMutationTest {
 
         val state = fixture.viewModel.state.value
         assertEquals(SERVER_A_URL, state.apiAddress)
-        assertFalse(state.isLoggedIn)
-        assertEquals(listOf(SERVER_A_ORIGIN), fixture.webViewSiteDataCleaner.clearedOrigins)
+        assertTrue(state.isLoggedIn)
+        assertTrue(fixture.webViewSiteDataCleaner.clearedOrigins.isEmpty())
     }
 
     @Test
-    fun collectionServerSaveFailureAfterTokenClearReloadsServerAWithoutSession() {
+    fun collectionServerSaveFailureReloadsServerAWithOldSession() {
         val fixture = fixture()
         fixture.serverPreferences.enqueueCommitResult(false)
         fixture.viewModel.updateApiAddress(SERVER_B_URL)
@@ -329,7 +483,7 @@ class SettingsServerMutationTest {
 
         val state = fixture.viewModel.state.value
         assertEquals(SERVER_A_URL, state.apiAddress)
-        assertFalse(state.isLoggedIn)
+        assertTrue(state.isLoggedIn)
         assertTrue(state.continuousCollectionEnabled)
         assertTrue(fixture.trackingSettings.read().continuousCollectionEnabled)
     }
@@ -953,17 +1107,18 @@ class SettingsServerMutationTest {
 
     @Test
     fun initializationDoesNotDuplicateVisibleScreenProbe() {
-        var probeAttempts = 0
+        val probeAttempts = AtomicInteger(0)
         val fixture = fixture(
             probeFailure = IllegalStateException("stop after counting"),
-            onProbeStarted = { probeAttempts++ }
+            onProbeStarted = { probeAttempts.incrementAndGet() }
         )
 
-        assertEquals(0, probeAttempts)
+        assertEquals(0, probeAttempts.get())
 
         fixture.viewModel.refresh()
 
-        assertEquals(1, probeAttempts)
+        await(5_000) { probeAttempts.get() == 1 }
+        assertEquals(1, probeAttempts.get())
     }
 
     @Test
@@ -1320,10 +1475,17 @@ private class FakeWebViewSiteDataCleaner(
 private class ScriptedCommitSharedPreferences(
     private val delegate: SharedPreferences
 ) : SharedPreferences {
-    private val commitResults = ArrayDeque<Boolean>()
+    private data class CommitOutcome(val result: Boolean, val writeMemoryFirst: Boolean)
+
+    private val commitResults = ArrayDeque<CommitOutcome>()
 
     fun enqueueCommitResult(result: Boolean) {
-        commitResults.addLast(result)
+        commitResults.addLast(CommitOutcome(result, writeMemoryFirst = false))
+    }
+
+    /** Simulates Android 14 SharedPreferencesImpl: commitToMemory() runs before the disk write fails. */
+    fun enqueueCommitResultAfterMemoryWrite(result: Boolean) {
+        commitResults.addLast(CommitOutcome(result, writeMemoryFirst = true))
     }
 
     override fun getAll() = delegate.getAll()
@@ -1379,8 +1541,12 @@ private class ScriptedCommitSharedPreferences(
         }
 
         override fun commit(): Boolean {
-            val shouldCommit = if (commitResults.isEmpty()) true else commitResults.removeFirst()
-            if (!shouldCommit) return false
+            val outcome = if (commitResults.isEmpty()) CommitOutcome(true, false) else commitResults.removeFirst()
+            if (outcome.writeMemoryFirst) {
+                if (!delegate.commit()) return false
+                return outcome.result
+            }
+            if (!outcome.result) return false
             return delegate.commit()
         }
 

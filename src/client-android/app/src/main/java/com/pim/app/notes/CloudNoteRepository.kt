@@ -34,6 +34,7 @@ import kotlinx.serialization.json.longOrNull
 data class CloudNoteEntry(val summary: NativeNoteSummaryDto, val problem: String? = null)
 data class CloudNotesState(
     val loaded: Boolean = false,
+    val binding: BoundUploadSession? = null,
     val entries: List<CloudNoteEntry> = emptyList(),
     val loading: Boolean = false,
     val unsupported: Boolean = false,
@@ -53,8 +54,11 @@ class CloudNoteRepository @Inject constructor(
     private val store = NoteFileStore(File(context.noBackupFilesDir, "notes"))
     private val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
     private val mutex = Mutex()
+    private val stateLock = Any()
     private val mutableState = MutableStateFlow(CloudNotesState())
     val state = mutableState.asStateFlow()
+    /** Deterministic test seam; production leaves it null. */
+    internal var beforePublishGate: (suspend () -> Unit)? = null
 
     fun target(): CloudNoteTarget? = runCatching {
         val origin = PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
@@ -73,14 +77,23 @@ class CloudNoteRepository @Inject constructor(
         result
     }.getOrNull()
 
+    /**
+     * Identity changes must hide the previous projection synchronously. This does
+     * not cancel disk work and deliberately does not wait for the refresh mutex:
+     * an old network request may still be suspended inside it.
+     */
+    fun resetForIdentity(binding: BoundUploadSession?) = synchronized(stateLock) {
+        mutableState.value = CloudNotesState(binding = binding)
+    }
+
     suspend fun refresh() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val target = target()
             if (target == null) {
-                mutableState.value = CloudNotesState(loaded = true, problem = "登录后可查看云端笔记")
+                publishSignedOutIfCurrent()
                 return@withLock
             }
-            mutableState.value = state.value.copy(loading = true, problem = null, unsupported = false)
+            if (!beginRefresh(target)) return@withLock
             try {
                 val api = clients.noteUploadApiService(target.binding)
                 val collected = mutableListOf<CloudNoteEntry>()
@@ -96,15 +109,35 @@ class CloudNoteRepository @Inject constructor(
                     offset += data.items.size
                     require(data.items.size <= PAGE_SIZE && offset <= total && offset < MAX_NOTES)
                 } while (offset < total && collected.size < MAX_NOTES)
-                checkCurrent(target)
-                mutableState.value = CloudNotesState(loaded = true, entries = collected)
+                beforePublishGate?.invoke()
+                publishIfCurrent(
+                    target,
+                    CloudNotesState(loaded = true, binding = target.binding, entries = collected),
+                )
             } catch (error: CancellationException) { throw error }
             catch (error: retrofit2.HttpException) {
-                if (error.code() == 404) mutableState.value = CloudNotesState(
-                    loaded = true, unsupported = true, problem = "当前服务器暂不支持同步，仍可本机记录"
-                ) else mutableState.value = state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+                publishIfCurrent(
+                    target,
+                    if (error.code() == 404) CloudNotesState(
+                        loaded = true,
+                        binding = target.binding,
+                        unsupported = true,
+                        problem = "当前服务器暂不支持同步，仍可本机记录",
+                    ) else CloudNotesState(
+                        loaded = true,
+                        binding = target.binding,
+                        problem = "云端笔记暂时无法读取",
+                    ),
+                )
             } catch (_: Exception) {
-                if (target() == target) mutableState.value = state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+                publishIfCurrent(
+                    target,
+                    CloudNotesState(
+                        loaded = true,
+                        binding = target.binding,
+                        problem = "云端笔记暂时无法读取",
+                    ),
+                )
             }
         }
     }
@@ -112,8 +145,14 @@ class CloudNoteRepository @Inject constructor(
     suspend fun restore(noteId: String): NoteDocument = withContext(Dispatchers.IO) {
         mutex.withLock {
             val target = target() ?: throw IOException("请登录后打开云端笔记")
-            val entry = state.value.entries.firstOrNull { it.summary.noteId == noteId }
-                ?: throw IOException("云端笔记已不在当前列表中，请刷新")
+            val entry = synchronized(stateLock) {
+                val current = mutableState.value
+                if (current.binding != target.binding) {
+                    throw IOException("云端账号或服务器已切换，请刷新")
+                }
+                current.entries.firstOrNull { it.summary.noteId == noteId }
+                    ?: throw IOException("云端笔记已不在当前列表中，请刷新")
+            }
             val summary = entry.summary
             checkCurrent(target)
             val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
@@ -128,6 +167,7 @@ class CloudNoteRepository @Inject constructor(
             }
             if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
             store.installCloudDocument(restored.first, restored.second)
+            store.writeOwner(restored.first.id, NoteOwner.of(target.binding))
             // The note body alone cannot prove its owner; record the restored revision so
             // offline search and pending-edit overlays can fail closed after an identity switch.
             runCatching {
@@ -272,6 +312,42 @@ class CloudNoteRepository @Inject constructor(
             check(staging.renameTo(target))
         } finally { if (staging.exists()) staging.deleteRecursively() }
     }
+
+    private fun beginRefresh(target: CloudNoteTarget): Boolean = synchronized(stateLock) {
+        val current = mutableState.value
+        if (current.binding != target.binding) {
+            // A non-null mismatch means a newer identity already owns the
+            // projection. Never let this older request claim it back.
+            if (current.binding != null) return@synchronized false
+            mutableState.value = CloudNotesState(binding = target.binding)
+        }
+        if (target() != target) return@synchronized false
+        mutableState.value = mutableState.value.copy(
+            loaded = false,
+            loading = true,
+            problem = null,
+            unsupported = false,
+        )
+        true
+    }
+
+    private fun publishSignedOutIfCurrent() = synchronized(stateLock) {
+        if (target() != null) return@synchronized
+        mutableState.value = CloudNotesState(
+            loaded = true,
+            binding = null,
+            problem = "登录后可查看云端笔记",
+        )
+    }
+
+    private fun publishIfCurrent(target: CloudNoteTarget, next: CloudNotesState): Boolean =
+        synchronized(stateLock) {
+            if (mutableState.value.binding != target.binding || target() != target) {
+                return@synchronized false
+            }
+            mutableState.value = next.copy(binding = target.binding, loading = false)
+            true
+        }
 
     private fun checkCurrent(expected: CloudNoteTarget) {
         check(target() == expected) { "账号或服务器已切换，已取消云端操作" }

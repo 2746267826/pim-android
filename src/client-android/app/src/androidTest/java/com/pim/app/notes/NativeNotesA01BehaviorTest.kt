@@ -72,7 +72,8 @@ class NativeNotesA01BehaviorTest {
         val missingId = java.util.UUID.randomUUID().toString()
         assertFalse(model.notes.state.value.documents.containsKey(missingId))
         compose.runOnUiThread { model.open(missingId) }
-        compose.waitUntil(5_000) { model.selectedId.value == missingId }
+        compose.waitForIdle()
+        assertNull("A note that is not owned by this account and server must not open", model.selectedId.value)
 
         var created: String? = null
         compose.runOnUiThread { created = model.create() }

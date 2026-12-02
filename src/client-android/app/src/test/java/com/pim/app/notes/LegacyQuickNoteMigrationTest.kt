@@ -372,7 +372,7 @@ class LegacyQuickNoteMigrationTest {
         val scoped = object : ContextWrapper(app) {
             override fun getNoBackupFilesDir(): File = root
         }
-        return NoteRepository(scoped)
+        return NoteRepository(scoped).apply { useIdentity(binding) }
     }
 
     private fun detail(content: String = "<h1>原始 HTML</h1>") = QuickNoteDetailDto(

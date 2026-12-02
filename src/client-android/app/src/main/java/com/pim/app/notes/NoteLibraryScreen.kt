@@ -62,6 +62,7 @@ internal fun NoteLibraryScreen(
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
+    val scopedUploads = uploads.forTarget(currentTarget)
     var search by rememberSaveable { mutableStateOf("") }
     var showMore by rememberSaveable { mutableStateOf(false) }
     var showTopMore by rememberSaveable { mutableStateOf(false) }
@@ -155,8 +156,8 @@ internal fun NoteLibraryScreen(
                                 text = {
                                     Text(
                                         when {
-                                            uploads.loadFailed -> "上传记录 · 读取失败"
-                                            uploads.jobs.isNotEmpty() -> "上传记录 · ${uploads.jobs.size} 个"
+                                            scopedUploads.loadFailed -> "上传记录 · 读取失败"
+                                            scopedUploads.jobs.isNotEmpty() -> "上传记录 · ${scopedUploads.jobs.size} 个"
                                             else -> "上传记录"
                                         },
                                     )
@@ -181,6 +182,12 @@ internal fun NoteLibraryScreen(
                             "${NoteFileStore.MAX_QUARANTINE_BYTES / (1024 * 1024)} MiB；" +
                             "超限时只回收最旧的失败导入包，不删除任何已保存笔记。",
                         PimStatusTone.Warning,
+                    )
+                }
+                if (state.unattributedLegacyCount > 0) {
+                    PimStatusBanner(
+                        "有 ${state.unattributedLegacyCount} 篇旧笔记无法确认原账号和服务器，原件保留但不在当前列表显示。",
+                        PimStatusTone.Info,
                     )
                 }
                 Spacer(Modifier.height(d.spaceMedium))
@@ -211,7 +218,7 @@ internal fun NoteLibraryScreen(
                 }
             }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
-            recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->
+            recording.session?.takeIf { it.active && it.noteId != null && state.documents.containsKey(it.noteId) }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"
                 item {
                     OutlinedCard(onClick = { onOpen(session.noteId) }, modifier = Modifier.fillMaxWidth()) {
@@ -267,16 +274,16 @@ internal fun NoteLibraryScreen(
                 val note = state.documents[entry.id]
                 val bodySync = note?.takeIf { currentTarget != null }?.let {
                     noteBodySyncStatus(
-                        uploads.jobs,
+                        scopedUploads.jobs,
                         it.id,
                         it.revision,
                         currentTarget,
-                        jobsLoaded = uploads.loaded,
-                        loadFailed = uploads.loadFailed,
+                        jobsLoaded = scopedUploads.loaded,
+                        loadFailed = scopedUploads.loadFailed,
                         deviceOffline = deviceOffline,
                     )
                 }
-                val bodyUpload = bodySync?.jobId?.let { id -> uploads.jobs.firstOrNull { it.id == id } }
+                val bodyUpload = bodySync?.jobId?.let { id -> scopedUploads.jobs.firstOrNull { it.id == id } }
                 val uploadNotice = noteUploadNotice(bodyUpload)
                 val recordingActive = recording.session?.let { it.noteId == entry.id && it.active } == true
                 val processingEntry = bodyUpload?.let { job ->
@@ -457,7 +464,11 @@ internal fun NoteLibraryScreen(
                 Spacer(Modifier.height(d.spaceMedium))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("云端笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onRefreshCloudNotes, enabled = !cloudNotes.loading && !busy) {
+                    TextButton(
+                        onClick = onRefreshCloudNotes,
+                        enabled = !cloudNotes.loading && !busy,
+                        modifier = Modifier.testTag("notes-cloud-refresh")
+                    ) {
                         Text(if (cloudNotes.loading) "正在刷新" else "刷新")
                     }
                 }
@@ -524,7 +535,7 @@ internal fun NoteLibraryScreen(
     }
     if (showUploadHistory) {
         NoteUploadHistoryDialog(
-            state = uploads,
+            state = scopedUploads,
             target = currentTarget,
             focusNoteId = uploadHistoryNoteId,
             focusTitle = uploadHistoryNoteId?.let { noteDisplayTitle(state, it) },

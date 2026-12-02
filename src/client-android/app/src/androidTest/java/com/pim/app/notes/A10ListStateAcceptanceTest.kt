@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.pim.app.MainActivity
+import com.pim.app.testutil.ReadyRootSession
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import java.io.FileInputStream
@@ -51,6 +52,7 @@ class A10ListStateAcceptanceTest {
 
     @Before
     fun openProductionNoteLibrary() {
+        ReadyRootSession.seed(context)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         notes = deps.notes()
         compose.waitForIdle()
@@ -256,7 +258,9 @@ class A10ListStateAcceptanceTest {
         val seed = NoteDocument.create()
         val document = seed.copy(source = JsonObject(seed.source + noteFields(title, body)))
         document.validate()
-        NoteFileStore(notesRoot).save(document)
+        val store = NoteFileStore(notesRoot)
+        store.save(document)
+        store.writeOwner(document.id, ReadyRootSession.noteOwner())
         File(notesRoot, document.id).setLastModified(folderMillis)
         seededNotes += document.id
         return document.id

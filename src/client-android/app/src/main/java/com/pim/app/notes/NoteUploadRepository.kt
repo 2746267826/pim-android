@@ -12,8 +12,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -40,6 +43,17 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val workManager get() = WorkManager.getInstance(context)
     private var busyJobIds: Set<String> = emptySet()
     private var jobMessages: Map<String, String> = emptyMap()
+
+    /**
+     * The current account/server, re-evaluated whenever the persisted address or the
+     * secure session identity changes. Note screens use this to swap their visible
+     * local library without reusing another identity's document state.
+     */
+    val identityFlow: Flow<NoteUploadTarget?> = combine(settings.changeFlow, sessions.sessionRevision) { _, _ ->
+        target()
+    }.distinctUntilChanged { before, after ->
+        before?.binding == after?.binding && before?.name == after?.name
+    }
 
     suspend fun authorizeAutoSubmit(target: NoteUploadTarget): Boolean = withContext(Dispatchers.IO) {
         autoSubmitLock.withLock {

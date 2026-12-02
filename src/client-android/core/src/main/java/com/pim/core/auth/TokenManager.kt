@@ -8,6 +8,7 @@ import androidx.security.crypto.MasterKey
 import com.pim.core.settings.PimServerEndpoints
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 interface SecurePreferencesFactory {
@@ -68,6 +69,10 @@ class TokenManager(
     private var currentSnapshot: AuthSessionSnapshot
     private val identityGeneration = MutableStateFlow(0L)
     val sessionIdentityChanges = identityGeneration.asStateFlow()
+    private val sessionChanges = MutableStateFlow(0L)
+
+    /** Bumped whenever the in-memory/persisted session identity or tokens change. */
+    val sessionRevision: StateFlow<Long> = sessionChanges.asStateFlow()
 
     init {
         val (p, snapshot) = try {
@@ -165,11 +170,13 @@ class TokenManager(
                     ownerName = ownerName
                 )
                 updateSnapshot(nextSnapshot)
+                sessionChanges.value += 1
                 true
             } catch (failure: Exception) {
                 reportStorageError("Token save failed", failure)
                 updateSnapshot(AuthSessionSnapshot(null))
                 prefs = null
+                sessionChanges.value += 1
                 false
             }
         }
@@ -177,19 +184,40 @@ class TokenManager(
 
     override fun clear(): Boolean {
         return synchronized(lock) {
+            val previous = currentSnapshot
             try {
                 if (prefs == null) throw IllegalStateException("Secure storage is unavailable")
                 val committed = prefs!!.edit().clear().commit()
                 if (!committed) throw IllegalStateException("Secure token storage clear failed")
                 updateSnapshot(AuthSessionSnapshot(null))
+                sessionChanges.value += 1
                 true
             } catch (failure: Exception) {
                 reportStorageError("Token clear failed", failure)
-                updateSnapshot(AuthSessionSnapshot(null))
-                prefs = null
+                // SharedPreferences.commit() updates the in-process map before the
+                // disk write. A false result therefore does not prove the old bytes
+                // are gone; restore them so the existing session stays usable and a
+                // later process start does not silently lose a valid login.
+                restore(previous)
+                currentSnapshot = previous
                 false
             }
         }
+    }
+
+    private fun restore(snapshot: AuthSessionSnapshot) {
+        val preferences = prefs ?: return
+        val editor = preferences.edit().clear()
+        snapshot.tokens?.let { tokens ->
+            editor
+                .putString("access_token", tokens.accessToken)
+                .putString("refresh_token", tokens.refreshToken)
+                .putLong("expires_at", tokens.expiresAtUtcMillis)
+            snapshot.serverIdentity?.let { editor.putString("server_identity", it) }
+            snapshot.ownerId?.let { editor.putString("owner_id", it) }
+            snapshot.ownerName?.let { editor.putString("owner_name", it) }
+        }
+        runCatching { editor.commit() }
     }
 
     fun getAccessToken(): String? = accessToken()

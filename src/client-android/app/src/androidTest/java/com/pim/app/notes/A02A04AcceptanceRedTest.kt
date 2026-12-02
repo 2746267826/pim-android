@@ -31,6 +31,7 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingRepository
+import com.pim.app.testutil.ReadyRootSession
 import com.pim.core.contract.NativeNotePageDto
 import com.pim.core.contract.NativeNotePageDtoApiResponse
 import com.pim.core.contract.NativeNoteProcessingSummaryDto
@@ -49,6 +50,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
+import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
@@ -116,12 +118,17 @@ class A02A04AcceptanceRedTest {
 
     @Before
     fun openProductionNoteLibrary() {
+        ReadyRootSession.seed(context)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         notes = deps.notes()
         recordings = deps.recordings()
         uploads = deps.uploads()
         compose.waitForIdle()
-        compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction()).fetchSemanticsNodes()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction())
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         compose.onAllNodes(hasTestTag("pim-nav-notes"))[0].performClick()
         compose.waitUntil(30_000) {
             notes.state.value.loaded && recordings.state.value.initialized && uploads.state.value.loaded
@@ -1279,6 +1286,25 @@ class A02A04AcceptanceRedTest {
                 ownerName = "合成搜索账号",
             ),
         ) { "合成搜索账号未能写入隔离会话" }
+        val session = tokens.snapshot()
+        val binding = BoundUploadSession(
+            checkNotNull(session.serverIdentity) { "合成搜索会话缺少服务器身份" },
+            checkNotNull(session.ownerId) { "合成搜索会话缺少账号 ID" },
+        )
+        compose.waitUntil(30_000) {
+            notes.state.value.binding == binding && uploads.target()?.binding == binding
+        }
+        // #124 scopes local notes by owner+server. The fixtures were created under the
+        // ready root session, so re-own them for the synthetic search account before the
+        // reload; otherwise a real production read would correctly hide them.
+        val store = NoteFileStore(notesRoot)
+        seededNotes.forEach { id ->
+            // Server-only IDs are registered for cleanup before a folder exists; the
+            // production restore path writes their owner once the note is installed.
+            if (File(notesRoot, id).isDirectory) {
+                store.writeOwner(id, NoteOwner.of(binding, "合成搜索账号"))
+            }
+        }
         // 真实列表可能仍在显示旧会话的云端结果，切到合成会话后重新载入列表状态。
         runBlocking { notes.reload() }
         compose.waitForIdle()
@@ -1504,7 +1530,14 @@ class A02A04AcceptanceRedTest {
             ),
         )
         document.validate()
-        NoteFileStore(notesRoot).save(document)
+        val store = NoteFileStore(notesRoot)
+        store.save(document)
+        val binding = notes.state.value.binding
+        store.writeOwner(
+            document.id,
+            binding?.let { NoteOwner.of(it, notes.state.value.ownerName) }
+                ?: ReadyRootSession.noteOwner(),
+        )
         val id = document.id
         seededNotes += id
         runBlocking { notes.reload() }

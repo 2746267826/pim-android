@@ -201,7 +201,7 @@ class NativeNotesActivity : ComponentActivity() {
                             RecordingController.finish(this, session.id)?.let { model.tell(it.message) }
                         }
                     }, completion = completion, onDismissCompletion = model::dismissCompletion, onDismissMessage = model::dismissMessage,
-                    uploads = uploads, uploadTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
+                    uploads = uploads.forTarget(uploadTarget), uploadTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
                     deviceOffline = network == NetworkAvailability.Unavailable,
                     onAuthorizeAutoSubmit = model::enableAutoSubmit, onRevokeAutoSubmit = model::revokeAutoSubmit,
                     onEnableAutoSubmit = model::enableAutoSubmit, onUpload = model::submitUpload,

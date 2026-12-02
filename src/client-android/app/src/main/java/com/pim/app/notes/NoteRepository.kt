@@ -68,6 +68,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val writes = Mutex()
     private var firstReadFailures = 0
     private var refreshFailures = 0
+    internal var checkpointFailureForTests: (() -> Unit)? = null
+    internal var checkpointBeforeSamplingForTests: (() -> Unit)? = null
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
@@ -150,52 +152,123 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     suspend fun reload() = withContext(Dispatchers.IO) {
-        initialization.withLock {
-            try {
-                val entries = store.entries()
-                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-                val restored = mutableMapOf<String, NoteEditHistory>()
-                documents.forEach { (id, document) ->
-                    if (NoteEditHistory.canStore(document)) {
-                        runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+        // A whole-database reload is used after restoring another note. It shares the
+        // checkpoint lock so an in-memory revision that is still queued, failed or not
+        // yet sampled can never be replaced by an older disk copy.
+        writes.withLock {
+            initialization.withLock {
+                try {
+                    val diskEntries = store.entries()
+                    val diskDocuments = diskEntries.filterNot { it.damaged }
+                        .associate { it.id to store.read(it.id) }
+                    val diskHistories = mutableMapOf<String, NoteEditHistory>()
+                    val diskUnavailable = mutableMapOf<String, NoteHistoryUnavailableReason>()
+                    diskDocuments.forEach { (id, document) ->
+                        if (!NoteEditHistory.canStore(document)) {
+                            diskUnavailable[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
+                        } else if (!editHistory.exists(id)) {
+                            // No journal is not a damaged journal: a newly restored note starts
+                            // without undo history until its first edit creates one.
+                        } else {
+                            val restored = runCatching { editHistory.read(id)?.reconcile(document) }
+                                .getOrNull()
+                            if (restored == null || restored.noteId != id) {
+                                diskUnavailable[id] = NoteHistoryUnavailableReason.DamagedJournal
+                            } else {
+                                diskHistories[id] = restored
+                            }
+                        }
                     }
+                    synchronized(this@NoteRepository) {
+                        val before = state.value
+                        // A dirty draft is preserved only while its note still exists in the
+                        // on-disk library. A note that has a saved revision but is gone from disk
+                        // was deleted and must not be resurrected as an in-memory ghost row with
+                        // no material folder behind it. A draft that has never reached the disk
+                        // has no saved revision yet and still belongs to the user.
+                        val diskIds = diskEntries.mapTo(mutableSetOf()) { it.id }
+                        val dirtyIds = before.documents.values.mapNotNull { document ->
+                            val dirty = before.savedRevisions[document.id] != document.revision ||
+                                document.id in before.errors ||
+                                document.id in before.saveProblems
+                            document.id.takeIf {
+                                dirty && (it in diskIds || before.savedRevisions[it] == null)
+                            }
+                        }.toSet()
+                        val mergedEntries = mutableListOf<NoteEntry>()
+                        val mergedDocuments = LinkedHashMap<String, NoteDocument>()
+                        before.entries.forEach { entry ->
+                            if (entry.id in dirtyIds) {
+                                val document = before.documents[entry.id] ?: return@forEach
+                                mergedEntries += entry
+                                mergedDocuments[entry.id] = document
+                            }
+                        }
+                        before.documents.forEach { (id, document) ->
+                            if (id in dirtyIds && id !in mergedDocuments) {
+                                mergedDocuments[id] = document
+                                mergedEntries += NoteEntry(id, document.title)
+                            }
+                        }
+                        diskEntries.forEach { entry ->
+                            if (entry.id !in dirtyIds) mergedEntries += entry
+                        }
+                        diskDocuments.forEach { (id, document) ->
+                            if (id !in dirtyIds) mergedDocuments[id] = document
+                        }
+                        histories.keys.removeAll { it !in dirtyIds }
+                        histories.putAll(diskHistories.filterKeys { it !in dirtyIds })
+                        val mergedSavedRevisions = diskDocuments
+                            .filterKeys { it !in dirtyIds }
+                            .mapValues { it.value.revision }
+                            .toMutableMap()
+                        dirtyIds.forEach { id ->
+                            before.savedRevisions[id]?.let { mergedSavedRevisions[id] = it }
+                        }
+                        val mergedUnavailable = diskUnavailable
+                            .filterKeys { it !in dirtyIds }
+                            .toMutableMap()
+                        dirtyIds.forEach { id ->
+                            before.historyUnavailable[id]?.let { mergedUnavailable[id] = it }
+                        }
+                        firstReadFailures = 0
+                        refreshFailures = 0
+                        mutableState.value = before.copy(
+                            loaded = true,
+                            entries = mergedEntries,
+                            documents = mergedDocuments,
+                            savedRevisions = mergedSavedRevisions,
+                            editHistory = mergedDocuments.mapValues { (id, _) ->
+                                histories[id]?.takeIf { it.matches(mergedDocuments.getValue(id)) }
+                                    ?.availability()
+                                    ?: before.editHistory[id]?.takeIf { id in dirtyIds }
+                                    ?: NoteHistoryAvailability()
+                            },
+                            historyUnavailable = mergedUnavailable,
+                            errors = before.errors.filterTo(mutableSetOf()) { it in dirtyIds },
+                            saveProblems = before.saveProblems.filterKeys { it in dirtyIds },
+                            loadFailed = false,
+                            loadFailure = null,
+                            refreshFailure = null,
+                        )
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    synchronized(this@NoteRepository) {
+                        // Keep entries/documents as they are: an update failure must never replace the
+                        // already displayed list or lose the browsing position (A10 L48–49).
+                        val record = recordReadFailure(NoteLibraryReadScope.Refresh, error)
+                        mutableState.value = state.value.copy(
+                            refreshFailure = NoteLibraryLoadFailure(
+                                scope = NoteLibraryReadScope.Refresh,
+                                reason = record.reason,
+                                attempt = record.attempt,
+                            ),
+                        )
+                    }
+                    throw error
                 }
-                synchronized(this@NoteRepository) {
-                    histories.clear()
-                    histories.putAll(restored)
-                    firstReadFailures = 0
-                    refreshFailures = 0
-                    // A successful reread replaces the whole list from disk. Because rows are
-                    // keyed by note id and this never appends, a retry cannot duplicate a row.
-                    mutableState.value = state.value.copy(
-                        loaded = true,
-                        entries = entries,
-                        documents = documents,
-                        savedRevisions = documents.mapValues { it.value.revision },
-                        editHistory = documents.mapValues { (id, _) ->
-                            histories[id]?.availability() ?: NoteHistoryAvailability()
-                        },
-                        loadFailed = false,
-                        loadFailure = null,
-                        refreshFailure = null,
-                    )
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                synchronized(this@NoteRepository) {
-                    // Keep entries/documents as they are: an update failure must never replace the
-                    // already displayed list or lose the browsing position (A10 L48–49).
-                    val record = recordReadFailure(NoteLibraryReadScope.Refresh, error)
-                    mutableState.value = state.value.copy(
-                        refreshFailure = NoteLibraryLoadFailure(
-                            scope = NoteLibraryReadScope.Refresh,
-                            reason = record.reason,
-                            attempt = record.attempt,
-                        ),
-                    )
-                }
-                throw error
             }
         }
     }
@@ -387,7 +460,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     fun removeInsertion(token: String) = store.removeInsertion(token)
 
     suspend fun checkpoint(id: String): NoteDocument = withContext(Dispatchers.IO) {
+        checkpointBeforeSamplingForTests?.invoke()
         writes.withLock {
+            checkpointFailureForTests?.invoke()
             // Capture the note and its journal under the same repository lock. A history
             // snapshot can then never be paired with a different note revision.
             val (note, history) = synchronized(this@NoteRepository) {

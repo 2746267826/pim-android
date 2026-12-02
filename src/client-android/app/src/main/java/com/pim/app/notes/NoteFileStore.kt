@@ -89,6 +89,21 @@ class NoteFileStore(private val root: File) {
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
+        val staging = stageCloudDocument(note, files)
+        try {
+            commitStagedCloudDocument(staging, note.id)
+            read(note.id)
+        } finally {
+            if (staging.exists()) staging.deleteRecursively()
+        }
+    }
+
+    /**
+     * Writes and validates every restored byte under the store staging area. The
+     * returned directory is not visible as a note until the caller commits it, so
+     * a multi-root restore can stage material before publishing anything.
+     */
+    internal fun stageCloudDocument(note: NoteDocument, files: Map<String, ByteArray>): File {
         note.validate()
         val folder = directory(note.id)
         require(!folder.exists()) { "Local note already exists; refusing to replace it" }
@@ -130,11 +145,26 @@ class NoteFileStore(private val root: File) {
                 }
             }
             atomicWrite(File(staging, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
-            check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
-            check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
-        } finally {
-            if (staging.exists()) staging.deleteRecursively()
+            return staging
+        } catch (error: Throwable) {
+            staging.deleteRecursively()
+            throw error
         }
+    }
+
+    /** Atomically publishes a fully staged document into its stable note directory. */
+    internal fun commitStagedCloudDocument(staging: File, noteId: String) {
+        require(validNoteId(noteId))
+        val folder = directory(noteId)
+        require(!folder.exists()) { "Local note already exists; refusing to replace it" }
+        check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
+        check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
+    }
+
+    /** Removes a note directory this restore published; callers only use it after a failed commit. */
+    internal fun removeRestoredCloudDocument(noteId: String) {
+        require(validNoteId(noteId))
+        File(root, noteId).deleteRecursively()
     }
 
     /** Returns null only when the entire stable-ID directory is definitely absent. */

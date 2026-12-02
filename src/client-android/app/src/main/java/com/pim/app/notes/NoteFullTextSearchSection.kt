@@ -265,7 +265,11 @@ private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit, modifie
             if (hit.fields.isNotEmpty()) {
                 Text(
                     hit.fields.joinToString(" · ") { field ->
-                        if (field.index != null) "${field.label} 第 ${field.index} 块" else field.label
+                        if (field.index != null && field.index > 0) {
+                            "${field.label} 第 ${field.index} 块"
+                        } else {
+                            field.label
+                        }
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,

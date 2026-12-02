@@ -16,6 +16,7 @@ import com.pim.app.recording.*
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -221,6 +222,65 @@ class NativeNotesDocumentTest {
             }
             throw failure
         }
+    }
+
+    @Test fun unsynchronizedLocalBlocksDoNotClaimTheServerSearchPosition() {
+        create()
+        val first = markdownBlock("服务器第一段")
+        val second = markdownBlock("服务器第二段唯一词")
+        compose.runOnUiThread {
+            model.notes.update(note().id) { it.withBlocks(listOf(first, second)) }
+        }
+        saved()
+        model.notes.checkpointFailureForTests = { throw IOException("forced unsynchronized local revision") }
+        try {
+            compose.runOnUiThread {
+                model.notes.update(note().id) {
+                    it.withBlocks(listOf(markdownBlock("本机插在命中之前的无匹配块"), first, second))
+                }
+            }
+            val dirty = note()
+            assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
+
+            compose.runOnUiThread {
+                model.openSearchTarget(NativeNoteSearchTarget(dirty.id, "唯一词", "body", 2))
+            }
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText("未执行定位", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(compose.onAllNodes(hasText("已定位到命中位置", substring = true)).fetchSemanticsNodes().isEmpty())
+            assertTrue(
+                "a missing identity must not render a block hit banner",
+                compose.onAllNodes(hasTestTag("note-search-block-banner-${second.string("id")}"))
+                    .fetchSemanticsNodes().isEmpty(),
+            )
+            assertEquals("the unsynchronized local body must stay untouched", dirty.blocks, note().blocks)
+            assertEquals(dirty.revision, note().revision)
+            assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
+        } finally {
+            model.notes.checkpointFailureForTests = null
+        }
+    }
+
+    @Test fun synchronizedLocalBlockStillReportsTheSearchPosition() {
+        create()
+        val first = markdownBlock("服务器第一段")
+        val second = markdownBlock("服务器第二段唯一词")
+        compose.runOnUiThread {
+            model.notes.update(note().id) { it.withBlocks(listOf(first, second)) }
+        }
+        saved()
+        val clean = note()
+
+        compose.runOnUiThread {
+            model.openSearchTarget(NativeNoteSearchTarget(clean.id, "唯一词", "body", 2))
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("note-search-hit-block-${second.string("id")}"))
+                .fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodes(hasText("第 2 块", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(compose.onAllNodes(hasText("未执行定位", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     private fun create() {

@@ -37,6 +37,8 @@ class NoteSearchRepository @Inject constructor(
     private val logs: StructuredLogRepository,
 ) {
     val sessionIdentityChanges = sessions.sessionIdentityChanges
+    /** Test seam for the narrow window between IO validation and the main-thread publish. */
+    internal var afterResponseValidatedForTests: (() -> Unit)? = null
 
     fun target(): BoundNoteSearchTarget? = runCatching {
         val origin = PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
@@ -117,6 +119,7 @@ class NoteSearchRepository @Inject constructor(
                 throw InvalidSearchResponseException("搜索响应中的总页数无效")
             }
             val hits = group.items.map(::toHit)
+            afterResponseValidatedForTests?.invoke()
             val result = NoteSearchPage(
                 items = hits,
                 totalCount = group.totalCount,
@@ -182,10 +185,7 @@ class NoteSearchRepository @Inject constructor(
             throw InvalidSearchResponseException("搜索响应包含无效笔记身份")
         }
         val locations = item.fieldLocations.orEmpty()
-        if (locations.any { location ->
-                val index = location.index
-                index != null && index <= 0
-            }) {
+        if (locations.any { location -> !validFieldLocation(location) }) {
             throw InvalidSearchResponseException("搜索响应包含无效命中位置")
         }
         val primary = preferredField(locations)
@@ -207,6 +207,20 @@ class NoteSearchRepository @Inject constructor(
             locations.firstOrNull { it.field == field }?.let { return it }
         }
         return locations.firstOrNull()
+    }
+
+    /**
+     * The server owns the location model. API-built transcript hits are zero-based
+     * (a successful transcription can legitimately point at index 0), while the
+     * editable body and its derived prose stay one-based. Unknown prose fields keep
+     * the strict one-based default instead of being silently accepted.
+     */
+    private fun validFieldLocation(location: SearchFieldLocation): Boolean {
+        val index = location.index ?: return true
+        return when (location.field) {
+            "transcript", "title", "tags" -> index >= 0
+            else -> index > 0
+        }
     }
 
     private fun httpFailure(error: HttpException): NoteSearchFailure {

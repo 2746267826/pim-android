@@ -33,6 +33,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -75,7 +76,7 @@ class CloudNoteWebContinuationGoldenTest {
 
         repository.refresh()
         assertEquals(golden.noteId, repository.state.value.entries.single().summary.noteId)
-        val restored = repository.restore(golden.noteId)
+        val restored = repository.restore(golden.noteId, checkNotNull(repository.target()))
         assertEquals(golden.title, restored.title)
         assertEquals(golden.blockIds, restored.blocks.map { it.string("id") })
         assertEquals(golden.blockKinds, restored.blocks.map { it.string("kind") })
@@ -96,11 +97,71 @@ class CloudNoteWebContinuationGoldenTest {
         val second = CloudNoteRepository(context, provider, auth, settings)
         second.refresh()
         try {
-            second.restore(golden.noteId)
+            second.restore(golden.noteId, checkNotNull(second.target()))
             throw AssertionError("existing local note must not be replaced")
         } catch (error: IllegalArgumentException) {
             assertTrue(error.message.orEmpty().contains("不会覆盖本机原件"))
         }
+    }
+
+    @Test
+    fun searchRestoreStagesEverythingAndRetriesAfterDocumentStagingFailure() = runBlocking {
+        val golden = loadGoldenOrSkip()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val notesRoot = File(context.noBackupFilesDir, "notes")
+        val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
+        File(notesRoot, golden.noteId).deleteRecursively()
+        File(archiveRoot, golden.noteId).deleteRecursively()
+        File(notesRoot, ".cloud-staging").deleteRecursively()
+        File(archiveRoot, ".staging").deleteRecursively()
+        val unrelated = NoteDocument.create().withTitle("本机既有原稿")
+        NoteFileStore(notesRoot).installCloudDocument(unrelated, emptyMap())
+        val unrelatedBytes = File(notesRoot, "${unrelated.id}/note.json").readBytes()
+        check(notesRoot.isDirectory || notesRoot.mkdirs())
+        File(notesRoot, ".cloud-staging").deleteRecursively()
+        val blocker = File(notesRoot, ".cloud-staging").apply { writeText("blocked") }
+
+        val auth = TokenManager(object : SecurePreferencesFactory {
+            override fun open() = context.getSharedPreferences("cloud-transaction-${System.nanoTime()}", Context.MODE_PRIVATE)
+        }, nowMillis = { 1_000L })
+        val settings = ServerSettingsStore(context, auth)
+        settings.setBaseUrl(server.url("/api/v1/").toString())
+        val origin = com.pim.core.settings.PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
+        assertTrue(auth.saveOwned("transaction-access", "transaction-refresh", Long.MAX_VALUE, origin, golden.noteId, "golden"))
+        server.dispatcher = golden.dispatcher
+        val provider = ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings)
+        val repository = CloudNoteRepository(context, provider, auth, settings)
+        val target = checkNotNull(repository.target())
+        repository.refresh(target)
+
+        try {
+            repository.restore(golden.noteId, target)
+            throw AssertionError("the staged restore must fail while the staging parent is blocked")
+        } catch (error: Exception) {
+            assertTrue(error.message.orEmpty().contains("staging"))
+        }
+        assertFalse("a failed restore must not publish the note", File(notesRoot, golden.noteId).exists())
+        assertFalse("a failed restore must not publish the recording archive",
+            File(archiveRoot, golden.noteId).exists())
+        assertArrayEquals("existing local bytes must survive the failed restore", unrelatedBytes,
+            File(notesRoot, "${unrelated.id}/note.json").readBytes())
+
+        check(blocker.delete())
+        val restored = repository.restore(golden.noteId, target)
+        assertEquals(golden.title, restored.title)
+        assertEquals(golden.blockIds, restored.blocks.map { it.string("id") })
+        golden.materials.filterKeys { it.startsWith("assets/") }.forEach { (path, bytes) ->
+            assertArrayEquals(bytes, File(notesRoot, "${golden.noteId}/$path").readBytes())
+        }
+        golden.materials.filterKeys { it.startsWith("recordings/") }.forEach { (path, bytes) ->
+            assertArrayEquals(bytes, File(archiveRoot, "${golden.noteId}/$path").readBytes())
+        }
+        assertTrue(repository.hasReadOnlyRecordingArchive(golden.noteId))
+        assertArrayEquals(unrelatedBytes, File(notesRoot, "${unrelated.id}/note.json").readBytes())
+        val stagingEntries = File(notesRoot, ".cloud-staging").listFiles().orEmpty()
+        assertTrue("successful commit must clean the document staging area", stagingEntries.isEmpty())
+        val archiveStagingEntries = File(archiveRoot, ".staging").listFiles().orEmpty()
+        assertTrue("successful commit must clean the recording staging area", archiveStagingEntries.isEmpty())
     }
 
     private fun loadGoldenOrSkip(): Golden {

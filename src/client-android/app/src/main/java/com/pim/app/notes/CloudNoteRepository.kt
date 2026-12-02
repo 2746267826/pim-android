@@ -73,9 +73,17 @@ class CloudNoteRepository @Inject constructor(
         result
     }.getOrNull()
 
-    suspend fun refresh() = withContext(Dispatchers.IO) {
+    suspend fun refresh() = refresh(null)
+
+    /**
+     * Refreshes the cloud list under a caller-captured owner/server snapshot. A
+     * switch while waiting for the repository lock must not issue a list request
+     * for the new identity behind an old search result.
+     */
+    suspend fun refresh(expected: CloudNoteTarget?) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val target = target()
+            if (expected != null) checkCurrent(expected)
+            val target = expected ?: target()
             if (target == null) {
                 mutableState.value = CloudNotesState(loaded = true, problem = "登录后可查看云端笔记")
                 return@withLock
@@ -109,31 +117,80 @@ class CloudNoteRepository @Inject constructor(
         }
     }
 
-    suspend fun restore(noteId: String): NoteDocument = withContext(Dispatchers.IO) {
+    suspend fun restore(noteId: String): NoteDocument {
+        val expected = target() ?: throw IOException("请登录后打开云端笔记")
+        return restore(noteId, expected)
+    }
+
+    /**
+     * Restores against one immutable owner/server snapshot. The caller captures the
+     * target before any lock wait; a switch while waiting must not route the old hit
+     * to the new identity or install its files into the shared local root.
+     */
+    suspend fun restore(noteId: String, expected: CloudNoteTarget): NoteDocument = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val target = target() ?: throw IOException("请登录后打开云端笔记")
+            checkCurrent(expected)
             val entry = state.value.entries.firstOrNull { it.summary.noteId == noteId }
                 ?: throw IOException("云端笔记已不在当前列表中，请刷新")
             val summary = entry.summary
-            checkCurrent(target)
-            val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
+            val response = clients.noteUploadApiService(expected.binding).getCurrentNativeNoteVersion(noteId)
             val current = requireData(response.code, response.data, response.message)
             require(current.upload.noteId == noteId && current.upload.versionId == summary.currentVersionId && current.upload.isCurrent) {
                 "云端版本已变化，请刷新后重试"
             }
-            val restored = restoreVersion(current, target, summary.lastModifiedAt)
-            checkCurrent(target)
-            if (restored.third.isNotEmpty()) {
-                require(!File(archiveRoot, noteId).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
-            }
-            if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
-            store.installCloudDocument(restored.first, restored.second)
+            val restored = restoreVersion(current, expected, summary.lastModifiedAt)
+            checkCurrent(expected)
+            installRestored(expected, restored)
             // The note body alone cannot prove its owner; record the restored revision so
             // offline search and pending-edit overlays can fail closed after an identity switch.
             runCatching {
-                searchBindings?.bind(restored.first.id, target.binding, restored.first.revision)
+                searchBindings?.bind(restored.first.id, expected.binding, restored.first.revision)
             }
             restored.first
+        }
+    }
+
+    /**
+     * Commits one cloud restore as a transaction: every byte is staged and validated
+     * first, then the recording archive and note are published. Any failure rolls back
+     * only what this attempt published, so retrying the same hit is safe and existing
+     * user bytes are never deleted.
+     */
+    private fun installRestored(
+        expected: CloudNoteTarget,
+        restored: Triple<NoteDocument, Map<String, ByteArray>, Map<String, ByteArray>>,
+    ): NoteDocument {
+        val (note, materials, recordings) = restored
+        var archiveStaging: File? = null
+        var noteStaging: File? = null
+        var archivePublished = false
+        var notePublished = false
+        try {
+            if (recordings.isNotEmpty()) {
+                require(!File(archiveRoot, note.id).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
+                archiveStaging = stageRecordingArchive(note.id, recordings)
+            }
+            noteStaging = store.stageCloudDocument(note, materials)
+            checkCurrent(expected)
+            if (archiveStaging != null) {
+                publishRecordingArchive(note.id, archiveStaging)
+                archivePublished = true
+            }
+            store.commitStagedCloudDocument(noteStaging, note.id)
+            notePublished = true
+            require(store.read(note.id).source == note.source) { "恢复后的正文读回不一致" }
+            if (archivePublished) {
+                require(File(archiveRoot, note.id).isDirectory) { "恢复后的录音归档读回不一致" }
+            }
+            checkCurrent(expected)
+            return note
+        } catch (error: Throwable) {
+            if (notePublished) runCatching { store.removeRestoredCloudDocument(note.id) }
+            if (archivePublished) File(archiveRoot, note.id).deleteRecursively()
+            throw error
+        } finally {
+            if (noteStaging?.exists() == true) noteStaging.deleteRecursively()
+            if (archiveStaging?.exists() == true) archiveStaging.deleteRecursively()
         }
     }
 
@@ -256,21 +313,24 @@ class CloudNoteRepository @Inject constructor(
         }
     }
 
-    private fun installRecordingArchive(noteId: String, files: Map<String, ByteArray>) {
+    private fun stageRecordingArchive(noteId: String, files: Map<String, ByteArray>): File {
+        val stagingRoot = File(archiveRoot, ".staging")
+        check(stagingRoot.isDirectory || stagingRoot.mkdirs()) { "Cannot create recording archive staging root" }
+        val staging = File(stagingRoot, "$noteId-${System.nanoTime()}")
+        check(staging.mkdirs()) { "Cannot create recording archive staging directory" }
+        files.forEach { (path, bytes) ->
+            require(safeMaterialPath(path) && path.startsWith("recordings/"))
+            val output = File(staging, path)
+            check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
+            output.writeBytes(bytes)
+        }
+        return staging
+    }
+
+    private fun publishRecordingArchive(noteId: String, staging: File) {
         val target = File(archiveRoot, noteId)
-        require(!target.exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
-        val staging = File(archiveRoot, ".$noteId-${System.nanoTime()}")
-        check(staging.mkdirs())
-        try {
-            files.forEach { (path, bytes) ->
-                require(safeMaterialPath(path) && path.startsWith("recordings/"))
-                val output = File(staging, path)
-                check(output.parentFile!!.isDirectory || output.parentFile!!.mkdirs())
-                output.writeBytes(bytes)
-            }
-            check(target.parentFile!!.isDirectory || target.parentFile!!.mkdirs())
-            check(staging.renameTo(target))
-        } finally { if (staging.exists()) staging.deleteRecursively() }
+        check(target.parentFile!!.isDirectory || target.parentFile!!.mkdirs())
+        check(staging.renameTo(target)) { "Cannot atomically publish restored recording archive" }
     }
 
     private fun checkCurrent(expected: CloudNoteTarget) {

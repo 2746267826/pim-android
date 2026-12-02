@@ -255,8 +255,14 @@ done
 kill "$SAVED_SEED_HOST_PID" 2>/dev/null || true
 wait "$SAVED_SEED_HOST_PID" 2>/dev/null || true
 
-if [ "$SAVED_SEED_OK" -ne 1 ] || [ -z "$SAVED_PID_BEFORE" ] || [ -n "$SAVED_PID_AFTER" ]; then
-  echo "saved C22 seed/force-stop conditions were not met (seed=$SAVED_SEED_OK pid-before=${SAVED_PID_BEFORE:-<empty>} pid-after=${SAVED_PID_AFTER:-<empty>})"
+SAVED_SEED_CRASHED=0
+grep -q 'Process crashed' "$SAVED_SEED_OUT" && SAVED_SEED_CRASHED=1
+SAVED_SEED_ASSERTION_FAIL=0
+grep -qE 'AssertionError|FAILURES!!!' "$SAVED_SEED_OUT" && SAVED_SEED_ASSERTION_FAIL=1
+
+if [ "$SAVED_SEED_OK" -ne 1 ] || [ -z "$SAVED_PID_BEFORE" ] || [ -n "$SAVED_PID_AFTER" ] ||
+  [ "$SAVED_SEED_CRASHED" -ne 1 ] || [ "$SAVED_SEED_ASSERTION_FAIL" -ne 0 ]; then
+  echo "saved C22 seed/force-stop conditions were not met (seed=$SAVED_SEED_OK pid-before=${SAVED_PID_BEFORE:-<empty>} pid-after=${SAVED_PID_AFTER:-<empty>} crashed=$SAVED_SEED_CRASHED assertion-fail=$SAVED_SEED_ASSERTION_FAIL)"
   FAIL=1
   SAVED_SEED_PASS=0
 else

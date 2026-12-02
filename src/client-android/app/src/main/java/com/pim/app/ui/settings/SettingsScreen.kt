@@ -29,14 +29,11 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,10 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -76,7 +70,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.pim.app.settings.TrackingPresetCatalog
-import com.pim.app.status.StatusDisplayText
 import com.pim.app.status.PolicyTransitionDisplay
 import com.pim.app.status.StatusPermissionNavigator
 import com.pim.app.ui.permissions.DND_ACCESS_ISSUE_CODE
@@ -89,6 +82,9 @@ import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.ui.components.PimSection
 import com.pim.app.ui.permissions.permissionSettingRows
 import com.pim.app.ui.status.repeatConnectionProbePolling
+import com.pim.app.ui.server.AccountCredentialsForm
+import com.pim.app.ui.server.ServerAddressFieldState
+import com.pim.app.ui.server.ServerConnectionForm
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.time.Instant
@@ -244,52 +240,52 @@ fun SettingsScreen(
         Text("设置", style = MaterialTheme.typography.titleLarge)
 
         PimSection("API 地址") {
-            OutlinedTextField(
-                value = state.apiAddress,
-                onValueChange = viewModel::updateApiAddress,
-                modifier = Modifier.fillMaxWidth().testTag("settings-api-address"),
-                label = { Text("API 地址") },
-                placeholder = { Text("https://pim.example.com/api/v1/") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
-            )
-            if (state.apiWarnings.contains("real-device-localhost")) {
-                Text(
-                    text = "真机上的 127.0.0.1 指向手机本机，通常无法连接你的服务器。",
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-            if (state.apiWarnings.contains("cleartext-http")) {
-                Text(
-                    text = "当前使用本机或模拟器开发地址的 HTTP 连接；正式服务器必须使用 HTTPS。",
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-            state.apiError?.let { reason ->
-                Text("地址问题：${StatusDisplayText.apiReason(reason)}", color = MaterialTheme.colorScheme.error)
-            }
-            state.apiStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Shared with the first-run screen: the address field, validation
+            // wording, warning copy and connection status all come from the same
+            // ServerConnectionForm/ServerAddressFieldState.
+            ServerConnectionForm(
+                state = ServerAddressFieldState(
+                    value = state.apiAddress,
+                    persistedValue = state.savedApiAddress,
+                    warnings = state.apiWarnings,
+                    error = state.apiError,
+                ),
+                isBusy = state.isBusy,
+                status = state.apiStatus,
+                addressTag = "settings-api-address",
+                errorTag = "settings-api-error",
+                onAddressChange = viewModel::updateApiAddress,
             ) {
-                Button(onClick = { viewModel.saveApiAddress() }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Save, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("保存")
-                }
-                OutlinedButton(onClick = viewModel::testConnection, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Sync, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("测试连接")
-                }
-            }
-            if (state.apiAddress != state.savedApiAddress) {
-                TextButton(
-                    onClick = viewModel::cancelApiAddressEdit,
-                    modifier = Modifier.testTag("settings-api-cancel")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("取消未保存的地址修改")
+                    Button(
+                        onClick = { viewModel.saveApiAddress() },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("保存")
+                    }
+                    OutlinedButton(
+                        onClick = viewModel::testConnection,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Sync, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("测试连接")
+                    }
+                }
+                if (state.apiAddress != state.savedApiAddress) {
+                    TextButton(
+                        onClick = viewModel::cancelApiAddressEdit,
+                        modifier = Modifier.testTag("settings-api-cancel")
+                    ) {
+                        Text("取消未保存的地址修改")
+                    }
                 }
             }
         }
@@ -304,52 +300,30 @@ fun SettingsScreen(
                 }
             } else {
                 Text("当前状态：未登录")
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    modifier = Modifier.fillMaxWidth().testTag("settings-login-username"),
-                    label = { Text("用户名") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
+                // The root login screen and Settings use the same credentials
+                // form; first-run reaches the same root login screen after a
+                // successful connection.
+                AccountCredentialsForm(
+                    username = username,
+                    password = password,
+                    showPassword = showPassword,
+                    isBusy = state.isBusy,
+                    status = state.loginStatus,
+                    statusIsError = state.loginStatusIsError,
+                    usernameTag = "settings-login-username",
+                    passwordTag = "settings-login-password",
+                    toggleTag = "settings-login-password-toggle",
+                    submitTag = "settings-login-submit",
+                    statusTag = "settings-login-status",
+                    onUsernameChange = { username = it },
+                    onPasswordChange = { password = it },
+                    onTogglePassword = { showPassword = !showPassword },
+                    onSubmit = { viewModel.login(username, password) },
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth().testTag("settings-login-password"),
-                    label = { Text("密码") },
-                    singleLine = true,
-                    visualTransformation = if (showPassword) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        keyboardType = KeyboardType.Password
-                    ),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { showPassword = !showPassword },
-                            modifier = Modifier.testTag("settings-login-password-toggle")
-                        ) {
-                            Icon(
-                                if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (showPassword) "隐藏密码" else "显示密码"
-                            )
-                        }
-                    }
-                )
-                Button(
-                    onClick = { viewModel.login(username, password) },
-                    modifier = Modifier.fillMaxWidth().testTag("settings-login-submit"),
-                    enabled = !state.isBusy && username.isNotBlank() && password.isNotBlank()
-                ) {
-                    Icon(Icons.Default.Login, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (state.isBusy) "登录中" else "登录")
-                }
             }
-            state.loginStatus?.let { Text(it, modifier = Modifier.testTag("settings-login-status")) }
+            if (state.isLoggedIn) {
+                state.loginStatus?.let { Text(it, modifier = Modifier.testTag("settings-login-status")) }
+            }
         }
 
         PimSection("持续采集") {

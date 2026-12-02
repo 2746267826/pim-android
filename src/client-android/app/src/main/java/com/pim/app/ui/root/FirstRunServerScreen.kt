@@ -9,35 +9,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.pim.app.status.ConnectionFailureKind
 import com.pim.app.status.ConnectionProbe
-import com.pim.app.status.ConnectionProbeOutcome
-import com.pim.app.status.ConnectionProbeResult
+import com.pim.app.ui.server.ServerAddressFieldState
+import com.pim.app.ui.server.ServerConnectionForm
+import com.pim.app.ui.server.ServerConnectionFormLogic
 import com.pim.core.settings.ServerSettingsStore
-import com.pim.core.settings.ServerUrlValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,12 +45,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class FirstRunServerUiState(
-    val address: String = "",
-    val warnings: Set<String> = emptySet(),
-    val error: String? = null,
+    val form: ServerAddressFieldState = ServerAddressFieldState(),
     val isBusy: Boolean = false,
+    val status: String? = null,
     val canReturnToLogin: Boolean = false
-)
+) {
+    val address: String get() = form.value
+    val warnings: Set<String> get() = form.warnings
+    val error: String? get() = form.error
+}
 
 @HiltViewModel
 class FirstRunServerViewModel @Inject constructor(
@@ -64,67 +64,57 @@ class FirstRunServerViewModel @Inject constructor(
     val state: StateFlow<FirstRunServerUiState> = _state.asStateFlow()
     private val _connected = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val connected: SharedFlow<Unit> = _connected.asSharedFlow()
+    private var connectJob: Job? = null
 
     private fun initialState(): FirstRunServerUiState {
-        val saved = serverSettingsStore.getBaseUrl()
-        val validation = ServerUrlValidator.validate(saved)
         return FirstRunServerUiState(
-            address = saved,
-            warnings = validation.warnings,
-            error = null,
-            canReturnToLogin = validation.isValid && saved.isNotBlank()
+            form = ServerConnectionFormLogic.fromPersisted(serverSettingsStore.getBaseUrl()),
+            canReturnToLogin = hasPersistedTarget(),
         )
     }
 
     fun updateAddress(value: String) {
-        val validation = ServerUrlValidator.validate(value)
         _state.update {
-            it.copy(
-                address = value,
-                warnings = validation.warnings,
-                error = validation.reasonCode?.takeUnless { validation.isValid || value.isBlank() }
-            )
+            it.copy(form = ServerConnectionFormLogic.edit(it.form, value), status = null)
         }
     }
 
     /** Re-entering this screen must reflect the currently persisted address. */
     fun reloadSavedAddress() {
-        val saved = serverSettingsStore.getBaseUrl()
-        val validation = ServerUrlValidator.validate(saved)
         _state.update {
             it.copy(
-                address = saved,
-                warnings = validation.warnings,
-                error = null,
-                canReturnToLogin = validation.isValid && saved.isNotBlank()
+                form = ServerConnectionFormLogic.fromPersisted(serverSettingsStore.getBaseUrl()),
+                status = null,
+                canReturnToLogin = hasPersistedTarget(),
             )
         }
     }
 
     fun connectAndContinue() {
         if (_state.value.isBusy) return
-        val validation = ServerUrlValidator.validate(_state.value.address)
+        val validation = ServerConnectionFormLogic.validationOf(_state.value.address)
         if (!validation.isValid) {
-            _state.update { it.copy(error = validation.reasonCode ?: "invalid-api-url") }
+            _state.update {
+                it.copy(
+                    form = it.form.copy(
+                        warnings = validation.warnings,
+                        error = ServerConnectionFormLogic.errorText(validation.reasonCode),
+                    ),
+                    status = null,
+                )
+            }
             return
         }
         val target = validation.normalizedUrl
-        viewModelScope.launch {
-            _state.update { it.copy(isBusy = true, error = null) }
-            // L09 L60: a failed address commit must stop before probing or offering login.
-            val saved = runCatching { serverSettingsStore.setBaseUrl(target) }.isSuccess
-            if (!saved) {
-                val persisted = ServerUrlValidator.validate(serverSettingsStore.getBaseUrl())
-                _state.update {
-                    it.copy(
-                        isBusy = false,
-                        error = "服务器地址无法保存，请重试。",
-                        canReturnToLogin = persisted.isValid && persisted.normalizedUrl.isNotBlank(),
-                    )
-                }
-                return@launch
+        connectJob = viewModelScope.launch {
+            _state.update {
+                it.copy(isBusy = true, status = ServerConnectionFormLogic.CONNECTING_TEXT, form = it.form.copy(error = null))
             }
-            _state.update { it.copy(canReturnToLogin = true) }
+            // L09 L53/L62 and the ccb8 review: the new address stays an unpublished
+            // draft until the probe and native-login capability check both succeed.
+            // Nothing here may bump ServerSettingsStore.changeFlow before that point,
+            // otherwise RootSessionGate could render the login form for a failed or
+            // still-pending probe.
             val probeResult = try {
                 connectionProbe.probe(target)
             } catch (cancelled: CancellationException) {
@@ -132,42 +122,77 @@ class FirstRunServerViewModel @Inject constructor(
             } catch (failure: Exception) {
                 Log.e(TAG, "First-run server probe failed", failure)
                 _state.update {
-                    it.copy(isBusy = false, error = "无法连接服务器，请检查地址和网络。")
+                    it.copy(
+                        isBusy = false,
+                        status = null,
+                        form = it.form.copy(error = "无法连接服务器，请检查地址和网络。"),
+                        canReturnToLogin = hasPersistedTarget(),
+                    )
                 }
                 return@launch
             }
-            if (!probeResult.supportsNativeLogin()) {
+            if (!ServerConnectionFormLogic.supportsNativeLogin(probeResult)) {
                 _state.update {
-                    it.copy(isBusy = false, error = probeResult.rejectionMessage())
+                    it.copy(
+                        isBusy = false,
+                        status = null,
+                        form = it.form.copy(
+                            error = ServerConnectionFormLogic.probeError(probeResult),
+                        ),
+                        canReturnToLogin = hasPersistedTarget(),
+                    )
                 }
                 return@launch
             }
-            _state.update { it.copy(isBusy = false, error = null, canReturnToLogin = true) }
+            // The probe succeeded. setBaseUrl() is the single atomic publish point:
+            // it writes the address, clears a session bound to another server, and
+            // only then bumps changeFlow. A failed write rolls the in-memory value
+            // back and throws, so the old target/session stays authoritative.
+            val saved = runCatching { serverSettingsStore.setBaseUrl(target) }
+            if (saved.isFailure) {
+                _state.update {
+                    it.copy(
+                        isBusy = false,
+                        status = null,
+                        form = it.form.copy(error = ServerConnectionFormLogic.COMMIT_FAILED_TEXT),
+                        canReturnToLogin = hasPersistedTarget(),
+                    )
+                }
+                return@launch
+            }
+            _state.update {
+                it.copy(
+                    form = ServerConnectionFormLogic.fromPersisted(serverSettingsStore.getBaseUrl()),
+                    isBusy = false,
+                    status = ServerConnectionFormLogic.CONNECTED_TEXT,
+                    canReturnToLogin = true,
+                )
+            }
             _connected.tryEmit(Unit)
         }
     }
 
+    /**
+     * Leaving first-run (for example the explicit "返回登录" action while a probe
+     * is pending) must not let the late probe result publish a server the user
+     * already abandoned. The draft address stays on screen for an explicit retry.
+     */
+    fun cancelPendingConnection() {
+        connectJob?.cancel()
+        connectJob = null
+        _state.update {
+            if (!it.isBusy) it
+            else it.copy(isBusy = false, status = null, canReturnToLogin = hasPersistedTarget())
+        }
+    }
+
+    private fun hasPersistedTarget(): Boolean {
+        val persisted = ServerConnectionFormLogic.validationOf(serverSettingsStore.getBaseUrl())
+        return persisted.isValid && persisted.normalizedUrl.isNotBlank()
+    }
+
     private companion object {
         const val TAG = "FirstRunServer"
-    }
-}
-
-private fun ConnectionProbeResult.supportsNativeLogin(): Boolean {
-    return capabilities.mobileItemResultsV1 && outcome != ConnectionProbeOutcome.Blocked
-}
-
-private fun ConnectionProbeResult.rejectionMessage(): String {
-    return when (failureKind) {
-        ConnectionFailureKind.InvalidUrl -> "API 地址无效。"
-        ConnectionFailureKind.Dns -> "无法解析服务器地址。"
-        ConnectionFailureKind.Connect -> "无法连接服务器。"
-        ConnectionFailureKind.Timeout -> "连接服务器超时。"
-        ConnectionFailureKind.Tls -> "TLS 安全连接失败。"
-        ConnectionFailureKind.Http -> safeMessage ?: "服务器返回了 HTTP 错误。"
-        ConnectionFailureKind.WrongPath -> "API 路径不正确，请使用 /api/v1/ 地址。"
-        ConnectionFailureKind.Unauthorized -> "服务器拒绝了当前会话，请重新登录。"
-        ConnectionFailureKind.IncompatibleVersion -> safeMessage ?: "服务器版本不兼容。"
-        null -> "无法连接服务器。"
     }
 }
 
@@ -178,6 +203,9 @@ fun FirstRunServerScreen(
     viewModel: FirstRunServerViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.cancelPendingConnection() }
+    }
     LaunchedEffect(Unit) {
         viewModel.reloadSavedAddress()
     }
@@ -198,51 +226,36 @@ fun FirstRunServerScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        OutlinedTextField(
-            value = state.address,
-            onValueChange = viewModel::updateAddress,
-            modifier = Modifier.fillMaxWidth().testTag("first-run-server"),
-            label = { Text("API 地址") },
-            placeholder = { Text("https://pim.example.com/api/v1/") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                keyboardType = KeyboardType.Uri
-            )
-        )
-        if (state.warnings.contains("real-device-localhost")) {
-            Text(
-                "真机上的 127.0.0.1 指向手机本机，通常无法连接你的服务器。",
-                color = MaterialTheme.colorScheme.tertiary
-            )
-        }
-        if (state.warnings.contains("cleartext-http")) {
-            Text(
-                "当前使用本机或模拟器开发地址的 HTTP 连接；正式服务器必须使用 HTTPS。",
-                color = MaterialTheme.colorScheme.tertiary
-            )
-        }
-        state.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("first-run-error"))
-        }
-        Spacer(Modifier.height(4.dp))
-        Button(
-            onClick = viewModel::connectAndContinue,
-            enabled = !state.isBusy,
-            modifier = Modifier.fillMaxWidth().testTag("first-run-connect")
+        ServerConnectionForm(
+            state = state.form,
+            isBusy = state.isBusy,
+            status = state.status,
+            addressTag = "first-run-server",
+            errorTag = "first-run-error",
+            onAddressChange = viewModel::updateAddress,
         ) {
-            if (state.isBusy) {
-                CircularProgressIndicator()
-            } else {
-                Text("连接并继续")
-            }
-        }
-        if (state.canReturnToLogin) {
-            TextButton(
-                onClick = onBackToLogin,
-                modifier = Modifier.testTag("first-run-back")
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = viewModel::connectAndContinue,
+                enabled = !state.isBusy,
+                modifier = Modifier.fillMaxWidth().testTag("first-run-connect")
             ) {
-                Text("返回登录")
+                if (state.isBusy) {
+                    CircularProgressIndicator()
+                } else {
+                    Text("连接并继续")
+                }
+            }
+            if (state.canReturnToLogin) {
+                TextButton(
+                    onClick = {
+                        viewModel.cancelPendingConnection()
+                        onBackToLogin()
+                    },
+                    modifier = Modifier.testTag("first-run-back")
+                ) {
+                    Text("返回登录")
+                }
             }
         }
         Text(

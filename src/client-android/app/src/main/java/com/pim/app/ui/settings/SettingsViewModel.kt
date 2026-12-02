@@ -26,6 +26,8 @@ import com.pim.app.schedule.ScheduleCacheStore
 import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.PolicyTransitionHistorySource
 import com.pim.app.status.PolicyTransitionSnapshot
+import com.pim.app.ui.server.ServerAddressFieldState
+import com.pim.app.ui.server.ServerConnectionFormLogic
 import com.pim.core.contract.ClientShellLatestResponse
 import com.pim.core.network.ApiService
 import com.pim.core.settings.PimServerEndpoints
@@ -59,6 +61,7 @@ data class SettingsUiState(
     val apiStatus: String? = null,
     val isLoggedIn: Boolean = false,
     val loginStatus: String? = null,
+    val loginStatusIsError: Boolean = false,
     val continuousCollectionEnabled: Boolean = false,
     val collectionStatus: String? = null,
     val isBusy: Boolean = false,
@@ -167,13 +170,13 @@ class SettingsViewModel @Inject constructor(
         reloadOperationalState()
         viewModelScope.launch {
             val address = serverSettingsStore.getBaseUrl()
-            val validation = ServerUrlValidator.validate(address)
+            val field = ServerConnectionFormLogic.fromPersisted(address)
             _state.update {
                 it.copy(
-                    apiAddress = address,
+                    apiAddress = field.value,
                     savedApiAddress = address,
-                    apiWarnings = validation.warnings,
-                    apiError = validation.reasonCode?.takeUnless { validation.isValid },
+                    apiWarnings = field.warnings,
+                    apiError = field.error,
                     isLoggedIn = hasCurrentServerSession(),
                     continuousCollectionEnabled = persistedCollectionEnabled(),
                     permissions = permissionStatusRepository.snapshot()
@@ -187,12 +190,21 @@ class SettingsViewModel @Inject constructor(
 
     fun updateApiAddress(value: String) {
         addressSaveFailed = false
-        val validation = ServerUrlValidator.validate(value)
+        val current = _state.value
+        val field = ServerConnectionFormLogic.edit(
+            ServerAddressFieldState(
+                value = current.apiAddress,
+                persistedValue = current.savedApiAddress,
+                warnings = current.apiWarnings,
+                error = current.apiError,
+            ),
+            value,
+        )
         _state.update {
             it.copy(
-                apiAddress = value,
-                apiWarnings = validation.warnings,
-                apiError = validation.reasonCode?.takeUnless { validation.isValid },
+                apiAddress = field.value,
+                apiWarnings = field.warnings,
+                apiError = field.error,
                 apiStatus = null
             )
         }
@@ -213,7 +225,7 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     apiWarnings = validation.warnings,
-                    apiError = validation.reasonCode,
+                    apiError = ServerConnectionFormLogic.errorText(validation.reasonCode),
                     apiStatus = "API 地址无效，无法保存。"
                 )
             }
@@ -251,7 +263,12 @@ class SettingsViewModel @Inject constructor(
     fun testConnection() {
         val validation = ServerUrlValidator.validate(state.value.apiAddress)
         if (!validation.isValid) {
-            _state.update { it.copy(apiError = validation.reasonCode, apiStatus = "请先输入有效的 API 地址。") }
+            _state.update {
+                it.copy(
+                    apiError = ServerConnectionFormLogic.errorText(validation.reasonCode),
+                    apiStatus = "请先输入有效的 API 地址。",
+                )
+            }
             return
         }
         if (addressSaveFailed) {
@@ -283,12 +300,18 @@ class SettingsViewModel @Inject constructor(
 
     fun login(username: String, password: String) {
         if (username.isBlank() || password.isBlank()) {
-            _state.update { it.copy(loginStatus = "请输入用户名和密码。") }
+            _state.update { it.copy(loginStatus = "请输入用户名和密码。", loginStatusIsError = true) }
             return
         }
         val validation = ServerUrlValidator.validate(state.value.apiAddress)
         if (!validation.isValid) {
-            _state.update { it.copy(apiError = validation.reasonCode, loginStatus = "请先保存有效的 API 地址。") }
+            _state.update {
+                it.copy(
+                    apiError = ServerConnectionFormLogic.errorText(validation.reasonCode),
+                    loginStatus = "请先保存有效的 API 地址。",
+                    loginStatusIsError = true,
+                )
+            }
             return
         }
         if (addressSaveFailed) {
@@ -296,6 +319,7 @@ class SettingsViewModel @Inject constructor(
                 it.copy(
                     apiError = "API 地址无法写入本地设置，请重试。",
                     loginStatus = "请先重试保存地址或取消修改。",
+                    loginStatusIsError = true,
                 )
             }
             return
@@ -305,11 +329,11 @@ class SettingsViewModel @Inject constructor(
         if (!saveApiAddress()) return
         val originAfterSave = extractOrigin(serverSettingsStore.getBaseUrl())
         if (originBeforeSave != null && originAfterSave != originBeforeSave) {
-            _state.update { it.copy(loginStatus = "服务器已更换，请重新登录。") }
+            _state.update { it.copy(loginStatus = "服务器已更换，请重新登录。", loginStatusIsError = true) }
             return
         }
         viewModelScope.launch {
-            _state.update { it.copy(isBusy = true, loginStatus = "正在登录...") }
+            _state.update { it.copy(isBusy = true, loginStatus = "正在登录...", loginStatusIsError = false) }
             runCatching {
                 when (val result = serverBoundLoginCoordinator.login(username, password)) {
                     ServerBoundLoginResult.Success -> Unit
@@ -328,6 +352,7 @@ class SettingsViewModel @Inject constructor(
                             isBusy = false,
                             isLoggedIn = hasCurrentServerSession(),
                             loginStatus = "登录成功。",
+                            loginStatusIsError = false,
                             continuousCollectionEnabled = persistedCollectionEnabled()
                         )
                     }
@@ -338,7 +363,8 @@ class SettingsViewModel @Inject constructor(
                         it.copy(
                             isBusy = false,
                             isLoggedIn = hasCurrentServerSession(),
-                            loginStatus = "登录失败，请重试"
+                            loginStatus = "登录失败，请重试",
+                            loginStatusIsError = true,
                         )
                     }
                 }
@@ -352,7 +378,8 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     isLoggedIn = hasCurrentServerSession(),
-                    loginStatus = "退出失败：安全存储暂时不可用。"
+                    loginStatus = "退出失败：安全存储暂时不可用。",
+                    loginStatusIsError = true,
                 )
             }
             return
@@ -365,6 +392,7 @@ class SettingsViewModel @Inject constructor(
             it.copy(
                 isLoggedIn = false,
                 loginStatus = "已退出登录。",
+                loginStatusIsError = false,
                 continuousCollectionEnabled = collectionIntent,
                 collectionStatus = "已退出登录，持续采集设置保持不变。"
             )
@@ -391,7 +419,7 @@ class SettingsViewModel @Inject constructor(
         val validation = ServerUrlValidator.validate(state.value.apiAddress)
         if (!validation.isValid) {
             keepCollectionOff("请先保存有效的 API 地址。") {
-                it.copy(apiError = validation.reasonCode)
+                it.copy(apiError = ServerConnectionFormLogic.errorText(validation.reasonCode))
             }
             return
         }
@@ -987,13 +1015,13 @@ class SettingsViewModel @Inject constructor(
         apiStatus: String?
     ) {
         val address = serverSettingsStore.getBaseUrl()
-        val validation = ServerUrlValidator.validate(address)
+        val field = ServerConnectionFormLogic.fromPersisted(address)
         _state.update {
             it.copy(
-                apiAddress = address,
+                apiAddress = field.value,
                 savedApiAddress = address,
-                apiWarnings = validation.warnings,
-                apiError = apiError ?: validation.reasonCode?.takeUnless { validation.isValid },
+                apiWarnings = field.warnings,
+                apiError = apiError ?: field.error,
                 apiStatus = apiStatus,
                 isLoggedIn = hasCurrentServerSession(),
                 continuousCollectionEnabled = persistedCollectionEnabled()

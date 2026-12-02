@@ -7,16 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,10 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -36,6 +24,7 @@ import androidx.lifecycle.viewModelScope
 import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginResult
 import com.pim.core.settings.ServerSettingsStore
+import com.pim.app.ui.server.AccountCredentialsForm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -172,55 +161,23 @@ fun LoginScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("login-server")
         )
-        OutlinedTextField(
-            value = state.username,
-            onValueChange = viewModel::updateUsername,
-            modifier = Modifier.fillMaxWidth().testTag("login-username"),
-            label = { Text("用户名或邮箱") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
+        AccountCredentialsForm(
+            username = state.username,
+            password = state.password,
+            showPassword = state.showPassword,
+            isBusy = state.isBusy,
+            status = state.error,
+            statusIsError = true,
+            usernameTag = "login-username",
+            passwordTag = "login-password",
+            toggleTag = "login-password-toggle",
+            submitTag = "login-submit",
+            statusTag = "login-error",
+            onUsernameChange = viewModel::updateUsername,
+            onPasswordChange = viewModel::updatePassword,
+            onTogglePassword = viewModel::togglePasswordVisibility,
+            onSubmit = viewModel::login,
         )
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = viewModel::updatePassword,
-            modifier = Modifier.fillMaxWidth().testTag("login-password"),
-            label = { Text("密码") },
-            singleLine = true,
-            visualTransformation = if (state.showPassword) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                keyboardType = KeyboardType.Password
-            ),
-            trailingIcon = {
-                IconButton(
-                    onClick = viewModel::togglePasswordVisibility,
-                    modifier = Modifier.testTag("login-password-toggle")
-                ) {
-                    Icon(
-                        if (state.showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = if (state.showPassword) "隐藏密码" else "显示密码"
-                    )
-                }
-            }
-        )
-        state.error?.let {
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("login-error")
-            )
-        }
-        Button(
-            onClick = viewModel::login,
-            enabled = !state.isBusy && state.username.isNotBlank() && state.password.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().testTag("login-submit")
-        ) {
-            Text(if (state.isBusy) "登录中" else "登录")
-        }
         Text(
             "已有有效登录会自动恢复；断网时保留原会话并使用本机缓存。",
             style = MaterialTheme.typography.bodySmall,

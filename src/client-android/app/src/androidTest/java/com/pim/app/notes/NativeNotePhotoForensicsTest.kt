@@ -607,12 +607,13 @@ class NativeNotePhotoForensicsTest {
             compose.onAllNodesWithTag("markdown-$markdownId").fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnUiThread {
-            val editor = descendants(compose.activity.window.decorView)
+            val decor = checkNotNull(editor).window.decorView
+            val editorView = descendants(decor)
                 .filterIsInstance<MarkdownEditText>()
                 .first { it.text.toString() == expected }
-            editor.clearFocus()
-            editor.requestFocus()
-            editor.setSelection(offset.coerceIn(0, editor.length()))
+            editorView.clearFocus()
+            editorView.requestFocus()
+            editorView.setSelection(offset.coerceIn(0, editorView.length()))
         }
         compose.waitForIdle()
     }

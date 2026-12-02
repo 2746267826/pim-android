@@ -226,11 +226,6 @@ fun NativeNotesScreen(
                             Modifier.weight(1f).fillMaxHeight(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            NoteReadingTabs(
-                                selected = readingTab,
-                                onSelected = { readingTab = it },
-                                modifier = Modifier.widthIn(max = d.noteDocumentMaxWidth).fillMaxWidth(),
-                            )
                             LazyColumn(
                                 Modifier.weight(1f).widthIn(max = d.noteDocumentMaxWidth).fillMaxWidth()
                                     .onGloballyPositioned { viewportBounds = it.boundsInRoot() }
@@ -240,6 +235,12 @@ fun NativeNotesScreen(
                             ) {
                                 item(key = "heading") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                        // Keep the reading tabs inside the document viewport so the page
+                                        // keeps its "document owns the screen" geometry on compact phones.
+                                        NoteReadingTabs(
+                                            selected = readingTab,
+                                            onSelected = { readingTab = it },
+                                        )
                                         val current = landing
                                         if (readingTab == NoteReadingTab.Document && current != null &&
                                             current.field !in setOf("summary", "overview", "tags", "title") &&

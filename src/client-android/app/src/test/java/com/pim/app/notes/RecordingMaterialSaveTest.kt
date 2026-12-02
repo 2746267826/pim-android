@@ -350,6 +350,79 @@ class RecordingMaterialSaveTest {
     }
 
     @Test
+    fun repositoryWriteUsesTheSameFrozenBaselineForOldLedger() = runBlocking {
+        val materials = NoteMaterialStore.at(app.noBackupFilesDir)
+        val h = harness(materials)
+        val id = h.seedNote()
+        val session = h.seedRecording(id, problem = RecordingProblem.Input)
+        val firstSaveAt = h.clock(id) + 1_000
+        assertTrue(h.notes.recordMaterialSave(id, firstSaveAt, listOf(session.id)))
+        h.notes.checkpoint(id)
+        val oldLedger = h.notes.state.value.documents.getValue(id)
+        assertNull(oldLedger.materialSavedSamples[session.id])
+        val frozen = materials.create(oldLedger, listOf(session))
+        seededMaterials += frozen.id
+        val known = materializedRecordingSamples(materials.entries(), id)
+        assertEquals(mapOf(session.id to session.samples), known)
+
+        val continued = h.continueRecording(session, RecordingPolicy.SAMPLE_RATE / 2)
+        val secondSaveAt = firstSaveAt + 20_000
+        assertTrue(
+            "仓库写入必须接受协调器已确认的旧账本冻结基线",
+            h.notes.recordMaterialSave(
+                id,
+                secondSaveAt,
+                mapOf(session.id to continued.samples),
+                knownSamples = known,
+            ),
+        )
+        val saved = h.notes.state.value.documents.getValue(id)
+        assertEquals(secondSaveAt, saved.lastEditedAtMillis)
+        assertEquals(firstSaveAt, saved.materialSavedRecordings.getValue(session.id))
+        assertEquals(continued.samples, saved.materialSavedSamples.getValue(session.id))
+        assertFalse(
+            "仓库写入对同一样本数必须继续拒绝",
+            h.notes.recordMaterialSave(
+                id,
+                secondSaveAt + 1_000,
+                mapOf(session.id to continued.samples),
+                knownSamples = known,
+            ),
+        )
+        assertEquals(secondSaveAt, h.clock(id))
+    }
+
+    @Test
+    fun oldLedgerWholeNoteFinishUsesTheFrozenBaseline() = runBlocking {
+        val materials = NoteMaterialStore.at(app.noBackupFilesDir)
+        val h = harness(materials)
+        val id = h.seedNote()
+        val session = h.seedRecording(id, problem = RecordingProblem.Input)
+        val firstSaveAt = h.clock(id) + 1_000
+        assertTrue(h.notes.recordMaterialSave(id, firstSaveAt, listOf(session.id)))
+        h.notes.checkpoint(id)
+        val oldLedger = h.notes.state.value.documents.getValue(id)
+        assertNull(oldLedger.materialSavedSamples[session.id])
+        val frozen = materials.create(oldLedger, listOf(session))
+        seededMaterials += frozen.id
+
+        val (zeroPlan, zeroSnapshot) = h.coordinator.accountWholeNoteFinish(id, firstSaveAt + 5_000)
+        assertEquals(listOf(session.id), zeroPlan.included.map { it.id })
+        assertEquals("零新增整篇结束不得推进", firstSaveAt, zeroSnapshot.lastEditedAtMillis)
+        assertEquals(mapOf(session.id to firstSaveAt), zeroSnapshot.materialSavedRecordings)
+        assertNull(zeroSnapshot.materialSavedSamples[session.id])
+
+        val continued = h.continueRecording(session, RecordingPolicy.SAMPLE_RATE / 2)
+        val secondSaveAt = firstSaveAt + 20_000
+        val (plan, snapshot) = h.coordinator.accountWholeNoteFinish(id, secondSaveAt)
+        assertEquals(listOf(continued.id), plan.included.map { it.id })
+        assertEquals(secondSaveAt, snapshot.lastEditedAtMillis)
+        assertEquals(firstSaveAt, snapshot.materialSavedRecordings.getValue(session.id))
+        assertEquals(continued.samples, snapshot.materialSavedSamples.getValue(session.id))
+        assertTrue(snapshot.source.containsKey("endedAtMillis"))
+    }
+
+    @Test
     fun packageClockIsTheEditClockAndLegacyUnknownStaysOnCreation() = runBlocking {
         val materials = NoteMaterialStore.at(app.noBackupFilesDir)
         val h = harness()

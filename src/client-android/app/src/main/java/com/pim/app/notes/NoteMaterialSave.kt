@@ -45,6 +45,7 @@ class NoteMaterialSaveCoordinator internal constructor(
                     noteId,
                     savedAtMillis,
                     mapOf(session.id to session.samples),
+                    knownSamples = frozen,
                 )
                 if (advanced) notes.checkpoint(noteId)
                 advanced
@@ -72,7 +73,7 @@ class NoteMaterialSaveCoordinator internal constructor(
                 session.takeIf { hasNewAudio(note, it, frozen, legacy) }
                     ?.let { it.id to it.samples }
             }.toMap()
-            notes.recordMaterialSave(noteId, savedAtMillis, fresh) { current ->
+            notes.recordMaterialSave(noteId, savedAtMillis, fresh, knownSamples = frozen) { current ->
                 if (current.source.containsKey("endedAtMillis")) current
                 else current.copy(source = JsonObject(current.source + (
                     "endedAtMillis" to JsonPrimitive(endedAtMillis))))
@@ -90,9 +91,11 @@ class NoteMaterialSaveCoordinator internal constructor(
     ): Boolean {
         val ledgerSamples = note.materialSavedSamples[session.id]
         if (session.id in note.materialSavedRecordings && ledgerSamples == null) {
-            // 旧账本只有会话身份，没有样本数。按“已计入但样本未知”处理，避免升级后把同一次
-            // 保存重复计一次；新账本会同时写入样本数，后续新增音频仍可再次推进。
-            return false
+            // 旧账本只有会话身份，没有样本数。若冻结包已保存这次录音的原样本数，就以它
+            // 作为基线区分零新增与真实新增；没有基线时仍按“已计入但样本未知”处理，避免
+            // 升级后把同一次保存重复计一次。
+            val frozenSamples = frozen[session.id] ?: return false
+            return session.samples > frozenSamples
         }
         val known = maxOf(ledgerSamples ?: 0L, frozen[session.id] ?: 0L)
         if (known > 0L) return session.samples > known

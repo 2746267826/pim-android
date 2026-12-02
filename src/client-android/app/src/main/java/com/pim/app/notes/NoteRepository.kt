@@ -183,19 +183,21 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     /**
      * 材料保存的持久记账入口：新的录音会话身份、实际样本数与本次保存时钟一起写进当前
      * 文档，随后由 [checkpoint] 一次性原子落盘。没有新会话时只执行 [transform]（例如写
-     * endedAtMillis），不推进“最后编辑”。返回是否真的计入了新的实际音频。
+     * endedAtMillis），不推进“最后编辑”。[knownSamples] 是冻结包/已保存材料的样本基线，
+     * 供旧账本只有会话身份、没有样本数时判断真实新增。返回是否真的计入了新的实际音频。
      */
     @Synchronized fun recordMaterialSave(
         id: String,
         savedAtMillis: Long,
         sessionSamples: Map<String, Long>,
+        knownSamples: Map<String, Long> = emptyMap(),
         transform: (NoteDocument) -> NoteDocument = { it },
     ): Boolean {
-        require(savedAtMillis >= 0 && sessionSamples.values.all { it >= 0 })
+        require(savedAtMillis >= 0 && sessionSamples.values.all { it >= 0 } && knownSamples.values.all { it >= 0 })
         val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
         val transformed = transform(old)
         val fresh = sessionSamples.filter { (sessionId, samples) ->
-            old.hasNewMaterialAudio(sessionId, samples)
+            old.hasNewMaterialAudio(sessionId, samples, knownSamples)
         }
         if (fresh.isEmpty()) {
             if (transformed.source != old.source) commit(transformed)
@@ -226,12 +228,18 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         return true
     }
 
-    private fun NoteDocument.hasNewMaterialAudio(sessionId: String, samples: Long): Boolean {
+    private fun NoteDocument.hasNewMaterialAudio(
+        sessionId: String,
+        samples: Long,
+        knownSamples: Map<String, Long>,
+    ): Boolean {
         if (sessionId !in materialSavedRecordings) return true
-        // 旧账本只有会话身份，没有样本数；把它当作“已计入但样本未知”，宁可不再推进，
-        // 也不把升级后的同一次保存重复计一次。新账本会同时写入样本数。
-        val accounted = materialSavedSamples[sessionId] ?: return false
-        return samples > accounted
+        // 旧账本只有会话身份，没有样本数；冻结包/已保存材料中的原样本数可作为基线。
+        // 两边都没有时才按“已计入但样本未知”拒绝，避免升级后重复计同一次保存。
+        val accounted = materialSavedSamples[sessionId]
+        val frozen = knownSamples[sessionId]
+        if (accounted == null && frozen == null) return false
+        return samples > maxOf(accounted ?: 0L, frozen ?: 0L)
     }
 
     private fun commit(transformed: NoteDocument) {

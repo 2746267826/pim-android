@@ -22,7 +22,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [26, 27, 28, 29]
+        include:
+          - api: 26
+            target: google_apis
+          - api: 27
+            target: default
+          - api: 28
+            target: default
+          - api: 29
+            target: default
     defaults:
       run:
         working-directory: src/client-android
@@ -81,7 +89,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          target: default
+          target: ${{ matrix.target }}
           arch: x86_64
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none

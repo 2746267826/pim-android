@@ -27,6 +27,10 @@ run_suite() {
   )
   if [ "$keep_state" = "true" ]; then
     args+=("-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaKeepState=true")
+    # AGP normally uninstalls the app and test APK after connectedAndroidTest. The
+    # restart fixture needs the app data (including no_backup/) to survive until the
+    # second instrumentation process, so keep both APKs installed between phases.
+    args+=("-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true")
   fi
   echo "===== suite ${name} =====" | tee -a gradle-connected.log
   ./gradlew "${args[@]}" 2>&1 | tee -a gradle-connected.log
@@ -40,10 +44,16 @@ run_suite() {
 }
 
 run_suite restart-prepare "$RESTART_PREPARE" true
+adb shell pm path com.pim.app > app/build/outputs/qa/restart-package-after-prepare.txt 2>&1 || true
+adb shell run-as com.pim.app ls -l no_backup/q07-f09-process-restart.properties \
+  > app/build/outputs/qa/restart-marker-after-prepare.txt 2>&1 || true
+adb shell run-as com.pim.app cat no_backup/q07-f09-process-restart.properties \
+  > app/build/outputs/qa/restart-marker-after-prepare.properties 2>&1 || true
 adb shell pidof com.pim.app > app/build/outputs/qa/restart-process-before.txt 2>&1 || true
 adb shell am force-stop com.pim.app
 sleep 2
 adb shell pidof com.pim.app > app/build/outputs/qa/restart-process-after-force-stop.txt 2>&1 || true
+adb shell pm path com.pim.app > app/build/outputs/qa/restart-package-after-force-stop.txt 2>&1 || true
 run_suite restart-verify "$RESTART_VERIFY" true
 run_suite regular "$REGULAR_CLASSES" false
 

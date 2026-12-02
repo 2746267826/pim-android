@@ -607,6 +607,8 @@ class NativeNoteUploadTest {
         val sharedAssets = (snapshot.files + sharedSnapshot.files).map { it.sha256 }.distinct()
 
         val cache = NoteEphemeralCache.at(context)
+        val prefault = cache.clear()
+        assertTrue("临时缓存前置隔离失败：${prefault.failures}", prefault.succeeded)
         val thumbnail = cache.thumbnailFor(photoFile)
         assertNotNull("缩略图缓存应可生成", thumbnail)
         val session = snapshot.recordings.single()
@@ -783,8 +785,8 @@ class NativeNoteUploadTest {
         assertTrue("原冲突任务不得被合并稿改写", jobs.read(job.id).phase == NoteUploadPhase.Conflict)
         assertTrue("原冲突本机正文必须保留", noteFolder.isDirectory)
         assertTrue("原冲突候选固定版本必须保留", versionCFolder.isDirectory)
-        assertEquals("C", runBlocking { reader().getNoteMaterialVersion(fixture.versionC).data!! }.upload.phase)
-        assertEquals("B", runBlocking { reader().getNoteMaterialVersion(fixture.versionB).data!! }.upload.phase)
+        assertEquals("Conflict", runBlocking { reader().getNoteMaterialVersion(fixture.versionC).data!! }.upload.phase)
+        assertEquals("Uploaded", runBlocking { reader().getNoteMaterialVersion(fixture.versionB).data!! }.upload.phase)
         event(
             "conflict-merge-adopted note=$mergedId source=${fixture.noteId} " +
                 "photos=${merged.blocks.count { it.string("kind") == "photo" }} local=$localMergedId",
@@ -833,7 +835,7 @@ class NativeNoteUploadTest {
             File(context.noBackupFilesDir, "notes/${serverSide.noteId}").isDirectory)
         assertTrue("未选中的本机候选固定版本必须保留",
             File(context.noBackupFilesDir, "note-material-versions/${serverSide.versionC}").isDirectory)
-        assertEquals("C", runBlocking { reader().getNoteMaterialVersion(serverSide.versionC).data!! }.upload.phase)
+        assertEquals("Conflict", runBlocking { reader().getNoteMaterialVersion(serverSide.versionC).data!! }.upload.phase)
         assertEquals(serverSide.versionB, runBlocking { reader().getCurrentNativeNoteVersion(serverSide.noteId).data!! }.upload.versionId)
         event(
             "conflict-panel-keep-server job=${serverSide.job.id} selected=${serverSide.versionB} " +
@@ -864,7 +866,7 @@ class NativeNoteUploadTest {
         assertNotNull("本机选边必须有本机明确解决回执", localChoice.localResolutionEvidence)
         assertTrue("服务端必须确认本机选中的版本为 current", localChoice.serverUpload?.isCurrent == true)
         assertEquals(localSide.versionC, localChoice.serverUpload?.currentVersionId)
-        assertEquals("C", runBlocking { reader().getNoteMaterialVersion(localSide.versionC).data!! }.upload.phase)
+        assertEquals("Uploaded", runBlocking { reader().getNoteMaterialVersion(localSide.versionC).data!! }.upload.phase)
         assertEquals(localSide.versionC, runBlocking {
             reader().getCurrentNativeNoteVersion(localSide.noteId).data!!.upload.versionId
         })
@@ -1692,7 +1694,7 @@ class NativeNoteUploadTest {
         val conflict = awaitPhase(versionC, NoteUploadPhase.Conflict)
         assertEquals("Conflict", conflict.serverUpload?.phase)
         assertTrue(conflict.serverUpload?.hasConflict == true)
-        assertEquals("B", runBlocking { reader().getNoteMaterialVersion(versionB).data!! }.upload.phase)
+        assertEquals("Uploaded", runBlocking { reader().getNoteMaterialVersion(versionB).data!! }.upload.phase)
         event(
             "conflict-photo-fixture note=$noteId a=$versionA b=$versionB c=$versionC job=${conflict.id} " +
                 "localPhoto=${localPhoto.string("assetId")} remotePhoto=${remotePhoto.string("assetId")}",

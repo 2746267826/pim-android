@@ -8,17 +8,24 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
@@ -31,6 +38,9 @@ data class NoteImportQuarantineSummary(
 
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
+    internal var noteManifestWriteHookForTest: (() -> Unit)? = null
+    internal var noteManifestAfterFsyncHookForTest: (() -> Unit)? = null
+    internal var noteManifestAfterFinishHookForTest: (() -> Unit)? = null
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
@@ -40,10 +50,13 @@ class NoteFileStore(private val root: File) {
     }
 
     fun readInsertion(token: String): NoteInsertion = NoteJson.decodeFromString<NoteInsertion>(
-        AtomicFile(insertionFile(token)).readFully().toString(Charsets.UTF_8)
+        committedBytes(insertionFile(token)).toString(Charsets.UTF_8)
     ).also { it.validate() }
 
-    fun removeInsertion(token: String) { AtomicFile(insertionFile(token)).delete() }
+    fun removeInsertion(token: String) {
+        val file = insertionFile(token)
+        locksFor(file).writer.withLock { AtomicFile(file).delete() }
+    }
 
     private fun insertionFile(token: String): File {
         require(validNoteId(token))
@@ -66,17 +79,27 @@ class NoteFileStore(private val root: File) {
                 .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
         }
 
-    fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
+    fun read(id: String) = NoteDocument.decode(committedBytes(File(directory(id), "note.json")).toString(Charsets.UTF_8))
         .also { require(it.id == id) }
 
     /** Reads every intact block even when one ink payload is damaged; that card degrades alone. */
     fun readRecoverable(id: String) = NoteDocument.decodeRecoverable(
-        AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8),
+        committedBytes(File(directory(id), "note.json")).toString(Charsets.UTF_8),
     ).also { require(it.id == id) }
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
         note.validate()
+        val manifest = File(directory(note.id), "note.json")
+        val locks = locksFor(manifest)
+        locks.writer.withLock {
+            locks.commit.writeLock().withLock {
+                installCloudDocumentLocked(note, files)
+            }
+        }
+    }
+
+    private fun installCloudDocumentLocked(note: NoteDocument, files: Map<String, ByteArray>) {
         val folder = directory(note.id)
         require(!folder.exists()) { "Local note already exists; refusing to replace it" }
         val expected = note.blocks.mapNotNull { block -> when (block.string("kind")) {
@@ -127,18 +150,20 @@ class NoteFileStore(private val root: File) {
     /** Returns null only when the entire stable-ID directory is definitely absent. */
     fun readForCreate(id: String): NoteDocument? {
         val folder = directory(id)
-        val folderAttributes = try {
-            Files.readAttributes(folder.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-        } catch (_: NoSuchFileException) {
-            return null
-        }
-        require(folderAttributes.isDirectory) { "Stable note target exists but is not a readable note directory" }
         val manifest = File(folder, "note.json")
         val backup = File(folder, "note.json.bak")
-        require(existsDefinitely(manifest) || existsDefinitely(backup)) {
-            "Stable note target already contains local material without a readable note manifest; refusing overwrite"
+        return locksFor(manifest).commit.readLock().withLock {
+            val folderAttributes = try {
+                Files.readAttributes(folder.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            } catch (_: NoSuchFileException) {
+                return@withLock null
+            }
+            require(folderAttributes.isDirectory) { "Stable note target exists but is not a readable note directory" }
+            require(existsDefinitely(manifest) || existsDefinitely(backup)) {
+                "Stable note target already contains local material without a readable note manifest; refusing overwrite"
+            }
+            read(id)
         }
-        return read(id)
     }
 
     private fun existsDefinitely(file: File): Boolean = try {
@@ -151,14 +176,28 @@ class NoteFileStore(private val root: File) {
     @Synchronized fun save(note: NoteDocument) {
         note.validateForSave()
         val folder = directory(note.id).apply { check(isDirectory || mkdirs()) }
-        val manifest = AtomicFile(File(folder, "note.json"))
-        if (manifest.baseFile.exists() || File(folder, "note.json.bak").exists()) {
-            val existing = readRecoverable(note.id)
-            require(existing.revision < note.revision || existing.source == note.source) { "Refusing stale document write" }
+        val manifestFile = File(folder, "note.json")
+        locksFor(manifestFile).writer.withLock {
+            if (manifestFile.exists() || File(folder, "note.json.bak").exists()) {
+                val existing = readRecoverable(note.id)
+                require(existing.revision < note.revision || existing.source == note.source) {
+                    "Refusing stale document write"
+                }
+            }
+            prepareInk(note)
+            noteManifestWriteHookForTest?.let { hook ->
+                noteManifestWriteHookForTest = null
+                hook()
+            }
+            val afterFsync = noteManifestAfterFsyncHookForTest
+            noteManifestAfterFsyncHookForTest = null
+            val afterFinish = noteManifestAfterFinishHookForTest
+            noteManifestAfterFinishHookForTest = null
+            // The editable source is authoritative; previews are regenerable, version-specific projections.
+            atomicWrite(manifestFile, afterFsync, afterFinish) {
+                it.write(note.source.toString().toByteArray(Charsets.UTF_8))
+            }
         }
-        prepareInk(note)
-        // The editable source is authoritative; previews are regenerable, version-specific projections.
-        atomicWrite(File(folder, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
     }
 
     private fun prepareInk(note: NoteDocument, regenerate: Boolean = false) {
@@ -503,13 +542,105 @@ class NoteFileStore(private val root: File) {
 
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
 
-    private fun atomicWrite(file: File, write: (OutputStream) -> Unit) {
+    /**
+     * Android 14 AtomicFile.finishWrite() only logs a failed final rename, while API 26-29
+     * writes the base file directly and only logs a failed .bak deletion. This writer uses a
+     * private .new staging file on every API level, verifies the exact committed bytes, and
+     * refuses to report success while a legacy .bak could roll the next read back.
+     * Readers bypass AtomicFile.openRead(), which promotes .bak over a confirmed base file.
+     */
+    private fun atomicWrite(
+        file: File,
+        afterFsync: (() -> Unit)? = null,
+        afterFinish: (() -> Unit)? = null,
+        write: (OutputStream) -> Unit,
+    ) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
-        val atomic = AtomicFile(file)
-        val stream = atomic.startWrite()
-        try { write(stream); stream.fd.sync(); atomic.finishWrite(stream) }
-        catch (error: Exception) { atomic.failWrite(stream); throw error }
+        val locks = locksFor(file)
+        locks.writer.withLock {
+            val legacy = File(file.path + ".bak")
+            retireLegacyBackup(file, legacy, locks)
+            val staged = File(file.path + ".new")
+            if (staged.isFile && !staged.delete()) {
+                throw IOException("Cannot remove stale atomic staging file: ${staged.name}")
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var stream: FileOutputStream? = null
+            try {
+                val opened = FileOutputStream(staged)
+                stream = opened
+                val output = DigestOutputStream(opened, digest)
+                write(output)
+                output.flush()
+                opened.fd.sync()
+                opened.close()
+                stream = null
+                afterFsync?.invoke()
+                locks.commit.writeLock().withLock {
+                    if (!staged.renameTo(file)) {
+                        throw IOException("Atomic write was not confirmed on disk: ${file.name}")
+                    }
+                }
+            } catch (error: Exception) {
+                stream?.let { runCatching { it.close() } }
+                if (staged.isFile) runCatching { staged.delete() }
+                throw error
+            }
+            afterFinish?.invoke()
+            val actual = runCatching {
+                locks.commit.readLock().withLock {
+                    file.inputStream().use { input ->
+                        val actualDigest = MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            actualDigest.update(buffer, 0, count)
+                        }
+                        actualDigest.digest()
+                    }
+                }
+            }.getOrNull()
+            if (actual == null || !MessageDigest.isEqual(digest.digest(), actual)) {
+                throw IOException("Atomic write was not confirmed on disk: ${file.name}")
+            }
+            // A backup that survives the final replacement is a recoverable older revision to
+            // AtomicFile.openRead(). Never report this state as a durable save; the retry path
+            // retires it first and verifies the deletion.
+            if (legacy.exists()) {
+                throw IOException("Atomic write left a stale backup: ${legacy.name}")
+            }
+        }
     }
+
+    /**
+     * Runs with the writer lock held, so an in-flight .new file is never touched. A legacy
+     * .bak is recovered only when the base file is absent; otherwise it is retired only after
+     * a verified delete. This prevents API 26-29's surviving .bak from rolling back a base
+     * file that was already confirmed as the new revision.
+     */
+    private fun retireLegacyBackup(file: File, legacy: File, locks: AtomicFileLocks) {
+        if (!legacy.exists()) return
+        locks.commit.writeLock().withLock {
+            if (!legacy.exists()) return@withLock
+            if (!file.exists()) {
+                check(legacy.renameTo(file)) { "Cannot recover legacy atomic file ${file.name}" }
+            } else {
+                check(legacy.delete() && !legacy.exists()) {
+                    "Cannot retire stale atomic backup ${legacy.name}"
+                }
+            }
+        }
+    }
+
+    private fun committedBytes(file: File): ByteArray =
+        locksFor(file).commit.readLock().withLock {
+            if (!file.isFile) {
+                val legacy = File(file.path + ".bak")
+                if (legacy.isFile) return@withLock legacy.readBytes()
+            }
+            file.readBytes()
+        }
 
     private fun retainImportFailure(staging: File, importRoot: File, id: String): Boolean {
         if (!importRoot.isDirectory && !importRoot.mkdirs()) return false
@@ -558,6 +689,18 @@ class NoteFileStore(private val root: File) {
         .sumOf { it.length() }
 
     companion object {
+        private val atomicFileLocks = ConcurrentHashMap<String, AtomicFileLocks>()
+
+        private class AtomicFileLocks {
+            val writer = ReentrantLock()
+            val commit = ReentrantReadWriteLock()
+        }
+
+        private fun locksFor(file: File): AtomicFileLocks {
+            val key = runCatching { file.canonicalPath }.getOrElse { file.absoluteFile.normalize().path }
+            return atomicFileLocks.computeIfAbsent(key) { AtomicFileLocks() }
+        }
+
         const val MAX_PHOTO_BYTES = 32 * 1024 * 1024L
         const val MAX_CLOUD_RESTORE_BYTES = 192L * 1024 * 1024
         const val MAX_QUARANTINE_ENTRIES = 2

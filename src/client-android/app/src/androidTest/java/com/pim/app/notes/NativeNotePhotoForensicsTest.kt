@@ -494,8 +494,8 @@ class NativeNotePhotoForensicsTest {
 
     private fun download(versionId: String, index: Int): ByteArray = runBlocking {
         val response = reader().downloadNoteMaterialFile(versionId, index)
-        check(response.isSuccessful) { "Cloud material download failed (${response.code})" }
-        checkNotNull(response.body).bytes()
+        check(response.isSuccessful) { "Cloud material download failed (${response.code()})" }
+        checkNotNull(response.body()).bytes()
     }
 
     private fun reader(): ApiService {

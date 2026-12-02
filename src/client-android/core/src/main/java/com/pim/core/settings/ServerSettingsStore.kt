@@ -22,6 +22,12 @@ class ServerSessionClearException(
     cause: Throwable? = null
 ) : IllegalStateException(message, cause)
 
+class ServerAddressCommitException(
+    message: String,
+    val memoryRolledBack: Boolean,
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)
+
 @Singleton
 class ServerSettingsStore @Inject constructor(
     @ApplicationContext context: Context,
@@ -54,7 +60,29 @@ class ServerSettingsStore @Inject constructor(
             .putString(KEY_SERVER_BASE_URL, normalized)
             .commit()
         if (!committed) {
-            throw IllegalStateException("API address could not be persisted")
+            // Android 14's SharedPreferencesImpl calls commitToMemory() before the disk
+            // write. A false result therefore does not mean the process still sees the old
+            // target. Restore the previous value before this failure can leak into readers.
+            val rolledBack = prefs.edit()
+                .apply {
+                    if (previousUrl.isBlank()) remove(KEY_SERVER_BASE_URL)
+                    else putString(KEY_SERVER_BASE_URL, previousUrl)
+                }
+                .commit()
+            if (!rolledBack) {
+                // commitToMemory() still runs synchronously for apply(), so this is the last
+                // safe in-process restoration even when the disk write itself keeps failing.
+                prefs.edit()
+                    .apply {
+                        if (previousUrl.isBlank()) remove(KEY_SERVER_BASE_URL)
+                        else putString(KEY_SERVER_BASE_URL, previousUrl)
+                    }
+                    .apply()
+            }
+            throw ServerAddressCommitException(
+                "API address could not be persisted; previous target restored",
+                memoryRolledBack = true,
+            )
         }
 
         val session = authSessionStore.snapshot()

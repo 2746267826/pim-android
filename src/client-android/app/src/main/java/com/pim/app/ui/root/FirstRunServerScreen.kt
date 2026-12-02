@@ -111,6 +111,20 @@ class FirstRunServerViewModel @Inject constructor(
         val target = validation.normalizedUrl
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true, error = null) }
+            // L09 L60: a failed address commit must stop before probing or offering login.
+            val saved = runCatching { serverSettingsStore.setBaseUrl(target) }.isSuccess
+            if (!saved) {
+                val persisted = ServerUrlValidator.validate(serverSettingsStore.getBaseUrl())
+                _state.update {
+                    it.copy(
+                        isBusy = false,
+                        error = "服务器地址无法保存，请重试。",
+                        canReturnToLogin = persisted.isValid && persisted.normalizedUrl.isNotBlank(),
+                    )
+                }
+                return@launch
+            }
+            _state.update { it.copy(canReturnToLogin = true) }
             val probeResult = try {
                 connectionProbe.probe(target)
             } catch (cancelled: CancellationException) {
@@ -128,20 +142,8 @@ class FirstRunServerViewModel @Inject constructor(
                 }
                 return@launch
             }
-            val saved = runCatching { serverSettingsStore.setBaseUrl(target) }.isSuccess
-            _state.update {
-                if (saved) {
-                    it.copy(isBusy = false, error = null, canReturnToLogin = true)
-                } else {
-                    val persisted = ServerUrlValidator.validate(serverSettingsStore.getBaseUrl())
-                    it.copy(
-                        isBusy = false,
-                        error = "服务器地址无法保存，请重试。",
-                        canReturnToLogin = persisted.isValid && persisted.normalizedUrl.isNotBlank()
-                    )
-                }
-            }
-            if (saved) _connected.tryEmit(Unit)
+            _state.update { it.copy(isBusy = false, error = null, canReturnToLogin = true) }
+            _connected.tryEmit(Unit)
         }
     }
 

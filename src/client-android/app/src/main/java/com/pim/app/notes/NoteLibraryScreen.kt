@@ -43,6 +43,7 @@ internal fun NoteLibraryScreen(
     onOpenCloudNote: (String) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
+    val scopedUploads = uploads.forTarget(currentTarget)
     var search by rememberSaveable { mutableStateOf("") }
     var showMore by rememberSaveable { mutableStateOf(false) }
     var showTopMore by rememberSaveable { mutableStateOf(false) }
@@ -79,8 +80,8 @@ internal fun NoteLibraryScreen(
                                 text = {
                                     Text(
                                         when {
-                                            uploads.loadFailed -> "上传记录 · 读取失败"
-                                            uploads.jobs.isNotEmpty() -> "上传记录 · ${uploads.jobs.size} 个"
+                                            scopedUploads.loadFailed -> "上传记录 · 读取失败"
+                                            scopedUploads.jobs.isNotEmpty() -> "上传记录 · ${scopedUploads.jobs.size} 个"
                                             else -> "上传记录"
                                         },
                                     )
@@ -107,13 +108,19 @@ internal fun NoteLibraryScreen(
                         PimStatusTone.Warning,
                     )
                 }
+                if (state.unattributedLegacyCount > 0) {
+                    PimStatusBanner(
+                        "有 ${state.unattributedLegacyCount} 篇旧笔记无法确认原账号和服务器，原件保留但不在当前列表显示。",
+                        PimStatusTone.Info,
+                    )
+                }
                 Spacer(Modifier.height(d.spaceMedium))
                 OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
             }
             if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
-            recording.session?.takeIf { it.active && it.noteId != null }?.let { session ->
+            recording.session?.takeIf { it.active && it.noteId != null && state.documents.containsKey(it.noteId) }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"
                 item {
                     OutlinedCard(onClick = { onOpen(session.noteId) }, modifier = Modifier.fillMaxWidth()) {
@@ -148,7 +155,7 @@ internal fun NoteLibraryScreen(
             if (state.loaded && entries.isEmpty() && state.entries.isNotEmpty()) item { Text("没有匹配的本机笔记", style = MaterialTheme.typography.bodyMedium) }
             items(entries, key = { it.id }) { entry ->
                 val note = state.documents[entry.id]
-                val uploadNotice = noteUploadNotice(latestUploadJobForNote(uploads.jobs, entry.id))
+                val uploadNotice = noteUploadNotice(latestUploadJobForNote(scopedUploads.jobs, entry.id))
                 OutlinedCard(
                     onClick = { onOpen(entry.id) }, enabled = !entry.damaged && !busy,
                     modifier = Modifier.fillMaxWidth().testTag("note-open-${entry.id}"),
@@ -276,7 +283,7 @@ internal fun NoteLibraryScreen(
     }
     if (showUploadHistory) {
         NoteUploadHistoryDialog(
-            state = uploads,
+            state = scopedUploads,
             target = currentTarget,
             focusNoteId = uploadHistoryNoteId,
             focusTitle = uploadHistoryNoteId?.let { noteDisplayTitle(state, it) },

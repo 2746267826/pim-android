@@ -5,6 +5,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.util.AtomicFile
 import androidx.exifinterface.media.ExifInterface
+import com.pim.core.auth.validOwnerId
+import com.pim.core.network.BoundUploadSession
+import com.pim.core.settings.PimServerEndpoints
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -19,10 +22,37 @@ import java.util.concurrent.CancellationException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
 data class NoteEntry(val id: String, val title: String, val damaged: Boolean = false)
+
+/**
+ * Local attribution for a private draft. It lives beside note.json so the original
+ * note manifest stays byte-for-byte untouched during scoping and migration.
+ */
+@Serializable
+data class NoteOwner(
+    val serverIdentity: String,
+    val ownerId: String,
+    val ownerName: String = "",
+) {
+    fun binding(): BoundUploadSession = BoundUploadSession(serverIdentity, ownerId)
+
+    fun validate() {
+        require(PimServerEndpoints.normalizeTrustedOrigin(serverIdentity) == serverIdentity) {
+            "Note owner server identity is invalid"
+        }
+        require(validOwnerId(ownerId)) { "Note owner id is invalid" }
+        require(ownerName == ownerName.take(200)) { "Note owner name is too long" }
+    }
+
+    companion object {
+        fun of(binding: BoundUploadSession, ownerName: String = ""): NoteOwner =
+            NoteOwner(binding.serverIdentity, binding.ownerId, ownerName.take(200)).also(NoteOwner::validate)
+    }
+}
 
 data class NoteImportQuarantineSummary(
     val retainedCount: Int = 0,
@@ -50,7 +80,13 @@ class NoteFileStore(private val root: File) {
         return File(root, ".insertions/$token.json")
     }
 
-    fun entries(): List<NoteEntry> = root.listFiles().orEmpty().filter { it.isDirectory && validNoteId(it.name) }
+    fun ids(): List<String> = root.listFiles().orEmpty()
+        .filter { it.isDirectory && validNoteId(it.name) }
+        .sortedByDescending { it.lastModified() }
+        .map { it.name }
+
+    fun entries(only: Set<String>? = null): List<NoteEntry> = root.listFiles().orEmpty()
+        .filter { it.isDirectory && validNoteId(it.name) && (only == null || it.name in only) }
         .sortedByDescending { it.lastModified() }.map {
             runCatching { read(it.name).let { note -> NoteEntry(note.id, note.title) } }
                 .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
@@ -58,6 +94,30 @@ class NoteFileStore(private val root: File) {
 
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }
+
+    fun owner(id: String): NoteOwner? {
+        val file = File(directory(id), "owner.json")
+        if (!file.isFile) return null
+        return runCatching {
+            NoteJson.decodeFromString<NoteOwner>(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+                .also(NoteOwner::validate)
+        }.getOrNull()
+    }
+
+    fun owners(): Map<String, NoteOwner> = root.listFiles().orEmpty()
+        .filter { it.isDirectory && validNoteId(it.name) }
+        .mapNotNull { directory -> owner(directory.name)?.let { directory.name to it } }
+        .toMap()
+
+    @Synchronized
+    fun writeOwner(id: String, owner: NoteOwner) {
+        owner.validate()
+        val folder = directory(id)
+        check(folder.isDirectory) { "Note folder is unavailable; refusing to write ownership beside missing material" }
+        atomicWrite(File(folder, "owner.json")) {
+            it.write(NoteJson.encodeToString(owner).toByteArray(Charsets.UTF_8))
+        }
+    }
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {

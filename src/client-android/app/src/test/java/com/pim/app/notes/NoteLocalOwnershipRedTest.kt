@@ -63,7 +63,7 @@ class NoteLocalOwnershipRedTest {
 
     @Test
     fun localDraftIsScopedToTheAccountAndServerThatCreatedIt() = runBlocking {
-        repository.initialize()
+        repository.initialize(ALICE_BINDING)
         val id = repository.create()
         repository.update(id) {
             it.withTitle("Alice 本机草稿").withBlocks(listOf(markdownBlock("Alice 的正文")))
@@ -71,14 +71,14 @@ class NoteLocalOwnershipRedTest {
         repository.checkpoint(id)
 
         signIn(BOB_ID, "Bob")
-        repository.reload()
+        repository.reload(BOB_BINDING)
         assertTrue("Bob must not see Alice's local draft", repository.state.value.documents.isEmpty())
         assertFalse(repository.state.value.entries.any { it.id == id })
         assertTrue(runCatching { repository.update(id) { it.withTitle("Bob overwrite") } }.isFailure)
         assertTrue(runCatching { repository.checkpoint(id) }.isFailure)
 
         signIn(ALICE_ID, "Alice")
-        repository.reload()
+        repository.reload(ALICE_BINDING)
         val reopened = repository.state.value.documents.getValue(id)
         assertEquals("Alice 本机草稿", reopened.title)
         assertTrue(reopened.blocks.any { it.string("text") == "Alice 的正文" })
@@ -92,13 +92,54 @@ class NoteLocalOwnershipRedTest {
         val manifest = File(notesRoot, "${note.id}/note.json")
         val original = manifest.readBytes()
 
-        repository.initialize()
+        repository.initialize(ALICE_BINDING)
 
         assertFalse(
             "an unscoped legacy draft must not be assigned to whoever is logged in",
             repository.state.value.documents.containsKey(note.id),
         )
         assertArrayEquals("legacy manifest must remain byte-for-byte untouched", original, manifest.readBytes())
+    }
+
+    @Test
+    fun legacyDraftWithOneKnownUploadJobBindingIsMigratedWithoutTouchingTheManifest() = runBlocking {
+        val note = NoteDocument.create().withTitle("有上传任务依据的旧稿")
+        val notesRoot = File(root, "notes")
+        val notes = NoteFileStore(notesRoot)
+        notes.save(note)
+        val manifest = File(notesRoot, "${note.id}/note.json")
+        val original = manifest.readBytes()
+        val materials = NoteMaterialStore.at(root)
+        val input = materials.create(note, emptyList())
+        materials.prepare(input.id)
+        val snapshot = materials.uploadSnapshot(input.id)
+        NoteUploadStore.at(root).create(snapshot, SERVER_A_ORIGIN, ALICE_ID, "Alice")
+
+        repository.initialize(ALICE_BINDING)
+
+        assertEquals(note.id, repository.state.value.documents.getValue(note.id).id)
+        assertEquals("Alice", notes.owner(note.id)?.ownerName)
+        assertArrayEquals("migration must not rewrite the original note manifest", original, manifest.readBytes())
+
+        repository.reload(BOB_BINDING)
+        assertFalse(repository.state.value.documents.containsKey(note.id))
+    }
+
+    @Test
+    fun uploadQueueProjectionOnlyExposesJobsForTheCurrentBinding() {
+        val note = NoteDocument.create().withTitle("队列归属测试")
+        val materials = NoteMaterialStore.at(root)
+        val input = materials.create(note, emptyList())
+        materials.prepare(input.id)
+        val snapshot = materials.uploadSnapshot(input.id)
+        NoteUploadStore.at(root).create(snapshot, SERVER_A_ORIGIN, ALICE_ID, "Alice")
+        val state = NoteUploadsState(loaded = true, jobs = NoteUploadStore.at(root).jobs())
+        val alice = NoteUploadTarget(ALICE_BINDING, "Alice")
+        val bob = NoteUploadTarget(BOB_BINDING, "Bob")
+
+        assertEquals(1, state.forTarget(alice).jobs.size)
+        assertEquals(0, state.forTarget(bob).jobs.size)
+        assertEquals(0, state.forTarget(null).jobs.size)
     }
 
     private fun signIn(ownerId: String, ownerName: String) {
@@ -119,5 +160,7 @@ class NoteLocalOwnershipRedTest {
         const val SERVER_A_ORIGIN = "https://server-a.example"
         const val ALICE_ID = "11111111-1111-4111-8111-111111111111"
         const val BOB_ID = "22222222-2222-4222-8222-222222222222"
+        val ALICE_BINDING = com.pim.core.network.BoundUploadSession(SERVER_A_ORIGIN, ALICE_ID)
+        val BOB_BINDING = com.pim.core.network.BoundUploadSession(SERVER_A_ORIGIN, BOB_ID)
     }
 }

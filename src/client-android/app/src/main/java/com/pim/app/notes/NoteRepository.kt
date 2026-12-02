@@ -3,6 +3,7 @@ package com.pim.app.notes
 import android.content.Context
 import com.pim.app.nativework.quicknotes.isLegacyQuickNoteHtml
 import com.pim.core.contract.QuickNoteDetailDto
+import com.pim.core.network.BoundUploadSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.InputStream
@@ -23,6 +24,9 @@ import kotlinx.serialization.json.long
 
 data class NotesState(
     val loaded: Boolean = false,
+    val binding: BoundUploadSession? = null,
+    val ownerName: String = "",
+    val unattributedLegacyCount: Int = 0,
     val entries: List<NoteEntry> = emptyList(),
     val documents: Map<String, NoteDocument> = emptyMap(),
     val savedRevisions: Map<String, Long> = emptyMap(),
@@ -50,6 +54,7 @@ enum class NoteHistoryUnavailableReason {
 class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val notesRoot = File(context.noBackupFilesDir, "notes")
     private val store = NoteFileStore(notesRoot)
+    private val uploadStore = NoteUploadStore.at(context.noBackupFilesDir)
     private val editHistory = NoteEditHistoryStore(File(notesRoot, ".edit-history"))
     private val migrationLinks = LegacyQuickNoteMigrationStore(File(context.noBackupFilesDir, "legacy-quicknote-migrations"))
     private val histories = mutableMapOf<String, NoteEditHistory>()
@@ -59,6 +64,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val pending = Channel<String>(Channel.UNLIMITED)
     private val initialization = Mutex()
     private val writes = Mutex()
+    private var activeBinding: BoundUploadSession? = null
+    private var activeOwnerName: String = ""
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
@@ -78,77 +85,122 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    suspend fun initialize() = withContext(Dispatchers.IO) {
+    fun useIdentity(binding: BoundUploadSession?, ownerName: String = "") = synchronized(this) {
+        activeBinding = binding
+        activeOwnerName = ownerName
+    }
+
+    suspend fun initialize(
+        binding: BoundUploadSession? = activeBinding,
+        ownerName: String = activeOwnerName,
+    ) = withContext(Dispatchers.IO) {
         initialization.withLock {
-            if (state.value.loaded) return@withLock
-            try {
-                val entries = store.entries()
-                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-                runCatching { store.recoverAbandonedImports() }
-                val importQuarantine = runCatching { store.importQuarantineSummary() }
-                    .getOrDefault(NoteImportQuarantineSummary())
-                val restoredHistories = mutableMapOf<String, NoteEditHistory>()
-                val unavailableHistories = mutableMapOf<String, NoteHistoryUnavailableReason>()
-                documents.forEach { (id, document) ->
-                    if (!NoteEditHistory.canStore(document)) {
-                        unavailableHistories[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
-                    } else if (!editHistory.exists(id)) {
-                        restoredHistories[id] = NoteEditHistory.initial(document)
-                    } else {
-                        val result = runCatching { editHistory.read(id)?.reconcile(document) }
-                        val restored = result.getOrNull()
-                        if (restored == null || restored.noteId != id) {
-                            unavailableHistories[id] = NoteHistoryUnavailableReason.DamagedJournal
-                        } else {
-                            restoredHistories[id] = restored
-                        }
-                    }
-                }
-                synchronized(this@NoteRepository) {
-                    histories.clear()
-                    histories.putAll(restoredHistories)
-                    mutableState.value = NotesState(
-                        loaded = true,
-                        entries = entries,
-                        documents = documents,
-                        savedRevisions = documents.mapValues { it.value.revision },
-                        editHistory = documents.mapValues { (id, _) ->
-                            histories[id]?.availability() ?: NoteHistoryAvailability()
-                        },
-                        historyUnavailable = unavailableHistories,
-                        importQuarantine = importQuarantine,
-                    )
-                }
-            } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutableState.value = state.value.copy(loadFailed = true) }
+            if (state.value.loaded && activeBinding == binding) return@withLock
+            loadScopedLocked(binding, ownerName)
         }
     }
 
-    suspend fun reload() = withContext(Dispatchers.IO) {
-        synchronized(this@NoteRepository) {
-            val entries = store.entries()
-            val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-            val restored = mutableMapOf<String, NoteEditHistory>()
+    suspend fun reload(
+        binding: BoundUploadSession? = activeBinding,
+        ownerName: String = activeOwnerName,
+    ) = withContext(Dispatchers.IO) {
+        initialization.withLock { loadScopedLocked(binding, ownerName) }
+    }
+
+    private fun loadScopedLocked(binding: BoundUploadSession?, ownerName: String) {
+        synchronized(this) {
+            activeBinding = binding
+            activeOwnerName = ownerName
+        }
+        try {
+            runCatching { store.recoverAbandonedImports() }
+            val importQuarantine = runCatching { store.importQuarantineSummary() }
+                .getOrDefault(NoteImportQuarantineSummary())
+            val allIds = store.ids()
+            val unattributed = migrateKnownOwners(allIds)
+            val visibleOwners = runCatching { store.owners() }.getOrDefault(emptyMap())
+            val visibleIds = if (binding == null) emptySet() else {
+                visibleOwners.filterValues { it.binding() == binding }.keys
+            }
+            val entries = store.entries(visibleIds)
+            val documents = entries.filterNot { it.damaged }.mapNotNull { entry ->
+                runCatching { entry.id to store.read(entry.id) }.getOrNull()
+            }.toMap()
+            val restoredHistories = mutableMapOf<String, NoteEditHistory>()
+            val unavailableHistories = mutableMapOf<String, NoteHistoryUnavailableReason>()
             documents.forEach { (id, document) ->
-                if (NoteEditHistory.canStore(document)) {
-                    runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+                if (!NoteEditHistory.canStore(document)) {
+                    unavailableHistories[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
+                } else if (!editHistory.exists(id)) {
+                    restoredHistories[id] = NoteEditHistory.initial(document)
+                } else {
+                    val result = runCatching { editHistory.read(id)?.reconcile(document) }
+                    val restored = result.getOrNull()
+                    if (restored == null || restored.noteId != id) {
+                        unavailableHistories[id] = NoteHistoryUnavailableReason.DamagedJournal
+                    } else {
+                        restoredHistories[id] = restored
+                    }
                 }
             }
-            histories.clear()
-            histories.putAll(restored)
+            synchronized(this) {
+                histories.clear()
+                histories.putAll(restoredHistories)
+                mutableState.value = NotesState(
+                    loaded = true,
+                    binding = binding,
+                    ownerName = ownerName,
+                    unattributedLegacyCount = unattributed,
+                    entries = entries,
+                    documents = documents,
+                    savedRevisions = documents.mapValues { it.value.revision },
+                    editHistory = documents.mapValues { (id, _) ->
+                        histories[id]?.availability() ?: NoteHistoryAvailability()
+                    },
+                    historyUnavailable = unavailableHistories,
+                    importQuarantine = importQuarantine,
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
             mutableState.value = state.value.copy(
-                loaded = true,
-                entries = entries,
-                documents = documents,
-                savedRevisions = documents.mapValues { it.value.revision },
-                editHistory = documents.mapValues { (id, _) -> histories[id]?.availability() ?: NoteHistoryAvailability() },
+                binding = binding,
+                ownerName = ownerName,
+                loadFailed = true,
             )
         }
     }
 
+    /**
+     * Existing installs predate owner sidecars. Upload jobs already carry a stable
+     * server/account binding, so a note referenced by jobs from exactly one binding can
+     * be migrated without guessing. Conflicting or absent evidence leaves the note
+     * untouched and out of every account's list.
+     */
+    private fun migrateKnownOwners(allIds: List<String>): Int {
+        val existingOwners = runCatching { store.owners() }.getOrDefault(emptyMap())
+        val jobs = runCatching { uploadStore.jobs() }.getOrDefault(emptyList())
+        var unattributed = 0
+        allIds.forEach { noteId ->
+            if (existingOwners.containsKey(noteId)) return@forEach
+            val owners = jobs.filter { it.noteId == noteId }
+                .map { job -> NoteOwner(job.serverIdentity, job.ownerId, job.ownerName) }
+                .distinctBy { it.binding() }
+            if (owners.size == 1) {
+                runCatching { store.writeOwner(noteId, owners.single().also(NoteOwner::validate)) }
+            }
+            if (store.owner(noteId) == null) unattributed++
+        }
+        return unattributed
+    }
+
     @Synchronized fun create(): String {
-        check(state.value.loaded)
+        check(state.value.loaded) { "Local notes are still loading" }
+        val binding = checkNotNull(activeBinding) { "请先登录当前服务器账号后再创建本机笔记" }
         val note = NoteDocument.create()
+        store.save(note)
+        store.writeOwner(note.id, NoteOwner.of(binding, activeOwnerName))
         publish(note)
         return note.id
     }
@@ -163,7 +215,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     fun retry(id: String) { pending.trySend(id) }
-    fun photoFile(noteId: String, assetId: String) = store.photoFile(noteId, assetId)
+    fun photoFile(noteId: String, assetId: String): File {
+        check(state.value.documents.containsKey(noteId)) { "Note is not available to the current account and server" }
+        return store.photoFile(noteId, assetId)
+    }
     fun saveInsertion(anchor: NoteInsertion) = store.saveInsertion(anchor)
     fun readInsertion(token: String) = store.readInsertion(token)
     fun removeInsertion(token: String) = store.removeInsertion(token)
@@ -219,13 +274,18 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     suspend fun exportDocument(note: NoteDocument, open: () -> OutputStream) = withContext(Dispatchers.IO) {
+        check(state.value.documents.containsKey(note.id)) {
+            "Note is not available to the current account and server"
+        }
         open().use { store.exportDocument(note, it) }
     }
 
     suspend fun importDocument(open: () -> InputStream): NoteDocument = withContext(Dispatchers.IO) {
         initialize()
+        val binding = checkNotNull(activeBinding) { "请先登录当前服务器账号后再导入本机笔记" }
         try {
             val imported = open().use(store::importDocument)
+            store.writeOwner(imported.id, NoteOwner.of(binding, activeOwnerName))
             writes.withLock {
                 synchronized(this@NoteRepository) {
                     NoteEditHistory.initialOrNull(imported)?.let { histories[imported.id] = it }
@@ -273,7 +333,12 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             // The note is written first. If the link write fails, a retry recognizes the same
             // deterministic note and completes the mapping without changing the remote source.
             checkActive()
-            if (existing == null) store.save(document)
+            if (existing == null) {
+                store.save(document)
+                store.writeOwner(document.id, NoteOwner.of(identity.binding, activeOwnerName))
+            } else if (store.owner(document.id) == null) {
+                store.writeOwner(document.id, NoteOwner.of(identity.binding, activeOwnerName))
+            }
             checkActive()
             mappings.put(
                 LegacyQuickNoteMigrationLink(
@@ -285,7 +350,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 )
             )
             synchronized(this@NoteRepository) {
-                if (state.value.documents[document.id] == null) {
+                if (activeBinding == identity.binding && state.value.documents[document.id] == null) {
                     NoteEditHistory.initialOrNull(document)?.let { histories[document.id] = it }
                     publish(document, recordHistory = false)
                 }

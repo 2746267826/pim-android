@@ -57,7 +57,7 @@ class NoteHistoryConcurrencyTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val notesRoot = File(app.noBackupFilesDir, "notes")
         val repository = NoteRepository(app)
-        repository.initialize()
+        repository.initialize(TestNoteIdentity.binding)
         val id = repository.create()
         repository.update(id) { it.withTitle("绑定同一修订").withBlocks(listOf(markdownBlock("正文"))) }
 
@@ -74,7 +74,7 @@ class NoteHistoryConcurrencyTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val notesRoot = File(app.noBackupFilesDir, "notes")
         val repository = NoteRepository(app)
-        repository.initialize()
+        repository.initialize(TestNoteIdentity.binding)
         val sourceId = repository.create()
         repository.update(sourceId) { it.withTitle("导入前") }
         repository.checkpoint(sourceId)

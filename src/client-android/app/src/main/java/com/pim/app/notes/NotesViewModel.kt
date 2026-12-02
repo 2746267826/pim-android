@@ -10,6 +10,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -69,14 +70,28 @@ class NotesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            notes.initialize()
+            uploads.initialize()
+            val target = uploads.target()
+            notes.initialize(target?.binding, target?.name.orEmpty())
+            selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
+                saved["noteId"] = null
+                tell("笔记 $id 不属于当前账号和服务器，未打开；本机原件保留")
+            }
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
             materials.initialize()
-            uploads.initialize()
             asr.initialize()
             artifacts.initialize()
             cloudNotes.refresh()
+        }
+        viewModelScope.launch {
+            uploads.identityFlow.collect { target ->
+                notes.initialize(target?.binding, target?.name.orEmpty())
+                selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
+                    saved["noteId"] = null
+                    tell("账号或服务器已变化，未继续显示不属于当前身份的笔记 $id；本机原件保留")
+                }
+            }
         }
     }
 
@@ -105,11 +120,25 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun open(id: String?) { if (!busy.value) { saved["noteId"] = id; mutableMessage.value = null; dismissCompletion() } }
+    fun open(id: String?) {
+        if (busy.value) return
+        if (id != null && notes.state.value.loaded && !notes.state.value.documents.containsKey(id)) {
+            saved["noteId"] = null
+            tell("该笔记不属于当前账号和服务器，未打开；本机原件保留")
+            return
+        }
+        saved["noteId"] = id
+        mutableMessage.value = null
+        dismissCompletion()
+    }
 
     @Synchronized
     fun create(): String? {
         if (busy.value) return null
+        if (uploads.target() == null) {
+            tell("请先登录当前服务器账号后再创建本机笔记")
+            return null
+        }
         val selected = selectedId.value
         if (selected != null && notes.state.value.documents.containsKey(selected)) return null
         val id = notes.create()

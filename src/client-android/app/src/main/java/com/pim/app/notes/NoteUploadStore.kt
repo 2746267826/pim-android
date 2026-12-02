@@ -37,7 +37,18 @@ data class NoteUploadsState(
     val loadFailed: Boolean = false,
     val busyJobIds: Set<String> = emptySet(),
     val jobMessages: Map<String, String> = emptyMap(),
-)
+) {
+    /**
+     * UI-facing projection. A different account or server must not even see that a job
+     * exists; background execution continues against its own pinned binding.
+     */
+    fun forTarget(target: NoteUploadTarget?): NoteUploadsState {
+        if (target == null) return copy(jobs = emptyList())
+        return copy(jobs = jobs.filter {
+            it.serverIdentity == target.binding.serverIdentity && it.ownerId == target.binding.ownerId
+        })
+    }
+}
 
 class NoteUploadStore(private val root: File) {
     fun load(): NoteUploadsState = synchronized(lock) {

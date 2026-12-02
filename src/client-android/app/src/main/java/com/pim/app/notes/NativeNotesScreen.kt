@@ -104,7 +104,10 @@ fun NativeNotesScreen(
                 val saved = state.savedRevisions[note.id] == note.revision && !editor.pending && !committing
                 val ownSession = recording.session?.takeIf { it.noteId == note.id }
                 val ownActive = ownSession?.active == true
-                val activeOtherSession = recording.session?.takeIf { it.active && it.noteId != note.id }
+                val activeOtherSession = recording.session?.takeIf {
+                    it.active && it.noteId != note.id &&
+                        (it.noteId == null || state.documents.containsKey(it.noteId))
+                }
                 val activeOtherNoteId = activeOtherSession?.noteId
                 val activeOtherTitle = activeOtherSession?.let { session ->
                     session.noteId?.let { noteDisplayTitle(state, it) } ?: "另一篇笔记"

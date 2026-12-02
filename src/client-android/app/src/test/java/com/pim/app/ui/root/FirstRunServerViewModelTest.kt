@@ -1,6 +1,7 @@
 package com.pim.app.ui.root
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.status.ConnectionFailureKind
@@ -22,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +37,7 @@ class FirstRunServerViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private lateinit var context: Context
     private lateinit var settings: ServerSettingsStore
+    private lateinit var tokens: TokenManager
 
     @Before
     fun setUp() {
@@ -44,7 +47,7 @@ class FirstRunServerViewModelTest {
             .edit()
             .clear()
             .commit()
-        val tokens = TokenManager(
+        tokens = TokenManager(
             securePreferencesFactory = FirstRunTestSecurePreferencesFactory(
                 context.getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE)
             ),
@@ -75,7 +78,7 @@ class FirstRunServerViewModelTest {
     }
 
     @Test
-    fun blockedProbeDoesNotPersistAddress() {
+    fun blockedProbeKeepsTheSavedAddressForRetry() {
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             blocked(ConnectionFailureKind.Connect)
         })
@@ -85,7 +88,8 @@ class FirstRunServerViewModelTest {
 
         assertNotNull(viewModel.state.value.error)
         assertFalse(viewModel.state.value.isBusy)
-        assertEquals("", settings.getBaseUrl())
+        assertEquals(SERVER_URL, settings.getBaseUrl())
+        assertTrue(viewModel.state.value.canReturnToLogin)
     }
 
     @Test
@@ -103,7 +107,7 @@ class FirstRunServerViewModelTest {
     }
 
     @Test
-    fun probeWithoutMobileCapabilityDoesNotPersistAddress() {
+    fun probeWithoutMobileCapabilityKeepsTheSavedAddressForRetry() {
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             reachable(mobileCapability = false)
         })
@@ -112,7 +116,7 @@ class FirstRunServerViewModelTest {
         viewModel.connectAndContinue()
 
         assertNotNull(viewModel.state.value.error)
-        assertEquals("", settings.getBaseUrl())
+        assertEquals(SERVER_URL, settings.getBaseUrl())
     }
 
     @Test
@@ -126,7 +130,33 @@ class FirstRunServerViewModelTest {
 
         assertNotNull(viewModel.state.value.error)
         assertFalse(viewModel.state.value.isBusy)
-        assertEquals("", settings.getBaseUrl())
+        assertEquals(SERVER_URL, settings.getBaseUrl())
+    }
+
+    @Test
+    fun addressCommitFailureStopsBeforeProbeAndKeepsThePreviousTarget() {
+        var probes = 0
+        val scripted = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("first_run_server_failure", Context.MODE_PRIVATE)
+        )
+        val failing = ServerSettingsStore(
+            SharedPreferencesContext(context, scripted),
+            tokens,
+        )
+        check(failing.setBaseUrl("https://old.example/api/v1/"))
+        scripted.failOnceAfterMemoryWrite = true
+        val viewModel = FirstRunServerViewModel(failing, ConnectionProbe {
+            probes++
+            reachable()
+        })
+        viewModel.updateAddress(SERVER_URL)
+
+        viewModel.connectAndContinue()
+
+        assertEquals(0, probes)
+        assertEquals("https://old.example/api/v1/", failing.getBaseUrl())
+        assertNotNull(viewModel.state.value.error)
+        assertFalse(viewModel.state.value.isBusy)
     }
 
     private fun reachable(
@@ -175,6 +205,59 @@ class FirstRunServerViewModelTest {
     private companion object {
         const val AUTH_PREFS = "first_run_auth_test"
         const val SERVER_URL = "https://pim.example.com/api/v1/"
+    }
+}
+
+private class SharedPreferencesContext(
+    base: Context,
+    private val preferences: SharedPreferences,
+) : ContextWrapper(base) {
+    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = preferences
+}
+
+private class ScriptedCommitSharedPreferences(
+    private val delegate: SharedPreferences,
+) : SharedPreferences {
+    var failOnceAfterMemoryWrite = false
+
+    override fun getAll() = delegate.getAll()
+    override fun getString(key: String, defValue: String?) = delegate.getString(key, defValue)
+    override fun getStringSet(key: String, defValues: MutableSet<String>?) = delegate.getStringSet(key, defValues)
+    override fun getInt(key: String, defValue: Int) = delegate.getInt(key, defValue)
+    override fun getLong(key: String, defValue: Long) = delegate.getLong(key, defValue)
+    override fun getFloat(key: String, defValue: Float) = delegate.getFloat(key, defValue)
+    override fun getBoolean(key: String, defValue: Boolean) = delegate.getBoolean(key, defValue)
+    override fun contains(key: String) = delegate.contains(key)
+    override fun edit(): SharedPreferences.Editor = ScriptedEditor(delegate.edit())
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) =
+        delegate.registerOnSharedPreferenceChangeListener(listener)
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) =
+        delegate.unregisterOnSharedPreferenceChangeListener(listener)
+
+    private inner class ScriptedEditor(
+        private val delegate: SharedPreferences.Editor,
+    ) : SharedPreferences.Editor {
+        override fun putString(key: String, value: String?) = apply { delegate.putString(key, value) }
+        override fun putStringSet(key: String, values: MutableSet<String>?) = apply { delegate.putStringSet(key, values) }
+        override fun putInt(key: String, value: Int) = apply { delegate.putInt(key, value) }
+        override fun putLong(key: String, value: Long) = apply { delegate.putLong(key, value) }
+        override fun putFloat(key: String, value: Float) = apply { delegate.putFloat(key, value) }
+        override fun putBoolean(key: String, value: Boolean) = apply { delegate.putBoolean(key, value) }
+        override fun remove(key: String) = apply { delegate.remove(key) }
+        override fun clear() = apply { delegate.clear() }
+
+        override fun commit(): Boolean {
+            if (failOnceAfterMemoryWrite) {
+                failOnceAfterMemoryWrite = false
+                delegate.commit()
+                return false
+            }
+            return delegate.commit()
+        }
+
+        override fun apply() {
+            delegate.apply()
+        }
     }
 }
 

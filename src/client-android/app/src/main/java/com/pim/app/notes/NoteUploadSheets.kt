@@ -79,10 +79,11 @@ internal fun NoteUploadJobs(
 ) {
     val d = PimTheme.dimensions
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val scopedState = state.forTarget(target)
     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
         if (showHeading) Text("材料上传", style = MaterialTheme.typography.titleSmall)
         if (state.loadFailed) Text("部分上传任务无法读取，原文件保留；其余任务继续处理。", color = MaterialTheme.colorScheme.error)
-        (if (expanded) state.jobs else state.jobs.take(3)).forEach { job ->
+        (if (expanded) scopedState.jobs else scopedState.jobs.take(3)).forEach { job ->
             val busy = job.id in state.busyJobIds
             val visibility = job.cardVisibility(target, busy, showConflictActions)
             val receipt = job.serverUpload
@@ -175,7 +176,7 @@ internal fun NoteUploadJobs(
                 }
             }
         }
-        if (state.jobs.size > 3) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起上传记录" else "查看全部 ${state.jobs.size} 个上传任务") }
+        if (scopedState.jobs.size > 3) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起上传记录" else "查看全部 ${scopedState.jobs.size} 个上传任务") }
     }
 }
 

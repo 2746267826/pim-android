@@ -123,6 +123,7 @@ class CloudNoteRepository @Inject constructor(
             }
             if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
             store.installCloudDocument(restored.first, restored.second)
+            store.writeOwner(restored.first.id, NoteOwner.of(target.binding))
             restored.first
         }
     }

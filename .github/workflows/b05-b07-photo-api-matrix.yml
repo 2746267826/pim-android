@@ -5,7 +5,7 @@ name: B05-B07 Photo API 26-29 Matrix
 # legacy API levels whose AtomicFile.finishWrite() can leave note.json.bak.
 on:
   push:
-    branches: ['codex-linux/b05-b07-photo-api-matrix-3a457']
+    branches: ['codex-linux/b05-b07-photo-api-matrix-1768a86']
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
       run:
         working-directory: src/client-android
     env:
-      ANDROID_QA_SHA: 3a457fde0633b796f56938c3f919c939160750f5
+      ANDROID_QA_SHA: 1768a86824ad71858cd10e154ef2250e771ccc87
       MATRIX_API: ${{ matrix.api }}
     steps:
       - uses: actions/checkout@v4

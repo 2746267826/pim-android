@@ -460,6 +460,9 @@ class NativeNotePhotoActionsTest {
             val editor = descendants(compose.activity.window.decorView)
                 .filterIsInstance<MarkdownEditText>()
                 .first { it.text.toString() == expected }
+            // A test selection may already be caret 0 in a focused editor. Force a focus
+            // transition so the production focus listener records the new body anchor.
+            editor.clearFocus()
             editor.requestFocus()
             editor.setSelection(offset.coerceIn(0, editor.length()))
         }
@@ -530,6 +533,7 @@ class NativeNotePhotoActionsTest {
                 compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isEmpty() &&
                 PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }) != null
         }
+        saved()
     }
 
     private fun syntheticPhoto(): ByteArray {

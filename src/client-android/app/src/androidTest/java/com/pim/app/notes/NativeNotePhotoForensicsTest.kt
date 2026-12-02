@@ -424,6 +424,7 @@ class NativeNotePhotoForensicsTest {
 
         openPhotoMenu(photoId)
         compose.onNodeWithTag("photo-copy-$photoId").performClick()
+        selectBody(markdown.string("id"), "", 0)
         compose.onNodeWithTag("note-insert-menu").performClick()
         compose.onNodeWithTag("note-insert-photo-paste").performClick()
         compose.waitUntil(15_000) { note().blocks.count { it.string("kind") == "photo" } == 2 }
@@ -587,4 +588,37 @@ class NativeNotePhotoForensicsTest {
         File(folder, "phone-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
+
+    private fun selectBody(markdownId: String, expected: String, offset: Int) {
+        val mode = "markdown-mode-$markdownId"
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag(mode).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodes(hasTestTag(mode) and hasText("Markdown 源码"))
+                .fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag(mode).performScrollTo().performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag(mode) and hasText("富文本"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("markdown-$markdownId"))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("markdown-$markdownId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnUiThread {
+            val editor = descendants(compose.activity.window.decorView)
+                .filterIsInstance<MarkdownEditText>()
+                .first { it.text.toString() == expected }
+            editor.clearFocus()
+            editor.requestFocus()
+            editor.setSelection(offset.coerceIn(0, editor.length()))
+        }
+        compose.waitForIdle()
+    }
+
+    private fun descendants(view: android.view.View): List<android.view.View> =
+        listOf(view) + if (view is android.view.ViewGroup) {
+            (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) }
+        } else emptyList()
 }

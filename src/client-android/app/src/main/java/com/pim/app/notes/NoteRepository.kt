@@ -181,11 +181,18 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     }
                     synchronized(this@NoteRepository) {
                         val before = state.value
+                        // A dirty draft is preserved only while its note still exists in the
+                        // on-disk library. A note that has a saved revision but is gone from disk
+                        // was deleted and must not be resurrected as an in-memory ghost row with
+                        // no material folder behind it. A draft that has never reached the disk
+                        // has no saved revision yet and still belongs to the user.
+                        val diskIds = diskEntries.mapTo(mutableSetOf()) { it.id }
                         val dirtyIds = before.documents.values.mapNotNull { document ->
+                            val dirty = before.savedRevisions[document.id] != document.revision ||
+                                document.id in before.errors ||
+                                document.id in before.saveProblems
                             document.id.takeIf {
-                                before.savedRevisions[it] != document.revision ||
-                                    it in before.errors ||
-                                    it in before.saveProblems
+                                dirty && (it in diskIds || before.savedRevisions[it] == null)
                             }
                         }.toSet()
                         val mergedEntries = mutableListOf<NoteEntry>()

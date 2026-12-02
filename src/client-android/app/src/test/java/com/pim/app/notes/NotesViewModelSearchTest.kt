@@ -426,6 +426,52 @@ class NotesViewModelSearchTest {
         assertEquals(r2.revision, NoteFileStore(File(context.noBackupFilesDir, "notes")).read(a).revision)
     }
 
+    @Test
+    fun reloadDoesNotResurrectANoteDeletedFromDiskWithAFailedDraft() {
+        val a = model.notes.create()
+        model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A r1"))) }
+        awaitSaved(a)
+        model.notes.checkpointFailureForTests = { throw IOException("forced checkpoint failure") }
+        model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A r2 失败稿"))) }
+        awaitUntil { a in model.notes.state.value.errors }
+
+        File(context.noBackupFilesDir, "notes/$a").deleteRecursively()
+        runBlocking { model.notes.reload() }
+
+        assertFalse(a in model.notes.state.value.documents)
+        assertFalse(model.notes.state.value.entries.any { it.id == a })
+        assertFalse(a in model.notes.state.value.savedRevisions)
+        assertFalse(a in model.notes.state.value.errors)
+        assertFalse(a in model.notes.state.value.saveProblems)
+    }
+
+    @Test
+    fun reloadKeepsANewDraftThatHasNeverReachedTheDisk() {
+        val gate = CountDownLatch(1)
+        val entered = CountDownLatch(1)
+        model.notes.checkpointBeforeSamplingForTests = {
+            entered.countDown()
+            check(gate.await(20, TimeUnit.SECONDS)) { "checkpoint gate timed out" }
+        }
+        val a = model.notes.create()
+        model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A 新草稿"))) }
+        val draft = model.notes.state.value.documents.getValue(a)
+        assertTrue(entered.await(20, TimeUnit.SECONDS))
+        assertNull(model.notes.state.value.savedRevisions[a])
+
+        runBlocking { model.notes.reload() }
+
+        assertEquals("a draft that never reached the disk must survive reload", draft.revision,
+            model.notes.state.value.documents.getValue(a).revision)
+        assertEquals(draft.blocks, model.notes.state.value.documents.getValue(a).blocks)
+        assertNull(model.notes.state.value.savedRevisions[a])
+
+        model.notes.checkpointBeforeSamplingForTests = null
+        gate.countDown()
+        awaitSaved(a)
+        assertEquals(draft.revision, NoteFileStore(File(context.noBackupFilesDir, "notes")).read(a).revision)
+    }
+
     private fun openCloudHitFromSearch(noteId: String) {
         searchPages[1] = page(page = 1, totalPages = 1, totalCount = 1, items = listOf(noteId to "云端 B"))
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)

@@ -71,10 +71,7 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
             ?: throw IllegalArgumentException("Recording session not found")
         require(!archive.damaged) { "A damaged recording cannot continue" }
         val session = requireNotNull(archive.session) { "A damaged recording cannot continue" }
-        require(session.phase == RecordingPhase.Interrupted && !session.active) {
-            "Only an interrupted recording can continue"
-        }
-        require(session.problem != RecordingProblem.Damaged) { "A damaged recording cannot continue" }
+        require(session.canContinue) { "Only a non-empty interrupted recording can continue" }
         require(noteId == null || session.noteId == noteId) { "Recording belongs to another note" }
         engine = RecordingEngine.reopen(store, session)
         mutableState.value = mutableState.value.copy(

@@ -114,6 +114,92 @@ class NoteInterruptedRecordingUiTest {
             .assertTextEquals("录音无法继续，原始材料仍保留在本机")
     }
 
+    @Test fun zeroSampleManualStopIsNotShownAsInterruptedOrContinuable() {
+        val document = NoteDocument.create().withTitle("零样本停止")
+        val noteId = document.id
+        val empty = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000016",
+            createdAtMillis = 1,
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Empty,
+            noteId = noteId,
+        )
+        compose.setContent {
+            PimTheme {
+                NativeNotesScreen(
+                    state = NotesState(
+                        loaded = true,
+                        entries = listOf(NoteEntry(noteId, document.title)),
+                        documents = mapOf(noteId to document),
+                        savedRevisions = mapOf(noteId to document.revision),
+                    ),
+                    selectedId = noteId,
+                    recording = RecordingState(
+                        session = empty,
+                        archives = listOf(
+                            com.pim.app.recording.RecordingArchive(empty.id, empty),
+                        ),
+                    ),
+                    busy = false,
+                    message = null,
+                    playing = null,
+                    recordingPermissions = RecordingPermissions(),
+                    materials = NoteMaterialsState(loaded = true),
+                    onCreate = {},
+                    onOpen = {},
+                    readDocument = { document },
+                    onProblem = {},
+                    onChange = { _, _ -> },
+                    onRetry = {},
+                    photoFile = { _, _ -> error("No photo") },
+                    onInsertPhoto = { _, _, _ -> },
+                    onRecord = {},
+                    onPauseResume = {},
+                    onFinish = {},
+                    onPlay = { _, _ -> },
+                    onExport = {},
+                    onRetryMaterial = {},
+                    onExportMaterial = {},
+                    onContinueRecording = { error("An empty stop must not continue") },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-interrupted-recording").assertDoesNotExist()
+        compose.onNodeWithTag("note-continue-interrupted-recording-alert").assertDoesNotExist()
+        compose.onNodeWithTag("note-unrecoverable-recording").assertDoesNotExist()
+    }
+
+    @Test fun recordingsSheetShowsEmptyManualStopWithoutContinueEntry() {
+        val noteId = "00000000-0000-4000-8000-000000000017"
+        val empty = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000018",
+            createdAtMillis = 1,
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Empty,
+            noteId = noteId,
+        )
+        compose.setContent {
+            PimTheme {
+                NoteRecordingsSheet(
+                    sessions = listOf(empty),
+                    recording = RecordingState(session = empty),
+                    playing = null,
+                    onDismiss = {},
+                    onPlay = { _, _ -> },
+                    onPauseResume = {},
+                    onStop = {},
+                    onContinueInterrupted = { error("An empty stop must not continue") },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-recording-status-${empty.id}")
+            .assertTextEquals("没有采集到有效音频，未保存为录音")
+        compose.onNodeWithTag("note-continue-interrupted-recording-sheet").assertDoesNotExist()
+        compose.onNodeWithText("录音无法继续，原始材料仍保留在本机").assertDoesNotExist()
+    }
+
     @Test fun recordingsSheetKeepsOneUserNumberWhenAutomaticResumeAddsInternalSegments() {
         val noteId = "00000000-0000-4000-8000-000000000022"
         val continued = RecordingSession(
@@ -146,6 +232,44 @@ class NoteInterruptedRecordingUiTest {
         compose.onNodeWithTag("note-recordings-sheet")
             .performScrollToNode(hasText("内部第 2 段 · 00:00:00", substring = true))
         compose.onNodeWithText("内部第 2 段 · 00:00:00", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun recordingsSheetListsStoppedRecordingsAsSeparateUserNumbersWithIndependentDurations() {
+        val noteId = "00000000-0000-4000-8000-000000000042"
+        val first = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000043",
+            createdAtMillis = 1,
+            phase = RecordingPhase.Completed,
+            chunks = listOf(RecordingChunk(1, 1, 16_000)),
+            noteId = noteId,
+        )
+        val second = RecordingSession(
+            id = "00000000-0000-4000-8000-000000000044",
+            createdAtMillis = 2,
+            phase = RecordingPhase.Completed,
+            chunks = listOf(RecordingChunk(1, 1, 32_000)),
+            noteId = noteId,
+        )
+        compose.setContent {
+            PimTheme {
+                NoteRecordingsSheet(
+                    sessions = listOf(second, first),
+                    recording = RecordingState(session = second),
+                    playing = null,
+                    onDismiss = {},
+                    onPlay = { _, _ -> },
+                    onPauseResume = {},
+                    onStop = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("录音 1 · 00:00:01").assertIsDisplayed()
+        compose.onNodeWithTag("note-recording-status-${first.id}").assertTextEquals("已保存本机")
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasText("录音 2 · 00:00:02", substring = true))
+        compose.onNodeWithText("录音 2 · 00:00:02").assertIsDisplayed()
+        compose.onNodeWithTag("note-recording-status-${second.id}").assertTextEquals("已保存本机")
     }
 
     @Test fun recordingsSheetDistinguishesRecordingAndPausedStates() {

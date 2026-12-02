@@ -84,6 +84,7 @@ internal fun NoteLibraryScreen(
                 state.documents[entry.id]?.let { it.lastEditedAtMillis ?: it.createdAtMillis } ?: 0L
             },
         )
+    val interruptedByNote = interruptedRecordingsByNote(recording)
     Column(modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = PimTheme.dimensions.spaceLarge),
@@ -326,6 +327,16 @@ internal fun NoteLibraryScreen(
                                     if (note != null && note.lastEditedAtMillis == null) {
                                         Text("排序按创建时间 ${noteDate(note)}", style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (interruptedByNote.containsKey(entry.id)) {
+                                        Text(
+                                            "录音已中断，点按查看并继续",
+                                            modifier = Modifier.testTag("note-interrupted-recording-${entry.id}"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = PimTheme.statusColors.onWarningContainer,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                     if (!recordingActive) NoteRecordingLine(entry.id, recording)
                                 }

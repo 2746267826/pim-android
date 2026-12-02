@@ -123,7 +123,7 @@ class NoteA03StorageRecoveryUiTest {
 
         val notesRoot = notesRoot()
         val originalRoot = requirePosixPermissions(notesRoot)
-        Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("--wx------"))
+        Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
             waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
@@ -137,6 +137,9 @@ class NoteA03StorageRecoveryUiTest {
             notes.state.value.documents.containsKey(cloud.noteId),
         )
         assertNoNoteActivityLaunched()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("notes-load-failed").fetchSemanticsNodes().isNotEmpty()
+        }
         scrollToTop()
         compose.onNodeWithTag("notes-load-failed").assertIsDisplayed()
         compose.onNodeWithText("笔记正文、照片和手写已恢复", substring = true).assertDoesNotExist()
@@ -207,7 +210,7 @@ class NoteA03StorageRecoveryUiTest {
         scrollTo("cloud-note-open-${cloud.noteId}")
         val notesRoot = notesRoot()
         val originalRoot = requirePosixPermissions(notesRoot)
-        Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("--wx------"))
+        Files.setPosixFilePermissions(notesRoot.toPath(), PosixFilePermissions.fromString("-wx------"))
         try {
             compose.onNodeWithTag("cloud-note-open-${cloud.noteId}").performClick()
             waitFor("restored note.json") { File(notesRoot, "${cloud.noteId}/note.json").isFile }
@@ -220,6 +223,9 @@ class NoteA03StorageRecoveryUiTest {
 
         restoreNotePermission(A3_ID)
         scrollToTop()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("notes-reload").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("notes-reload").performClick()
         compose.waitUntil(20_000) {
             val state = notes.state.value
@@ -283,7 +289,12 @@ class NoteA03StorageRecoveryUiTest {
         scrollToTop()
         compose.onNodeWithTag("notes-reload").performClick()
         compose.waitUntil(20_000) {
-            notes.state.value.loaded && notes.state.value.documents.containsKey(A3_ID)
+            val state = notes.state.value
+            state.loaded && state.documents.containsKey(A3_ID) &&
+                state.entries.none { it.id == A3_ID && it.damaged }
+        }
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-partial-read-failed").fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("note-partial-read-failed").assertDoesNotExist()
 

@@ -285,16 +285,39 @@ class NativeNotePhotoForensicsTest {
 
         compose.waitUntil(30_000) { !library.cloudNotesState.value.loading }
         val listReadsBefore = nativeNoteReads("list")
+        val problemBefore = library.cloudNotesState.value.problem
         compose.onNodeWithTag("notes-library").performScrollToNode(hasText("刷新"))
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText("刷新") and hasClickAction() and isEnabled())
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("刷新").performClick()
-        compose.waitUntil(90_000) {
+        qaEvent("event" to "cloud-restore-refresh-clicked", "noteId" to fixture.noteId,
+            "listReadsBefore" to listReadsBefore, "problemBefore" to problemBefore)
+        try {
+            compose.waitUntil(90_000) {
+                library.cloudNotesState.value.entries.any { it.summary.noteId == fixture.noteId } ||
+                    nativeNoteReads("list") > listReadsBefore
+            }
+        } catch (error: Throwable) {
             val state = library.cloudNotesState.value
-            state.problem != null || state.entries.any { it.summary.noteId == fixture.noteId }
+            qaEvent(
+                "event" to "cloud-restore-refresh-failed",
+                "noteId" to fixture.noteId,
+                "problemBefore" to problemBefore,
+                "problemAfter" to state.problem,
+                "listReadsBefore" to listReadsBefore,
+                "listReadsAfter" to nativeNoteReads("list"),
+            )
+            throw AssertionError(
+                "Page refresh did not reach the isolated list endpoint: problemBefore=$problemBefore, " +
+                    "problemAfter=${state.problem}, loading=${state.loading}, " +
+                    "message=${library.message.value}, listReadsBefore=$listReadsBefore, " +
+                    "listReadsAfter=${nativeNoteReads("list")}",
+                error,
+            )
         }
+        compose.waitUntil(30_000) { !library.cloudNotesState.value.loading }
         val refreshed = library.cloudNotesState.value
         assertEquals("Cloud note refresh failed: problem=${refreshed.problem}, message=${library.message.value}",
             null, refreshed.problem)

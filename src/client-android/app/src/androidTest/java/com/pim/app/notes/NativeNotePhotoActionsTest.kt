@@ -885,6 +885,7 @@ class NativeNotePhotoActionsTest {
             if (failAtNewFileCreation) {
                 assertTrue("The exact note.json.new creation fault must remain visible", manifestNew.isDirectory)
             } else {
+                compose.waitUntil(5_000) { !manifestNew.exists() }
                 assertFalse("A failed final replacement must not leave note.json.new", manifestNew.exists())
             }
             assertRecoveredDisk("after failed first save", documentA!!)

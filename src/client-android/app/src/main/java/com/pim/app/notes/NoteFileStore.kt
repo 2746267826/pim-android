@@ -149,9 +149,11 @@ class NoteFileStore(private val root: File) {
         note.validate()
         val folder = directory(note.id).apply { check(isDirectory || mkdirs()) }
         val manifest = AtomicFile(File(folder, "note.json"))
+        var baseIsComplete = false
         if (manifest.baseFile.exists() || File(folder, "note.json.bak").exists()) {
             val previous = read(note.id)
             require(previous.revision < note.revision || previous.source == note.source) { "Refusing stale document write" }
+            baseIsComplete = isCompleteManifest(note.id, manifest.baseFile)
         }
         prepareInk(note)
         noteManifestWriteHookForTest?.let { hook ->
@@ -163,7 +165,7 @@ class NoteFileStore(private val root: File) {
         val afterFinish = noteManifestAfterFinishHookForTest
         noteManifestAfterFinishHookForTest = null
         // The editable source is authoritative; previews are regenerable, version-specific projections.
-        atomicWrite(File(folder, "note.json"), afterFsync, afterFinish) {
+        atomicWrite(File(folder, "note.json"), afterFsync, afterFinish, baseIsComplete) {
             it.write(note.source.toString().toByteArray(Charsets.UTF_8))
         }
     }
@@ -420,20 +422,27 @@ class NoteFileStore(private val root: File) {
      * Android 14 AtomicFile.finishWrite() only logs a failed final rename, while API 26-29
      * writes the base file directly and only logs a failed .bak deletion. This writer uses a
      * private .new staging file on every API level, verifies the exact committed bytes, and
-     * refuses to report success while a legacy .bak could roll the next read back.
-     * Readers bypass AtomicFile.openRead(), which promotes .bak over a confirmed base file.
+     * refuses to report success while a legacy .bak could roll the next read back. Readers
+     * bypass AtomicFile.openRead(), which promotes .bak over a confirmed base file.
+     *
+     * A legacy .bak may be the only readable revision: an interrupted API 26-29 writer can
+     * leave an empty or truncated base next to a complete backup. It therefore stays intact
+     * until the new base has been replaced and read back, so every failed write still leaves
+     * the previous revision recoverable through the normal read path.
      */
     private fun atomicWrite(
         file: File,
         afterFsync: (() -> Unit)? = null,
         afterFinish: (() -> Unit)? = null,
+        baseIsComplete: Boolean = true,
         write: (OutputStream) -> Unit,
     ) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
         val locks = locksFor(file)
         locks.writer.withLock {
             val legacy = File(file.path + ".bak")
-            retireLegacyBackup(file, legacy, locks)
+            if (baseIsComplete) retireSupersededBackup(legacy, locks)
+            val retainedLegacy = legacy.exists()
             val staged = File(file.path + ".new")
             if (staged.isFile && !staged.delete()) {
                 throw IOException("Cannot remove stale atomic staging file: ${staged.name}")
@@ -478,34 +487,45 @@ class NoteFileStore(private val root: File) {
             if (actual == null || !MessageDigest.isEqual(digest.digest(), actual)) {
                 throw IOException("Atomic write was not confirmed on disk: ${file.name}")
             }
-            // A backup that survives the final replacement is a recoverable older revision to
-            // AtomicFile.openRead(). Never report this state as a durable save; the retry path
-            // retires it first and verifies the deletion.
-            if (legacy.exists()) {
-                throw IOException("Atomic write left a stale backup: ${legacy.name}")
+            locks.commit.writeLock().withLock {
+                if (retainedLegacy) {
+                    // The new base is confirmed. Only now may the previous generation be
+                    // retired; a surviving .bak would be promoted by AtomicFile.openRead().
+                    if (legacy.exists() && (!legacy.delete() || legacy.exists())) {
+                        throw IOException("Cannot retire stale atomic backup: ${legacy.name}")
+                    }
+                } else if (legacy.exists()) {
+                    // A backup that appears during the replacement is a recoverable older
+                    // revision to AtomicFile.openRead(). Never report this as a durable save.
+                    throw IOException("Atomic write left a stale backup: ${legacy.name}")
+                }
             }
         }
     }
 
     /**
-     * Runs with the writer lock held, so an in-flight .new file is never touched. A legacy
-     * .bak is recovered only when the base file is absent; otherwise it is retired only after
-     * a verified delete. This prevents API 26-29's surviving .bak from rolling back a base
-     * file that was already confirmed as the new revision.
+     * A pre-existing backup is superseded only when the base file is already a complete
+     * committed manifest, because readers always prefer that base. Otherwise the backup may
+     * be the only readable revision and must survive until the replacement is confirmed.
      */
-    private fun retireLegacyBackup(file: File, legacy: File, locks: AtomicFileLocks) {
+    private fun retireSupersededBackup(legacy: File, locks: AtomicFileLocks) {
         if (!legacy.exists()) return
         locks.commit.writeLock().withLock {
-            if (!legacy.exists()) return@withLock
-            if (!file.exists()) {
-                check(legacy.renameTo(file)) { "Cannot recover legacy atomic file ${file.name}" }
-            } else {
-                check(legacy.delete() && !legacy.exists()) {
-                    "Cannot retire stale atomic backup ${legacy.name}"
-                }
+            if (legacy.exists() && (!legacy.delete() || legacy.exists())) {
+                throw IOException("Cannot retire stale atomic backup: ${legacy.name}")
             }
         }
     }
+
+    private fun isCompleteManifest(id: String, manifest: File): Boolean =
+        locksFor(manifest).commit.readLock().withLock {
+            if (!manifest.isFile) return@withLock false
+            runCatching {
+                NoteDocument.decode(manifest.readText()).also {
+                    require(it.id == id) { "Note manifest identity changed" }
+                }
+            }.isSuccess
+        }
 
     /**
      * Reads the first complete manifest between the confirmed base file and the legacy

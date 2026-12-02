@@ -1525,6 +1525,7 @@ class NativeNoteUploadTest {
             title = "F09 实际进程重启固定稿",
             localText = "C 重启前本机冲突段落",
             remoteText = "B 重启前云端当前段落",
+            audioSeconds = 1,
         )
         finishEditorAndAwaitHoldRelease(fixture.noteId)
         val store = NoteMaterialStore.at(context.noBackupFilesDir)
@@ -1645,8 +1646,9 @@ class NativeNoteUploadTest {
         title: String,
         localText: String,
         remoteText: String,
+        audioSeconds: Int = 0,
     ): ConflictPhotoFixture {
-        val (model, versionA) = prepare(false, title = title)
+        val (model, versionA) = prepare(false, title = title, audioSeconds = audioSeconds)
         val store = NoteMaterialStore.at(context.noBackupFilesDir)
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
         val snapshotA = store.uploadSnapshot(versionA)

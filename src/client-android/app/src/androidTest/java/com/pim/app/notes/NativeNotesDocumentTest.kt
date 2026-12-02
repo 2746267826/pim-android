@@ -16,6 +16,7 @@ import com.pim.app.recording.*
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -231,24 +232,29 @@ class NativeNotesDocumentTest {
             model.notes.update(note().id) { it.withBlocks(listOf(first, second)) }
         }
         saved()
-        compose.runOnUiThread {
-            model.notes.update(note().id) {
-                it.withBlocks(listOf(markdownBlock("本机插在命中之前的无匹配块"), first, second))
+        model.notes.checkpointFailureForTests = { throw IOException("forced unsynchronized local revision") }
+        try {
+            compose.runOnUiThread {
+                model.notes.update(note().id) {
+                    it.withBlocks(listOf(markdownBlock("本机插在命中之前的无匹配块"), first, second))
+                }
             }
-        }
-        val dirty = note()
-        assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
+            val dirty = note()
+            assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
 
-        compose.runOnUiThread {
-            model.openSearchTarget(NativeNoteSearchTarget(dirty.id, "唯一词", "body", 2))
+            compose.runOnUiThread {
+                model.openSearchTarget(NativeNoteSearchTarget(dirty.id, "唯一词", "body", 2))
+            }
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText("位置待核对", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(compose.onAllNodes(hasText("已定位到正文", substring = true)).fetchSemanticsNodes().isEmpty())
+            assertEquals("the unsynchronized local body must stay untouched", dirty.blocks, note().blocks)
+            assertEquals(dirty.revision, note().revision)
+            assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
+        } finally {
+            model.notes.checkpointFailureForTests = null
         }
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("位置待核对", substring = true)).fetchSemanticsNodes().isNotEmpty()
-        }
-        assertTrue(compose.onAllNodes(hasText("已定位到正文", substring = true)).fetchSemanticsNodes().isEmpty())
-        assertEquals("the unsynchronized local body must stay untouched", dirty.blocks, note().blocks)
-        assertEquals(dirty.revision, note().revision)
-        assertEquals(dirty.revision - 1, model.notes.state.value.savedRevisions[dirty.id])
     }
 
     @Test fun synchronizedLocalBlockStillReportsTheSearchPosition() {

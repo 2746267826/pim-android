@@ -298,9 +298,11 @@ class NoteA03StorageRecoveryUiTest {
         assertEquals(a3PhotoHash, sha256(photoFile.readBytes()))
         val manifest = File(notesRoot(), "$A3_ID/note.json")
         assertArrayEquals(a3ManifestBytes, manifest.readBytes())
+        assertNotNull("The test filesystem must expose a file key for the untouched manifest", a3ManifestKey)
         assertEquals(a3ManifestKey, fileKey(manifest))
         assertEquals(a3TreeDigest, treeDigest(File(notesRoot(), A3_ID)))
         assertTrue(aEditor.model.notes.state.value.documents.containsKey(B3_ID))
+        assertEquals(b3Body, markdownText(aEditor.model.notes.state.value.documents.getValue(B3_ID)))
     }
 
     private fun prepareIsolatedCloud() {

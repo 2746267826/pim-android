@@ -31,7 +31,11 @@ class NoteMaterialStore(
         materialFileExists(inputFile(id))
     }
 
-    suspend fun recoverRetentionStaging() = NoteRetentionStaging.recover(root)
+    suspend fun recoverRetentionStaging(): NoteRetentionStaging.RecoveryReport =
+        NoteRetentionStaging.recover(root)
+
+    internal fun hasCommittedDeletionForCleanup(id: String): Boolean =
+        NoteRetentionStaging.committedDeletion(root, id) != null
 
     fun stageVersionForCleanup(id: String): File? = synchronized(diskLock) {
         require(validNoteId(id))

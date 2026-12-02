@@ -102,12 +102,17 @@ class NoteRetentionRepository @Inject constructor(
 
     fun requestRetryForNote(noteId: String) {
         scope.launch {
-            jobs.jobs().filter { it.noteId == noteId }.forEach { attemptNow(it.id) }
+            recoverStaging()
+            jobs.jobs().filter { it.noteId == noteId }.forEach { attemptWithoutRecovery(it.id) }
         }
     }
 
     suspend fun attemptNow(jobId: String): NoteUploadJob? = withContext(Dispatchers.IO) {
         recoverStaging()
+        attemptWithoutRecovery(jobId)
+    }
+
+    private suspend fun attemptWithoutRecovery(jobId: String): NoteUploadJob? {
         val target = target()
         val engine = NoteRetentionEngine(
             jobs = jobs,
@@ -120,13 +125,13 @@ class NoteRetentionRepository @Inject constructor(
             boundTarget = { target()?.binding },
             recordingProtection = ::recordingProtection,
         )
-        runCatching { engine.attempt(jobId) }.getOrNull()
+        return runCatching { engine.attempt(jobId) }.getOrNull()
     }
 
     suspend fun retryNow(): NoteRetentionSummary = withContext(Dispatchers.IO) {
         recoverStaging()
         jobs.jobs().forEach { job ->
-            if (job.retention.state != NoteRetentionState.Cleaned) attemptNow(job.id)
+            if (job.retention.state != NoteRetentionState.Cleaned) attemptWithoutRecovery(job.id)
         }
         summary()
     }
@@ -216,9 +221,12 @@ class NoteRetentionRepository @Inject constructor(
     }
 
     private suspend fun recoverStaging() {
-        notes.recoverRetentionStaging()
-        materials.recoverRetentionStaging()
-        recordings.recoverRetentionStaging()
+        val recovery = NoteRetentionStagingRecovery(
+            notes = notes.recoverRetentionStaging(),
+            materials = materials.recoverRetentionStaging(),
+            recordings = recordings.recoverRetentionStaging(),
+        )
+        NoteRetentionRecovery.apply(jobs, recovery)
     }
 
     private fun recordingProtection(noteId: String): NoteRecordingProtection {

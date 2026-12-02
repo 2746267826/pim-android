@@ -72,6 +72,7 @@ class NativeNoteUploadTest {
 
     private fun cleanupIsolatedFaults() {
         if (!::base.isInitialized) return
+        NoteRetentionStaging.deletionOverrideForTest = null
         try {
             WorkManager.getInstance(context).cancelAllWorkByTag(NoteUploadWorker.TAG)
                 .result.get(10, TimeUnit.SECONDS)

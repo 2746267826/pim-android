@@ -32,7 +32,31 @@ internal object NoteRetentionStaging {
         /** 删除尚未提交；目录仍是 `.pending`，可以回滚。 */
         data class NotDeleted(val reason: String) : DiscardOutcome
         /** 删除已提交；目录是 `.deleting`，绝不能再当作完整原件恢复。 */
-        data class Incomplete(val reason: String) : DiscardOutcome
+        data class Incomplete(
+            val reason: String,
+            val deletedFiles: Int = 0,
+            val deletedBytes: Long = 0,
+            val remainingFiles: Int = 0,
+            val remainingBytes: Long = 0,
+        ) : DiscardOutcome
+    }
+
+    /** 一次启动/手动恢复中单个暂存目录的对象身份和真实删除计量。 */
+    internal data class RecoveryEntry(
+        val id: String,
+        val committed: Boolean,
+        val succeeded: Boolean,
+        val deletedFiles: Int = 0,
+        val deletedBytes: Long = 0,
+        val remainingFiles: Int = 0,
+        val remainingBytes: Long = 0,
+        val reason: String? = null,
+    )
+
+    internal data class RecoveryReport(
+        val entries: List<RecoveryEntry> = emptyList(),
+    ) {
+        val problems: List<String> get() = entries.mapNotNull { it.reason }
     }
 
     private val entryName = Regex("""([0-9a-f-]{36})\.[0-9a-f-]{36}\.(pending|deleting)""")
@@ -79,10 +103,20 @@ internal object NoteRetentionStaging {
     ): DiscardOutcome {
         if (!staged.exists()) return DiscardOutcome.Deleted
         if (staged.name.endsWith(".deleting")) {
+            val before = measure(staged)
             return if (delete(staged)) {
                 clearReason(staged)
                 DiscardOutcome.Deleted
-            } else DiscardOutcome.Incomplete("已提交删除的暂存目录仍有文件无法删除")
+            } else {
+                val remaining = measure(staged)
+                DiscardOutcome.Incomplete(
+                    "已提交删除的暂存目录仍有文件无法删除",
+                    deletedFiles = (before.files - remaining.files).coerceAtLeast(0),
+                    deletedBytes = (before.bytes - remaining.bytes).coerceAtLeast(0),
+                    remainingFiles = remaining.files,
+                    remainingBytes = remaining.bytes,
+                )
+            }
         }
         if (!staged.name.endsWith(".pending") || !staged.isDirectory) {
             return DiscardOutcome.NotDeleted("暂存目录状态不明确")
@@ -91,33 +125,62 @@ internal object NoteRetentionStaging {
         if (!staged.renameTo(deleting)) {
             return DiscardOutcome.NotDeleted("无法把暂存副本标记为已提交删除")
         }
+        val before = measure(deleting)
         return if (delete(deleting)) {
             clearReason(deleting)
             DiscardOutcome.Deleted
-        } else DiscardOutcome.Incomplete("删除已提交，但暂存目录仍有文件无法删除；不会恢复为完整原件")
+        } else {
+            val remaining = measure(deleting)
+            DiscardOutcome.Incomplete(
+                "删除已提交，但暂存目录仍有文件无法删除；不会恢复为完整原件",
+                deletedFiles = (before.files - remaining.files).coerceAtLeast(0),
+                deletedBytes = (before.bytes - remaining.bytes).coerceAtLeast(0),
+                remainingFiles = remaining.files,
+                remainingBytes = remaining.bytes,
+            )
+        }
     }
 
-    suspend fun recover(root: File): List<String> = withCleanupLock { recoverLocked(root) }
+    suspend fun recover(root: File): RecoveryReport = withCleanupLock { recoverLocked(root) }
 
     fun recoverLocked(
         root: File,
         delete: (File) -> Boolean = { deleteForCleanup(it) },
-    ): List<String> {
+    ): RecoveryReport {
         val staging = File(root, STAGING_DIRECTORY)
-        if (!staging.isDirectory) return emptyList()
-        val problems = mutableListOf<String>()
+        if (!staging.isDirectory) return RecoveryReport()
+        val entries = mutableListOf<RecoveryEntry>()
         staging.listFiles().orEmpty().forEach { entry ->
             val match = entryName.matchEntire(entry.name) ?: return@forEach
             if (!entry.isDirectory) return@forEach
+            val id = match.groupValues[1]
             val target = File(root, match.groupValues[1])
             if (match.groupValues[2] == "deleting") {
                 // 删除已经提交：只继续删除，绝不把可能残缺的目录改回正式列表。
+                val before = measure(entry)
                 if (!delete(entry)) {
                     val reason = "已提交清理的暂存目录仍有文件无法删除：${entry.name}"
                     writeReason(staging, entry, reason)
-                    problems += reason
+                    val remaining = measure(entry)
+                    entries += RecoveryEntry(
+                        id = id,
+                        committed = true,
+                        succeeded = false,
+                        deletedFiles = (before.files - remaining.files).coerceAtLeast(0),
+                        deletedBytes = (before.bytes - remaining.bytes).coerceAtLeast(0),
+                        remainingFiles = remaining.files,
+                        remainingBytes = remaining.bytes,
+                        reason = reason,
+                    )
                 } else {
                     clearReason(entry)
+                    entries += RecoveryEntry(
+                        id = id,
+                        committed = true,
+                        succeeded = true,
+                        deletedFiles = before.files,
+                        deletedBytes = before.bytes,
+                    )
                 }
                 return@forEach
             }
@@ -125,19 +188,55 @@ internal object NoteRetentionStaging {
                 if (!entry.renameTo(target)) {
                     val reason = "暂存原件恢复失败：${entry.name}"
                     writeReason(staging, entry, reason)
-                    problems += reason
+                    val remaining = measure(entry)
+                    entries += RecoveryEntry(
+                        id = id,
+                        committed = false,
+                        succeeded = false,
+                        remainingFiles = remaining.files,
+                        remainingBytes = remaining.bytes,
+                        reason = reason,
+                    )
+                } else {
+                    entries += RecoveryEntry(id = id, committed = false, succeeded = true)
                 }
             } else {
                 val reason = "恢复暂存原件时同名稿已存在；两份均保留"
                 when (val outcome = preserveBoth(root, entry, reason)) {
-                    RestoreOutcome.PreservedBoth -> problems += reason
-                    is RestoreOutcome.Failed -> problems += outcome.reason
-                    else -> problems += "暂存原件保全失败：${entry.name}"
+                    RestoreOutcome.PreservedBoth -> entries += RecoveryEntry(
+                        id = id,
+                        committed = false,
+                        succeeded = false,
+                        reason = reason,
+                    )
+                    is RestoreOutcome.Failed -> entries += RecoveryEntry(
+                        id = id,
+                        committed = false,
+                        succeeded = false,
+                        reason = outcome.reason,
+                    )
+                    else -> entries += RecoveryEntry(
+                        id = id,
+                        committed = false,
+                        succeeded = false,
+                        reason = "暂存原件保全失败：${entry.name}",
+                    )
                 }
             }
         }
         if (staging.listFiles().orEmpty().isEmpty()) staging.delete()
-        return problems
+        return RecoveryReport(entries)
+    }
+
+    /** 找到指定对象已提交删除但仍留在暂存区的目录；用于清理前阻止误报 Cleaned。 */
+    fun committedDeletion(root: File, id: String): File? {
+        require(validNoteId(id))
+        val staging = File(root, STAGING_DIRECTORY)
+        if (!staging.isDirectory) return null
+        return staging.listFiles().orEmpty().firstOrNull { entry ->
+            val match = entryName.matchEntire(entry.name) ?: return@firstOrNull false
+            match.groupValues[1] == id && match.groupValues[2] == "deleting"
+        }
     }
 
     private fun preserveBoth(root: File, staged: File, reason: String): RestoreOutcome {
@@ -160,6 +259,20 @@ internal object NoteRetentionStaging {
 
     private fun clearReason(entry: File) {
         runCatching { File(entry.parentFile, "${entry.name}.reason.txt").delete() }
+    }
+
+    private data class CopyMeasure(val files: Int, val bytes: Long)
+
+    private fun measure(root: File): CopyMeasure {
+        var files = 0
+        var bytes = 0L
+        root.walkTopDown().forEach { file ->
+            if (file.isFile) {
+                files++
+                bytes += runCatching { file.length() }.getOrDefault(0L)
+            }
+        }
+        return CopyMeasure(files, bytes)
     }
 
     private const val STAGING_DIRECTORY = ".retention-staging"

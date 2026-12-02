@@ -91,6 +91,7 @@ internal class NoteRetentionEngine(
         val snapshot = runCatching { materials.uploadSnapshot(job.versionId) }.getOrNull()
         if (snapshot == null) {
             if (!materials.hasVersion(job.versionId)) {
+                committedStagingResidual(job)?.let { label -> return residualFailure(job, label) }
                 if (!notes.exists(job.noteId) && job.retention.pendingRecordingIds.isEmpty() &&
                     job.retention.pendingBlobHashes.isEmpty() && !job.retention.pendingHistoryDelete) {
                     return markCleaned(
@@ -175,6 +176,7 @@ internal class NoteRetentionEngine(
      * 所以只接受同一任务身份、同一修订，并重新核对服务器完整回执与摘要。
      */
     private suspend fun tryCleanRemainder(job: NoteUploadJob): NoteUploadJob {
+        committedStagingResidual(job)?.let { label -> return residualFailure(job, label) }
         val localNote = if (notes.exists(job.noteId)) notes.read(job.noteId) else null
         if (localNote != null && localNote.revision != job.revision) {
             return protect(job, "本机笔记已有更新修订 r${localNote.revision}；不再清理剩余副本")
@@ -258,7 +260,7 @@ internal class NoteRetentionEngine(
                 val failedCopy = staged[failure.index]
                 val remainder = staged.drop(failure.index + 1)
                 val pending = buildList {
-                    if (failedCopy.kind == CopyKind.Recording && !failure.committed) add(failedCopy.id)
+                    if (failedCopy.kind == CopyKind.Recording) add(failedCopy.id)
                     addAll(remainder.filter { it.kind == CopyKind.Recording }.map { it.id })
                 }
                 val noteRemoved = staged.take(failure.index).any { it.kind == CopyKind.Note } ||
@@ -274,9 +276,11 @@ internal class NoteRetentionEngine(
                     pendingRecordingIds = pending,
                     pendingBlobHashes = blobs.failedHashes,
                     pendingHistoryDelete = history.pending,
-                    deletedPaths = job.retention.deletedPaths + deletion.deleted.sumOf { measures.getValue(it).files },
+                    deletedPaths = job.retention.deletedPaths +
+                        deletion.deleted.sumOf { measures.getValue(it).files } + failure.deletedFiles,
                     releasedBytes = job.retention.releasedBytes +
-                        deletion.deleted.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
+                        deletion.deleted.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes +
+                        failure.deletedBytes,
                 )
             }
             val noteRemoved = staged.any { it.kind == CopyKind.Note }
@@ -297,6 +301,7 @@ internal class NoteRetentionEngine(
                         staged.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
                 )
             }
+            committedStagingResidual(job)?.let { label -> return residualFailure(job, label) }
             return markCleaned(
                 job,
                 "服务器已确认整版；上次遗留的正文、录音、共享材料或编辑历史已清理",
@@ -413,7 +418,7 @@ internal class NoteRetentionEngine(
                 val versionReleased = staged.take(failure.index).any { it.kind == CopyKind.Version } ||
                     (failedCopy.kind == CopyKind.Version && failure.committed)
                 val pendingRecordings = buildList {
-                    if (failedCopy.kind == CopyKind.Recording && !failure.committed) add(failedCopy.id)
+                    if (failedCopy.kind == CopyKind.Recording) add(failedCopy.id)
                     addAll(staged.drop(failure.index + 1).filter { it.kind == CopyKind.Recording }.map { it.id })
                 }
                 val noteRemoved = staged.take(failure.index).any { it.kind == CopyKind.Note } ||
@@ -431,9 +436,10 @@ internal class NoteRetentionEngine(
                     pendingBlobHashes = blobs.failedHashes,
                     pendingHistoryDelete = history.pending,
                     deletedPaths = job.retention.deletedPaths +
-                        deletion.deleted.sumOf { measures.getValue(it).files },
+                        deletion.deleted.sumOf { measures.getValue(it).files } + failure.deletedFiles,
                     releasedBytes = job.retention.releasedBytes +
-                        deletion.deleted.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
+                        deletion.deleted.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes +
+                        failure.deletedBytes,
                 )
             }
             val noteRemoved = staged.any { it.kind == CopyKind.Note }
@@ -455,6 +461,7 @@ internal class NoteRetentionEngine(
                         staged.sumOf { measures.getValue(it).bytes } + blobs.deletedBytes,
                 )
             }
+            committedStagingResidual(job)?.let { label -> return residualFailure(job, label) }
             return markCleaned(
                 job,
                 "服务器已确认整版；本机固定副本已清理",
@@ -508,6 +515,8 @@ internal class NoteRetentionEngine(
         val message: String,
         val committed: Boolean,
         val kind: CopyKind,
+        val deletedFiles: Int = 0,
+        val deletedBytes: Long = 0,
     )
 
     private data class DiscardAttempt(
@@ -528,7 +537,14 @@ internal class NoteRetentionEngine(
                     )
                 is NoteRetentionStaging.DiscardOutcome.Incomplete ->
                     return DiscardAttempt(
-                        DiscardFailure(index, "${copyLabel(copy.kind)}删除已提交但未完成：${outcome.reason}", true, copy.kind),
+                        DiscardFailure(
+                            index,
+                            "${copyLabel(copy.kind)}删除已提交但未完成：${outcome.reason}",
+                            true,
+                            copy.kind,
+                            deletedFiles = outcome.deletedFiles,
+                            deletedBytes = outcome.deletedBytes,
+                        ),
                         deleted,
                     )
             }
@@ -608,6 +624,24 @@ internal class NoteRetentionEngine(
         it.id != job.id && it.noteId == job.noteId &&
             it.serverIdentity == job.serverIdentity && it.ownerId == job.ownerId
     }
+
+    /**
+     * `.deleting` 已经提交删除，不能再当成可回滚原件；只要对应对象仍有残件，任何入口都
+     * 不得把任务记成 `Cleaned`。恢复失败的具体对象和原因由仓库层写入任务。
+     */
+    private fun committedStagingResidual(job: NoteUploadJob): String? {
+        if (notes.hasCommittedDeletionForCleanup(job.noteId)) return "正文"
+        if (materials.hasCommittedDeletionForCleanup(job.versionId)) return "固定版本"
+        if (job.retention.pendingRecordingIds.any { recordings.hasCommittedDeletionForCleanup(it) }) {
+            return "录音"
+        }
+        return null
+    }
+
+    private fun residualFailure(job: NoteUploadJob, label: String): NoteUploadJob = fail(
+        job,
+        "已提交删除的${label}暂存副本仍有文件无法删除；不会恢复为完整原件；可再次检查",
+    )
 
     private fun protect(job: NoteUploadJob, reason: String, crossDeviceBlocked: Boolean = false): NoteUploadJob =
         updateRetention(job, NoteRetentionState.Protected, reason, crossDeviceBlocked = crossDeviceBlocked)

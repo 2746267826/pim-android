@@ -238,10 +238,68 @@ class NoteRetentionTest {
         })
 
         val problems = NoteRetentionStaging.recoverLocked(notesRoot)
-        assertTrue(problems.isEmpty())
+        assertTrue(problems.problems.isEmpty())
         assertFalse(File(notesRoot, ".retention-staging").listFiles().orEmpty().any {
             it.isDirectory && it.name.startsWith(fixture.note.id)
         })
+    }
+
+    @Test fun persistentCommittedStagingFailureStaysFailedAndResumesWithoutDoubleCounting() = runBlocking {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = uploadedJob(fixture.snapshot, jobs)
+        val api = FakeVersionServer(versionDto(fixture.snapshot)).api
+        val notesRoot = File(temp.root, "notes")
+        val discard: (File) -> NoteRetentionStaging.DiscardOutcome = { file ->
+            if (file.name.startsWith(fixture.note.id)) {
+                val deleting = File(file.parentFile, "${file.name.removeSuffix(".pending")}.deleting")
+                check(file.renameTo(deleting)) { "测试未能提交删除状态" }
+                NoteRetentionStaging.DiscardOutcome.Incomplete("模拟持续删除失败")
+            } else {
+                NoteRetentionStaging.discard(file)
+            }
+        }
+
+        val failed = engine(fixture, jobs, api, discard = discard).attempt(job.id)
+
+        assertEquals(NoteRetentionState.Failed, failed.retention.state)
+        assertTrue(failed.retention.versionCopyReleased)
+        assertTrue(failed.retention.reason.orEmpty().contains("删除已提交"))
+        val residual = File(notesRoot, ".retention-staging").listFiles().orEmpty()
+            .single { it.isDirectory && it.name.startsWith(fixture.note.id) && it.name.endsWith(".deleting") }
+        val residualBytes = residual.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        val residualFiles = residual.walkTopDown().count { it.isFile }
+        val firstReleased = failed.retention.releasedBytes
+        assertTrue(residualBytes > 0)
+        assertTrue(firstReleased > 0)
+
+        // 尚未恢复/删除残件时，任何再次清理都不能把任务写成 Cleaned。
+        val guarded = engine(fixture, jobs, api).attempt(job.id)
+        assertEquals(NoteRetentionState.Failed, guarded.retention.state)
+        assertTrue(guarded.retention.reason.orEmpty().contains("已提交删除"))
+        assertTrue(guarded.retention.reason.orEmpty().contains("无法删除"))
+        assertEquals(firstReleased, guarded.retention.releasedBytes)
+
+        val attemptReport = NoteRetentionStaging.recoverLocked(notesRoot) { false }
+        NoteRetentionRecovery.apply(jobs, NoteRetentionStagingRecovery(notes = attemptReport))
+        val persistedFailure = jobs.read(job.id)
+        assertEquals(NoteRetentionState.Failed, persistedFailure.retention.state)
+        assertTrue(persistedFailure.retention.reason.orEmpty().contains("无法删除"))
+        assertTrue(persistedFailure.retention.failures.any { it.contains("暂存清理未完成") })
+        assertEquals("恢复失败不能重复计量", firstReleased, persistedFailure.retention.releasedBytes)
+
+        val resumed = NoteRetentionStaging.recoverLocked(notesRoot)
+        NoteRetentionRecovery.apply(jobs, NoteRetentionStagingRecovery(notes = resumed))
+        val accounted = jobs.read(job.id)
+        assertEquals(NoteRetentionState.Failed, accounted.retention.state)
+        assertEquals("只追加本次真正续删的字节", firstReleased + residualBytes, accounted.retention.releasedBytes)
+        assertEquals("只追加本次真正续删的路径", residualFiles,
+            accounted.retention.deletedPaths - failed.retention.deletedPaths)
+
+        val cleaned = engine(fixture, jobs, api).attempt(job.id)
+        assertEquals(NoteRetentionState.Cleaned, cleaned.retention.state)
+        assertEquals(accounted.retention.releasedBytes, cleaned.retention.releasedBytes)
+        assertFalse("续删完成后残件必须消失", residual.exists())
     }
 
     @Test fun newRevisionSavedDuringCloudVerificationIsNeverCleaned() = runBlocking {

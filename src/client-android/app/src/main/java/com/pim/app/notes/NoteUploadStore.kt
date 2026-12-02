@@ -43,9 +43,12 @@ data class NoteUploadsState(
      * exists; background execution continues against its own pinned binding.
      */
     fun forTarget(target: NoteUploadTarget?): NoteUploadsState {
-        // Direct/offline note UI runs without an identity. Keep its single-user local
-        // view; once a target exists, only that account/server can see the job.
-        if (target == null) return this
+        // Without a verified owner+server there is no safe upload projection. A
+        // recording notification can open a direct editor while logged out, so an
+        // unbound view must not see any retained jobs from a previous identity.
+        if (target == null) {
+            return NoteUploadsState(loaded = loaded, jobs = emptyList())
+        }
         return copy(jobs = jobs.filter {
             it.serverIdentity == target.binding.serverIdentity && it.ownerId == target.binding.ownerId
         })

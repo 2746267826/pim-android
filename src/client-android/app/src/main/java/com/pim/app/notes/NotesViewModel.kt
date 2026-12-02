@@ -10,7 +10,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -72,10 +72,13 @@ class NotesViewModel @Inject constructor(
         viewModelScope.launch {
             uploads.initialize()
             val target = uploads.target()
+            notes.useIdentity(target?.binding, target?.name.orEmpty())
             notes.initialize(target?.binding, target?.name.orEmpty())
             selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
                 saved["noteId"] = null
-                tell("笔记 $id 不属于当前账号和服务器，未打开；本机原件保留")
+                if (!notes.state.value.loadFailed) {
+                    tell("笔记 $id 不属于当前账号和服务器，未打开；本机原件保留")
+                }
             }
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
@@ -85,11 +88,17 @@ class NotesViewModel @Inject constructor(
             cloudNotes.refresh()
         }
         viewModelScope.launch {
-            uploads.identityFlow.collect { target ->
+            uploads.identityFlow.collectLatest { target ->
+                // Hide the previous identity's entries/documents synchronously
+                // before the new binding starts loading. The repository keeps the
+                // old bytes on disk; only the projection is cleared.
+                notes.useIdentity(target?.binding, target?.name.orEmpty())
                 notes.initialize(target?.binding, target?.name.orEmpty())
                 selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
                     saved["noteId"] = null
-                    tell("账号或服务器已变化，未继续显示不属于当前身份的笔记 $id；本机原件保留")
+                    if (!notes.state.value.loadFailed) {
+                        tell("账号或服务器已变化，未继续显示不属于当前身份的笔记 $id；本机原件保留")
+                    }
                 }
             }
         }
@@ -130,6 +139,10 @@ class NotesViewModel @Inject constructor(
         saved["noteId"] = id
         mutableMessage.value = null
         dismissCompletion()
+    }
+
+    fun retryNotesLoad() {
+        viewModelScope.launch { notes.reload() }
     }
 
     @Synchronized

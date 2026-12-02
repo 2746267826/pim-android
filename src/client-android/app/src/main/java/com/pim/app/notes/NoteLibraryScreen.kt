@@ -39,6 +39,7 @@ internal fun NoteLibraryScreen(
     onResumeUpload: (String) -> Unit = {}, onPauseUpload: (String) -> Unit = {},
     asrTaskCount: Int = 0, onAsr: () -> Unit = {}, onImport: () -> Unit = {},
     onLegacyQuickNotes: () -> Unit = {},
+    onRetryLoad: (() -> Unit)? = null,
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
 ) {
@@ -118,7 +119,19 @@ internal fun NoteLibraryScreen(
                 OutlinedTextField(search, { search = it }, label = { Text("搜索本机笔记") }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().testTag("notes-search"))
             }
-            if (state.loadFailed) item { PimStatusBanner("本地记录读取失败，原文件保留。请重新打开页面。", PimStatusTone.Error) }
+            if (state.loadFailed) item {
+                Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                    PimStatusBanner("本地记录读取失败，原文件保留。请重试读取。", PimStatusTone.Error)
+                    if (onRetryLoad != null) {
+                        TextButton(
+                            onClick = onRetryLoad,
+                            modifier = Modifier.testTag("notes-load-retry"),
+                        ) {
+                            Text("重试读取本机记录")
+                        }
+                    }
+                }
+            }
             if (selectedId != null) item { PimStatusBanner("该记录仍在加载或无法读取，不会用空白文档覆盖它。", PimStatusTone.Warning) }
             recording.session?.takeIf { it.active && it.noteId != null && state.documents.containsKey(it.noteId) }?.let { session ->
                 val title = session.noteId?.let { noteDisplayTitle(state, it) } ?: "未命名记录"

@@ -66,37 +66,82 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val writes = Mutex()
     private var activeBinding: BoundUploadSession? = null
     private var activeOwnerName: String = ""
+    private var identityEpoch = 0L
+    private val detachedSaves = mutableMapOf<String, NoteDocument>()
+    /** Deterministic JVM failure seam for the fail-closed load path; production leaves it null. */
+    internal var scopedLoadFault: (() -> Unit)? = null
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
         scope.launch {
             for (id in pending) {
+                val detached = synchronized(this@NoteRepository) { detachedSaves.remove(id) }
+                if (detached != null) {
+                    // The identity was cleared before this edit was checkpointed.
+                    // Persist the captured original without attaching it to the new view.
+                    runCatching { writes.withLock { store.save(detached) } }
+                    continue
+                }
+                if (!synchronized(this@NoteRepository) { state.value.documents.containsKey(id) }) {
+                    // A queued save for an identity that has already been cleared; the
+                    // original was either saved before the rebind or captured above.
+                    continue
+                }
                 try {
                     checkpoint(id)
                 } catch (error: Exception) {
                     synchronized(this@NoteRepository) {
-                        mutableState.value = state.value.copy(
-                            errors = state.value.errors + id,
-                            saveProblems = state.value.saveProblems + (id to noteSaveProblemText(error)),
-                        )
+                        if (state.value.documents.containsKey(id)) {
+                            mutableState.value = state.value.copy(
+                                errors = state.value.errors + id,
+                                saveProblems = state.value.saveProblems + (id to noteSaveProblemText(error)),
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    fun useIdentity(binding: BoundUploadSession?, ownerName: String = "") = synchronized(this) {
+    fun useIdentity(binding: BoundUploadSession?, ownerName: String = "") {
+        bindIdentity(binding, ownerName)
+    }
+
+    private fun bindIdentity(binding: BoundUploadSession?, ownerName: String): Long = synchronized(this) {
+        if (binding == activeBinding && ownerName == activeOwnerName) {
+            return@synchronized identityEpoch
+        }
         activeBinding = binding
         activeOwnerName = ownerName
+        identityEpoch += 1
+        // Edits are published to the in-memory state immediately but checkpointed by the
+        // background saver. Capture the unsaved snapshots before the projection is cleared
+        // so an account switch cannot discard the previous identity's latest originals.
+        state.value.documents.forEach { (id, document) ->
+            if (state.value.savedRevisions[id] != document.revision) detachedSaves[id] = document
+        }
+        detachedSaves.keys.forEach { pending.trySend(it) }
+        histories.clear()
+        // A rebind starts by hiding the previous identity's whole view. The new
+        // binding is not readable until loadScopedLocked publishes its own snapshot.
+        mutableState.value = NotesState(
+            loaded = false,
+            binding = binding,
+            ownerName = ownerName,
+        )
+        identityEpoch
     }
 
     suspend fun initialize(
         binding: BoundUploadSession? = activeBinding,
         ownerName: String = activeOwnerName,
     ) = withContext(Dispatchers.IO) {
+        val epoch = bindIdentity(binding, ownerName)
         initialization.withLock {
-            if (state.value.loaded && activeBinding == binding) return@withLock
-            loadScopedLocked(binding, ownerName)
+            if (state.value.loaded && activeBinding == binding && activeOwnerName == ownerName) {
+                return@withLock
+            }
+            loadScopedLocked(binding, ownerName, epoch)
         }
     }
 
@@ -104,15 +149,27 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         binding: BoundUploadSession? = activeBinding,
         ownerName: String = activeOwnerName,
     ) = withContext(Dispatchers.IO) {
-        initialization.withLock { loadScopedLocked(binding, ownerName) }
+        val epoch = bindIdentity(binding, ownerName)
+        initialization.withLock { loadScopedLocked(binding, ownerName, epoch) }
     }
 
-    private fun loadScopedLocked(binding: BoundUploadSession?, ownerName: String) {
+    private fun loadScopedLocked(binding: BoundUploadSession?, ownerName: String, epoch: Long) {
         synchronized(this) {
+            if (identityEpoch != epoch) return
             activeBinding = binding
             activeOwnerName = ownerName
+            histories.clear()
+            // Fail closed: never keep the previous account/server entries visible
+            // while the new binding is being read, and never attach an old snapshot
+            // to a new binding if the read fails.
+            mutableState.value = NotesState(
+                loaded = false,
+                binding = binding,
+                ownerName = ownerName,
+            )
         }
         try {
+            scopedLoadFault?.invoke()
             runCatching { store.recoverAbandonedImports() }
             val importQuarantine = runCatching { store.importQuarantineSummary() }
                 .getOrDefault(NoteImportQuarantineSummary())
@@ -149,6 +206,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 }
             }
             synchronized(this) {
+                if (identityEpoch != epoch) return
                 histories.clear()
                 histories.putAll(restoredHistories)
                 mutableState.value = NotesState(
@@ -169,11 +227,16 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            mutableState.value = state.value.copy(
-                binding = binding,
-                ownerName = ownerName,
-                loadFailed = true,
-            )
+            synchronized(this) {
+                if (identityEpoch != epoch) return
+                histories.clear()
+                mutableState.value = NotesState(
+                    loaded = true,
+                    binding = binding,
+                    ownerName = ownerName,
+                    loadFailed = true,
+                )
+            }
         }
     }
 

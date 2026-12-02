@@ -885,6 +885,158 @@ class NativeNoteUploadTest {
         shot("partial-blob-retried")
     }
 
+    // Q07 隔离：正文已改名成 .deleting 且持续删不掉时，自动清理写 Failed 后，正式设置入口
+    // 必须保留失败原因和残件；解除故障后同一入口只按实际剩余字节续清并完成。
+    @Test fun committedStagingDeletionFailureSurvivesSettingsRetryThenRecovers() {
+        login("notes-qa-alice")
+        val (_, versionA) = prepare(false, audioSeconds = 1)
+        val store = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = store.uploadSnapshot(versionA)
+        val noteId = snapshot.noteId
+        val notesRoot = File(context.noBackupFilesDir, "notes")
+        val deletingFolder = { deletedNoteFolder(notesRoot, noteId) }
+        submit(versionA)
+        val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
+        compose.waitUntil(30_000) { jobs.read(job.id).retention.state == NoteRetentionState.Protected }
+        var residual: File? = null
+        try {
+            // 只阻止正文 .deleting 的删除，固定版本与录音按真实路径先完成回收。
+            NoteRetentionStaging.deletionOverrideForTest = { file ->
+                if (file.parentFile?.parentFile == notesRoot &&
+                    file.name.startsWith("$noteId.") && file.name.endsWith(".deleting")) false else null
+            }
+            finishEditorAndAwaitHoldRelease(noteId)
+            compose.waitUntil(60_000) {
+                jobs.read(job.id).retention.state == NoteRetentionState.Failed && deletingFolder() != null
+            }
+            val failed = jobs.read(job.id)
+            val residualFolder = checkNotNull(deletingFolder())
+            residual = residualFolder
+            val residualFiles = folderFiles(residualFolder)
+            val residualBytes = folderBytes(residualFolder)
+            assertTrue("持续失败必须保留真实暂存残件", residualFiles > 0 && residualBytes > 0)
+            assertTrue("固定版本目录必须先释放", failed.retention.versionCopyReleased)
+            assertTrue("录音待清字段不得干扰本用例", failed.retention.pendingRecordingIds.isEmpty())
+            assertTrue("Blob 待清字段不得干扰本用例", failed.retention.pendingBlobHashes.isEmpty())
+            assertFalse("历史待清字段不得干扰本用例", failed.retention.pendingHistoryDelete)
+            assertTrue("失败原因必须明确", failed.retention.reason.orEmpty().contains("删除"))
+            assertTrue("失败详情必须保留", failed.retention.failures.any { it.contains("删除") })
+            assertFalse("已提交删除的正文不能回到正式目录", File(notesRoot, noteId).exists())
+            assertFalse("固定版本正式目录已释放",
+                File(context.noBackupFilesDir, "note-material-versions/$versionA").exists())
+            snapshot.recordings.forEach { session ->
+                assertFalse("录音正式目录已释放",
+                    File(context.noBackupFilesDir, "recordings/${session.id}").exists())
+            }
+            val firstReleased = failed.retention.releasedBytes
+            assertTrue("首次失败必须记录实际已释放字节", firstReleased > 0)
+            event(
+                "staging-failure-created job=${job.id} version=$versionA note=$noteId " +
+                    "files=$residualFiles bytes=$residualBytes released=$firstReleased " +
+                    "reason=${failed.retention.reason}",
+            )
+
+            showMain()
+            compose.onNodeWithTag("pim-nav-settings").performClick()
+            val recordTag = "settings-retention-record-$versionA"
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag(recordTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(recordTag).performScrollTo().assertExists()
+            assertTrue("设置页必须显示可重试的失败原因：${textOf(recordTag)}",
+                textOf(recordTag).contains("清理失败"))
+            val attemptsBeforeCheck = jobs.read(job.id).retention.attempts
+            compose.onNodeWithTag("settings-retention-check").performScrollTo()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag("settings-retention-check") and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("settings-retention-check").performClick()
+            compose.waitUntil(30_000) { jobs.read(job.id).retention.attempts > attemptsBeforeCheck }
+            val stillFailed = jobs.read(job.id)
+
+            assertEquals(
+                "持续删除失败不能被设置重试记成已清理：${stillFailed.retention.reason}",
+                NoteRetentionState.Failed,
+                stillFailed.retention.state,
+            )
+            assertTrue("设置重试后失败原因必须保留：${stillFailed.retention.reason}",
+                stillFailed.retention.reason.orEmpty().contains("删除"))
+            assertEquals("未实际删除的字节不能重复计量", firstReleased, stillFailed.retention.releasedBytes)
+            assertTrue("设置重试后残件必须仍在", residualFolder.isDirectory)
+            assertEquals("设置重试不得删除残件文件", residualFiles, folderFiles(residualFolder))
+            assertEquals("设置重试不得改变残件字节", residualBytes, folderBytes(residualFolder))
+            assertEquals("设置重试不得清空待清身份", emptyList<String>(), stillFailed.retention.pendingRecordingIds)
+            assertEquals("设置重试不得清空待清身份", emptyList<String>(), stillFailed.retention.pendingBlobHashes)
+            assertFalse("设置重试不得清空历史待清标记", stillFailed.retention.pendingHistoryDelete)
+            compose.waitUntil(20_000) {
+                textOf("settings-retention-message").contains("仍有")
+            }
+            assertTrue("设置页必须保持清理失败：${textOf(recordTag)}",
+                textOf(recordTag).contains("清理失败"))
+            event(
+                "staging-retry-failed job=${job.id} attempts=${stillFailed.retention.attempts} " +
+                    "state=${stillFailed.retention.state} released=${stillFailed.retention.releasedBytes} " +
+                    "reason=${stillFailed.retention.reason}",
+            )
+            shot("staging-retry-failed")
+
+            NoteRetentionStaging.deletionOverrideForTest = null
+            val attemptsBeforeRecovery = stillFailed.retention.attempts
+            compose.onNodeWithTag("settings-retention-check").performScrollTo()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasTestTag("settings-retention-check") and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("settings-retention-check").performClick()
+            compose.waitUntil(60_000) {
+                val current = jobs.read(job.id).retention
+                current.state == NoteRetentionState.Cleaned && current.attempts > attemptsBeforeRecovery
+            }
+            val cleaned = jobs.read(job.id)
+
+            assertNull("续删完成后暂存残件必须消失", deletingFolder())
+            assertFalse("残件目录必须真正回收", residualFolder.exists())
+            assertEquals(
+                "续删只应追加实际剩余回收字节",
+                firstReleased + residualBytes,
+                cleaned.retention.releasedBytes,
+            )
+            assertEquals(
+                "续删只应追加实际剩余回收路径",
+                residualFiles,
+                cleaned.retention.deletedPaths - failed.retention.deletedPaths,
+            )
+            assertEquals("完成后不得残留录音待清身份", emptyList<String>(), cleaned.retention.pendingRecordingIds)
+            assertEquals("完成后不得残留 Blob 待清身份", emptyList<String>(), cleaned.retention.pendingBlobHashes)
+            assertFalse("完成后不得残留历史待清标记", cleaned.retention.pendingHistoryDelete)
+            compose.waitUntil(20_000) { textOf(recordTag).contains("已清理") }
+            val remote = runBlocking { reader().getNoteMaterialVersion(versionA).data!! }
+            assertEquals("Uploaded", remote.upload.phase)
+            assertEquals(snapshot.inputJson, remote.inputJson)
+            assertEquals(snapshot.manifestJson, remote.manifestJson)
+            assertEquals(snapshot.files.map { it.path to it.sha256 }, remote.upload.files.map { it.path to it.sha256 })
+            val api = reader()
+            snapshot.files.forEachIndexed { index, file ->
+                val response = runBlocking { api.downloadNoteMaterialFile(versionA, index) }
+                assertTrue("清理后云端文件仍可读回：${file.path}", response.isSuccessful)
+                val bytes = checkNotNull(response.body()).bytes()
+                assertEquals(file.sizeBytes, bytes.size.toLong())
+                assertEquals(file.sha256, digestBytes(bytes))
+            }
+            event(
+                "staging-retry-cleaned job=${job.id} bytes=${cleaned.retention.releasedBytes} " +
+                    "paths=${cleaned.retention.deletedPaths} recoveredBytes=$residualBytes",
+            )
+            shot("staging-retry-cleaned")
+        } finally {
+            NoteRetentionStaging.deletionOverrideForTest = null
+            val leftover = residual ?: runCatching { deletingFolder() }.getOrNull()
+            runCatching { leftover?.setWritable(true) }
+            runCatching { leftover?.deleteRecursively() }
+        }
+    }
+
     /** 通过正式编辑页的 Markdown 源码输入面写入正文，等仓库把新修订保存到磁盘。 */
     private fun editBodyThroughProductionEditor(text: String) {
         val activity = checkNotNull(editor)
@@ -936,6 +1088,15 @@ class NativeNoteUploadTest {
             .fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
             .joinToString(" ") { it.text }
     }
+
+    private fun deletedNoteFolder(notesRoot: File, noteId: String): File? =
+        File(notesRoot, ".retention-staging").listFiles().orEmpty()
+            .firstOrNull { it.isDirectory && it.name.startsWith("$noteId.") && it.name.endsWith(".deleting") }
+
+    private fun folderFiles(folder: File): Int = folder.walkTopDown().count { it.isFile }
+
+    private fun folderBytes(folder: File): Long =
+        folder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     private fun awaitText(tag: String, text: String) {
         compose.waitUntil(20_000) { textOf(tag).contains(text) }

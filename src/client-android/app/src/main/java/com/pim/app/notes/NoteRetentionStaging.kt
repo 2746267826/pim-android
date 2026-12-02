@@ -38,6 +38,16 @@ internal object NoteRetentionStaging {
     private val entryName = Regex("""([0-9a-f-]{36})\.[0-9a-f-]{36}\.(pending|deleting)""")
     private val cleanupMutex = Mutex()
 
+    /**
+     * 仅隔离验收使用的删除故障注入。返回 null 时继续按真实文件系统删除；返回 true/false
+     * 时替代这一条暂存目录的删除结果。生产默认值始终为 null。
+     */
+    @Volatile
+    internal var deletionOverrideForTest: ((File) -> Boolean?)? = null
+
+    private fun deleteForCleanup(file: File): Boolean =
+        deletionOverrideForTest?.invoke(file) ?: file.deleteRecursively()
+
     suspend fun <T> withCleanupLock(block: suspend () -> T): T = cleanupMutex.withLock { block() }
 
     fun stage(root: File, id: String): File? {
@@ -65,7 +75,7 @@ internal object NoteRetentionStaging {
 
     fun discard(
         staged: File,
-        delete: (File) -> Boolean = { it.deleteRecursively() },
+        delete: (File) -> Boolean = { deleteForCleanup(it) },
     ): DiscardOutcome {
         if (!staged.exists()) return DiscardOutcome.Deleted
         if (staged.name.endsWith(".deleting")) {
@@ -91,7 +101,7 @@ internal object NoteRetentionStaging {
 
     fun recoverLocked(
         root: File,
-        delete: (File) -> Boolean = { it.deleteRecursively() },
+        delete: (File) -> Boolean = { deleteForCleanup(it) },
     ): List<String> {
         val staging = File(root, STAGING_DIRECTORY)
         if (!staging.isDirectory) return emptyList()

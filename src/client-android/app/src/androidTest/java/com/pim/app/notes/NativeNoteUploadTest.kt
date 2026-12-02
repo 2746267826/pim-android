@@ -971,6 +971,8 @@ class NativeNoteUploadTest {
         val (processingId, asrTaskId, derivedTaskId) = startManualProcessing(noteId, versionId)
         setModelDelays(audioMs = 20_000, textMs = 50)
         val heldBefore = summary().getValue("processingHeld").jsonPrimitive.int
+        lateinit var newerVersion: String
+        lateinit var newerSnapshot: NoteUploadSnapshot
         val executor = Executors.newSingleThreadExecutor()
         val releaseFuture = executor.submit<String> {
             driveProcessing(owner, asrTaskId, derivedTaskId, holdAfterAsr = true)
@@ -991,8 +993,8 @@ class NativeNoteUploadTest {
             assertEquals(noteId, edited.id)
             assertTrue("编辑后的本机修订应晚于固定版本", edited.revision > snapshot.revision)
             assertTrue("编辑正文应已落盘", edited.blocks.any { it.string("text").contains(editToken) })
-            val newerVersion = finishThroughProductionPage(noteId, notVersion = versionId)
-            val newerSnapshot = store.uploadSnapshot(newerVersion)
+            newerVersion = finishThroughProductionPage(noteId, notVersion = versionId)
+            newerSnapshot = store.uploadSnapshot(newerVersion)
             val newerDocument = files.read(noteId)
             assertEquals(noteId, newerSnapshot.noteId)
             assertNotEquals(versionId, newerVersion)
@@ -1008,6 +1010,21 @@ class NativeNoteUploadTest {
             assertEquals(snapshot.inputJson, serverDuring.inputJson)
             assertEquals(snapshot.manifestJson, serverDuring.manifestJson)
             assertTrue("B 在释放前不得自动入上传队列", jobs.jobs().none { it.versionId == newerVersion })
+            val newerUploaded = submitAndAwaitUploaded(newerVersion)
+            val serverWithNewerCurrent = readCurrent(noteId)
+            assertEquals(
+                "释放 A 前应先把 B 上传为云端当前版",
+                newerVersion,
+                serverWithNewerCurrent.upload.versionId,
+            )
+            assertEquals(newerVersion, readListPointer(noteId))
+            assertEquals(newerSnapshot.inputJson, serverWithNewerCurrent.inputJson)
+            assertEquals(newerSnapshot.manifestJson, serverWithNewerCurrent.manifestJson)
+            assertTrue("B 的云端当前版应含新增正文", serverWithNewerCurrent.inputJson.contains(editToken))
+            event(
+                "b13-newer-current note=$noteId fixed=$versionId newer=$newerVersion " +
+                    "newerUploadJob=${newerUploaded.id} newerRev=${newerSnapshot.revision}",
+            )
             awaitProcessingHeld(heldBefore)
             val during = readProcessing(noteId, versionId)
             assertEquals(NoteProcessingChainState.SUCCEEDED, during.asr.state)
@@ -1058,9 +1075,13 @@ class NativeNoteUploadTest {
         assertEquals(digest(snapshot.inputJson), derived.inputSha256)
         assertEquals(digest(snapshot.manifestJson), derived.manifestSha256)
         val serverAfter = readCurrent(noteId)
-        assertEquals(versionId, serverAfter.upload.versionId)
-        assertEquals(snapshot.inputJson, serverAfter.inputJson)
-        assertEquals(snapshot.manifestJson, serverAfter.manifestJson)
+        assertEquals("释放 A 的处理任务不得覆盖云端当前版 B", newerVersion, serverAfter.upload.versionId)
+        assertEquals(newerSnapshot.inputJson, serverAfter.inputJson)
+        assertEquals(newerSnapshot.manifestJson, serverAfter.manifestJson)
+        val remoteFixed = runBlocking { reader().getNoteMaterialVersion(versionId).data!! }
+        assertEquals(versionId, remoteFixed.upload.versionId)
+        assertEquals(snapshot.inputJson, remoteFixed.inputJson)
+        assertEquals(snapshot.manifestJson, remoteFixed.manifestJson)
         assertEquals(original.document.blocks, store.read(versionId).document.blocks)
 
         showLibrary()

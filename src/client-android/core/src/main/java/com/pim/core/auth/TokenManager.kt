@@ -188,12 +188,13 @@ class TokenManager(
 
     override fun clear(): Boolean {
         return synchronized(lock) {
+            val previous = currentSnapshot
             try {
                 if (prefs == null) throw IllegalStateException("Secure storage is unavailable")
                 val committed = prefs!!.edit().clear().commit()
                 if (!committed) throw IllegalStateException("Secure token storage clear failed")
                 advanceIdentityGeneration(
-                    currentSnapshot,
+                    previous,
                     AuthSessionSnapshot(null)
                 )
                 currentSnapshot = AuthSessionSnapshot(null)
@@ -201,16 +202,30 @@ class TokenManager(
                 true
             } catch (failure: Exception) {
                 reportStorageError("Token clear failed", failure)
-                advanceIdentityGeneration(
-                    currentSnapshot,
-                    AuthSessionSnapshot(null)
-                )
-                currentSnapshot = AuthSessionSnapshot(null)
-                prefs = null
-                sessionChanges.value += 1
+                // SharedPreferences.commit() updates the in-process map before the
+                // disk write. A false result therefore does not prove the old bytes
+                // are gone; restore them so the existing session stays usable and a
+                // later process start does not silently lose a valid login.
+                restore(previous)
+                currentSnapshot = previous
                 false
             }
         }
+    }
+
+    private fun restore(snapshot: AuthSessionSnapshot) {
+        val preferences = prefs ?: return
+        val editor = preferences.edit().clear()
+        snapshot.tokens?.let { tokens ->
+            editor
+                .putString("access_token", tokens.accessToken)
+                .putString("refresh_token", tokens.refreshToken)
+                .putLong("expires_at", tokens.expiresAtUtcMillis)
+            snapshot.serverIdentity?.let { editor.putString("server_identity", it) }
+            snapshot.ownerId?.let { editor.putString("owner_id", it) }
+            snapshot.ownerName?.let { editor.putString("owner_name", it) }
+        }
+        runCatching { editor.commit() }
     }
 
     fun getAccessToken(): String? = accessToken()

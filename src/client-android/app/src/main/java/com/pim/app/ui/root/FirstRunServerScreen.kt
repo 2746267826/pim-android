@@ -31,10 +31,13 @@ import com.pim.app.ui.server.ServerAddressFieldState
 import com.pim.app.ui.server.ServerConnectionForm
 import com.pim.app.ui.server.ServerConnectionFormLogic
 import com.pim.core.settings.ServerSettingsStore
+import com.pim.core.settings.ServerSessionClearException
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class FirstRunServerUiState(
     val form: ServerAddressFieldState = ServerAddressFieldState(),
@@ -65,6 +69,7 @@ class FirstRunServerViewModel @Inject constructor(
     private val _connected = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val connected: SharedFlow<Unit> = _connected.asSharedFlow()
     private var connectJob: Job? = null
+    private var activeRequestId: String? = null
     /** Deterministic test seam; production leaves it null. */
     internal var cancellationCleanupGate: (suspend () -> Unit)? = null
 
@@ -108,11 +113,17 @@ class FirstRunServerViewModel @Inject constructor(
             return
         }
         val target = validation.normalizedUrl
+        // A page instance is recreated when the user leaves and re-enters first-run.
+        // A UUID keeps the old page's delayed cleanup from ever matching the new
+        // page's staged candidate, even for a same-address retry.
+        val requestId = UUID.randomUUID().toString()
+        activeRequestId = requestId
         // First prove the candidate can be persisted at all. This write goes to a
         // private staged key, not the official address, so it cannot bump changeFlow
         // or expose login while the probe is pending.
-        val staged = runCatching { serverSettingsStore.stageCandidateBaseUrl(target) }
+        val staged = runCatching { serverSettingsStore.stageCandidateBaseUrl(target, requestId) }
         if (staged.isFailure) {
+            if (activeRequestId == requestId) activeRequestId = null
             _state.update {
                 it.copy(
                     isBusy = false,
@@ -135,11 +146,14 @@ class FirstRunServerViewModel @Inject constructor(
             val probeResult = try {
                 connectionProbe.probe(target)
             } catch (cancelled: CancellationException) {
-                cancellationCleanupGate?.invoke()
-                serverSettingsStore.discardStagedBaseUrl()
+                withContext(NonCancellable) { cancellationCleanupGate?.invoke() }
+                if (activeRequestId == requestId) activeRequestId = null
+                serverSettingsStore.discardStagedBaseUrl(requestId)
                 throw cancelled
             } catch (failure: Exception) {
-                serverSettingsStore.discardStagedBaseUrl()
+                serverSettingsStore.discardStagedBaseUrl(requestId)
+                if (activeRequestId != requestId) return@launch
+                activeRequestId = null
                 Log.e(TAG, "First-run server probe failed", failure)
                 _state.update {
                     it.copy(
@@ -152,7 +166,9 @@ class FirstRunServerViewModel @Inject constructor(
                 return@launch
             }
             if (!ServerConnectionFormLogic.supportsNativeLogin(probeResult)) {
-                serverSettingsStore.discardStagedBaseUrl()
+                serverSettingsStore.discardStagedBaseUrl(requestId)
+                if (activeRequestId != requestId) return@launch
+                activeRequestId = null
                 _state.update {
                     it.copy(
                         isBusy = false,
@@ -169,18 +185,26 @@ class FirstRunServerViewModel @Inject constructor(
             // it writes the address, clears a session bound to another server, and
             // only then bumps changeFlow. A failed write rolls the in-memory value
             // back and throws, so the old target/session stays authoritative.
-            val saved = runCatching { serverSettingsStore.publishStagedBaseUrl(target) }
+            val saved = runCatching { serverSettingsStore.publishStagedBaseUrl(target, requestId) }
             if (saved.isFailure) {
+                if (activeRequestId != requestId) return@launch
+                val error = if (saved.exceptionOrNull() is ServerSessionClearException) {
+                    ServerConnectionFormLogic.SESSION_CLEAR_FAILED_TEXT
+                } else {
+                    ServerConnectionFormLogic.COMMIT_FAILED_TEXT
+                }
                 _state.update {
                     it.copy(
                         isBusy = false,
                         status = null,
-                        form = it.form.copy(error = ServerConnectionFormLogic.COMMIT_FAILED_TEXT),
+                        form = it.form.copy(error = error),
                         canReturnToLogin = hasPersistedTarget(),
                     )
                 }
+                activeRequestId = null
                 return@launch
             }
+            if (activeRequestId != requestId) return@launch
             _state.update {
                 it.copy(
                     form = ServerConnectionFormLogic.fromPersisted(serverSettingsStore.getBaseUrl()),
@@ -189,6 +213,7 @@ class FirstRunServerViewModel @Inject constructor(
                     canReturnToLogin = true,
                 )
             }
+            activeRequestId = null
             _connected.tryEmit(Unit)
         }
     }
@@ -199,9 +224,11 @@ class FirstRunServerViewModel @Inject constructor(
      * already abandoned. The draft address stays on screen for an explicit retry.
      */
     fun cancelPendingConnection() {
+        val requestId = activeRequestId
+        activeRequestId = null
         connectJob?.cancel()
         connectJob = null
-        serverSettingsStore.discardStagedBaseUrl()
+        if (requestId != null) serverSettingsStore.discardStagedBaseUrl(requestId)
         _state.update {
             if (!it.isBusy) it
             else it.copy(isBusy = false, status = null, canReturnToLogin = hasPersistedTarget())

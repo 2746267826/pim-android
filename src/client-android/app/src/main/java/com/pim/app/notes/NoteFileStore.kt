@@ -66,6 +66,8 @@ sealed interface NoteOwnerState {
 }
 
 class NoteFileStore(private val root: File) {
+    private enum class OwnerFileKind { Absent, Regular, Damaged }
+
     private val importLock = Any()
 
     fun saveInsertion(anchor: NoteInsertion): String {
@@ -102,29 +104,37 @@ class NoteFileStore(private val root: File) {
         .also { require(it.id == id) }
 
     fun ownerState(id: String): NoteOwnerState {
-        val file = File(directory(id), "owner.json")
-        val exists = try {
-            Files.readAttributes(
-                file.toPath(),
-                BasicFileAttributes::class.java,
-                LinkOption.NOFOLLOW_LINKS,
-            )
-            true
-        } catch (_: NoSuchFileException) {
-            false
-        } catch (_: Exception) {
-            return NoteOwnerState.Damaged
+        val folder = directory(id)
+        val main = File(folder, "owner.json")
+        val mainKind = ownerFileKind(main)
+        if (mainKind == OwnerFileKind.Damaged) return NoteOwnerState.Damaged
+        if (mainKind == OwnerFileKind.Regular) {
+            // Do not use AtomicFile.readFully() here: Android 14 lets a backup
+            // replace the main file before the application can validate it.
+            val owner = readOwner(main) ?: return NoteOwnerState.Damaged
+            return NoteOwnerState.Present(owner)
         }
-        val backup = File(directory(id), "owner.json.bak")
-        if (!exists && !backup.isFile) return NoteOwnerState.Absent
-        if (!file.isFile && !backup.isFile) return NoteOwnerState.Damaged
-        return runCatching {
-            NoteJson.decodeFromString<NoteOwner>(AtomicFile(file).readFully().toString(Charsets.UTF_8))
-                .also(NoteOwner::validate)
-        }.fold(
-            onSuccess = { NoteOwnerState.Present(it) },
-            onFailure = { NoteOwnerState.Damaged },
-        )
+
+        // AtomicFile may leave a pending .new or a previous .bak after a process
+        // stop. Treat either as recoverable evidence, never as an unowned note.
+        val pending = File(folder, "owner.json.new")
+        val pendingKind = ownerFileKind(pending)
+        if (pendingKind == OwnerFileKind.Damaged) return NoteOwnerState.Damaged
+        if (pendingKind == OwnerFileKind.Regular) {
+            val owner = readOwner(pending) ?: return NoteOwnerState.Damaged
+            return NoteOwnerState.Present(owner)
+        }
+
+        val backup = File(folder, "owner.json.bak")
+        val backupKind = ownerFileKind(backup)
+        return when (backupKind) {
+            OwnerFileKind.Absent -> NoteOwnerState.Absent
+            OwnerFileKind.Damaged -> NoteOwnerState.Damaged
+            OwnerFileKind.Regular -> {
+                val owner = readOwner(backup) ?: return NoteOwnerState.Damaged
+                NoteOwnerState.Present(owner)
+            }
+        }
     }
 
     fun owner(id: String): NoteOwner? =
@@ -449,6 +459,24 @@ class NoteFileStore(private val root: File) {
     } }
 
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
+
+    private fun readOwner(file: File): NoteOwner? = runCatching {
+        NoteJson.decodeFromString<NoteOwner>(file.readBytes().toString(Charsets.UTF_8))
+            .also(NoteOwner::validate)
+    }.getOrNull()
+
+    private fun ownerFileKind(file: File): OwnerFileKind = try {
+        val attributes = Files.readAttributes(
+            file.toPath(),
+            BasicFileAttributes::class.java,
+            LinkOption.NOFOLLOW_LINKS,
+        )
+        if (attributes.isRegularFile) OwnerFileKind.Regular else OwnerFileKind.Damaged
+    } catch (_: NoSuchFileException) {
+        OwnerFileKind.Absent
+    } catch (_: Exception) {
+        OwnerFileKind.Damaged
+    }
 
     private fun atomicWrite(file: File, write: (OutputStream) -> Unit) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())

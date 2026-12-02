@@ -50,6 +50,7 @@ object ServerConnectionFormLogic {
     const val CONNECTED_TEXT = "连接成功。"
     const val INVALID_ADDRESS_TEXT = "请检查 API 地址。"
     const val COMMIT_FAILED_TEXT = "服务器地址无法保存，请重试。"
+    const val SESSION_CLEAR_FAILED_TEXT = "切换服务器未完成，旧登录状态未被清除；请重试。"
 
     fun fromPersisted(address: String): ServerAddressFieldState {
         val validation = ServerUrlValidator.validate(address)

@@ -50,6 +50,8 @@ enum class NoteHistoryUnavailableReason {
     DamagedJournal,
 }
 
+private const val OWNERSHIP_SAVE_BLOCKED = "本机归属文件不可读或身份不符，原文保留且未写入。"
+
 @Singleton
 class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val notesRoot = File(context.noBackupFilesDir, "notes")
@@ -84,6 +86,17 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         val document: NoteDocument,
     )
 
+    private data class IdentitySnapshot(
+        val binding: BoundUploadSession?,
+        val ownerName: String,
+        val epoch: Long,
+    )
+
+    private data class ScopedLoad(
+        val identity: IdentitySnapshot,
+        val pending: Map<String, PendingNoteWrite>,
+    )
+
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
         scope.launch {
@@ -94,26 +107,49 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     // Persist the captured original without attaching it to the new view.
                     // Keep the snapshot on failure so a later reload or explicit retry can
                     // settle it; never surface it to another identity.
+                    var blockedProblem: String? = null
+                    var savedRevision: Long? = null
                     try {
                         writes.withLock {
                             val current = synchronized(this@NoteRepository) { detachedSaves[id] }
-                            if (current?.document?.revision == detached.document.revision) {
-                                saveNote(detached.document)
+                                ?: return@withLock
+                            if (current.document.revision != detached.document.revision) {
+                                return@withLock
                             }
+                            if (!canPersistDetached(current)) {
+                                blockedProblem = OWNERSHIP_SAVE_BLOCKED
+                                return@withLock
+                            }
+                            saveNote(current.document)
+                            savedRevision = current.document.revision
                         }
                         synchronized(this@NoteRepository) {
+                            val problem = blockedProblem
+                            if (problem != null) {
+                                detachedSaveProblems[id] = problem
+                                if (activeBinding == detached.binding &&
+                                    activeOwnerName == detached.ownerName
+                                ) {
+                                    mutableState.value = state.value.copy(
+                                        errors = state.value.errors + id,
+                                        saveProblems = state.value.saveProblems + (id to problem),
+                                    )
+                                }
+                                return@synchronized
+                            }
+                            val revision = savedRevision ?: return@synchronized
                             val current = detachedSaves[id]
-                            if (current == null || current.document.revision <= detached.document.revision) {
+                            if (current == null || current.document.revision <= revision) {
                                 detachedSaves.remove(id)
                                 detachedSaveProblems.remove(id)
                                 if (activeBinding == detached.binding &&
                                     activeOwnerName == detached.ownerName
                                 ) {
                                     val currentNote = state.value.documents[id]
-                                    if (currentNote?.revision == detached.document.revision) {
+                                    if (currentNote?.revision == revision) {
                                         mutableState.value = state.value.copy(
                                             savedRevisions = state.value.savedRevisions +
-                                                (id to detached.document.revision),
+                                                (id to revision),
                                             errors = state.value.errors - id,
                                             saveProblems = state.value.saveProblems - id,
                                         )
@@ -197,23 +233,60 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         detachedSaves.keys.forEach { pending.trySend(it) }
     }
 
-    private suspend fun settleDetachedSaves(binding: BoundUploadSession?) {
-        val candidates = synchronized(this) {
-            detachedSaves.filterValues { it.binding == binding }
+    private fun currentIdentityLocked(): IdentitySnapshot =
+        IdentitySnapshot(activeBinding, activeOwnerName, identityEpoch)
+
+    private fun isCurrent(identity: IdentitySnapshot): Boolean = synchronized(this) {
+        identityEpoch == identity.epoch &&
+            activeBinding == identity.binding &&
+            activeOwnerName == identity.ownerName
+    }
+
+    private fun canPersistDetached(pending: PendingNoteWrite): Boolean {
+        val ownerState = runCatching { store.ownerState(pending.document.id) }
+            .getOrDefault(NoteOwnerState.Damaged)
+        return when (ownerState) {
+            is NoteOwnerState.Present ->
+                pending.binding != null && ownerState.owner.binding() == pending.binding
+            NoteOwnerState.Absent -> pending.binding == null
+            NoteOwnerState.Damaged -> false
         }
-        candidates.forEach { (id, pending) ->
+    }
+
+    private suspend fun settleDetachedSaves(plan: ScopedLoad) {
+        plan.pending.forEach { (id, pending) ->
+            var blockedProblem: String? = null
+            var savedRevision: Long? = null
             try {
                 writes.withLock {
                     val current = synchronized(this@NoteRepository) { detachedSaves[id] }
-                    if (current?.document?.revision == pending.document.revision) {
-                        saveNote(pending.document)
+                        ?: return@withLock
+                    if (current.document.revision != pending.document.revision) {
+                        return@withLock
                     }
+                    // Re-read the sidecar under the same write lock as the note
+                    // manifest. A backup/restore fault after visibility was computed
+                    // must never let a pending revision overwrite the original.
+                    if (!canPersistDetached(current)) {
+                        blockedProblem = OWNERSHIP_SAVE_BLOCKED
+                        return@withLock
+                    }
+                    saveNote(current.document)
+                    savedRevision = current.document.revision
                 }
                 synchronized(this) {
-                    val current = detachedSaves[id]
-                    if (current == null || current.document.revision <= pending.document.revision) {
-                        detachedSaves.remove(id)
-                        detachedSaveProblems.remove(id)
+                    val problem = blockedProblem
+                    if (problem != null) {
+                        detachedSaveProblems[id] = problem
+                    } else {
+                        val revision = savedRevision
+                        if (revision != null) {
+                            val current = detachedSaves[id]
+                            if (current == null || current.document.revision <= revision) {
+                                detachedSaves.remove(id)
+                                detachedSaveProblems.remove(id)
+                            }
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -226,60 +299,86 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    suspend fun initialize(
-        binding: BoundUploadSession? = activeBinding,
-        ownerName: String = activeOwnerName,
-    ) = withContext(Dispatchers.IO) {
+    /**
+     * Capture the newest in-memory revisions and hide the old projection in one
+     * synchronized step. The returned pending map is the authoritative snapshot for
+     * this reload; a later background save may remove the map entry, but the captured
+     * revision still has to be overlaid over an older note.json read.
+     */
+    private fun prepareLoad(identity: IdentitySnapshot): ScopedLoad? = synchronized(this) {
+        if (identityEpoch != identity.epoch) return null
+        captureUnsavedLocked()
+        val pending = detachedSaves
+            .filterValues { it.binding == identity.binding }
+            .toMap()
+        histories.clear()
+        mutableState.value = NotesState(
+            loaded = false,
+            binding = identity.binding,
+            ownerName = identity.ownerName,
+        )
+        ScopedLoad(identity, pending)
+    }
+
+    suspend fun initialize() = withContext(Dispatchers.IO) {
         identityCaptureGate?.invoke()
-        val epoch = bindIdentity(binding, ownerName)
         initialization.withLock {
-            if (state.value.loaded && activeBinding == binding && activeOwnerName == ownerName) {
+            val identity = synchronized(this@NoteRepository) { currentIdentityLocked() }
+            if (state.value.loaded &&
+                state.value.binding == identity.binding &&
+                state.value.ownerName == identity.ownerName
+            ) {
                 return@withLock
             }
-            loadScopedLocked(binding, ownerName, epoch)
+            val plan = prepareLoad(identity) ?: return@withLock
+            loadScopedLocked(plan)
         }
     }
 
-    suspend fun reload(
-        binding: BoundUploadSession? = activeBinding,
-        ownerName: String = activeOwnerName,
-    ) = withContext(Dispatchers.IO) {
+    suspend fun reload() = withContext(Dispatchers.IO) {
         identityCaptureGate?.invoke()
-        val epoch = synchronized(this@NoteRepository) {
-            captureUnsavedLocked()
-            bindIdentity(binding, ownerName)
-        }
+        val identity = synchronized(this@NoteRepository) { currentIdentityLocked() }
         reloadCaptureGate?.invoke()
-        initialization.withLock { loadScopedLocked(binding, ownerName, epoch) }
+        initialization.withLock {
+            if (!isCurrent(identity)) return@withLock
+            val plan = prepareLoad(identity) ?: return@withLock
+            loadScopedLocked(plan)
+        }
     }
 
-    private suspend fun loadScopedLocked(binding: BoundUploadSession?, ownerName: String, epoch: Long) {
-        synchronized(this) {
-            if (identityEpoch != epoch) return
-            activeBinding = binding
-            activeOwnerName = ownerName
-            histories.clear()
-            // Fail closed: never keep the previous account/server entries visible
-            // while the new binding is being read, and never attach an old snapshot
-            // to a new binding if the read fails.
-            mutableState.value = NotesState(
-                loaded = false,
-                binding = binding,
-                ownerName = ownerName,
-            )
-        }
+    /**
+     * Explicit identity wrappers are used by repository-level tests and callers that
+     * already know the target. Production list/search paths use the no-argument forms
+     * so they can never carry a stale binding across an IO suspension.
+     */
+    suspend fun initialize(binding: BoundUploadSession?, ownerName: String) {
+        useIdentity(binding, ownerName)
+        initialize()
+    }
+
+    suspend fun initialize(binding: BoundUploadSession?) = initialize(binding, "")
+
+    suspend fun reload(binding: BoundUploadSession?, ownerName: String) {
+        useIdentity(binding, ownerName)
+        reload()
+    }
+
+    suspend fun reload(binding: BoundUploadSession?) = reload(binding, "")
+
+    private suspend fun loadScopedLocked(plan: ScopedLoad) {
+        val identity = plan.identity
+        val binding = identity.binding
+        if (!isCurrent(identity)) return
         try {
             scopedLoadFault?.invoke()
-            settleDetachedSaves(binding)
             runCatching { store.recoverAbandonedImports() }
             val importQuarantine = runCatching { store.importQuarantineSummary() }
                 .getOrDefault(NoteImportQuarantineSummary())
             val allIds = store.ids()
             val ownerStates = allIds.associateWith { store.ownerState(it) }.toMutableMap()
             val unattributed = migrateKnownOwners(allIds, ownerStates)
-            // Before the first login there is no identity to compare against. Keep the
-            // legacy local-only view for that mode: notes created there have no owner
-            // sidecar, and notes already attributed to an account stay hidden.
+            // Ownership is decided before any pending write can touch note.json.
+            // A damaged or mismatched sidecar must leave the material untouched.
             val visibleIds = if (binding == null) {
                 allIds.filter { ownerStates[it] is NoteOwnerState.Absent }.toSet()
             } else {
@@ -287,21 +386,34 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     state is NoteOwnerState.Present && state.owner.binding() == binding
                 }.keys
             }
+            settleDetachedSaves(plan)
             val entriesById = store.entries(visibleIds).associateBy { it.id }.toMutableMap()
             val documentsById = entriesById.values.filterNot { it.damaged }.mapNotNull { entry ->
                 runCatching { entry.id to store.read(entry.id) }.getOrNull()
             }.toMap().toMutableMap()
             diskReadGate?.invoke()
             val savedRevisions = documentsById.mapValues { it.value.revision }.toMutableMap()
-            val pendingForBinding = synchronized(this) {
-                detachedSaves.filterValues { it.binding == binding }
-            }
-            pendingForBinding.forEach { (id, pending) ->
+            plan.pending.forEach { (id, pending) ->
+                if (id !in visibleIds) return@forEach
+                // Visibility was computed before the settlement above. Re-check the
+                // sidecar before republishing a captured revision so a damaged or
+                // mismatched owner hides the note instead of surfacing its body.
+                if (!canPersistDetached(pending)) {
+                    entriesById.remove(id)
+                    documentsById.remove(id)
+                    savedRevisions.remove(id)
+                    synchronized(this) {
+                        detachedSaveProblems[id] = OWNERSHIP_SAVE_BLOCKED
+                    }
+                    return@forEach
+                }
                 val disk = documentsById[id]
                 if (disk != null && disk.revision > pending.document.revision) {
                     synchronized(this) {
-                        detachedSaves.remove(id)
-                        detachedSaveProblems.remove(id)
+                        if (detachedSaves[id]?.document?.revision == pending.document.revision) {
+                            detachedSaves.remove(id)
+                            detachedSaveProblems.remove(id)
+                        }
                     }
                     return@forEach
                 }
@@ -310,14 +422,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     disk.source == pending.document.source
                 ) {
                     synchronized(this) {
-                        detachedSaves.remove(id)
-                        detachedSaveProblems.remove(id)
+                        if (detachedSaves[id]?.document?.revision == pending.document.revision) {
+                            detachedSaves.remove(id)
+                            detachedSaveProblems.remove(id)
+                        }
                     }
                     return@forEach
                 }
-                if (disk == null && id !in visibleIds) return@forEach
-                // Never publish the on-disk old revision while a newer unsaved
-                // snapshot exists for this identity.
+                // A captured pending revision is used even if the background saver
+                // removed the live map entry between the disk read and this merge.
                 documentsById[id] = pending.document
                 entriesById[id] = NoteEntry(
                     pending.document.id,
@@ -343,16 +456,16 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 }
             }
             val problems = synchronized(this) {
-                detachedSaveProblems.filterKeys { it in pendingForBinding.keys }
+                detachedSaveProblems.filterKeys { it in plan.pending.keys }
             }
             synchronized(this) {
-                if (identityEpoch != epoch) return
+                if (!isCurrent(identity)) return
                 histories.clear()
                 histories.putAll(restoredHistories)
                 mutableState.value = NotesState(
                     loaded = true,
                     binding = binding,
-                    ownerName = ownerName,
+                    ownerName = identity.ownerName,
                     errors = problems.keys,
                     saveProblems = problems,
                     unattributedLegacyCount = if (binding == null) 0 else unattributed,
@@ -370,12 +483,12 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             throw error
         } catch (_: Exception) {
             synchronized(this) {
-                if (identityEpoch != epoch) return
+                if (!isCurrent(identity)) return
                 histories.clear()
                 mutableState.value = NotesState(
                     loaded = true,
                     binding = binding,
-                    ownerName = ownerName,
+                    ownerName = identity.ownerName,
                     loadFailed = true,
                 )
             }

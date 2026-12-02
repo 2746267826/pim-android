@@ -71,9 +71,12 @@ class NotesViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             uploads.initialize()
+            // Set the identity synchronously, then let the repository read it again
+            // inside Dispatchers.IO. Passing a binding captured here would re-bind a
+            // stale account if the user switches while this coroutine is queued.
             val target = uploads.target()
             notes.useIdentity(target?.binding, target?.name.orEmpty())
-            notes.initialize(target?.binding, target?.name.orEmpty())
+            notes.initialize()
             selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
                 saved["noteId"] = null
                 if (!notes.state.value.loadFailed) {
@@ -93,7 +96,7 @@ class NotesViewModel @Inject constructor(
                 // before the new binding starts loading. The repository keeps the
                 // old bytes on disk; only the projection is cleared.
                 notes.useIdentity(target?.binding, target?.name.orEmpty())
-                notes.initialize(target?.binding, target?.name.orEmpty())
+                notes.initialize()
                 selectedId.value?.takeIf { id -> !notes.state.value.documents.containsKey(id) }?.let { id ->
                     saved["noteId"] = null
                     if (!notes.state.value.loadFailed) {

@@ -32,6 +32,7 @@ import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
@@ -45,6 +46,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -175,6 +177,10 @@ class L09LocalOwnershipIsolatedTest {
         assertNotEquals("乙不得继承甲的账号 ID", aliceId, bobId)
         openNotes()
         assertNoText(aliceTitle)
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
+        compose.onNodeWithTag("notes-search").performTextReplacement(marker)
+        assertNoText(aliceTitle)
+        compose.onNodeWithTag("notes-search").performTextReplacement("")
         val bobTarget = checkNotNull(mainNotesModel().uploads.target()) { "乙登录后必须有当前上传目标" }
         assertEquals(origin(), bobTarget.binding.serverIdentity)
         assertEquals(bobId.lowercase(), bobTarget.binding.ownerId)
@@ -309,6 +315,71 @@ class L09LocalOwnershipIsolatedTest {
         )
         compose.onNodeWithTag("note-upload-history-close").performClick()
         finishEditor()
+    }
+
+    @Test
+    fun damagedOwnerSidecarHidesDraftFromEveryIdentityAndPreservesBytes() {
+        val marker = "L09S" + UUID.randomUUID().toString().replace("-", "").take(10)
+        val title = "损坏归属本机草稿 $marker"
+        val body = "损坏归属正文 $marker"
+
+        connectFirstRunAndLogin("notes-qa-alice")
+        openNotes()
+        val noteId = createDraft(title, body)
+        finishEditor()
+
+        val notesRoot = File(context.noBackupFilesDir, "notes")
+        val folder = File(notesRoot, noteId)
+        val owner = File(folder, "owner.json")
+        val manifest = File(folder, "note.json")
+        val material = File(folder, "recording.m4a").apply { writeBytes(byteArrayOf(11, 12, 13, 14)) }
+        assertTrue("正式创建必须留下归属 sidecar", owner.isFile)
+        val noteBytes = manifest.readBytes()
+        val materialBytes = material.readBytes()
+        val damagedOwnerBytes = "{damaged owner".toByteArray()
+        owner.writeBytes(damagedOwnerBytes)
+        assertTrue(NoteFileStore(notesRoot).ownerState(noteId) is NoteOwnerState.Damaged)
+
+        compose.runOnUiThread { mainNotesModel().retryNotesLoad() }
+        compose.waitUntil(30_000) {
+            val state = mainNotesModel().notes.state.value
+            state.loaded && !state.documents.containsKey(noteId) && !state.entries.any { it.id == noteId }
+        }
+        assertNoText(title)
+
+        instrumentation.runOnMainSync {
+            context.startActivity(
+                NativeNotesActivity.intent(context, noteId, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
+        }
+        editor = awaitEditor()
+        compose.waitUntil(30_000) { editor?.model?.selectedId?.value == null }
+        assertNull("损坏归属的直达入口不得打开正文", editor!!.model.selectedId.value)
+        assertNoText(title)
+        finishEditor()
+
+        logoutToLoginGate()
+        loginAtGate("notes-qa-bob")
+        openNotes()
+        assertNoText(title)
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
+        compose.onNodeWithTag("notes-search").performTextReplacement(marker)
+        assertNoText(title)
+        compose.onNodeWithTag("notes-search").performTextReplacement("")
+        qaEvent(
+            "damaged-owner-sidecar",
+            mapOf(
+                "noteId" to noteId,
+                "aliceHidden" to "true",
+                "bobHidden" to "true",
+                "ownerState" to "Damaged",
+            ),
+        )
+
+        assertArrayEquals("损坏的 owner sidecar 必须原字节保留", damagedOwnerBytes, owner.readBytes())
+        assertArrayEquals("note.json 必须原字节保留", noteBytes, manifest.readBytes())
+        assertArrayEquals("材料文件必须原字节保留", materialBytes, material.readBytes())
     }
 
     private fun connectFirstRunAndLogin(username: String) {

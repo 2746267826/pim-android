@@ -120,18 +120,22 @@ class ServerSettingsStore @Inject constructor(
      * cancelled probe can never make the root gate expose the login form.
      */
     @Synchronized
-    fun stageCandidateBaseUrl(baseUrl: String): String {
+    fun stageCandidateBaseUrl(baseUrl: String, requestId: String): String {
+        require(requestId.isNotBlank()) { "Candidate request identity is required" }
         val validation = ServerUrlValidator.validate(baseUrl)
         require(validation.isValid) {
             "API address is not configured or invalid: ${validation.reasonCode ?: "unknown"}"
         }
         val normalized = validation.normalizedUrl
         val previous = prefs.getString(KEY_STAGED_SERVER_BASE_URL, null)
+        val previousOwner = prefs.getString(KEY_STAGED_SERVER_OWNER, null)
         val committed = prefs.edit()
             .putString(KEY_STAGED_SERVER_BASE_URL, normalized)
+            .putString(KEY_STAGED_SERVER_OWNER, requestId)
             .commit()
         if (!committed) {
             restorePreference(KEY_STAGED_SERVER_BASE_URL, previous)
+            restorePreference(KEY_STAGED_SERVER_OWNER, previousOwner)
             throw ServerAddressCommitException(
                 "Candidate API address could not be persisted; previous target kept",
                 memoryRolledBack = true,
@@ -145,12 +149,18 @@ class ServerSettingsStore @Inject constructor(
      * address change. The stage is discarded on both success and failure.
      */
     @Synchronized
-    fun publishStagedBaseUrl(expected: String): String {
+    fun publishStagedBaseUrl(expected: String, requestId: String): String {
         val staged = prefs.getString(KEY_STAGED_SERVER_BASE_URL, null)
             ?: throw ServerAddressCommitException(
                 "No staged API address is available",
                 memoryRolledBack = false,
             )
+        if (prefs.getString(KEY_STAGED_SERVER_OWNER, null) != requestId) {
+            throw ServerAddressCommitException(
+                "Staged API address belongs to another request",
+                memoryRolledBack = false,
+            )
+        }
         val validation = ServerUrlValidator.validate(staged)
         require(validation.isValid) {
             "Staged API address is invalid: ${validation.reasonCode ?: "unknown"}"
@@ -161,13 +171,22 @@ class ServerSettingsStore @Inject constructor(
         return try {
             setBaseUrl(validation.normalizedUrl)
         } finally {
-            prefs.edit().remove(KEY_STAGED_SERVER_BASE_URL).apply()
+            if (prefs.getString(KEY_STAGED_SERVER_OWNER, null) == requestId) {
+                prefs.edit()
+                    .remove(KEY_STAGED_SERVER_BASE_URL)
+                    .remove(KEY_STAGED_SERVER_OWNER)
+                    .apply()
+            }
         }
     }
 
     @Synchronized
-    fun discardStagedBaseUrl() {
-        prefs.edit().remove(KEY_STAGED_SERVER_BASE_URL).apply()
+    fun discardStagedBaseUrl(requestId: String) {
+        if (prefs.getString(KEY_STAGED_SERVER_OWNER, null) != requestId) return
+        prefs.edit()
+            .remove(KEY_STAGED_SERVER_BASE_URL)
+            .remove(KEY_STAGED_SERVER_OWNER)
+            .apply()
     }
 
     private fun restorePreference(key: String, previous: String?) {
@@ -254,6 +273,7 @@ class ServerSettingsStore @Inject constructor(
         const val DEFAULT_BASE_URL = ""
         const val KEY_SERVER_BASE_URL = "server_base_url"
         private const val KEY_STAGED_SERVER_BASE_URL = "server_base_url_staged"
+        private const val KEY_STAGED_SERVER_OWNER = "server_base_url_staged_owner"
         private const val KEY_LAST_LOGIN_USERNAME = "last_login_username"
         private const val KEY_LAST_LOGIN_SERVER = "last_login_server"
         private const val PREFS_NAME = "pim_server_settings"

@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import kotlinx.coroutines.runBlocking
@@ -165,10 +164,10 @@ class NoteStorageFailureRetryUiTest {
     }
 
     private fun requirePosixPermissions(root: File) {
-        val supported = Files.getFileStore(root.parentFile.toPath())
-            .supportsFileAttributeView(PosixFileAttributeView::class.java)
-        assumeTrue("POSIX directory permissions are required for this test", supported)
-        if (root.exists()) restoreModes.getOrPut(root) { Files.getPosixFilePermissions(root.toPath()) }
+        val probe = if (root.exists()) root else root.parentFile
+        val permissions = runCatching { Files.getPosixFilePermissions(probe.toPath()) }.getOrNull()
+        assumeTrue("POSIX directory permissions are required for this test", permissions != null)
+        if (root.exists()) restoreModes.getOrPut(root) { checkNotNull(permissions) }
     }
 
     private fun makeUnlistable(root: File) {

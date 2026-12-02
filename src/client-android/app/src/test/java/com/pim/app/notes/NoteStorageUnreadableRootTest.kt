@@ -6,7 +6,6 @@ import com.pim.app.TestPimApp
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
-import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import kotlinx.coroutines.runBlocking
@@ -133,10 +132,9 @@ class NoteStorageUnreadableRootTest {
     }
 
     private fun requirePosixPermissions(root: File): Set<PosixFilePermission> {
-        val supported = Files.getFileStore(root.toPath())
-            .supportsFileAttributeView(PosixFileAttributeView::class.java)
-        assumeTrue("POSIX directory permissions are required for this test", supported)
-        return Files.getPosixFilePermissions(root.toPath())
+        val permissions = runCatching { Files.getPosixFilePermissions(root.toPath()) }.getOrNull()
+        assumeTrue("POSIX directory permissions are required for this test", permissions != null)
+        return checkNotNull(permissions)
     }
 
     private fun makeUnlistable(root: File) {

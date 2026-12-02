@@ -492,6 +492,7 @@ class NoteA03StorageRecoveryUiTest {
     }
 
     private fun awaitLibraryResumed() {
+        // A finished editor can leave MainActivity STARTED; lifecycle-aware state and frames resume with RESUMED.
         compose.waitUntil(15_000) {
             compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }

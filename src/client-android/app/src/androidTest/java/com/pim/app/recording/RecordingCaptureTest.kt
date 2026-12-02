@@ -74,6 +74,27 @@ class RecordingCaptureTest {
         } finally { player.release() }
     }
 
+    @Test fun backgroundRecordingWhoKeepsAppendingAfterUnlockIsOneUserRecording() {
+        start()
+        val before = repository.state.value.session!!
+        val notifications = compose.activity.getSystemService(NotificationManager::class.java)
+        compose.waitUntil(5000) { notifications.activeNotifications.any { it.id == RecordingNotifications.ID } }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        shell("input keyevent KEYCODE_SLEEP")
+        SystemClock.sleep(1200)
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(10_000) { repository.state.value.session?.samples?.let { it > before.samples } == true }
+        val resumed = repository.state.value.session!!
+        assertTrue(repository.state.value.active)
+        assertEquals(before.id, resumed.id)
+        assertEquals(RecordingPhase.Recording, resumed.phase)
+        assertEquals(1, resumed.currentSegment)
+        RecordingController.finish(compose.activity, resumed.id)
+        compose.waitUntil(10_000) { repository.state.value.session?.phase == RecordingPhase.Completed }
+    }
+
     @RequiresDevice
     @Test fun pauseStopsSampleClockAndNotificationResumeRestartsActualInput() {
         start()
@@ -105,6 +126,37 @@ class RecordingCaptureTest {
         assertTrue(repository.state.value.active)
         RecordingController.finish(compose.activity, current)
         compose.waitUntil(10_000) { repository.state.value.session?.phase == RecordingPhase.Completed }
+    }
+
+    @RequiresDevice
+    @Test fun manualContinueReopensTheSameInterruptedRecordingAndAppendsAnInternalSegment() {
+        compose.waitForIdle()
+        val noteId = UUID.randomUUID().toString()
+        val store = RecordingFileStore(File(compose.activity.noBackupFilesDir, "recordings"))
+        val interrupted = RecordingEngine(store, noteId = noteId).apply {
+            append(ShortArray(1600) { 1 }, 1600)
+            finish(RecordingProblem.Input)
+        }.session
+        assertEquals(RecordingPhase.Interrupted, interrupted.phase)
+
+        RecordingController.continueInterrupted(compose.activity, interrupted.id)
+        compose.waitUntil(15_000) {
+            repository.state.value.session?.let {
+                it.id == interrupted.id && it.phase == RecordingPhase.Recording &&
+                    it.currentSegment == 2 && it.samples > interrupted.samples
+            } == true
+        }
+        val resumed = repository.state.value.session!!
+        assertEquals(interrupted.id, resumed.id)
+        assertEquals(interrupted.createdAtMillis, resumed.createdAtMillis)
+        assertEquals(2, resumed.currentSegment)
+
+        RecordingController.finish(compose.activity, resumed.id)
+        compose.waitUntil(10_000) { repository.state.value.session?.phase == RecordingPhase.Completed }
+        val saved = store.archives(recover = false).single().session!!
+        assertEquals(interrupted.id, saved.id)
+        assertEquals(RecordingPhase.Completed, saved.phase)
+        assertEquals(listOf(1, 2), saved.chunks.map { it.segment }.distinct())
     }
 
     @Test fun inactiveResumeCannotStartCaptureAndActivityRecreationKeepsTheSameActiveSession() {

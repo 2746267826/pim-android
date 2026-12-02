@@ -62,6 +62,7 @@ fun NativeNotesScreen(
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
+    onContinueRecording: (RecordingSession) -> Unit = {},
     onReloadNotes: () -> Unit = {}, onReloadUploads: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
@@ -115,6 +116,7 @@ fun NativeNotesScreen(
                 }
                 val sessions = (listOfNotNull(ownSession) + recording.archives.mapNotNull { it.session }).distinctBy { it.id }
                     .filter { it.noteId == note.id }.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
+                val ownInterrupted = sessions.lastOrNull { it.canContinue }
                 val latest = materials.entries.firstOrNull { it.noteId == note.id }
                 val latestUpload = latestUploadJobForNote(uploads.jobs, note.id)
                 val saveProblem = state.saveProblems[note.id]
@@ -187,7 +189,44 @@ fun NativeNotesScreen(
                                             )
                                             null -> Unit
                                         }
-                                        recording.problem?.takeIf { ownSession != null }?.let { PimStatusBanner(it.message, PimStatusTone.Error) }
+                                        recording.problem?.takeIf { ownSession != null }?.let {
+                                            PimStatusBanner(it.message, PimStatusTone.Error)
+                                        }
+                                        ownInterrupted?.takeIf { !ownActive }?.let { interrupted ->
+                                            PimStatusBanner(
+                                                "这条录音已中断，已保存的材料保留。继续会沿用原录音编号并追加内部段；也可以开始新录音。",
+                                                PimStatusTone.Warning,
+                                                Modifier.testTag("note-interrupted-recording"),
+                                            )
+                                            TextButton(
+                                                onClick = { afterInput { onContinueRecording(interrupted) } },
+                                                enabled = saved && !busy && !committing && !recording.preparing,
+                                                modifier = Modifier.testTag("note-continue-interrupted-recording-alert"),
+                                            ) { Text("继续本次录音", modifier = Modifier.testTag("note-continue-interrupted-recording-label")) }
+                                        }
+                                        sessions.filter {
+                                            !it.canContinue && it.phase == RecordingPhase.Interrupted &&
+                                                it.problem != RecordingProblem.Empty
+                                        }
+                                            .maxByOrNull { it.createdAtMillis }?.let { unavailable ->
+                                                PimStatusBanner(
+                                                    "最近一条录音无法继续，原始文件和失败状态仍保留在本机；它不会阻塞正常补录或结束本篇。",
+                                                    PimStatusTone.Warning,
+                                                    Modifier.testTag("note-unrecoverable-recording"),
+                                                )
+                                                TextButton(
+                                                    onClick = { leaveInput(); showRecordings = true },
+                                                    enabled = saved && !busy && !committing,
+                                                    modifier = Modifier.testTag("note-view-unrecoverable-recording"),
+                                                ) { Text("查看这条录音的诊断") }
+                                            }
+                                        if (!showRecordings && recording.archives.any { it.session == null }) {
+                                            PimStatusBanner(
+                                                "有录音会话的清单无法读取，无法确定归属；原始音频仍保留在本机，不会阻塞正常补录或结束本篇。结束时会明确报告未纳入数量。",
+                                                PimStatusTone.Warning,
+                                                Modifier.testTag("note-unreadable-recording-archive"),
+                                            )
+                                        }
                                         if (ownActive && !recordingPermissions.notificationsReady) {
                                             PimStatusBanner("系统通知权限、总开关或录音渠道已关闭，后台录音状态可能不可见。", PimStatusTone.Warning)
                                         }
@@ -286,11 +325,14 @@ fun NativeNotesScreen(
                         onRecord = {
                             if (activeOtherSession != null) showRecordingConflict = true
                             else afterInput { onRecord(it.id) }
+                        }, onContinueInterrupted = {
+                            ownInterrupted?.let { interrupted -> afterInput { onContinueRecording(interrupted) } }
                         }, onPauseResume = onPauseResume,
                         onRecordings = { leaveInput(); showRecordings = true },
                         onPhoto = { capture -> afterInput { current -> onInsertPhoto(current.id, editor.insertion(current), capture) } },
                         onInk = { afterInput { current -> onChange(current.id) { it.insert(editor.insertion(current), inkBlock(d.noteDefaultInkWidth.value)) } } },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(d.spaceLarge))
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(d.spaceLarge),
+                        interruptedSession = ownInterrupted)
                     if (showTextTools) NoteTextToolbar(editor, Modifier.align(Alignment.BottomCenter)
                         .padding(horizontal = d.spaceLarge).padding(bottom = d.noteDockClearance))
                 }
@@ -320,9 +362,12 @@ fun NativeNotesScreen(
                     onRefreshProcessing = onRefreshProcessing,
                     onPromoteConflict = onPromoteUploadConflict,
                     onAsr = { asrVersionId = it; showAsr = true })
-                if (showRecordings) NoteRecordingsSheet(sessions, recording, playing, { showRecordings = false }, onPlay, onPauseResume, onStopRecording)
+                if (showRecordings) NoteRecordingsSheet(sessions, recording, playing, { showRecordings = false }, onPlay, onPauseResume, onStopRecording,
+                    onContinueInterrupted = { session -> showRecordings = false; afterInput { onContinueRecording(session) } })
                 completion?.takeIf { it.noteId == note.id }?.let { finished ->
                     NoteCompletionSheet(materials.entries.firstOrNull { it.id == finished.versionId }, onDismissCompletion,
+                        skippedRecordings = finished.skippedRecordings,
+                        unattributableArchives = finished.unattributableArchives,
                         autoSubmitTarget = uploadTarget,
                         autoSubmitEnabled = autoSubmitAuthorization?.let { auth -> uploadTarget?.binding?.let { auth.serverIdentity == it.serverIdentity && auth.ownerId == it.ownerId } } == true,
                         onEnableAutoSubmit = { target -> onDismissCompletion(); onEnableAutoSubmit(finished.versionId, target) },

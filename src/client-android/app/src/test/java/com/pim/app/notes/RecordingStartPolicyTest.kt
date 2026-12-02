@@ -79,6 +79,17 @@ class RecordingStartPolicyTest {
         )
     }
 
+    @Test fun continuationTargetSurvivesTheDocumentWaitWithoutBecomingANewRecording() {
+        assertEquals(
+            RecordingStartDecision.Start("note-a", "session-a"),
+            decide(requestedSessionId = "session-a", recordingsLoaded = true),
+        )
+        assertEquals(
+            RecordingStartDecision.WaitForDocument,
+            decide(requestedSessionId = "session-a", recordingsLoaded = false),
+        )
+    }
+
     private fun decide(
         requestedNoteId: String = "note-a",
         selectedNoteId: String? = requestedNoteId,
@@ -88,6 +99,8 @@ class RecordingStartPolicyTest {
         noteSaved: Boolean = true,
         recordingBusy: Boolean = false,
         permissions: RecordingPermissions = ready,
+        requestedSessionId: String? = null,
+        recordingsLoaded: Boolean = true,
     ) = RecordingStartPolicy.decide(
         requestedNoteId = requestedNoteId,
         selectedNoteId = selectedNoteId,
@@ -97,5 +110,7 @@ class RecordingStartPolicyTest {
         noteSaved = noteSaved,
         recordingBusy = recordingBusy,
         permissions = permissions,
+        requestedSessionId = requestedSessionId,
+        recordingsLoaded = recordingsLoaded,
     )
 }

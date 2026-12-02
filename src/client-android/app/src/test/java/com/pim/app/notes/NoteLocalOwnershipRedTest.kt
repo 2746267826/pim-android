@@ -334,11 +334,24 @@ class NoteLocalOwnershipRedTest {
             release.await()
         }
         val reload = launch(Dispatchers.Default) { repository.reload() }
-        withTimeout(5_000) { entered.await() }
+        try {
+            withTimeout(5_000) { entered.await() }
+        } catch (timedOut: kotlinx.coroutines.TimeoutCancellationException) {
+            throw AssertionError(
+                "phase=wait-disk-read-gate state=${repository.state.value}", timedOut,
+            )
+        }
 
         repository.saveFault = null
         repository.retry(id)
-        awaitRevision(File(root, "notes"), id, 2, "竞态 v2")
+        try {
+            awaitRevision(File(root, "notes"), id, 2, "竞态 v2")
+        } catch (timedOut: kotlinx.coroutines.TimeoutCancellationException) {
+            val disk = runCatching { NoteFileStore(File(root, "notes")).read(id) }
+            throw AssertionError(
+                "phase=wait-background-save disk=$disk state=${repository.state.value}", timedOut,
+            )
+        }
         release.complete(Unit)
         reload.join()
 

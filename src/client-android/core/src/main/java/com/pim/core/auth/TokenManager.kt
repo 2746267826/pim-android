@@ -7,6 +7,8 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.pim.core.settings.PimServerEndpoints
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 interface SecurePreferencesFactory {
     fun open(): SharedPreferences
@@ -64,7 +66,8 @@ class TokenManager(
     private val lock = Any()
     private var prefs: SharedPreferences?
     private var currentSnapshot: AuthSessionSnapshot
-    private var identityGeneration: Long = 0L
+    private val identityGeneration = MutableStateFlow(0L)
+    val sessionIdentityChanges = identityGeneration.asStateFlow()
 
     init {
         val (p, snapshot) = try {
@@ -109,7 +112,7 @@ class TokenManager(
      * Monotonic owner/server epoch. Token refreshes for the same owner do not
      * change it, while logout, login, or an owner/server change always does.
      */
-    fun sessionIdentityGeneration(): Long = synchronized(lock) { identityGeneration }
+    fun sessionIdentityGeneration(): Long = synchronized(lock) { identityGeneration.value }
 
     override fun save(
         accessToken: String,
@@ -161,16 +164,11 @@ class TokenManager(
                     ownerId = ownerId,
                     ownerName = ownerName
                 )
-                advanceIdentityGeneration(currentSnapshot, nextSnapshot)
-                currentSnapshot = nextSnapshot
+                updateSnapshot(nextSnapshot)
                 true
             } catch (failure: Exception) {
                 reportStorageError("Token save failed", failure)
-                advanceIdentityGeneration(
-                    currentSnapshot,
-                    AuthSessionSnapshot(null)
-                )
-                currentSnapshot = AuthSessionSnapshot(null)
+                updateSnapshot(AuthSessionSnapshot(null))
                 prefs = null
                 false
             }
@@ -183,19 +181,11 @@ class TokenManager(
                 if (prefs == null) throw IllegalStateException("Secure storage is unavailable")
                 val committed = prefs!!.edit().clear().commit()
                 if (!committed) throw IllegalStateException("Secure token storage clear failed")
-                advanceIdentityGeneration(
-                    currentSnapshot,
-                    AuthSessionSnapshot(null)
-                )
-                currentSnapshot = AuthSessionSnapshot(null)
+                updateSnapshot(AuthSessionSnapshot(null))
                 true
             } catch (failure: Exception) {
                 reportStorageError("Token clear failed", failure)
-                advanceIdentityGeneration(
-                    currentSnapshot,
-                    AuthSessionSnapshot(null)
-                )
-                currentSnapshot = AuthSessionSnapshot(null)
+                updateSnapshot(AuthSessionSnapshot(null))
                 prefs = null
                 false
             }
@@ -225,13 +215,12 @@ class TokenManager(
         return expiresAtUtcMillis()?.let { nowMillis() >= it } ?: true
     }
 
-    private fun advanceIdentityGeneration(
-        previous: AuthSessionSnapshot,
-        next: AuthSessionSnapshot
-    ) {
-        val previousBinding = previous.serverIdentity to previous.ownerId
-        val nextBinding = next.serverIdentity to next.ownerId
-        if (previousBinding != nextBinding) identityGeneration++
+    private fun updateSnapshot(next: AuthSessionSnapshot) {
+        val previous = currentSnapshot
+        currentSnapshot = next
+        if (previous.serverIdentity != next.serverIdentity || previous.ownerId != next.ownerId) {
+            identityGeneration.value += 1
+        }
     }
 
     private fun SharedPreferences.readSession(): StoredSession? {

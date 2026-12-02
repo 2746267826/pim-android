@@ -85,3 +85,13 @@ internal fun noteMaterialIdentity(note: NoteDocument, recordings: List<Recording
 
 internal fun NoteMaterialEntry.matches(note: NoteDocument, sessions: List<RecordingSession>) =
     noteId == note.id && revision == note.revision && recordings == sessions
+
+/**
+ * 已经以本篇身份落盘过的录音会话。任何阶段都算：`Preparing`/`Failed` 版本的 `input.json`
+ * 也已写在本机，重试或进程重启后同一会话不得再次推进“最后编辑”。
+ */
+internal fun materializedRecordingIds(entries: List<NoteMaterialEntry>, noteId: String): Set<String> =
+    entries.asSequence()
+        .filter { it.noteId == noteId }
+        .flatMap { entry -> entry.recordings.asSequence().map { it.id } }
+        .toSet()

@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.pim.app.recording.*
 import com.pim.app.ui.components.PimFloatingSurface
 import com.pim.app.ui.components.PimRecordingPill
@@ -30,6 +32,7 @@ internal fun NoteEditorTopBar(
     onAbout: () -> Unit,
     needsReview: Boolean = false, canUndo: Boolean = false, canRedo: Boolean = false,
     onUndo: () -> Unit = {}, onRedo: () -> Unit = {},
+    bodySync: NoteBodySyncStatus? = null,
 ) {
     val d = PimTheme.dimensions
     var menu by remember { mutableStateOf(false) }
@@ -53,9 +56,26 @@ internal fun NoteEditorTopBar(
                         saveState == NoteSaveState.SavedLocally -> PimTheme.statusColors.onSuccessContainer
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     })
-                Text(noteSaveStateLabel(saveState),
-                    Modifier.testTag("note-save-status"), style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column {
+                    Text(noteSaveStateLabel(saveState),
+                        Modifier.testTag("note-save-status"), style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    bodySync?.let { sync ->
+                        Text(
+                            "${sync.label} · r${sync.revision}",
+                            Modifier.testTag("note-body-sync-status"),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = when (sync.tone) {
+                                NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
+                                NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
+                                NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
             }
             IconButton(onClick = onPreview, enabled = !busy, modifier = Modifier.size(d.minimumTouchTarget).testTag("note-preview")) {
                 Icon(if (preview) Icons.Default.Edit else Icons.Default.Visibility, if (preview) "编辑笔记" else "预览笔记",
@@ -93,18 +113,31 @@ internal fun NoteEditorTopBar(
 @Composable
 internal fun NoteDocumentHeading(
     note: NoteDocument, enabled: Boolean, preview: Boolean, latest: NoteMaterialEntry?, changed: Boolean,
-    recordingCount: Int, onTitle: (String) -> Unit, onMaterials: () -> Unit, onRecordings: () -> Unit
+    recordingCount: Int, onTitle: (String) -> Unit, onMaterials: () -> Unit, onRecordings: () -> Unit,
+    searchHit: Boolean = false,
 ) {
     val d = PimTheme.dimensions
     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-        BasicTextField(note.title, { onTitle(it.take(500)) }, modifier = Modifier.fillMaxWidth().heightIn(min = d.minimumTouchTarget).testTag("note-title"),
-            enabled = enabled, readOnly = preview,
-            textStyle = MaterialTheme.typography.headlineMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            decorationBox = { field ->
-                Box { if (note.title.isBlank()) Text("未命名记录", style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant); field() }
-            })
+        Box(
+            Modifier.fillMaxWidth().then(
+                if (searchHit) {
+                    Modifier.testTag("note-search-hit-title")
+                        .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                        .padding(d.spaceSmall)
+                } else {
+                    Modifier
+                },
+            ),
+        ) {
+            BasicTextField(note.title, { onTitle(it.take(500)) }, modifier = Modifier.fillMaxWidth().heightIn(min = d.minimumTouchTarget).testTag("note-title"),
+                enabled = enabled, readOnly = preview,
+                textStyle = MaterialTheme.typography.headlineMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { field ->
+                    Box { if (note.title.isBlank()) Text("未命名记录", style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant); field() }
+                })
+        }
         noteDate(note).takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

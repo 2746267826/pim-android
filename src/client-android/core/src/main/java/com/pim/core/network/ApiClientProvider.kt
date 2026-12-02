@@ -54,6 +54,13 @@ class ApiClientProvider @Inject constructor(
     fun workbenchApiService(binding: BoundUploadSession): ApiService =
         boundUploadApiService(binding, BoundUploadRoute.NativeWorkbench)
 
+    /**
+     * Full-text search is bound to the account/server visible when the search
+     * view opened; a delayed page can only read GET /api/v1/search.
+     */
+    fun noteSearchApiService(binding: BoundUploadSession): ApiService =
+        boundUploadApiService(binding, BoundUploadRoute.NoteSearch)
+
     private fun boundUploadApiService(
         binding: BoundUploadSession,
         route: BoundUploadRoute,

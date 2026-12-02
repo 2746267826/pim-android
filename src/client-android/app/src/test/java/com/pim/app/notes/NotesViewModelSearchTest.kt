@@ -487,7 +487,7 @@ class NotesViewModelSearchTest {
                 Long.MAX_VALUE,
                 64L * 1024 * 1024,
                 10,
-                5L * 1024 * 1024,
+                5 * 1024 * 1024,
                 24,
             ),
             noteId = note.id,

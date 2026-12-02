@@ -65,6 +65,23 @@ class RecordingMaterialSaveTest {
         return engine.session
     }
 
+    private fun Harness.seedInterruptedRecording(noteId: String): RecordingSession {
+        val engine = RecordingEngine(RecordingFileStore(recordingsRoot), RecordingPolicy(), noteId = noteId)
+        engine.append(ShortArray(RecordingPolicy.SAMPLE_RATE), RecordingPolicy.SAMPLE_RATE)
+        engine.finish(RecordingProblem.ProcessEnded)
+        seededRecordings += engine.session.id
+        return engine.session
+    }
+
+    private fun continueSavedRecording(session: RecordingSession): RecordingSession {
+        val engine = RecordingEngine.reopen(RecordingFileStore(recordingsRoot), session, RecordingPolicy())
+        engine.reopenInterrupted()
+        engine.continueAfterInterruption()
+        engine.append(ShortArray(RecordingPolicy.SAMPLE_RATE), RecordingPolicy.SAMPLE_RATE)
+        engine.finish()
+        return engine.session
+    }
+
     private fun Harness.clock(id: String): Long =
         requireNotNull(notes.state.value.documents.getValue(id).lastEditedAtMillis)
 
@@ -97,6 +114,73 @@ class RecordingMaterialSaveTest {
         assertFalse("同一会话重试不得再计", h.coordinator.accountStopped(id, session.id, savedAt + 1_000))
         assertEquals(savedAt, h.clock(id))
         assertEquals(mapOf(session.id to savedAt), h.notes.state.value.documents.getValue(id).materialSavedRecordings)
+    }
+
+    @Test
+    fun appendedAudioInTheSameSavedRecordingCountsAsANewMaterialSave() = runBlocking {
+        val h = harness()
+        val id = h.seedNote()
+        val first = h.seedInterruptedRecording(id)
+        val firstSavedAt = h.clock(id) + 1_000
+        assertTrue("首次落盘应计入本篇", h.coordinator.accountStopped(id, first.id, firstSavedAt))
+        assertFalse("同一份音频重复停止不得再计", h.coordinator.accountStopped(id, first.id, firstSavedAt + 500))
+
+        val continued = continueSavedRecording(first)
+        assertEquals("续录必须沿用原录音 ID", first.id, continued.id)
+        assertTrue("续录必须确有新增音频", continued.samples > first.samples)
+        val secondSavedAt = firstSavedAt + 2_000
+        assertTrue(
+            "同一录音新增样本后的成功保存必须按本次保存时刻计入",
+            h.coordinator.accountStopped(id, continued.id, secondSavedAt),
+        )
+        val saved = h.notes.state.value.documents.getValue(id)
+        assertEquals("最后编辑应取续录保存时刻", secondSavedAt, saved.lastEditedAtMillis)
+        assertEquals("首次计入时刻不得被续录覆盖", firstSavedAt, saved.materialSavedRecordings[first.id])
+
+        val onDisk = NoteFileStore(notesRoot).read(id)
+        assertEquals(secondSavedAt, onDisk.lastEditedAtMillis)
+        assertEquals(firstSavedAt, onDisk.materialSavedRecordings[first.id])
+        val reread = NoteRepository(app).also { it.initialize() }.state.value.documents.getValue(id)
+        assertEquals(secondSavedAt, reread.lastEditedAtMillis)
+        assertEquals(firstSavedAt, reread.materialSavedRecordings[first.id])
+    }
+
+    @Test
+    fun wholeNoteFinishCountsAppendedAudioOnceEvenAfterAnOlderFrozenVersionExists() = runBlocking {
+        val materialStore = NoteMaterialStore.at(app.noBackupFilesDir)
+        val h = harness(materialStore)
+        val id = h.seedNote()
+        val first = h.seedInterruptedRecording(id)
+        val firstFinishAt = h.clock(id) + 1_000
+        val (firstPlan, firstSnapshot) = h.coordinator.accountWholeNoteFinish(id, firstFinishAt, firstFinishAt)
+        val firstVersion = materialStore.create(firstSnapshot, firstPlan.included)
+        seededMaterials += firstVersion.id
+
+        val duplicate = h.coordinator.accountWholeNoteFinish(id, firstFinishAt + 500, firstFinishAt + 500).second
+        assertEquals("同批录音重复结束不得再计", firstFinishAt, duplicate.lastEditedAtMillis)
+        assertEquals("同批录音重复结束不得产生新修订", firstSnapshot.revision, duplicate.revision)
+        val continued = continueSavedRecording(first)
+        assertEquals("续录必须沿用原录音 ID", first.id, continued.id)
+        assertTrue("续录必须确有新增音频", continued.samples > first.samples)
+        val secondFinishAt = firstFinishAt + 2_000
+        val (secondPlan, secondSnapshot) = h.coordinator.accountWholeNoteFinish(id, secondFinishAt, secondFinishAt)
+        assertEquals(
+            "整篇结束应包含原录音的新增样本",
+            first.id,
+            secondPlan.included.single().id,
+        )
+        assertEquals(
+            "已有旧冻包和首次记账时，整篇结束仍须按新增样本本次保存时刻推进",
+            secondFinishAt,
+            secondSnapshot.lastEditedAtMillis,
+        )
+        assertEquals("首次计入时刻不得被整篇结束覆盖", firstFinishAt, secondSnapshot.materialSavedRecordings[first.id])
+        assertEquals(
+            "旧冻结版本仍应读回原身份和原修订",
+            firstVersion.id,
+            materialStore.read(firstVersion.id).id,
+        )
+        assertEquals(firstSnapshot.revision, materialStore.read(firstVersion.id).document.revision)
     }
 
     @Test

@@ -228,12 +228,12 @@ class NativeNotesDocumentTest {
         val first = markdownBlock("服务器第一段")
         val second = markdownBlock("服务器第二段唯一词")
         compose.runOnUiThread {
-            model.notes.update(note().id) { it.withBlocks(listOf(first, second)).nextRevision() }
+            model.notes.update(note().id) { it.withBlocks(listOf(first, second)) }
         }
         saved()
         compose.runOnUiThread {
             model.notes.update(note().id) {
-                it.withBlocks(listOf(markdownBlock("本机插在命中之前的无匹配块"), first, second)).nextRevision()
+                it.withBlocks(listOf(markdownBlock("本机插在命中之前的无匹配块"), first, second))
             }
         }
         val dirty = note()
@@ -256,7 +256,7 @@ class NativeNotesDocumentTest {
         val first = markdownBlock("服务器第一段")
         val second = markdownBlock("服务器第二段唯一词")
         compose.runOnUiThread {
-            model.notes.update(note().id) { it.withBlocks(listOf(first, second)).nextRevision() }
+            model.notes.update(note().id) { it.withBlocks(listOf(first, second)) }
         }
         saved()
         val clean = note()

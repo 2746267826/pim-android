@@ -227,7 +227,7 @@ internal fun NoteSearchDerivedContent(
     ) {
         if (text.isBlank()) {
             Text(
-                "当前版本没有$label内容。",
+                "当前版本没有${label}内容。",
                 Modifier.testTag("note-reading-$field-empty"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

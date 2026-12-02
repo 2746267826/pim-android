@@ -60,11 +60,13 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val pending = Channel<String>(Channel.UNLIMITED)
     private val initialization = Mutex()
     private val writes = Mutex()
+    internal var backgroundSaves = true
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
         scope.launch {
             for (id in pending) {
+                if (!backgroundSaves) continue
                 try {
                     checkpoint(id)
                 } catch (error: Exception) {
@@ -195,7 +197,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      * Re-reads the same card from note.json after an external repair. A valid source unlocks
      * the card and rebuilds only its derived preview; every other block keeps its current text.
      */
-    suspend fun retryInkMaterial(id: String, blockId: String): Map<String, InkMaterialHealth> =
+    suspend fun retryInkMaterial(
+        id: String,
+        blockId: String,
+        afterDiskRead: () -> Unit = {},
+    ): Map<String, InkMaterialHealth> =
         withContext(Dispatchers.IO) {
             val current = synchronized(this@NoteRepository) { state.value.documents[id] }
                 ?: throw IllegalArgumentException("Document is not loaded")
@@ -205,6 +211,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             val currentBlock = current.blocks.first { it.string("id") == blockId && it.string("kind") == "ink" }
             val diskValid = diskBlock?.let { runCatching { inkOf(it) }.isSuccess } == true
             val currentValid = runCatching { inkOf(currentBlock) }.isSuccess
+            afterDiskRead()
             if (diskBlock != null && diskValid && diskBlock != currentBlock &&
                 (!currentValid || (disk?.revision ?: -1) >= current.revision)
             ) {

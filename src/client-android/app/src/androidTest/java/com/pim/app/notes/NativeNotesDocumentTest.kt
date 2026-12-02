@@ -21,6 +21,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -305,6 +308,147 @@ class NativeNotesDocumentTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty() }
     }
 
+    @Test fun twoDamagedInkCardsKeepTheirSizesOrderAndSameCardRetryInRichBody() {
+        create()
+        closeSoftKeyboard()
+        val first = withInk(
+            inkBlock(180f),
+            InkData(width = 180f, height = 240f, strokes = listOf(InkStroke(listOf(InkPoint(20f, 30f))))),
+        )
+        val second = withInk(
+            inkBlock(600f),
+            InkData(width = 600f, height = 300f, strokes = listOf(InkStroke(listOf(InkPoint(40f, 60f))))),
+        )
+        val firstMarkdown = markdownBlock("前段")
+        val middleMarkdown = markdownBlock("中段")
+        val lastMarkdown = markdownBlock("末段")
+        compose.runOnUiThread {
+            model.notes.update(note().id) {
+                it.withBlocks(listOf(firstMarkdown, first, middleMarkdown, second, lastMarkdown))
+                    .nextRevision()
+            }
+        }
+        saved()
+        val noteId = note().id
+        val root = File(compose.activity.noBackupFilesDir, "notes")
+        val store = NoteFileStore(root)
+        val firstId = first.string("id")
+        val secondId = second.string("id")
+        val brokenFirst = JsonObject(first + ("ink" to buildJsonObject {
+            put("width", 180f)
+            put("height", 240f)
+            put("strokes", JsonPrimitive("broken"))
+        }))
+        val brokenSecond = JsonObject(second + ("ink" to buildJsonObject {
+            put("width", 600f)
+            put("height", 300f)
+            put("strokes", JsonPrimitive("broken"))
+        }))
+        File(root, "$noteId/assets").listFiles().orEmpty().forEach { file -> check(file.delete()) }
+        val corrupted = note().withBlocks(
+            note().blocks.map {
+                when (it.string("id")) {
+                    firstId -> brokenFirst
+                    secondId -> brokenSecond
+                    else -> it
+                }
+            },
+        )
+        File(root, "$noteId/note.json").writeText(corrupted.source.toString())
+        runBlocking { model.notes.reload() }
+        compose.waitUntil(10_000) {
+            model.notes.state.value.documents[noteId]?.blocks?.firstOrNull { it.string("id") == secondId }
+                ?.get("ink") is JsonObject
+        }
+
+        compose.onNodeWithContentDescription("返回记录列表").performClick()
+        compose.waitUntil(5_000) { model.selectedId.value == null }
+        compose.onNodeWithTag("note-open-$noteId").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { model.selectedId.value == noteId }
+        compose.onNodeWithTag("note-document").performScrollToIndex(2)
+        compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+        compose.waitUntil(10_000) {
+            eval("document.querySelectorAll('[data-pim-material]').length").toIntOrNull() == 2
+        }
+
+        val beforeRepair = richMaterialBoxes()
+        assertEquals(
+            "the rich body must keep both unavailable cards in their original order; actual=$beforeRepair",
+            listOf(firstId, secondId),
+            beforeRepair.map { it.id },
+        )
+        assertEquals(
+            "the first placeholder must declare its persisted 180x240 geometry; actual=$beforeRepair",
+            180f,
+            beforeRepair[0].declaredWidth ?: -1f,
+            0.5f,
+        )
+        assertEquals(
+            "the second placeholder must declare its persisted 600x300 geometry; actual=$beforeRepair",
+            600f,
+            beforeRepair[1].declaredWidth ?: -1f,
+            0.5f,
+        )
+        assertTrue(
+            "the two damaged cards must not collapse to one generic placeholder width; actual=$beforeRepair",
+            beforeRepair[0].previewWidth < beforeRepair[1].previewWidth,
+        )
+        assertTrue(
+            "the rich document must keep the first placeholder before the second; actual=$beforeRepair",
+            beforeRepair[0].top < beforeRepair[1].top,
+        )
+        assertTrue(
+            "the portrait card must stay taller than the landscape card; actual=$beforeRepair",
+            beforeRepair[0].previewHeight > beforeRepair[1].previewHeight,
+        )
+        assertTrue(
+            "the first placeholder must keep a 180:240 aspect ratio; actual=$beforeRepair",
+            kotlin.math.abs(beforeRepair[0].previewWidth / beforeRepair[0].previewHeight - 0.75f) < 0.02f,
+        )
+        assertTrue(
+            "the second placeholder must keep a 600:300 aspect ratio; actual=$beforeRepair",
+            kotlin.math.abs(beforeRepair[1].previewWidth / beforeRepair[1].previewHeight - 2f) < 0.02f,
+        )
+        assertFalse("an unavailable card must not show a stale preview", beforeRepair.any { it.hasPreview })
+
+        val repaired = corrupted.withBlocks(
+            corrupted.blocks.map { if (it.string("id") == firstId) first else it },
+        )
+        File(root, "$noteId/note.json").writeText(repaired.source.toString())
+        openMaterial(firstId)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-recovery-$firstId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("ink-retry-$firstId").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-card-$firstId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("关闭材料").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty() }
+        saved()
+        compose.waitUntil(10_000) {
+            val boxes = richMaterialBoxes()
+            boxes.size == 2 && boxes[0].hasPreview && !boxes[1].hasPreview
+        }
+        val afterRepair = richMaterialBoxes()
+        assertEquals("retry must unlock only the repaired card in place", listOf(firstId, secondId), afterRepair.map { it.id })
+        assertTrue("the repaired card must show its regenerated preview; actual=$afterRepair", afterRepair[0].hasPreview)
+        assertFalse("the other unavailable card must keep its placeholder; actual=$afterRepair", afterRepair[1].hasPreview)
+
+        val persisted = store.readRecoverable(noteId)
+        assertEquals(
+            "retry must preserve the body order; actual=" + persisted.blocks.joinToString { "${it.string("kind")}:${it.string("id")}" },
+            listOf(firstMarkdown.string("id"), firstId, middleMarkdown.string("id"), secondId, lastMarkdown.string("id")),
+            persisted.blocks.map { it.string("id") },
+        )
+        assertEquals("retry must persist the same repaired card bytes", first, persisted.blocks[1])
+        assertEquals("retry must leave the other damaged card untouched", brokenSecond, persisted.blocks[3])
+        assertTrue(
+            "retry must regenerate a readable preview for the same card id",
+            File(root, "$noteId/${NoteFileStore.inkPath(persisted.blocks[1])}").isFile,
+        )
+    }
+
     @RequiresDevice
     @Test fun realRecordingRemainsOwnedByOriginalNoteDuringEditingNavigationAndRecreation() {
         create(); saved()
@@ -400,6 +544,40 @@ class NativeNotesDocumentTest {
         error("Dedicated emulator camera control not found: $id")
     }
 
+    private data class RichMaterialBox(
+        val id: String,
+        val previewWidth: Float,
+        val previewHeight: Float,
+        val top: Float,
+        val hasPreview: Boolean,
+        val declaredWidth: Float?,
+    )
+
+    private fun richMaterialBoxes(): List<RichMaterialBox> =
+        evalText("""
+            [...document.querySelectorAll('[data-pim-material]')].map(card => {
+              const rect=card.querySelector('.pim-material-preview').getBoundingClientRect();
+              return [
+                card.getAttribute('data-pim-material'),
+                rect.width,
+                rect.height,
+                rect.top,
+                card.classList.contains('has-preview') ? '1' : '0',
+                card.getAttribute('data-pim-material-width') ?? ''
+              ].join('|')
+            }).join(';')
+        """.trimIndent()).split(';').filter { it.isNotEmpty() }.map { row ->
+            val fields = row.split('|')
+            RichMaterialBox(
+                id = fields[0],
+                previewWidth = fields[1].toFloat(),
+                previewHeight = fields[2].toFloat(),
+                top = fields[3].toFloat(),
+                hasPreview = fields[4] == "1",
+                declaredWidth = fields[5].toFloatOrNull(),
+            )
+        }
+
     private fun awaitPreview(description: String) {
         try {
             compose.waitUntil(5000) { compose.onAllNodes(hasTestTag("note-preview") and hasContentDescription(description) and isEnabled()).fetchSemanticsNodes().size == 1 }
@@ -483,6 +661,7 @@ class NativeNotesDocumentTest {
         check(done.await(10, TimeUnit.SECONDS)) { "Editor WebView did not respond" }
         return result
     }
+    private fun evalText(script: String): String = NoteJson.parseToJsonElement(eval(script)).jsonPrimitive.content
     private fun finishNote() {
         compose.onNodeWithTag("note-finish").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1 }

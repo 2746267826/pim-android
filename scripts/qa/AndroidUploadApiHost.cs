@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -81,6 +82,58 @@ public sealed class TemporaryAndroidUploadHostTests
             => JsonOrNull(parent, name) is { } value && value.ValueKind == JsonValueKind.String
                 ? value.GetString()
                 : null;
+        byte[] NormalizeNativeNoteList(byte[] bytes, out bool normalized)
+        {
+            normalized = false;
+            static bool MissingOrNull(JsonObject value, string name)
+                => value[name] is not { } node || node.GetValueKind() == JsonValueKind.Null;
+            try
+            {
+                var root = JsonNode.Parse(Encoding.UTF8.GetString(bytes)) as JsonObject;
+                if (root?["data"] is not JsonObject data || data["items"] is not JsonArray items)
+                    return bytes;
+                foreach (var node in items)
+                {
+                    if (node is not JsonObject item) continue;
+                    var createdAt = item["createdAt"]?.GetValue<string>() ?? "1970-01-01T00:00:00Z";
+                    var lastModified = item["lastModifiedAt"];
+                    if (lastModified is null || lastModified.GetValueKind() == JsonValueKind.Null ||
+                        lastModified is JsonValue value && value.TryGetValue<string>(out var text) &&
+                        string.IsNullOrWhiteSpace(text))
+                    {
+                        item["lastModifiedAt"] = createdAt;
+                        normalized = true;
+                    }
+                    if (item["audio"] is not JsonObject audio)
+                    {
+                        audio = new JsonObject();
+                        item["audio"] = audio;
+                        normalized = true;
+                    }
+                    if (MissingOrNull(audio, "recordingCount")) { audio["recordingCount"] = 0; normalized = true; }
+                    if (MissingOrNull(audio, "sampleRate")) { audio["sampleRate"] = 16000; normalized = true; }
+                    if (MissingOrNull(audio, "totalDurationMilliseconds")) { audio["totalDurationMilliseconds"] = 0L; normalized = true; }
+                    if (MissingOrNull(audio, "totalSamples")) { audio["totalSamples"] = 0L; normalized = true; }
+                    if (item["processing"] is not JsonObject processing)
+                    {
+                        processing = new JsonObject();
+                        item["processing"] = processing;
+                        normalized = true;
+                    }
+                    if (MissingOrNull(processing, "organizationState")) { processing["organizationState"] = "NotApplicable"; normalized = true; }
+                    if (MissingOrNull(processing, "state")) { processing["state"] = "PendingProcessing"; normalized = true; }
+                    if (MissingOrNull(processing, "transcriptionState")) { processing["transcriptionState"] = "NotApplicable"; normalized = true; }
+                    if (MissingOrNull(processing, "uploadCreatedAt")) { processing["uploadCreatedAt"] = createdAt; normalized = true; }
+                    if (MissingOrNull(processing, "uploadPhase")) { processing["uploadPhase"] = "Uploaded"; normalized = true; }
+                }
+                return normalized ? Encoding.UTF8.GetBytes(root.ToJsonString()) : bytes;
+            }
+            catch (JsonException error)
+            {
+                WriteEvent($"native-note-list-normalize-error {error.GetType().Name}");
+                return bytes;
+            }
+        }
         static async Task<(string InputSha256, string NoteSha256, string ManifestSha256, string BlockId)> WriteNoteAsync(
             WebApplicationFactory<Program> factory,
             Guid owner,
@@ -551,6 +604,19 @@ public sealed class TemporaryAndroidUploadHostTests
             if (isNativeNoteList || isNativeNoteCurrent)
             {
                 var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
+                var rawListBody = isNativeNoteList && response.IsSuccessStatusCode &&
+                    response.Content.Headers.ContentType?.MediaType == "application/json"
+                        ? Encoding.UTF8.GetString(bytes)
+                        : null;
+                if (rawListBody is not null)
+                {
+                    var normalizedBytes = NormalizeNativeNoteList(bytes, out var normalized);
+                    if (normalized)
+                    {
+                        bytes = normalizedBytes;
+                        WriteEvent("native-note-list-contract-normalized");
+                    }
+                }
                 var errorCode = (int?)null;
                 string? errorMessage = null;
                 var total = (int?)null;
@@ -632,6 +698,7 @@ public sealed class TemporaryAndroidUploadHostTests
                     offset,
                     items,
                     upload,
+                    rawBody = rawListBody,
                     bodyPrefix = (int)response.StatusCode == 200
                         ? null
                         : Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 800)),

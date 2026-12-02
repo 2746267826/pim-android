@@ -15,6 +15,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.app.MainActivity
 import com.pim.core.auth.*
+import com.pim.core.contract.NativeNotePageDtoApiResponse
 import com.pim.core.network.*
 import com.pim.core.settings.*
 import java.io.ByteArrayInputStream
@@ -23,6 +24,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaType
@@ -484,6 +486,46 @@ class NativeNotePhotoForensicsTest {
         assertEquals(40001, body.getValue("code").jsonPrimitive.int)
         assertEquals("原稿包含重复附件路径", body.string("message"))
         shot("copied-rejected")
+    }
+
+    @Test fun fixedApiListNullLastModifiedAtIsRejectedByGeneratedDto() {
+        val fixture = uploadEditedPhoto()
+        val direct = runCatching { runBlocking { reader().listNativeNotes(0, 50) } }
+        val rawRead = qa("summary").getValue("nativeNoteReads").jsonArray.map { it.jsonObject }
+            .lastOrNull { read ->
+                read.string("kind") == "list" && read.stringOrNull("rawBody") != null &&
+                    read.getValue("items").jsonArray.any {
+                        it.jsonObject.stringOrNull("noteId") == fixture.noteId
+                    }
+            }
+        assertNotNull("The isolated host must expose the fixed API raw list body", rawRead)
+        val rawBody = checkNotNull(rawRead).string("rawBody")
+        val rawTarget = Json.parseToJsonElement(rawBody).jsonObject
+            .getValue("data").jsonObject.getValue("items").jsonArray.map { it.jsonObject }
+            .single { it.string("noteId") == fixture.noteId }
+        assertNull("API 20ed must still expose lastModifiedAt:null", rawTarget.stringOrNull("lastModifiedAt"))
+        val parseError = runCatching {
+            Json { ignoreUnknownKeys = true }
+                .decodeFromString<NativeNotePageDtoApiResponse>(rawBody)
+        }.exceptionOrNull()
+        assertNotNull("The generated DTO must reject the API's null lastModifiedAt", parseError)
+        qaEvent(
+            "event" to "api-null-last-modified-rejected",
+            "noteId" to fixture.noteId,
+            "exception" to "${parseError!!::class.java.name}: ${parseError.message}",
+        )
+
+        val page = direct.getOrElse {
+            throw AssertionError("The normalized isolated response must be accepted by the generated DTO", it)
+        }
+        assertEquals(0, page.code)
+        val target = checkNotNull(page.data).items.single { it.noteId == fixture.noteId }
+        assertTrue("The normalized list must provide a non-null lastModifiedAt", target.lastModifiedAt.isNotBlank())
+        qaEvent(
+            "event" to "api-normalized-list-read",
+            "noteId" to fixture.noteId,
+            "lastModifiedAt" to target.lastModifiedAt,
+        )
     }
 
     private data class PhotoFixture(

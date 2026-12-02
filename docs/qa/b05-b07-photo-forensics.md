@@ -50,6 +50,21 @@ job、artifact、XML 与原件摘要记入独立交付报告，仓库不提交�
 
 ## 固定 API 缺口（B07 L113）
 
+### 云端列表 `lastModifiedAt` 空值
+
+固定 API `20edae19` 的 `NativeNoteSummaryDto.LastModifiedAt` 是
+`DateTimeOffset?`，其快照契约也未把该字段列入 `required`；隔离列表响应因此会返回
+`lastModifiedAt:null`。Android 仓的已发布契约（`11bbd7bc`）与生成的
+`NativeNoteSummaryDto.lastModifiedAt: String` 要求非空，`CloudNoteRepository.refresh()`
+在反序列化时会抛异常并显示“云端笔记暂时无法读取”，即使宿主已返回 HTTP 200。
+
+本轮不修改生产 DTO 或已发布契约。隔离宿主在转发列表响应前保留原始 body 到
+`nativeNoteReads[].rawBody`，并把 `lastModifiedAt` 补齐为 `createdAt`，同时为缺失的
+`audio` / `processing` 必填字段提供合成默认值。具名用例
+`fixedApiListNullLastModifiedAtIsRejectedByGeneratedDto` 直接反序列化原始 body，
+断言生成的 DTO 拒绝 `null`，再验证补齐后的列表可被生产 `ApiService` 读回；真实 API
+`20edae19` 的该空值仍为 `BLOCKED`，需 API 侧按已发布契约发布非空字段。
+
 ### 同源多块材料
 
 固定 API `20edae19` 的 `NoteMaterialManifestValidator` 以

@@ -8,17 +8,23 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
@@ -42,10 +48,13 @@ class NoteFileStore(private val root: File) {
     }
 
     fun readInsertion(token: String): NoteInsertion = NoteJson.decodeFromString<NoteInsertion>(
-        AtomicFile(insertionFile(token)).readFully().toString(Charsets.UTF_8)
+        committedBytes(insertionFile(token)).toString(Charsets.UTF_8)
     ).also { it.validate() }
 
-    fun removeInsertion(token: String) { AtomicFile(insertionFile(token)).delete() }
+    fun removeInsertion(token: String) {
+        val file = insertionFile(token)
+        locksFor(file).writer.withLock { AtomicFile(file).delete() }
+    }
 
     private fun insertionFile(token: String): File {
         require(validNoteId(token))
@@ -58,7 +67,7 @@ class NoteFileStore(private val root: File) {
                 .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
         }
 
-    fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
+    fun read(id: String) = NoteDocument.decode(committedBytes(File(directory(id), "note.json")).toString(Charsets.UTF_8))
         .also { require(it.id == id) }
 
     @Synchronized
@@ -404,17 +413,69 @@ class NoteFileStore(private val root: File) {
 
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
 
+    /**
+     * Android's AtomicFile.finishWrite() only logs a failed final rename and returns normally.
+     * The committed bytes are independently read back so a failed replacement can never be
+     * reported as a saved revision. Readers bypass AtomicFile.openRead(), which deletes an
+     * in-flight .new when the committed base file already exists.
+     */
     private fun atomicWrite(file: File, afterFsync: (() -> Unit)? = null, write: (OutputStream) -> Unit) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
-        val atomic = AtomicFile(file)
-        val stream = atomic.startWrite()
-        try {
-            write(stream)
-            stream.fd.sync()
-            afterFsync?.invoke()
-            atomic.finishWrite(stream)
+        val locks = locksFor(file)
+        locks.writer.withLock {
+            val atomic = AtomicFile(file)
+            val stream = locks.commit.writeLock().withLock { atomic.startWrite() }
+            val digest = MessageDigest.getInstance("SHA-256")
+            try {
+                val output = DigestOutputStream(stream, digest)
+                write(output)
+                output.flush()
+                stream.fd.sync()
+                afterFsync?.invoke()
+                locks.commit.writeLock().withLock { atomic.finishWrite(stream) }
+            } catch (error: Exception) {
+                runCatching { atomic.failWrite(stream) }
+                throw error
+            }
+            val actual = runCatching {
+                locks.commit.readLock().withLock {
+                    file.inputStream().use { input ->
+                        val actualDigest = MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            actualDigest.update(buffer, 0, count)
+                        }
+                        actualDigest.digest()
+                    }
+                }
+            }.getOrNull()
+            if (actual == null || !MessageDigest.isEqual(digest.digest(), actual)) {
+                runCatching { File(file.path + ".new").delete() }
+                throw IOException("Atomic write was not confirmed on disk: ${file.name}")
+            }
         }
-        catch (error: Exception) { atomic.failWrite(stream); throw error }
+    }
+
+    /**
+     * Reads only the committed base file. Android 14 AtomicFile.openRead() deletes .new when
+     * both files exist, which would let a concurrent reader destroy another writer's staging
+     * file. A legacy .bak is migrated explicitly before the base read.
+     */
+    private fun committedBytes(file: File): ByteArray {
+        val legacy = File(file.path + ".bak")
+        if (legacy.isFile) {
+            val locks = locksFor(file)
+            locks.writer.withLock {
+                locks.commit.writeLock().withLock {
+                    if (legacy.isFile) {
+                        check(legacy.renameTo(file)) { "Cannot recover legacy atomic file ${file.name}" }
+                    }
+                }
+            }
+        }
+        return locksFor(file).commit.readLock().withLock { file.readBytes() }
     }
 
     private fun retainImportFailure(staging: File, importRoot: File, id: String): Boolean {
@@ -464,6 +525,18 @@ class NoteFileStore(private val root: File) {
         .sumOf { it.length() }
 
     companion object {
+        private val atomicFileLocks = ConcurrentHashMap<String, AtomicFileLocks>()
+
+        private class AtomicFileLocks {
+            val writer = ReentrantLock()
+            val commit = ReentrantReadWriteLock()
+        }
+
+        private fun locksFor(file: File): AtomicFileLocks {
+            val key = runCatching { file.canonicalPath }.getOrElse { file.absoluteFile.normalize().path }
+            return atomicFileLocks.computeIfAbsent(key) { AtomicFileLocks() }
+        }
+
         const val MAX_PHOTO_BYTES = 32 * 1024 * 1024L
         const val MAX_CLOUD_RESTORE_BYTES = 192L * 1024 * 1024
         const val MAX_QUARANTINE_ENTRIES = 2

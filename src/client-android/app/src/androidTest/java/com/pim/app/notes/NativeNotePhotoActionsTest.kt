@@ -406,6 +406,8 @@ class NativeNotePhotoActionsTest {
         var earlyFaultArmed = false
         var finalFaultArmed = false
         var finalFaultDeletedNew = false
+        var finalFaultInvocations = 0
+        var finalFaultEverDeletedNew = false
         var finalFaultEnabled = false
         var hookDerivedObserved = false
         var hookOriginalReadable = false
@@ -454,8 +456,10 @@ class NativeNotePhotoActionsTest {
                 finalFaultEnabled = true
                 model.notes.setNoteManifestAfterFsyncHookForTest {
                     if (!finalFaultEnabled) return@setNoteManifestAfterFsyncHookForTest
+                    finalFaultInvocations++
                     finalFaultArmed = true
                     finalFaultDeletedNew = fault.isFile && fault.delete()
+                    finalFaultEverDeletedNew = finalFaultEverDeletedNew || finalFaultDeletedNew
                     check(finalFaultDeletedNew) {
                         "Could not remove note.json.new after fsync at ${fault.path}"
                     }
@@ -481,6 +485,8 @@ class NativeNotePhotoActionsTest {
                             "earlyFaultArmed=$earlyFaultArmed, " +
                             "finalFaultArmed=$finalFaultArmed, " +
                             "finalFaultDeletedNew=$finalFaultDeletedNew, " +
+                            "finalFaultInvocations=$finalFaultInvocations, " +
+                            "finalFaultEverDeletedNew=$finalFaultEverDeletedNew, " +
                             "oldBytesUnchanged=${noteJson.isFile && noteJson.readBytes().contentEquals(noteBytesBeforeFailure)}, " +
                             "derivedExists=${derivedPath.isNotEmpty() && File(derivedPath).isFile}",
                         failure,
@@ -561,8 +567,9 @@ class NativeNotePhotoActionsTest {
 
             stage = "await-final-replace-error"
             awaitEditorFailure("fsync-final note.json replacement failure")
-            assertTrue("The final replacement fault must have run", finalFaultArmed)
-            assertTrue("The final replacement fault must remove note.json.new", finalFaultDeletedNew)
+            assertTrue("The final replacement fault must have run", finalFaultInvocations > 0)
+            assertTrue("The final replacement fault must remove note.json.new", finalFaultEverDeletedNew)
+            compose.waitUntil(5_000) { !fault.exists() }
             assertFalse("The failed final replacement must not leave note.json.new", fault.exists())
 
             stage = "retry-after-final-replace-fault"
@@ -595,6 +602,10 @@ class NativeNotePhotoActionsTest {
                 diskNote.blocks.single { it.string("id") == markdownId }.string("text"),
             )
 
+            stage = "drop-derived-projection"
+            val derivedFile = File(folder, ".derived/$photoId-${edit.digest()}.jpg")
+            assertTrue("The derived cache must be regenerable from the committed recipe", derivedFile.delete())
+
             stage = "back-to-list-and-reopen"
             compose.onNodeWithContentDescription("返回记录列表").performClick()
             compose.waitUntil(5_000) { model.selectedId.value == null }
@@ -617,7 +628,10 @@ class NativeNotePhotoActionsTest {
                 note().blocks.single { it.string("id") == markdownId }.string("text"),
             )
             assertArrayEquals(originalBytes, model.notes.photoFile(noteId, assetId).readBytes())
-            assertTrue(File(folder, ".derived/$photoId-${edit.digest()}.jpg").isFile)
+            val reopenedDerived = model.notes.photoDisplayFile(noteId, reopened)
+            assertTrue("The committed recipe must regenerate the derived photo", reopenedDerived.isFile)
+            assertFalse(reopenedDerived.readBytes().contentEquals(originalBytes))
+            requireNotNull(NoteFileStore.photoPreview(reopenedDerived)).recycle()
             stage = "done"
         } finally {
             finalFaultEnabled = false
@@ -647,6 +661,8 @@ class NativeNotePhotoActionsTest {
                         appendLine("earlyFaultArmed=$earlyFaultArmed")
                         appendLine("finalFaultArmed=$finalFaultArmed")
                         appendLine("finalFaultDeletedNew=$finalFaultDeletedNew")
+                        appendLine("finalFaultInvocations=$finalFaultInvocations")
+                        appendLine("finalFaultEverDeletedNew=$finalFaultEverDeletedNew")
                         appendLine("derivedPath=$derivedPath")
                         appendLine("hookOriginalReadable=$hookOriginalReadable")
                         appendLine("hookDerivedObserved=$hookDerivedObserved")

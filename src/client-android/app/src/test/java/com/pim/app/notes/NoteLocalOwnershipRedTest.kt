@@ -359,6 +359,8 @@ class NoteLocalOwnershipRedTest {
         val folder = File(notesRoot, note.id)
         val main = File(folder, "owner.json")
         val mainBytes = main.readBytes()
+        val noteJson = File(folder, "note.json")
+        val noteBytes = noteJson.readBytes()
         val badBackup = File(folder, "owner.json.bak").apply { writeText("{invalid backup") }
         val backupBytes = badBackup.readBytes()
         val material = File(folder, "recording.m4a").apply { writeBytes(byteArrayOf(4, 5, 6)) }
@@ -368,8 +370,25 @@ class NoteLocalOwnershipRedTest {
         repository.useIdentity(ALICE_BINDING, "Alice")
         repository.initialize()
         assertTrue(repository.state.value.documents.containsKey(note.id))
+
+        repository.useIdentity(null, "")
+        repository.initialize()
+        assertFalse(repository.state.value.documents.containsKey(note.id))
+        assertFalse(repository.state.value.entries.any { it.id == note.id })
+        assertTrue(runCatching { repository.update(note.id) { it.withTitle("无身份改写") } }.isFailure)
+
+        repository.useIdentity(BOB_BINDING, "Bob")
+        repository.initialize()
+        assertFalse(repository.state.value.documents.containsKey(note.id))
+        assertFalse(repository.state.value.entries.any { it.id == note.id })
+        assertTrue(runCatching { repository.update(note.id) { it.withTitle("Bob 改写") } }.isFailure)
+
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.reload()
+        assertTrue(repository.state.value.documents.containsKey(note.id))
         assertArrayEquals(mainBytes, main.readBytes())
         assertArrayEquals(backupBytes, badBackup.readBytes())
+        assertArrayEquals(noteBytes, noteJson.readBytes())
         assertArrayEquals(materialBytes, material.readBytes())
     }
 
@@ -384,6 +403,8 @@ class NoteLocalOwnershipRedTest {
         val pending = File(folder, "owner.json.new")
         assertTrue(File(folder, "owner.json").renameTo(pending))
         val pendingBytes = pending.readBytes()
+        val noteJson = File(folder, "note.json")
+        val noteBytes = noteJson.readBytes()
         val material = File(folder, "recording.m4a").apply { writeBytes(byteArrayOf(7, 8, 9)) }
         val materialBytes = material.readBytes()
 
@@ -391,11 +412,20 @@ class NoteLocalOwnershipRedTest {
         repository.useIdentity(null, "")
         repository.initialize()
         assertFalse(repository.state.value.documents.containsKey(note.id))
+        assertFalse(repository.state.value.entries.any { it.id == note.id })
+        assertTrue(runCatching { repository.update(note.id) { it.withTitle("无身份改写") } }.isFailure)
+
+        repository.useIdentity(BOB_BINDING, "Bob")
+        repository.initialize()
+        assertFalse(repository.state.value.documents.containsKey(note.id))
+        assertFalse(repository.state.value.entries.any { it.id == note.id })
+        assertTrue(runCatching { repository.checkpoint(note.id) }.isFailure)
 
         repository.useIdentity(ALICE_BINDING, "Alice")
         repository.reload()
         assertTrue(repository.state.value.documents.containsKey(note.id))
         assertArrayEquals(pendingBytes, pending.readBytes())
+        assertArrayEquals(noteBytes, noteJson.readBytes())
         assertArrayEquals(materialBytes, material.readBytes())
     }
 
@@ -417,7 +447,9 @@ class NoteLocalOwnershipRedTest {
         val materialInput = materials.create(repository.state.value.documents.getValue(id), emptyList())
         materials.prepare(materialInput.id)
         val materialFiles = materials.uploadSnapshot(materialInput.id).files
-        val materialBytes = materialFiles.associate { it.sha256 to File(root, "blobs/${it.sha256}").readBytes() }
+        val materialBytes = materialFiles.associate { file ->
+            File(root, "note-material-versions/blobs/${file.sha256}").readBytes()
+        }
 
         repository.saveFault = { throw IOException("pending v2") }
         repository.update(id) {
@@ -430,18 +462,29 @@ class NoteLocalOwnershipRedTest {
         repository.saveFault = null
         repository.reload()
         assertFalse(repository.state.value.documents.containsKey(id))
+        assertFalse(repository.state.value.entries.any { it.id == id })
+        assertTrue(runCatching { repository.update(id) { it.withTitle("Alice 改写") } }.isFailure)
 
         repository.useIdentity(BOB_BINDING, "Bob")
         repository.reload()
         assertFalse(repository.state.value.documents.containsKey(id))
+        assertFalse(repository.state.value.entries.any { it.id == id })
+        assertTrue(runCatching { repository.checkpoint(id) }.isFailure)
+
+        repository.useIdentity(null, "")
+        repository.reload()
+        assertFalse(repository.state.value.documents.containsKey(id))
+        assertFalse(repository.state.value.entries.any { it.id == id })
 
         repository.useIdentity(ALICE_BINDING, "Alice")
         repository.reload()
         assertFalse(repository.state.value.documents.containsKey(id))
+        assertFalse(repository.state.value.entries.any { it.id == id })
+        assertEquals("待写正文", NoteFileStore(notesRoot).read(id).title)
         assertArrayEquals(noteBytes, noteJson.readBytes())
         assertArrayEquals(damagedOwnerBytes, ownerJson.readBytes())
         materialBytes.forEach { (hash, bytes) ->
-            assertArrayEquals(bytes, File(root, "blobs/$hash").readBytes())
+            assertArrayEquals(bytes, File(root, "note-material-versions/blobs/$hash").readBytes())
         }
     }
 
@@ -593,7 +636,7 @@ class NoteLocalOwnershipRedTest {
     private suspend fun awaitRevision(
         notesRoot: File,
         id: String,
-        revision: Int,
+        revision: Long,
         title: String,
     ) {
         withTimeout(5_000) {

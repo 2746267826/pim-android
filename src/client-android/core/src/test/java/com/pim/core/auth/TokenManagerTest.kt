@@ -327,7 +327,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun clearFailureClearsInMemoryState() {
+    fun clearFailureKeepsTheExistingSessionUsable() {
         val delegate = InMemorySharedPreferences()
         val failingClear = CommittingSharedPreferences(delegate, succeeds = true) { false }
         val factory = object : SecurePreferencesFactory {
@@ -344,9 +344,11 @@ class TokenManagerTest {
         val manager = TokenManager(factory, nowMillis = { 1_000L })
 
         assertEquals("access-a", manager.accessToken())
-        manager.clear()
-        assertNull(manager.snapshot().tokens)
-        assertNull(manager.accessToken())
+        val generation = manager.sessionIdentityGeneration()
+        assertFalse(manager.clear())
+        assertEquals("access-a", manager.accessToken())
+        assertEquals("https://pim.example", manager.snapshot().serverIdentity)
+        assertEquals(generation, manager.sessionIdentityGeneration())
     }
 
     @Test fun ownedSessionPersistsAtomicallyAndInvalidOwnerCannotReplaceIt() {

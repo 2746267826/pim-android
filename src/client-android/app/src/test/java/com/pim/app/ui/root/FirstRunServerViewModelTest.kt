@@ -307,6 +307,10 @@ class FirstRunServerViewModelTest {
 
     @Test
     fun tokenClearFailureAfterAddressCommitKeepsTheOldSessionAndReportsItsOwnError() {
+        context.getSharedPreferences("first_run_auth_clear_failure", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
         val authPreferences = ScriptedCommitSharedPreferences(
             context.getSharedPreferences("first_run_auth_clear_failure", Context.MODE_PRIVATE)
         )
@@ -327,6 +331,8 @@ class FirstRunServerViewModelTest {
             )
         )
         authPreferences.resetCommits()
+        // Only the secure token store is scripted; the address stage/publish writes
+        // still succeed, so commit 1 here is TokenManager.clear().
         authPreferences.failOnCommit = 1
         val viewModel = FirstRunServerViewModel(localSettings, ConnectionProbe { reachable() })
         viewModel.updateAddress(SERVER_URL)
@@ -341,36 +347,40 @@ class FirstRunServerViewModelTest {
         )
         assertEquals("access-old", localTokens.getAccessTokenForServer(OLD_SERVER_URL))
         assertEquals(OLD_SERVER_ORIGIN, localTokens.snapshot().serverIdentity)
+        assertEquals(
+            com.pim.core.settings.ServerSessionCommitResult.Committed,
+            localSettings.commitSessionIfCurrentServer(OLD_SERVER_ORIGIN) { true },
+        )
     }
 
-    private fun assertStaleCancellationCleanupKeepsTheNextCandidate(sameAddress: Boolean) {
+    private suspend fun assertStaleCancellationCleanupKeepsTheNextCandidate(sameAddress: Boolean) {
         val firstAddress = SERVER_URL
         val secondAddress = if (sameAddress) SERVER_URL else SECOND_SERVER_URL
         val firstProbe = CompletableDeferred<ConnectionProbeResult>()
         val secondProbe = CompletableDeferred<ConnectionProbeResult>()
-        var probes = 0
-        val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
-            if (probes++ == 0) firstProbe.await() else secondProbe.await()
-        })
-        viewModel.updateAddress(firstAddress)
-        viewModel.connectAndContinue()
-        assertTrue(viewModel.state.value.isBusy)
+        val firstViewModel = FirstRunServerViewModel(settings, ConnectionProbe { firstProbe.await() })
+        firstViewModel.updateAddress(firstAddress)
+        firstViewModel.connectAndContinue()
+        assertTrue(firstViewModel.state.value.isBusy)
 
         val cleanupEntered = CompletableDeferred<Unit>()
         val cleanupRelease = CompletableDeferred<Unit>()
-        viewModel.cancellationCleanupGate = {
+        firstViewModel.cancellationCleanupGate = {
             cleanupEntered.complete(Unit)
             cleanupRelease.await()
         }
-        viewModel.cancelPendingConnection()
+        firstViewModel.cancelPendingConnection()
         dispatcher.scheduler.runCurrent()
         withTimeout(5_000) { cleanupEntered.await() }
 
+        // A new first-run page instance stages its own candidate while the old
+        // page's cancellation handler is still suspended in its late cleanup.
         val changeBeforeSecond = settings.changeFlow.value
-        viewModel.updateAddress(secondAddress)
-        viewModel.connectAndContinue()
-        assertTrue("the second request must be staged while its probe is pending", viewModel.state.value.isBusy)
-        assertFalse(viewModel.state.value.error != null)
+        val secondViewModel = FirstRunServerViewModel(settings, ConnectionProbe { secondProbe.await() })
+        secondViewModel.updateAddress(secondAddress)
+        secondViewModel.connectAndContinue()
+        assertTrue("the second request must be staged while its probe is pending", secondViewModel.state.value.isBusy)
+        assertNull(secondViewModel.state.value.error)
 
         cleanupRelease.complete(Unit)
         dispatcher.scheduler.runCurrent()
@@ -378,9 +388,10 @@ class FirstRunServerViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(secondAddress, settings.getBaseUrl())
-        assertNull(viewModel.state.value.error)
+        assertNull(secondViewModel.state.value.error)
         assertEquals(changeBeforeSecond + 1, settings.changeFlow.value)
-        assertFalse(viewModel.state.value.isBusy)
+        assertFalse(secondViewModel.state.value.isBusy)
+        assertTrue(firstViewModel.state.value.error == null)
     }
 
     @Test

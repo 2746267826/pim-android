@@ -59,6 +59,12 @@ data class NoteImportQuarantineSummary(
     val retainedBytes: Long = 0,
 )
 
+sealed interface NoteOwnerState {
+    data object Absent : NoteOwnerState
+    data class Present(val owner: NoteOwner) : NoteOwnerState
+    data object Damaged : NoteOwnerState
+}
+
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
 
@@ -95,18 +101,41 @@ class NoteFileStore(private val root: File) {
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }
 
-    fun owner(id: String): NoteOwner? {
+    fun ownerState(id: String): NoteOwnerState {
         val file = File(directory(id), "owner.json")
-        if (!file.isFile) return null
+        val exists = try {
+            Files.readAttributes(
+                file.toPath(),
+                BasicFileAttributes::class.java,
+                LinkOption.NOFOLLOW_LINKS,
+            )
+            true
+        } catch (_: NoSuchFileException) {
+            false
+        } catch (_: Exception) {
+            return NoteOwnerState.Damaged
+        }
+        val backup = File(directory(id), "owner.json.bak")
+        if (!exists && !backup.isFile) return NoteOwnerState.Absent
+        if (!file.isFile && !backup.isFile) return NoteOwnerState.Damaged
         return runCatching {
             NoteJson.decodeFromString<NoteOwner>(AtomicFile(file).readFully().toString(Charsets.UTF_8))
                 .also(NoteOwner::validate)
-        }.getOrNull()
+        }.fold(
+            onSuccess = { NoteOwnerState.Present(it) },
+            onFailure = { NoteOwnerState.Damaged },
+        )
     }
+
+    fun owner(id: String): NoteOwner? =
+        (ownerState(id) as? NoteOwnerState.Present)?.owner
 
     fun owners(): Map<String, NoteOwner> = root.listFiles().orEmpty()
         .filter { it.isDirectory && validNoteId(it.name) }
-        .mapNotNull { directory -> owner(directory.name)?.let { directory.name to it } }
+        .mapNotNull { directory ->
+            (ownerState(directory.name) as? NoteOwnerState.Present)
+                ?.let { directory.name to it.owner }
+        }
         .toMap()
 
     @Synchronized

@@ -106,6 +106,21 @@ class FirstRunServerViewModel @Inject constructor(
             return
         }
         val target = validation.normalizedUrl
+        // First prove the candidate can be persisted at all. This write goes to a
+        // private staged key, not the official address, so it cannot bump changeFlow
+        // or expose login while the probe is pending.
+        val staged = runCatching { serverSettingsStore.stageCandidateBaseUrl(target) }
+        if (staged.isFailure) {
+            _state.update {
+                it.copy(
+                    isBusy = false,
+                    status = null,
+                    form = it.form.copy(error = ServerConnectionFormLogic.COMMIT_FAILED_TEXT),
+                    canReturnToLogin = hasPersistedTarget(),
+                )
+            }
+            return
+        }
         connectJob = viewModelScope.launch {
             _state.update {
                 it.copy(isBusy = true, status = ServerConnectionFormLogic.CONNECTING_TEXT, form = it.form.copy(error = null))
@@ -118,8 +133,10 @@ class FirstRunServerViewModel @Inject constructor(
             val probeResult = try {
                 connectionProbe.probe(target)
             } catch (cancelled: CancellationException) {
+                serverSettingsStore.discardStagedBaseUrl()
                 throw cancelled
             } catch (failure: Exception) {
+                serverSettingsStore.discardStagedBaseUrl()
                 Log.e(TAG, "First-run server probe failed", failure)
                 _state.update {
                     it.copy(
@@ -132,6 +149,7 @@ class FirstRunServerViewModel @Inject constructor(
                 return@launch
             }
             if (!ServerConnectionFormLogic.supportsNativeLogin(probeResult)) {
+                serverSettingsStore.discardStagedBaseUrl()
                 _state.update {
                     it.copy(
                         isBusy = false,
@@ -148,7 +166,7 @@ class FirstRunServerViewModel @Inject constructor(
             // it writes the address, clears a session bound to another server, and
             // only then bumps changeFlow. A failed write rolls the in-memory value
             // back and throws, so the old target/session stays authoritative.
-            val saved = runCatching { serverSettingsStore.setBaseUrl(target) }
+            val saved = runCatching { serverSettingsStore.publishStagedBaseUrl(target) }
             if (saved.isFailure) {
                 _state.update {
                     it.copy(
@@ -180,6 +198,7 @@ class FirstRunServerViewModel @Inject constructor(
     fun cancelPendingConnection() {
         connectJob?.cancel()
         connectJob = null
+        serverSettingsStore.discardStagedBaseUrl()
         _state.update {
             if (!it.isBusy) it
             else it.copy(isBusy = false, status = null, canReturnToLogin = hasPersistedTarget())

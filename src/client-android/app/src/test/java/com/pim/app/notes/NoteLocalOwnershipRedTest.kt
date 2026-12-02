@@ -241,6 +241,10 @@ class NoteLocalOwnershipRedTest {
             "Alice",
         )
 
+        assertTrue("a missing sidecar is a legal unattributed draft", notes.ownerState(unowned.id) is NoteOwnerState.Absent)
+        assertTrue("a damaged sidecar must stay distinguishable", notes.ownerState(damagedNoJob.id) is NoteOwnerState.Damaged)
+        assertTrue("a valid sidecar must stay readable", notes.ownerState(aliceNote.id) is NoteOwnerState.Present)
+
         repository.initialize(null)
         assertTrue("a legal unattributed draft must stay local-only", repository.state.value.documents.containsKey(unowned.id))
         assertFalse(

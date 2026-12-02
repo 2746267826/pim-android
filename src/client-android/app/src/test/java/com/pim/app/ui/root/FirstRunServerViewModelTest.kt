@@ -120,6 +120,7 @@ class FirstRunServerViewModelTest {
 
     @Test
     fun probeWithoutMobileCapabilityDoesNotPublishTheDraft() {
+        val changeFlowBefore = settings.changeFlow.value
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             reachable(mobileCapability = false)
         })
@@ -129,11 +130,13 @@ class FirstRunServerViewModelTest {
 
         assertNotNull(viewModel.state.value.error)
         assertEquals("", settings.getBaseUrl())
+        assertEquals(changeFlowBefore, settings.changeFlow.value)
         assertFalse(viewModel.state.value.canReturnToLogin)
     }
 
     @Test
     fun thrownProbeKeepsUserOnServerScreenWithoutPublishing() {
+        val changeFlowBefore = settings.changeFlow.value
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             throw IOException("offline")
         })
@@ -144,6 +147,7 @@ class FirstRunServerViewModelTest {
         assertNotNull(viewModel.state.value.error)
         assertFalse(viewModel.state.value.isBusy)
         assertEquals("", settings.getBaseUrl())
+        assertEquals(changeFlowBefore, settings.changeFlow.value)
         assertFalse(viewModel.state.value.canReturnToLogin)
     }
 
@@ -274,6 +278,7 @@ class FirstRunServerViewModelTest {
     @Test
     fun leavingFirstRunCancelsAPendingProbeBeforeItCanPublish() {
         val probeResult = CompletableDeferred<ConnectionProbeResult>()
+        val changeFlowBefore = settings.changeFlow.value
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe { probeResult.await() })
         viewModel.updateAddress(SERVER_URL)
         viewModel.connectAndContinue()
@@ -285,6 +290,7 @@ class FirstRunServerViewModelTest {
 
         assertFalse(viewModel.state.value.isBusy)
         assertEquals("", settings.getBaseUrl())
+        assertEquals(changeFlowBefore, settings.changeFlow.value)
     }
 
     @Test

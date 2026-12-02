@@ -114,6 +114,80 @@ class ServerSettingsStore @Inject constructor(
         return normalized
     }
 
+    /**
+     * Persists a first-run candidate without publishing it. The official address,
+     * changeFlow and the current session are untouched, so a pending, rejected or
+     * cancelled probe can never make the root gate expose the login form.
+     */
+    @Synchronized
+    fun stageCandidateBaseUrl(baseUrl: String): String {
+        val validation = ServerUrlValidator.validate(baseUrl)
+        require(validation.isValid) {
+            "API address is not configured or invalid: ${validation.reasonCode ?: "unknown"}"
+        }
+        val normalized = validation.normalizedUrl
+        val previous = prefs.getString(KEY_STAGED_SERVER_BASE_URL, null)
+        val committed = prefs.edit()
+            .putString(KEY_STAGED_SERVER_BASE_URL, normalized)
+            .commit()
+        if (!committed) {
+            restorePreference(KEY_STAGED_SERVER_BASE_URL, previous)
+            throw ServerAddressCommitException(
+                "Candidate API address could not be persisted; previous target kept",
+                memoryRolledBack = true,
+            )
+        }
+        return normalized
+    }
+
+    /**
+     * Publishes the staged candidate through the same atomic path as a direct
+     * address change. The stage is discarded on both success and failure.
+     */
+    @Synchronized
+    fun publishStagedBaseUrl(expected: String): String {
+        val staged = prefs.getString(KEY_STAGED_SERVER_BASE_URL, null)
+            ?: throw ServerAddressCommitException(
+                "No staged API address is available",
+                memoryRolledBack = false,
+            )
+        val validation = ServerUrlValidator.validate(staged)
+        require(validation.isValid) {
+            "Staged API address is invalid: ${validation.reasonCode ?: "unknown"}"
+        }
+        require(validation.normalizedUrl == expected) {
+            "Staged API address no longer matches the probed candidate"
+        }
+        return try {
+            setBaseUrl(validation.normalizedUrl)
+        } finally {
+            prefs.edit().remove(KEY_STAGED_SERVER_BASE_URL).apply()
+        }
+    }
+
+    @Synchronized
+    fun discardStagedBaseUrl() {
+        prefs.edit().remove(KEY_STAGED_SERVER_BASE_URL).apply()
+    }
+
+    private fun restorePreference(key: String, previous: String?) {
+        val restored = prefs.edit()
+            .apply {
+                if (previous == null) remove(key)
+                else putString(key, previous)
+            }
+            .commit()
+        if (!restored) {
+            // apply() still updates the in-process memory synchronously.
+            prefs.edit()
+                .apply {
+                    if (previous == null) remove(key)
+                    else putString(key, previous)
+                }
+                .apply()
+        }
+    }
+
     @Synchronized
     fun getLastLoginUsername(): String? {
         val serverIdentity = runCatching {
@@ -179,6 +253,7 @@ class ServerSettingsStore @Inject constructor(
     companion object {
         const val DEFAULT_BASE_URL = ""
         const val KEY_SERVER_BASE_URL = "server_base_url"
+        private const val KEY_STAGED_SERVER_BASE_URL = "server_base_url_staged"
         private const val KEY_LAST_LOGIN_USERNAME = "last_login_username"
         private const val KEY_LAST_LOGIN_SERVER = "last_login_server"
         private const val PREFS_NAME = "pim_server_settings"

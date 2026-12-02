@@ -50,6 +50,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
+import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
@@ -1285,6 +1286,21 @@ class A02A04AcceptanceRedTest {
                 ownerName = "合成搜索账号",
             ),
         ) { "合成搜索账号未能写入隔离会话" }
+        val session = tokens.snapshot()
+        val binding = BoundUploadSession(
+            checkNotNull(session.serverIdentity) { "合成搜索会话缺少服务器身份" },
+            checkNotNull(session.ownerId) { "合成搜索会话缺少账号 ID" },
+        )
+        compose.waitUntil(30_000) {
+            notes.state.value.binding == binding && uploads.target()?.binding == binding
+        }
+        // #124 scopes local notes by owner+server. The fixtures were created under the
+        // ready root session, so re-own them for the synthetic search account before the
+        // reload; otherwise a real production read would correctly hide them.
+        val store = NoteFileStore(notesRoot)
+        seededNotes.forEach { id ->
+            store.writeOwner(id, NoteOwner.of(binding, "合成搜索账号"))
+        }
         // 真实列表可能仍在显示旧会话的云端结果，切到合成会话后重新载入列表状态。
         runBlocking { notes.reload() }
         compose.waitForIdle()
@@ -1512,7 +1528,12 @@ class A02A04AcceptanceRedTest {
         document.validate()
         val store = NoteFileStore(notesRoot)
         store.save(document)
-        store.writeOwner(document.id, ReadyRootSession.noteOwner())
+        val binding = notes.state.value.binding
+        store.writeOwner(
+            document.id,
+            binding?.let { NoteOwner.of(it, notes.state.value.ownerName) }
+                ?: ReadyRootSession.noteOwner(),
+        )
         val id = document.id
         seededNotes += id
         runBlocking { notes.reload() }

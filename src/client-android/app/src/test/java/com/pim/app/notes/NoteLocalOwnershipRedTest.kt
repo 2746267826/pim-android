@@ -337,9 +337,7 @@ class NoteLocalOwnershipRedTest {
         try {
             withTimeout(30_000) { entered.await() }
         } catch (timedOut: kotlinx.coroutines.TimeoutCancellationException) {
-            throw AssertionError(
-                "phase=wait-disk-read-gate state=${repository.state.value}", timedOut,
-            )
+            throw DiskReadGateTimeout(timedOut)
         }
 
         repository.saveFault = null
@@ -347,10 +345,7 @@ class NoteLocalOwnershipRedTest {
         try {
             awaitRevision(File(root, "notes"), id, 2, "竞态 v2", timeoutMillis = 30_000)
         } catch (timedOut: kotlinx.coroutines.TimeoutCancellationException) {
-            val disk = runCatching { NoteFileStore(File(root, "notes")).read(id) }
-            throw AssertionError(
-                "phase=wait-background-save disk=$disk state=${repository.state.value}", timedOut,
-            )
+            throw BackgroundSaveTimeout(timedOut)
         }
         release.complete(Unit)
         reload.join()
@@ -661,4 +656,10 @@ class NoteLocalOwnershipRedTest {
             }
         }
     }
+
+    private class DiskReadGateTimeout(cause: Throwable) :
+        AssertionError("phase=wait-disk-read-gate", cause)
+
+    private class BackgroundSaveTimeout(cause: Throwable) :
+        AssertionError("phase=wait-background-save", cause)
 }

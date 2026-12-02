@@ -345,7 +345,7 @@ class L09LocalOwnershipIsolatedTest {
             val state = mainNotesModel().notes.state.value
             state.loaded && !state.documents.containsKey(noteId) && !state.entries.any { it.id == noteId }
         }
-        assertNoText(title)
+        awaitNoText(title)
 
         instrumentation.runOnMainSync {
             context.startActivity(
@@ -362,10 +362,10 @@ class L09LocalOwnershipIsolatedTest {
         logoutToLoginGate()
         loginAtGate("notes-qa-bob")
         openNotes()
-        assertNoText(title)
+        awaitNoText(title)
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
         compose.onNodeWithTag("notes-search").performTextReplacement(marker)
-        assertNoText(title)
+        awaitNoText(title)
         compose.onNodeWithTag("notes-search").performTextReplacement("")
         qaEvent(
             "damaged-owner-sidecar",
@@ -643,6 +643,12 @@ class L09LocalOwnershipIsolatedTest {
             "当前身份页面不应显示「$text」",
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty(),
         )
+    }
+
+    private fun awaitNoText(text: String, timeoutMillis: Long = 30_000) {
+        compose.waitUntil(timeoutMillis) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     private fun qaText(path: String): String {

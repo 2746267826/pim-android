@@ -4,12 +4,17 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -280,6 +285,96 @@ class NoteLibraryReadRecoveryTest {
         assertEquals(3, repaired.entries.map { it.id }.distinct().size)
         assertNotNull(repaired.documents[first])
         assertNotNull(repaired.documents[last])
+    }
+
+    @Test
+    fun reloadDoesNotReplaceCheckpointPublishedAfterItsDiskSnapshotWasRead() = runBlocking {
+        val id = seed("竞态甲", 1_000L, "竞态正文")
+        repository.initialize()
+        assertEquals(0L, repository.state.value.savedRevisions.getValue(id))
+
+        val snapshotRead = CountDownLatch(1)
+        val releasePublish = CountDownLatch(1)
+        repository.loadSnapshotBarrierForTest = {
+            snapshotRead.countDown()
+            check(releasePublish.await(20, TimeUnit.SECONDS)) { "等待放行旧全库快照超时" }
+        }
+        val staleReload = async(Dispatchers.IO) { runCatching { repository.reload() } }
+        try {
+            assertTrue("全库读取未停在取得旧快照之后", snapshotRead.await(20, TimeUnit.SECONDS))
+            repository.update(id) { it.withTitle("竞态乙") }
+            repository.checkpoint(id)
+            val checkpointed = repository.state.value
+            assertEquals("真实 checkpoint 应先发布 r+1", 1L, checkpointed.documents.getValue(id).revision)
+            assertEquals(1L, checkpointed.savedRevisions[id])
+            assertFalse(id in checkpointed.errors)
+            assertFalse(id in checkpointed.saveProblems)
+        } finally {
+            releasePublish.countDown()
+            repository.loadSnapshotBarrierForTest = null
+        }
+        assertTrue("放行后的重读必须成功", staleReload.await().isSuccess)
+
+        val published = repository.state.value
+        assertEquals("旧快照不得把页面正文退回 r", "竞态乙", published.documents.getValue(id).title)
+        assertEquals(1L, published.documents.getValue(id).revision)
+        assertEquals("旧快照不得把保存基线退回 r", 1L, published.savedRevisions[id])
+        assertEquals("列表行必须保持 r+1 的标题", "竞态乙", published.entries.single { it.id == id }.title)
+        assertEquals("编辑历史必须仍绑定 r+1", 1, published.editHistory[id]?.undoDepth)
+        assertTrue(published.errors.isEmpty())
+        assertTrue(published.saveProblems.isEmpty())
+
+        val onDisk = NoteFileStore(root).read(id)
+        assertEquals("磁盘 note.json 必须保持 checkpoint 的 r+1", 1L, onDisk.revision)
+        assertEquals("竞态乙", onDisk.title)
+    }
+
+    @Test
+    fun reloadDropsASavedNoteDeletedFromDiskInsteadOfResurrectingMemory() = runBlocking {
+        val id = seed("删除甲", 1_000L, "删除正文")
+        repository.initialize()
+        assertTrue(File(root, id).deleteRecursively())
+
+        repository.reload()
+
+        val after = repository.state.value
+        assertTrue(after.loaded)
+        assertNull("已保存且已从磁盘删除的笔记不得复活", after.documents[id])
+        assertTrue(after.entries.none { it.id == id })
+    }
+
+    @Test
+    fun reloadKeepsANeverSavedDraftThatTheCheckpointHasNotWrittenYet() = runBlocking {
+        val checkpointEntered = CountDownLatch(1)
+        val releaseCheckpoint = CountDownLatch(1)
+        repository.checkpointGateForTest = {
+            checkpointEntered.countDown()
+            check(releaseCheckpoint.await(20, TimeUnit.SECONDS)) { "等待放行未落盘草稿的 checkpoint 超时" }
+        }
+        var draftId = ""
+        try {
+            repository.initialize()
+            draftId = repository.create()
+            assertTrue("新草稿的首个 checkpoint 应被闸门挡住", checkpointEntered.await(20, TimeUnit.SECONDS))
+            val pending = repository.state.value
+            assertNull("未落盘草稿在保存前没有基线", pending.savedRevisions[draftId])
+            assertFalse(File(root, draftId).exists())
+
+            repository.reload()
+            val kept = repository.state.value
+            assertTrue("未落盘草稿必须跨重读保留", kept.documents.containsKey(draftId))
+            assertNull(kept.savedRevisions[draftId])
+            assertTrue(kept.entries.any { it.id == draftId })
+
+            releaseCheckpoint.countDown()
+            withTimeout(10_000) {
+                repository.state.first { it.savedRevisions[draftId] == it.documents[draftId]?.revision }
+            }
+            assertEquals(0L, NoteFileStore(root).read(draftId).revision)
+        } finally {
+            releaseCheckpoint.countDown()
+            repository.checkpointGateForTest = null
+        }
     }
 
     private fun seed(title: String, folderMillis: Long, body: String): String {

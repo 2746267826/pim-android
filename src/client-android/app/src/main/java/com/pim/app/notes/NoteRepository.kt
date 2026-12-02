@@ -69,6 +69,19 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private var firstReadFailures = 0
     private var refreshFailures = 0
 
+    /**
+     * Test-only barrier invoked after a whole-library disk snapshot has been read and before it is
+     * published. Production leaves it null; acceptance tests use it to hold a stale snapshot while
+     * a real checkpoint publishes a newer revision.
+     */
+    internal var loadSnapshotBarrierForTest: (suspend () -> Unit)? = null
+
+    /**
+     * Test-only gate invoked when the background saver starts a checkpoint. Production leaves it
+     * null; tests use it to keep a first draft off disk while a reread runs.
+     */
+    internal var checkpointGateForTest: (suspend (String) -> Unit)? = null
+
     private data class LoadedNotes(
         val entries: List<NoteEntry>,
         val documents: Map<String, NoteDocument>,
@@ -99,7 +112,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         initialization.withLock {
             if (state.value.loaded) return@withLock
             try {
+                val readBaseline = synchronized(this@NoteRepository) { state.value.savedRevisions }
                 val loaded = loadNotes(recoverImports = true)
+                loadSnapshotBarrierForTest?.invoke()
                 synchronized(this@NoteRepository) {
                     publishLoaded(loaded)
                 }
@@ -130,7 +145,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     suspend fun reload() = withContext(Dispatchers.IO) {
         initialization.withLock {
             try {
+                val readBaseline = synchronized(this@NoteRepository) { state.value.savedRevisions }
                 val loaded = loadNotes(recoverImports = false)
+                loadSnapshotBarrierForTest?.invoke()
                 synchronized(this@NoteRepository) {
                     publishLoaded(loaded)
                 }
@@ -489,6 +506,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     fun removeInsertion(token: String) = store.removeInsertion(token)
 
     suspend fun checkpoint(id: String): NoteDocument = withContext(Dispatchers.IO) {
+        checkpointGateForTest?.invoke(id)
         writes.withLock {
             // Capture the note and its journal under the same repository lock. A history
             // snapshot can then never be paired with a different note revision.

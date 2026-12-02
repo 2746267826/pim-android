@@ -39,6 +39,7 @@ class NoteFileStore(private val root: File) {
     private val importLock = Any()
     internal var noteManifestWriteHookForTest: (() -> Unit)? = null
     internal var noteManifestAfterFsyncHookForTest: (() -> Unit)? = null
+    internal var noteManifestAfterFinishHookForTest: (() -> Unit)? = null
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
@@ -159,8 +160,10 @@ class NoteFileStore(private val root: File) {
         }
         val afterFsync = noteManifestAfterFsyncHookForTest
         noteManifestAfterFsyncHookForTest = null
+        val afterFinish = noteManifestAfterFinishHookForTest
+        noteManifestAfterFinishHookForTest = null
         // The editable source is authoritative; previews are regenerable, version-specific projections.
-        atomicWrite(File(folder, "note.json"), afterFsync) {
+        atomicWrite(File(folder, "note.json"), afterFsync, afterFinish) {
             it.write(note.source.toString().toByteArray(Charsets.UTF_8))
         }
     }
@@ -419,7 +422,12 @@ class NoteFileStore(private val root: File) {
      * reported as a saved revision. Readers bypass AtomicFile.openRead(), which deletes an
      * in-flight .new when the committed base file already exists.
      */
-    private fun atomicWrite(file: File, afterFsync: (() -> Unit)? = null, write: (OutputStream) -> Unit) {
+    private fun atomicWrite(
+        file: File,
+        afterFsync: (() -> Unit)? = null,
+        afterFinish: (() -> Unit)? = null,
+        write: (OutputStream) -> Unit,
+    ) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
         val locks = locksFor(file)
         locks.writer.withLock {
@@ -433,6 +441,7 @@ class NoteFileStore(private val root: File) {
                 stream.fd.sync()
                 afterFsync?.invoke()
                 locks.commit.writeLock().withLock { atomic.finishWrite(stream) }
+                afterFinish?.invoke()
             } catch (error: Exception) {
                 runCatching { atomic.failWrite(stream) }
                 throw error

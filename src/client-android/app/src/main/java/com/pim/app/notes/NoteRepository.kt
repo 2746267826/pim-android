@@ -61,6 +61,12 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val initialization = Mutex()
     private val writes = Mutex()
     internal var backgroundSaves = true
+    /**
+     * Test seam: runs after a retry has read the repository's latest revision and before it
+     * computes or publishes the same-card repair. It stays outside the repository monitor so
+     * a test can publish a newer body revision inside that window.
+     */
+    internal var afterInkRetryLatestRead: (() -> Unit)? = null
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
@@ -215,6 +221,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 val latestBlock = latest.blocks.firstOrNull {
                     it.string("id") == blockId && it.string("kind") == "ink"
                 }
+                afterInkRetryLatestRead?.invoke()
                 val applied = if (diskBlock != null && diskValid && latestBlock != null) {
                     val latestValid = runCatching { inkOf(latestBlock) }.isSuccess
                     if (!latestValid && diskBlock != latestBlock) {

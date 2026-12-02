@@ -488,6 +488,155 @@ class NativeNotesDocumentTest {
         )
     }
 
+    @Test fun retryInterleavedWithUncommittedRichBodyKeepsBothAcrossBackAndReopen() {
+        create()
+        closeSoftKeyboard()
+        val first = markdownBlock("前段")
+        val target = withInk(
+            inkBlock(320f),
+            InkData(width = 320f, height = 240f, strokes = listOf(InkStroke(listOf(InkPoint(30f, 40f))))),
+        )
+        val middle = markdownBlock("中段")
+        val other = withInk(
+            inkBlock(200f),
+            InkData(width = 200f, height = 160f, strokes = listOf(InkStroke(listOf(InkPoint(10f, 20f))))),
+        )
+        val tail = markdownBlock("末段")
+        compose.runOnUiThread {
+            model.notes.update(note().id) {
+                it.withBlocks(listOf(first, target, middle, other, tail)).nextRevision()
+            }
+        }
+        saved()
+        val noteId = note().id
+        val root = File(compose.activity.noBackupFilesDir, "notes")
+        val store = NoteFileStore(root)
+        val targetId = target.string("id")
+        val otherId = other.string("id")
+        val brokenTarget = JsonObject(target + ("ink" to buildJsonObject {
+            put("width", 320f)
+            put("height", 240f)
+            put("strokes", JsonPrimitive("broken"))
+        }))
+        val corrupted = note().withBlocks(note().blocks.map {
+            if (it.string("id") == targetId) brokenTarget else it
+        })
+        File(root, "$noteId/note.json").writeText(corrupted.source.toString())
+        runBlocking { model.notes.reload() }
+        compose.waitUntil(10_000) {
+            model.notes.state.value.documents[noteId]?.blocks?.firstOrNull { it.string("id") == targetId }
+                ?.get("ink") is JsonObject
+        }
+        val targetPreview = File(root, "$noteId/${NoteFileStore.inkPath(target)}")
+        val otherPreview = File(root, "$noteId/${NoteFileStore.inkPath(other)}")
+        val targetBytes = targetPreview.readBytes()
+        val otherBytes = otherPreview.readBytes()
+        val repairedSource = corrupted.withBlocks(corrupted.blocks.map {
+            if (it.string("id") == targetId) target else it
+        })
+        File(root, "$noteId/note.json").writeText(repairedSource.source.toString())
+
+        compose.onNodeWithTag("note-document").performScrollToIndex(2)
+        compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+        openMaterial(targetId)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-recovery-$targetId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("ink-retry-$targetId").assertIsEnabled()
+
+        val latestRead = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        model.notes.afterInkRetryLatestRead = {
+            if (latestRead.count > 0) {
+                latestRead.countDown()
+                check(resume.await(20, TimeUnit.SECONDS)) { "Timed out waiting to resume the B01 retry" }
+            }
+        }
+        try {
+            compose.onNodeWithTag("ink-retry-$targetId").performScrollTo().performClick()
+            assertTrue(
+                "retry must reach the post-latest-read window before the body edit; actual=" +
+                    "message=${model.message.value} busy=${model.busy.value}",
+                latestRead.await(20, TimeUnit.SECONDS),
+            )
+            val revisionBeforeEdit = note().revision
+            compose.onNodeWithText("关闭材料").performScrollTo().performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty()
+            }
+            compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+            eval("""
+                const region=document.querySelectorAll('.pim-region')[0];
+                const target=region.querySelector('p') || region;
+                const range=document.createRange(); range.selectNodeContents(target); range.collapse(false);
+                const selection=window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+                document.querySelector('.tiptap').focus();
+                document.execCommand('insertText', false, '（读取后输入）'); true
+            """.trimIndent())
+            compose.waitUntil(10_000) { note().blocks[0].string("text").contains("读取后输入") }
+            val edited = note()
+            assertTrue(
+                "the rich edit must publish a newer revision than the retry snapshot; " +
+                    "before=$revisionBeforeEdit after=${edited.revision}",
+                edited.revision > revisionBeforeEdit,
+            )
+            assertEquals(
+                "the rich edit must remain unsaved while the retry is paused; " +
+                    "revision=${edited.revision} saved=${model.notes.state.value.savedRevisions[noteId]}",
+                edited.revision,
+                note().revision,
+            )
+            assertNotEquals(
+                "the rich edit must not already be checkpointed before the retry resumes",
+                edited.revision,
+                model.notes.state.value.savedRevisions[noteId],
+            )
+
+            resume.countDown()
+            awaitOrFail("retry must merge the same-card repair into the newer rich body", 20_000) {
+                val current = note()
+                runCatching { inkOf(current.blocks[1]) }.isSuccess && current.revision > edited.revision
+            }
+            val merged = note()
+            assertEquals("the same note id must remain selected", noteId, merged.id)
+            assertEquals(
+                "the rich body must keep the post-read input; actual=" + merged.blocks[0].string("text"),
+                "前段（读取后输入）",
+                merged.blocks[0].string("text"),
+            )
+            assertEquals("the repaired card must keep its block id", targetId, merged.blocks[1].string("id"))
+            assertEquals("the repaired card must use the disk source", target, merged.blocks[1])
+            assertEquals("the middle Markdown must keep its identity", middle.string("id"), merged.blocks[2].string("id"))
+            assertEquals("the unrelated card must keep identity and bytes", other, merged.blocks[3])
+            assertEquals("the tail must keep its identity", tail.string("id"), merged.blocks[4].string("id"))
+            assertEquals("the merge must publish one revision over the rich edit", edited.revision + 1, merged.revision)
+
+            saved()
+            val persisted = store.read(noteId)
+            assertEquals("persisted body", "前段（读取后输入）", persisted.blocks[0].string("text"))
+            assertEquals("persisted repaired card", target, persisted.blocks[1])
+            assertEquals("persisted unrelated card", other, persisted.blocks[3])
+            assertArrayEquals("the repaired card preview bytes must stay readable", targetBytes, targetPreview.readBytes())
+            assertArrayEquals("the unrelated preview must stay byte-identical", otherBytes, otherPreview.readBytes())
+
+            compose.onNodeWithContentDescription("返回记录列表").performClick()
+            compose.waitUntil(5_000) { model.selectedId.value == null }
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+            compose.onNodeWithTag("note-open-$noteId").performScrollTo().performClick()
+            compose.waitUntil(5_000) { model.selectedId.value == noteId }
+            assertEquals("reopening the same note must read back the merged document", persisted, note())
+            assertEquals("reopening must keep the same repaired card", targetId, note().blocks[1].string("id"))
+            assertTrue(
+                "reopening must keep the repaired card preview",
+                File(root, "$noteId/${NoteFileStore.inkPath(target)}").isFile,
+            )
+            assertEquals("reopening must keep the unrelated card", otherId, note().blocks[3].string("id"))
+        } finally {
+            model.notes.afterInkRetryLatestRead = null
+            resume.countDown()
+        }
+    }
+
     @RequiresDevice
     @Test fun realRecordingRemainsOwnedByOriginalNoteDuringEditingNavigationAndRecreation() {
         create(); saved()
@@ -676,7 +825,11 @@ class NativeNotesDocumentTest {
             compose.waitUntil(timeoutMillis, condition)
         } catch (failure: Throwable) {
             val actual = runCatching {
-                "blocks=" + note().blocks.joinToString { "${it.string("kind")}:${it.string("id")}" } +
+                val document = note()
+                "blocks=" + document.blocks.joinToString { "${it.string("kind")}:${it.string("id")}" } +
+                    " | texts=" + document.blocks.filter { it.string("kind") == "markdown" }
+                        .joinToString(" || ") { it.string("text") } +
+                    " | revision=${document.revision} saved=${model.notes.state.value.savedRevisions[document.id]}" +
                     " | message=${model.message.value} | busy=${model.busy.value} | selected=${model.selectedId.value}" +
                     " | richEditor=${webOrNull() != null}"
             }.getOrElse { "state unavailable: $it" }

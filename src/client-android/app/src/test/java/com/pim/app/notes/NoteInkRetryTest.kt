@@ -110,6 +110,108 @@ class NoteInkRetryTest {
         assertNull(store.inspectInkMaterials(persisted).getValue(repairedInk.string("id")).problem)
     }
 
+    @Test fun retryKeepsABodyPublishedAfterLatestReadAndRepairsOnThatNewerRevision() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val notesRoot = File(app.noBackupFilesDir, "notes")
+        val repository = NoteRepository(app)
+        repository.backgroundSaves = false
+        repository.initialize()
+        val id = repository.create()
+        val first = markdownBlock("前段")
+        val repairedInk = withInk(
+            inkBlock(480f),
+            InkData(width = 480f, height = 320f, strokes = listOf(InkStroke(listOf(InkPoint(24f, 32f))))),
+        )
+        val otherInk = withInk(
+            inkBlock(220f),
+            InkData(width = 220f, height = 160f, strokes = listOf(InkStroke(listOf(InkPoint(12f, 16f))))),
+        )
+        val tail = markdownBlock("末段")
+        repository.update(id) {
+            it.withBlocks(listOf(first, repairedInk, otherInk, tail))
+        }
+        val saved = repository.checkpoint(id)
+        val store = NoteFileStore(notesRoot)
+        val preview = File(notesRoot, "$id/${NoteFileStore.inkPath(repairedInk)}")
+        val oldPreviewBytes = preview.readBytes()
+        val corruptedBlock = withBrokenStrokes(repairedInk)
+        val corrupted = saved.withBlocks(saved.blocks.map {
+            if (it.string("id") == repairedInk.string("id")) corruptedBlock else it
+        })
+        File(notesRoot, "$id/note.json").writeText(corrupted.source.toString())
+        repository.reload()
+        assertEquals(corruptedBlock, repository.state.value.documents.getValue(id).blocks[1])
+
+        repository.update(id) {
+            it.replaceBlock(first.string("id")) { block ->
+                withText(block, "读取前正文")
+            }
+        }
+        val beforeReadRevision = repository.state.value.documents.getValue(id).revision
+        assertEquals(saved.revision + 1, beforeReadRevision)
+
+        File(notesRoot, "$id/note.json").writeText(saved.source.toString())
+        val latestRead = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        repository.afterInkRetryLatestRead = {
+            if (latestRead.count > 0) {
+                latestRead.countDown()
+                check(resume.await(10, TimeUnit.SECONDS)) { "Timed out waiting to resume retry" }
+            }
+        }
+        try {
+            val retry = async(Dispatchers.IO) {
+                repository.retryInkMaterial(id, repairedInk.string("id"))
+            }
+            assertTrue("retry must read latest before the interleaved edit", latestRead.await(10, TimeUnit.SECONDS))
+            assertEquals(
+                "retry must capture the pre-interleave revision; actual=" +
+                    repository.state.value.documents.getValue(id).revision,
+                beforeReadRevision,
+                repository.state.value.documents.getValue(id).revision,
+            )
+
+            repository.update(id) {
+                it.replaceBlock(first.string("id")) { block ->
+                    withText(block, "读取后正文")
+                }
+            }
+            val newerRevision = repository.state.value.documents.getValue(id).revision
+            assertEquals(beforeReadRevision + 1, newerRevision)
+            resume.countDown()
+            retry.await()
+
+            val merged = repository.state.value.documents.getValue(id)
+            assertEquals(
+                "the body published after the retry snapshot must survive; actual=" +
+                    merged.blocks[0].string("text"),
+                "读取后正文",
+                merged.blocks[0].string("text"),
+            )
+            assertEquals("the repaired card must use the bytes read from disk", repairedInk, merged.blocks[1])
+            assertEquals("an unrelated ink card must keep its identity and bytes", otherInk, merged.blocks[2])
+            assertEquals("the trailing Markdown must keep its identity and text", tail, merged.blocks[3])
+            assertEquals(
+                "the repair must publish exactly one revision over the newer body",
+                newerRevision + 1,
+                merged.revision,
+            )
+
+            repository.checkpoint(id)
+            val persisted = store.read(id)
+            assertEquals("the final disk read must expose the newer body", "读取后正文", persisted.blocks[0].string("text"))
+            assertEquals("the final disk read must expose the repaired bytes", repairedInk, persisted.blocks[1])
+            assertEquals("the final disk read must keep the unrelated card", otherInk, persisted.blocks[2])
+            assertEquals("the final disk read must keep the tail", tail, persisted.blocks[3])
+            assertEquals("the final disk read must keep the merged revision", newerRevision + 1, persisted.revision)
+            assertArrayEquals("the preview bytes for the repaired source must remain readable", oldPreviewBytes, preview.readBytes())
+            assertNull(store.inspectInkMaterials(persisted).getValue(repairedInk.string("id")).problem)
+        } finally {
+            repository.afterInkRetryLatestRead = null
+            resume.countDown()
+        }
+    }
+
     private fun withBrokenStrokes(block: JsonObject) =
         JsonObject(
             block + ("ink" to buildJsonObject {

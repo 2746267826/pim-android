@@ -388,7 +388,7 @@ class NoteA03StorageRecoveryUiTest {
     }
 
     private fun restoreSession() {
-        if (!::auth.isInitialized) return
+        if (!::auth.isInitialized || !::settings.isInitialized) return
         previousSession?.let { previous ->
             if (previous.tokens == null) {
                 auth.clear()

@@ -173,8 +173,12 @@ class NativeNotesExperienceTest {
         create(); startRecording()
         val first = model.recordings.state.value.session!!.id
         compose.onNodeWithTag("note-recordings").performScrollTo().performClick()
+        val beforeStop = requireNotNull(note().lastEditedAtMillis)
         compose.onNodeWithTag("note-stop-recording").performScrollTo().performClick()
         compose.waitUntil(10_000) { !model.recordings.state.value.active }
+        compose.waitUntil(10_000) {
+            note().lastEditedAtMillis?.let { it > beforeStop } == true
+        }
         assertFalse(note().source.containsKey("endedAtMillis"))
         pressBack()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("note-recordings-sheet").fetchSemanticsNodes().isEmpty() }

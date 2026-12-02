@@ -43,10 +43,10 @@ internal data class NoteEditHistory(
         copy(cursor = index, groupKey = null, groupAtMillis = 0, revision = boundRevision)
 
     fun matches(note: NoteDocument): Boolean =
-        noteId == note.id && revision == note.revision && current() == JsonObject(note.source - "revision")
+        noteId == note.id && revision == note.revision && current().comparableContent() == note.source.comparableContent()
 
     fun reconcile(note: NoteDocument): NoteEditHistory {
-        if (current() == JsonObject(note.source - "revision")) return copy(revision = note.revision)
+        if (current().comparableContent() == note.source.comparableContent()) return copy(revision = note.revision)
         val recovered = snapshots.take(cursor + 1) + content(note)
         return bounded(copy(
             snapshots = recovered,
@@ -94,7 +94,7 @@ internal data class NoteEditHistory(
         }
 
         private fun content(note: NoteDocument): String =
-            JsonObject(note.source - "revision").toString()
+            JsonObject(note.source - "revision" - NOTE_MATERIAL_SAVED_RECORDINGS).toString()
 
         private val encodedJson = Json { encodeDefaults = true }
 
@@ -178,13 +178,26 @@ internal class NoteEditHistoryStore(private val root: File) {
     private fun file(id: String) = File(root, "$id.json").also { require(validNoteId(id)) }
 }
 
-internal fun NoteDocument.withHistoryContent(content: JsonObject): NoteDocument =
-    copy(source = JsonObject(content + ("revision" to JsonPrimitive(revision + 1)))).also { it.validateForSave() }
+internal fun NoteDocument.withHistoryContent(content: JsonObject): NoteDocument {
+    // 录音材料记账不是可撤销内容：撤销/重做只恢复正文，已计入的会话必须继续计入。
+    val saved = source[NOTE_MATERIAL_SAVED_RECORDINGS]
+    val restored = if (saved == null) content else JsonObject(content + (NOTE_MATERIAL_SAVED_RECORDINGS to saved))
+    return copy(source = JsonObject(restored + ("revision" to JsonPrimitive(revision + 1)))).also { it.validateForSave() }
+}
+
+/**
+ * 历史比较只看内容：`revision` 是版本号，`lastEditedAtMillis` 是每次用户动作会推进的时钟。
+ * 撤销/重做与普通编辑都会写入新的时钟值，若仍按整个 source 比较，恢复后的快照就会与
+ * 当前文档失配，进而让 [NoteEditHistory.matches] 判 false 并丢失 undo/redo 链。
+ */
+internal fun JsonObject.comparableContent(): JsonObject =
+    JsonObject(this - "revision" - "lastEditedAtMillis" - NOTE_MATERIAL_SAVED_RECORDINGS)
 
 internal fun NoteDocument.historyEditKey(next: NoteDocument): String {
-    if (source == next.source) return ""
-    val content = JsonObject(source - "revision")
-    val nextContent = JsonObject(next.source - "revision")
+    val content = source.comparableContent()
+    val nextContent = next.source.comparableContent()
+    // 只有修订号/编辑时钟前进而没有内容变化（材料首存、撤销重做记账）不算一次可撤销动作。
+    if (content == nextContent) return ""
     if (title != next.title && JsonObject(content - "title") == JsonObject(nextContent - "title")) return "title"
     val before = blocks
     val after = next.blocks

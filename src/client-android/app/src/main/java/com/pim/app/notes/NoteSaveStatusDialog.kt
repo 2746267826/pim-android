@@ -21,6 +21,7 @@ internal fun NoteSaveStatusDialog(
     state: NoteSaveState,
     saveProblem: String?,
     latestUpload: NoteUploadJob?,
+    bodySync: NoteBodySyncStatus? = null,
     onRetrySave: () -> Unit,
     onReview: () -> Unit,
     onOpenMaterials: () -> Unit,
@@ -55,6 +56,28 @@ internal fun NoteSaveStatusDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Divider(Modifier.padding(vertical = 4.dp))
+                bodySync?.let { sync ->
+                    Text(
+                        "当前正文：${sync.label} · r${sync.revision}",
+                        Modifier.testTag("note-save-status-body-sync"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = when (sync.tone) {
+                            NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
+                            NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                            NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
+                            NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    sync.detail?.takeIf { it.isNotBlank() }?.let { detail ->
+                        Text(
+                            detail,
+                            Modifier.testTag("note-save-status-body-sync-detail"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Divider(Modifier.padding(vertical = 4.dp))
+                }
                 Text(
                     latestUpload?.let { "材料上传：${uploadPhaseText(it.phase)}" } ?: "材料上传：暂无上传任务",
                     Modifier.testTag("note-save-status-upload"),
@@ -68,11 +91,6 @@ internal fun NoteSaveStatusDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                Text(
-                    "这里只显示本机保存与材料上传的实际结果，不代表服务器已同步正文。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {
@@ -96,7 +114,8 @@ internal fun NoteSaveStatusDialog(
                 state == NoteSaveState.SaveFailed || state == NoteSaveState.NeedsReview -> TextButton(
                     onClick = onDismiss,
                 ) { Text("稍后") }
-                latestUpload != null && latestUpload.phase != NoteUploadPhase.Uploaded -> TextButton(
+                (bodySync?.canOpenUploads == true ||
+                    (latestUpload != null && latestUpload.phase != NoteUploadPhase.Uploaded)) -> TextButton(
                     onClick = onOpenMaterials,
                     modifier = Modifier.testTag("note-save-status-materials"),
                 ) { Text("材料与上传") }

@@ -2,6 +2,7 @@ package com.pim.app.notes
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -114,7 +115,7 @@ internal fun NoteEditorTopBar(
 internal fun NoteDocumentHeading(
     note: NoteDocument, enabled: Boolean, preview: Boolean, latest: NoteMaterialEntry?, changed: Boolean,
     recordingCount: Int, onTitle: (String) -> Unit, onMaterials: () -> Unit, onRecordings: () -> Unit,
-    searchHit: Boolean = false,
+    searchHit: Boolean = false, showTags: Boolean = false, tagsHit: Boolean = false, tagQuery: String = "",
 ) {
     val d = PimTheme.dimensions
     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
@@ -140,6 +141,33 @@ internal fun NoteDocumentHeading(
         }
         noteDate(note).takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (showTags && note.tags.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("note-reading-tags"),
+                horizontalArrangement = Arrangement.spacedBy(d.spaceExtraSmall),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("标签：", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                note.tags.forEach { tag ->
+                    val hit = tagsHit && noteSearchTextMatches(tag, tagQuery)
+                    Surface(
+                        color = if (hit) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = if (hit) Modifier.testTag("note-search-hit-tags") else Modifier,
+                    ) {
+                        Text(
+                            tag,
+                            Modifier.padding(horizontal = d.spaceSmall, vertical = d.spaceExtraSmall),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (hit) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
         if (recordingCount > 0 || latest != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (recordingCount > 0) TextButton(onClick = onRecordings, modifier = Modifier.testTag("note-recordings"),

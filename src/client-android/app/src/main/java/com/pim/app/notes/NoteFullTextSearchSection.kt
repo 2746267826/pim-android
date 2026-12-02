@@ -131,6 +131,12 @@ internal fun NoteFullTextSearchSection(
             horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
             verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
         ) {
+            Text(
+                "范围：笔记",
+                modifier = Modifier.align(Alignment.CenterVertically).testTag("note-fulltext-scope-note"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             NoteSearchMatch.entries.forEach { option ->
                 FilterChip(
                     selected = match == option,

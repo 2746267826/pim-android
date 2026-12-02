@@ -131,6 +131,15 @@ fun NativeNotesScreen(
                 val bodyLanding = landing?.takeIf {
                     it.field == "body" && it.blockId != null && it.status != NoteSearchLandingStatus.Missing
                 }
+                val searchQuery = searchTarget?.takeIf { it.noteId == note.id }?.query.orEmpty()
+                var readingTab by rememberSaveable(note.id) {
+                    mutableStateOf(noteReadingTabForSearchField(searchTarget?.field))
+                }
+                LaunchedEffect(note.id, searchTarget?.noteId, searchTarget?.field) {
+                    if (searchTarget?.noteId == note.id) {
+                        readingTab = noteReadingTabForSearchField(searchTarget?.field)
+                    }
+                }
                 var viewportBounds by remember { mutableStateOf<Rect?>(null) }
                 val saved = state.savedRevisions[note.id] == note.revision && !editor.pending && !committing
                 val ownSession = recording.session?.takeIf { it.noteId == note.id }
@@ -162,7 +171,11 @@ fun NativeNotesScreen(
                 val lastMarkdown = note.blocks.lastOrNull { it.string("kind") == "markdown" }
                 val showTextTools = editor.activeRichBlock != null && !preview && !busy && !committing
                 val dockClearance = d.noteDockClearance + if (showTextTools) d.minimumTouchTarget + d.spaceSmall else 0.dp
-                LaunchedEffect(note.id, searchTarget) {
+                LaunchedEffect(note.id, searchTarget, readingTab) {
+                    if (readingTab != NoteReadingTab.Document) {
+                        list.scrollToItem(0)
+                        return@LaunchedEffect
+                    }
                     val current = landing ?: return@LaunchedEffect
                     if (bodyLanding != null) {
                         val index = note.blocks.indexOfFirst { it.string("id") == current.blockId }
@@ -209,27 +222,46 @@ fun NativeNotesScreen(
                             val index = note.blocks.indexOfFirst { it.string("id") == id }
                             if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
                         }
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            NoteReadingTabs(
+                                selected = readingTab,
+                                onSelected = { readingTab = it },
+                                modifier = Modifier.widthIn(max = d.noteDocumentMaxWidth).fillMaxWidth(),
+                            )
                             LazyColumn(
-                                Modifier.widthIn(max = d.noteDocumentMaxWidth).fillMaxSize().onGloballyPositioned { viewportBounds = it.boundsInRoot() }.testTag("note-document"), state = list,
+                                Modifier.weight(1f).widthIn(max = d.noteDocumentMaxWidth).fillMaxWidth()
+                                    .onGloballyPositioned { viewportBounds = it.boundsInRoot() }
+                                    .testTag("note-document"), state = list,
                                 contentPadding = PaddingValues(start = d.spaceLarge, end = d.spaceLarge, bottom = d.spaceLarge),
                                 verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
                             ) {
                                 item(key = "heading") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                                         val current = landing
-                                        if (current != null) {
-                                            val derivedHit = current.status == NoteSearchLandingStatus.Found &&
-                                                current.field in setOf("summary", "overview", "tags")
-                                            if (derivedHit) NoteSearchDerivedCard(current)
-                                            else if (bodyLanding == null) NoteSearchLandingNotice(current)
+                                        if (readingTab == NoteReadingTab.Document && current != null &&
+                                            current.field !in setOf("summary", "overview", "tags", "title") &&
+                                            bodyLanding == null
+                                        ) {
+                                            NoteSearchLandingNotice(current)
                                         }
+                                        val titleHit = readingTab == NoteReadingTab.Summary &&
+                                            current?.status == NoteSearchLandingStatus.Found &&
+                                            current.field == "title"
+                                        val tagsHit = readingTab == NoteReadingTab.Summary &&
+                                            current?.status == NoteSearchLandingStatus.Found &&
+                                            current.field == "tags"
                                         NoteDocumentHeading(note, !busy && !committing, preview, latest,
                                             latest?.matches(note, sessions) == false, sessions.size,
                                             onTitle = { title -> onChange(note.id) { it.withTitle(title) } },
                                             onMaterials = { leaveInput(); showMaterials = true },
                                             onRecordings = { leaveInput(); showRecordings = true },
-                                            searchHit = current?.status == NoteSearchLandingStatus.Found && current.field == "title")
+                                            searchHit = titleHit,
+                                            showTags = readingTab == NoteReadingTab.Summary,
+                                            tagsHit = tagsHit,
+                                            tagQuery = searchQuery)
                                     }
                                 }
                                 item(key = "alerts") {
@@ -312,6 +344,7 @@ fun NativeNotesScreen(
                                          }
                                     }
                                 }
+                                if (readingTab == NoteReadingTab.Document) {
                                 items(note.blocks, key = { it.string("id") }) { block ->
                                     val blockId = block.string("id")
                                     val blockLanding = bodyLanding?.takeIf { it.blockId == blockId }
@@ -357,6 +390,33 @@ fun NativeNotesScreen(
                                 }
                                 item(key = "document-end") {
                                     NoteDocumentEnd(preview)
+                                }
+                                } else {
+                                    item(key = "reading-${readingTab.name}-page") {
+                                        Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                            val current = landing
+                                            when (readingTab) {
+                                                NoteReadingTab.Summary -> {
+                                                    if (current?.field == "title" &&
+                                                        current.status != NoteSearchLandingStatus.Found
+                                                    ) {
+                                                        NoteSearchLandingNotice(current)
+                                                    }
+                                                    NoteSearchDerivedContent(
+                                                        field = "summary",
+                                                        text = note.summary,
+                                                        landing = current?.takeIf { it.field == "summary" },
+                                                    )
+                                                }
+                                                NoteReadingTab.Overview -> NoteSearchDerivedContent(
+                                                    field = "overview",
+                                                    text = note.overview,
+                                                    landing = current?.takeIf { it.field == "overview" },
+                                                )
+                                                NoteReadingTab.Document -> Unit
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -70,6 +70,7 @@ internal fun NoteSearchExcerptText(
     segments: List<NoteSearchExcerptSegment>,
     modifier: Modifier = Modifier,
     tag: String = "note-search-excerpt",
+    maxLines: Int = 4,
 ) {
     val hitTerms = segments.filter { it.hit }.map { it.text }.distinct()
     val plain = segments.joinToString("") { it.text }
@@ -96,7 +97,7 @@ internal fun NoteSearchExcerptText(
             .semantics { contentDescription = "搜索命中词：${hitTerms.joinToString("、")}。$plain" },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 4,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -201,6 +202,90 @@ internal fun NoteSearchDerivedCard(
             landing.excerpt?.let {
                 NoteSearchExcerptText(it, tag = "note-search-excerpt-${landing.field}")
             }
+        }
+    }
+}
+
+/**
+ * The real summary/overview tab body. The whole current-version text is shown, with only
+ * actual query terms highlighted. The outer node carries the page target identity while
+ * the inner `note-search-derived-*` node keeps the existing A04 excerpt contract.
+ */
+@Composable
+internal fun NoteSearchDerivedContent(
+    field: String,
+    text: String,
+    landing: NoteSearchLanding?,
+    modifier: Modifier = Modifier,
+) {
+    val d = PimTheme.dimensions
+    val label = noteSearchFieldLabel(field)
+    val found = landing?.field == field && landing.status == NoteSearchLandingStatus.Found
+    Column(
+        modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+    ) {
+        if (text.isBlank()) {
+            Text(
+                "当前版本没有$label内容。",
+                Modifier.testTag("note-reading-$field-empty"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            OutlinedCard(
+                Modifier.fillMaxWidth()
+                    .then(
+                        if (found) {
+                            Modifier.border(
+                                2.dp,
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.shapes.medium,
+                            ).testTag("note-reading-$field-hit")
+                        } else {
+                            Modifier.testTag("note-reading-$field-text")
+                        },
+                    ),
+            ) {
+                Column(
+                    Modifier.padding(d.spaceLarge).testTag("note-search-derived-$field"),
+                    verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                        Text(
+                            "当前版本的$label",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        if (found) {
+                            Text("搜索命中", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    val segments = if (found) landing?.excerpt else null
+                    if (segments != null) {
+                        NoteSearchExcerptText(
+                            segments,
+                            tag = "note-search-excerpt-$field",
+                        )
+                        Text(
+                            "当前版本全文",
+                            Modifier.padding(top = d.spaceSmall),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text,
+                            Modifier.testTag("note-reading-$field-full-text"),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    } else {
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        if (landing != null && landing.field == field && landing.status != NoteSearchLandingStatus.Found) {
+            NoteSearchLandingNotice(landing)
         }
     }
 }

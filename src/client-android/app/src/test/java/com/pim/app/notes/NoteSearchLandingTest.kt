@@ -19,6 +19,17 @@ class NoteSearchLandingTest {
     private val hitBlockId = "44444444-4444-4444-8444-444444444444"
 
     @Test
+    fun readingTabMatchesTheConfirmedSearchSourceDestination() {
+        assertEquals(NoteReadingTab.Summary, noteReadingTabForSearchField("summary"))
+        assertEquals(NoteReadingTab.Summary, noteReadingTabForSearchField("tags"))
+        assertEquals(NoteReadingTab.Summary, noteReadingTabForSearchField("title"))
+        assertEquals(NoteReadingTab.Overview, noteReadingTabForSearchField("overview"))
+        assertEquals(NoteReadingTab.Document, noteReadingTabForSearchField("body"))
+        assertEquals(NoteReadingTab.Document, noteReadingTabForSearchField("transcript"))
+        assertEquals(NoteReadingTab.Document, noteReadingTabForSearchField(null))
+    }
+
+    @Test
     fun bodyIndexIsOneBasedOverEveryBlockAndOnlyMarkdownCanBeLandingTarget() {
         val note = note(
             blocks = listOf(

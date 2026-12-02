@@ -215,7 +215,9 @@ class NativeNotesActivity : ComponentActivity() {
                     onRequestRecordingPermissions = { model.selectedId.value?.let { requestRecording(it) } },
                     onOpenRecordingSettings = ::openRecordingSettings,
                     photoDisplayFile = model.notes::photoDisplayFile,
-                    onPhotoEdit = model::updatePhotoEdit,
+                    onPhotoEdit = { id, blockId, edit, complete ->
+                        model.updatePhotoEdit(id, blockId, edit, complete)
+                    },
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
                             NoteArtifactOverlay(

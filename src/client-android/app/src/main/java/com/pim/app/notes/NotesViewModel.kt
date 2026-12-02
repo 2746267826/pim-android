@@ -593,8 +593,11 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun updatePhotoEdit(id: String, blockId: String, edit: JsonObject?) {
-        if (busy.value) return
+    fun updatePhotoEdit(id: String, blockId: String, edit: JsonObject?, onResult: (Boolean) -> Unit = {}) {
+        if (busy.value) {
+            onResult(false)
+            return
+        }
         mutableBusy.value = true
         viewModelScope.launch {
             try {
@@ -603,10 +606,13 @@ class NotesViewModel @Inject constructor(
                     if (edit == null) "已还原原图；原图文件未改变"
                     else "图片编辑已保存，正文显示派生图；原图仍保留"
                 )
+                onResult(true)
             } catch (error: CancellationException) {
+                onResult(false)
                 throw error
             } catch (_: Exception) {
                 tell("图片编辑未保存；正文和原图未改变")
+                onResult(false)
             } finally {
                 mutableBusy.value = false
             }

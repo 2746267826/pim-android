@@ -548,7 +548,7 @@ class NativeNotePhotoForensicsTest {
         OkHttpClient().newCall(
             Request.Builder().url("$origin/__qa/event").post(body).build()
         ).execute().use { response ->
-            check(response.isSuccessful) { "QA event failed (${response.code()})" }
+            check(response.isSuccessful) { "QA event failed (${response.code})" }
         }
     }
 

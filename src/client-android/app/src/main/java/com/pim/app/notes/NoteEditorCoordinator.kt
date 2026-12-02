@@ -81,7 +81,10 @@ internal class NoteEditorCoordinator(private val scope: CoroutineScope, restored
     fun remember(anchor: NoteInsertion, focused: Boolean, marks: Set<String>) {
         insertions[anchor.blockId] = anchor
         if (focused) { selectedBlock = anchor.blockId; activeRichBlock = anchor.blockId; activeMarks = marks }
-        else if (activeRichBlock == anchor.blockId) activeRichBlock = null
+        else if (selectedBlock == anchor.blockId) { selectedBlock = null; activeRichBlock = null }
+    }
+    fun clearSelection(blockId: String? = null) {
+        if (blockId == null || selectedBlock == blockId) selectedBlock = null
     }
     fun pending(view: OfflineMarkdownView, value: Boolean) {
         if (view in entries) pendingViews = if (value) pendingViews + view else pendingViews - view
@@ -98,6 +101,15 @@ internal class NoteEditorCoordinator(private val scope: CoroutineScope, restored
         val text = block.string("text")
         return insertions[block.string("id")]?.takeIf { it.expectedText == null || it.expectedText == text }
             ?: NoteInsertion(block.string("id"), text.length)
+    }
+
+    /** Paste and cut require a body position selected after the clipboard entry was created. */
+    fun explicitInsertion(note: NoteDocument): NoteInsertion? {
+        val block = note.blocks.firstOrNull { it.string("id") == selectedBlock && it.string("kind") == "markdown" }
+            ?: return null
+        val candidate = insertions[block.string("id")] ?: return null
+        if (candidate.expectedText != null && candidate.expectedText != block.string("text")) return null
+        return candidate
     }
 
     suspend fun <T> withCommitted(before: () -> Unit = {}, action: () -> T): T = gate.withLock {

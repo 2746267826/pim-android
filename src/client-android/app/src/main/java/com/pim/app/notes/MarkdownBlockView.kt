@@ -140,7 +140,8 @@ internal fun MarkdownBlockView(
         (review ?: reason)?.let { PimStatusBanner(it, PimStatusTone.Warning) }
         if (useSource) SourceMarkdownBlockView(block, preview, enabled && !changing,
             readCurrentText = readCurrentText, onText = onText,
-            onSelection = { coordinator.select(NoteInsertion(id, it)) }, minimumHeight = minimumHeight)
+            onSelection = { coordinator.select(NoteInsertion(id, it)) },
+            onFocusLost = { coordinator.clearSelection(id) }, minimumHeight = minimumHeight)
         else AndroidView(
             factory = { context -> OfflineMarkdownView(context).also { view ->
                 view.blockId = id
@@ -179,7 +180,7 @@ internal fun MarkdownBlockView(
 @Composable
 private fun SourceMarkdownBlockView(
     block: JsonObject, preview: Boolean, enabled: Boolean, readCurrentText: () -> String?,
-    onText: (String) -> Unit, onSelection: (Int) -> Unit,
+    onText: (String) -> Unit, onSelection: (Int) -> Unit, onFocusLost: () -> Unit,
     minimumHeight: Dp
 ) {
     val context = LocalContext.current
@@ -189,6 +190,7 @@ private fun SourceMarkdownBlockView(
     val editor = remember(markwon) { MarkwonEditor.create(markwon) }
     val change = rememberUpdatedState(onText)
     val selection = rememberUpdatedState(onSelection)
+    val blur = rememberUpdatedState(onFocusLost)
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
     val style = MaterialTheme.typography.bodyLarge
@@ -222,7 +224,9 @@ private fun SourceMarkdownBlockView(
                 override fun afterTextChanged(s: Editable?) = Unit
             })
             selectionChanged = { selection.value(it) }
-            setOnFocusChangeListener { _, focused -> if (focused) selection.value(selectionStart.coerceAtLeast(0)) }
+            setOnFocusChangeListener { _, focused ->
+                if (focused) selection.value(selectionStart.coerceAtLeast(0)) else blur.value()
+            }
         }
     }, modifier = modifier, update = {
         it.isEnabled = enabled; it.setTextColor(textColor); it.setHintTextColor(hintColor)

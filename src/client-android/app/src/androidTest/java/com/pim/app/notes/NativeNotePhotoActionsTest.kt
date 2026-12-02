@@ -19,6 +19,8 @@ import org.junit.Test
 class NativeNotePhotoActionsTest {
     @get:Rule val compose = createAndroidComposeRule<NativeNotesActivity>()
     private val model get() = compose.activity.model
+    private data class CropCorner(val name: String, val sx: Float, val sy: Float, val dx: Float, val dy: Float)
+
     private fun note(): NoteDocument = model.notes.state.value.documents.getValue(model.selectedId.value!!)
     private fun saved() = compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[note().id] == note().revision }
 
@@ -32,6 +34,11 @@ class NativeNotePhotoActionsTest {
             model.importPhoto({ ByteArrayInputStream(bytes) })
         }
         compose.waitUntil(10_000) { !model.busy.value && note().blocks.size == 3 }
+        assertEquals(
+            "The inserted body block must be checkpointed before the photo callback releases its source",
+            note().revision,
+            model.notes.state.value.savedRevisions[note().id],
+        )
         assertEquals("before", note().blocks[0].string("text"))
         assertEquals("after", note().blocks[2].string("text"))
         val photo = note().blocks[1]
@@ -170,6 +177,8 @@ class NativeNotePhotoActionsTest {
 
     @Test fun copyAndCutPasteKeepOneMaterialSourceWithIndependentBlockIdentity() {
         create()
+        edit("", 0)
+        val markdownId = note().blocks.single().string("id")
         val originalBytes = syntheticPhoto()
         val photo = importPhoto(originalBytes)
         val originalId = photo.string("id")
@@ -178,6 +187,7 @@ class NativeNotePhotoActionsTest {
 
         openPhotoMenu(originalId)
         compose.onNodeWithTag("photo-copy-$originalId").performClick()
+        selectText(markdownId, "", 0)
         compose.onNodeWithTag("note-insert-menu").performClick()
         compose.onNodeWithTag("note-insert-photo-paste").performClick()
         compose.waitUntil(10_000) { note().blocks.count { it.string("kind") == "photo" } == 2 }
@@ -189,6 +199,7 @@ class NativeNotePhotoActionsTest {
 
         openPhotoMenu(originalId)
         compose.onNodeWithTag("photo-cut-$originalId").performClick()
+        selectText(markdownId, "", 0)
         compose.onNodeWithTag("note-insert-menu").performClick()
         compose.onNodeWithTag("note-insert-photo-paste").performClick()
         compose.waitUntil(10_000) {
@@ -201,6 +212,176 @@ class NativeNotePhotoActionsTest {
         saved()
         val file = model.notes.photoFile(note().id, assetId)
         assertArrayEquals(originalBytes, file.readBytes())
+    }
+
+    @Test fun photoPasteNeedsFreshBodySelectionAndCutKeepsSourceUntilThen() {
+        create()
+        edit("abcdef", 0)
+        val markdownId = note().blocks.single().string("id")
+        val bytes = syntheticPhoto()
+        val photo = importPhoto(bytes)
+        val photoId = photo.string("id")
+        val assetId = photo.string("assetId")
+        saved()
+        val beforePaste = note().blocks
+
+        selectText(markdownId, "abcdef", 2)
+        openPhotoMenu(photoId)
+        compose.onNodeWithTag("photo-copy-$photoId").performClick()
+        compose.waitForIdle()
+        pastePhoto()
+        compose.waitForIdle()
+        assertEquals("An old caret position must not authorize paste", beforePaste, note().blocks)
+
+        selectText(markdownId, "abcdef", 3)
+        pastePhoto()
+        compose.waitUntil(10_000) { note().blocks.count { it.string("kind") == "photo" } == 2 }
+        val pasted = note().blocks
+        assertEquals("abc", pasted[0].string("text"))
+        assertEquals("def", pasted[2].string("text"))
+        val copied = pasted[1]
+        assertEquals("photo", copied.string("kind"))
+        assertNotEquals(photoId, copied.string("id"))
+        assertEquals(assetId, copied.string("assetId"))
+        assertEquals(photo.string("sha256"), copied.string("sha256"))
+        assertEquals(photoId, pasted[3].string("id"))
+        saved()
+
+        compose.runOnUiThread { assertTrue(model.notes.undo(note().id)) }
+        compose.waitUntil(10_000) { note().blocks == beforePaste }
+        assertEquals("abcdef", note().blocks.first().string("text"))
+        saved()
+
+        openPhotoMenu(photoId)
+        compose.onNodeWithTag("photo-cut-$photoId").performClick()
+        compose.waitForIdle()
+        selectText(markdownId, "abcdef", 2)
+        clearTextFocus()
+        pastePhoto()
+        compose.waitForIdle()
+        assertEquals("A blurred caret must not authorize cut paste", beforePaste, note().blocks)
+        assertTrue(note().blocks.any { it.string("id") == photoId })
+
+        selectText(markdownId, "abcdef", 1)
+        pastePhoto()
+        compose.waitUntil(10_000) {
+            note().blocks.none { it.string("id") == photoId } &&
+                note().blocks.any { it.string("kind") == "photo" }
+        }
+        val moved = note().blocks
+        assertEquals("a", moved[0].string("text"))
+        assertEquals("bcdef", moved[2].string("text"))
+        assertEquals("photo", moved[1].string("kind"))
+        assertNotEquals(photoId, moved[1].string("id"))
+        assertEquals(assetId, moved[1].string("assetId"))
+        assertEquals(photo.string("sha256"), moved[1].string("sha256"))
+        saved()
+
+        compose.runOnUiThread { assertTrue(model.notes.undo(note().id)) }
+        compose.waitUntil(10_000) { note().blocks == beforePaste }
+        saved()
+        assertArrayEquals(bytes, model.notes.photoFile(note().id, assetId).readBytes())
+    }
+
+    @Test fun cropHandlesMoveMinimumAndSavedRecipeStayValid() {
+        create()
+        val originalBytes = syntheticPhoto()
+        val photo = importPhoto(originalBytes)
+        val photoId = photo.string("id")
+        val assetId = photo.string("assetId")
+        saved()
+
+        val corners = listOf(
+            CropCorner("top-left", 0f, 0f, 1.2f, 1.2f),
+            CropCorner("top-right", 1f, 0f, -1.2f, 1.2f),
+            CropCorner("bottom-left", 0f, 1f, 1.2f, -1.2f),
+            CropCorner("bottom-right", 1f, 1f, -1.2f, -1.2f),
+        )
+        corners.forEach { corner ->
+            openPhotoEditor(photoId)
+            compose.onNodeWithTag("photo-edit-reset").performClick()
+            dragCorner(corner.sx, corner.sy, corner.dx, corner.dy)
+            savePhotoEditor(photoId)
+            val edit = requireNotNull(PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
+            assertTrue("${corner.name} width ${edit.crop.width}", edit.crop.width >= PhotoCrop.MIN_SIZE)
+            assertTrue("${corner.name} height ${edit.crop.height}", edit.crop.height >= PhotoCrop.MIN_SIZE)
+            when (corner.name) {
+                "top-left" -> {
+                    assertTrue(edit.crop.left > 0.9f)
+                    assertTrue(edit.crop.top > 0.9f)
+                }
+                "top-right" -> {
+                    assertTrue(edit.crop.right < 0.1f)
+                    assertTrue(edit.crop.top > 0.9f)
+                }
+                "bottom-left" -> {
+                    assertTrue(edit.crop.left > 0.9f)
+                    assertTrue(edit.crop.bottom < 0.1f)
+                }
+                "bottom-right" -> {
+                    assertTrue(edit.crop.right < 0.1f)
+                    assertTrue(edit.crop.bottom < 0.1f)
+                }
+            }
+        }
+
+        openPhotoEditor(photoId)
+        compose.onNodeWithTag("photo-edit-reset").performClick()
+        dragCorner(0f, 0f, 0.2f, 0.2f)
+        dragCenter(-0.1f, -0.1f)
+        savePhotoEditor(photoId)
+        val moved = requireNotNull(PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
+        assertEquals(0.1f, moved.crop.left, 0.02f)
+        assertEquals(0.1f, moved.crop.top, 0.02f)
+        assertEquals(0.8f, moved.crop.width, 0.03f)
+        assertEquals(0.8f, moved.crop.height, 0.03f)
+        assertArrayEquals(originalBytes, model.notes.photoFile(note().id, assetId).readBytes())
+        val derived = model.notes.photoDisplayFile(note().id, note().blocks.single { it.string("id") == photoId })
+        assertTrue(derived.isFile)
+        assertFalse(derived.readBytes().contentEquals(originalBytes))
+    }
+
+    @Test fun failedPhotoEditSaveKeepsDraftAndOriginalUntilRetry() {
+        create()
+        val originalBytes = syntheticPhoto()
+        val photo = importPhoto(originalBytes)
+        val photoId = photo.string("id")
+        val assetId = photo.string("assetId")
+        val originalFile = model.notes.photoFile(note().id, assetId)
+        saved()
+
+        openPhotoEditor(photoId)
+        dragCorner(0f, 0f, 0.2f, 0.2f)
+        compose.onNodeWithTag("photo-edit-draw").performClick()
+        compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
+            down(center)
+            moveBy(Offset(60f, 40f), 120)
+            up()
+        }
+        compose.waitForIdle()
+
+        compose.runOnUiThread { assertTrue(originalFile.delete()) }
+        compose.onNodeWithTag("photo-edit-save").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("photo-edit-error").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("photo-editor").assertIsDisplayed()
+        assertNull(PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
+        assertFalse(originalFile.isFile)
+
+        compose.runOnUiThread { originalFile.writeBytes(originalBytes) }
+        compose.onNodeWithTag("photo-edit-save").performClick()
+        compose.waitUntil(20_000) {
+            !model.busy.value &&
+                compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isEmpty()
+        }
+        val edit = requireNotNull(PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
+        assertNotEquals(PhotoCrop.Full, edit.crop)
+        assertTrue(edit.strokes.isNotEmpty())
+        assertArrayEquals(originalBytes, originalFile.readBytes())
+        val derived = model.notes.photoDisplayFile(note().id, note().blocks.single { it.string("id") == photoId })
+        assertTrue(derived.isFile)
+        assertFalse(derived.readBytes().contentEquals(originalBytes))
     }
 
     private fun create() {
@@ -261,6 +442,93 @@ class NativeNotePhotoActionsTest {
             }
         } catch (failure: ComposeTimeoutException) {
             throw AssertionError("照片长按菜单未打开：$id\n" + compose.onRoot().printToString(), failure)
+        }
+    }
+
+    private fun pastePhoto() {
+        compose.onNodeWithTag("note-insert-menu").performClick()
+        compose.onNodeWithTag("note-insert-photo-paste").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun selectText(markdownId: String, expected: String, offset: Int) {
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("markdown-$markdownId"))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("markdown-$markdownId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnUiThread {
+            val editor = descendants(compose.activity.window.decorView)
+                .filterIsInstance<MarkdownEditText>()
+                .first { it.text.toString() == expected }
+            editor.requestFocus()
+            editor.setSelection(offset.coerceIn(0, editor.length()))
+        }
+        compose.waitForIdle()
+    }
+
+    private fun clearTextFocus() {
+        compose.runOnUiThread {
+            descendants(compose.activity.window.decorView)
+                .filterIsInstance<MarkdownEditText>()
+                .forEach { it.clearFocus() }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun openPhotoEditor(photoId: String) {
+        openPhotoMenu(photoId)
+        compose.onNodeWithTag("photo-edit-$photoId").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().size == 1
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("photo-editor-image").fetchSemanticsNodes().size == 1
+        }
+        compose.waitForIdle()
+    }
+
+    private fun dragCorner(startX: Float, startY: Float, dx: Float, dy: Float) {
+        val bounds = compose.onNodeWithTag("photo-editor-canvas").fetchSemanticsNode().boundsInRoot
+        val imageScale = minOf(bounds.width / 100f, bounds.height / 80f)
+        val imageWidth = 100f * imageScale
+        val imageHeight = 80f * imageScale
+        val imageLeft = (bounds.width - imageWidth) / 2f
+        val imageTop = (bounds.height - imageHeight) / 2f
+        val density = compose.activity.resources.displayMetrics.density
+        val x = imageLeft + startX * imageWidth + if (startX == 0f) 4f else -4f
+        val y = imageTop + startY * imageHeight + if (startY == 0f) 4f else -4f
+        val slopX = if (startX == 0f) 10f * density else -10f * density
+        val slopY = if (startY == 0f) 10f * density else -10f * density
+        compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
+            down(Offset(x, y))
+            moveBy(Offset(slopX, slopY), 30)
+            moveBy(Offset(dx * imageWidth, dy * imageHeight), 140)
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    private fun dragCenter(dx: Float, dy: Float) {
+        val bounds = compose.onNodeWithTag("photo-editor-canvas").fetchSemanticsNode().boundsInRoot
+        val imageScale = minOf(bounds.width / 100f, bounds.height / 80f)
+        val imageWidth = 100f * imageScale
+        val imageHeight = 80f * imageScale
+        val density = compose.activity.resources.displayMetrics.density
+        compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
+            down(center)
+            moveBy(Offset(-10f * density, -10f * density), 30)
+            moveBy(Offset(dx * imageWidth, dy * imageHeight), 140)
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    private fun savePhotoEditor(photoId: String) {
+        compose.onNodeWithTag("photo-edit-save").performClick()
+        compose.waitUntil(20_000) {
+            !model.busy.value &&
+                compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isEmpty() &&
+                PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }) != null
         }
     }
 

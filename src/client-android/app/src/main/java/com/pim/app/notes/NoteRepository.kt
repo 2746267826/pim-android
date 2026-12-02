@@ -217,6 +217,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         check(state.value.loaded && state.value.documents.containsKey(id)) { "Target document is unavailable" }
         val block = open().use { store.importPhoto(id, it) }
         update(id) { it.insert(anchor, block) }
+        // The camera/gallery callback may delete its temporary source immediately after this
+        // returns. Make the body block durable before the token and temporary file are released.
+        checkpoint(id)
     }
 
     suspend fun updatePhotoEdit(id: String, blockId: String, edit: JsonObject?) = withContext(Dispatchers.IO) {

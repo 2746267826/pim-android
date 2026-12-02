@@ -65,7 +65,7 @@ fun NativeNotesScreen(
     artifactOverlay: @Composable () -> Unit = {},
     onContinueRecording: (RecordingSession) -> Unit = {},
     photoDisplayFile: (String, JsonObject) -> File = { noteId, block -> photoFile(noteId, block.string("assetId")) },
-    onPhotoEdit: (String, String, JsonObject?) -> Unit = { _, _, _ -> },
+    onPhotoEdit: (String, String, JsonObject?, (Boolean) -> Unit) -> Unit = { _, _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -149,6 +149,7 @@ fun NativeNotesScreen(
                     }
                 }
                 fun copyPhoto(block: JsonObject, mode: PhotoClipboardMode) {
+                    editor.clearSelection()
                     val entry = PhotoClipboardEntry(mode, note.id, block.string("id"), block)
                     photoClipboardJson = entry.encode()
                     onProblem(
@@ -159,10 +160,14 @@ fun NativeNotesScreen(
                 }
                 fun pastePhoto() {
                     val entry = photoClipboard ?: return
+                    val anchor = editor.explicitInsertion(note()) ?: run {
+                        onProblem("请先在正文中选择粘贴位置，再粘贴照片。")
+                        return
+                    }
                     afterInput { current ->
                         try {
                             onChange(current.id) { document ->
-                                entry.paste(document, editor.insertion(current))
+                                entry.paste(document, anchor)
                             }
                             if (entry.mode == PhotoClipboardMode.Cut) photoClipboardJson = null
                             onProblem(
@@ -372,7 +377,7 @@ fun NativeNotesScreen(
                                             onView = { photoViewerId = block.string("id") },
                                             onEdit = { photoEditorId = block.string("id") },
                                             onRestoreOriginal = {
-                                                afterInput { onPhotoEdit(note.id, block.string("id"), null) }
+                                                afterInput { onPhotoEdit(note.id, block.string("id"), null) {} }
                                             },
                                             onCopy = { copyPhoto(block, PhotoClipboardMode.Copy) },
                                             onCut = { copyPhoto(block, PhotoClipboardMode.Cut) },
@@ -403,9 +408,11 @@ fun NativeNotesScreen(
                             originalFile = { photoFile(note.id, block.string("assetId")) },
                             initialEdit = PhotoEdit.parse(block),
                             onCancel = { photoEditorId = null },
-                            onSave = { edit ->
-                                photoEditorId = null
-                                onPhotoEdit(note.id, block.string("id"), edit?.encode())
+                            onSave = { edit, complete ->
+                                onPhotoEdit(note.id, block.string("id"), edit?.encode()) { success ->
+                                    if (success) photoEditorId = null
+                                    complete(success)
+                                }
                             },
                         )
                     }

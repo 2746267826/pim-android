@@ -245,7 +245,7 @@ internal fun PhotoEditDialog(
     originalFile: () -> File,
     initialEdit: PhotoEdit?,
     onCancel: () -> Unit,
-    onSave: (PhotoEdit?) -> Unit,
+    onSave: (PhotoEdit?, (Boolean) -> Unit) -> Unit,
 ) {
     val bitmap by produceState<Bitmap?>(null) {
         value = withContext(Dispatchers.IO) {
@@ -259,6 +259,8 @@ internal fun PhotoEditDialog(
     var penColor by remember { mutableStateOf(PhotoPenColors.first().first) }
     var penWidth by remember { mutableStateOf(PhotoPenWidths[1].first) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     val handleRadius = with(LocalDensity.current) { 22.dp.toPx() }
     val extras = initialEdit?.extras ?: JsonObject(emptyMap())
     val cropHandleColor = MaterialTheme.colorScheme.primary
@@ -266,8 +268,27 @@ internal fun PhotoEditDialog(
     val cropHandleFill = PimPhotoViewerForeground
 
     fun save() {
+        if (saving) return
         val edit = PhotoEdit(crop, strokes, extras)
-        onSave(if (edit.isIdentity) null else edit)
+        val normalized = if (edit.isIdentity) null else edit
+        try {
+            normalized?.validate()
+        } catch (error: Exception) {
+            saveError = error.message?.takeIf { it.isNotBlank() } ?: "图片裁剪范围或圈画无效，未保存"
+            return
+        }
+        saving = true
+        saveError = null
+        try {
+            onSave(normalized) { success ->
+                saving = false
+                if (!success) saveError = "图片编辑未保存；裁剪、圈画和原图仍保留。请修正后重试。"
+            }
+        } catch (error: Exception) {
+            saving = false
+            saveError = error.message?.takeIf { it.isNotBlank() }
+                ?: "图片编辑未保存；裁剪、圈画和原图仍保留。请修正后重试。"
+        }
     }
 
     Dialog(
@@ -286,9 +307,17 @@ internal fun PhotoEditDialog(
                     }
                     TextButton(
                         onClick = ::save,
-                        enabled = bitmap != null,
+                        enabled = bitmap != null && !saving,
                         modifier = Modifier.testTag("photo-edit-save"),
-                    ) { Text("保存") }
+                    ) { Text(if (saving) "保存中" else "保存") }
+                }
+                saveError?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = PimTheme.dimensions.spaceLarge)
+                            .testTag("photo-edit-error"),
+                    )
                 }
                 Box(
                     Modifier.weight(1f).fillMaxWidth().background(PimPhotoViewerBackground)
@@ -544,7 +573,7 @@ private fun dragCrop(kind: CropDrag, start: PhotoCrop, total: Offset, rect: Rect
     val dx = total.x / rect.width
     val dy = total.y / rect.height
     val minimum = PhotoCrop.MIN_SIZE
-    return when (kind) {
+    val next = when (kind) {
         CropDrag.Move -> {
             val width = start.width
             val height = start.height
@@ -569,6 +598,24 @@ private fun dragCrop(kind: CropDrag, start: PhotoCrop, total: Offset, rect: Rect
             bottom = (start.bottom + dy).coerceIn(start.top + minimum, 1f),
         )
     }
+    return next.ensureValidMinimum()
+}
+
+/**
+ * Float subtraction near the right/bottom edge can produce 0.01999998 for a nominal
+ * 0.02 crop. Pull the moving edge inward by a sub-pixel epsilon so the recipe that
+ * the control emits always passes [PhotoCrop.validate].
+ */
+private fun PhotoCrop.ensureValidMinimum(): PhotoCrop {
+    var left = this.left
+    var top = this.top
+    if (right - left < PhotoCrop.MIN_SIZE) {
+        left = (right - PhotoCrop.MIN_SIZE - 0.0001f).coerceAtLeast(0f)
+    }
+    if (bottom - top < PhotoCrop.MIN_SIZE) {
+        top = (bottom - PhotoCrop.MIN_SIZE - 0.0001f).coerceAtLeast(0f)
+    }
+    return copy(left = left, top = top)
 }
 
 private fun DrawScope.drawPhotoStroke(stroke: PhotoStroke, rect: Rect) {

@@ -9,6 +9,7 @@ import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingRepository
 import com.pim.app.recording.RecordingSession
+import com.pim.core.network.BoundUploadSession
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -382,6 +383,87 @@ class RecordingMaterialSaveTest {
         assertEquals(continued.samples, saved.materialSavedSamples[first.id])
     }
 
+    @Test
+    fun appendedAudioSaveReordersTwoNotesInLocalRecentEditedSearch() = runBlocking {
+        val h = harness()
+        val continuedNote = h.seedNote()
+        val otherNote = h.seedNote()
+        val query = "续录排序"
+        h.notes.update(continuedNote) {
+            it.withTitle("续录甲").withBlocks(listOf(markdownBlock("$query 新增样本甲")))
+        }
+        h.notes.update(otherNote) {
+            it.withTitle("续录乙").withBlocks(listOf(markdownBlock("$query 对照乙")))
+        }
+        val first = h.seedInterruptedRecording(continuedNote)
+        val other = h.seedRecording(otherNote)
+        val base = System.currentTimeMillis() + 60_000
+        val firstSavedAt = base + 1_000
+        val otherSavedAt = base + 2_000
+        assertTrue(h.coordinator.accountStopped(continuedNote, first.id, firstSavedAt))
+        assertTrue(h.coordinator.accountStopped(otherNote, other.id, otherSavedAt))
+
+        val binding = BoundUploadSession(
+            "https://pim.example",
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        )
+        val bindings = NoteSearchBindingStore(File(app.noBackupFilesDir, "note-search-bindings"))
+        bindings.bind(
+            continuedNote,
+            binding,
+            syncedRevision = h.notes.state.value.documents.getValue(continuedNote).revision,
+        )
+        bindings.bind(
+            otherNote,
+            binding,
+            syncedRevision = h.notes.state.value.documents.getValue(otherNote).revision,
+        )
+        val search = NoteLocalSearchRepository(app.noBackupFilesDir, bindings)
+        fun rowOrder() = searchLocalNoteEntries(
+            search.entriesNow(binding),
+            query,
+            NoteSearchMatch.All,
+            NoteSearchSort.RecentEdited,
+        ).map { it.noteId }.filter { it == continuedNote || it == otherNote }
+
+        assertEquals(
+            "首次保存较晚的乙篇应排在甲篇之前",
+            listOf(otherNote, continuedNote),
+            rowOrder(),
+        )
+
+        val continued = continueSavedRecording(first)
+        assertEquals("续录必须沿用原录音 ID", first.id, continued.id)
+        assertTrue("续录必须确有新增音频", continued.samples > first.samples)
+        val secondSavedAt = base + 3_000
+        assertTrue(h.coordinator.accountStopped(continuedNote, continued.id, secondSavedAt))
+
+        assertEquals(
+            "同一录音新增样本后应按本次保存时刻把甲篇排到乙篇之前",
+            listOf(continuedNote, otherNote),
+            rowOrder(),
+        )
+        val onDisk = NoteFileStore(notesRoot).read(continuedNote)
+        assertEquals(secondSavedAt, onDisk.lastEditedAtMillis)
+        assertEquals(firstSavedAt, onDisk.materialSavedRecordings[first.id])
+        assertEquals(continued.samples, onDisk.materialSavedSamples[first.id])
+
+        val reopened = NoteLocalSearchRepository(
+            app.noBackupFilesDir,
+            NoteSearchBindingStore(File(app.noBackupFilesDir, "note-search-bindings")),
+        )
+        assertEquals(
+            "新仓库实例从磁盘重读后仍保持续录保存时刻决定的本地行序",
+            listOf(continuedNote, otherNote),
+            searchLocalNoteEntries(
+                reopened.entriesNow(binding),
+                query,
+                NoteSearchMatch.All,
+                NoteSearchSort.RecentEdited,
+            ).map { it.noteId }.filter { it == continuedNote || it == otherNote },
+        )
+    }
+
     @After
     fun cleanUp() {
         seededMaterials.forEach { File(materialsRoot, it).deleteRecursively() }
@@ -391,6 +473,7 @@ class RecordingMaterialSaveTest {
         seededNotes.forEach { id ->
             File(notesRoot, id).deleteRecursively()
             File(File(notesRoot, ".edit-history"), "$id.json").delete()
+            File(File(app.noBackupFilesDir, "note-search-bindings"), "$id.json").delete()
         }
         seededNotes.clear()
     }

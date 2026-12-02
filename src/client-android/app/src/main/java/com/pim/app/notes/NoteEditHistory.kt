@@ -213,5 +213,16 @@ internal fun NoteDocument.historyEditKey(next: NoteDocument): String {
                 JsonObject(old - "ink") == JsonObject(new - "ink")) return "ink:${old.string("id")}"
         }
     }
+    val beforeIds = before.map { it.string("id") }.toSet()
+    val afterIds = after.map { it.string("id") }.toSet()
+    val addedPhotos = after.filter { it.string("kind") == "photo" && it.string("id") !in beforeIds }
+    val removedPhotos = before.filter { it.string("kind") == "photo" && it.string("id") !in afterIds }
+    if (addedPhotos.size == 1) {
+        val added = addedPhotos.single().string("id")
+        return if (removedPhotos.isEmpty()) "photo-paste:$added" else "photo-move:$added"
+    }
+    if (removedPhotos.size == 1 && addedPhotos.isEmpty()) {
+        return "photo-delete:${removedPhotos.single().string("id")}"
+    }
     return "document"
 }

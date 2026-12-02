@@ -236,11 +236,23 @@ class BoundUploadSessionTest {
     @Test
     fun nativeNotesBoundClientStillWorksAndRemainsSeparatedFromMobileUsage() {
         server.enqueue(MockResponse().setResponseCode(200))
+        server.enqueue(MockResponse().setResponseCode(200))
         val client = boundClient(BoundUploadRoute.NativeNotes, gate)
+        val nativeNoteList = Request.Builder()
+            .url(server.url("/api/v1/native-notes?offset=0&limit=20"))
+            .get()
+            .build()
         val nativeNotes = Request.Builder()
             .url(server.url("/api/v1/native-notes/versions"))
             .post("{}".toRequestBody())
             .build()
+
+        client.execute(nativeNoteList).use { response ->
+            assertEquals(200, response.code)
+        }
+        val listRecorded = server.takeRequest()
+        assertEquals("/api/v1/native-notes?offset=0&limit=20", listRecorded.path)
+        assertEquals("Bearer access-a", listRecorded.getHeader("Authorization"))
 
         client.execute(nativeNotes).use { response ->
             assertEquals(200, response.code)
@@ -254,7 +266,7 @@ class BoundUploadSessionTest {
             fail("Native-notes client must not call mobile usage")
         } catch (_: UploadSessionChangedException) {
         }
-        assertEquals(1, server.requestCount)
+        assertEquals(2, server.requestCount)
     }
 
     @Test
@@ -309,6 +321,12 @@ class BoundUploadSessionTest {
             nativeNotesList.newBuilder().url(server.url("/api/v1/native-notes-extra")).build()
         ))
         assertFalse(BoundUploadRoute.MobileUsage.permits(nativeNotes))
+        assertTrue(BoundUploadRoute.NativeNotes.permits(
+            nativeNotes.newBuilder().url(server.url("/api/v1/native-notes?offset=0&limit=20")).get().build()
+        ))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(
+            nativeNotes.newBuilder().url(server.url("/api/v1/native-notes-extra")).get().build()
+        ))
     }
 
     @Test

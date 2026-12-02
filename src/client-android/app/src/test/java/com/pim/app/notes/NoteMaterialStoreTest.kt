@@ -110,6 +110,31 @@ class NoteMaterialStoreTest {
         assertFalse(json.contains(temp.root.path)); assertFalse(json.contains("content://"))
     }
 
+    @Test fun copiedPhotoBlocksShareOneMaterialFileButKeepIndependentBlockIdentity() {
+        val original = mixedNote()
+        val photo = original.blocks.single { it.string("kind") == "photo" }
+        val editedClone = JsonObject(photo + mapOf(
+            "id" to JsonPrimitive(newNoteId()),
+            PhotoEdit.KEY to PhotoEdit(
+                crop = PhotoCrop(0.1f, 0.1f, 0.9f, 0.9f),
+                strokes = listOf(PhotoStroke(0.008f, "#b8373c", listOf(PhotoPoint(0.4f, 0.4f)))),
+            ).encode(),
+        ))
+        val note = original.withBlocks(original.blocks.toMutableList().apply {
+            add(indexOf(photo) + 1, editedClone)
+        }).nextRevision().also { it.validate() }
+        val input = store.create(note, emptyList())
+        val manifest = store.prepare(input.id)
+        assertEquals(1, manifest.files.count { it.kind == NoteMaterialKind.Photo })
+        val exported = NoteDocument.decode(export(input.id).getValue("note.json").toString(Charsets.UTF_8))
+        val exportedPhotos = exported.blocks.filter { it.string("kind") == "photo" }
+        assertEquals(2, exportedPhotos.size)
+        assertEquals(photo.string("assetId"), exportedPhotos[0].string("assetId"))
+        assertEquals(photo.string("assetId"), exportedPhotos[1].string("assetId"))
+        assertNotEquals(exportedPhotos[0].string("id"), exportedPhotos[1].string("id"))
+        assertEquals(PhotoCrop(0.1f, 0.1f, 0.9f, 0.9f), PhotoEdit.parse(exportedPhotos[1])?.crop)
+    }
+
     @Test fun editingOriginalAndSupplementaryRecordingCannotChangePreparedVersion() {
         val original = mixedNote()
         val first = record(original.id, 8)

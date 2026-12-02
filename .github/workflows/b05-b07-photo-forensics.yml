@@ -1,0 +1,211 @@
+name: B05-B07 Photo Forensics
+
+# Evidence-only workflow for the B05-B07 body-photo upload/readback candidate.
+# It runs the real Test API at a fixed commit behind an isolated loopback host.
+# This workflow is separate from CI Gate, android-instrumented.yml and release.
+on:
+  push:
+    branches: ['codex-linux/b05-b07-photo-forensics']
+  workflow_dispatch:
+    inputs:
+      android_sha:
+        description: 'Exact Android commit to test (defaults to the dispatched commit)'
+        type: string
+        required: false
+      api_sha:
+        description: 'Exact isolated Test API commit'
+        type: string
+        default: '20edae19b56d86711a135655faf4f89dcfe9ed13'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b05-b07-photo-forensics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  forensics:
+    name: Isolated photo forensics (API 34 + fixed host)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: src/client-android
+    env:
+      PIM_API_REPO: https://github.com/2746267826/pim-api
+      PIM_API_SHA: ${{ inputs.api_sha || '20edae19b56d86711a135655faf4f89dcfe9ed13' }}
+      ANDROID_QA_SHA: ${{ inputs.android_sha || github.sha }}
+      PIM_ANDROID_UPLOAD_QA_ROOT: ${{ github.workspace }}/qa-root
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ANDROID_QA_SHA }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: qa-harness
+
+      - name: Verify Android and harness commits
+        working-directory: ${{ github.workspace }}
+        env:
+          QA_HARNESS_SHA: ${{ github.sha }}
+        run: |
+          [[ "$ANDROID_QA_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$PIM_API_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$ANDROID_QA_SHA"
+          test "$(git -C qa-harness rev-parse HEAD)" = "$QA_HARNESS_SHA"
+          mkdir -p qa-root
+          jq -n --arg android "$ANDROID_QA_SHA" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+            --arg api "$PIM_API_SHA" --arg harness "$QA_HARNESS_SHA" \
+            '{androidCommit: $android, androidTree: $tree, apiCommit: $api, harnessCommit: $harness}' > qa-root/checkout.json
+          cat qa-root/checkout.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android SDK packages (if missing)
+        run: |
+          if [ ! -d "$ANDROID_HOME/platforms/android-36.1" ]; then
+            sdkmanager "platforms;android-36.1" "build-tools;36.1.0"
+          fi
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Check out fixed API commit
+        working-directory: ${{ github.workspace }}
+        run: |
+          git init pim-api
+          cd pim-api
+          git remote add origin "$PIM_API_REPO"
+          git fetch --depth 1 origin "$PIM_API_SHA"
+          git checkout FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$PIM_API_SHA"
+          git log -1 --format='%H %s'
+
+      - name: Install temporary isolated host
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p pim-api/tests/Pim.UnitTests/Notes
+          cp qa-harness/scripts/qa/AndroidUploadApiHost.cs pim-api/tests/Pim.UnitTests/Notes/TemporaryAndroidUploadHostTests.cs
+
+      - name: Start isolated loopback Test API
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p qa-root
+          dotnet test pim-api/tests/Pim.UnitTests/Pim.UnitTests.csproj \
+            --filter FullyQualifiedName~TemporaryAndroidUploadHostTests -m:1 > qa-root/host.log 2>&1 &
+          host_pid=$!
+          for i in $(seq 1 600); do
+            [ -f qa-root/ready.json ] && break
+            if ! kill -0 "$host_pid" 2>/dev/null; then
+              echo "isolated host exited before becoming ready"
+              tail -200 qa-root/host.log || true
+              exit 1
+            fi
+            sleep 3
+          done
+          if [ ! -f qa-root/ready.json ]; then
+            echo "isolated host did not become ready"; tail -120 qa-root/host.log || true; exit 1
+          fi
+          cat qa-root/ready.json
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json
+          url = json.load(open('qa-root/ready.json'))['url']
+          port = url.rsplit(':', 1)[1].split('/')[0]
+          print(f"QA_PORT={port}")
+          print(f"QA_BASE=http://127.0.0.1:{port}/api/v1/")
+          PY
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-photo-forensics-${{ runner.os }}-api34-x86_64-google_apis
+
+      - name: Create AVD snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "AVD snapshot generated for caching."
+
+      - name: Run isolated photo forensics
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: src/client-android
+          script: bash "${{ github.workspace }}/qa-harness/scripts/qa/b05-b07-photo-forensics.sh"
+
+      - name: Collect isolated host evidence
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          curl -s "http://127.0.0.1:$QA_PORT/__qa/summary" > qa-root/summary-http.json || true
+          touch qa-root/stop
+          sleep 5
+          cat qa-root/summary-http.json || true
+          cat qa-root/summary.json || true
+          tail -80 qa-root/host.log || true
+          mkdir -p src/client-android/app/build/outputs/qa
+          cp qa-root/checkout.json qa-root/summary-http.json qa-root/summary.json qa-root/host.log src/client-android/app/build/outputs/qa/ 2>/dev/null || true
+
+      - name: Parse instrumented result
+        if: always()
+        working-directory: src/client-android
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET, sys
+          files = glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True)
+          if not files:
+              print('NO RESULT XML'); sys.exit(1)
+          for f in files:
+              root = ET.parse(f).getroot()
+              print(f, root.attrib)
+          PY
+
+      - name: Upload forensics artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b05-b07-photo-forensics-${{ github.run_id }}
+          path: |
+            src/client-android/app/build/reports/androidTests/
+            src/client-android/app/build/outputs/androidTest-results/
+            src/client-android/app/build/outputs/qa/
+            src/client-android/gradle-connected.log
+          retention-days: 14
+          if-no-files-found: warn

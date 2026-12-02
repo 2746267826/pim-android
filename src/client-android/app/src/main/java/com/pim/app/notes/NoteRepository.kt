@@ -76,12 +76,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 try {
                     checkpoint(id)
                 } catch (error: Exception) {
-                    synchronized(this@NoteRepository) {
-                        mutableState.value = state.value.copy(
-                            errors = state.value.errors + id,
-                            saveProblems = state.value.saveProblems + (id to noteSaveProblemText(error)),
-                        )
-                    }
+                    markSaveFailure(id, error)
                 }
             }
         }
@@ -381,7 +376,17 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     fun retry(id: String) { pending.trySend(id) }
+    internal fun setNoteManifestWriteHookForTest(hook: (() -> Unit)?) {
+        store.noteManifestWriteHookForTest = hook
+    }
+    internal fun setNoteManifestAfterFsyncHookForTest(hook: (() -> Unit)?) {
+        store.noteManifestAfterFsyncHookForTest = hook
+    }
+    internal fun setNoteManifestAfterFinishHookForTest(hook: (() -> Unit)?) {
+        store.noteManifestAfterFinishHookForTest = hook
+    }
     fun photoFile(noteId: String, assetId: String) = store.photoFile(noteId, assetId)
+    fun photoDisplayFile(noteId: String, block: JsonObject) = store.photoDisplayFile(noteId, block)
     fun saveInsertion(anchor: NoteInsertion) = store.saveInsertion(anchor)
     fun readInsertion(token: String) = store.readInsertion(token)
     fun removeInsertion(token: String) = store.removeInsertion(token)
@@ -434,6 +439,44 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         check(state.value.loaded && state.value.documents.containsKey(id)) { "Target document is unavailable" }
         val block = open().use { store.importPhoto(id, it) }
         update(id) { it.insert(anchor, block) }
+        // The camera/gallery callback may delete its temporary source immediately after this
+        // returns. Make the body block durable before the token and temporary file are released.
+        checkpoint(id)
+    }
+
+    suspend fun updatePhotoEdit(id: String, blockId: String, edit: JsonObject?) = withContext(Dispatchers.IO) {
+        initialize()
+        val note = state.value.documents[id] ?: error("Target document is unavailable")
+        val block = note.blocks.firstOrNull {
+            it.string("id") == blockId && it.string("kind") == "photo"
+        } ?: error("Photo block is no longer present")
+        val parsed = edit?.let {
+            PhotoEdit.fromJson(it).also { photoEdit -> photoEdit.validate() }
+        }
+        if (parsed != null) {
+            // Generate the display projection first. A failure leaves the note and original bytes untouched.
+            store.renderPhotoDerived(id, block, parsed, maxSize = 2400)
+        }
+        update(id) { current ->
+            current.replaceBlock(blockId) { currentBlock ->
+                require(currentBlock.string("kind") == "photo" &&
+                    currentBlock.string("assetId") == block.string("assetId")) {
+                    "Photo identity changed while editing"
+                }
+                val original = JsonObject(currentBlock - PhotoEdit.KEY)
+                if (parsed == null) original else JsonObject(original + (PhotoEdit.KEY to parsed.encode()))
+            }
+        }
+        // The editor must not close on an in-memory-only edit. Persist the body first so a
+        // note.json failure reaches the photo editor while its crop and stroke draft are alive.
+        try {
+            checkpoint(id)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            markSaveFailure(id, error)
+            throw error
+        }
     }
 
     suspend fun exportDocument(note: NoteDocument, open: () -> OutputStream) = withContext(Dispatchers.IO) {
@@ -533,6 +576,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private fun publish(note: NoteDocument) {
         publish(note, recordHistory = true)
+    }
+
+    private fun markSaveFailure(id: String, error: Throwable) {
+        synchronized(this@NoteRepository) {
+            mutableState.value = state.value.copy(
+                errors = state.value.errors + id,
+                saveProblems = state.value.saveProblems + (id to noteSaveProblemText(error)),
+            )
+        }
     }
 
     @Synchronized

@@ -167,6 +167,7 @@ internal fun NoteEditorDock(
     recording: RecordingState, ownActive: Boolean, activeOtherTitle: String?, canRecord: Boolean, canInsert: Boolean,
     onRecord: () -> Unit, onContinueInterrupted: () -> Unit = {}, onPauseResume: () -> Unit, onRecordings: () -> Unit,
     onPhoto: (Boolean) -> Unit, onInk: () -> Unit, modifier: Modifier = Modifier,
+    onPastePhoto: () -> Unit = {}, photoPasteAvailable: Boolean = false,
     interruptedSession: RecordingSession? = null,
 ) {
     val d = PimTheme.dimensions
@@ -212,6 +213,11 @@ internal fun NoteEditorDock(
                 }
             }
             DropdownMenu(expanded = insert, onDismissRequest = { insert = false }) {
+                if (photoPasteAvailable) {
+                    DropdownMenuItem(text = { Text("粘贴照片") }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) },
+                        modifier = Modifier.testTag("note-insert-photo-paste"),
+                        onClick = { insert = false; onPastePhoto() })
+                }
                 DropdownMenuItem(text = { Text("拍照") }, leadingIcon = { Icon(Icons.Default.CameraAlt, null) },
                     onClick = { insert = false; onPhoto(true) })
                 DropdownMenuItem(text = { Text("从相册选择") }, leadingIcon = { Icon(Icons.Default.Image, null) },

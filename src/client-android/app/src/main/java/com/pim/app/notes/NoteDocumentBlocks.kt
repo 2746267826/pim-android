@@ -46,11 +46,19 @@ internal fun PhotoBlockView(file: File) {
     val bitmap by produceState<android.graphics.Bitmap?>(null, file.path) {
         value = withContext(Dispatchers.IO) { runCatching { NoteFileStore.photoPreview(file) }.getOrNull() }
     }
-    val image = bitmap
-    if (image != null) Image(image.asImageBitmap(), "笔记照片",
-        Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
-            .clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit)
-    else Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+    PhotoBlockImage(bitmap)
+}
+
+@Composable
+internal fun PhotoBlockImage(bitmap: android.graphics.Bitmap?, modifier: Modifier = Modifier) {
+    if (bitmap != null) Image(
+        bitmap.asImageBitmap(),
+        "笔记照片",
+        modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
+            .clip(MaterialTheme.shapes.medium),
+        contentScale = ContentScale.Fit,
+    )
+    else Text("照片读取中或原文件不可读取；原材料仍保留", modifier, style = MaterialTheme.typography.bodySmall)
 }
 
 private data class InkColorChoice(val key: String, val label: String, val color: String)

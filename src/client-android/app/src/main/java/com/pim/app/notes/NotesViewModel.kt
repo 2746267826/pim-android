@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
 
 data class NoteCompletion(
     val noteId: String,
@@ -1059,6 +1060,32 @@ class NotesViewModel @Inject constructor(
             } catch (error: CancellationException) { throw error }
             catch (_: Exception) { tell("照片导入失败或插入位置已变化，没有插入占位图片；原材料保留。请重选位置，并检查空间及图片格式（JPEG/PNG/WebP，单张不超过32 MB）") }
             finally { mutableBusy.value = false }
+        }
+    }
+
+    fun updatePhotoEdit(id: String, blockId: String, edit: JsonObject?, onResult: (Boolean) -> Unit = {}) {
+        if (busy.value) {
+            onResult(false)
+            return
+        }
+        mutableBusy.value = true
+        viewModelScope.launch {
+            try {
+                notes.updatePhotoEdit(id, blockId, edit)
+                tell(
+                    if (edit == null) "已还原原图；原图文件未改变"
+                    else "图片编辑已保存，正文显示派生图；原图仍保留"
+                )
+                onResult(true)
+            } catch (error: CancellationException) {
+                onResult(false)
+                throw error
+            } catch (error: Exception) {
+                tell("图片编辑未保存到本机（${noteSaveProblemText(error)}）；裁剪、圈画和原图仍保留，请重试")
+                onResult(false)
+            } finally {
+                mutableBusy.value = false
+            }
         }
     }
 

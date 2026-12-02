@@ -1,22 +1,52 @@
 #!/usr/bin/env bash
-# A02-07 专用取证：在固定 API 隔离宿主上运行仪器用例，并在模拟器退出前取证。
-# 模拟器 runner 会把 script 按行交给 sh，因此这里保留完整脚本与真实退出码。
+# Q07/F03/F09 专用取证：真实 API 34 模拟器 + 固定隔离 Test API。
+# 除原回执、暂存和冲突用例外，本脚本用两次 instrumentation 调用之间执行
+# `adb shell am force-stop com.pim.app`，让第二阶段在新 App 进程中读回原件和回执。
 set -uo pipefail
 
-CLASSES="com.pim.app.notes.NativeNoteUploadTest#heldCompletionForOlderVersionLeavesNewerDraftPending,com.pim.app.notes.NativeNoteUploadTest#recoverableFailureShowsReasonAndInPlaceRetry,com.pim.app.notes.NativeNoteUploadTest#pausedFailureResumesSameJobAndVersionAndReadsBackCurrent"
+REGULAR_CLASSES="com.pim.app.notes.NativeNoteUploadTest#uploadedVersionCleansLocalCopiesAndCloudVersionRemainsReadable,com.pim.app.notes.NativeNoteUploadTest#completeConflictKeepsBothCopiesAndExplicitLocalResolutionCleansOnlyResolvedCandidate,com.pim.app.notes.NativeNoteUploadTest#lateBlobReferenceAtCleanupGateKeepsSharedMaterial,com.pim.app.notes.NativeNoteUploadTest#lateEditorHoldAtCleanupGateProtectsUntilManualRetry,com.pim.app.notes.NativeNoteUploadTest#partialBlobDeletionStaysFailedAndManualEntryFinishes,com.pim.app.notes.NativeNoteUploadTest#committedStagingDeletionFailureSurvivesSettingsRetryThenRecovers,com.pim.app.notes.NativeNoteUploadTest#partialCommittedStagingDeletionAccumulatesEverySettingsRetry,com.pim.app.notes.NativeNoteUploadTest#ephemeralCachesClearFromSettingsWithoutTouchingPersistentMaterials,com.pim.app.notes.NativeNoteUploadTest#conflictPanelMergesCompatibleMaterialCopiesOfflineAndAdoptsServerParagraph,com.pim.app.notes.NativeNoteUploadTest#conflictPanelKeepServerAndKeepLocalButtonsUseTheirOwnReceipts"
+RESTART_PREPARE="com.pim.app.notes.NativeNoteUploadTest#prepareConflictOriginalsForActualProcessRestart"
+RESTART_VERIFY="com.pim.app.notes.NativeNoteUploadTest#verifyConflictOriginalsAfterActualProcessRestart"
 
 adb reverse "tcp:${QA_PORT}" "tcp:${QA_PORT}"
 echo "QA base: ${QA_BASE} port: ${QA_PORT}"
 adb reverse --list
 
-./gradlew :app:connectedDebugAndroidTest --no-daemon \
-  "-Pandroid.testInstrumentationRunnerArguments.class=${CLASSES}" \
-  "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}" \
-  2>&1 | tee gradle-connected.log
-GRADLE_EXIT=${PIPESTATUS[0]}
-echo "gradle-exit=${GRADLE_EXIT}"
-
 mkdir -p app/build/outputs/qa
+: > gradle-connected.log
+FAILED=0
+
+run_suite() {
+  local name="$1"
+  local classes="$2"
+  local keep_state="$3"
+  local args=(
+    :app:connectedDebugAndroidTest --no-daemon
+    "-Pandroid.testInstrumentationRunnerArguments.class=${classes}"
+    "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}"
+  )
+  if [ "$keep_state" = "true" ]; then
+    args+=("-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaKeepState=true")
+  fi
+  echo "===== suite ${name} =====" | tee -a gradle-connected.log
+  ./gradlew "${args[@]}" 2>&1 | tee -a gradle-connected.log
+  local code=${PIPESTATUS[0]}
+  echo "gradle-exit-${name}=${code}" | tee -a gradle-connected.log
+  mkdir -p "app/build/outputs/qa/${name}"
+  cp -r app/build/outputs/androidTest-results/connected "app/build/outputs/qa/${name}/" 2>/dev/null || true
+  cp -r app/build/reports/androidTests/connected "app/build/outputs/qa/${name}/" 2>/dev/null || true
+  if [ "$code" != "0" ]; then FAILED=1; fi
+  return "$code"
+}
+
+run_suite restart-prepare "$RESTART_PREPARE" true
+adb shell pidof com.pim.app > app/build/outputs/qa/restart-process-before.txt 2>&1 || true
+adb shell am force-stop com.pim.app
+sleep 2
+adb shell pidof com.pim.app > app/build/outputs/qa/restart-process-after-force-stop.txt 2>&1 || true
+run_suite restart-verify "$RESTART_VERIFY" true
+run_suite regular "$REGULAR_CLASSES" false
+
 if adb exec-out run-as com.pim.app tar -C files -cf - native-note-upload-qa \
   > app/build/outputs/qa/screenshots.tar.tmp; then
   mv app/build/outputs/qa/screenshots.tar.tmp app/build/outputs/qa/screenshots.tar
@@ -31,4 +61,4 @@ fi
 adb shell dumpsys activity activities > app/build/outputs/qa/activities.txt || true
 curl -s "http://127.0.0.1:${QA_PORT}/__qa/summary" > app/build/outputs/qa/summary-qa.json || true
 
-exit "${GRADLE_EXIT}"
+exit "${FAILED}"

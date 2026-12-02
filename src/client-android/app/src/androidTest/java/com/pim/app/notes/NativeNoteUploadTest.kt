@@ -830,8 +830,17 @@ class NativeNoteUploadTest {
         }
         val serverChoice = jobs.read(serverSide.job.id)
         assertEquals(serverSide.versionB, serverChoice.resolutionVersionId)
-        assertTrue("服务器选边必须来自服务器 CAS 回执", serverChoice.serverUpload?.isCurrent == true)
-        assertEquals(serverSide.versionB, serverChoice.serverUpload?.currentVersionId)
+        assertEquals("服务器选边必须由权威 CAS 回执推进 current", serverSide.versionB, serverChoice.currentVersionId)
+        assertEquals("服务器选边必须记录 CAS 回执中的另一版本摘要", serverSide.versionB,
+            serverChoice.conflictRemoteVersion?.versionId)
+        assertEquals("服务器选边摘要必须来自 CAS 回执的 Uploaded 阶段", "Uploaded",
+            serverChoice.conflictRemoteVersion?.serverPhase)
+        assertTrue("服务器选边摘要必须来自 CAS 回执的 current 标记",
+            serverChoice.conflictRemoteVersion?.isCurrent == true)
+        assertFalse("服务器选边摘要必须来自 CAS 回执的无冲突结果",
+            serverChoice.conflictRemoteVersion?.hasConflict ?: true)
+        assertEquals("本机候选自己的回执仍保留", "Conflict", serverChoice.serverUpload?.phase)
+        assertTrue("本机候选自己的回执不能被另一版本覆盖", serverChoice.serverUpload?.hasConflict == true)
         assertTrue("冲突历史必须保留", serverChoice.everConflicted)
         assertNull("选服务器版本不能伪造本机解决回执", serverChoice.localResolutionEvidence)
 
@@ -844,6 +853,10 @@ class NativeNoteUploadTest {
             File(context.noBackupFilesDir, "note-material-versions/${serverSide.versionC}").isDirectory)
         assertEquals("Conflict", runBlocking { reader().getNoteMaterialVersion(serverSide.versionC).data!! }.upload.phase)
         assertEquals(serverSide.versionB, runBlocking { reader().getCurrentNativeNoteVersion(serverSide.noteId).data!! }.upload.versionId)
+        val chosenRemote = runBlocking { reader().getNoteMaterialVersion(serverSide.versionB).data!! }
+        assertEquals("Uploaded", chosenRemote.upload.phase)
+        assertTrue("权威回执必须确认服务器版本为 current", chosenRemote.upload.isCurrent)
+        assertEquals(serverSide.versionB, chosenRemote.upload.currentVersionId)
         event(
             "conflict-panel-keep-server job=${serverSide.job.id} selected=${serverSide.versionB} " +
                 "state=${serverProtected.retention.state} reason=${serverProtected.retention.reason}",

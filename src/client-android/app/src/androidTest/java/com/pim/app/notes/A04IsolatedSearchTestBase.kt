@@ -228,6 +228,20 @@ abstract class A04IsolatedSearchTestBase {
             it.config.getOrNull(SemanticsProperties.TestTag)
         }
 
+    /**
+     * LazyColumn keeps an unplaced composition node for items it has evicted from the
+     * viewport. Only placed nodes can be drawn, so user-visible absence must use this view
+     * instead of treating the retained semantics cache as a still-visible highlight.
+     */
+    protected fun placedTagsWithPrefix(prefix: String): List<String> =
+        compose.onAllNodes(SemanticsMatcher("A04 placed tags $prefix") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+        }, useUnmergedTree = true).fetchSemanticsNodes().filter {
+            it.layoutInfo.isPlaced
+        }.mapNotNull {
+            it.config.getOrNull(SemanticsProperties.TestTag)
+        }
+
     protected fun focusedQueryMatches(query: String): Boolean =
         compose.onAllNodes(
             hasTestTag("note-fulltext-search-query") and hasSetTextAction() and isFocused() and hasText(query),

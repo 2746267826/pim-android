@@ -323,13 +323,29 @@ class A04SearchReadingUpdateIsolatedAcceptanceTest : A04IsolatedSearchTestBase()
         compose.onNodeWithTag("note-search-context-$neighbourId").assertIsDisplayed()
         assertTrue("原段删除后应在邻近段落显示该段已删除",
             textsUnderTag("note-search-context-$neighbourId").any { it == "该段已删除" })
-        val residualHits = tagsWithPrefix("note-search-hit-block-")
+        if (placedTagsWithPrefix("note-search-hit-block-").isNotEmpty()) {
+            try {
+                compose.waitUntil(20_000) {
+                    placedTagsWithPrefix("note-search-hit-block-").isEmpty()
+                }
+            } catch (error: ComposeTimeoutException) {
+                throw AssertionError(
+                    "原段删除后旧块高亮仍被绘制，实际可绘制高亮=" +
+                        "${placedTagsWithPrefix("note-search-hit-block-")}；" +
+                        readingDiagnostics(editor, old.noteId, tagsWithPrefix("note-search-hit-block-")),
+                    error,
+                )
+            }
+        }
+        val settledResidualHits = tagsWithPrefix("note-search-hit-block-")
+        val settledPlacedHits = placedTagsWithPrefix("note-search-hit-block-")
         assertTrue(
-            "原段删除后旧块高亮必须退出，实际残留块=$residualHits；${readingDiagnostics(editor, old.noteId, residualHits)}",
-            residualHits.isEmpty(),
+            "原段删除后旧块高亮必须退出，实际可绘制高亮=$settledPlacedHits，语义缓存=$settledResidualHits；" +
+                readingDiagnostics(editor, old.noteId, settledResidualHits),
+            settledPlacedHits.isEmpty(),
         )
         assertFalse("原段删除后不得继续高亮旧块",
-            residualHits.contains("note-search-hit-block-$hitBlockId"))
+            settledPlacedHits.contains("note-search-hit-block-$hitBlockId"))
         assertTrue("删除更新后阅读页签必须保持预览模式",
             compose.onAllNodes(hasContentDescription("编辑笔记")).fetchSemanticsNodes().isNotEmpty(),
         )

@@ -135,8 +135,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 synchronized(this@NoteRepository) {
                     // Existing rows and documents (if any) stay untouched; only the failure marker
                     // and its record change, so a retry can never wipe already displayed content.
-                    val record = recordReadFailure(NoteLibraryReadScope.FirstRead, error)
+                    val record = newReadFailureRecord(NoteLibraryReadScope.FirstRead, error)
                     mutableState.value = state.value.copy(
+                        readFailures = state.value.readFailures + record,
                         loadFailed = true,
                         loadFailure = NoteLibraryLoadFailure(
                             scope = NoteLibraryReadScope.FirstRead,
@@ -186,8 +187,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 synchronized(this@NoteRepository) {
                     // Keep entries/documents as they are: an update failure must never replace the
                     // already displayed list or lose the browsing position (A10 L48–49).
-                    val record = recordReadFailure(NoteLibraryReadScope.Refresh, error)
+                    val record = newReadFailureRecord(NoteLibraryReadScope.Refresh, error)
                     mutableState.value = state.value.copy(
+                        readFailures = state.value.readFailures + record,
                         refreshFailure = NoteLibraryLoadFailure(
                             scope = NoteLibraryReadScope.Refresh,
                             reason = record.reason,
@@ -226,7 +228,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    private fun recordReadFailure(scope: NoteLibraryReadScope, error: Exception): NoteLibraryReadFailureRecord {
+    /**
+     * Builds the failure record without publishing it. Callers must publish the record together
+     * with its matching failure marker in one [NotesState] update so readers never see half a state.
+     */
+    private fun newReadFailureRecord(scope: NoteLibraryReadScope, error: Exception): NoteLibraryReadFailureRecord {
         val attempt = when (scope) {
             NoteLibraryReadScope.FirstRead -> ++firstReadFailures
             NoteLibraryReadScope.Refresh -> ++refreshFailures
@@ -241,7 +247,6 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             READ_FAILURE_LOG_TAG,
             "note-read-failure scope=${record.scope} reason=${record.reason} attempt=${record.attempt} noteId=${record.noteId.orEmpty()}",
         )
-        mutableState.value = state.value.copy(readFailures = state.value.readFailures + record)
         return record
     }
 

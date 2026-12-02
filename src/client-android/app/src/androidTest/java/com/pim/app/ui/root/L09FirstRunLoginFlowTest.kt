@@ -179,7 +179,7 @@ class L09FirstRunLoginFlowTest {
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag("server-connection-status").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("server-connection-status").assertTextContains("正在连接")
+        compose.onNodeWithTag("server-connection-status").assertTextContains("正在连接…")
         assertTrue(
             "pending first-run probe must not publish the address",
             persistedBaseUrl().isBlank(),

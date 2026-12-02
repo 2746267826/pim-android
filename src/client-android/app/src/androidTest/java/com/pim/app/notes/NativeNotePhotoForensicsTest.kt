@@ -281,7 +281,7 @@ class NativeNotePhotoForensicsTest {
             state.loaded && state.documents[fixture.noteId] == null &&
                 state.entries.none { it.id == fixture.noteId }
         }
-        qaEvent("cloud-restore-empty-cache", "noteId" to fixture.noteId)
+        qaEvent("event" to "cloud-restore-empty-cache", "noteId" to fixture.noteId)
 
         compose.waitUntil(30_000) { !library.cloudNotesState.value.loading }
         val listReadsBefore = nativeNoteReads("list")
@@ -304,7 +304,7 @@ class NativeNotePhotoForensicsTest {
         assertTrue("Page refresh must issue a native-note list request: before=$listReadsBefore after=$listReads",
             listReads > listReadsBefore)
         qaEvent(
-            "cloud-restore-list-read",
+            "event" to "cloud-restore-list-read",
             "noteId" to fixture.noteId,
             "listReadsBefore" to listReadsBefore,
             "listReadsAfter" to listReads,
@@ -318,7 +318,7 @@ class NativeNotePhotoForensicsTest {
         }
         val currentReadsBefore = nativeNoteReads("current", fixture.noteId)
         compose.onNodeWithTag("cloud-note-open-${fixture.noteId}").performScrollTo().performClick()
-        qaEvent("cloud-restore-card-clicked", "noteId" to fixture.noteId,
+        qaEvent("event" to "cloud-restore-card-clicked", "noteId" to fixture.noteId,
             "currentReadsBefore" to currentReadsBefore)
         try {
             compose.waitUntil(90_000) {
@@ -335,7 +335,7 @@ class NativeNotePhotoForensicsTest {
             }
         } catch (error: Throwable) {
             qaEvent(
-                "cloud-restore-failed",
+                "event" to "cloud-restore-failed",
                 "noteId" to fixture.noteId,
                 "busy" to library.busy.value,
                 "message" to library.message.value,
@@ -356,7 +356,7 @@ class NativeNotePhotoForensicsTest {
             currentReads > currentReadsBefore,
         )
         qaEvent(
-            "cloud-restore-current-read",
+            "event" to "cloud-restore-current-read",
             "noteId" to fixture.noteId,
             "currentReadsBefore" to currentReadsBefore,
             "currentReadsAfter" to currentReads,

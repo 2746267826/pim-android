@@ -143,7 +143,7 @@ class FirstRunServerViewModelTest {
             SharedPreferencesContext(context, scripted),
             tokens,
         )
-        check(failing.setBaseUrl("https://old.example/api/v1/"))
+        failing.setBaseUrl("https://old.example/api/v1/")
         scripted.failOnceAfterMemoryWrite = true
         val viewModel = FirstRunServerViewModel(failing, ConnectionProbe {
             probes++

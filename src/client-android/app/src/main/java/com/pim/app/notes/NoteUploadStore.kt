@@ -43,7 +43,9 @@ data class NoteUploadsState(
      * exists; background execution continues against its own pinned binding.
      */
     fun forTarget(target: NoteUploadTarget?): NoteUploadsState {
-        if (target == null) return copy(jobs = emptyList())
+        // Direct/offline note UI runs without an identity. Keep its single-user local
+        // view; once a target exists, only that account/server can see the job.
+        if (target == null) return this
         return copy(jobs = jobs.filter {
             it.serverIdentity == target.binding.serverIdentity && it.ownerId == target.binding.ownerId
         })

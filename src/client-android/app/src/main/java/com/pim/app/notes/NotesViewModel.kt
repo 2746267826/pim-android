@@ -135,10 +135,6 @@ class NotesViewModel @Inject constructor(
     @Synchronized
     fun create(): String? {
         if (busy.value) return null
-        if (uploads.target() == null) {
-            tell("请先登录当前服务器账号后再创建本机笔记")
-            return null
-        }
         val selected = selectedId.value
         if (selected != null && notes.state.value.documents.containsKey(selected)) return null
         val id = notes.create()

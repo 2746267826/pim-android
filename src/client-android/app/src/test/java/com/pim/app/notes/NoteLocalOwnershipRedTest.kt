@@ -85,6 +85,27 @@ class NoteLocalOwnershipRedTest {
     }
 
     @Test
+    fun localOnlyDraftStaysAvailableWithoutIdentityAndIsNotClaimedAfterLogin() = runBlocking {
+        repository.initialize(null)
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("未登录本机草稿").withBlocks(listOf(markdownBlock("离线正文")))
+        }
+        repository.checkpoint(id)
+        assertTrue("existing offline creation path must keep working", repository.state.value.documents.containsKey(id))
+
+        signIn(ALICE_ID, "Alice")
+        repository.reload(ALICE_BINDING)
+        assertFalse(
+            "a draft created without identity must not be guessed into Alice's account",
+            repository.state.value.documents.containsKey(id),
+        )
+
+        repository.reload(null)
+        assertTrue("local-only mode must still show its original draft", repository.state.value.documents.containsKey(id))
+    }
+
+    @Test
     fun unattributedLegacyDraftIsNotShownToAnyAccountAndKeepsItsOriginalBytes() = runBlocking {
         val note = NoteDocument.create().withTitle("无法确认归属的旧稿")
         val notesRoot = File(root, "notes")
@@ -139,7 +160,7 @@ class NoteLocalOwnershipRedTest {
 
         assertEquals(1, state.forTarget(alice).jobs.size)
         assertEquals(0, state.forTarget(bob).jobs.size)
-        assertEquals(0, state.forTarget(null).jobs.size)
+        assertEquals("offline/local view keeps the single-user queue", 1, state.forTarget(null).jobs.size)
     }
 
     private fun signIn(ownerId: String, ownerName: String) {

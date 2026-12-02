@@ -119,7 +119,12 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             val allIds = store.ids()
             val unattributed = migrateKnownOwners(allIds)
             val visibleOwners = runCatching { store.owners() }.getOrDefault(emptyMap())
-            val visibleIds = if (binding == null) emptySet() else {
+            // Before the first login there is no identity to compare against. Keep the
+            // legacy local-only view for that mode: notes created there have no owner
+            // sidecar, and notes already attributed to an account stay hidden.
+            val visibleIds = if (binding == null) {
+                allIds.filterNot { visibleOwners.containsKey(it) }.toSet()
+            } else {
                 visibleOwners.filterValues { it.binding() == binding }.keys
             }
             val entries = store.entries(visibleIds)
@@ -150,7 +155,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     loaded = true,
                     binding = binding,
                     ownerName = ownerName,
-                    unattributedLegacyCount = unattributed,
+                unattributedLegacyCount = if (binding == null) 0 else unattributed,
                     entries = entries,
                     documents = documents,
                     savedRevisions = documents.mapValues { it.value.revision },
@@ -197,10 +202,12 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     @Synchronized fun create(): String {
         check(state.value.loaded) { "Local notes are still loading" }
-        val binding = checkNotNull(activeBinding) { "请先登录当前服务器账号后再创建本机笔记" }
+        val binding = activeBinding
         val note = NoteDocument.create()
         store.save(note)
-        store.writeOwner(note.id, NoteOwner.of(binding, activeOwnerName))
+        // Logged-out/direct-editor mode keeps the pre-L09 device-local draft. It carries
+        // no guessed account; a later login will not claim it.
+        binding?.let { store.writeOwner(note.id, NoteOwner.of(it, activeOwnerName)) }
         publish(note)
         return note.id
     }
@@ -282,10 +289,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun importDocument(open: () -> InputStream): NoteDocument = withContext(Dispatchers.IO) {
         initialize()
-        val binding = checkNotNull(activeBinding) { "请先登录当前服务器账号后再导入本机笔记" }
+        val binding = activeBinding
         try {
             val imported = open().use(store::importDocument)
-            store.writeOwner(imported.id, NoteOwner.of(binding, activeOwnerName))
+            binding?.let { store.writeOwner(imported.id, NoteOwner.of(it, activeOwnerName)) }
             writes.withLock {
                 synchronized(this@NoteRepository) {
                     NoteEditHistory.initialOrNull(imported)?.let { histories[imported.id] = it }

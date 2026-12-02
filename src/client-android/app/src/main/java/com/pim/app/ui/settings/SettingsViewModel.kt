@@ -126,6 +126,7 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+    private var addressSaveFailed = false
 
     init {
         refresh(runProbe = false)
@@ -185,6 +186,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateApiAddress(value: String) {
+        addressSaveFailed = false
         val validation = ServerUrlValidator.validate(value)
         _state.update {
             it.copy(
@@ -198,6 +200,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Drops the uncommitted text edit and keeps the persisted server/session unchanged. */
     fun cancelApiAddressEdit() {
+        addressSaveFailed = false
         reloadPersistedServerState(
             apiError = null,
             apiStatus = "已取消未保存的地址修改。"
@@ -219,6 +222,7 @@ class SettingsViewModel @Inject constructor(
 
         return when (saveServerUrl(validation.normalizedUrl)) {
             SaveServerUrlResult.Success -> {
+                addressSaveFailed = false
                 reloadPersistedServerState(
                     apiError = null,
                     apiStatus = "API 地址已保存。"
@@ -226,6 +230,7 @@ class SettingsViewModel @Inject constructor(
                 true
             }
             SaveServerUrlResult.SessionClearFailed -> {
+                addressSaveFailed = true
                 reloadPersistedServerState(
                     apiError = "旧会话无法清除，请重试。",
                     apiStatus = "API 地址保存失败，无法清理旧会话。"
@@ -233,6 +238,7 @@ class SettingsViewModel @Inject constructor(
                 false
             }
             SaveServerUrlResult.CommitFailed -> {
+                addressSaveFailed = true
                 reloadPersistedServerState(
                     apiError = "API 地址无法写入本地设置，请重试。",
                     apiStatus = "API 地址保存失败。"
@@ -246,6 +252,15 @@ class SettingsViewModel @Inject constructor(
         val validation = ServerUrlValidator.validate(state.value.apiAddress)
         if (!validation.isValid) {
             _state.update { it.copy(apiError = validation.reasonCode, apiStatus = "请先输入有效的 API 地址。") }
+            return
+        }
+        if (addressSaveFailed) {
+            _state.update {
+                it.copy(
+                    apiError = "API 地址无法写入本地设置，请重试。",
+                    apiStatus = "请先重试保存地址或取消修改。",
+                )
+            }
             return
         }
         val originBeforeSave = extractOrigin(serverSettingsStore.getBaseUrl())
@@ -274,6 +289,15 @@ class SettingsViewModel @Inject constructor(
         val validation = ServerUrlValidator.validate(state.value.apiAddress)
         if (!validation.isValid) {
             _state.update { it.copy(apiError = validation.reasonCode, loginStatus = "请先保存有效的 API 地址。") }
+            return
+        }
+        if (addressSaveFailed) {
+            _state.update {
+                it.copy(
+                    apiError = "API 地址无法写入本地设置，请重试。",
+                    loginStatus = "请先重试保存地址或取消修改。",
+                )
+            }
             return
         }
 

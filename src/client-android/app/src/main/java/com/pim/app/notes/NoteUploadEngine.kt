@@ -34,14 +34,8 @@ class NoteUploadEngine(private val jobs: NoteUploadStore, private val materials:
         require(maxParts > 0 && snapshot.noteId == job.noteId && snapshot.revision == job.revision && snapshot.sizeBytes == job.totalBytes &&
             materialDigest(snapshot.inputJson) == job.inputSha256 &&
             materialDigest(snapshot.manifestJson) == job.manifestSha256) { "Fixed source changed" }
-        val begun = api.beginNoteMaterialUpload(BeginNoteMaterialUploadRequest(
-            baseVersionId = job.baseVersionId,
-            inputJson = snapshot.inputJson,
-            manifestJson = snapshot.manifestJson,
-            noteId = job.noteId,
-            storageConsent = true,
-            versionId = job.versionId,
-        )).let { requireData(it.code, it.data) }
+        val begun = api.beginNoteMaterialUpload(BeginNoteMaterialUploadRequest(job.baseVersionId, snapshot.inputJson,
+            snapshot.manifestJson, job.noteId, true, job.versionId)).let { requireData(it.code, it.data) }
         validate(begun, job, snapshot)
         require(begun.phase in setOf("Uploading", "Uploaded", "Conflict")) { "Unknown server phase" }
         if (begun.phase != "Uploading") return save(if (begun.hasConflict) NoteUploadPhase.Conflict else NoteUploadPhase.Uploaded, begun)

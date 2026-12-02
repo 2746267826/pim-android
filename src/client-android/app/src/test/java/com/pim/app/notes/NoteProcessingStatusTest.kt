@@ -9,6 +9,12 @@ import com.pim.core.contract.NoteProcessingTaskKind
 import com.pim.core.network.BoundUploadSession
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -108,6 +114,9 @@ class NoteProcessingStatusTest {
                 "errors": ["synthetic ASR warning"],
                 "failedItems": 1,
                 "hasResult": false,
+                "items": [
+                  {"key": "material-1", "state": "Succeeded"}
+                ],
                 "kind": "Asr",
                 "phase": "transcribing",
                 "revision": null,
@@ -125,6 +134,7 @@ class NoteProcessingStatusTest {
                 "errors": [],
                 "failedItems": 0,
                 "hasResult": false,
+                "items": [],
                 "kind": "Derived",
                 "phase": null,
                 "revision": null,
@@ -149,7 +159,8 @@ class NoteProcessingStatusTest {
             }
         """.trimIndent()
 
-        val view = NoteJson.decodeFromString<NoteProcessingStatusDto>(json)
+        val decoder = Json { ignoreUnknownKeys = true }
+        val view = decoder.decodeFromString(NoteProcessingStatusDto.serializer(), json)
             .toNoteProcessingStatusView(noteId, versionId)
 
         assertEquals(NoteProcessingState.PROCESSING, view.state)
@@ -562,18 +573,23 @@ class NoteProcessingStatusTest {
         hasResult: Boolean = false,
         phase: String? = null,
         waitingReason: String? = null,
-    ) = NoteProcessingChainDto(
-        completedItems = completed,
-        errors = emptyList(),
-        failedItems = 0,
-        hasResult = hasResult,
-        kind = kind,
-        phase = phase,
-        revision = null,
-        state = state,
-        taskCreated = true,
-        taskId = processingId,
-        totalItems = total,
-        waitingReason = waitingReason,
-    )
+    ): NoteProcessingChainDto {
+        val decoder = Json { ignoreUnknownKeys = true }
+        val wire = buildJsonObject {
+            put("completedItems", completed)
+            putJsonArray("errors") {}
+            put("failedItems", 0)
+            put("hasResult", hasResult)
+            putJsonArray("items") {}
+            put("kind", decoder.encodeToJsonElement(NoteProcessingTaskKind.serializer(), kind))
+            put("phase", phase?.let(::JsonPrimitive) ?: JsonNull)
+            put("revision", JsonNull)
+            put("state", decoder.encodeToJsonElement(NoteProcessingChainState.serializer(), state))
+            put("taskCreated", true)
+            put("taskId", processingId)
+            put("totalItems", total)
+            put("waitingReason", waitingReason?.let(::JsonPrimitive) ?: JsonNull)
+        }
+        return decoder.decodeFromJsonElement(NoteProcessingChainDto.serializer(), wire)
+    }
 }

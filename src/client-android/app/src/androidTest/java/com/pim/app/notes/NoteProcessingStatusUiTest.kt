@@ -11,6 +11,12 @@ import com.pim.core.contract.NoteProcessingChainState
 import com.pim.core.contract.NoteProcessingState
 import com.pim.core.contract.NoteProcessingStatusDto
 import com.pim.core.contract.NoteProcessingTaskKind
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -77,18 +83,23 @@ class NoteProcessingStatusUiTest {
         completed: Int,
         total: Int,
         waitingReason: String? = null,
-    ) = NoteProcessingChainDto(
-        completedItems = completed,
-        errors = emptyList(),
-        failedItems = 0,
-        hasResult = false,
-        kind = kind,
-        phase = null,
-        revision = null,
-        state = state,
-        taskCreated = true,
-        taskId = null,
-        totalItems = total,
-        waitingReason = waitingReason,
-    )
+    ): NoteProcessingChainDto {
+        val decoder = Json { ignoreUnknownKeys = true }
+        val wire = buildJsonObject {
+            put("completedItems", completed)
+            putJsonArray("errors") {}
+            put("failedItems", 0)
+            put("hasResult", false)
+            putJsonArray("items") {}
+            put("kind", decoder.encodeToJsonElement(NoteProcessingTaskKind.serializer(), kind))
+            put("phase", JsonNull)
+            put("revision", JsonNull)
+            put("state", decoder.encodeToJsonElement(NoteProcessingChainState.serializer(), state))
+            put("taskCreated", true)
+            put("taskId", JsonNull)
+            put("totalItems", total)
+            put("waitingReason", waitingReason?.let(::JsonPrimitive) ?: JsonNull)
+        }
+        return decoder.decodeFromJsonElement(NoteProcessingChainDto.serializer(), wire)
+    }
 }

@@ -156,6 +156,82 @@ class L09FirstRunLoginFlowTest {
     }
 
     @Test
+    fun firstRunAndSettingsMountTheSameServerAndLoginForms() {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("server-connection-form").assertExists()
+
+        // Validation is the same shared state logic on the formal first-run entry.
+        compose.onNodeWithTag("first-run-server").performTextReplacement("not-a-url")
+        compose.onNodeWithTag("first-run-connect").performScrollTo().performClick()
+        compose.onNodeWithTag("first-run-error")
+            .assertTextContains("地址问题：地址格式不正确")
+        assertEquals("", persistedBaseUrl())
+
+        // While the probe is pending, the draft is not persisted and the login
+        // form must not be shown for an unverified address.
+        dispatcher.probeDelayMillis = 5_000
+        compose.onNodeWithTag("first-run-server").performTextReplacement(mockBaseUrl())
+        compose.waitForIdle()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("first-run-connect").performScrollTo().performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("server-connection-status").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("server-connection-status").assertTextContains("正在连接")
+        assertTrue(
+            "pending first-run probe must not publish the address",
+            persistedBaseUrl().isBlank(),
+        )
+        assertTrue(
+            "pending first-run probe must not expose the login form",
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isEmpty(),
+        )
+
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+        }
+        dispatcher.probeDelayMillis = 0
+        compose.onNodeWithTag("account-credentials-form").assertExists()
+        compose.onNodeWithTag("login-username").performTextReplacement("alice")
+        compose.onNodeWithTag("login-password").performTextReplacement("alice-pass")
+        compose.waitForIdle()
+        closeSoftKeyboard()
+        compose.onNodeWithTag("login-submit").performScrollTo().performClick()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("pim-nav-today").fetchSemanticsNodes().isNotEmpty() &&
+                freshTokens().snapshot().ownerName == "alice"
+        }
+
+        // The formal Settings entry mounts the same address form and status tag.
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("server-connection-form").assertExists()
+        compose.onNodeWithTag("settings-api-address").performScrollTo()
+            .performTextReplacement("not-a-url")
+        compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithTag("settings-api-error")
+            .assertTextContains("地址问题：地址格式不正确")
+
+        compose.onNodeWithTag("settings-api-address").performTextReplacement(mockBaseUrl())
+        dispatcher.probeFail = true
+        compose.onNodeWithText("测试连接", useUnmergedTree = true).performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            val status = textOf("server-connection-status")
+            status.isNotBlank() && !status.contains("正在") && !status.contains("连接成功")
+        }
+
+        dispatcher.probeFail = false
+        compose.onNodeWithText("测试连接", useUnmergedTree = true).performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            textOf("server-connection-status").contains("连接成功")
+        }
+    }
+
+    @Test
     fun expiredSessionOfflineRestartKeepsTheOriginalAccountAndEntersToday() {
         dispatcher.loginExpirySeconds = 2L
         connectFirstRunAndLogin("alice", "alice-pass")
@@ -280,6 +356,13 @@ class L09FirstRunLoginFlowTest {
             .orEmpty()
     }
 
+    private fun textOf(tag: String): String {
+        val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull() ?: return ""
+        return node.config.getOrNull(SemanticsProperties.Text)
+            ?.joinToString(separator = " ") { it.text }
+            .orEmpty()
+    }
+
     private fun directNotes(accessToken: String): Pair<Int, String> {
         val request = Request.Builder()
             .url("${mockBaseUrl()}native-notes?offset=0&limit=20")
@@ -311,20 +394,45 @@ private class IsolatedAuthDispatcher : Dispatcher() {
     @Volatile
     var lastNotesAuthorization: String? = null
         private set
+    @Volatile
+    var probeDelayMillis = 0L
+    @Volatile
+    var probeFail = false
 
     override fun dispatch(request: RecordedRequest): MockResponse {
         requests += "${request.method} ${request.requestUrl?.encodedPath}"
         val path = request.requestUrl?.encodedPath ?: return notFound()
         return when {
-            request.method == "GET" && path == "/api/version" -> json(
-                """{"version":"26.12.0","capabilities":["mobileItemResultsV1","androidEmbedV1"]}"""
-            )
+            request.method == "GET" && path == "/api/version" -> {
+                if (probeDelayMillis > 0) Thread.sleep(probeDelayMillis)
+                if (probeFail) {
+                    json(
+                        """{"code":503,"message":"probe unavailable","data":null,"timestamp":"2026-12-02T00:00:00Z"}""",
+                        code = 503,
+                    )
+                } else {
+                    json(
+                        """{"version":"26.12.0","capabilities":["mobileItemResultsV1","androidEmbedV1"]}"""
+                    )
+                }
+            }
             request.method == "GET" && path == "/" -> MockResponse()
                 .setHeader("Content-Type", "text/html; charset=utf-8")
                 .setBody("<!doctype html><html><body><div id=\"root\"></div></body></html>")
             request.method == "POST" && path == "/api/v1/auth/login" -> login(request)
             request.method == "POST" && path == "/api/v1/auth/refresh" -> refresh(request)
             request.method == "GET" && path == "/api/v1/native-notes" -> notes(request)
+            request.method == "GET" && path == "/api/v1/status/summary" -> {
+                val accessToken = request.getHeader("Authorization")
+                    ?.removePrefix("Bearer ")
+                    ?.trim()
+                    .orEmpty()
+                if (accessToken in accessToAccount) {
+                    json("""{"code":0,"message":"ok","data":{},"timestamp":"2026-12-02T00:00:00Z"}""")
+                } else {
+                    unauthorized()
+                }
+            }
             else -> notFound()
         }
     }

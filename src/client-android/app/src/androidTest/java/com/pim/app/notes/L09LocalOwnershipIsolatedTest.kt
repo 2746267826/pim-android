@@ -25,6 +25,7 @@ import androidx.test.runner.lifecycle.Stage
 import com.pim.app.MainActivity
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
+import com.pim.app.recording.RecordingNotifications
 import com.pim.app.ui.root.RootSessionTestEntryPoint
 import com.pim.app.ui.settings.SettingsViewModel
 import com.pim.core.auth.TokenManager
@@ -283,6 +284,31 @@ class L09LocalOwnershipIsolatedTest {
                 "pendingPhase" to (pendingAfterServerSwitch?.phase?.name ?: ""),
             ),
         )
+
+        // A recording notification can open the direct editor without a verified
+        // identity. It must not resurrect Alice's note or retained upload jobs.
+        instrumentation.runOnMainSync {
+            context.startActivity(
+                RecordingNotifications.openIntent(context, noteId)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        editor = awaitEditor()
+        compose.waitUntil(30_000) { editor?.model?.selectedId?.value == null }
+        assertNull("无身份通知入口不得重新打开甲的本机草稿", editor!!.model.selectedId.value)
+        assertNoText(aliceTitle)
+        assertNoText(aliceBody)
+        openUploadHistory()
+        assertTrue(
+            "无身份通知入口不得显示甲的上传任务",
+            compose.onAllNodesWithTag("note-upload-${pending.id}").fetchSemanticsNodes().isEmpty(),
+        )
+        assertTrue(
+            "无身份通知入口的上传记录必须为空",
+            compose.onAllNodesWithText("暂无上传记录").fetchSemanticsNodes().isNotEmpty(),
+        )
+        compose.onNodeWithTag("note-upload-history-close").performClick()
+        finishEditor()
     }
 
     private fun connectFirstRunAndLogin(username: String) {

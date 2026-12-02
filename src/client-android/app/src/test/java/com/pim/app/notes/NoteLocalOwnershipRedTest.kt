@@ -106,6 +106,61 @@ class NoteLocalOwnershipRedTest {
     }
 
     @Test
+    fun identityRebindImmediatelyHidesThePreviousAccountView() = runBlocking {
+        repository.initialize(ALICE_BINDING)
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("Alice 切换前草稿").withBlocks(listOf(markdownBlock("Alice 的切换前正文")))
+        }
+        repository.checkpoint(id)
+        assertEquals(1, repository.state.value.documents.size)
+
+        repository.useIdentity(BOB_BINDING, "Bob")
+
+        assertTrue("rebind must drop old entries immediately", repository.state.value.entries.isEmpty())
+        assertTrue("rebind must drop old documents immediately", repository.state.value.documents.isEmpty())
+        assertEquals(BOB_BINDING, repository.state.value.binding)
+        assertFalse(repository.state.value.loaded)
+
+        repository.initialize(BOB_BINDING)
+        assertTrue("Bob must not receive Alice's document after loading", repository.state.value.documents.isEmpty())
+        assertFalse(repository.state.value.loadFailed)
+
+        repository.reload(ALICE_BINDING)
+        val restored = repository.state.value.documents.getValue(id)
+        assertEquals("Alice 切换前草稿", restored.title)
+        assertTrue(restored.blocks.any { it.string("text") == "Alice 的切换前正文" })
+    }
+
+    @Test
+    fun failedScopedLoadKeepsAnEmptyRetryableStateInsteadOfTheOldSnapshot() = runBlocking {
+        repository.initialize(ALICE_BINDING)
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("Alice 失败前草稿").withBlocks(listOf(markdownBlock("Alice 的失败前正文")))
+        }
+        repository.checkpoint(id)
+
+        repository.scopedLoadFault = { error("injected scoped load failure") }
+        repository.reload(BOB_BINDING)
+
+        assertTrue("failed rebind must be marked retryable", repository.state.value.loadFailed)
+        assertTrue("failed rebind must publish no old entries", repository.state.value.entries.isEmpty())
+        assertTrue("failed rebind must publish no old documents", repository.state.value.documents.isEmpty())
+        assertEquals(BOB_BINDING, repository.state.value.binding)
+
+        repository.scopedLoadFault = null
+        repository.reload(BOB_BINDING)
+        assertFalse("a retry must clear the bounded error state", repository.state.value.loadFailed)
+        assertTrue(repository.state.value.documents.isEmpty())
+
+        repository.reload(ALICE_BINDING)
+        val restored = repository.state.value.documents.getValue(id)
+        assertEquals("Alice 失败前草稿", restored.title)
+        assertTrue(restored.blocks.any { it.string("text") == "Alice 的失败前正文" })
+    }
+
+    @Test
     fun unattributedLegacyDraftIsNotShownToAnyAccountAndKeepsItsOriginalBytes() = runBlocking {
         val note = NoteDocument.create().withTitle("无法确认归属的旧稿")
         val notesRoot = File(root, "notes")
@@ -160,7 +215,11 @@ class NoteLocalOwnershipRedTest {
 
         assertEquals(1, state.forTarget(alice).jobs.size)
         assertEquals(0, state.forTarget(bob).jobs.size)
-        assertEquals("offline/local view keeps the single-user queue", 1, state.forTarget(null).jobs.size)
+        assertEquals(
+            "an unbound notification/direct editor must not see any retained job",
+            0,
+            state.forTarget(null).jobs.size,
+        )
     }
 
     private fun signIn(ownerId: String, ownerName: String) {

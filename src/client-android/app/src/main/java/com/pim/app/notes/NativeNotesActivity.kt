@@ -156,6 +156,9 @@ class NativeNotesActivity : ComponentActivity() {
                     },
                     readDocument = { model.notes.state.value.documents[it] }, onProblem = model::tell,
                     onChange = { id, change -> model.notes.update(id, change) },
+                    onDocumentBlocks = { id, blocks, change -> model.notes.updateDocumentBlocks(id, blocks, change) },
+                    inspectMaterials = { id -> model.notes.inspectInkMaterials(id) },
+                    retryInkMaterial = { id, blockId -> model.notes.retryInkMaterial(id, blockId) },
                     onRetry = model.notes::retry, photoFile = model.notes::photoFile,
                     onInsertPhoto = { id, anchor, capture ->
                         if (capture) takePhoto(id, anchor) else {

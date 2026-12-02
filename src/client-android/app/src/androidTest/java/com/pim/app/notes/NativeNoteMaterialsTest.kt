@@ -3,6 +3,7 @@ package com.pim.app.notes
 import android.Manifest
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.closeSoftKeyboard
@@ -156,7 +157,18 @@ class NativeNoteMaterialsTest {
 
     private fun finishNote() {
         compose.onNodeWithTag("note-finish").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1 }
+        try {
+            compose.waitUntil(15_000) { compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1 }
+        } catch (failure: Throwable) {
+            val finish = compose.onAllNodesWithTag("note-finish").fetchSemanticsNodes().singleOrNull()
+            throw AssertionError(
+                "finish confirmation did not open; actual busy=${model.busy.value}" +
+                    " | message=${model.message.value}" +
+                    " | finishNodes=${compose.onAllNodesWithTag("note-finish").fetchSemanticsNodes().size}" +
+                    " | finishDisabled=${finish?.config?.contains(SemanticsProperties.Disabled)}",
+                failure,
+            )
+        }
         compose.onNodeWithTag("note-confirm-finish").performClick()
         compose.waitUntil(15_000) { model.completion.value != null && !model.busy.value }
         compose.onNodeWithTag("note-continue-editing").performClick()

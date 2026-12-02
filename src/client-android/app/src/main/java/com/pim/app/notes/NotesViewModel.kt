@@ -81,6 +81,8 @@ class NotesViewModel @Inject constructor(
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
     val cloudNotesState = cloudNotes.state
+    /** Test seam: keeps the formal openCloudNote -> reload -> open path while replacing transport. */
+    @Volatile internal var cloudRestoreOverrideForTests: ((String) -> NoteDocument)? = null
     private var noteSearchGeneration = noteSearch.sessionIdentityChanges.value
     private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState(sessionGeneration = noteSearchGeneration))
     val noteSearchState = mutableNoteSearch.asStateFlow()
@@ -147,7 +149,7 @@ class NotesViewModel @Inject constructor(
         viewModelScope.launch {
             mutableBusy.value = true
             try {
-                val restored = cloudNotes.restore(noteId)
+                val restored = cloudRestoreOverrideForTests?.invoke(noteId) ?: cloudNotes.restore(noteId)
                 notes.reload()
                 open(restored.id)
                 onRestored(restored.id)

@@ -182,7 +182,7 @@ internal fun NoteDocument.withHistoryContent(content: JsonObject): NoteDocument 
     // 录音材料记账不是可撤销内容：撤销/重做只恢复正文，已计入的会话必须继续计入。
     val saved = source[NOTE_MATERIAL_SAVED_RECORDINGS]
     val restored = if (saved == null) content else JsonObject(content + (NOTE_MATERIAL_SAVED_RECORDINGS to saved))
-    return copy(source = JsonObject(restored + ("revision" to JsonPrimitive(revision + 1)))).also { it.validate() }
+    return copy(source = JsonObject(restored + ("revision" to JsonPrimitive(revision + 1)))).also { it.validateForSave() }
 }
 
 /**

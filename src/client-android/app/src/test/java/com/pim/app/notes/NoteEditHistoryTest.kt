@@ -6,6 +6,8 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,6 +62,24 @@ class NoteEditHistoryTest {
                 NoteEditHistory.MAX_HISTORY_BYTES
         )
         assertEquals(history.snapshots.lastIndex, history.cursor)
+    }
+
+    @Test fun undoOnDegradedInkNoteKeepsTheBrokenCardVerbatimAndRestoresOtherText() {
+        val first = markdownBlock("正文")
+        val broken = buildJsonObject {
+            put("id", newNoteId()); put("kind", "ink"); put("ink", JsonPrimitive("broken"))
+        }
+        val note = NoteDocument.create().withBlocks(listOf(first, broken))
+        var history = NoteEditHistory.initial(note)
+        val edited = note.withBlocks(listOf(
+            JsonObject(first + ("text" to JsonPrimitive("正文已改"))),
+            broken,
+        )).nextRevision()
+        history = history.record(edited, "markdown:${first.string("id")}", 1_000L)
+
+        val undone = edited.withHistoryContent(history.movedTo(0).current())
+        assertEquals("正文", undone.blocks[0].string("text"))
+        assertEquals("undo must preserve the same damaged card bytes", broken, undone.blocks[1])
     }
 
     @Test fun wholeDocumentUndoRedoSurvivesRepositoryRecreationAndCrossesBlockModes() = runBlocking {

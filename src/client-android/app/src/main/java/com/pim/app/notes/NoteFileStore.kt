@@ -8,6 +8,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -15,11 +16,16 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
@@ -29,6 +35,8 @@ data class NoteEntry(
     val damaged: Boolean = false,
     /** Specific, user-facing reason when this row could not be decoded; null for readable rows. */
     val readProblem: String? = null,
+    /** The note remains readable, but at least one ink card can only be preserved or repaired. */
+    val degraded: Boolean = false,
 )
 
 data class NoteImportQuarantineSummary(
@@ -38,6 +46,9 @@ data class NoteImportQuarantineSummary(
 
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
+    internal var noteManifestWriteHookForTest: (() -> Unit)? = null
+    internal var noteManifestAfterFsyncHookForTest: (() -> Unit)? = null
+    internal var noteManifestAfterFinishHookForTest: (() -> Unit)? = null
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
@@ -47,10 +58,13 @@ class NoteFileStore(private val root: File) {
     }
 
     fun readInsertion(token: String): NoteInsertion = NoteJson.decodeFromString<NoteInsertion>(
-        AtomicFile(insertionFile(token)).readFully().toString(Charsets.UTF_8)
+        committedBytes(insertionFile(token)).toString(Charsets.UTF_8)
     ).also { it.validate() }
 
-    fun removeInsertion(token: String) { AtomicFile(insertionFile(token)).delete() }
+    fun removeInsertion(token: String) {
+        val file = insertionFile(token)
+        locksFor(file).writer.withLock { AtomicFile(file).delete() }
+    }
 
     private fun insertionFile(token: String): File {
         require(validNoteId(token))
@@ -60,7 +74,17 @@ class NoteFileStore(private val root: File) {
     fun entries(): List<NoteEntry> = dedupeNoteEntries(
         readableFolders().filter { it.isDirectory && validNoteId(it.name) }
             .sortedByDescending { it.lastModified() }.map { folder ->
-                runCatching { read(folder.name).let { note -> NoteEntry(note.id, note.title) } }
+                runCatching {
+                    readRecoverable(folder.name).let { note ->
+                        NoteEntry(
+                            note.id,
+                            note.title,
+                            degraded = note.blocks.any { block ->
+                                block.string("kind") == "ink" && runCatching { inkOf(block) }.isFailure
+                            },
+                        )
+                    }
+                }
                     .getOrElse { error ->
                         NoteEntry(
                             id = folder.name,
@@ -84,12 +108,27 @@ class NoteFileStore(private val root: File) {
         return root.listFiles() ?: throw IOException("Notes root cannot be listed")
     }
 
-    fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
+    fun read(id: String) = NoteDocument.decode(committedBytes(File(directory(id), "note.json")).toString(Charsets.UTF_8))
         .also { require(it.id == id) }
+
+    /** Reads every intact block even when one ink payload is damaged; that card degrades alone. */
+    fun readRecoverable(id: String) = NoteDocument.decodeRecoverable(
+        committedBytes(File(directory(id), "note.json")).toString(Charsets.UTF_8),
+    ).also { require(it.id == id) }
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
         note.validate()
+        val manifest = File(directory(note.id), "note.json")
+        val locks = locksFor(manifest)
+        locks.writer.withLock {
+            locks.commit.writeLock().withLock {
+                installCloudDocumentLocked(note, files)
+            }
+        }
+    }
+
+    private fun installCloudDocumentLocked(note: NoteDocument, files: Map<String, ByteArray>) {
         val folder = directory(note.id)
         require(!folder.exists()) { "Local note already exists; refusing to replace it" }
         val expected = note.blocks.mapNotNull { block -> when (block.string("kind")) {
@@ -140,18 +179,20 @@ class NoteFileStore(private val root: File) {
     /** Returns null only when the entire stable-ID directory is definitely absent. */
     fun readForCreate(id: String): NoteDocument? {
         val folder = directory(id)
-        val folderAttributes = try {
-            Files.readAttributes(folder.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-        } catch (_: NoSuchFileException) {
-            return null
-        }
-        require(folderAttributes.isDirectory) { "Stable note target exists but is not a readable note directory" }
         val manifest = File(folder, "note.json")
         val backup = File(folder, "note.json.bak")
-        require(existsDefinitely(manifest) || existsDefinitely(backup)) {
-            "Stable note target already contains local material without a readable note manifest; refusing overwrite"
+        return locksFor(manifest).commit.readLock().withLock {
+            val folderAttributes = try {
+                Files.readAttributes(folder.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            } catch (_: NoSuchFileException) {
+                return@withLock null
+            }
+            require(folderAttributes.isDirectory) { "Stable note target exists but is not a readable note directory" }
+            require(existsDefinitely(manifest) || existsDefinitely(backup)) {
+                "Stable note target already contains local material without a readable note manifest; refusing overwrite"
+            }
+            read(id)
         }
-        return read(id)
     }
 
     private fun existsDefinitely(file: File): Boolean = try {
@@ -162,27 +203,162 @@ class NoteFileStore(private val root: File) {
     }
 
     @Synchronized fun save(note: NoteDocument) {
-        note.validate()
+        note.validateForSave()
         val folder = directory(note.id).apply { check(isDirectory || mkdirs()) }
-        val manifest = AtomicFile(File(folder, "note.json"))
-        if (manifest.baseFile.exists() || File(folder, "note.json.bak").exists()) {
-            val previous = read(note.id)
-            require(previous.revision < note.revision || previous.source == note.source) { "Refusing stale document write" }
+        val manifestFile = File(folder, "note.json")
+        locksFor(manifestFile).writer.withLock {
+            if (manifestFile.exists() || File(folder, "note.json.bak").exists()) {
+                val existing = readRecoverable(note.id)
+                require(existing.revision < note.revision || existing.source == note.source) {
+                    "Refusing stale document write"
+                }
+            }
+            prepareInk(note)
+            noteManifestWriteHookForTest?.let { hook ->
+                noteManifestWriteHookForTest = null
+                hook()
+            }
+            val afterFsync = noteManifestAfterFsyncHookForTest
+            noteManifestAfterFsyncHookForTest = null
+            val afterFinish = noteManifestAfterFinishHookForTest
+            noteManifestAfterFinishHookForTest = null
+            // The editable source is authoritative; previews are regenerable, version-specific projections.
+            atomicWrite(manifestFile, afterFsync, afterFinish) {
+                it.write(note.source.toString().toByteArray(Charsets.UTF_8))
+            }
         }
-        prepareInk(note)
-        // The editable source is authoritative; previews are regenerable, version-specific projections.
-        atomicWrite(File(folder, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
     }
 
     private fun prepareInk(note: NoteDocument, regenerate: Boolean = false) {
         val folder = directory(note.id)
         note.blocks.filter { it.string("kind") == "ink" }.forEach { block ->
+            // A damaged source card is preserved byte-for-byte. Its preview is a useful old
+            // projection, not a reason to rewrite either the source or the preview.
+            val ink = runCatching { inkOf(block) }.getOrNull() ?: return@forEach
             val target = File(folder, inkPath(block))
-            if (regenerate || !target.exists()) atomicWrite(target) { stream ->
-                val bitmap = InkRendering.bitmap(inkOf(block))
+            if (regenerate || !target.exists() || !isPngPreview(target)) atomicWrite(target) { stream ->
+                val bitmap = InkRendering.bitmap(ink)
                 try { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) } finally { bitmap.recycle() }
             }
         }
+    }
+
+    fun inspectInkMaterials(note: NoteDocument): Map<String, InkMaterialHealth> {
+        val savedById = runCatching { readRecoverable(note.id) }.getOrNull()
+            ?.blocks?.associateBy { it.string("id") }.orEmpty()
+        return note.blocks.filter { it.string("kind") == "ink" }.associate { block ->
+            block.string("id") to inspectInkMaterial(note.id, block, savedById[block.string("id")])
+        }
+    }
+
+    /**
+     * Classifies one card and repairs only the derived preview when the editable source is
+     * trustworthy. A same-card preview with a different source digest is never treated as current.
+     */
+    fun inspectInkMaterial(noteId: String, block: JsonObject): InkMaterialHealth {
+        val saved = runCatching { readRecoverable(noteId) }.getOrNull()
+            ?.blocks?.firstOrNull { it.string("id") == block.string("id") }
+        return inspectInkMaterial(noteId, block, saved)
+    }
+
+    private fun inspectInkMaterial(noteId: String, block: JsonObject, savedBlock: JsonObject?): InkMaterialHealth {
+        require(block.string("kind") == "ink") { "Not an ink block" }
+        val id = block.string("id")
+        val folder = directory(noteId)
+        val source = runCatching { inkOf(block) }.getOrNull()
+        val geometry = inkCardGeometry(block)
+        val expectedHash = runCatching { hash(block.getValue("ink").toString()) }.getOrNull()
+        val expected = expectedHash?.let { File(folder, inkPreviewPath(id, it)) }
+        val expectedUsable = expected != null && isUsablePreview(expected)
+        val recovered = readableCardPreviews(folder, id)
+            .filter { it.absolutePath != expected?.absolutePath }
+            .maxByOrNull { it.lastModified() }
+        val recoveredHash = recovered?.let(::previewHash)
+
+        if (source != null) {
+            if (expectedUsable) return InkMaterialHealth.healthy(id, expected, expectedHash, geometry)
+            if (savedBlock != block) {
+                // The card changed in memory but has not reached note.json yet. The older
+                // preview belongs to the previous source revision, not to a corrupt pair.
+                return InkMaterialHealth(
+                    blockId = id,
+                    problem = InkCardProblem.PreviewDamaged,
+                    sourceAvailable = true,
+                    canEdit = true,
+                    previewFile = recovered,
+                    expectedHash = expectedHash,
+                    geometry = geometry,
+                    message = "这张手写卡的新预览尚未生成，当前从有效原稿显示并继续编辑；保存或重试会重建预览。",
+                )
+            }
+            if (recovered != null) {
+                return InkMaterialHealth(
+                    blockId = id,
+                    problem = InkCardProblem.PairMismatch,
+                    sourceAvailable = true,
+                    canEdit = false,
+                    previewFile = recovered,
+                    expectedHash = expectedHash,
+                    recoveredHash = recoveredHash,
+                    geometry = geometry,
+                    message = "这张手写卡的原稿与现有旧图摘要不一致；当前只读显示同卡已核验旧图。" +
+                        "请核对卡片身份、来源和摘要后重建预览。",
+                )
+            }
+            val rebuilt = runCatching { rebuildInkPreview(noteId, block) }.getOrNull()
+            if (rebuilt != null && isUsablePreview(rebuilt)) {
+                return InkMaterialHealth.healthy(id, rebuilt, expectedHash, geometry)
+            }
+            return InkMaterialHealth(
+                blockId = id,
+                problem = InkCardProblem.PreviewDamaged,
+                sourceAvailable = true,
+                canEdit = true,
+                expectedHash = expectedHash,
+                geometry = geometry,
+                message = "这张手写卡的预览缺失或损坏，当前从有效原稿显示并继续编辑；预览重建失败时可重试。",
+            )
+        }
+
+        val oldImage = if (expectedUsable) expected else recovered
+        val oldHash = if (expectedUsable) expectedHash else recoveredHash
+        val oldGeometry = geometry ?: previewGeometry(oldImage)
+        if (oldImage != null) {
+            return InkMaterialHealth(
+                blockId = id,
+                problem = InkCardProblem.SourceDamaged,
+                sourceAvailable = false,
+                canEdit = false,
+                previewFile = oldImage,
+                expectedHash = expectedHash,
+                recoveredHash = oldHash,
+                geometry = oldGeometry,
+                message = "这张手写卡的原稿无法读取；已原位只读显示同卡可靠旧图。" +
+                    "仅暂停这张卡写入，其他正文和正常卡片仍可编辑。",
+            )
+        }
+        return InkMaterialHealth(
+            blockId = id,
+            problem = InkCardProblem.Unavailable,
+            sourceAvailable = false,
+            canEdit = false,
+            expectedHash = expectedHash,
+            geometry = geometry,
+            message = "这张手写卡的原稿和旧图都不可用；原位占位并暂停这张卡写入，其他正文仍可编辑。修复原稿后可重试。",
+        )
+    }
+
+    /** Rebuilds only the derived preview for the same card id and keeps older previews intact. */
+    @Synchronized
+    fun rebuildInkPreview(noteId: String, block: JsonObject): File {
+        require(block.string("kind") == "ink") { "Not an ink block" }
+        val ink = inkOf(block)
+        val target = File(directory(noteId), inkPath(block))
+        atomicWrite(target) { stream ->
+            val bitmap = InkRendering.bitmap(ink)
+            try { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) } finally { bitmap.recycle() }
+        }
+        return target
     }
 
     fun importPhoto(id: String, input: InputStream): JsonObject {
@@ -220,6 +396,12 @@ class NoteFileStore(private val root: File) {
         require(validNoteId(asset))
         return listOf("jpg", "png", "webp").map { File(directory(id), "assets/$asset.$it") }.firstOrNull { it.isFile }
             ?: File(directory(id), "assets/$asset.jpg")
+    }
+
+    fun inkPreviewFile(noteId: String, blockId: String, hash: String?): File? {
+        require(validNoteId(noteId) && validNoteId(blockId))
+        if (hash == null || !hash.matches(Regex("[0-9a-f]{64}"))) return null
+        return File(directory(noteId), inkPreviewPath(blockId, hash))
     }
 
     @Synchronized fun exportDocument(note: NoteDocument, output: OutputStream) {
@@ -391,13 +573,105 @@ class NoteFileStore(private val root: File) {
 
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
 
-    private fun atomicWrite(file: File, write: (OutputStream) -> Unit) {
+    /**
+     * Android 14 AtomicFile.finishWrite() only logs a failed final rename, while API 26-29
+     * writes the base file directly and only logs a failed .bak deletion. This writer uses a
+     * private .new staging file on every API level, verifies the exact committed bytes, and
+     * refuses to report success while a legacy .bak could roll the next read back.
+     * Readers bypass AtomicFile.openRead(), which promotes .bak over a confirmed base file.
+     */
+    private fun atomicWrite(
+        file: File,
+        afterFsync: (() -> Unit)? = null,
+        afterFinish: (() -> Unit)? = null,
+        write: (OutputStream) -> Unit,
+    ) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
-        val atomic = AtomicFile(file)
-        val stream = atomic.startWrite()
-        try { write(stream); stream.fd.sync(); atomic.finishWrite(stream) }
-        catch (error: Exception) { atomic.failWrite(stream); throw error }
+        val locks = locksFor(file)
+        locks.writer.withLock {
+            val legacy = File(file.path + ".bak")
+            retireLegacyBackup(file, legacy, locks)
+            val staged = File(file.path + ".new")
+            if (staged.isFile && !staged.delete()) {
+                throw IOException("Cannot remove stale atomic staging file: ${staged.name}")
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var stream: FileOutputStream? = null
+            try {
+                val opened = FileOutputStream(staged)
+                stream = opened
+                val output = DigestOutputStream(opened, digest)
+                write(output)
+                output.flush()
+                opened.fd.sync()
+                opened.close()
+                stream = null
+                afterFsync?.invoke()
+                locks.commit.writeLock().withLock {
+                    if (!staged.renameTo(file)) {
+                        throw IOException("Atomic write was not confirmed on disk: ${file.name}")
+                    }
+                }
+            } catch (error: Exception) {
+                stream?.let { runCatching { it.close() } }
+                if (staged.isFile) runCatching { staged.delete() }
+                throw error
+            }
+            afterFinish?.invoke()
+            val actual = runCatching {
+                locks.commit.readLock().withLock {
+                    file.inputStream().use { input ->
+                        val actualDigest = MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            actualDigest.update(buffer, 0, count)
+                        }
+                        actualDigest.digest()
+                    }
+                }
+            }.getOrNull()
+            if (actual == null || !MessageDigest.isEqual(digest.digest(), actual)) {
+                throw IOException("Atomic write was not confirmed on disk: ${file.name}")
+            }
+            // A backup that survives the final replacement is a recoverable older revision to
+            // AtomicFile.openRead(). Never report this state as a durable save; the retry path
+            // retires it first and verifies the deletion.
+            if (legacy.exists()) {
+                throw IOException("Atomic write left a stale backup: ${legacy.name}")
+            }
+        }
     }
+
+    /**
+     * Runs with the writer lock held, so an in-flight .new file is never touched. A legacy
+     * .bak is recovered only when the base file is absent; otherwise it is retired only after
+     * a verified delete. This prevents API 26-29's surviving .bak from rolling back a base
+     * file that was already confirmed as the new revision.
+     */
+    private fun retireLegacyBackup(file: File, legacy: File, locks: AtomicFileLocks) {
+        if (!legacy.exists()) return
+        locks.commit.writeLock().withLock {
+            if (!legacy.exists()) return@withLock
+            if (!file.exists()) {
+                check(legacy.renameTo(file)) { "Cannot recover legacy atomic file ${file.name}" }
+            } else {
+                check(legacy.delete() && !legacy.exists()) {
+                    "Cannot retire stale atomic backup ${legacy.name}"
+                }
+            }
+        }
+    }
+
+    private fun committedBytes(file: File): ByteArray =
+        locksFor(file).commit.readLock().withLock {
+            if (!file.isFile) {
+                val legacy = File(file.path + ".bak")
+                if (legacy.isFile) return@withLock legacy.readBytes()
+            }
+            file.readBytes()
+        }
 
     private fun retainImportFailure(staging: File, importRoot: File, id: String): Boolean {
         if (!importRoot.isDirectory && !importRoot.mkdirs()) return false
@@ -446,6 +720,18 @@ class NoteFileStore(private val root: File) {
         .sumOf { it.length() }
 
     companion object {
+        private val atomicFileLocks = ConcurrentHashMap<String, AtomicFileLocks>()
+
+        private class AtomicFileLocks {
+            val writer = ReentrantLock()
+            val commit = ReentrantReadWriteLock()
+        }
+
+        private fun locksFor(file: File): AtomicFileLocks {
+            val key = runCatching { file.canonicalPath }.getOrElse { file.absoluteFile.normalize().path }
+            return atomicFileLocks.computeIfAbsent(key) { AtomicFileLocks() }
+        }
+
         const val MAX_PHOTO_BYTES = 32 * 1024 * 1024L
         const val MAX_CLOUD_RESTORE_BYTES = 192L * 1024 * 1024
         const val MAX_QUARANTINE_ENTRIES = 2
@@ -461,7 +747,51 @@ class NoteFileStore(private val root: File) {
         private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
         private fun photoExtension(mime: String?): String = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
         internal fun photoPath(block: JsonObject): String = "assets/${block.string("assetId")}.${photoExtension(block["mimeType"]?.jsonPrimitive?.content)}"
-        internal fun inkPath(block: JsonObject): String = "assets/${block.string("id")}-${hash(block.getValue("ink").toString())}.png"
+        internal fun inkPath(block: JsonObject): String =
+            inkPreviewPath(block.string("id"), hash(block.getValue("ink").toString()))
+        internal fun inkPreviewPath(blockId: String, hash: String): String = "assets/$blockId-$hash.png"
+        private fun isPngPreview(file: File): Boolean {
+            if (!file.isFile || file.length() < PNG_SIGNATURE.size) return false
+            val header = ByteArray(PNG_SIGNATURE.size)
+            val count = file.inputStream().use { input ->
+                var total = 0
+                while (total < header.size) {
+                    val read = input.read(header, total, header.size - total)
+                    if (read < 0) break
+                    total += read
+                }
+                total
+            }
+            return count == header.size && header.contentEquals(PNG_SIGNATURE)
+        }
+        private fun isUsablePreview(file: File): Boolean {
+            if (!isPngPreview(file)) return false
+            return runCatching {
+                val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+                val bitmap = BitmapFactory.decodeFile(file.path, options) ?: return@runCatching false
+                bitmap.recycle()
+                true
+            }.getOrDefault(false)
+        }
+        private fun previewGeometry(file: File?): InkCardGeometry? {
+            if (file == null) return null
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, options)
+            val width = options.outWidth
+            val height = options.outHeight
+            if (width <= 0 || height <= 0) return null
+            return InkCardGeometry(width.toFloat(), height.toFloat())
+        }
+        private fun readableCardPreviews(folder: File, blockId: String): List<File> {
+            val assets = File(folder, "assets")
+            if (!assets.isDirectory) return emptyList()
+            val pattern = Regex("^${Regex.escape(blockId)}-[0-9a-f]{64}\\.png$")
+            return assets.listFiles().orEmpty()
+                .filter { it.isFile && pattern.matches(it.name) && isUsablePreview(it) }
+                .sortedBy { it.lastModified() }
+        }
+        private fun previewHash(file: File): String =
+            file.name.removeSuffix(".png").substringAfterLast('-')
         private fun validArchivePath(path: String): Boolean =
             path == path.trim() && !path.startsWith('/') && !path.contains('\\') &&
                 path.split('/').all { it.isNotEmpty() && it != "." && it != ".." }

@@ -60,19 +60,25 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val editHistory = NoteEditHistoryStore(File(notesRoot, ".edit-history"))
     private val migrationLinks = LegacyQuickNoteMigrationStore(File(context.noBackupFilesDir, "legacy-quicknote-migrations"))
     private val histories = mutableMapOf<String, NoteEditHistory>()
+    private val displacedBlocks = mutableMapOf<String, DisplacedDocumentBlocks>()
     private val mutableState = MutableStateFlow(NotesState())
     val state = mutableState.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pending = Channel<String>(Channel.UNLIMITED)
     private val initialization = Mutex()
     private val writes = Mutex()
-    private var firstReadFailures = 0
-    private var refreshFailures = 0
-
+    internal var backgroundSaves = true
+    /**
+     * Test seam: runs after a retry has read the repository's latest revision and before it
+     * computes or publishes the same-card repair. It stays outside the repository monitor so
+     * a test can publish a newer body revision inside that window.
+     */
+    @Volatile internal var afterInkRetryLatestRead: (() -> Unit)? = null
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
         scope.launch {
             for (id in pending) {
+                if (!backgroundSaves) continue
                 try {
                     checkpoint(id)
                 } catch (error: Exception) {
@@ -92,7 +98,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             if (state.value.loaded) return@withLock
             try {
                 val entries = store.entries()
-                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
+                val documents = entries.filterNot { it.damaged }.associate { it.id to store.readRecoverable(it.id) }
                 runCatching { store.recoverAbandonedImports() }
                 val importQuarantine = runCatching { store.importQuarantineSummary() }
                     .getOrDefault(NoteImportQuarantineSummary())
@@ -116,7 +122,6 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 synchronized(this@NoteRepository) {
                     histories.clear()
                     histories.putAll(restoredHistories)
-                    firstReadFailures = 0
                     mutableState.value = NotesState(
                         loaded = true,
                         entries = entries,
@@ -150,52 +155,122 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     suspend fun reload() = withContext(Dispatchers.IO) {
-        initialization.withLock {
-            try {
-                val entries = store.entries()
-                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-                val restored = mutableMapOf<String, NoteEditHistory>()
-                documents.forEach { (id, document) ->
-                    if (NoteEditHistory.canStore(document)) {
-                        runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+        writes.withLock {
+            initialization.withLock {
+                try {
+                    val entries = store.entries()
+                    val diskDocuments = entries.filterNot { it.damaged }
+                        .associate { it.id to store.readRecoverable(it.id) }
+                    val diskHistories = mutableMapOf<String, NoteEditHistory>()
+                    val diskUnavailable = mutableMapOf<String, NoteHistoryUnavailableReason>()
+                    diskDocuments.forEach { (id, document) ->
+                        if (!NoteEditHistory.canStore(document)) {
+                            diskUnavailable[id] = NoteHistoryUnavailableReason.SnapshotTooLarge
+                        } else if (!editHistory.exists(id)) {
+                            diskHistories[id] = NoteEditHistory.initial(document)
+                        } else {
+                            val restored = runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()
+                            if (restored == null || restored.noteId != id) {
+                                diskUnavailable[id] = NoteHistoryUnavailableReason.DamagedJournal
+                            } else {
+                                diskHistories[id] = restored
+                            }
+                        }
                     }
+                    synchronized(this@NoteRepository) {
+                        val before = state.value
+                        val dirtyIds = before.documents.values.mapNotNull { document ->
+                            document.id.takeIf {
+                                before.savedRevisions[it] != document.revision ||
+                                    it in before.errors ||
+                                    it in before.saveProblems
+                            }
+                        }.filterTo(mutableSetOf()) { id ->
+                            // Keep an unsaved draft while its note folder still exists, and always
+                            // keep a brand-new note that has never reached disk. A previously saved
+                            // note whose folder was removed is a deletion, not a draft to resurrect.
+                            File(notesRoot, id).isDirectory || before.savedRevisions[id] == null
+                        }
+                        val mergedDocuments = LinkedHashMap<String, NoteDocument>()
+                        val mergedEntries = mutableListOf<NoteEntry>()
+                        before.entries.forEach { entry ->
+                            if (entry.id in dirtyIds) {
+                                val document = before.documents[entry.id] ?: return@forEach
+                                mergedDocuments[entry.id] = document
+                                mergedEntries += entry
+                            }
+                        }
+                        before.documents.forEach { (id, document) ->
+                            if (id in dirtyIds && id !in mergedDocuments) {
+                                mergedDocuments[id] = document
+                                mergedEntries += NoteEntry(
+                                    id,
+                                    document.title,
+                                    degraded = document.blocks.any { block ->
+                                        block.string("kind") == "ink" && runCatching { inkOf(block) }.isFailure
+                                    },
+                                )
+                            }
+                        }
+                        entries.forEach { entry ->
+                            if (entry.id !in dirtyIds) {
+                                mergedEntries += entry
+                                diskDocuments[entry.id]?.let { mergedDocuments[entry.id] = it }
+                            }
+                        }
+
+                        histories.keys.removeAll { it !in dirtyIds }
+                        histories.putAll(diskHistories.filterKeys { it !in dirtyIds })
+                        displacedBlocks.keys.removeAll { it !in dirtyIds }
+                        val mergedSavedRevisions = diskDocuments
+                            .filterKeys { it !in dirtyIds }
+                            .mapValues { it.value.revision }
+                            .toMutableMap()
+                        dirtyIds.forEach { id ->
+                            val saved = before.savedRevisions[id]
+                            if (saved == null) mergedSavedRevisions.remove(id) else mergedSavedRevisions[id] = saved
+                        }
+                        val mergedHistoryUnavailable = diskUnavailable
+                            .filterKeys { it !in dirtyIds }
+                            .toMutableMap()
+                        dirtyIds.forEach { id ->
+                            before.historyUnavailable[id]?.let { mergedHistoryUnavailable[id] = it }
+                        }
+                        mutableState.value = before.copy(
+                            loaded = true,
+                            entries = mergedEntries,
+                            documents = mergedDocuments,
+                            savedRevisions = mergedSavedRevisions,
+                            editHistory = mergedDocuments.mapValues { (id, _) ->
+                                histories[id]?.takeIf { it.matches(mergedDocuments.getValue(id)) }?.availability()
+                                    ?: before.editHistory[id]
+                                    ?: NoteHistoryAvailability()
+                            },
+                            historyUnavailable = mergedHistoryUnavailable,
+                            errors = before.errors.filterTo(mutableSetOf()) { it in dirtyIds },
+                            saveProblems = before.saveProblems.filterKeys { it in dirtyIds },
+                            loadFailed = false,
+                            loadFailure = null,
+                            refreshFailure = null,
+                        )
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    synchronized(this@NoteRepository) {
+                        // Keep entries/documents as they are: an update failure must never replace
+                        // the already displayed list or lose the browsing position (A10 L48–49).
+                        val record = recordReadFailure(NoteLibraryReadScope.Refresh, error)
+                        mutableState.value = state.value.copy(
+                            refreshFailure = NoteLibraryLoadFailure(
+                                scope = NoteLibraryReadScope.Refresh,
+                                reason = record.reason,
+                                attempt = record.attempt,
+                            ),
+                        )
+                    }
+                    throw error
                 }
-                synchronized(this@NoteRepository) {
-                    histories.clear()
-                    histories.putAll(restored)
-                    firstReadFailures = 0
-                    refreshFailures = 0
-                    // A successful reread replaces the whole list from disk. Because rows are
-                    // keyed by note id and this never appends, a retry cannot duplicate a row.
-                    mutableState.value = state.value.copy(
-                        loaded = true,
-                        entries = entries,
-                        documents = documents,
-                        savedRevisions = documents.mapValues { it.value.revision },
-                        editHistory = documents.mapValues { (id, _) ->
-                            histories[id]?.availability() ?: NoteHistoryAvailability()
-                        },
-                        loadFailed = false,
-                        loadFailure = null,
-                        refreshFailure = null,
-                    )
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                synchronized(this@NoteRepository) {
-                    // Keep entries/documents as they are: an update failure must never replace the
-                    // already displayed list or lose the browsing position (A10 L48–49).
-                    val record = recordReadFailure(NoteLibraryReadScope.Refresh, error)
-                    mutableState.value = state.value.copy(
-                        refreshFailure = NoteLibraryLoadFailure(
-                            scope = NoteLibraryReadScope.Refresh,
-                            reason = record.reason,
-                            attempt = record.attempt,
-                        ),
-                    )
-                }
-                throw error
             }
         }
     }
@@ -228,9 +303,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private fun recordReadFailure(scope: NoteLibraryReadScope, error: Exception): NoteLibraryReadFailureRecord {
         val attempt = when (scope) {
-            NoteLibraryReadScope.FirstRead -> ++firstReadFailures
-            NoteLibraryReadScope.Refresh -> ++refreshFailures
             NoteLibraryReadScope.Note -> 1
+            else -> state.value.readFailures.count { it.scope == scope } + 1
         }
         val record = NoteLibraryReadFailureRecord(
             scope = scope,
@@ -306,8 +380,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     internal fun resetInMemoryStateForTest() {
         synchronized(this@NoteRepository) {
             histories.clear()
-            firstReadFailures = 0
-            refreshFailures = 0
+            displacedBlocks.clear()
             mutableState.value = NotesState()
         }
     }
@@ -331,7 +404,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         // 普通编辑保持旧语义：内容没变的 no-op 不产生修订，也不推进编辑时钟。
         if (transformed.source == old.source) return
         // 内容变更按本次用户保存时刻推进“最后编辑”；后台组包、prepare、上传和处理不经过这里。
-        commit(transformed.withLastEditedAt(System.currentTimeMillis()))
+        commit(id, transformed.withLastEditedAt(System.currentTimeMillis()))
     }
 
     /**
@@ -348,7 +421,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         val contentChanged = transformed.source != old.source
         if (!contentChanged && !advanceEditClock) return
         // 首次纳入新材料时即使正文（source）没变也要推进编辑时钟；其余情况只记账内容。
-        commit(if (advanceEditClock) transformed.withLastEditedAt(System.currentTimeMillis()) else transformed)
+        commit(id, if (advanceEditClock) transformed.withLastEditedAt(System.currentTimeMillis()) else transformed)
     }
 
     /**
@@ -367,20 +440,122 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         val transformed = transform(old)
         val fresh = sessionIds.distinct().filter { it !in old.materialSavedRecordings }
         if (fresh.isEmpty()) {
-            if (transformed.source != old.source) commit(transformed)
+            if (transformed.source != old.source) commit(id, transformed)
             return false
         }
-        commit(transformed.withMaterialSavedRecordings(fresh, savedAtMillis))
+        commit(id, transformed.withMaterialSavedRecordings(fresh, savedAtMillis))
         return true
     }
 
-    private fun commit(transformed: NoteDocument) {
+    private fun commit(id: String, transformed: NoteDocument) {
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
         val next = transformed.nextRevision()
-        next.validate()
+        next.validateForSave()
+        next.validateInkTransitionFrom(old, displacedBlocks[id]?.blocks?.keys.orEmpty())
         publish(next)
     }
 
+    /**
+     * Applies the single-document editor projection. Only a replacement selected across a
+     * material may retire blocks; those originals are stashed so editor undo can bring the
+     * same identities and bytes back.
+     */
+    @Synchronized
+    fun updateDocumentBlocks(id: String, edited: List<JsonObject>, change: DocumentStructureChange?) {
+        val old = checkNotNull(state.value.documents[id]) { "Document is not loaded; refusing an untracked edit" }
+        val stashBefore = displacedBlocks[id] ?: DisplacedDocumentBlocks()
+        val result = old.applyDocumentBlocks(edited, change, stashBefore)
+        if (result.displaced.isEmpty) displacedBlocks.remove(id) else displacedBlocks[id] = result.displaced
+        if (result.document.source == old.source) return
+        val oldIds = old.blocks.map { it.string("id") }.toSet()
+        val restoredFromStash = result.document.blocks.map { it.string("id") }.filter { id -> id !in oldIds && id in stashBefore.blocks }
+        val next = result.document.nextRevision()
+        next.validateForSave()
+        next.validateInkTransitionFrom(old, restoredFromStash.toSet())
+        publish(next)
+    }
+
+    suspend fun inspectInkMaterials(id: String): Map<String, InkMaterialHealth> = withContext(Dispatchers.IO) {
+        val note = synchronized(this@NoteRepository) { state.value.documents[id] }
+            ?: store.readRecoverable(id)
+        store.inspectInkMaterials(note)
+    }
+
+    /**
+     * Re-reads the same card from note.json after an external repair. A valid source unlocks
+     * the card and rebuilds only its derived preview; every other block keeps its current text.
+     */
+    suspend fun retryInkMaterial(
+        id: String,
+        blockId: String,
+        afterDiskRead: () -> Unit = {},
+    ): Map<String, InkMaterialHealth> =
+        withContext(Dispatchers.IO) {
+            val current = synchronized(this@NoteRepository) { state.value.documents[id] }
+                ?: throw IllegalArgumentException("Document is not loaded")
+            require(current.blocks.any { it.string("id") == blockId && it.string("kind") == "ink" })
+            val disk = runCatching { store.readRecoverable(id) }.getOrNull()
+            val diskBlock = disk?.blocks?.firstOrNull { it.string("id") == blockId && it.string("kind") == "ink" }
+            val diskValid = diskBlock?.let { runCatching { inkOf(it) }.isSuccess } == true
+            afterDiskRead()
+            writes.withLock {
+                var applied: NoteDocument? = null
+                while (applied == null) {
+                    val latest = synchronized(this@NoteRepository) { state.value.documents[id] }
+                        ?: throw IllegalArgumentException("Document is not loaded")
+                    val latestBlock = latest.blocks.firstOrNull {
+                        it.string("id") == blockId && it.string("kind") == "ink"
+                    }
+                    afterInkRetryLatestRead?.invoke()
+                    val repair = if (diskBlock != null && diskValid && latestBlock != null) {
+                        val latestValid = runCatching { inkOf(latestBlock) }.isSuccess
+                        if (!latestValid && diskBlock != latestBlock) {
+                            latest.replaceBlock(blockId) { checkNotNull(diskBlock) }.nextRevision().also {
+                                it.validateForSave()
+                                it.validateInkTransitionFrom(latest)
+                            }
+                        } else {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                    applied = synchronized(this@NoteRepository) {
+                        val observed = state.value.documents[id]
+                            ?: throw IllegalArgumentException("Document is not loaded")
+                        when {
+                            // A body edit or reload published a different snapshot after the
+                            // repair was computed. Discard it and merge into the newer snapshot.
+                            observed !== latest -> null
+                            repair != null -> {
+                                publish(repair)
+                                repair
+                            }
+                            else -> observed
+                        }
+                    }
+                }
+                val stable = checkNotNull(applied)
+                val block = stable.blocks.firstOrNull {
+                    it.string("id") == blockId && it.string("kind") == "ink"
+                }
+                if (block != null && runCatching { inkOf(block) }.isSuccess) {
+                    runCatching { store.rebuildInkPreview(id, block) }
+                }
+                store.inspectInkMaterials(stable)
+            }
+        }
+
     fun retry(id: String) { pending.trySend(id) }
+    internal fun setNoteManifestWriteHookForTest(hook: (() -> Unit)?) {
+        store.noteManifestWriteHookForTest = hook
+    }
+    internal fun setNoteManifestAfterFsyncHookForTest(hook: (() -> Unit)?) {
+        store.noteManifestAfterFsyncHookForTest = hook
+    }
+    internal fun setNoteManifestAfterFinishHookForTest(hook: (() -> Unit)?) {
+        store.noteManifestAfterFinishHookForTest = hook
+    }
     fun photoFile(noteId: String, assetId: String) = store.photoFile(noteId, assetId)
     fun saveInsertion(anchor: NoteInsertion) = store.saveInsertion(anchor)
     fun readInsertion(token: String) = store.readInsertion(token)
@@ -390,14 +565,14 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         writes.withLock {
             // Capture the note and its journal under the same repository lock. A history
             // snapshot can then never be paired with a different note revision.
-            val (note, history) = synchronized(this@NoteRepository) {
+            val (note, history, savedRevision) = synchronized(this@NoteRepository) {
                 val note = checkNotNull(state.value.documents[id])
                 val history = histories[id]?.takeIf {
                     it.matches(note) && NoteEditHistory.canStore(note)
                 }
-                note to history
+                Triple(note, history, state.value.savedRevisions[id])
             }
-            if (state.value.savedRevisions[id] != note.revision) store.save(note)
+            if (savedRevision != note.revision) store.save(note)
             val preserveDamagedJournal = state.value.historyUnavailable[id] ==
                 NoteHistoryUnavailableReason.DamagedJournal
             if (history != null) editHistory.save(history)
@@ -527,6 +702,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             .withLastEditedAt(System.currentTimeMillis())
         val nextHistory = history.movedTo(target, next.revision)
         histories[id] = nextHistory
+        displacedBlocks.remove(id)
         publish(next, recordHistory = false)
         return true
     }
@@ -563,7 +739,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 NoteEditHistory.initialOrNull(note)?.let { histories[note.id] = it }
             }
         }
-        val entries = listOf(NoteEntry(note.id, note.title)) + old.entries.filterNot { it.id == note.id }
+        val degraded = note.blocks.any { block ->
+            block.string("kind") == "ink" && runCatching { inkOf(block) }.isFailure
+        }
+        val entries = listOf(NoteEntry(note.id, note.title, degraded = degraded)) +
+            old.entries.filterNot { it.id == note.id }
         val availability = histories[note.id]?.takeIf { it.matches(note) }?.availability()
         val unavailable = when {
             availability != null -> old.historyUnavailable - note.id

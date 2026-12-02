@@ -705,9 +705,11 @@ class NativeNoteUploadTest {
             compose.onAllNodesWithTag("note-conflict-refresh-${job.id}").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("note-conflict-refresh-${job.id}").performScrollTo().performClick()
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("note-upload-conflict-server-${job.id}").fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("note-conflict-keep-server-${job.id}").fetchSemanticsNodes().isNotEmpty()
         }
+        assertTrue("服务器当前版本摘要必须指向冲突另一端：${textOf("note-upload-conflict-server-${job.id}")}",
+            textOf("note-upload-conflict-server-${job.id}").contains(fixture.versionB))
         compose.onNodeWithTag("note-conflict-merge-preview-${job.id}").performScrollTo().performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("note-conflict-merge-summary-${job.id}").fetchSemanticsNodes().isNotEmpty()
@@ -813,9 +815,11 @@ class NativeNoteUploadTest {
             compose.onAllNodesWithTag("note-conflict-refresh-${serverSide.job.id}").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("note-conflict-refresh-${serverSide.job.id}").performScrollTo().performClick()
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("note-upload-conflict-server-${serverSide.job.id}").fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("note-conflict-keep-server-${serverSide.job.id}").fetchSemanticsNodes().isNotEmpty()
         }
+        assertTrue("服务器当前版本摘要必须指向冲突另一端：${textOf("note-upload-conflict-server-${serverSide.job.id}")}",
+            textOf("note-upload-conflict-server-${serverSide.job.id}").contains(serverSide.versionB))
         compose.onNodeWithTag("note-conflict-keep-server-${serverSide.job.id}").performScrollTo().performClick()
         compose.waitUntil(60_000) {
             val job = jobs.read(serverSide.job.id)

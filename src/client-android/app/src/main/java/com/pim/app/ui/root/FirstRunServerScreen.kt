@@ -35,6 +35,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class FirstRunServerUiState(
     val form: ServerAddressFieldState = ServerAddressFieldState(),
@@ -135,7 +137,7 @@ class FirstRunServerViewModel @Inject constructor(
             val probeResult = try {
                 connectionProbe.probe(target)
             } catch (cancelled: CancellationException) {
-                cancellationCleanupGate?.invoke()
+                withContext(NonCancellable) { cancellationCleanupGate?.invoke() }
                 serverSettingsStore.discardStagedBaseUrl()
                 throw cancelled
             } catch (failure: Exception) {

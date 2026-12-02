@@ -303,10 +303,10 @@ class NativeNoteC13SavedRecordingContinueTest {
         assertEquals(continued.id, archived.id)
         assertEquals(continued.samples, archived.samples)
         assertEquals(listOf(1, 2), archived.chunks.map { it.segment }.distinct())
-        assertEquals(
-            originalSha,
-            sha256(File(archiveRoot, "$noteId/recordings/${continued.id}/${originalChunk.fileName}").readBytes()),
+        val archivedOriginalSha = sha256(
+            File(archiveRoot, "$noteId/recordings/${continued.id}/${originalChunk.fileName}").readBytes(),
         )
+        assertEquals(originalSha, archivedOriginalSha)
 
         // Reopen the same note from the formal library after reloading the live repository from
         // the restored disk state (not from its pre-delete in-memory document).
@@ -317,6 +317,8 @@ class NativeNoteC13SavedRecordingContinueTest {
         val reopened = awaitEditor()
         compose.waitUntil(15_000) { reopened.model.selectedId.value == noteId }
         compose.waitUntil(15_000) { reopened.model.notes.state.value.documents[noteId]?.title == title }
+        val reopenedNote = checkNotNull(reopened.model.notes.state.value.documents[noteId])
+        assertEquals(secondSaveAt, reopenedNote.lastEditedAtMillis)
 
         val evidence = buildJsonObject {
             put("noteId", noteId)
@@ -335,13 +337,27 @@ class NativeNoteC13SavedRecordingContinueTest {
             put("originalSha256", originalSha)
             put("appendedSha256", sha256(appendedAudio.readBytes()))
             put("listedLastModifiedAt", listed.lastModifiedAt)
+            put("archivedOriginalSha256", archivedOriginalSha)
+            put("archivedSamples", archived.samples)
+            put("archivedSegments", archived.chunks.map { it.segment }.distinct().joinToString(","))
+            put("restoredLastEditedAtMillis", checkNotNull(restored.lastEditedAtMillis))
+            put("freshLastEditedAtMillis", checkNotNull(fresh.lastEditedAtMillis))
+            put("reopenedNoteId", checkNotNull(reopened.model.selectedId.value))
+            put("reopenedTitle", reopenedNote.title)
+            put("reopenedLastEditedAtMillis", checkNotNull(reopenedNote.lastEditedAtMillis))
             put("deviceModel", android.os.Build.MODEL)
             put("deviceSdk", android.os.Build.VERSION.SDK_INT)
         }
+        val evidenceText = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), evidence)
         val marker = File(context.noBackupFilesDir, "phase2-c13/clock.json")
         marker.parentFile?.mkdirs()
-        marker.writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), evidence))
-        println("C13 evidence ${marker.absolutePath} $evidence")
+        marker.writeText(evidenceText)
+        // The a04-search harness collects files/native-note-upload-qa; the a02-07 harness
+        // collects no_backup/phase2-c13. Write both so the same original ships either way.
+        val collected = File(context.filesDir, "native-note-upload-qa/phase2-c13-clock.json")
+        collected.parentFile?.mkdirs()
+        collected.writeText(evidenceText)
+        println("C13 evidence ${collected.absolutePath} $evidence")
     }
 
     private fun finishNote(label: String) {

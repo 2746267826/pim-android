@@ -12,6 +12,7 @@ import androidx.test.espresso.Espresso.closeSoftKeyboard
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -382,6 +383,182 @@ class NativeNotePhotoActionsTest {
         val derived = model.notes.photoDisplayFile(note().id, note().blocks.single { it.string("id") == photoId })
         assertTrue(derived.isFile)
         assertFalse(derived.readBytes().contentEquals(originalBytes))
+    }
+
+    @Test fun noteManifestWriteFailureKeepsPhotoDraftAndRetriesToDurableReopen() {
+        var stage = "setup"
+        var noteId = ""
+        var photoId = ""
+        var assetId = ""
+        var originalSha = ""
+        var beforeNoteSha = ""
+        var afterNoteSha = ""
+        var derivedPath = ""
+        var faultPath = ""
+        var hookDerivedObserved = false
+        var hookOriginalReadable = false
+        var editorOpenAfterFailure = false
+        val evidenceDir = File(compose.activity.filesDir, "native-note-photo-forensics").apply { mkdirs() }
+        val evidence = File(evidenceDir, "photo-edit-manifest-write-failure.txt")
+        try {
+            create()
+            noteId = note().id
+            val originalBytes = syntheticPhoto()
+            val photo = importPhoto(originalBytes)
+            photoId = photo.string("id")
+            assetId = photo.string("assetId")
+            val originalFile = model.notes.photoFile(noteId, assetId)
+            originalSha = materialDigest(originalFile.inputStream())
+            val folder = File(compose.activity.noBackupFilesDir, "notes/$noteId")
+            val noteJson = File(folder, "note.json")
+            val fault = File(folder, "note.json.new")
+            faultPath = fault.path
+            saved()
+            val noteBytesBeforeFailure = noteJson.readBytes()
+            beforeNoteSha = materialDigest(noteBytesBeforeFailure.inputStream())
+
+            stage = "edit-photo"
+            openPhotoEditor(photoId)
+            dragCorner(0f, 0f, 0.2f, 0.2f)
+            compose.onNodeWithTag("photo-edit-draw").performClick()
+            compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
+                down(center)
+                moveBy(Offset(60f, 40f), 120)
+                up()
+            }
+            compose.waitForIdle()
+
+            stage = "arm-note-manifest-fault"
+            model.notes.setNoteManifestWriteHookForTest {
+                val derived = File(folder, ".derived").listFiles()
+                    .orEmpty()
+                    .filter { it.isFile && it.name.startsWith("$photoId-") }
+                hookDerivedObserved = derived.isNotEmpty()
+                derivedPath = derived.firstOrNull()?.path.orEmpty()
+                hookOriginalReadable = originalFile.isFile && originalFile.length() == originalBytes.size.toLong()
+                check(hookOriginalReadable) { "Original photo disappeared before note.json write" }
+                check(hookDerivedObserved) { "Derived photo was not generated before note.json write" }
+                check(fault.mkdirs()) { "Could not arm note.json write failure at ${fault.path}" }
+            }
+            compose.onNodeWithTag("photo-edit-save").performClick()
+
+            stage = "await-editor-error"
+            try {
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithTag("photo-edit-error").fetchSemanticsNodes().isNotEmpty()
+                }
+            } catch (failure: ComposeTimeoutException) {
+                throw AssertionError(
+                    "note.json write failure was reported as a successful save: " +
+                        "editorOpen=${compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()}, " +
+                        "saved=${model.notes.state.value.savedRevisions[noteId] == note().revision}, " +
+                        "errors=${model.notes.state.value.errors.contains(noteId)}, " +
+                        "faultExists=${fault.isDirectory}, derivedExists=${File(derivedPath).isFile}",
+                    failure,
+                )
+            }
+            editorOpenAfterFailure = compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()
+            compose.onNodeWithTag("photo-editor").assertIsDisplayed()
+            compose.onNodeWithTag("photo-edit-error").assertTextContains("未保存", substring = true)
+
+            stage = "verify-failed-save-retained-draft"
+            assertTrue("The exact note.json write fault must remain visible", fault.isDirectory)
+            assertArrayEquals(
+                "The failed checkpoint must not replace note.json",
+                noteBytesBeforeFailure,
+                noteJson.readBytes(),
+            )
+            assertNotEquals(
+                "A failed note.json write must not advance the saved revision",
+                note().revision,
+                model.notes.state.value.savedRevisions[noteId],
+            )
+            assertTrue(originalFile.isFile)
+            assertArrayEquals(originalBytes, originalFile.readBytes())
+            val editedBlock = note().blocks.single { it.string("id") == photoId }
+            val edit = requireNotNull(PhotoEdit.parse(editedBlock))
+            assertNotEquals(PhotoCrop.Full, edit.crop)
+            assertTrue(edit.strokes.isNotEmpty())
+            val derived = File(folder, ".derived/$photoId-${edit.digest()}.jpg")
+            derivedPath = derived.path
+            assertTrue("The generated derived photo must survive the failed write", derived.isFile)
+            assertFalse(derived.readBytes().contentEquals(originalBytes))
+            assertTrue("Original must be readable when note.json fails", hookOriginalReadable)
+            assertTrue("Derived must exist when note.json fails", hookDerivedObserved)
+
+            stage = "clear-fault-and-retry"
+            assertTrue(fault.delete())
+            compose.onNodeWithTag("photo-edit-save").performClick()
+            compose.waitUntil(20_000) {
+                !model.busy.value &&
+                    compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isEmpty() &&
+                    model.notes.state.value.savedRevisions[noteId] == note().revision
+            }
+            saved()
+            assertEquals(edit, PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
+            assertTrue(originalFile.isFile)
+            assertArrayEquals(originalBytes, originalFile.readBytes())
+            afterNoteSha = materialDigest(noteJson.inputStream())
+            assertNotEquals("A successful retry must write the edited note.json", beforeNoteSha, afterNoteSha)
+
+            stage = "disk-readback"
+            val diskNote = NoteFileStore(File(compose.activity.noBackupFilesDir, "notes")).read(noteId)
+            assertEquals(edit, PhotoEdit.parse(diskNote.blocks.single { it.string("id") == photoId }))
+
+            stage = "back-to-list-and-reopen"
+            compose.onNodeWithContentDescription("返回记录列表").performClick()
+            compose.waitUntil(5_000) { model.selectedId.value == null }
+            runBlocking { model.notes.reload() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("note-open-$noteId").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+            compose.onNodeWithTag("note-open-$noteId").performClick()
+            compose.waitUntil(10_000) {
+                model.selectedId.value == noteId &&
+                    !model.busy.value &&
+                    model.notes.state.value.savedRevisions[noteId] == note().revision
+            }
+            val reopened = note().blocks.single { it.string("id") == photoId }
+            assertEquals(edit, PhotoEdit.parse(reopened))
+            assertEquals(assetId, reopened.string("assetId"))
+            assertArrayEquals(originalBytes, model.notes.photoFile(noteId, assetId).readBytes())
+            assertTrue(File(folder, ".derived/$photoId-${edit.digest()}.jpg").isFile)
+            stage = "done"
+        } finally {
+            model.notes.setNoteManifestWriteHookForTest(null)
+            runCatching {
+                val noteSaved = noteId.isNotEmpty() &&
+                    runCatching {
+                        model.notes.state.value.savedRevisions[noteId] ==
+                            model.notes.state.value.documents[noteId]?.revision
+                    }.getOrDefault(false)
+                val editorOpen = runCatching {
+                    compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+                evidence.writeText(
+                    buildString {
+                        appendLine("stage=$stage")
+                        appendLine("noteId=$noteId")
+                        appendLine("photoId=$photoId")
+                        appendLine("assetId=$assetId")
+                        appendLine("originalSha256=$originalSha")
+                        appendLine("noteShaBefore=$beforeNoteSha")
+                        appendLine("noteShaAfter=$afterNoteSha")
+                        appendLine("faultPath=$faultPath")
+                        appendLine("derivedPath=$derivedPath")
+                        appendLine("hookOriginalReadable=$hookOriginalReadable")
+                        appendLine("hookDerivedObserved=$hookDerivedObserved")
+                        appendLine("editorOpenAtObservation=$editorOpenAfterFailure")
+                        appendLine("editorOpenAtFinish=$editorOpen")
+                        appendLine("noteSavedAtFinish=$noteSaved")
+                        appendLine("saveProblem=${model.notes.state.value.saveProblems[noteId]}")
+                        appendLine("faultExists=${faultPath.isNotEmpty() && File(faultPath).exists()}")
+                        appendLine("derivedExists=${derivedPath.isNotEmpty() && File(derivedPath).isFile}")
+                    },
+                )
+            }
+        }
     }
 
     private fun create() {

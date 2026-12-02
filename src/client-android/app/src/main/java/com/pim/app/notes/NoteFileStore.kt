@@ -31,6 +31,7 @@ data class NoteImportQuarantineSummary(
 
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
+    internal var noteManifestWriteHookForTest: (() -> Unit)? = null
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
@@ -142,6 +143,10 @@ class NoteFileStore(private val root: File) {
             require(previous.revision < note.revision || previous.source == note.source) { "Refusing stale document write" }
         }
         prepareInk(note)
+        noteManifestWriteHookForTest?.let { hook ->
+            noteManifestWriteHookForTest = null
+            hook()
+        }
         // The editable source is authoritative; previews are regenerable, version-specific projections.
         atomicWrite(File(folder, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
     }

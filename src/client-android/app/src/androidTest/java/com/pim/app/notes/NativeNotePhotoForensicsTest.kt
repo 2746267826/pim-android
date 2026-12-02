@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -225,7 +226,9 @@ class NativeNotePhotoForensicsTest {
         val aiPhoto = aiPhotos.single()
         assertEquals(fixture.photoId, aiPhoto.string("id"))
         assertTrue(aiPhoto.getValue("hasEdit").jsonPrimitive.boolean)
-        assertEquals(fixture.edit, PhotoEdit.parse(Json.parseToJsonElement(aiPhoto.string("editJson")).jsonObject))
+        val aiEdit = Json.parseToJsonElement(aiPhoto.string("editJson")).jsonObject
+        assertEquals(fixture.edit, PhotoEdit.fromJson(aiEdit))
+        assertEquals(fixture.edit, PhotoEdit.parse(JsonObject(mapOf(PhotoEdit.KEY to aiEdit))))
         assertEquals(1, ai.getValue("manifestPhotos").jsonArray.size)
         val snapshotImages = ai.getValue("snapshot").jsonObject.getValue("images").jsonArray.map { it.jsonObject }
         assertEquals(1, snapshotImages.size)
@@ -266,35 +269,98 @@ class NativeNotePhotoForensicsTest {
         assertArrayEquals(fixture.originalBytes, serverPhotoBytes)
 
         returnToLibrary()
+        val library = libraryModel()
         val folder = File(context.noBackupFilesDir, "notes/${fixture.noteId}")
         val moved = File(context.noBackupFilesDir, "notes/${fixture.noteId}-pre-restore-${System.currentTimeMillis()}")
         assertTrue("Local note folder must exist before simulating an empty cache", folder.isDirectory)
         assertTrue(folder.renameTo(moved))
         assertFalse(folder.exists())
+        runBlocking { library.notes.reload() }
+        compose.waitUntil(10_000) {
+            val state = library.notes.state.value
+            state.loaded && state.documents[fixture.noteId] == null &&
+                state.entries.none { it.id == fixture.noteId }
+        }
+        qaEvent("cloud-restore-empty-cache", "noteId" to fixture.noteId)
 
+        compose.waitUntil(30_000) { !library.cloudNotesState.value.loading }
+        val listReadsBefore = nativeNoteReads("list")
         compose.onNodeWithTag("notes-library").performScrollToNode(hasText("刷新"))
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("刷新") and hasClickAction() and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("刷新").performClick()
         compose.waitUntil(90_000) {
-            runCatching {
-                compose.onNodeWithTag("notes-library")
-                    .performScrollToNode(hasTestTag("cloud-note-open-${fixture.noteId}"))
-                compose.onAllNodes(hasTestTag("cloud-note-open-${fixture.noteId}") and isEnabled())
-                    .fetchSemanticsNodes().isNotEmpty()
-            }.getOrDefault(false)
+            val state = library.cloudNotesState.value
+            state.problem != null || state.entries.any { it.summary.noteId == fixture.noteId }
         }
+        val refreshed = library.cloudNotesState.value
+        assertEquals("Cloud note refresh failed: problem=${refreshed.problem}, message=${library.message.value}",
+            null, refreshed.problem)
+        assertTrue("Cloud list must contain the uploaded note after refresh",
+            refreshed.entries.any { it.summary.noteId == fixture.noteId })
+        val listReads = nativeNoteReads("list")
+        assertTrue("Page refresh must issue a native-note list request: before=$listReadsBefore after=$listReads",
+            listReads > listReadsBefore)
+        qaEvent(
+            "cloud-restore-list-read",
+            "noteId" to fixture.noteId,
+            "listReadsBefore" to listReadsBefore,
+            "listReadsAfter" to listReads,
+        )
+
+        compose.onNodeWithTag("notes-library")
+            .performScrollToNode(hasTestTag("cloud-note-open-${fixture.noteId}"))
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("cloud-note-open-${fixture.noteId}") and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        val currentReadsBefore = nativeNoteReads("current", fixture.noteId)
         compose.onNodeWithTag("cloud-note-open-${fixture.noteId}").performScrollTo().performClick()
-        compose.waitUntil(90_000) {
-            instrumentation.runOnMainSync {
-                editor = ActivityLifecycleMonitorRegistry.getInstance()
-                    .getActivitiesInStage(Stage.RESUMED)
-                    .filterIsInstance<NativeNotesActivity>()
-                    .firstOrNull()
+        qaEvent("cloud-restore-card-clicked", "noteId" to fixture.noteId,
+            "currentReadsBefore" to currentReadsBefore)
+        try {
+            compose.waitUntil(90_000) {
+                instrumentation.runOnMainSync {
+                    editor = ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<NativeNotesActivity>()
+                        .firstOrNull()
+                }
+                editor?.let {
+                    it.model.selectedId.value == fixture.noteId &&
+                        it.model.notes.state.value.documents[fixture.noteId] != null && !it.model.busy.value
+                } == true
             }
-            editor?.let {
-                it.model.selectedId.value == fixture.noteId &&
-                    it.model.notes.state.value.documents[fixture.noteId] != null && !it.model.busy.value
-            } == true
+        } catch (error: Throwable) {
+            qaEvent(
+                "cloud-restore-failed",
+                "noteId" to fixture.noteId,
+                "busy" to library.busy.value,
+                "message" to library.message.value,
+                "problem" to library.cloudNotesState.value.problem,
+            )
+            throw AssertionError(
+                "Cloud card did not enter the formal restore path: busy=${library.busy.value}, " +
+                    "message=${library.message.value}, problem=${library.cloudNotesState.value.problem}, " +
+                    "currentReadsBefore=$currentReadsBefore, " +
+                    "currentReadsAfter=${nativeNoteReads("current", fixture.noteId)}",
+                error,
+            )
         }
+        val currentReads = nativeNoteReads("current", fixture.noteId)
+        assertTrue(
+            "Formal cloud card restore must issue a current-version request: " +
+                "before=$currentReadsBefore after=$currentReads",
+            currentReads > currentReadsBefore,
+        )
+        qaEvent(
+            "cloud-restore-current-read",
+            "noteId" to fixture.noteId,
+            "currentReadsBefore" to currentReadsBefore,
+            "currentReadsAfter" to currentReads,
+        )
         compose.waitForIdle()
         assertTrue(folder.exists())
         assertTrue(folder.isDirectory)
@@ -596,6 +662,18 @@ class NativeNotePhotoForensicsTest {
         ).build()
         return ApiClientProvider(client, Json { ignoreUnknownKeys = true }, settings).noteUploadApiService(binding)
     }
+
+    private fun libraryModel(): NotesViewModel {
+        val activity = compose.activity
+        return ViewModelProvider(activity, activity.defaultViewModelProviderFactory)[NotesViewModel::class.java]
+    }
+
+    private fun nativeNoteReads(kind: String, noteId: String? = null): Int =
+        qa("summary").getValue("nativeNoteReads").jsonArray.map { it.jsonObject }
+            .count { read ->
+                read.string("kind") == kind && (noteId == null ||
+                    read.string("path").endsWith("/$noteId/current"))
+            }
 
     private fun qa(path: String): JsonObject {
         val origin = PimServerEndpoints.from(base).trustedOrigin

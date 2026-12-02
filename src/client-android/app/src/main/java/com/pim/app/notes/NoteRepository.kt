@@ -79,6 +79,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     internal var identityCaptureGate: (suspend () -> Unit)? = null
     internal var reloadCaptureGate: (suspend () -> Unit)? = null
     internal var diskReadGate: (suspend () -> Unit)? = null
+    internal var checkpointGate: (suspend (NoteDocument) -> Unit)? = null
 
     private data class PendingNoteWrite(
         val binding: BoundUploadSession?,
@@ -582,6 +583,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 }
                 note to history
             }
+            checkpointGate?.invoke(note)
             if (state.value.savedRevisions[id] != note.revision) saveNote(note)
             val preserveDamagedJournal = state.value.historyUnavailable[id] ==
                 NoteHistoryUnavailableReason.DamagedJournal

@@ -539,6 +539,157 @@ class L09LocalOwnershipIsolatedTest {
         assertArrayEquals("材料文件必须原字节保留", materialBytes, material.readBytes())
     }
 
+    @Test
+    fun regularCheckpointAndPendingSaverRevalidateDamagedOwnerSidecar() {
+        val marker = "L09C" + UUID.randomUUID().toString().replace("-", "").take(10)
+        val titleV1 = "待写归属 v1 $marker"
+        val bodyV1 = "已落盘正文 v1 $marker"
+        val titleV2 = "待写归属 v2 $marker"
+        val bodyV2 = "未落盘正文 v2 $marker"
+        val ownershipProblem = "本机归属文件不可读或身份不符，原文保留且未写入。"
+
+        connectFirstRunAndLogin("notes-qa-alice")
+        openNotes()
+        val noteId = createDraft(titleV1, bodyV1)
+        val activity = checkNotNull(editor)
+        val notes = activity.model.notes
+        val savedV1 = notes.state.value.savedRevisions.getValue(noteId)
+
+        val folder = File(context.noBackupFilesDir, "notes/$noteId")
+        val owner = File(folder, "owner.json")
+        val manifest = File(folder, "note.json")
+        val material = File(folder, "recording.m4a").apply { writeBytes(byteArrayOf(21, 22, 23, 24)) }
+        val noteV1Bytes = manifest.readBytes()
+        val materialFiles = folder.listFiles().orEmpty()
+            .filter { it.isFile && it.name !in setOf("owner.json", "note.json") }
+            .associate { it.name to it.readBytes() }
+        assertTrue("正式创建必须留下归属 sidecar", owner.isFile)
+
+        val checkpointEntered = CompletableDeferred<Unit>()
+        val releaseCheckpoint = CompletableDeferred<Unit>()
+        val damagedOwnerBytes = "{damaged owner during checkpoint".toByteArray()
+        try {
+            notes.checkpointGate = { pending ->
+                if (pending.title == titleV2) {
+                    checkpointEntered.complete(Unit)
+                    releaseCheckpoint.await()
+                }
+            }
+            compose.runOnUiThread {
+                notes.update(noteId) {
+                    it.withTitle(titleV2).withBlocks(listOf(markdownBlock(bodyV2)))
+                }
+            }
+            runBlocking { withTimeout(30_000) { checkpointEntered.await() } }
+
+            // The editor and its in-memory pending revision stay live while the
+            // sidecar is damaged. The automatic pending consumer is already inside
+            // checkpoint and must re-read ownership before touching note.json.
+            owner.writeBytes(damagedOwnerBytes)
+            assertTrue(NoteFileStore(File(context.noBackupFilesDir, "notes")).ownerState(noteId) is NoteOwnerState.Damaged)
+            notes.checkpointGate = null
+            releaseCheckpoint.complete(Unit)
+
+            compose.waitUntil(30_000) {
+                notes.state.value.saveProblems[noteId] == ownershipProblem
+            }
+            assertEquals("失败修订仍保留供诊断", titleV2, notes.state.value.documents.getValue(noteId).title)
+            assertEquals("失败不得推进 savedRevisions", savedV1, notes.state.value.savedRevisions[noteId])
+
+            compose.onNodeWithTag("note-document").performScrollToNode(
+                hasText("保存失败", substring = true),
+            )
+            compose.onAllNodesWithText("保存失败", substring = true).printToLog("L09CheckpointFailure")
+            assertTrue(
+                "正式编辑页必须显示保存失败",
+                compose.onAllNodesWithText("保存失败", substring = true).fetchSemanticsNodes().isNotEmpty(),
+            )
+            assertTrue(
+                "正式编辑页必须显示明确归属错误",
+                compose.onAllNodesWithText(ownershipProblem, substring = true).fetchSemanticsNodes().isNotEmpty(),
+            )
+            assertTrue(
+                "保存失败后必须提供可重试入口",
+                compose.onAllNodesWithText("重试本地保存").fetchSemanticsNodes().isNotEmpty(),
+            )
+            compose.onNodeWithText("重试本地保存").performClick()
+            compose.waitForIdle()
+            assertTrue(
+                "重试仍必须显示归属错误",
+                compose.onAllNodesWithText(ownershipProblem, substring = true).fetchSemanticsNodes().isNotEmpty(),
+            )
+
+            val explicit = runBlocking { runCatching { notes.checkpoint(noteId) } }
+            assertTrue("普通 checkpoint 也必须 fail closed", explicit.isFailure)
+            assertEquals(ownershipProblem, explicit.exceptionOrNull()?.message)
+
+            assertArrayEquals("损坏的 owner.json 必须原字节保留", damagedOwnerBytes, owner.readBytes())
+            assertArrayEquals("note.json 必须保持 v1", noteV1Bytes, manifest.readBytes())
+            materialFiles.forEach { (name, bytes) ->
+                assertArrayEquals("材料 $name 必须原字节保留", bytes, File(folder, name).readBytes())
+            }
+            assertArrayEquals(
+                "已建立的录音材料也必须原字节保留",
+                materialFiles.getValue(material.name),
+                material.readBytes(),
+            )
+            qaEvent(
+                "checkpoint-owner-sidecar",
+                mapOf(
+                    "noteId" to noteId,
+                    "savedRevision" to notes.state.value.savedRevisions.getValue(noteId).toString(),
+                    "pendingTitle" to notes.state.value.documents.getValue(noteId).title,
+                    "problem" to notes.state.value.saveProblems.getValue(noteId),
+                ),
+            )
+        } finally {
+            notes.checkpointGate = null
+            releaseCheckpoint.complete(Unit)
+        }
+
+        // Formal retry-load and direct-entry paths remain fail closed.
+        finishEditor()
+        compose.runOnUiThread { mainNotesModel().retryNotesLoad() }
+        compose.waitUntil(30_000) {
+            val state = mainNotesModel().notes.state.value
+            state.loaded && !state.documents.containsKey(noteId) && !state.entries.any { it.id == noteId }
+        }
+        compose.onNodeWithTag("pim-nav-today").performClick()
+        compose.waitForIdle()
+        openNotes()
+        awaitNoListTitle(titleV1, noteId)
+
+        instrumentation.runOnMainSync {
+            context.startActivity(
+                NativeNotesActivity.intent(context, noteId, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
+        }
+        editor = awaitEditor()
+        compose.waitUntil(30_000) { editor?.model?.selectedId?.value == null }
+        assertNull("损坏归属后的直达入口不得打开正文", editor!!.model.selectedId.value)
+        assertNoText(titleV1)
+        assertNoText(bodyV1)
+        finishEditor()
+
+        logoutToLoginGate()
+        loginAtGate("notes-qa-bob")
+        openNotes()
+        awaitNoListTitle(titleV1, noteId)
+        awaitNoListTitle(titleV2, noteId)
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
+        compose.onNodeWithTag("notes-search").performTextReplacement(marker)
+        awaitNoListTitle(titleV1, noteId)
+        awaitNoListTitle(titleV2, noteId)
+        compose.onNodeWithTag("notes-search").performTextReplacement("")
+
+        assertArrayEquals("最终 owner.json 仍须为损坏原字节", damagedOwnerBytes, owner.readBytes())
+        assertArrayEquals("最终 note.json 仍须为 v1", noteV1Bytes, manifest.readBytes())
+        materialFiles.forEach { (name, bytes) ->
+            assertArrayEquals("最终材料 $name 仍须原字节", bytes, File(folder, name).readBytes())
+        }
+    }
+
     private fun connectFirstRunAndLogin(username: String) {
         compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isNotEmpty()

@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonObject
 data class CloudNoteEntry(val summary: NativeNoteSummaryDto, val problem: String? = null)
 data class CloudNotesState(
     val loaded: Boolean = false,
+    val binding: BoundUploadSession? = null,
     val entries: List<CloudNoteEntry> = emptyList(),
     val loading: Boolean = false,
     val unsupported: Boolean = false,
@@ -50,6 +51,8 @@ class CloudNoteRepository @Inject constructor(
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(CloudNotesState())
     val state = mutableState.asStateFlow()
+    /** Deterministic test seam; production leaves it null. */
+    internal var beforePublishGate: (suspend () -> Unit)? = null
 
     fun target(): CloudNoteTarget? = runCatching {
         val origin = PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
@@ -91,6 +94,7 @@ class CloudNoteRepository @Inject constructor(
                     offset += data.items.size
                     require(data.items.size <= PAGE_SIZE && offset <= total && offset < MAX_NOTES)
                 } while (offset < total && collected.size < MAX_NOTES)
+                beforePublishGate?.invoke()
                 checkCurrent(target)
                 mutableState.value = CloudNotesState(loaded = true, entries = collected)
             } catch (error: CancellationException) { throw error }

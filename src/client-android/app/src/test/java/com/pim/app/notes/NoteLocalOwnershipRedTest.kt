@@ -501,6 +501,82 @@ class NoteLocalOwnershipRedTest {
     }
 
     @Test
+    fun checkpointAndPendingSaverRejectDamagedOwnerSidecarWithoutChangingBytes() = runBlocking {
+        repository.useIdentity(ALICE_BINDING, "Alice")
+        repository.initialize()
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("已落盘 v1").withBlocks(listOf(markdownBlock("已落盘正文 v1")))
+        }
+        repository.checkpoint(id)
+        val savedV1 = repository.state.value.savedRevisions.getValue(id)
+
+        val notesRoot = File(root, "notes")
+        val noteJson = File(notesRoot, "$id/note.json")
+        val noteV1Bytes = noteJson.readBytes()
+        val ownerJson = File(notesRoot, "$id/owner.json")
+        val materials = NoteMaterialStore.at(root)
+        val materialInput = materials.create(repository.state.value.documents.getValue(id), emptyList())
+        materials.prepare(materialInput.id)
+        val materialBytes = materials.uploadSnapshot(materialInput.id).files.associate { file ->
+            file.sha256 to File(root, "note-material-versions/blobs/${file.sha256}").readBytes()
+        }
+
+        val checkpointEntered = CompletableDeferred<Unit>()
+        val releaseCheckpoint = CompletableDeferred<Unit>()
+        repository.checkpointGate = { pending ->
+            if (pending.title == "未落盘 v2") {
+                checkpointEntered.complete(Unit)
+                releaseCheckpoint.await()
+            }
+        }
+        repository.update(id) {
+            it.withTitle("未落盘 v2").withBlocks(listOf(markdownBlock("未落盘正文 v2")))
+        }
+        withTimeout(10_000) { checkpointEntered.await() }
+
+        val damagedOwnerBytes = "{damaged owner".toByteArray()
+        ownerJson.writeBytes(damagedOwnerBytes)
+        assertTrue(NoteFileStore(notesRoot).ownerState(id) is NoteOwnerState.Damaged)
+
+        // Exercise the background pending consumer already inside checkpoint, not
+        // only an explicit call after the fault was planted.
+        repository.checkpointGate = null
+        releaseCheckpoint.complete(Unit)
+        val blockedText = "本机归属文件不可读或身份不符，原文保留且未写入。"
+        withTimeout(5_000) {
+            while (repository.state.value.saveProblems[id] != blockedText) delay(10)
+        }
+        val pending = repository.state.value.documents.getValue(id)
+        assertEquals("未落盘 v2", pending.title)
+        assertEquals("保存失败不得推进 savedRevisions", savedV1, repository.state.value.savedRevisions[id])
+        assertArrayEquals("note.json 必须保留 v1 原字节", noteV1Bytes, noteJson.readBytes())
+        assertArrayEquals("损坏的 owner.json 必须原字节保留", damagedOwnerBytes, ownerJson.readBytes())
+        materialBytes.forEach { (hash, bytes) ->
+            assertArrayEquals(
+                "材料 $hash 不得被 checkpoint 改写",
+                bytes,
+                File(root, "note-material-versions/blobs/$hash").readBytes(),
+            )
+        }
+
+        // An ordinary edit followed by the public checkpoint entry must fail closed too.
+        repository.update(id) {
+            it.withTitle("普通编辑 v3").withBlocks(listOf(markdownBlock("普通编辑正文 v3")))
+        }
+        assertTrue(runCatching { repository.checkpoint(id) }.isFailure)
+        assertArrayEquals("普通 checkpoint 失败后 note.json 仍为 v1", noteV1Bytes, noteJson.readBytes())
+        assertArrayEquals("普通 checkpoint 失败后 owner.json 仍为损坏字节", damagedOwnerBytes, ownerJson.readBytes())
+        materialBytes.forEach { (hash, bytes) ->
+            assertArrayEquals(
+                "普通 checkpoint 失败后材料 $hash 不得改写",
+                bytes,
+                File(root, "note-material-versions/blobs/$hash").readBytes(),
+            )
+        }
+    }
+
+    @Test
     fun damagedOwnerSidecarHidesOnlyThatNoteAndKeepsItsOriginalBytes() = runBlocking {
         val notesRoot = File(root, "notes")
         val notes = NoteFileStore(notesRoot)

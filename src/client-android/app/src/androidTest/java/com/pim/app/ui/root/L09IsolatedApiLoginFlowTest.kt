@@ -15,10 +15,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
+import com.pim.app.notes.NotesViewModel
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
@@ -26,13 +28,22 @@ import dagger.hilt.android.EntryPointAccessors
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -58,6 +69,7 @@ class L09IsolatedApiLoginFlowTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val http = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
     private lateinit var base: String
+    private var secondServer: MockWebServer? = null
 
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
@@ -78,6 +90,12 @@ class L09IsolatedApiLoginFlowTest {
             runCatching { clearServerAndSession() }
         }
     }).around(compose)
+
+    @After
+    fun closeSecondServer() {
+        secondServer?.shutdown()
+        secondServer = null
+    }
 
     @Test
     fun firstRunAliceLoginRealRefreshThenBobCannotSeeAlice() {
@@ -262,6 +280,194 @@ class L09IsolatedApiLoginFlowTest {
             aliceAfterSwitch.items.any { it.getString("noteId") == bob.noteId })
     }
 
+    @Test
+    fun switchingAccountClearsCloudProjectionBeforeManualRefreshAndDropsLateAliceResult() {
+        val marker = "L09P" + UUID.randomUUID().toString().replace("-", "").take(10)
+        val aliceTitle = "合成甲云端投影 $marker"
+        val bobTitle = "合成乙云端投影 $marker"
+        val alice = seed("notes-qa-alice", aliceTitle, "合成甲的投影正文 $marker", marker)
+        val bob = seed("notes-qa-bob", bobTitle, "合成乙的投影正文 $marker", marker)
+
+        connectFirstRunAndLogin("notes-qa-alice")
+        openNotesAndAwait(aliceTitle)
+        val model = mainNotesModel()
+        val aliceBinding = checkNotNull(model.uploads.target()).binding
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val firstPublishBlocked = AtomicBoolean(false)
+        model.cloudNotes.beforePublishGate = {
+            if (firstPublishBlocked.compareAndSet(false, true)) {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        try {
+            // Hold the real Alice request after the fixed API returned its page but
+            // before it can publish. No test token is injected.
+            clickCloudRefresh()
+            runBlocking { withTimeout(30_000) { entered.await() } }
+
+            logoutToLoginGate()
+            loginAtGate("notes-qa-bob")
+            openNotes()
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-cloud-refresh"))
+
+            // This is deliberately before any Bob-era refresh click. The reset must
+            // have cleared Alice's projection as soon as the account changed.
+            compose.waitUntil(20_000) {
+                val target = model.uploads.target()
+                val cloud = model.cloudNotesState.value
+                target != null &&
+                    target.binding != aliceBinding &&
+                    cloud.binding == target.binding &&
+                    !cloud.loading &&
+                    cloud.entries.none { it.summary.noteId == alice.noteId }
+            }
+            val beforeRelease = model.cloudNotesState.value
+            assertTrue("切换账号后不得保留旧 loading", !beforeRelease.loading)
+            assertTrue("切换账号后不得保留旧错误", beforeRelease.problem == null)
+            assertTrue(
+                "Bob 手刷前不得出现 Alice 的云端条目",
+                beforeRelease.entries.none { it.summary.noteId == alice.noteId },
+            )
+            assertNoText(aliceTitle)
+            assertNoText("合成甲的投影正文 $marker")
+            assertTrue(
+                "Bob 手刷前不得出现 Alice 的云端卡片",
+                compose.onAllNodesWithTag("cloud-note-open-${alice.noteId}")
+                    .fetchSemanticsNodes().isEmpty(),
+            )
+
+            // Releasing the late Alice request must not publish entries, loading, or
+            // errors into Bob's projection. Bob's automatically refreshed request can
+            // then acquire the same repository mutex and converge.
+            release.complete(Unit)
+            awaitText(bobTitle, 120_000)
+            assertNoText(aliceTitle)
+            compose.waitUntil(30_000) {
+                val target = model.uploads.target()
+                val cloud = model.cloudNotesState.value
+                target != null &&
+                    cloud.binding == target.binding &&
+                    !cloud.loading &&
+                    cloud.entries.none { it.summary.noteId == alice.noteId } &&
+                    cloud.entries.any { it.summary.noteId == bob.noteId }
+            }
+            qaEvent(
+                JSONObject()
+                    .put("phase", "cloud-account-projection")
+                    .put("owner", "notes-qa-bob")
+                    .put("server", origin())
+                    .put("aliceHiddenBeforeRefresh", true)
+                    .put("lateAlicePublished", false)
+                    .put("marker", marker),
+            )
+
+            // A fresh formal NotesViewModel must not recover the old target's cloud
+            // projection from the singleton repository.
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(60_000) {
+                compose.onAllNodesWithTag("pim-nav-today").fetchSemanticsNodes().isNotEmpty()
+            }
+            openNotes()
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-cloud-refresh"))
+            val restoredModel = mainNotesModel()
+            compose.waitUntil(60_000) {
+                val target = restoredModel.uploads.target()
+                val cloud = restoredModel.cloudNotesState.value
+                target != null &&
+                    cloud.binding == target.binding &&
+                    !cloud.loading &&
+                    cloud.entries.none { it.summary.noteId == alice.noteId }
+            }
+            awaitText(bobTitle, 120_000)
+            assertNoText(aliceTitle)
+            assertTrue(
+                "重建后不得恢复 Alice 的云端卡片",
+                compose.onAllNodesWithTag("cloud-note-open-${alice.noteId}")
+                    .fetchSemanticsNodes().isEmpty(),
+            )
+        } finally {
+            model.cloudNotes.beforePublishGate = null
+            release.complete(Unit)
+        }
+    }
+
+    @Test
+    fun switchingServerClearsCloudProjectionBeforeManualRefresh() {
+        val marker = "L09V" + UUID.randomUUID().toString().replace("-", "").take(10)
+        val aliceTitle = "合成甲换服前云端 $marker"
+        val secondTitle = "合成乙服务云端 $marker"
+        val alice = seed("notes-qa-alice", aliceTitle, "换服前正文 $marker", marker)
+
+        connectFirstRunAndLogin("notes-qa-alice")
+        openNotesAndAwait(aliceTitle)
+        val secondBase = startSecondCloudServer(secondTitle)
+
+        openSettings()
+        compose.onNodeWithTag("settings-api-address").performScrollTo().performTextReplacement(secondBase)
+        closeSoftKeyboard()
+        compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(secondBase, persistedBaseUrl())
+        loginAtGate(SECOND_SERVER_USER)
+
+        openNotes()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-cloud-refresh"))
+        val model = mainNotesModel()
+        val secondOrigin = PimServerEndpoints.from(secondBase).trustedOrigin
+        compose.waitUntil(30_000) {
+            val target = model.uploads.target()
+            val cloud = model.cloudNotesState.value
+            target != null &&
+                target.binding.serverIdentity == secondOrigin &&
+                cloud.binding == target.binding &&
+                !cloud.loading &&
+                cloud.entries.none { it.summary.noteId == alice.noteId }
+        }
+        val beforeRefresh = model.cloudNotesState.value
+        assertTrue("切换服务器后不得保留旧 loading", !beforeRefresh.loading)
+        assertTrue("切换服务器后不得保留旧错误", beforeRefresh.problem == null)
+        assertNoText(aliceTitle)
+        assertTrue(
+            "换服后手刷前不得出现旧服务器云端卡片",
+            compose.onAllNodesWithTag("cloud-note-open-${alice.noteId}")
+                .fetchSemanticsNodes().isEmpty(),
+        )
+
+        awaitText(secondTitle, 120_000)
+        assertNoText(aliceTitle)
+        qaEvent(
+            JSONObject()
+                .put("phase", "cloud-server-projection")
+                .put("from", origin())
+                .put("to", secondOrigin)
+                .put("oldProjectionHiddenBeforeRefresh", true)
+                .put("marker", marker),
+        )
+
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("pim-nav-today").fetchSemanticsNodes().isNotEmpty()
+        }
+        openNotes()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-cloud-refresh"))
+        val restored = mainNotesModel()
+        compose.waitUntil(60_000) {
+            val target = restored.uploads.target()
+            val cloud = restored.cloudNotesState.value
+            target != null &&
+                target.binding.serverIdentity == secondOrigin &&
+                cloud.binding == target.binding &&
+                !cloud.loading &&
+                cloud.entries.none { it.summary.noteId == alice.noteId }
+        }
+        awaitText(secondTitle, 120_000)
+        assertNoText(aliceTitle)
+    }
+
     private fun connectFirstRunAndLogin(username: String) {
         compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isNotEmpty()
@@ -339,6 +545,36 @@ class L09IsolatedApiLoginFlowTest {
         compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("notes-library").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun openSettings() {
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("pim-nav-settings").fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(3) {
+            if (compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()) return
+            compose.onNodeWithTag("pim-nav-settings").performClick()
+            compose.waitForIdle()
+            val opened = runCatching {
+                compose.waitUntil(15_000) {
+                    compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
+                }
+                true
+            }.getOrDefault(false)
+            if (opened) return
+        }
+        throw AssertionError("正式设置页未打开；当前账号=${tokenManager().snapshot().ownerName.orEmpty()}")
+    }
+
+    private fun mainNotesModel(): NotesViewModel =
+        ViewModelProvider(compose.activity)[NotesViewModel::class.java]
+
+    private fun startSecondCloudServer(title: String): String {
+        val server = MockWebServer()
+        server.dispatcher = SecondCloudDispatcher(title)
+        server.start()
+        secondServer = server
+        return server.url("/api/v1/").toString()
     }
 
     private fun clickCloudRefresh() {
@@ -534,8 +770,62 @@ class L09IsolatedApiLoginFlowTest {
         }
     }
 
-    private companion object {
+    companion object {
         const val FIXTURE_PASSWORD = "password123"
+        const val SECOND_SERVER_USER = "notes-qa-second"
+        const val SECOND_SERVER_OWNER_ID = "33333333-3333-4333-8333-333333333333"
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
+}
+
+/**
+ * Second, loopback-only origin for the formal Settings server switch. It
+ * implements just the contracts used by the root probe, login gate and cloud
+ * projection; the real second API remains NOT-VERIFIED.
+ */
+private class SecondCloudDispatcher(private val title: String) : Dispatcher() {
+    private var sequence = 0
+
+    override fun dispatch(request: RecordedRequest): MockResponse {
+        val path = request.requestUrl?.encodedPath ?: return notFound()
+        return when {
+            request.method == "GET" && path == "/api/version" -> json(
+                """{"version":"26.12.0","capabilities":["mobileItemResultsV1","androidEmbedV1"]}""",
+            )
+            request.method == "GET" && path == "/" -> MockResponse()
+                .setHeader("Content-Type", "text/html; charset=utf-8")
+                .setBody("<!doctype html><html><body><div id=\"root\"></div></body></html>")
+            request.method == "POST" && path == "/api/v1/auth/login" -> login(request)
+            request.method == "POST" && path == "/api/v1/auth/refresh" -> login(request)
+            request.method == "GET" && path == "/api/v1/native-notes" -> json(
+                """{"code":0,"message":"ok","data":{"items":[{"audio":{"recordingCount":0,"sampleRate":16000,"totalDurationMilliseconds":0,"totalSamples":0},"createdAt":"2026-12-02T00:00:00Z","currentVersionId":"cccccccc-1111-4111-8111-cccccccccccc","hasConflict":false,"lastModifiedAt":"2026-12-02T00:00:00Z","noteId":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","processing":{"organizationState":"NotApplicable","state":"Completed","transcriptionState":"NotApplicable","uploadCreatedAt":"2026-12-02T00:00:00Z","uploadPhase":"Uploaded"},"title":${JSONObject.quote(title)}}],"offset":0,"total":1},"timestamp":"2026-12-02T00:00:00Z"}""",
+            )
+            request.method == "GET" && path == "/api/v1/status/summary" -> json(
+                """{"code":0,"message":"ok","data":{},"timestamp":"2026-12-02T00:00:00Z"}""",
+            )
+            else -> notFound()
+        }
+    }
+
+    private fun login(request: RecordedRequest): MockResponse {
+        val body = runCatching { JSONObject(request.body.readUtf8()) }.getOrElse { JSONObject() }
+        val username = body.optString("username").ifBlank { L09IsolatedApiLoginFlowTest.SECOND_SERVER_USER }
+        sequence += 1
+        val access = "second-access-$sequence"
+        val refresh = "second-refresh-$sequence"
+        val expiresAt = Instant.now().plusSeconds(3_600).toString()
+        return json(
+            """{"code":0,"message":"ok","data":{"accessToken":"$access","expiresAt":"$expiresAt","refreshToken":"$refresh","user":{"displayName":"$username","id":"${L09IsolatedApiLoginFlowTest.SECOND_SERVER_OWNER_ID}","role":"user","username":${JSONObject.quote(username)}}},"timestamp":"2026-12-02T00:00:00Z"}""",
+        )
+    }
+
+    private fun json(body: String, code: Int = 200): MockResponse = MockResponse()
+        .setResponseCode(code)
+        .setHeader("Content-Type", "application/json; charset=utf-8")
+        .setBody(body)
+
+    private fun notFound(): MockResponse = json(
+        """{"code":404,"message":"not found","data":null,"timestamp":"2026-12-02T00:00:00Z"}""",
+        code = 404,
+    )
 }

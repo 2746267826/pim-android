@@ -293,3 +293,99 @@ internal fun InkCard(id: String, ink: InkData, readOnly: Boolean, onChange: (Ink
             Modifier.padding(top = d.spaceSmall), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+@Composable
+internal fun InkPreviewRepairNotice(
+    id: String,
+    health: InkMaterialHealth,
+    canRetry: Boolean,
+    onRetry: () -> Unit,
+) {
+    val d = PimTheme.dimensions
+    PimStatusBanner(
+        health.message,
+        PimStatusTone.Warning,
+        Modifier.testTag("ink-recovery-message-$id"),
+    )
+    TextButton(onClick = onRetry, enabled = canRetry, modifier = Modifier.testTag("ink-retry-$id")) {
+        Text(if (health.problem == InkCardProblem.PairMismatch) "核对并重建预览" else "重建预览")
+    }
+    Spacer(Modifier.height(d.spaceSmall))
+}
+
+/**
+ * Read-only per-card fallback. The card identity stays in place; only this card is paused
+ * until the same block id can be read (or its preview rebuilt) again.
+ */
+@Composable
+internal fun InkRecoveryCard(
+    id: String,
+    health: InkMaterialHealth,
+    canRetry: Boolean,
+    onRetry: () -> Unit,
+) {
+    val d = PimTheme.dimensions
+    Column(Modifier.fillMaxWidth().testTag("ink-recovery-$id")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.WarningAmber, null, Modifier.size(d.iconSize),
+                tint = PimTheme.statusColors.onWarningContainer)
+            Spacer(Modifier.width(d.spaceSmall))
+            Text("手写卡片", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val preview = health.previewFile
+        if (preview != null) {
+            val bitmap by produceState<android.graphics.Bitmap?>(null, preview.path, preview.lastModified()) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching { android.graphics.BitmapFactory.decodeFile(preview.path) }.getOrNull()
+                }
+            }
+            bitmap?.let { image ->
+                Image(
+                    image.asImageBitmap(),
+                    "同卡可靠旧图",
+                    Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
+                        .clip(MaterialTheme.shapes.medium)
+                        .testTag("ink-recovered-image-$id"),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        } else {
+            Box(
+                Modifier.fillMaxWidth().height(160.dp)
+                    .border(d.borderWidth, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+                    .testTag("ink-placeholder-$id"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("手写卡片原位保留\n原稿与预览暂不可用", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(d.spaceSmall))
+        PimStatusBanner(
+            health.message,
+            PimStatusTone.Warning,
+            Modifier.testTag("ink-recovery-message-$id"),
+        )
+        if (health.problem == InkCardProblem.PairMismatch) {
+            Text(
+                "卡片 ${health.blockId}\n原稿摘要 ${health.expectedHash ?: "不可计算"}\n旧图摘要 ${health.recoveredHash ?: "不可计算"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("ink-mismatch-detail-$id"),
+            )
+        }
+        TextButton(
+            onClick = onRetry,
+            enabled = canRetry,
+            modifier = Modifier.testTag("ink-retry-$id"),
+        ) {
+            Text(when (health.problem) {
+                InkCardProblem.PairMismatch -> "核对并重建预览"
+                InkCardProblem.PreviewDamaged -> "重建预览"
+                else -> "重新读取原稿"
+            })
+        }
+    }
+}

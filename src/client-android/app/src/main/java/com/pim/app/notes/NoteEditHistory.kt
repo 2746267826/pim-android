@@ -179,7 +179,7 @@ internal class NoteEditHistoryStore(private val root: File) {
 }
 
 internal fun NoteDocument.withHistoryContent(content: JsonObject): NoteDocument =
-    copy(source = JsonObject(content + ("revision" to JsonPrimitive(revision + 1)))).also { it.validate() }
+    copy(source = JsonObject(content + ("revision" to JsonPrimitive(revision + 1)))).also { it.validateForSave() }
 
 internal fun NoteDocument.historyEditKey(next: NoteDocument): String {
     if (source == next.source) return ""

@@ -16,6 +16,11 @@ import com.pim.app.recording.*
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -31,7 +36,22 @@ class NativeNotesDocumentTest {
     ))).around(compose)
     private val model get() = compose.activity.model
     private fun note(): NoteDocument = model.notes.state.value.documents.getValue(model.selectedId.value!!)
-    private fun saved() = compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[note().id] == note().revision }
+    private fun saved() {
+        try {
+            compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[note().id] == note().revision }
+        } catch (failure: Throwable) {
+            val state = model.notes.state.value
+            val document = runCatching { note() }.getOrNull()
+            throw AssertionError(
+                "note did not reach its saved revision; actual revision=${document?.revision}" +
+                    " | savedRevision=${document?.let { state.savedRevisions[it.id] }}" +
+                    " | errors=${document?.let { it.id in state.errors }}" +
+                    " | saveProblem=${document?.let { state.saveProblems[it.id] }}" +
+                    " | message=${model.message.value} | busy=${model.busy.value}",
+                failure,
+            )
+        }
+    }
 
     @After fun finishOnlyThisTestRecording() {
         model.recordings.state.value.session?.takeIf { it.active }?.let {
@@ -51,6 +71,8 @@ class NativeNotesDocumentTest {
         val inkId = note().blocks.single { it.string("kind") == "ink" }.string("id")
         assertEquals("# Session\n\nbefore\n", note().blocks[0].string("text"))
         assertEquals("after", note().blocks[2].string("text"))
+        openMaterial(inkId)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("ink-draw-$inkId").performScrollTo().performClick()
         compose.onNodeWithTag("ink-canvas-$inkId").performTouchInput {
             down(Offset(30f, 30f)); moveTo(Offset(160f, 100f), 100); up()
@@ -64,6 +86,8 @@ class NativeNotesDocumentTest {
         val resized = inkOf(note().blocks[1])
         assertTrue(resized.width > 320f)
         assertEquals(strokes, resized.strokes)
+        compose.onNodeWithText("关闭材料").performScrollTo().performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty() }
         saved()
         val snapshot = note()
         assertEquals(snapshot, NoteFileStore(File(compose.activity.noBackupFilesDir, "notes")).read(snapshot.id))
@@ -102,6 +126,13 @@ class NativeNotesDocumentTest {
         val file = model.notes.photoFile(note().id, photo.string("assetId"))
         assertArrayEquals(bytes, file.readBytes())
         assertNotNull(NoteFileStore.photoPreview(file))
+        openMaterial(photo.string("id"))
+        awaitOrFail("the inserted photo material sheet must open from the rich document", 10_000) {
+            compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("照片材料").assertIsDisplayed()
+        compose.onNodeWithText("关闭材料").performScrollTo().performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty() }
         saved()
         val before = note()
         compose.runOnUiThread {
@@ -111,6 +142,167 @@ class NativeNotesDocumentTest {
         compose.waitUntil(10_000) { !model.busy.value && model.message.value?.contains("导入失败") == true }
         assertEquals(before, note())
         assertTrue(file.exists())
+    }
+
+    @Test fun oneContinuousEditorEditsBothSidesOfNativeMaterialWithoutChangingIt() {
+        create()
+        closeSoftKeyboard()
+        compose.runOnUiThread {
+            model.notes.update(note().id) {
+                it.withBlocks(listOf(markdownBlock("前段"), inkBlock(320f), markdownBlock("后段")))
+            }
+        }
+        saved()
+        compose.onNodeWithTag("note-document").performScrollToIndex(2)
+        compose.waitUntil(15_000) { webOrNull() != null }
+        compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+        assertEquals("continuous editor must expose one Tiptap document, two Markdown regions and the sandwiched material", "true", eval(
+            "document.querySelectorAll('.tiptap').length===1 && document.querySelectorAll('.pim-region').length===2 && Boolean(document.querySelector('[data-pim-material]'))"
+        ))
+        val material = note().blocks[1]
+        eval("""
+            const region=document.querySelectorAll('.pim-region')[1];
+            const range=document.createRange(); range.selectNodeContents(region.querySelector('p')); range.collapse(false);
+            const selection=window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+            document.querySelector('.tiptap').focus();
+            document.execCommand('insertText', false, '。追加'); true
+        """.trimIndent())
+        compose.waitUntil(10_000) { note().blocks[2].string("text").contains("追加") }
+        assertEquals("the Markdown region before the material must not change", "前段", note().blocks[0].string("text"))
+        assertEquals("the sandwiched material must remain byte-identical at index 1", material, note().blocks[1])
+        saved()
+        val persisted = NoteFileStore(File(compose.activity.noBackupFilesDir, "notes")).read(note().id)
+        assertEquals("saved note must read back by the same note id with the same block order", note(), persisted)
+    }
+
+    @Test fun crossMaterialReplacementUndoAndPersistedReadBackKeepBodyAndMaterialIdentity() {
+        create()
+        closeSoftKeyboard()
+        compose.runOnUiThread {
+            model.notes.update(note().id) {
+                it.withBlocks(listOf(markdownBlock("前段"), inkBlock(320f), markdownBlock("后段"))).nextRevision()
+            }
+        }
+        saved()
+        val original = note()
+        val firstId = original.blocks[0].string("id")
+        val inkId = original.blocks[1].string("id")
+        val lastId = original.blocks[2].string("id")
+        val material = original.blocks[1]
+        val materialPreview = File(compose.activity.noBackupFilesDir, "notes/${original.id}/${NoteFileStore.inkPath(material)}")
+        val materialBytes = materialPreview.readBytes()
+        compose.onNodeWithTag("note-document").performScrollToIndex(2)
+        compose.waitUntil(15_000) { webOrNull() != null }
+        compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+
+        eval("""
+            const regions=document.querySelectorAll('.pim-region');
+            const first=regions[0].querySelector('p').firstChild;
+            const last=regions[1].querySelector('p').firstChild;
+            const range=document.createRange();
+            range.setStart(first, 0);
+            range.setEnd(last, last.textContent.length);
+            const selection=window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+            document.querySelector('.tiptap').focus();
+            document.execCommand('insertText', false, '替换后'); true
+        """.trimIndent())
+        awaitOrFail("replacement across the sandwiched ink card must reach the native document", 10_000) {
+            note().blocks.size == 1
+        }
+        assertEquals("the replacement must actually change the body", "替换后", note().blocks[0].string("text"))
+        assertEquals("the surviving Markdown region keeps the first region identity", firstId, note().blocks[0].string("id"))
+        assertFalse("the sandwiched material must leave the body", note().blocks.any { it.string("id") == inkId })
+
+        eval("window.PimEditor.command('undo'); true")
+        awaitOrFail("undo must restore the ink card and the trailing Markdown region", 10_000) {
+            note().blocks.size == 3
+        }
+        assertEquals("undo restores the original block order", listOf(firstId, inkId, lastId),
+            note().blocks.map { it.string("id") })
+        assertEquals("undo restores the first region text", "前段", note().blocks[0].string("text"))
+        assertEquals("undo restores the material byte-identical at its original position", material, note().blocks[1])
+        assertArrayEquals("undo restores the same material preview bytes", materialBytes, materialPreview.readBytes())
+        assertEquals("undo restores the last region text", "后段", note().blocks[2].string("text"))
+
+        saved()
+        val persisted = NoteFileStore(File(compose.activity.noBackupFilesDir, "notes")).read(note().id)
+        assertEquals("the same note id must read back the replaced-then-undone document", note(), persisted)
+        assertEquals(material, persisted.blocks[1])
+    }
+
+    @Test fun oneDamagedInkCardKeepsWholeNoteOpenEditableAndRetryUnlocksTheSameCard() {
+        create()
+        closeSoftKeyboard()
+        val validInk = withInk(inkBlock(320f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(20f, 30f))))))
+        val damagedInk = withInk(inkBlock(480f), InkData(strokes = listOf(InkStroke(listOf(InkPoint(40f, 50f))))))
+        compose.runOnUiThread {
+            model.notes.update(note().id) {
+                it.withBlocks(listOf(markdownBlock("其他正文仍可编辑"), validInk, damagedInk, markdownBlock("末段"))).nextRevision()
+            }
+        }
+        saved()
+        val noteId = note().id
+        val damagedId = damagedInk.string("id")
+        val root = File(compose.activity.noBackupFilesDir, "notes")
+        val store = NoteFileStore(root)
+        val damagedPreview = File(root, "$noteId/${NoteFileStore.inkPath(damagedInk)}")
+        val oldPreviewBytes = damagedPreview.readBytes()
+        val corruptedBlock = JsonObject(damagedInk + ("ink" to JsonPrimitive("broken")))
+        val corrupted = note().withBlocks(note().blocks.map { if (it.string("id") == damagedId) corruptedBlock else it })
+        File(root, "$noteId/note.json").writeText(corrupted.source.toString())
+        runBlocking { model.notes.reload() }
+        compose.waitUntil(10_000) {
+            model.notes.state.value.documents[noteId]?.blocks?.firstOrNull { it.string("id") == damagedId }
+                ?.get("ink") is JsonPrimitive
+        }
+
+        compose.onNodeWithContentDescription("返回记录列表").performClick()
+        compose.waitUntil(5_000) { model.selectedId.value == null }
+        compose.onNodeWithTag("note-open-$noteId").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { model.selectedId.value == noteId }
+        compose.onNodeWithTag("note-document").performScrollToIndex(2)
+        compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+        openMaterial(damagedId)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-recovery-$damagedId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-recovered-image-$damagedId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("ink-recovery-message-$damagedId").assertExists()
+        compose.onNodeWithTag("ink-retry-$damagedId").assertIsEnabled()
+        compose.onNodeWithText("关闭材料").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty() }
+
+        edit("其他正文已写入", 0)
+        saved()
+        val afterEdit = store.readRecoverable(noteId)
+        assertEquals("其他正文已写入", afterEdit.blocks[0].string("text"))
+        assertEquals("the damaged card's source JSON must remain untouched", corruptedBlock, afterEdit.blocks[2])
+        assertArrayEquals("the old same-card image must remain available", oldPreviewBytes, damagedPreview.readBytes())
+
+        val repaired = store.readRecoverable(noteId).withBlocks(
+            store.readRecoverable(noteId).blocks.map { if (it.string("id") == damagedId) damagedInk else it },
+        )
+        File(root, "$noteId/note.json").writeText(repaired.source.toString())
+        openMaterial(damagedId)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-recovery-$damagedId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("ink-retry-$damagedId").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { inkOf(model.notes.state.value.documents.getValue(noteId).blocks[2]) }.isSuccess
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-card-$damagedId").fetchSemanticsNodes().isNotEmpty()
+        }
+        saved()
+        val unlocked = store.read(noteId)
+        assertEquals("retry must keep the same card identity", damagedId, unlocked.blocks[2].string("id"))
+        assertEquals("retry restores the same readable card bytes", damagedInk, unlocked.blocks[2])
+        assertTrue(File(root, "$noteId/${NoteFileStore.inkPath(unlocked.blocks[2])}").isFile)
+        compose.onNodeWithText("关闭材料").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("note-material-sheet").fetchSemanticsNodes().isEmpty() }
     }
 
     @RequiresDevice
@@ -231,16 +423,65 @@ class NativeNotesDocumentTest {
     }
 
     private fun edit(text: String, offset: Int) {
-        val mode = "markdown-mode-${note().blocks.first { it.string("kind") == "markdown" }.string("id")}"
-        if (compose.onAllNodes(hasTestTag(mode) and hasText("Markdown 源码")).fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithTag(mode).performScrollTo().performClick()
-            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(mode) and hasText("富文本")).fetchSemanticsNodes().isNotEmpty() }
-        }
+        compose.onNodeWithTag("note-document").performScrollToIndex(2)
+        compose.waitUntil(15_000) { webOrNull() != null }
+        compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+        val block = note().blocks.first { it.string("kind") == "markdown" }
         compose.runOnUiThread {
-            val editor = descendants(compose.activity.window.decorView).filterIsInstance<MarkdownEditText>().first()
-            editor.requestFocus(); editor.setText(text); editor.setSelection(offset)
+            model.notes.update(note().id) { doc ->
+                doc.replaceBlock(block.string("id")) { JsonObject(it + ("text" to JsonPrimitive(text))) }
+            }
         }
+        compose.waitUntil(10_000) { note().blocks.first { it.string("kind") == "markdown" }.string("text") == text }
+        compose.waitUntil(10_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+        eval("""
+            const region=document.querySelector('.pim-region');
+            const walker=document.createTreeWalker(region, NodeFilter.SHOW_TEXT);
+            let remaining=$offset, node;
+            while(node=walker.nextNode()) {
+              if(remaining<=node.textContent.length) {
+                const range=document.createRange(); range.setStart(node, remaining); range.collapse(true);
+                const selection=window.getSelection(); selection.removeAllRanges(); selection.addRange(range); break;
+              }
+              remaining-=node.textContent.length;
+            }
+            document.querySelector('.tiptap').focus(); true
+        """.trimIndent())
         compose.waitForIdle(); closeSoftKeyboard(); compose.waitForIdle()
+    }
+    private fun openMaterial(id: String) {
+        compose.waitUntil(10_000) { eval("Boolean(document.querySelector('[data-pim-material=\"$id\"]'))") == "true" }
+        eval("document.querySelector('[data-pim-material=\"$id\"]').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));true")
+        compose.waitForIdle()
+    }
+    private fun awaitOrFail(what: String, timeoutMillis: Long, condition: () -> Boolean) {
+        try {
+            compose.waitUntil(timeoutMillis, condition)
+        } catch (failure: Throwable) {
+            val actual = runCatching {
+                "blocks=" + note().blocks.joinToString { "${it.string("kind")}:${it.string("id")}" } +
+                    " | message=${model.message.value} | busy=${model.busy.value} | selected=${model.selectedId.value}" +
+                    " | richEditor=${webOrNull() != null}"
+            }.getOrElse { "state unavailable: $it" }
+            throw AssertionError("$what; actual $actual", failure)
+        }
+    }
+    private fun webOrNull(): OfflineMarkdownView? {
+        var result: OfflineMarkdownView? = null
+        compose.runOnUiThread {
+            result = descendants(compose.activity.window.decorView).filterIsInstance<OfflineMarkdownView>().firstOrNull()
+        }
+        return result
+    }
+    private fun eval(script: String): String {
+        var result = ""
+        val done = CountDownLatch(1)
+        compose.runOnUiThread {
+            val editor = webOrNull()
+            if (editor == null) done.countDown() else editor.evaluateJavascript(script) { result = it; done.countDown() }
+        }
+        check(done.await(10, TimeUnit.SECONDS)) { "Editor WebView did not respond" }
+        return result
     }
     private fun finishNote() {
         compose.onNodeWithTag("note-finish").performClick()

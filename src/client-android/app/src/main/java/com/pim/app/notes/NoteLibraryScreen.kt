@@ -173,6 +173,7 @@ internal fun NoteLibraryScreen(
                             val inks = note?.blocks?.count { it.string("kind") == "ink" } ?: 0
                             if (photos > 0) append(" · $photos 张照片")
                             if (inks > 0) append(" · $inks 张手写")
+                            if (entry.degraded) append(" · 有手写卡待恢复")
                         }, style = MaterialTheme.typography.bodySmall,
                             color = if (entry.damaged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (!entry.damaged && interruptedByNote.containsKey(entry.id)) {

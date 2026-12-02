@@ -22,7 +22,7 @@ import java.util.zip.ZipOutputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
-data class NoteEntry(val id: String, val title: String, val damaged: Boolean = false)
+data class NoteEntry(val id: String, val title: String, val damaged: Boolean = false, val degraded: Boolean = false)
 
 data class NoteImportQuarantineSummary(
     val retainedCount: Int = 0,
@@ -52,12 +52,27 @@ class NoteFileStore(private val root: File) {
 
     fun entries(): List<NoteEntry> = root.listFiles().orEmpty().filter { it.isDirectory && validNoteId(it.name) }
         .sortedByDescending { it.lastModified() }.map {
-            runCatching { read(it.name).let { note -> NoteEntry(note.id, note.title) } }
+            runCatching {
+                readRecoverable(it.name).let { note ->
+                    NoteEntry(
+                        note.id,
+                        note.title,
+                        degraded = note.blocks.any { block ->
+                            block.string("kind") == "ink" && runCatching { inkOf(block) }.isFailure
+                        },
+                    )
+                }
+            }
                 .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
         }
 
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }
+
+    /** Reads every intact block even when one ink payload is damaged; that card degrades alone. */
+    fun readRecoverable(id: String) = NoteDocument.decodeRecoverable(
+        AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8),
+    ).also { require(it.id == id) }
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
@@ -134,12 +149,12 @@ class NoteFileStore(private val root: File) {
     }
 
     @Synchronized fun save(note: NoteDocument) {
-        note.validate()
+        note.validateForSave()
         val folder = directory(note.id).apply { check(isDirectory || mkdirs()) }
         val manifest = AtomicFile(File(folder, "note.json"))
         if (manifest.baseFile.exists() || File(folder, "note.json.bak").exists()) {
-            val previous = read(note.id)
-            require(previous.revision < note.revision || previous.source == note.source) { "Refusing stale document write" }
+            val existing = readRecoverable(note.id)
+            require(existing.revision < note.revision || existing.source == note.source) { "Refusing stale document write" }
         }
         prepareInk(note)
         // The editable source is authoritative; previews are regenerable, version-specific projections.
@@ -149,12 +164,126 @@ class NoteFileStore(private val root: File) {
     private fun prepareInk(note: NoteDocument, regenerate: Boolean = false) {
         val folder = directory(note.id)
         note.blocks.filter { it.string("kind") == "ink" }.forEach { block ->
+            // A damaged source card is preserved byte-for-byte. Its preview is a useful old
+            // projection, not a reason to rewrite either the source or the preview.
+            val ink = runCatching { inkOf(block) }.getOrNull() ?: return@forEach
             val target = File(folder, inkPath(block))
-            if (regenerate || !target.exists()) atomicWrite(target) { stream ->
-                val bitmap = InkRendering.bitmap(inkOf(block))
+            if (regenerate || !target.exists() || !isPngPreview(target)) atomicWrite(target) { stream ->
+                val bitmap = InkRendering.bitmap(ink)
                 try { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) } finally { bitmap.recycle() }
             }
         }
+    }
+
+    fun inspectInkMaterials(note: NoteDocument): Map<String, InkMaterialHealth> {
+        val savedById = runCatching { readRecoverable(note.id) }.getOrNull()
+            ?.blocks?.associateBy { it.string("id") }.orEmpty()
+        return note.blocks.filter { it.string("kind") == "ink" }.associate { block ->
+            block.string("id") to inspectInkMaterial(note.id, block, savedById[block.string("id")])
+        }
+    }
+
+    /**
+     * Classifies one card and repairs only the derived preview when the editable source is
+     * trustworthy. A same-card preview with a different source digest is never treated as current.
+     */
+    fun inspectInkMaterial(noteId: String, block: JsonObject): InkMaterialHealth {
+        val saved = runCatching { readRecoverable(noteId) }.getOrNull()
+            ?.blocks?.firstOrNull { it.string("id") == block.string("id") }
+        return inspectInkMaterial(noteId, block, saved)
+    }
+
+    private fun inspectInkMaterial(noteId: String, block: JsonObject, savedBlock: JsonObject?): InkMaterialHealth {
+        require(block.string("kind") == "ink") { "Not an ink block" }
+        val id = block.string("id")
+        val folder = directory(noteId)
+        val source = runCatching { inkOf(block) }.getOrNull()
+        val expectedHash = runCatching { hash(block.getValue("ink").toString()) }.getOrNull()
+        val expected = expectedHash?.let { File(folder, inkPreviewPath(id, it)) }
+        val expectedUsable = expected != null && isUsablePreview(expected)
+        val recovered = readableCardPreviews(folder, id)
+            .filter { it.absolutePath != expected?.absolutePath }
+            .maxByOrNull { it.lastModified() }
+        val recoveredHash = recovered?.let(::previewHash)
+
+        if (source != null) {
+            if (expectedUsable) return InkMaterialHealth.healthy(id, expected, expectedHash)
+            if (savedBlock != block) {
+                // The card changed in memory but has not reached note.json yet. The older
+                // preview belongs to the previous source revision, not to a corrupt pair.
+                return InkMaterialHealth(
+                    blockId = id,
+                    problem = InkCardProblem.PreviewDamaged,
+                    sourceAvailable = true,
+                    canEdit = true,
+                    previewFile = recovered,
+                    expectedHash = expectedHash,
+                    message = "这张手写卡的新预览尚未生成，当前从有效原稿显示并继续编辑；保存或重试会重建预览。",
+                )
+            }
+            if (recovered != null) {
+                return InkMaterialHealth(
+                    blockId = id,
+                    problem = InkCardProblem.PairMismatch,
+                    sourceAvailable = true,
+                    canEdit = false,
+                    previewFile = recovered,
+                    expectedHash = expectedHash,
+                    recoveredHash = recoveredHash,
+                    message = "这张手写卡的原稿与现有旧图摘要不一致；当前只读显示同卡已核验旧图。" +
+                        "请核对卡片身份、来源和摘要后重建预览。",
+                )
+            }
+            val rebuilt = runCatching { rebuildInkPreview(noteId, block) }.getOrNull()
+            if (rebuilt != null && isUsablePreview(rebuilt)) {
+                return InkMaterialHealth.healthy(id, rebuilt, expectedHash)
+            }
+            return InkMaterialHealth(
+                blockId = id,
+                problem = InkCardProblem.PreviewDamaged,
+                sourceAvailable = true,
+                canEdit = true,
+                expectedHash = expectedHash,
+                message = "这张手写卡的预览缺失或损坏，当前从有效原稿显示并继续编辑；预览重建失败时可重试。",
+            )
+        }
+
+        val oldImage = if (expectedUsable) expected else recovered
+        val oldHash = if (expectedUsable) expectedHash else recoveredHash
+        if (oldImage != null) {
+            return InkMaterialHealth(
+                blockId = id,
+                problem = InkCardProblem.SourceDamaged,
+                sourceAvailable = false,
+                canEdit = false,
+                previewFile = oldImage,
+                expectedHash = expectedHash,
+                recoveredHash = oldHash,
+                message = "这张手写卡的原稿无法读取；已原位只读显示同卡可靠旧图。" +
+                    "仅暂停这张卡写入，其他正文和正常卡片仍可编辑。",
+            )
+        }
+        return InkMaterialHealth(
+            blockId = id,
+            problem = InkCardProblem.Unavailable,
+            sourceAvailable = false,
+            canEdit = false,
+            expectedHash = expectedHash,
+            message = "这张手写卡的原稿和旧图都不可用；原位占位并暂停这张卡写入，其他正文仍可编辑。修复原稿后可重试。",
+        )
+    }
+
+    /** Rebuilds only the derived preview for the same card id and keeps older previews intact. */
+    @Synchronized
+    fun rebuildInkPreview(noteId: String, block: JsonObject): File {
+        require(block.string("kind") == "ink") { "Not an ink block" }
+        val ink = inkOf(block)
+        val target = File(directory(noteId), inkPath(block))
+        atomicWrite(target) { stream ->
+            val bitmap = InkRendering.bitmap(ink)
+            try { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) } finally { bitmap.recycle() }
+        }
+        return target
     }
 
     fun importPhoto(id: String, input: InputStream): JsonObject {
@@ -192,6 +321,12 @@ class NoteFileStore(private val root: File) {
         require(validNoteId(asset))
         return listOf("jpg", "png", "webp").map { File(directory(id), "assets/$asset.$it") }.firstOrNull { it.isFile }
             ?: File(directory(id), "assets/$asset.jpg")
+    }
+
+    fun inkPreviewFile(noteId: String, blockId: String, hash: String?): File? {
+        require(validNoteId(noteId) && validNoteId(blockId))
+        if (hash == null || !hash.matches(Regex("[0-9a-f]{64}"))) return null
+        return File(directory(noteId), inkPreviewPath(blockId, hash))
     }
 
     @Synchronized fun exportDocument(note: NoteDocument, output: OutputStream) {
@@ -431,7 +566,42 @@ class NoteFileStore(private val root: File) {
         private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
         private fun photoExtension(mime: String?): String = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
         internal fun photoPath(block: JsonObject): String = "assets/${block.string("assetId")}.${photoExtension(block["mimeType"]?.jsonPrimitive?.content)}"
-        internal fun inkPath(block: JsonObject): String = "assets/${block.string("id")}-${hash(block.getValue("ink").toString())}.png"
+        internal fun inkPath(block: JsonObject): String =
+            inkPreviewPath(block.string("id"), hash(block.getValue("ink").toString()))
+        internal fun inkPreviewPath(blockId: String, hash: String): String = "assets/$blockId-$hash.png"
+        private fun isPngPreview(file: File): Boolean {
+            if (!file.isFile || file.length() < PNG_SIGNATURE.size) return false
+            val header = ByteArray(PNG_SIGNATURE.size)
+            val count = file.inputStream().use { input ->
+                var total = 0
+                while (total < header.size) {
+                    val read = input.read(header, total, header.size - total)
+                    if (read < 0) break
+                    total += read
+                }
+                total
+            }
+            return count == header.size && header.contentEquals(PNG_SIGNATURE)
+        }
+        private fun isUsablePreview(file: File): Boolean {
+            if (!isPngPreview(file)) return false
+            return runCatching {
+                val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+                val bitmap = BitmapFactory.decodeFile(file.path, options) ?: return@runCatching false
+                bitmap.recycle()
+                true
+            }.getOrDefault(false)
+        }
+        private fun readableCardPreviews(folder: File, blockId: String): List<File> {
+            val assets = File(folder, "assets")
+            if (!assets.isDirectory) return emptyList()
+            val pattern = Regex("^${Regex.escape(blockId)}-[0-9a-f]{64}\\.png$")
+            return assets.listFiles().orEmpty()
+                .filter { it.isFile && pattern.matches(it.name) && isUsablePreview(it) }
+                .sortedBy { it.lastModified() }
+        }
+        private fun previewHash(file: File): String =
+            file.name.removeSuffix(".png").substringAfterLast('-')
         private fun validArchivePath(path: String): Boolean =
             path == path.trim() && !path.startsWith('/') && !path.contains('\\') &&
                 path.split('/').all { it.isNotEmpty() && it != "." && it != ".." }

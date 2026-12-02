@@ -43,6 +43,12 @@ input[type="checkbox"] { accent-color: var(--primary); width: 1.1em; height: 1.1
 .pim-material-image { display: none; width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius); }
 .pim-material.has-preview .pim-material-preview { min-height: 0; }
 .pim-material.has-preview .pim-material-image { display: block; }
+.pim-material:not(.has-preview)[data-pim-material-width] {
+  width: min(100%, calc(var(--pim-material-width) + 2 * var(--paragraph-gap)));
+}
+.pim-material:not(.has-preview)[data-pim-material-width] .pim-material-preview {
+  min-height: 0; aspect-ratio: var(--pim-material-aspect);
+}
 .pim-material-copy { display: flex; justify-content: space-between; gap: var(--paragraph-gap); align-items: baseline; color: var(--muted); }
 .pim-material-label { color: var(--text); font-weight: 600; }
 .pim-material-hint { font-size: .85em; }

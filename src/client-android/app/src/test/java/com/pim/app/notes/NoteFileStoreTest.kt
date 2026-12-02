@@ -304,6 +304,11 @@ class NoteFileStoreTest {
         assertEquals(InkCardProblem.SourceDamaged, health.getValue(damagedInk.string("id")).problem)
         assertFalse(health.getValue(damagedInk.string("id")).canEdit)
         assertEquals(damagedPreview.canonicalPath, health.getValue(damagedInk.string("id")).previewFile?.canonicalPath)
+        assertEquals(
+            "a source with no raw geometry must retain the old preview's card size",
+            InkCardGeometry(480f, 240f),
+            health.getValue(damagedInk.string("id")).geometry,
+        )
         assertNull(health.getValue(healthyInk.string("id")).problem)
         assertTrue(health.getValue(healthyInk.string("id")).canEdit)
         assertArrayEquals("a damaged source card must not rewrite its old preview", previewBytes, damagedPreview.readBytes())
@@ -382,6 +387,67 @@ class NoteFileStoreTest {
         store.save(edited)
         assertEquals("其他正文仍可保存", store.readRecoverable(note.id).blocks[0].string("text"))
         assertEquals(corruptedBlock, store.readRecoverable(note.id).blocks[1])
+    }
+
+    @Test fun damagedInkCardsKeepTheirRawGeometryOrderAndRetryOnlyTheSameCard() {
+        val first = withInk(
+            inkBlock(180f),
+            InkData(width = 180f, height = 240f, strokes = listOf(InkStroke(listOf(InkPoint(20f, 30f))))),
+        )
+        val second = withInk(
+            inkBlock(600f),
+            InkData(width = 600f, height = 300f, strokes = listOf(InkStroke(listOf(InkPoint(40f, 60f))))),
+        )
+        val middle = markdownBlock("中间正文")
+        val note = NoteDocument.create().withBlocks(listOf(markdownBlock("前段"), first, middle, second, markdownBlock("末段")))
+        store.save(note)
+        File(temp.root, "${note.id}/assets").listFiles().orEmpty().forEach { check(it.delete()) }
+        val brokenFirst = JsonObject(first + ("ink" to buildJsonObject {
+            put("width", 180); put("height", 240); put("strokes", JsonPrimitive("broken"))
+        }))
+        val brokenSecond = JsonObject(second + ("ink" to buildJsonObject {
+            put("width", 600); put("height", 300); put("strokes", JsonPrimitive("broken"))
+        }))
+        val corrupted = note.withBlocks(listOf(note.blocks[0], brokenFirst, middle, brokenSecond, note.blocks[4]))
+        File(temp.root, "${note.id}/note.json").writeText(corrupted.source.toString())
+
+        val recovered = store.readRecoverable(note.id)
+        val health = store.inspectInkMaterials(recovered)
+        assertEquals(InkCardProblem.Unavailable, health.getValue(first.string("id")).problem)
+        assertEquals(InkCardProblem.Unavailable, health.getValue(second.string("id")).problem)
+        assertEquals(InkCardGeometry(180f, 240f), health.getValue(first.string("id")).geometry)
+        assertEquals(InkCardGeometry(600f, 300f), health.getValue(second.string("id")).geometry)
+        assertEquals(
+            "the damaged cards must keep their original positions",
+            listOf(first.string("id"), middle.string("id"), second.string("id")),
+            listOf(recovered.blocks[1].string("id"), recovered.blocks[2].string("id"), recovered.blocks[3].string("id")),
+        )
+
+        val repaired = recovered.withBlocks(
+            recovered.blocks.map { if (it.string("id") == first.string("id")) first else it },
+        )
+        File(temp.root, "${note.id}/note.json").writeText(repaired.source.toString())
+        val unlocked = store.inspectInkMaterials(store.readRecoverable(note.id))
+        assertNull("retrying with a valid same-card source must unlock it", unlocked.getValue(first.string("id")).problem)
+        assertTrue(unlocked.getValue(first.string("id")).canEdit)
+        assertEquals(InkCardGeometry(180f, 240f), unlocked.getValue(first.string("id")).geometry)
+        assertEquals(
+            "the other damaged card must stay unavailable in place",
+            InkCardProblem.Unavailable,
+            unlocked.getValue(second.string("id")).problem,
+        )
+        assertEquals(InkCardGeometry(600f, 300f), unlocked.getValue(second.string("id")).geometry)
+    }
+
+    @Test fun damagedInkWithNoSourceOrPreviewGeometryUsesNoSyntheticSize() {
+        val broken = buildJsonObject {
+            put("id", newNoteId()); put("kind", "ink"); put("ink", JsonPrimitive("broken"))
+        }
+        val note = NoteDocument.create().withBlocks(listOf(markdownBlock("正文"), broken))
+        store.save(note)
+        val health = store.inspectInkMaterials(store.readRecoverable(note.id)).getValue(broken.string("id"))
+        assertEquals(InkCardProblem.Unavailable, health.problem)
+        assertNull("a historical card with no geometry must use the generic fallback", health.geometry)
     }
 
     @Test fun previewRebuildFailureStaysEditableAndCanBeRetriedFromTheSameSource() {

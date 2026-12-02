@@ -198,6 +198,7 @@ class NoteFileStore(private val root: File) {
         val id = block.string("id")
         val folder = directory(noteId)
         val source = runCatching { inkOf(block) }.getOrNull()
+        val geometry = inkCardGeometry(block)
         val expectedHash = runCatching { hash(block.getValue("ink").toString()) }.getOrNull()
         val expected = expectedHash?.let { File(folder, inkPreviewPath(id, it)) }
         val expectedUsable = expected != null && isUsablePreview(expected)
@@ -207,7 +208,7 @@ class NoteFileStore(private val root: File) {
         val recoveredHash = recovered?.let(::previewHash)
 
         if (source != null) {
-            if (expectedUsable) return InkMaterialHealth.healthy(id, expected, expectedHash)
+            if (expectedUsable) return InkMaterialHealth.healthy(id, expected, expectedHash, geometry)
             if (savedBlock != block) {
                 // The card changed in memory but has not reached note.json yet. The older
                 // preview belongs to the previous source revision, not to a corrupt pair.
@@ -218,6 +219,7 @@ class NoteFileStore(private val root: File) {
                     canEdit = true,
                     previewFile = recovered,
                     expectedHash = expectedHash,
+                    geometry = geometry,
                     message = "这张手写卡的新预览尚未生成，当前从有效原稿显示并继续编辑；保存或重试会重建预览。",
                 )
             }
@@ -230,13 +232,14 @@ class NoteFileStore(private val root: File) {
                     previewFile = recovered,
                     expectedHash = expectedHash,
                     recoveredHash = recoveredHash,
+                    geometry = geometry,
                     message = "这张手写卡的原稿与现有旧图摘要不一致；当前只读显示同卡已核验旧图。" +
                         "请核对卡片身份、来源和摘要后重建预览。",
                 )
             }
             val rebuilt = runCatching { rebuildInkPreview(noteId, block) }.getOrNull()
             if (rebuilt != null && isUsablePreview(rebuilt)) {
-                return InkMaterialHealth.healthy(id, rebuilt, expectedHash)
+                return InkMaterialHealth.healthy(id, rebuilt, expectedHash, geometry)
             }
             return InkMaterialHealth(
                 blockId = id,
@@ -244,12 +247,14 @@ class NoteFileStore(private val root: File) {
                 sourceAvailable = true,
                 canEdit = true,
                 expectedHash = expectedHash,
+                geometry = geometry,
                 message = "这张手写卡的预览缺失或损坏，当前从有效原稿显示并继续编辑；预览重建失败时可重试。",
             )
         }
 
         val oldImage = if (expectedUsable) expected else recovered
         val oldHash = if (expectedUsable) expectedHash else recoveredHash
+        val oldGeometry = geometry ?: previewGeometry(oldImage)
         if (oldImage != null) {
             return InkMaterialHealth(
                 blockId = id,
@@ -259,6 +264,7 @@ class NoteFileStore(private val root: File) {
                 previewFile = oldImage,
                 expectedHash = expectedHash,
                 recoveredHash = oldHash,
+                geometry = oldGeometry,
                 message = "这张手写卡的原稿无法读取；已原位只读显示同卡可靠旧图。" +
                     "仅暂停这张卡写入，其他正文和正常卡片仍可编辑。",
             )
@@ -269,6 +275,7 @@ class NoteFileStore(private val root: File) {
             sourceAvailable = false,
             canEdit = false,
             expectedHash = expectedHash,
+            geometry = geometry,
             message = "这张手写卡的原稿和旧图都不可用；原位占位并暂停这张卡写入，其他正文仍可编辑。修复原稿后可重试。",
         )
     }
@@ -591,6 +598,15 @@ class NoteFileStore(private val root: File) {
                 bitmap.recycle()
                 true
             }.getOrDefault(false)
+        }
+        private fun previewGeometry(file: File?): InkCardGeometry? {
+            if (file == null) return null
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, options)
+            val width = options.outWidth
+            val height = options.outHeight
+            if (width <= 0 || height <= 0) return null
+            return InkCardGeometry(width.toFloat(), height.toFloat())
         }
         private fun readableCardPreviews(folder: File, blockId: String): List<File> {
             val assets = File(folder, "assets")

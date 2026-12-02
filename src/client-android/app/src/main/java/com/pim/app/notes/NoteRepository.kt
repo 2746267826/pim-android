@@ -208,32 +208,35 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             require(current.blocks.any { it.string("id") == blockId && it.string("kind") == "ink" })
             val disk = runCatching { store.readRecoverable(id) }.getOrNull()
             val diskBlock = disk?.blocks?.firstOrNull { it.string("id") == blockId && it.string("kind") == "ink" }
-            val currentBlock = current.blocks.first { it.string("id") == blockId && it.string("kind") == "ink" }
             val diskValid = diskBlock?.let { runCatching { inkOf(it) }.isSuccess } == true
-            val currentValid = runCatching { inkOf(currentBlock) }.isSuccess
             afterDiskRead()
-            if (diskBlock != null && diskValid && diskBlock != currentBlock &&
-                (!currentValid || (disk?.revision ?: -1) >= current.revision)
-            ) {
-                synchronized(this@NoteRepository) {
-                    val latest = state.value.documents[id]
-                    if (latest != null && latest.revision == current.revision &&
-                        latest.blocks.any { it.string("id") == blockId }
-                    ) {
-                        val restored = checkNotNull(diskBlock)
-                        val next = latest.replaceBlock(blockId) { restored }.nextRevision()
+            writes.withLock {
+                val latest = synchronized(this@NoteRepository) { state.value.documents[id] } ?: current
+                val latestBlock = latest.blocks.firstOrNull {
+                    it.string("id") == blockId && it.string("kind") == "ink"
+                }
+                val applied = if (diskBlock != null && diskValid && latestBlock != null) {
+                    val latestValid = runCatching { inkOf(latestBlock) }.isSuccess
+                    if (!latestValid && diskBlock != latestBlock) {
+                        val next = latest.replaceBlock(blockId) { checkNotNull(diskBlock) }.nextRevision()
                         next.validateForSave()
                         next.validateInkTransitionFrom(latest)
                         publish(next)
+                        next
+                    } else {
+                        latest
                     }
+                } else {
+                    latest
                 }
+                val block = applied.blocks.firstOrNull {
+                    it.string("id") == blockId && it.string("kind") == "ink"
+                }
+                if (block != null && runCatching { inkOf(block) }.isSuccess) {
+                    runCatching { store.rebuildInkPreview(id, block) }
+                }
+                store.inspectInkMaterials(applied)
             }
-            val note = synchronized(this@NoteRepository) { state.value.documents[id] } ?: current
-            val block = note.blocks.first { it.string("id") == blockId && it.string("kind") == "ink" }
-            if (runCatching { inkOf(block) }.isSuccess) {
-                runCatching { store.rebuildInkPreview(id, block) }
-            }
-            store.inspectInkMaterials(note)
         }
 
     fun retry(id: String) { pending.trySend(id) }

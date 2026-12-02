@@ -350,18 +350,7 @@ internal fun InkRecoveryCard(
                     contentScale = ContentScale.Fit,
                 )
             }
-        } else {
-            Box(
-                Modifier.fillMaxWidth().height(160.dp)
-                    .border(d.borderWidth, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-                    .testTag("ink-placeholder-$id"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("手写卡片原位保留\n原稿与预览暂不可用", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        } else InkUnavailablePlaceholder(id, health.geometry)
         Spacer(Modifier.height(d.spaceSmall))
         PimStatusBanner(
             health.message,
@@ -386,6 +375,36 @@ internal fun InkRecoveryCard(
                 InkCardProblem.PreviewDamaged -> "重建预览"
                 else -> "重新读取原稿"
             })
+        }
+    }
+}
+
+@Composable
+private fun InkUnavailablePlaceholder(id: String, geometry: InkCardGeometry?) {
+    val d = PimTheme.dimensions
+    val label: @Composable () -> Unit = {
+        Text(
+            "手写卡片原位保留\n原稿与预览暂不可用",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val appearance = Modifier
+        .border(d.borderWidth, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+        .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+        .testTag("ink-placeholder-$id")
+    if (geometry == null) {
+        Box(
+            Modifier.fillMaxWidth().height(160.dp).then(appearance),
+            contentAlignment = Alignment.Center,
+        ) { label() }
+    } else {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val scale = minOf(1f, maxWidth.value / geometry.width)
+            Box(
+                Modifier.width((geometry.width * scale).dp).height((geometry.height * scale).dp).then(appearance),
+                contentAlignment = Alignment.Center,
+            ) { label() }
         }
     }
 }

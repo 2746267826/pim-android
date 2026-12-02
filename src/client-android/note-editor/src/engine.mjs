@@ -10,6 +10,11 @@ import { marked } from 'marked'
 export const MAX_MARKDOWN_LENGTH = 500_000
 const TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
 
+function numericAttribute(element, name) {
+  const value = Number(element.getAttribute(name))
+  return Number.isFinite(value) && value > 0 ? value : null
+}
+
 // These need a source-preserving editor until their own round-trip adapters exist.
 export function sourceOnlyReason(text) {
   if (text.length > MAX_MARKDOWN_LENGTH) return '当前富文本块超过 50 万字符，使用源码编辑以保留全文。'
@@ -61,15 +66,25 @@ const PimMaterial = Node.create({
       kind: { default: 'material', parseHTML: element => element.getAttribute('data-pim-material-kind') },
       label: { default: '材料', parseHTML: element => element.getAttribute('data-pim-material-label') },
       issue: { default: null, parseHTML: element => element.getAttribute('data-pim-material-issue') },
+      inkWidth: { default: null, parseHTML: element => numericAttribute(element, 'data-pim-material-width') },
+      inkHeight: { default: null, parseHTML: element => numericAttribute(element, 'data-pim-material-height') },
     }
   },
   parseHTML() { return [{ tag: 'div[data-pim-material]' }] },
   renderHTML({ node }) {
+    const inkWidth = Number(node.attrs.inkWidth)
+    const inkHeight = Number(node.attrs.inkHeight)
+    const sized = Number.isFinite(inkWidth) && inkWidth > 0 && Number.isFinite(inkHeight) && inkHeight > 0
     return ['div', {
       'data-pim-material': node.attrs.materialId,
       'data-pim-material-kind': node.attrs.kind,
       'data-pim-material-label': node.attrs.label,
       ...(node.attrs.issue ? { 'data-pim-material-issue': node.attrs.issue } : {}),
+      ...(sized ? {
+        'data-pim-material-width': String(inkWidth),
+        'data-pim-material-height': String(inkHeight),
+        style: `--pim-material-width:${inkWidth}px;--pim-material-aspect:${inkWidth} / ${inkHeight}`,
+      } : {}),
       class: `pim-material pim-material-${node.attrs.kind}`,
       contenteditable: 'false',
     },
@@ -226,6 +241,8 @@ function documentFromBlocks(editor, blocks) {
         kind: block.kind,
         label: block.label ?? (block.kind === 'photo' ? '照片' : block.kind === 'ink' ? '手写卡片' : '材料'),
         issue: block.issue ?? null,
+        inkWidth: block.inkWidth ?? null,
+        inkHeight: block.inkHeight ?? null,
       },
     }
   })

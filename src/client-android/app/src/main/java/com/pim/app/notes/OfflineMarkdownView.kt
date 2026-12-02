@@ -206,6 +206,10 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
                                 "ink" -> "手写卡片 ${++inks}"
                                 else -> "材料 ${++other}"
                             })
+                            if (kind == "ink") inkCardGeometry(block)?.let { geometry ->
+                                put("inkWidth", geometry.width)
+                                put("inkHeight", geometry.height)
+                            }
                             materialIssues[block.string("id")]?.let { put("issue", it) }
                         }
                     }
@@ -307,6 +311,9 @@ internal class OfflineMarkdownView(context: Context) : WebView(context) {
             append(block.string("id")); append('\u0000')
             append(block.string("kind")); append('\u0000')
             if (block.string("kind") == "markdown") append(block.string("text"))
+            if (block.string("kind") == "ink") inkCardGeometry(block)?.let {
+                append(it.width); append('x'); append(it.height)
+            }
             append('\u0001')
         }
     }

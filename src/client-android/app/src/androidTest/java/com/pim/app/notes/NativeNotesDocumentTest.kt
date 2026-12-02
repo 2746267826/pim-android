@@ -411,6 +411,33 @@ class NativeNotesDocumentTest {
         )
         assertFalse("an unavailable card must not show a stale preview", beforeRepair.any { it.hasPreview })
 
+        compose.onNodeWithContentDescription("更多文档操作").performClick()
+        compose.onNodeWithTag("note-source-toggle").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("note-source-document").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-placeholder-$firstId").fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithTag("ink-placeholder-$secondId").fetchSemanticsNodes().isNotEmpty()
+        }
+        val sourceFirst = compose.onNodeWithTag("ink-placeholder-$firstId").getUnclippedBoundsInRoot()
+        val sourceSecond = compose.onNodeWithTag("ink-placeholder-$secondId").getUnclippedBoundsInRoot()
+        assertEquals(
+            "source mode must reuse the 180x240 placeholder size; actual=$sourceFirst",
+            180f, (sourceFirst.right - sourceFirst.left).value, 1f,
+        )
+        assertEquals(
+            "source mode must reuse the 240 dp placeholder height; actual=$sourceFirst",
+            240f, (sourceFirst.bottom - sourceFirst.top).value, 1f,
+        )
+        assertTrue(
+            "source mode must keep the portrait card taller than the landscape card; first=$sourceFirst second=$sourceSecond",
+            (sourceFirst.bottom - sourceFirst.top) > (sourceSecond.bottom - sourceSecond.top),
+        )
+        compose.onNodeWithContentDescription("更多文档操作").performClick()
+        compose.onNodeWithTag("note-source-toggle").performClick()
+        compose.waitUntil(15_000) { eval("Boolean(document.querySelector('.tiptap'))") == "true" }
+
         val repaired = corrupted.withBlocks(
             corrupted.blocks.map { if (it.string("id") == firstId) first else it },
         )
@@ -419,6 +446,18 @@ class NativeNotesDocumentTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("ink-recovery-$firstId").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ink-placeholder-$firstId").fetchSemanticsNodes().isNotEmpty()
+        }
+        val sheetPlaceholder = compose.onNodeWithTag("ink-placeholder-$firstId").getUnclippedBoundsInRoot()
+        assertEquals(
+            "the material panel must reuse the same 180x240 placeholder size; actual=$sheetPlaceholder",
+            180f, (sheetPlaceholder.right - sheetPlaceholder.left).value, 1f,
+        )
+        assertEquals(
+            "the material panel must keep the 240 dp card height; actual=$sheetPlaceholder",
+            240f, (sheetPlaceholder.bottom - sheetPlaceholder.top).value, 1f,
+        )
         compose.onNodeWithTag("ink-retry-$firstId").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("ink-card-$firstId").fetchSemanticsNodes().isNotEmpty()

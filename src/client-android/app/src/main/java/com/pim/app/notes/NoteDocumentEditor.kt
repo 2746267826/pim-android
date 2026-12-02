@@ -249,6 +249,7 @@ internal fun ContinuousSourceDocument(
                             problem = InkCardProblem.Unavailable,
                             sourceAvailable = false,
                             canEdit = false,
+                            geometry = inkCardGeometry(block),
                             message = "这张手写卡当前不可读取；原位占位，其他正文仍可编辑。",
                         ), canRetry = enabled && !preview, onRetry = { onRetryInk(id) })
                     }
@@ -304,6 +305,7 @@ internal fun NoteMaterialSheet(
                             problem = InkCardProblem.Unavailable,
                             sourceAvailable = false,
                             canEdit = false,
+                            geometry = inkCardGeometry(block),
                             message = "这张手写卡当前不可读取；原位占位，其他正文仍可编辑。",
                         ), canRetry = !readOnly, onRetry = onRetryInk)
                     }

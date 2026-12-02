@@ -18,7 +18,7 @@ test('host exposes one continuous document, material identity and previews acros
   await import('../src/main.mjs')
   const blocks = [
     { id: '11111111-1111-4111-8111-111111111111', kind: 'markdown', text: '第一段' },
-    { id: '22222222-2222-4222-8222-222222222222', kind: 'ink', label: '手写卡片 1' },
+    { id: '22222222-2222-4222-8222-222222222222', kind: 'ink', label: '手写卡片 1', inkWidth: 180, inkHeight: 240 },
     { id: '33333333-3333-4333-8333-333333333333', kind: 'markdown', text: '第二段' },
   ]
   const config = {
@@ -35,6 +35,9 @@ test('host exposes one continuous document, material identity and previews acros
   const material = document.querySelector('[data-pim-material="22222222-2222-4222-8222-222222222222"]')
   assert.ok(material.classList.contains('has-preview'))
   assert.equal(material.querySelector('img').getAttribute('src'), 'data:image/png;base64,AAAA')
+  assert.equal(material.getAttribute('data-pim-material-width'), '180')
+  assert.equal(material.getAttribute('data-pim-material-height'), '240')
+  assert.match(material.getAttribute('style'), /--pim-material-aspect:\s*180\s*\/\s*240/)
   material.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
   assert.equal(messages.filter(message => message.type === 'material').length, 1)
   assert.equal(messages.filter(message => message.type === 'material')[0].id, '22222222-2222-4222-8222-222222222222')

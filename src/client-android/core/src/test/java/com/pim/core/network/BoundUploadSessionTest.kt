@@ -289,6 +289,17 @@ class BoundUploadSessionTest {
             .post("{}".toRequestBody())
             .build()
         assertTrue(BoundUploadRoute.NativeNotes.permits(nativeNotes))
+        val nativeNotesList = Request.Builder()
+            .url(server.url("/api/v1/native-notes?offset=0&limit=20"))
+            .get()
+            .build()
+        assertTrue(BoundUploadRoute.NativeNotes.permits(nativeNotesList))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(
+            nativeNotesList.newBuilder().post("{}".toRequestBody()).build()
+        ))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(
+            nativeNotesList.newBuilder().url(server.url("/api/v1/native-notes-extra")).build()
+        ))
         assertFalse(BoundUploadRoute.MobileUsage.permits(nativeNotes))
         assertTrue(BoundUploadRoute.NativeNotes.permits(
             nativeNotes.newBuilder().url(server.url("/api/v1/native-notes?offset=0&limit=20")).get().build()

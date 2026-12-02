@@ -25,7 +25,8 @@ internal enum class BoundUploadRoute {
     fun permits(request: Request): Boolean = when (this) {
         NativeNotes -> {
             val path = request.url.encodedPath
-            path == "/api/v1/native-notes" || path.startsWith("/api/v1/native-notes/")
+            (request.method == "GET" && path == "/api/v1/native-notes") ||
+                path.startsWith("/api/v1/native-notes/")
         }
         MobileUsage -> request.method == "POST" &&
             request.url.encodedPath == "/api/v1/mobile/usage/events"

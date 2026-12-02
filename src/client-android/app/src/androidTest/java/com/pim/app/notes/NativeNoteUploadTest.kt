@@ -631,7 +631,9 @@ class NativeNoteUploadTest {
                 File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").isFile)
         }
 
-        NoteEphemeralCache.deletionOverrideForTest = { file -> file.parentFile?.name != "player" }
+        NoteEphemeralCache.deletionOverrideForTest = { file ->
+            if (file.parentFile?.name == "player") false else file.delete()
+        }
         returnToMainSettings()
         val clear = { compose.onNodeWithTag("settings-retention-cache-clear").performScrollTo() }
         compose.waitUntil(10_000) {
@@ -641,7 +643,7 @@ class NativeNoteUploadTest {
         clear(); compose.onNodeWithTag("settings-retention-cache-clear").performClick()
         compose.waitUntil(20_000) { textOf("settings-retention-cache-message").contains("仍有") }
         assertTrue("持续删除失败的播放器缓存必须保留", player.isFile)
-        assertEquals("失败轮仍必须按实际删除计量", 1, cache.stats().playerFiles)
+        assertEquals("失败轮只保留未删除的播放器缓存", 1, cache.stats().files)
         event("cache-clear-failed remaining=${cache.stats().files} message='${textOf("settings-retention-cache-message")}'")
         shot("cache-clear-failed")
 

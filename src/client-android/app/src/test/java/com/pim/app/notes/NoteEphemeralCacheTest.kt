@@ -44,7 +44,9 @@ class NoteEphemeralCacheTest {
         val cache = NoteEphemeralCache.at(root)
         seed(root, "player", "one.wav", 11)
         seed(root, "page-restore", "one.json", 17)
-        NoteEphemeralCache.deletionOverrideForTest = { file -> !file.name.startsWith("one.wav") }
+        NoteEphemeralCache.deletionOverrideForTest = { file ->
+            if (file.name.startsWith("one.wav")) false else file.delete()
+        }
 
         val failed = cache.clear()
 

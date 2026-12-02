@@ -160,7 +160,7 @@ fun NativeNotesScreen(
                 }
                 fun pastePhoto() {
                     val entry = photoClipboard ?: return
-                    val anchor = editor.explicitInsertion(note()) ?: run {
+                    val anchor = editor.explicitInsertion(note) ?: run {
                         onProblem("请先在正文中选择粘贴位置，再粘贴照片。")
                         return
                     }

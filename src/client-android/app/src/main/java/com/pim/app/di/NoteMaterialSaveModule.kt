@@ -20,6 +20,6 @@ object NoteMaterialSaveModule {
         recordings: RecordingRepository,
         materials: NoteMaterialRepository,
     ): NoteMaterialSaveCoordinator = NoteMaterialSaveCoordinator(notes, recordings) { noteId ->
-        materials.frozenRecordingIds(noteId)
+        materials.frozenRecordingSamples(noteId)
     }
 }

@@ -43,10 +43,10 @@ class RecordingMaterialSaveTest {
     private fun harness(materials: NoteMaterialStore? = null): Harness {
         val notes = NoteRepository(app)
         val recordings = RecordingRepository(app)
-        val frozenIds: suspend (String) -> Set<String> = { noteId ->
-            materials?.let { materializedRecordingIds(it.entries(), noteId) }.orEmpty()
+        val frozenSamples: suspend (String) -> Map<String, Long> = { noteId ->
+            materials?.let { materializedRecordingSamples(it.entries(), noteId) }.orEmpty()
         }
-        return Harness(notes, recordings, NoteMaterialSaveCoordinator(notes, recordings, frozenIds))
+        return Harness(notes, recordings, NoteMaterialSaveCoordinator(notes, recordings, frozenSamples))
     }
 
     private suspend fun Harness.seedNote(): String {
@@ -97,6 +97,7 @@ class RecordingMaterialSaveTest {
         val saved = h.notes.state.value.documents.getValue(id)
         assertEquals(savedAt, saved.lastEditedAtMillis)
         assertEquals(mapOf(session.id to savedAt), saved.materialSavedRecordings)
+        assertEquals(mapOf(session.id to session.samples), saved.materialSavedSamples)
         assertFalse(
             "新账本不再写会话 marker",
             File(File(recordingsRoot, session.id), "material-saved").exists(),
@@ -105,11 +106,13 @@ class RecordingMaterialSaveTest {
         val onDisk = NoteFileStore(notesRoot).read(id)
         assertEquals("编辑时钟应与会话身份同一次写入落盘", savedAt, onDisk.lastEditedAtMillis)
         assertEquals(mapOf(session.id to savedAt), onDisk.materialSavedRecordings)
+        assertEquals(mapOf(session.id to session.samples), onDisk.materialSavedSamples)
         assertEquals(saved.revision, onDisk.revision)
 
         val reread = NoteRepository(app).also { it.initialize() }.state.value.documents.getValue(id)
         assertEquals(savedAt, reread.lastEditedAtMillis)
         assertEquals(mapOf(session.id to savedAt), reread.materialSavedRecordings)
+        assertEquals(mapOf(session.id to session.samples), reread.materialSavedSamples)
 
         assertFalse("同一会话重试不得再计", h.coordinator.accountStopped(id, session.id, savedAt + 1_000))
         assertEquals(savedAt, h.clock(id))
@@ -136,13 +139,16 @@ class RecordingMaterialSaveTest {
         val saved = h.notes.state.value.documents.getValue(id)
         assertEquals("最后编辑应取续录保存时刻", secondSavedAt, saved.lastEditedAtMillis)
         assertEquals("首次计入时刻不得被续录覆盖", firstSavedAt, saved.materialSavedRecordings[first.id])
+        assertEquals("样本账本应记下新增音频后的总数", continued.samples, saved.materialSavedSamples[first.id])
 
         val onDisk = NoteFileStore(notesRoot).read(id)
         assertEquals(secondSavedAt, onDisk.lastEditedAtMillis)
         assertEquals(firstSavedAt, onDisk.materialSavedRecordings[first.id])
+        assertEquals(continued.samples, onDisk.materialSavedSamples[first.id])
         val reread = NoteRepository(app).also { it.initialize() }.state.value.documents.getValue(id)
         assertEquals(secondSavedAt, reread.lastEditedAtMillis)
         assertEquals(firstSavedAt, reread.materialSavedRecordings[first.id])
+        assertEquals(continued.samples, reread.materialSavedSamples[first.id])
     }
 
     @Test
@@ -170,11 +176,21 @@ class RecordingMaterialSaveTest {
             secondPlan.included.single().id,
         )
         assertEquals(
+            "整篇结束应记下新增后的样本数",
+            continued.samples,
+            secondSnapshot.materialSavedSamples[first.id],
+        )
+        assertEquals(
             "已有旧冻包和首次记账时，整篇结束仍须按新增样本本次保存时刻推进",
             secondFinishAt,
             secondSnapshot.lastEditedAtMillis,
         )
         assertEquals("首次计入时刻不得被整篇结束覆盖", firstFinishAt, secondSnapshot.materialSavedRecordings[first.id])
+        val secondVersion = materialStore.create(secondSnapshot, secondPlan.included)
+        seededMaterials += secondVersion.id
+        assertNull("本机记账不得进入第二次冻结稿", secondVersion.note[NOTE_MATERIAL_SAVED_RECORDINGS])
+        assertNull("本机样本账本不得进入第二次冻结稿", secondVersion.note[NOTE_MATERIAL_SAVED_SAMPLES])
+        assertEquals(secondFinishAt, (secondVersion.note["updatedAtMillis"] as JsonPrimitive).long)
         assertEquals(
             "旧冻结版本仍应读回原身份和原修订",
             firstVersion.id,
@@ -231,6 +247,7 @@ class RecordingMaterialSaveTest {
         val frozen = materialStore.create(snapshot, plan.included)
         seededMaterials += frozen.id
         assertNull("本机记账不得进入冻结稿", frozen.note[NOTE_MATERIAL_SAVED_RECORDINGS])
+        assertNull("本机样本账本不得进入冻结稿", frozen.note[NOTE_MATERIAL_SAVED_SAMPLES])
         assertNull("冻结稿仍只带契约时钟", frozen.note["lastEditedAtMillis"])
         assertEquals(secondFinish, (frozen.note["updatedAtMillis"] as JsonPrimitive).long)
         assertEquals(snapshot.revision, frozen.document.revision)
@@ -246,6 +263,7 @@ class RecordingMaterialSaveTest {
 
         val reread = NoteMaterialStore.at(app.noBackupFilesDir).read(frozen.id)
         assertNull(reread.note[NOTE_MATERIAL_SAVED_RECORDINGS])
+        assertNull(reread.note[NOTE_MATERIAL_SAVED_SAMPLES])
     }
 
     @Test
@@ -270,6 +288,11 @@ class RecordingMaterialSaveTest {
         assertTrue(
             "重做不得抹掉已计入会话",
             session.id in h.notes.state.value.documents.getValue(id).materialSavedRecordings,
+        )
+        assertEquals(
+            "重做不得抹掉样本账本",
+            mapOf(session.id to session.samples),
+            h.notes.state.value.documents.getValue(id).materialSavedSamples,
         )
 
         val beforeFinish = h.clock(id)
@@ -331,6 +354,32 @@ class RecordingMaterialSaveTest {
         )
         assertEquals(frozenClock, frozenHarness.clock(frozenNote))
         assertTrue(frozenHarness.notes.state.value.documents.getValue(frozenNote).materialSavedRecordings.isEmpty())
+    }
+
+    @Test
+    fun frozenVersionSampleBaselineCountsOnlyAppendedAudio() = runBlocking {
+        val materialStore = NoteMaterialStore.at(app.noBackupFilesDir)
+        val h = harness(materialStore)
+        val id = h.seedNote()
+        val first = h.seedInterruptedRecording(id)
+        val frozenClock = h.clock(id)
+        val input = materialStore.create(h.notes.state.value.documents.getValue(id), listOf(first))
+        seededMaterials += input.id
+
+        assertFalse(
+            "冻包中已有的同一份音频不得再计",
+            h.coordinator.accountStopped(id, first.id, frozenClock + 1_000),
+        )
+        val continued = continueSavedRecording(first)
+        val secondSavedAt = frozenClock + 2_000
+        assertTrue(
+            "冻包样本基线之后的新增音频必须计入",
+            h.coordinator.accountStopped(id, continued.id, secondSavedAt),
+        )
+        val saved = h.notes.state.value.documents.getValue(id)
+        assertEquals(secondSavedAt, saved.lastEditedAtMillis)
+        assertEquals(secondSavedAt, saved.materialSavedRecordings[first.id])
+        assertEquals(continued.samples, saved.materialSavedSamples[first.id])
     }
 
     @After

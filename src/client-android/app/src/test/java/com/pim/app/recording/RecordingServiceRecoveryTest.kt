@@ -178,7 +178,7 @@ class RecordingServiceRecoveryTest {
         val recordings = RecordingRepository(app)
         val service = Robolectric.buildService(RecordingService::class.java).get().apply {
             repository = recordings
-            materialSaves = NoteMaterialSaveCoordinator(notes, recordings) { emptySet<String>() }
+            materialSaves = NoteMaterialSaveCoordinator(notes, recordings) { emptyMap() }
         }.also { services += it }
         service.openInput = { FakePcmInput(samplesAvailable = 800) }
 
@@ -198,17 +198,20 @@ class RecordingServiceRecoveryTest {
         assertTrue("保存时钟应取用户按下结束的时刻", savedAt >= requestedAt)
         assertFalse("停止录音不得结束整篇", saved.source.containsKey("endedAtMillis"))
         assertEquals(RecordingPhase.Completed, recordings.state.value.session?.phase)
+        val samples = requireNotNull(recordings.state.value.session).samples
+        assertEquals(mapOf(sessionId to samples), saved.materialSavedSamples)
 
         val onDisk = NoteFileStore(File(app.noBackupFilesDir, "notes")).read(noteId)
         assertEquals(savedAt, onDisk.lastEditedAtMillis)
         assertEquals(mapOf(sessionId to savedAt), onDisk.materialSavedRecordings)
+        assertEquals(mapOf(sessionId to samples), onDisk.materialSavedSamples)
     }
 
     private fun recordingService(): RecordingService {
         val recordings = RecordingRepository(app)
         return Robolectric.buildService(RecordingService::class.java).get().apply {
             repository = recordings
-            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptySet<String>() }
+            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptyMap() }
         }.also { services += it }
     }
 

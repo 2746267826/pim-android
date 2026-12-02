@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelProvider
 import com.pim.app.MainActivity
+import com.pim.app.testutil.ReadyRootSession
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -50,6 +51,7 @@ class A02ListReadRetryAcceptanceTest {
 
     @Before
     fun openProductionNoteLibrary() {
+        ReadyRootSession.seed(context)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         notes = deps.notes()
         compose.waitForIdle()

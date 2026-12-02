@@ -22,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
+import com.pim.core.settings.ServerSettingsStore
 import java.time.Instant
 import java.util.UUID
 import okhttp3.HttpUrl
@@ -329,6 +330,11 @@ class A04SearchIsolatedAcceptanceTest {
 
     private fun login(username: String) {
         showMain()
+        completeServerSetupIfNeeded()
+        if (loginGateVisible()) {
+            submitLoginGate(username)
+            return
+        }
         compose.onNodeWithTag("pim-nav-settings").performClick()
         val logouts = compose.onAllNodesWithText("退出登录").fetchSemanticsNodes()
         if (logouts.isNotEmpty()) compose.onNodeWithText("退出登录").performScrollTo().performClick()
@@ -346,6 +352,36 @@ class A04SearchIsolatedAcceptanceTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("登录", useUnmergedTree = true).performScrollTo().performClick()
+        compose.waitUntil(20_000) {
+            TokenManager(context).snapshot().ownerName == username
+        }
+    }
+
+    private fun completeServerSetupIfNeeded() {
+        if (compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isEmpty()) {
+            if (!loginGateVisible()) return
+            val configured = ServerSettingsStore(context, TokenManager(context)).getBaseUrl()
+            val expected = PimServerEndpoints.from(base).apiBaseUrl.toString()
+            if (configured == expected) return
+            compose.onNodeWithTag("login-change-server").performScrollTo().performClick()
+            compose.waitUntil(20_000) {
+                compose.onAllNodesWithTag("first-run-server").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.onNodeWithTag("first-run-server").performTextReplacement(base)
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag("first-run-connect").performClick()
+        compose.waitUntil(30_000) { loginGateVisible() }
+    }
+
+    private fun loginGateVisible(): Boolean =
+        compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
+
+    private fun submitLoginGate(username: String) {
+        compose.onNodeWithTag("login-username").performTextReplacement(username)
+        compose.onNodeWithTag("login-password").performTextReplacement("password123")
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag("login-submit").performClick()
         compose.waitUntil(20_000) {
             TokenManager(context).snapshot().ownerName == username
         }

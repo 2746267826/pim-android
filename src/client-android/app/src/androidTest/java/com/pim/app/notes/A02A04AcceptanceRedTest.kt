@@ -31,6 +31,7 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingRepository
+import com.pim.app.testutil.ReadyRootSession
 import com.pim.core.contract.NativeNotePageDto
 import com.pim.core.contract.NativeNotePageDtoApiResponse
 import com.pim.core.contract.NativeNoteProcessingSummaryDto
@@ -116,12 +117,17 @@ class A02A04AcceptanceRedTest {
 
     @Before
     fun openProductionNoteLibrary() {
+        ReadyRootSession.seed(context)
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         notes = deps.notes()
         recordings = deps.recordings()
         uploads = deps.uploads()
         compose.waitForIdle()
-        compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction()).fetchSemanticsNodes()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction())
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         compose.onAllNodes(hasTestTag("pim-nav-notes"))[0].performClick()
         compose.waitUntil(30_000) {
             notes.state.value.loaded && recordings.state.value.initialized && uploads.state.value.loaded

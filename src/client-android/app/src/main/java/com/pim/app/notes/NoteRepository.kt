@@ -74,9 +74,6 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      * a test can publish a newer body revision inside that window.
      */
     @Volatile internal var afterInkRetryLatestRead: (() -> Unit)? = null
-    private var firstReadFailures = 0
-    private var refreshFailures = 0
-
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
         scope.launch {
@@ -125,7 +122,6 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 synchronized(this@NoteRepository) {
                     histories.clear()
                     histories.putAll(restoredHistories)
-                    firstReadFailures = 0
                     mutableState.value = NotesState(
                         loaded = true,
                         entries = entries,
@@ -235,8 +231,6 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                         dirtyIds.forEach { id ->
                             before.historyUnavailable[id]?.let { mergedHistoryUnavailable[id] = it }
                         }
-                        firstReadFailures = 0
-                        refreshFailures = 0
                         mutableState.value = before.copy(
                             loaded = true,
                             entries = mergedEntries,
@@ -304,9 +298,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private fun recordReadFailure(scope: NoteLibraryReadScope, error: Exception): NoteLibraryReadFailureRecord {
         val attempt = when (scope) {
-            NoteLibraryReadScope.FirstRead -> ++firstReadFailures
-            NoteLibraryReadScope.Refresh -> ++refreshFailures
             NoteLibraryReadScope.Note -> 1
+            else -> state.value.readFailures.count { it.scope == scope } + 1
         }
         val record = NoteLibraryReadFailureRecord(
             scope = scope,
@@ -383,8 +376,6 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         synchronized(this@NoteRepository) {
             histories.clear()
             displacedBlocks.clear()
-            firstReadFailures = 0
-            refreshFailures = 0
             mutableState.value = NotesState()
         }
     }

@@ -198,11 +198,12 @@ class RecordingServiceRecoveryTest {
         assertTrue("保存时钟应取用户按下结束的时刻", savedAt >= requestedAt)
         assertFalse("停止录音不得结束整篇", saved.source.containsKey("endedAtMillis"))
         assertEquals(RecordingPhase.Completed, recordings.state.value.session?.phase)
+        val stopped = requireNotNull(recordings.state.value.session)
 
         val onDisk = NoteFileStore(File(app.noBackupFilesDir, "notes")).read(noteId)
         assertEquals(savedAt, onDisk.lastEditedAtMillis)
         assertEquals(mapOf(sessionId to savedAt), onDisk.materialSavedRecordings)
-        assertEquals(mapOf(sessionId to saved.samples.getValue(sessionId)), onDisk.materialSavedSamples)
+        assertEquals(mapOf(sessionId to stopped.samples), onDisk.materialSavedSamples)
     }
 
     @Test fun continuingASavedInterruptedRecordingAdvancesOnlyForActuallyNewAudio() {

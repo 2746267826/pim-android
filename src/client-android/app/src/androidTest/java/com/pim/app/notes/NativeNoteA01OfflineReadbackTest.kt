@@ -38,10 +38,12 @@ import com.pim.core.settings.ServerSettingsStore
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
+import java.time.OffsetDateTime
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -106,6 +108,7 @@ class NativeNoteA01OfflineReadbackTest {
         val model = activity.model
         compose.waitUntil(10_000) { model.selectedId.value != null }
         val noteId = checkNotNull(model.selectedId.value)
+        val createdAt = checkNotNull(model.notes.state.value.documents.getValue(noteId).createdAtMillis)
         val title = "离线新篇 A01-${System.nanoTime()}"
         val body = "# 合成课堂\n\n离线正文与可核摘要。"
 
@@ -142,6 +145,11 @@ class NativeNoteA01OfflineReadbackTest {
 
         val local = files.read(noteId)
         assertEquals(title, local.title)
+        assertEquals("用户编辑不得改写创建时刻", createdAt, local.createdAtMillis)
+        assertTrue(
+            "编辑后的最后编辑不得早于创建时刻",
+            checkNotNull(local.lastEditedAtMillis) >= checkNotNull(local.createdAtMillis),
+        )
         assertEquals(body, local.blocks.first { it.string("kind") == "markdown" }.string("text"))
         assertTrue(local.blocks.any { it.string("kind") == "photo" })
         assertTrue(local.blocks.any { it.string("kind") == "ink" })
@@ -161,7 +169,9 @@ class NativeNoteA01OfflineReadbackTest {
             model.materials.state.value.entries.any { it.id == versionId && it.phase == NoteMaterialPhase.Ready }
         }
         // The formal Finish entry pins the document after adding its endedAtMillis marker.
-        val pinnedSource = model.notes.state.value.documents.getValue(noteId).source
+        val pinned = model.notes.state.value.documents.getValue(noteId)
+        val savedClock = checkNotNull(pinned.lastEditedAtMillis)
+        assertTrue("完成入口写入的编辑时钟不得早于创建时刻", savedClock >= checkNotNull(pinned.createdAtMillis))
         compose.onNodeWithText("查看材料版本").performScrollTo().performClick()
         compose.onNodeWithTag("material-upload-$versionId").performScrollTo().performClick()
         compose.onNodeWithTag("note-upload-consent-check").performScrollTo().performClick()
@@ -171,6 +181,11 @@ class NativeNoteA01OfflineReadbackTest {
         assertEquals(versionId, job.versionId)
 
         val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
+        assertEquals(
+            "固定包根时刻必须取本次保存时钟，而不是组包/补传时刻",
+            savedClock,
+            Json.parseToJsonElement(snapshot.inputJson).jsonObject.getValue("createdAtMillis").jsonPrimitive.long,
+        )
         val currentResponse = runBlocking { reader().getCurrentNativeNoteVersion(noteId) }
         assertEquals(0, currentResponse.code)
         val current = checkNotNull(currentResponse.data)
@@ -204,6 +219,11 @@ class NativeNoteA01OfflineReadbackTest {
                 "items=${listed.data?.items?.map { it.noteId }} message=${listed.message}"
         }
         assertEquals(title, listedNote.title)
+        assertEquals(
+            "服务端列表 lastModifiedAt 必须取本次保存时钟",
+            savedClock,
+            OffsetDateTime.parse(listedNote.lastModifiedAt).toInstant().toEpochMilli(),
+        )
         println("A01 server list readback passed noteId=$noteId total=${listed.data?.total}")
 
         val cloud = cloudRepository()
@@ -234,13 +254,18 @@ class NativeNoteA01OfflineReadbackTest {
         val restored = runBlocking { cloud.restore(noteId) }
         assertEquals(noteId, restored.id)
         assertEquals(title, restored.title)
-        assertEquals(pinnedSource, restored.source)
+        assertEquals(pinned.createdAtMillis, restored.createdAtMillis)
+        assertEquals("云稿恢复必须沿用已核验的最后编辑时刻", savedClock, restored.lastEditedAtMillis)
+        assertEquals(pinned.blocks, restored.blocks)
+        assertEquals(pinned.revision, restored.revision)
         println("A01 cloud restore passed noteId=$noteId")
 
         val freshNotes = NoteRepository(context)
         runBlocking { freshNotes.initialize() }
         val fresh = freshNotes.state.value.documents.getValue(noteId)
         assertEquals(title, fresh.title)
+        assertEquals(savedClock, fresh.lastEditedAtMillis)
+        assertEquals(pinned.createdAtMillis, fresh.createdAtMillis)
         val restoredMarkdown = checkNotNull(fresh.blocks.firstOrNull { it.string("kind") == "markdown" }) {
             "Restored note has no markdown block; kinds=${fresh.blocks.map { it.string("kind") }}"
         }

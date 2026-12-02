@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -23,6 +24,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.app.MainActivity
 import com.pim.app.recording.RecordingController
+import com.pim.app.recording.RecordingFileStore
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
@@ -72,6 +74,8 @@ class NativeNoteC22ProcessDeathTest {
     }
 
     private fun markerFile() = File(context.noBackupFilesDir, "phase2-c22/process-death.json")
+    private fun savedSeedFile() = File(context.noBackupFilesDir, "phase2-c22/saved-seed.json")
+    private fun savedRecoveredFile() = File(context.noBackupFilesDir, "phase2-c22/saved-recovered.json")
 
     @Test fun seedRecordingThenLeaveItActiveForARealForceStop() {
         requirePhase("seed")
@@ -236,6 +240,237 @@ class NativeNoteC22ProcessDeathTest {
         println("C22 recovery passed noteId=$noteId sessionId=$sessionId samples=$samplesBefore->${saved.samples} ${post}")
     }
 
+    /**
+     * e530/C22: the session already contains a formally saved original segment and the note has
+     * a persisted edit clock. A same-session continuation is left active for a real force-stop.
+     */
+    @Test fun seedSavedOriginalThenContinueForARealForceStop() {
+        requirePhase("seed-saved")
+        val json = Json { prettyPrint = true }
+        savedSeedFile().delete()
+
+        showNotesTab()
+        compose.onNodeWithTag("notes-create").performClick()
+        val activity = awaitEditor()
+        compose.waitUntil(10_000) { activity.model.selectedId.value != null }
+        val noteId = checkNotNull(activity.model.selectedId.value)
+        val title = "C22 已保存原片续录进程终止"
+        compose.runOnUiThread { activity.model.notes.update(noteId) { it.withTitle(title) } }
+        compose.waitUntil(10_000) {
+            activity.model.notes.state.value.documents[noteId]?.title == title &&
+                activity.model.notes.state.value.savedRevisions[noteId] ==
+                activity.model.notes.state.value.documents.getValue(noteId).revision
+        }
+        val createdAt = checkNotNull(activity.model.notes.state.value.documents.getValue(noteId).createdAtMillis)
+
+        val recordingStore = RecordingFileStore(File(context.noBackupFilesDir, "recordings"))
+        val repository = activity.model.recordings
+        compose.runOnUiThread {
+            repository.start(noteId)
+            repository.append(ShortArray(SAMPLE_RATE) { (it * 13 % 241).toShort() }, SAMPLE_RATE)
+            repository.finish(RecordingProblem.Input)
+        }
+        val original = requireNotNull(repository.state.value.session)
+        val originalChunk = original.chunks.single()
+        val originalAudio = recordingStore.audioFile(original.id, originalChunk)
+        val originalSha = sha256(originalAudio.readBytes())
+        assertPlayable(originalAudio)
+
+        finishWholeNote()
+        val firstSaved = activity.model.notes.state.value.documents.getValue(noteId)
+        val firstSaveAt = checkNotNull(firstSaved.lastEditedAtMillis)
+        assertEquals(createdAt, firstSaved.createdAtMillis)
+        assertEquals(original.samples, firstSaved.materialSavedSamples.getValue(original.id))
+        compose.onNodeWithTag("note-continue-editing").performScrollTo().performClick()
+        compose.waitUntil(10_000) { activity.model.completion.value == null }
+
+        compose.onNodeWithContentDescription("更多文档操作").performClick()
+        compose.onNodeWithText("本篇录音").performClick()
+        compose.onNodeWithTag("note-recording-status-${original.id}")
+            .performScrollTo()
+            .assertTextContains("录音已中断", substring = true)
+        compose.onNodeWithTag("note-continue-interrupted-recording-sheet")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        compose.waitUntil(30_000) {
+            repository.state.value.session?.let {
+                it.id == original.id && it.phase == RecordingPhase.Recording &&
+                    it.currentSegment == 2 && it.samples >= original.samples + SAMPLE_RATE
+            } == true
+        }
+        val continuationStartedAt = System.currentTimeMillis()
+        val active = requireNotNull(repository.state.value.session)
+        val seed = buildJsonObject {
+            put("noteId", noteId)
+            put("title", title)
+            put("sessionId", original.id)
+            put("pid", android.os.Process.myPid())
+            put("createdAtMillis", createdAt)
+            put("firstSaveAtMillis", firstSaveAt)
+            put("originalSamples", original.samples)
+            put("originalFileName", originalChunk.fileName)
+            put("originalSha256", originalSha)
+            put("activeSamples", active.samples)
+            put("activeSegment", active.currentSegment)
+            put("continuationStartedAtMillis", continuationStartedAt)
+        }
+        savedSeedFile().parentFile?.mkdirs()
+        savedSeedFile().writeText(json.encodeToString(JsonObject.serializer(), seed))
+        println("C22 saved-original seed ready for force-stop: ${savedSeedFile().absolutePath} $seed")
+        android.os.SystemClock.sleep(120_000)
+    }
+
+    /**
+     * e530/C22 recovery: the saved original segment, its edit clock and the active continuation
+     * must survive; replay, continue again and a second formal save must take the new save time.
+     */
+    @Test fun recoverSavedOriginalAfterProcessStopAndContinueSameSession() {
+        requirePhase("recover-saved")
+        val marker = savedSeedFile()
+        assertTrue("Run the saved-original seed phase first: ${marker.absolutePath}", marker.isFile)
+        val seed = Json.parseToJsonElement(marker.readText()).jsonObject
+        val noteId = seed.getValue("noteId").jsonPrimitive.content
+        val sessionId = seed.getValue("sessionId").jsonPrimitive.content
+        val title = seed.getValue("title").jsonPrimitive.content
+        val createdAt = seed.getValue("createdAtMillis").jsonPrimitive.long
+        val firstSaveAt = seed.getValue("firstSaveAtMillis").jsonPrimitive.long
+        val originalSamples = seed.getValue("originalSamples").jsonPrimitive.long
+        val originalFileName = seed.getValue("originalFileName").jsonPrimitive.content
+        val originalSha = seed.getValue("originalSha256").jsonPrimitive.content
+        val activeSamples = seed.getValue("activeSamples").jsonPrimitive.long
+        val seedContinuationStartedAt = seed.getValue("continuationStartedAtMillis").jsonPrimitive.long
+        val seedPid = seed.getValue("pid").jsonPrimitive.content
+        assertTrue(
+            "Recovery must run in a different Android process (seed pid=$seedPid)",
+            android.os.Process.myPid().toString() != seedPid,
+        )
+
+        showNotesTab()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("note-interrupted-recording-$noteId", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+        compose.onNodeWithTag("note-open-$noteId").assertIsDisplayed().performClick()
+        val activity = awaitEditor()
+        compose.waitUntil(15_000) { activity.model.selectedId.value == noteId }
+        val repository = activity.model.recordings
+        val recovered = compose.waitForSession(repository, sessionId)
+        assertEquals(noteId, recovered.noteId)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
+        assertTrue("恢复后必须保留已保存原片与续录片段", recovered.samples >= originalSamples)
+        assertTrue(
+            "恢复后必须保留续录的首个已检查点",
+            recovered.samples >= originalSamples + RecordingPolicy.SAMPLE_RATE,
+        )
+        assertEquals(createdAt, checkNotNull(activity.model.notes.state.value.documents.getValue(noteId).createdAtMillis))
+        assertEquals(
+            "进程终止不得改写已保存的最后编辑时刻",
+            firstSaveAt,
+            activity.model.notes.state.value.documents.getValue(noteId).lastEditedAtMillis,
+        )
+        assertEquals(firstSaveAt, NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId).lastEditedAtMillis)
+
+        val recordingsRoot = File(context.noBackupFilesDir, "recordings")
+        val originalAudio = File(recordingsRoot, "$sessionId/$originalFileName")
+        assertTrue(originalAudio.isFile)
+        assertEquals("恢复不得改变已保存原片摘要", originalSha, sha256(originalAudio.readBytes()))
+        assertPlayable(originalAudio)
+
+        compose.onNodeWithContentDescription("更多文档操作").performClick()
+        compose.onNodeWithText("本篇录音").performClick()
+        compose.onNodeWithTag("note-recording-status-$sessionId")
+            .performScrollTo()
+            .assertTextContains("录音已中断", substring = true)
+        compose.onNodeWithText("同一录音内部第 1 段", substring = true).performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("停止回放").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("停止回放").performClick()
+        compose.onNodeWithTag("note-continue-interrupted-recording-sheet")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        compose.waitUntil(30_000) {
+            repository.state.value.session?.let {
+                it.id == sessionId && it.phase == RecordingPhase.Recording &&
+                    it.samples >= recovered.samples + SAMPLE_RATE
+            } == true
+        }
+        val continuationResumedAt = System.currentTimeMillis()
+        // Live capture prevents Compose from becoming idle; send the production FINISH command
+        // emitted by the sheet's "停止这次录音" control.
+        assertNull(RecordingController.finish(context, sessionId))
+        compose.waitUntil(15_000) {
+            repository.state.value.session?.let {
+                it.id == sessionId && it.phase == RecordingPhase.Completed
+            } == true
+        }
+        compose.waitUntil(15_000) {
+            activity.model.notes.state.value.documents[noteId]?.materialSavedRecordings
+                ?.get(sessionId)?.let { it > firstSaveAt } == true
+        }
+        val saved = requireNotNull(repository.state.value.session)
+        assertEquals(sessionId, saved.id)
+        assertEquals(noteId, saved.noteId)
+        assertEquals(createdAt, saved.createdAtMillis)
+        assertEquals(listOf(1, 2, 3), saved.chunks.map { it.segment }.distinct())
+        assertTrue(saved.samples > recovered.samples)
+        val appended = saved.chunks.last()
+        val appendedAudio = File(recordingsRoot, "$sessionId/${appended.fileName}")
+        assertTrue(appendedAudio.isFile)
+        assertPlayable(appendedAudio)
+        assertEquals(
+            "续录不得改写已保存原片",
+            originalSha,
+            sha256(File(recordingsRoot, "$sessionId/$originalFileName").readBytes()),
+        )
+        val afterStop = activity.model.notes.state.value.documents.getValue(noteId)
+        val secondSaveAt = checkNotNull(afterStop.materialSavedRecordings[sessionId])
+        assertTrue("同会话新增音频后必须再次推进最后编辑", secondSaveAt > firstSaveAt)
+        assertTrue("停止录音的保存时刻必须晚于本次续录开始", secondSaveAt >= continuationResumedAt)
+        assertEquals("最后编辑精确取停止时落盘的保存时刻", secondSaveAt, afterStop.lastEditedAtMillis)
+        assertEquals(saved.samples, afterStop.materialSavedSamples.getValue(sessionId))
+        assertEquals(createdAt, afterStop.createdAtMillis)
+
+        android.os.SystemClock.sleep(50)
+        val finishRequestedAt = System.currentTimeMillis()
+        finishWholeNote()
+        val after = activity.model.notes.state.value.documents.getValue(noteId)
+        assertTrue("整篇结束必须晚于停止保存", finishRequestedAt > secondSaveAt)
+        assertEquals("整篇组包同一份音频不得再次推进最后编辑", secondSaveAt, after.lastEditedAtMillis)
+        assertEquals(secondSaveAt, after.materialSavedRecordings.getValue(sessionId))
+        assertEquals(saved.samples, after.materialSavedSamples.getValue(sessionId))
+        assertEquals(createdAt, after.createdAtMillis)
+        val onDisk = NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId)
+        assertEquals(secondSaveAt, onDisk.lastEditedAtMillis)
+        assertEquals(saved.samples, onDisk.materialSavedSamples.getValue(sessionId))
+        val post = buildJsonObject {
+            put("noteId", noteId)
+            put("sessionId", sessionId)
+            put("createdAtMillis", createdAt)
+            put("firstSaveAtMillis", firstSaveAt)
+            put("seedContinuationStartedAtMillis", seedContinuationStartedAt)
+            put("continuationResumedAtMillis", continuationResumedAt)
+            put("secondSaveAtMillis", secondSaveAt)
+            put("finishRequestedAtMillis", finishRequestedAt)
+            put("originalSamples", originalSamples)
+            put("activeSamples", activeSamples)
+            put("samplesAfter", saved.samples)
+            put("segments", saved.chunks.map { it.segment }.distinct().joinToString(","))
+            put("originalSha256", originalSha)
+            put("appendedSha256", sha256(appendedAudio.readBytes()))
+            put("recoveryPid", android.os.Process.myPid())
+            put("deviceModel", android.os.Build.MODEL)
+        }
+        savedRecoveredFile().parentFile?.mkdirs()
+        savedRecoveredFile().writeText(Json { prettyPrint = true }
+            .encodeToString(JsonObject.serializer(), post))
+        println("C22 saved-original recovery passed $post")
+    }
+
     private fun showNotesTab() {
         compose.waitForIdle()
         if (compose.onAllNodesWithTag("notes-create").fetchSemanticsNodes().isEmpty()) {
@@ -296,5 +531,20 @@ class NativeNoteC22ProcessDeathTest {
 
     companion object {
         private const val SAMPLE_RATE = 16_000
+    }
+
+    private fun finishWholeNote() {
+        val activity = checkNotNull(editor)
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("note-finish").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-finish").performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithTag("note-confirm-finish").performClick()
+        compose.waitUntil(30_000) {
+            !activity.model.busy.value && activity.model.completion.value != null
+        }
     }
 }

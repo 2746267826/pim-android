@@ -80,7 +80,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         initialization.withLock {
-            if (state.value.loaded) return@withLock
+            if (state.value.loaded && !state.value.loadFailed) return@withLock
             try {
                 val entries = store.entries()
                 val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
@@ -120,29 +120,42 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     )
                 }
             } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { mutableState.value = state.value.copy(loadFailed = true) }
+            catch (_: Exception) {
+                synchronized(this@NoteRepository) {
+                    mutableState.value = state.value.copy(loaded = false, loadFailed = true)
+                }
+            }
         }
     }
 
     suspend fun reload() = withContext(Dispatchers.IO) {
-        synchronized(this@NoteRepository) {
-            val entries = store.entries()
-            val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
-            val restored = mutableMapOf<String, NoteEditHistory>()
-            documents.forEach { (id, document) ->
-                if (NoteEditHistory.canStore(document)) {
-                    runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+        try {
+            synchronized(this@NoteRepository) {
+                val entries = store.entries()
+                val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
+                val restored = mutableMapOf<String, NoteEditHistory>()
+                documents.forEach { (id, document) ->
+                    if (NoteEditHistory.canStore(document)) {
+                        runCatching { editHistory.read(id)?.reconcile(document) }.getOrNull()?.let { restored[id] = it }
+                    }
                 }
+                histories.clear()
+                histories.putAll(restored)
+                mutableState.value = state.value.copy(
+                    loaded = true,
+                    entries = entries,
+                    documents = documents,
+                    savedRevisions = documents.mapValues { it.value.revision },
+                    editHistory = documents.mapValues { (id, _) -> histories[id]?.availability() ?: NoteHistoryAvailability() },
+                    loadFailed = false,
+                )
             }
-            histories.clear()
-            histories.putAll(restored)
-            mutableState.value = state.value.copy(
-                loaded = true,
-                entries = entries,
-                documents = documents,
-                savedRevisions = documents.mapValues { it.value.revision },
-                editHistory = documents.mapValues { (id, _) -> histories[id]?.availability() ?: NoteHistoryAvailability() },
-            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            synchronized(this@NoteRepository) {
+                mutableState.value = state.value.copy(loaded = false, loadFailed = true)
+            }
         }
     }
 

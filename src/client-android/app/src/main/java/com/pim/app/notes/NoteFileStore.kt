@@ -50,11 +50,21 @@ class NoteFileStore(private val root: File) {
         return File(root, ".insertions/$token.json")
     }
 
-    fun entries(): List<NoteEntry> = root.listFiles().orEmpty().filter { it.isDirectory && validNoteId(it.name) }
+    fun entries(): List<NoteEntry> = rootChildren().filter { it.isDirectory && validNoteId(it.name) }
         .sortedByDescending { it.lastModified() }.map {
             runCatching { read(it.name).let { note -> NoteEntry(note.id, note.title) } }
                 .getOrElse { _ -> NoteEntry(it.name, "无法读取的记录（原材料保留）", true) }
         }
+
+    private fun rootChildren(): Array<File> {
+        val attributes = try {
+            Files.readAttributes(root.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        } catch (_: NoSuchFileException) {
+            return emptyArray()
+        }
+        check(attributes.isDirectory) { "Notes root exists but is not a directory" }
+        return checkNotNull(root.listFiles()) { "Cannot enumerate the notes root" }
+    }
 
     fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
         .also { require(it.id == id) }

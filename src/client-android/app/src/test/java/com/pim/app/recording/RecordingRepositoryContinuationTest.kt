@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -71,6 +72,67 @@ class RecordingRepositoryContinuationTest {
         assertEquals(original.id, material.single().id)
         assertEquals(listOf(1, 2), material.single().chunks.map { it.segment }.distinct())
         assertEquals(1, root.listFiles().orEmpty().count { it.isDirectory })
+    }
+
+    @Test fun manualStopThenANewRecordingOnTheSameNoteKeepsTwoIndependentUserRecordings() {
+        val noteId = newId()
+        val repository = RecordingRepository(app)
+        repository.initialize()
+
+        repository.start(noteId)
+        repository.append(ShortArray(800) { 1 }, 800)
+        repository.finish()
+        val first = requireNotNull(repository.state.value.session)
+        assertEquals(RecordingPhase.Completed, first.phase)
+        assertEquals(noteId, first.noteId)
+        assertEquals(800L, first.samples)
+
+        Thread.sleep(2)
+        repository.start(noteId)
+        val secondActive = requireNotNull(repository.state.value.session)
+        assertNotEquals(first.id, secondActive.id)
+        assertEquals(noteId, secondActive.noteId)
+        repository.append(ShortArray(400) { 2 }, 400)
+        repository.finish()
+        val second = requireNotNull(repository.state.value.session)
+        assertEquals(RecordingPhase.Completed, second.phase)
+        assertEquals(noteId, second.noteId)
+        assertEquals(400L, second.samples)
+        assertEquals(1, second.chunks.map { it.segment }.distinct().size)
+
+        val material = repository.materialSessions(noteId)
+        assertEquals(listOf(first.id, second.id), material.map { it.id })
+        assertEquals(listOf(800L, 400L), material.map { it.samples })
+        assertEquals(listOf(1), material[0].chunks.map { it.segment }.distinct())
+        assertEquals(listOf(1), material[1].chunks.map { it.segment }.distinct())
+        assertEquals(listOf(first.id, second.id), repository.materialPlan(noteId).included.map { it.id })
+        assertEquals(2, root.listFiles().orEmpty().count { it.isDirectory })
+    }
+
+    @Test fun zeroSampleManualStopIsNotAnInterruptedContinuableRecording() {
+        val noteId = newId()
+        val repository = RecordingRepository(app)
+        repository.initialize()
+
+        repository.start(noteId)
+        repository.finish()
+
+        val empty = requireNotNull(repository.state.value.session)
+        assertEquals(noteId, empty.noteId)
+        assertEquals(0L, empty.samples)
+        assertEquals(RecordingPhase.Interrupted, empty.phase)
+        assertEquals(RecordingProblem.Empty, empty.problem)
+        assertFalse(empty.canContinue)
+        assertFalse(empty.materializable)
+        assertTrue(empty.chunks.isEmpty())
+        assertTrue(File(root, empty.id).isDirectory)
+
+        val plan = repository.materialPlan(noteId)
+        assertTrue(plan.included.isEmpty())
+        assertEquals(listOf(empty.id), plan.excluded.map { it.id })
+        assertEquals(1, plan.skippedRecordings)
+        assertTrue(repository.materialSessions(noteId).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { repository.prepareContinue(empty.id, noteId) }
     }
 
     @Test fun failedManualContinueLeavesTheInterruptedIdentityAndAudioUntouched() {

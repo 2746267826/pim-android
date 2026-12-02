@@ -207,7 +207,10 @@ fun NativeNotesScreen(
                                                 modifier = Modifier.testTag("note-continue-interrupted-recording-alert"),
                                             ) { Text("继续本次录音", modifier = Modifier.testTag("note-continue-interrupted-recording-label")) }
                                         }
-                                        sessions.filter { !it.canContinue && it.phase == RecordingPhase.Interrupted }
+                                        sessions.filter {
+                                            !it.canContinue && it.phase == RecordingPhase.Interrupted &&
+                                                it.problem != RecordingProblem.Empty
+                                        }
                                             .maxByOrNull { it.createdAtMillis }?.let { unavailable ->
                                                 PimStatusBanner(
                                                     "最近一条录音无法继续，原始文件和失败状态仍保留在本机；它不会阻塞正常补录或结束本篇。",

@@ -57,6 +57,10 @@ internal class PcmWavFile(private val file: File) : Closeable {
                 val fixedFields = (0..3) + (8..39)
                 require(fixedFields.all { actual[it] == expected[it] }) { "Unsupported WAV format" }
                 val bytes = (input.length() - HEADER_BYTES) / 2 * 2
+                // A process can die halfway through writing the last 16-bit sample. Keep every
+                // complete sample, but do not leave an orphan byte that would fail the stricter
+                // material/upload validator later.
+                if (input.length() != HEADER_BYTES + bytes) input.setLength(HEADER_BYTES + bytes)
                 input.seek(0)
                 input.write(header(bytes))
                 input.fd.sync()

@@ -787,6 +787,7 @@ class NativeNoteUploadTest {
             "F06 同篇状态 $marker",
             "# F06 固定原文 $marker\n\n$originalToken",
         )
+        configureLoopbackModels()
         val store = NoteMaterialStore.at(context.noBackupFilesDir)
         val files = NoteFileStore(File(context.noBackupFilesDir, "notes"))
         val original = store.read(versionId)

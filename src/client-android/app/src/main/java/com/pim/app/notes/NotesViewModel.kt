@@ -610,8 +610,8 @@ class NotesViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 onResult(false)
                 throw error
-            } catch (_: Exception) {
-                tell("图片编辑未保存；正文和原图未改变")
+            } catch (error: Exception) {
+                tell("图片编辑未保存到本机（${noteSaveProblemText(error)}）；裁剪、圈画和原图仍保留，请重试")
                 onResult(false)
             } finally {
                 mutableBusy.value = false

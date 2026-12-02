@@ -248,6 +248,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 if (parsed == null) original else JsonObject(original + (PhotoEdit.KEY to parsed.encode()))
             }
         }
+        // The editor must not close on an in-memory-only edit. Persist the body first so a
+        // note.json failure reaches the photo editor while its crop and stroke draft are alive.
+        checkpoint(id)
     }
 
     suspend fun exportDocument(note: NoteDocument, open: () -> OutputStream) = withContext(Dispatchers.IO) {

@@ -390,6 +390,8 @@ class NativeNotePhotoActionsTest {
         var noteId = ""
         var photoId = ""
         var assetId = ""
+        var markdownId = ""
+        var uncommittedBody = ""
         var originalSha = ""
         var beforeNoteSha = ""
         var afterNoteSha = ""
@@ -407,6 +409,9 @@ class NativeNotePhotoActionsTest {
             val photo = importPhoto(originalBytes)
             photoId = photo.string("id")
             assetId = photo.string("assetId")
+            val markdown = note().blocks.first { it.string("kind") == "markdown" }
+            markdownId = markdown.string("id")
+            uncommittedBody = "未提交正文 ${noteId.take(8)}"
             val originalFile = model.notes.photoFile(noteId, assetId)
             originalSha = materialDigest(originalFile.inputStream())
             val folder = File(compose.activity.noBackupFilesDir, "notes/$noteId")
@@ -430,6 +435,13 @@ class NativeNotePhotoActionsTest {
 
             stage = "arm-note-manifest-fault"
             model.notes.setNoteManifestWriteHookForTest {
+                model.notes.update(noteId) { current ->
+                    current.replaceBlock(markdownId) { block ->
+                        kotlinx.serialization.json.JsonObject(
+                            block + ("text" to kotlinx.serialization.json.JsonPrimitive(uncommittedBody)),
+                        )
+                    }
+                }
                 val derived = File(folder, ".derived").listFiles()
                     .orEmpty()
                     .filter { it.isFile && it.name.startsWith("$photoId-") }
@@ -445,7 +457,8 @@ class NativeNotePhotoActionsTest {
             stage = "await-editor-error"
             try {
                 compose.waitUntil(10_000) {
-                    compose.onAllNodesWithTag("photo-edit-error").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithTag("photo-edit-error").fetchSemanticsNodes().isNotEmpty() &&
+                        model.notes.state.value.errors.contains(noteId)
                 }
             } catch (failure: ComposeTimeoutException) {
                 throw AssertionError(
@@ -475,6 +488,11 @@ class NativeNotePhotoActionsTest {
             )
             assertTrue(originalFile.isFile)
             assertArrayEquals(originalBytes, originalFile.readBytes())
+            assertEquals(
+                uncommittedBody,
+                note().blocks.single { it.string("id") == markdownId }.string("text"),
+            )
+            assertTrue(model.notes.state.value.saveProblems[noteId].orEmpty().isNotBlank())
             val editedBlock = note().blocks.single { it.string("id") == photoId }
             val edit = requireNotNull(PhotoEdit.parse(editedBlock))
             assertNotEquals(PhotoCrop.Full, edit.crop)
@@ -496,6 +514,10 @@ class NativeNotePhotoActionsTest {
             }
             saved()
             assertEquals(edit, PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
+            assertEquals(
+                uncommittedBody,
+                note().blocks.single { it.string("id") == markdownId }.string("text"),
+            )
             assertTrue(originalFile.isFile)
             assertArrayEquals(originalBytes, originalFile.readBytes())
             afterNoteSha = materialDigest(noteJson.inputStream())
@@ -504,6 +526,10 @@ class NativeNotePhotoActionsTest {
             stage = "disk-readback"
             val diskNote = NoteFileStore(File(compose.activity.noBackupFilesDir, "notes")).read(noteId)
             assertEquals(edit, PhotoEdit.parse(diskNote.blocks.single { it.string("id") == photoId }))
+            assertEquals(
+                uncommittedBody,
+                diskNote.blocks.single { it.string("id") == markdownId }.string("text"),
+            )
 
             stage = "back-to-list-and-reopen"
             compose.onNodeWithContentDescription("返回记录列表").performClick()
@@ -522,6 +548,10 @@ class NativeNotePhotoActionsTest {
             val reopened = note().blocks.single { it.string("id") == photoId }
             assertEquals(edit, PhotoEdit.parse(reopened))
             assertEquals(assetId, reopened.string("assetId"))
+            assertEquals(
+                uncommittedBody,
+                note().blocks.single { it.string("id") == markdownId }.string("text"),
+            )
             assertArrayEquals(originalBytes, model.notes.photoFile(noteId, assetId).readBytes())
             assertTrue(File(folder, ".derived/$photoId-${edit.digest()}.jpg").isFile)
             stage = "done"

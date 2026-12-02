@@ -396,6 +396,18 @@ class NativeNotePhotoActionsTest {
     @Test fun api26BackupCleanupFailureKeepsPhotoDraftAndRetriesToDurableReopen() =
         photoManifestBackupCleanupScenario()
 
+    @Test fun recoveredEmptyBackupSurvivesNewFileCreationFailureAndRetriesToEditedReopen() =
+        recoveredBackupSaveFailureScenario(baseBytes = ByteArray(0), failAtNewFileCreation = true)
+
+    @Test fun recoveredTruncatedBackupSurvivesNewFileCreationFailureAndRetriesToEditedReopen() =
+        recoveredBackupSaveFailureScenario(baseBytes = "{".toByteArray(), failAtNewFileCreation = true)
+
+    @Test fun recoveredEmptyBackupSurvivesFinalReplaceFailureAndRetriesToEditedReopen() =
+        recoveredBackupSaveFailureScenario(baseBytes = ByteArray(0), failAtNewFileCreation = false)
+
+    @Test fun recoveredTruncatedBackupSurvivesFinalReplaceFailureAndRetriesToEditedReopen() =
+        recoveredBackupSaveFailureScenario(baseBytes = "{".toByteArray(), failAtNewFileCreation = false)
+
     private fun photoManifestBackupCleanupScenario() {
         var stage = "setup"
         var noteId = ""
@@ -639,6 +651,375 @@ class NativeNotePhotoActionsTest {
                         appendLine("saveProblem=${model.notes.state.value.saveProblems[noteId]}")
                         appendLine("backupExists=${backupPath.isNotEmpty() && File(backupPath).exists()}")
                         appendLine("derivedExists=${derivedPath.isNotEmpty() && File(derivedPath).isFile}")
+                    },
+                )
+            }
+        }
+    }
+
+    private fun recoveredBackupSaveFailureScenario(baseBytes: ByteArray, failAtNewFileCreation: Boolean) {
+        val baseLabel = if (baseBytes.isEmpty()) "empty" else "truncated"
+        val faultLabel = if (failAtNewFileCreation) "new-file" else "final-replace"
+        var stage = "setup"
+        var noteId = ""
+        var photoId = ""
+        var assetId = ""
+        var markdownId = ""
+        var bodyA = ""
+        var bodyB = ""
+        var originalSha = ""
+        var backupSha = ""
+        var baseShaBefore = ""
+        var baseShaAfter = ""
+        var faultInvocations = 0
+        var faultArmed = false
+        var faultEverArmed = false
+        var faultEnabled = false
+        var editorOpenAtFailure = false
+        var documentA: NoteDocument? = null
+        var recipeA: PhotoEdit? = null
+        val evidenceDir = File(compose.activity.filesDir, "native-note-photo-forensics").apply { mkdirs() }
+        val evidence = File(evidenceDir, "photo-edit-recovered-$baseLabel-backup-$faultLabel-failure.txt")
+        fun freshStore() = NoteFileStore(File(compose.activity.noBackupFilesDir, "notes"))
+        fun assertRecoveredDisk(label: String, expected: NoteDocument) {
+            val recovered = try {
+                freshStore().read(noteId)
+            } catch (error: Throwable) {
+                throw AssertionError(
+                    "$label: the complete note.json.bak A must stay readable through the normal read(id) " +
+                        "while the base is $baseLabel",
+                    error,
+                )
+            }
+            assertEquals("$label: normal read(id) must return the recovered A revision", expected, recovered)
+            val entry = try {
+                freshStore().entries().singleOrNull { it.id == noteId }
+            } catch (error: Throwable) {
+                throw AssertionError("$label: entries() must still list the recovered note", error)
+            }
+            assertNotNull("$label: entries() must still list the recovered note", entry)
+            assertFalse("$label: entries() must not mark the recovered note damaged", entry!!.damaged)
+            assertEquals("$label: entries() must expose the recovered title", expected.title, entry.title)
+        }
+        try {
+            stage = "create-and-commit-a"
+            create()
+            noteId = note().id
+            bodyA = "恢复前正文 ${noteId.take(8)}"
+            edit(bodyA, bodyA.length)
+            val originalBytes = syntheticPhoto()
+            val photo = importPhoto(originalBytes)
+            photoId = photo.string("id")
+            assetId = photo.string("assetId")
+            markdownId = note().blocks.first { it.string("kind") == "markdown" }.string("id")
+            val originalFile = model.notes.photoFile(noteId, assetId)
+            originalSha = materialDigest(originalFile.inputStream())
+            openPhotoEditor(photoId)
+            dragCorner(0f, 0f, 0.2f, 0.2f)
+            compose.onNodeWithTag("photo-edit-draw").performClick()
+            compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
+                down(center)
+                moveBy(Offset(60f, 40f), 120)
+                up()
+            }
+            savePhotoEditor(photoId)
+            documentA = note()
+            recipeA = requireNotNull(PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
+            assertNotEquals(PhotoCrop.Full, recipeA!!.crop)
+            assertTrue(recipeA!!.strokes.isNotEmpty())
+            assertEquals(
+                bodyA,
+                documentA!!.blocks.single { it.string("id") == markdownId }.string("text"),
+            )
+
+            stage = "seed-interrupted-legacy-writer-state"
+            val folder = File(compose.activity.noBackupFilesDir, "notes/$noteId")
+            val noteJson = File(folder, "note.json")
+            val backup = File(folder, "note.json.bak")
+            val manifestNew = File(folder, "note.json.new")
+            val aBytes = noteJson.readBytes()
+            backup.writeBytes(aBytes)
+            noteJson.writeBytes(baseBytes)
+            backupSha = materialDigest(backup.inputStream())
+            baseShaBefore = materialDigest(noteJson.inputStream())
+            assertArrayEquals("The complete A backup must be seeded from the committed manifest", aBytes, backup.readBytes())
+            assertArrayEquals("The interrupted base must stay exactly as seeded", baseBytes, noteJson.readBytes())
+
+            stage = "reload-and-reopen-recovered-backup"
+            compose.onNodeWithContentDescription("返回记录列表").performClick()
+            compose.waitUntil(5_000) { model.selectedId.value == null }
+            runBlocking { model.notes.reload() }
+            assertRecoveredDisk("after reload", documentA!!)
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("note-open-$noteId").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+            compose.onNodeWithTag("note-open-$noteId").performClick()
+            compose.waitUntil(10_000) {
+                model.selectedId.value == noteId &&
+                    !model.busy.value &&
+                    note().blocks == documentA!!.blocks
+            }
+
+            stage = "edit-recovered-note"
+            bodyB = "恢复后正文 ${noteId.take(8)}"
+            openPhotoEditor(photoId)
+            compose.onNodeWithTag("photo-edit-reset").performClick()
+            dragCorner(1f, 1f, -0.25f, -0.2f)
+            compose.onNodeWithTag("photo-edit-draw").performClick()
+            compose.onNodeWithTag("photo-editor-canvas").performTouchInput {
+                down(center)
+                moveBy(Offset(-50f, 40f), 120)
+                up()
+            }
+            compose.waitForIdle()
+
+            fun armFinalReplaceFault() {
+                faultArmed = false
+                model.notes.setNoteManifestAfterFsyncHookForTest {
+                    if (!faultEnabled) return@setNoteManifestAfterFsyncHookForTest
+                    faultInvocations++
+                    check(manifestNew.isFile) {
+                        "note.json.new was not staged before the injected final replacement at ${manifestNew.path}"
+                    }
+                    faultArmed = manifestNew.delete()
+                    faultEverArmed = faultEverArmed || faultArmed
+                    check(faultArmed) {
+                        "Could not remove note.json.new after fsync at ${manifestNew.path}"
+                    }
+                    // Keep every queued body checkpoint in the same real terminal state until
+                    // the editor has observed the failure, then let the explicit retry proceed.
+                    if (faultEnabled) armFinalReplaceFault()
+                }
+            }
+
+            fun armFault() {
+                faultArmed = false
+                faultEnabled = true
+                if (failAtNewFileCreation) {
+                    model.notes.setNoteManifestWriteHookForTest {
+                        if (!faultEnabled) return@setNoteManifestWriteHookForTest
+                        faultInvocations++
+                        model.notes.update(noteId) { current ->
+                            current.replaceBlock(markdownId) { block ->
+                                kotlinx.serialization.json.JsonObject(
+                                    block + ("text" to kotlinx.serialization.json.JsonPrimitive(bodyB)),
+                                )
+                            }
+                        }
+                        check(originalFile.isFile) { "Original photo disappeared before the note.json write" }
+                        val derived = File(folder, ".derived").listFiles().orEmpty()
+                            .filter { it.isFile && it.name.startsWith("$photoId-") }
+                        check(derived.isNotEmpty()) { "Derived photo was not generated before the note.json write" }
+                        faultArmed = manifestNew.isDirectory || manifestNew.mkdirs()
+                        faultEverArmed = faultEverArmed || faultArmed
+                        check(faultArmed) { "Could not block note.json.new at ${manifestNew.path}" }
+                        File(manifestNew, "blocker").writeText("block exact note.json.new creation")
+                    }
+                } else {
+                    model.notes.setNoteManifestWriteHookForTest {
+                        model.notes.update(noteId) { current ->
+                            current.replaceBlock(markdownId) { block ->
+                                kotlinx.serialization.json.JsonObject(
+                                    block + ("text" to kotlinx.serialization.json.JsonPrimitive(bodyB)),
+                                )
+                            }
+                        }
+                        check(originalFile.isFile) { "Original photo disappeared before the note.json write" }
+                        val derived = File(folder, ".derived").listFiles().orEmpty()
+                            .filter { it.isFile && it.name.startsWith("$photoId-") }
+                        check(derived.isNotEmpty()) { "Derived photo was not generated before the note.json write" }
+                    }
+                    armFinalReplaceFault()
+                }
+            }
+
+            stage = "arm-fault-and-save"
+            armFault()
+            compose.onNodeWithTag("photo-edit-save").performClick()
+
+            stage = "await-visible-save-failure"
+            try {
+                compose.waitUntil(15_000) {
+                    compose.onAllNodesWithTag("photo-edit-error").fetchSemanticsNodes().isNotEmpty() &&
+                        model.notes.state.value.errors.contains(noteId)
+                }
+            } catch (failure: ComposeTimeoutException) {
+                throw AssertionError(
+                    "The first save after recovering A was reported as successful: " +
+                        "mode=$baseLabel/$faultLabel, " +
+                        "editorOpen=${compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()}, " +
+                        "saved=${model.notes.state.value.savedRevisions[noteId] == note().revision}, " +
+                        "errors=${model.notes.state.value.errors.contains(noteId)}, " +
+                        "faultInvocations=$faultInvocations, faultArmed=$faultArmed, " +
+                        "baseExists=${noteJson.isFile}, backupExists=${backup.isFile}, " +
+                        "newExists=${manifestNew.exists()}",
+                    failure,
+                )
+            }
+            editorOpenAtFailure = compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()
+            compose.onNodeWithTag("photo-editor").assertIsDisplayed()
+            compose.onNodeWithTag("photo-edit-error").assertTextContains("未保存", substring = true)
+            assertTrue(model.notes.state.value.errors.contains(noteId))
+            assertTrue(model.notes.state.value.saveProblems[noteId].orEmpty().isNotBlank())
+            assertNotEquals(
+                "A failed first save after recovery must not advance the saved revision",
+                model.notes.state.value.savedRevisions[noteId],
+                note().revision,
+            )
+            assertTrue("The injected note.json fault must have run", faultInvocations > 0 && faultEverArmed)
+            assertArrayEquals("The interrupted base must stay exactly as seeded", baseBytes, noteJson.readBytes())
+            assertTrue(
+                "The complete A backup must not be retired before B is durable " +
+                    "(exists=${backup.isFile})",
+                backup.isFile,
+            )
+            if (backup.isFile) {
+                assertArrayEquals(
+                    "The complete A backup must not be retired before B is durable",
+                    aBytes,
+                    backup.readBytes(),
+                )
+                assertEquals(backupSha, materialDigest(backup.inputStream()))
+            }
+            if (failAtNewFileCreation) {
+                assertTrue("The exact note.json.new creation fault must remain visible", manifestNew.isDirectory)
+            } else {
+                assertFalse("A failed final replacement must not leave note.json.new", manifestNew.exists())
+            }
+            assertRecoveredDisk("after failed first save", documentA!!)
+            val failedDisk = freshStore().read(noteId)
+            assertEquals(
+                "The recovered A body must survive the failed first save",
+                bodyA,
+                failedDisk.blocks.single { it.string("id") == markdownId }.string("text"),
+            )
+            assertEquals(
+                "The recovered A recipe must survive the failed first save",
+                recipeA,
+                PhotoEdit.parse(failedDisk.blocks.single { it.string("id") == photoId }),
+            )
+
+            val draftBlock = note().blocks.single { it.string("id") == photoId }
+            val draftEdit = requireNotNull(PhotoEdit.parse(draftBlock))
+            assertNotEquals("The unsaved draft recipe must differ from recovered A", recipeA, draftEdit)
+            assertEquals(photoId, draftBlock.string("id"))
+            assertEquals(assetId, draftBlock.string("assetId"))
+            assertEquals(photo.string("sha256"), draftBlock.string("sha256"))
+            assertEquals(
+                bodyB,
+                note().blocks.single { it.string("id") == markdownId }.string("text"),
+            )
+            assertTrue(originalFile.isFile)
+            assertArrayEquals(originalBytes, originalFile.readBytes())
+            val draftDerived = File(folder, ".derived/$photoId-${draftEdit.digest()}.jpg")
+            assertTrue("The derived photo generated before the failed write must survive", draftDerived.isFile)
+            assertFalse(draftDerived.readBytes().contentEquals(originalBytes))
+
+            stage = "retry-after-fault-removed"
+            faultEnabled = false
+            model.notes.setNoteManifestWriteHookForTest(null)
+            model.notes.setNoteManifestAfterFsyncHookForTest(null)
+            if (manifestNew.isDirectory) {
+                assertTrue(File(manifestNew, "blocker").delete())
+                assertTrue(manifestNew.delete())
+            }
+            compose.onNodeWithTag("photo-edit-save").performClick()
+            compose.waitUntil(20_000) {
+                !model.busy.value &&
+                    compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isEmpty() &&
+                    model.notes.state.value.savedRevisions[noteId] == note().revision &&
+                    !model.notes.state.value.errors.contains(noteId) &&
+                    model.notes.state.value.saveProblems[noteId] == null
+            }
+            saved()
+            assertFalse("A confirmed retry must retire the recovered note.json.bak", backup.exists())
+            assertFalse("A confirmed retry must not leave note.json.new", manifestNew.exists())
+            val committedBlock = note().blocks.single { it.string("id") == photoId }
+            assertEquals(draftEdit, PhotoEdit.parse(committedBlock))
+            assertEquals(assetId, committedBlock.string("assetId"))
+            assertEquals(
+                bodyB,
+                note().blocks.single { it.string("id") == markdownId }.string("text"),
+            )
+            assertArrayEquals(originalBytes, originalFile.readBytes())
+            assertEquals(note(), NoteDocument.decode(noteJson.readText()))
+            baseShaAfter = materialDigest(noteJson.inputStream())
+            assertNotEquals("The retry must replace the interrupted base with B", baseShaBefore, baseShaAfter)
+
+            stage = "fresh-store-readback"
+            val diskNote = freshStore().read(noteId)
+            assertEquals(note(), diskNote)
+            assertEquals(draftEdit, PhotoEdit.parse(diskNote.blocks.single { it.string("id") == photoId }))
+            assertEquals(bodyB, diskNote.blocks.single { it.string("id") == markdownId }.string("text"))
+            assertEquals(assetId, diskNote.blocks.single { it.string("id") == photoId }.string("assetId"))
+            assertArrayEquals(originalBytes, model.notes.photoFile(noteId, assetId).readBytes())
+
+            stage = "drop-derived-and-reopen"
+            assertTrue("The derived cache must be regenerable from the committed recipe", draftDerived.delete())
+            compose.onNodeWithContentDescription("返回记录列表").performClick()
+            compose.waitUntil(5_000) { model.selectedId.value == null }
+            runBlocking { model.notes.reload() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("note-open-$noteId").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
+            compose.onNodeWithTag("note-open-$noteId").performClick()
+            compose.waitUntil(10_000) {
+                model.selectedId.value == noteId &&
+                    !model.busy.value &&
+                    model.notes.state.value.savedRevisions[noteId] == note().revision
+            }
+            val reopened = note().blocks.single { it.string("id") == photoId }
+            assertEquals(draftEdit, PhotoEdit.parse(reopened))
+            assertEquals(photoId, reopened.string("id"))
+            assertEquals(assetId, reopened.string("assetId"))
+            assertEquals(
+                bodyB,
+                note().blocks.single { it.string("id") == markdownId }.string("text"),
+            )
+            assertArrayEquals(originalBytes, model.notes.photoFile(noteId, assetId).readBytes())
+            val reopenedDerived = model.notes.photoDisplayFile(noteId, reopened)
+            assertTrue("The committed recipe must regenerate the derived photo", reopenedDerived.isFile)
+            assertFalse(reopenedDerived.readBytes().contentEquals(originalBytes))
+            requireNotNull(NoteFileStore.photoPreview(reopenedDerived)).recycle()
+            stage = "done"
+        } finally {
+            faultEnabled = false
+            runCatching { model.notes.setNoteManifestWriteHookForTest(null) }
+            runCatching { model.notes.setNoteManifestAfterFsyncHookForTest(null) }
+            runCatching {
+                val noteSaved = noteId.isNotEmpty() &&
+                    runCatching {
+                        model.notes.state.value.savedRevisions[noteId] ==
+                            model.notes.state.value.documents[noteId]?.revision
+                    }.getOrDefault(false)
+                val editorOpen = runCatching {
+                    compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+                evidence.writeText(
+                    buildString {
+                        appendLine("stage=$stage")
+                        appendLine("base=$baseLabel")
+                        appendLine("fault=$faultLabel")
+                        appendLine("noteId=$noteId")
+                        appendLine("photoId=$photoId")
+                        appendLine("assetId=$assetId")
+                        appendLine("markdownId=$markdownId")
+                        appendLine("bodyA=$bodyA")
+                        appendLine("bodyB=$bodyB")
+                        appendLine("originalSha256=$originalSha")
+                        appendLine("backupSha256=$backupSha")
+                        appendLine("baseShaBefore=$baseShaBefore")
+                        appendLine("baseShaAfter=$baseShaAfter")
+                        appendLine("faultInvocations=$faultInvocations")
+                        appendLine("faultArmed=$faultArmed")
+                        appendLine("editorOpenAtObservation=$editorOpenAtFailure")
+                        appendLine("editorOpenAtFinish=$editorOpen")
+                        appendLine("noteSavedAtFinish=$noteSaved")
+                        appendLine("saveProblem=${model.notes.state.value.saveProblems[noteId]}")
+                        appendLine("backupExists=${noteId.isNotEmpty() && File(compose.activity.noBackupFilesDir, "notes/$noteId/note.json.bak").exists()}")
+                        appendLine("newExists=${noteId.isNotEmpty() && File(compose.activity.noBackupFilesDir, "notes/$noteId/note.json.new").exists()}")
                     },
                 )
             }

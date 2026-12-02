@@ -32,6 +32,11 @@ data class NoteImportQuarantineSummary(
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
     internal var noteManifestWriteHookForTest: (() -> Unit)? = null
+    internal var noteManifestAfterFsyncHookForTest: (() -> Unit)? = null
+
+    internal fun setNoteManifestAfterFsyncHookForTest(hook: (() -> Unit)?) {
+        noteManifestAfterFsyncHookForTest = hook
+    }
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
@@ -147,8 +152,12 @@ class NoteFileStore(private val root: File) {
             noteManifestWriteHookForTest = null
             hook()
         }
+        val afterFsync = noteManifestAfterFsyncHookForTest
+        noteManifestAfterFsyncHookForTest = null
         // The editable source is authoritative; previews are regenerable, version-specific projections.
-        atomicWrite(File(folder, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
+        atomicWrite(File(folder, "note.json"), afterFsync) {
+            it.write(note.source.toString().toByteArray(Charsets.UTF_8))
+        }
     }
 
     private fun prepareInk(note: NoteDocument, regenerate: Boolean = false) {
@@ -399,11 +408,16 @@ class NoteFileStore(private val root: File) {
 
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
 
-    private fun atomicWrite(file: File, write: (OutputStream) -> Unit) {
+    private fun atomicWrite(file: File, afterFsync: (() -> Unit)? = null, write: (OutputStream) -> Unit) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
         val atomic = AtomicFile(file)
         val stream = atomic.startWrite()
-        try { write(stream); stream.fd.sync(); atomic.finishWrite(stream) }
+        try {
+            write(stream)
+            stream.fd.sync()
+            afterFsync?.invoke()
+            atomic.finishWrite(stream)
+        }
         catch (error: Exception) { atomic.failWrite(stream); throw error }
     }
 

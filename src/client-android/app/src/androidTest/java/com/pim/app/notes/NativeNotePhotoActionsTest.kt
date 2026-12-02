@@ -385,7 +385,13 @@ class NativeNotePhotoActionsTest {
         assertFalse(derived.readBytes().contentEquals(originalBytes))
     }
 
-    @Test fun noteManifestWriteFailureKeepsPhotoDraftAndRetriesToDurableReopen() {
+    @Test fun noteManifestWriteFailureKeepsPhotoDraftAndRetriesToDurableReopen() =
+        photoManifestFailureScenario(includeEarlyFailure = true)
+
+    @Test fun noteManifestFinalReplaceFailureKeepsPhotoDraftAndRetriesToDurableReopen() =
+        photoManifestFailureScenario(includeEarlyFailure = false)
+
+    private fun photoManifestFailureScenario(includeEarlyFailure: Boolean) {
         var stage = "setup"
         var noteId = ""
         var photoId = ""
@@ -396,12 +402,20 @@ class NativeNotePhotoActionsTest {
         var beforeNoteSha = ""
         var afterNoteSha = ""
         var derivedPath = ""
-        var faultPath = ""
+        var manifestNewPath = ""
+        var earlyFaultArmed = false
+        var finalFaultArmed = false
+        var finalFaultDeletedNew = false
         var hookDerivedObserved = false
         var hookOriginalReadable = false
         var editorOpenAfterFailure = false
+        val mode = if (includeEarlyFailure) "start-write-then-final-replace" else "final-replace"
         val evidenceDir = File(compose.activity.filesDir, "native-note-photo-forensics").apply { mkdirs() }
-        val evidence = File(evidenceDir, "photo-edit-manifest-write-failure.txt")
+        val evidence = File(
+            evidenceDir,
+            if (includeEarlyFailure) "photo-edit-manifest-write-failure.txt"
+            else "photo-edit-manifest-final-replace-failure.txt",
+        )
         try {
             create()
             noteId = note().id
@@ -417,7 +431,7 @@ class NativeNotePhotoActionsTest {
             val folder = File(compose.activity.noBackupFilesDir, "notes/$noteId")
             val noteJson = File(folder, "note.json")
             val fault = File(folder, "note.json.new")
-            faultPath = fault.path
+            manifestNewPath = fault.path
             saved()
             val noteBytesBeforeFailure = noteJson.readBytes()
             beforeNoteSha = materialDigest(noteBytesBeforeFailure.inputStream())
@@ -432,6 +446,72 @@ class NativeNotePhotoActionsTest {
                 up()
             }
             compose.waitForIdle()
+
+            fun armFinalReplaceFault() {
+                finalFaultArmed = false
+                finalFaultDeletedNew = false
+                model.notes.setNoteManifestAfterFsyncHookForTest {
+                    finalFaultArmed = true
+                    finalFaultDeletedNew = fault.isFile && fault.delete()
+                    check(finalFaultDeletedNew) {
+                        "Could not remove note.json.new after fsync at ${fault.path}"
+                    }
+                }
+            }
+
+            fun awaitEditorFailure(label: String) {
+                try {
+                    compose.waitUntil(10_000) {
+                        compose.onAllNodesWithTag("photo-edit-error").fetchSemanticsNodes().isNotEmpty() &&
+                            model.notes.state.value.errors.contains(noteId)
+                    }
+                } catch (failure: ComposeTimeoutException) {
+                    throw AssertionError(
+                        "$label was reported as a successful save: " +
+                            "mode=$mode, " +
+                            "editorOpen=${compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()}, " +
+                            "saved=${model.notes.state.value.savedRevisions[noteId] == note().revision}, " +
+                            "errors=${model.notes.state.value.errors.contains(noteId)}, " +
+                            "earlyFaultArmed=$earlyFaultArmed, " +
+                            "finalFaultArmed=$finalFaultArmed, " +
+                            "finalFaultDeletedNew=$finalFaultDeletedNew, " +
+                            "oldBytesUnchanged=${noteJson.isFile && noteJson.readBytes().contentEquals(noteBytesBeforeFailure)}, " +
+                            "derivedExists=${derivedPath.isNotEmpty() && File(derivedPath).isFile}",
+                        failure,
+                    )
+                }
+                editorOpenAfterFailure = compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()
+                compose.onNodeWithTag("photo-editor").assertIsDisplayed()
+                compose.onNodeWithTag("photo-edit-error").assertTextContains("未保存", substring = true)
+                assertTrue(model.notes.state.value.errors.contains(noteId))
+                assertTrue(model.notes.state.value.saveProblems[noteId].orEmpty().isNotBlank())
+                assertArrayEquals(
+                    "The failed checkpoint must not replace note.json",
+                    noteBytesBeforeFailure,
+                    noteJson.readBytes(),
+                )
+                assertNotEquals(
+                    "A failed note.json write must not advance the saved revision",
+                    note().revision,
+                    model.notes.state.value.savedRevisions[noteId],
+                )
+                assertTrue(originalFile.isFile)
+                assertArrayEquals(originalBytes, originalFile.readBytes())
+                assertEquals(
+                    uncommittedBody,
+                    note().blocks.single { it.string("id") == markdownId }.string("text"),
+                )
+                val editedBlock = note().blocks.single { it.string("id") == photoId }
+                val edit = requireNotNull(PhotoEdit.parse(editedBlock))
+                assertNotEquals(PhotoCrop.Full, edit.crop)
+                assertTrue(edit.strokes.isNotEmpty())
+                val derived = File(folder, ".derived/$photoId-${edit.digest()}.jpg")
+                derivedPath = derived.path
+                assertTrue("The generated derived photo must survive the failed write", derived.isFile)
+                assertFalse(derived.readBytes().contentEquals(originalBytes))
+                assertTrue("Original must be readable when note.json fails", hookOriginalReadable)
+                assertTrue("Derived must exist when note.json fails", hookDerivedObserved)
+            }
 
             stage = "arm-note-manifest-fault"
             model.notes.setNoteManifestWriteHookForTest {
@@ -450,64 +530,36 @@ class NativeNotePhotoActionsTest {
                 hookOriginalReadable = originalFile.isFile && originalFile.length() == originalBytes.size.toLong()
                 check(hookOriginalReadable) { "Original photo disappeared before note.json write" }
                 check(hookDerivedObserved) { "Derived photo was not generated before note.json write" }
-                check(fault.mkdirs()) { "Could not arm note.json write failure at ${fault.path}" }
-                File(fault, "blocker").writeText("block exact note.json.new replacement")
+                if (includeEarlyFailure) {
+                    check(fault.mkdirs()) { "Could not arm note.json write failure at ${fault.path}" }
+                    File(fault, "blocker").writeText("block exact note.json.new replacement")
+                    earlyFaultArmed = true
+                }
             }
+            if (!includeEarlyFailure) armFinalReplaceFault()
             compose.onNodeWithTag("photo-edit-save").performClick()
 
-            stage = "await-editor-error"
-            try {
-                compose.waitUntil(10_000) {
-                    compose.onAllNodesWithTag("photo-edit-error").fetchSemanticsNodes().isNotEmpty() &&
-                        model.notes.state.value.errors.contains(noteId)
-                }
-            } catch (failure: ComposeTimeoutException) {
-                throw AssertionError(
-                    "note.json write failure was reported as a successful save: " +
-                        "editorOpen=${compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()}, " +
-                        "saved=${model.notes.state.value.savedRevisions[noteId] == note().revision}, " +
-                        "errors=${model.notes.state.value.errors.contains(noteId)}, " +
-                        "faultExists=${fault.isDirectory}, derivedExists=${File(derivedPath).isFile}",
-                    failure,
-                )
+            if (includeEarlyFailure) {
+                stage = "await-start-write-error"
+                awaitEditorFailure("startWrite note.json failure")
+                assertTrue("The exact note.json write fault must remain visible", fault.isDirectory)
+                assertTrue(File(fault, "blocker").delete())
+                assertTrue(fault.delete())
+                earlyFaultArmed = false
+                stage = "arm-final-replace-fault"
+                armFinalReplaceFault()
+                compose.onNodeWithTag("photo-edit-save").performClick()
             }
-            editorOpenAfterFailure = compose.onAllNodesWithTag("photo-editor").fetchSemanticsNodes().isNotEmpty()
-            compose.onNodeWithTag("photo-editor").assertIsDisplayed()
-            compose.onNodeWithTag("photo-edit-error").assertTextContains("未保存", substring = true)
 
-            stage = "verify-failed-save-retained-draft"
-            assertTrue("The exact note.json write fault must remain visible", fault.isDirectory)
-            assertArrayEquals(
-                "The failed checkpoint must not replace note.json",
-                noteBytesBeforeFailure,
-                noteJson.readBytes(),
-            )
-            assertNotEquals(
-                "A failed note.json write must not advance the saved revision",
-                note().revision,
-                model.notes.state.value.savedRevisions[noteId],
-            )
-            assertTrue(originalFile.isFile)
-            assertArrayEquals(originalBytes, originalFile.readBytes())
-            assertEquals(
-                uncommittedBody,
-                note().blocks.single { it.string("id") == markdownId }.string("text"),
-            )
-            assertTrue(model.notes.state.value.saveProblems[noteId].orEmpty().isNotBlank())
-            val editedBlock = note().blocks.single { it.string("id") == photoId }
-            val edit = requireNotNull(PhotoEdit.parse(editedBlock))
-            assertNotEquals(PhotoCrop.Full, edit.crop)
-            assertTrue(edit.strokes.isNotEmpty())
-            val derived = File(folder, ".derived/$photoId-${edit.digest()}.jpg")
-            derivedPath = derived.path
-            assertTrue("The generated derived photo must survive the failed write", derived.isFile)
-            assertFalse(derived.readBytes().contentEquals(originalBytes))
-            assertTrue("Original must be readable when note.json fails", hookOriginalReadable)
-            assertTrue("Derived must exist when note.json fails", hookDerivedObserved)
+            stage = "await-final-replace-error"
+            awaitEditorFailure("fsync-final note.json replacement failure")
+            assertTrue("The final replacement fault must have run", finalFaultArmed)
+            assertTrue("The final replacement fault must remove note.json.new", finalFaultDeletedNew)
+            assertFalse("The failed final replacement must not leave note.json.new", fault.exists())
 
-            stage = "clear-fault-and-retry"
-            assertTrue(File(fault, "blocker").delete())
-            assertTrue(fault.delete())
+            stage = "retry-after-final-replace-fault"
+            model.notes.setNoteManifestWriteHookForTest(null)
+            model.notes.setNoteManifestAfterFsyncHookForTest(null)
             compose.onNodeWithTag("photo-edit-save").performClick()
             compose.waitUntil(20_000) {
                 !model.busy.value &&
@@ -515,6 +567,7 @@ class NativeNotePhotoActionsTest {
                     model.notes.state.value.savedRevisions[noteId] == note().revision
             }
             saved()
+            val edit = requireNotNull(PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
             assertEquals(edit, PhotoEdit.parse(note().blocks.single { it.string("id") == photoId }))
             assertEquals(
                 uncommittedBody,
@@ -559,6 +612,7 @@ class NativeNotePhotoActionsTest {
             stage = "done"
         } finally {
             model.notes.setNoteManifestWriteHookForTest(null)
+            model.notes.setNoteManifestAfterFsyncHookForTest(null)
             runCatching {
                 val noteSaved = noteId.isNotEmpty() &&
                     runCatching {
@@ -571,13 +625,18 @@ class NativeNotePhotoActionsTest {
                 evidence.writeText(
                     buildString {
                         appendLine("stage=$stage")
+                        appendLine("mode=$mode")
+                        appendLine("includeEarlyFailure=$includeEarlyFailure")
                         appendLine("noteId=$noteId")
                         appendLine("photoId=$photoId")
                         appendLine("assetId=$assetId")
                         appendLine("originalSha256=$originalSha")
                         appendLine("noteShaBefore=$beforeNoteSha")
                         appendLine("noteShaAfter=$afterNoteSha")
-                        appendLine("faultPath=$faultPath")
+                        appendLine("faultPath=$manifestNewPath")
+                        appendLine("earlyFaultArmed=$earlyFaultArmed")
+                        appendLine("finalFaultArmed=$finalFaultArmed")
+                        appendLine("finalFaultDeletedNew=$finalFaultDeletedNew")
                         appendLine("derivedPath=$derivedPath")
                         appendLine("hookOriginalReadable=$hookOriginalReadable")
                         appendLine("hookDerivedObserved=$hookDerivedObserved")
@@ -585,7 +644,7 @@ class NativeNotePhotoActionsTest {
                         appendLine("editorOpenAtFinish=$editorOpen")
                         appendLine("noteSavedAtFinish=$noteSaved")
                         appendLine("saveProblem=${model.notes.state.value.saveProblems[noteId]}")
-                        appendLine("faultExists=${faultPath.isNotEmpty() && File(faultPath).exists()}")
+                        appendLine("faultExists=${manifestNewPath.isNotEmpty() && File(manifestNewPath).exists()}")
                         appendLine("derivedExists=${derivedPath.isNotEmpty() && File(derivedPath).isFile}")
                     },
                 )

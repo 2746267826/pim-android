@@ -161,6 +161,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     internal fun setNoteManifestWriteHookForTest(hook: (() -> Unit)?) {
         store.noteManifestWriteHookForTest = hook
     }
+    internal fun setNoteManifestAfterFsyncHookForTest(hook: (() -> Unit)?) {
+        store.noteManifestAfterFsyncHookForTest = hook
+    }
     fun photoFile(noteId: String, assetId: String) = store.photoFile(noteId, assetId)
     fun photoDisplayFile(noteId: String, block: JsonObject) = store.photoDisplayFile(noteId, block)
     fun saveInsertion(anchor: NoteInsertion) = store.saveInsertion(anchor)

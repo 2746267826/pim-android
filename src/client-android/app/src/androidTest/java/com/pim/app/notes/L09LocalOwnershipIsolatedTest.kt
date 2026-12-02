@@ -39,7 +39,9 @@ import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -52,6 +54,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -319,6 +322,150 @@ class L09LocalOwnershipIsolatedTest {
         )
         compose.onNodeWithTag("note-upload-history-close").performClick()
         finishEditor()
+    }
+
+    @Test
+    fun lateFormalListReloadCannotRebindOrPublishAliceAfterBobLogin() {
+        val marker = "L09R" + UUID.randomUUID().toString().replace("-", "").take(10)
+        val aliceTitle = "迟到重载甲稿 $marker"
+        val aliceBody = "迟到重载甲的正文 $marker"
+
+        connectFirstRunAndLogin("notes-qa-alice")
+        val aliceSession = tokenManager().snapshot()
+        val aliceId = checkNotNull(aliceSession.ownerId) { "正式登录后必须有账号 ID" }
+        openNotes()
+        val noteId = createDraft(aliceTitle, aliceBody)
+        val recording = recordPlayableClip(noteId)
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("note-recordings").fetchSemanticsNodes().isNotEmpty()
+        }
+        val pending = createPendingUpload(noteId, recording)
+        finishEditor()
+        openNotes()
+
+        val notes = mainNotesModel().notes
+        val reloadEntered = CompletableDeferred<Unit>()
+        val releaseReload = CompletableDeferred<Unit>()
+        val lateDiskRead = CompletableDeferred<Unit>()
+        val releaseLateDiskRead = CompletableDeferred<Unit>()
+        try {
+            // The formal list retry enters reload() while Alice is still current. Hold it
+            // before the repository reads the current identity, then let Bob load fully.
+            notes.identityCaptureGate = {
+                reloadEntered.complete(Unit)
+                releaseReload.await()
+            }
+            compose.runOnUiThread { mainNotesModel().retryNotesLoad() }
+            runBlocking { withTimeout(30_000) { reloadEntered.await() } }
+            notes.identityCaptureGate = null
+
+            logoutToLoginGate()
+            loginAtGate("notes-qa-bob")
+            val bobSession = tokenManager().snapshot()
+            assertEquals("notes-qa-bob", bobSession.ownerName)
+            val bobId = checkNotNull(bobSession.ownerId)
+            assertNotEquals("乙不得继承甲的账号 ID", aliceId, bobId)
+            openNotes()
+            val bobTarget = checkNotNull(mainNotesModel().uploads.target()) {
+                "乙登录后必须有当前上传目标"
+            }
+            assertEquals(origin(), bobTarget.binding.serverIdentity)
+            assertEquals(bobId.lowercase(), bobTarget.binding.ownerId)
+
+            // Until the late request is released, Bob already sees none of Alice's data.
+            assertNoText(aliceTitle)
+            assertNoText(aliceBody)
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
+            compose.onNodeWithTag("notes-search").performTextReplacement(marker)
+            assertNoText(aliceTitle)
+            assertNoText(aliceBody)
+            compose.onNodeWithTag("notes-search").performTextReplacement("")
+
+            instrumentation.runOnMainSync {
+                context.startActivity(
+                    NativeNotesActivity.intent(context, noteId, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                )
+            }
+            editor = awaitEditor()
+            compose.waitUntil(30_000) { editor?.model?.selectedId?.value == null }
+            assertNull("乙的直达入口不得打开甲的迟到重载稿", editor!!.model.selectedId.value)
+            assertNoText(aliceTitle)
+            assertNoText(aliceBody)
+            finishEditor()
+
+            val bobJobs = NoteUploadsState(
+                loaded = true,
+                jobs = NoteUploadStore.at(context.noBackupFilesDir).load().jobs,
+            ).forTarget(bobTarget)
+            assertTrue(
+                "乙的上传记录不得包含甲的任务",
+                bobJobs.jobs.none { it.id == pending.id },
+            )
+
+            // Let the late reload resume after Bob's snapshot. It must capture Bob as the
+            // current identity; the disk-read gate proves it reached the load path.
+            notes.diskReadGate = {
+                lateDiskRead.complete(Unit)
+                releaseLateDiskRead.await()
+            }
+            releaseReload.complete(Unit)
+            runBlocking { withTimeout(30_000) { lateDiskRead.await() } }
+
+            assertEquals("迟到重载不得把仓库切回甲", bobTarget.binding, notes.state.value.binding)
+            assertEquals("迟到重载不得把账号切回甲", "notes-qa-bob", notes.state.value.ownerName)
+            assertFalse("迟到重载发布前必须处于未完成状态", notes.state.value.loaded)
+            assertFalse("迟到重载不得发布甲的文档", notes.state.value.documents.containsKey(noteId))
+            assertFalse("迟到重载不得发布甲的列表项", notes.state.value.entries.any { it.id == noteId })
+
+            releaseLateDiskRead.complete(Unit)
+            compose.waitUntil(60_000) {
+                val state = notes.state.value
+                state.loaded && state.binding == bobTarget.binding && state.ownerName == "notes-qa-bob"
+            }
+            notes.diskReadGate = null
+
+            assertEquals("迟到重载后认证仍必须是乙", "notes-qa-bob", tokenManager().snapshot().ownerName)
+            assertEquals("迟到重载后仓库绑定仍必须是乙", bobTarget.binding, notes.state.value.binding)
+            assertFalse("乙的列表不得出现甲的文档", notes.state.value.documents.containsKey(noteId))
+            assertFalse("乙的列表不得出现甲的列表项", notes.state.value.entries.any { it.id == noteId })
+            assertNoText(aliceTitle)
+            assertNoText(aliceBody)
+
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
+            compose.onNodeWithTag("notes-search").performTextReplacement(marker)
+            assertNoText(aliceTitle)
+            assertNoText(aliceBody)
+            compose.onNodeWithTag("notes-search").performTextReplacement("")
+
+            val pendingAfterLateReload =
+                NoteUploadStore.at(context.noBackupFilesDir).jobs().firstOrNull { it.id == pending.id }
+            assertEquals("迟到重载不得改变待传任务原账号", aliceId.lowercase(), pendingAfterLateReload?.ownerId)
+            assertEquals("迟到重载不得改变待传任务原服务器", origin(), pendingAfterLateReload?.serverIdentity)
+            assertNotEquals(
+                "迟到重载不得把待传任务改成已上传",
+                NoteUploadPhase.Uploaded,
+                pendingAfterLateReload?.phase,
+            )
+            qaEvent(
+                "late-formal-list-reload",
+                mapOf(
+                    "noteId" to noteId,
+                    "aliceId" to aliceId,
+                    "bobId" to bobId,
+                    "bindingOwner" to (notes.state.value.ownerName ?: ""),
+                    "aliceVisible" to "false",
+                    "pendingOwnerId" to (pendingAfterLateReload?.ownerId ?: ""),
+                    "pendingServer" to (pendingAfterLateReload?.serverIdentity ?: ""),
+                    "pendingPhase" to (pendingAfterLateReload?.phase?.name ?: ""),
+                ),
+            )
+        } finally {
+            notes.identityCaptureGate = null
+            notes.diskReadGate = null
+            releaseReload.complete(Unit)
+            releaseLateDiskRead.complete(Unit)
+        }
     }
 
     @Test

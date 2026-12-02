@@ -316,14 +316,44 @@ class L09LocalOwnershipIsolatedTest {
     }
 
     private fun logoutToLoginGate() {
-        compose.onNodeWithTag("pim-nav-settings").performClick()
+        assertTrue("退出登录前必须仍有当前会话", tokenManager().snapshot().tokens != null)
+        openSettings()
         compose.waitUntil(60_000) {
-            compose.onAllNodesWithText("退出登录").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithText("退出登录").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("settings-login-username").fetchSemanticsNodes().isNotEmpty()
+        }
+        val session = tokenManager().snapshot()
+        assertTrue(
+            "正式设置页必须显示退出登录；owner=${session.ownerName.orEmpty()}, " +
+                "server=${serverSettingsStore().getBaseUrl()}, hasTokens=${session.tokens != null}",
+            compose.onAllNodesWithText("退出登录").fetchSemanticsNodes().isNotEmpty(),
+        )
         compose.onNodeWithText("退出登录").performScrollTo().performClick()
         compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("login-username").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun openSettings() {
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("pim-nav-settings").fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(3) {
+            if (compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()) return
+            compose.onNodeWithTag("pim-nav-settings").performClick()
+            compose.waitForIdle()
+            val opened = runCatching {
+                compose.waitUntil(15_000) {
+                    compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
+                }
+                true
+            }.getOrDefault(false)
+            if (opened) return
+        }
+        throw AssertionError("正式设置页未打开；当前账号=${tokenManager().snapshot().ownerName.orEmpty()}")
     }
 
     private fun openNotes() {
@@ -448,10 +478,21 @@ class L09LocalOwnershipIsolatedTest {
 
     private fun finishEditor() {
         val activity = editor ?: return
+        runCatching { closeSoftKeyboard() }
         instrumentation.runOnMainSync { activity.finish() }
         compose.waitUntil(30_000) { resumedEditor() == null }
         editor = null
+        compose.waitUntil(30_000) { mainActivityResumed() }
         compose.waitForIdle()
+    }
+
+    private fun mainActivityResumed(): Boolean {
+        var resumed = false
+        instrumentation.runOnMainSync {
+            resumed = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .any { it is MainActivity && !it.isFinishing }
+        }
+        return resumed
     }
 
     private fun startSecondServer(): String {

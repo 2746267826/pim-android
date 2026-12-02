@@ -157,6 +157,29 @@ class SettingsServerMutationTest {
     }
 
     @Test
+    fun memoryUpdatedThenDiskCommitFailureShowsReasonAndCanBeRetried() {
+        val fixture = fixture()
+        fixture.serverPreferences.enqueueCommitResultAfterMemoryWrite(false)
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+
+        assertFalse(fixture.viewModel.saveApiAddress())
+
+        val failed = fixture.viewModel.state.value
+        assertEquals("API 地址无法写入本地设置，请重试。", failed.apiError)
+        assertEquals("API 地址保存失败。", failed.apiStatus)
+        assertEquals(SERVER_A_URL, fixture.serverSettings.getBaseUrl())
+        assertEquals("access-a", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
+
+        // The failed save restored the persisted address in the field; a retry starts
+        // from the user's intended address and must not reuse the failed memory write.
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+        assertTrue("用户重试保存必须继续", fixture.viewModel.saveApiAddress())
+        assertEquals(SERVER_B_URL, fixture.serverSettings.getBaseUrl())
+        assertEquals(SERVER_B_URL, fixture.viewModel.state.value.apiAddress)
+        assertNull("成功换服后旧会话必须清除", fixture.tokenManager.getAccessTokenForServer(SERVER_A_URL))
+    }
+
+    @Test
     fun memoryUpdatedThenDiskCommitFailureBlocksProbeAndLogin() {
         var probes = 0
         var logins = 0

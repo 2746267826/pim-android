@@ -303,7 +303,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 null -> loaded.documents[id]?.source != document.source
                 else -> document.revision > baseline
             }
-            hasProblem || newerThanBaseline
+            // A dirty copy survives a successful reread only while its note still exists on disk.
+            // A previously saved note whose folder is gone was deleted, not a draft to resurrect;
+            // a note that has never reached disk has no saved revision and still belongs to the user.
+            val stillOnDisk = loaded.entries.any { it.id == id }
+            (hasProblem || newerThanBaseline) && (stillOnDisk || baseline == null)
         }
         val documents = loaded.documents.toMutableMap()
         val entries = loaded.entries.toMutableList()

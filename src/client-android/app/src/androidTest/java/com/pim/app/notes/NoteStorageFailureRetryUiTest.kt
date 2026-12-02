@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -69,6 +70,10 @@ class NoteStorageFailureRetryUiTest {
         compose.waitUntil(15_000) {
             compose.activity.model.notes.state.value.documents.containsKey(note.id)
         }
+        assertTrue(compose.activity.model.notes.state.value.entries.any { it.id == note.id })
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("note-open-${note.id}").fetchSemanticsNodes().isNotEmpty()
+        }
 
         makeUnlistable(notesRoot)
         assertTrue(runCatching { runBlocking { compose.activity.model.notes.reload() } }.isFailure)
@@ -124,6 +129,9 @@ class NoteStorageFailureRetryUiTest {
         compose.waitUntil(15_000) {
             val state = compose.activity.model.notes.state.value
             !state.loaded && state.loadFailed
+        }
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("notes-load-error").fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithTag("notes-load-error").assertIsDisplayed()

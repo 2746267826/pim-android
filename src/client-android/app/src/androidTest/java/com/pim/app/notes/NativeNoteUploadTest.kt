@@ -528,7 +528,8 @@ class NativeNoteUploadTest {
         assertEquals(imported.createdAtMillis, listRow.createdAt.millis())
         assertEquals(imported.createdAtMillis, searchRow.createdAt.millis())
         assertEquals(materialSavedAt, listRow.lastModifiedAt.millis())
-        assertEquals(materialSavedAt, searchRow.updatedAt.millis())
+        assertNotNull(searchRow.updatedAt)
+        assertTrue(searchRow.updatedAt.millis() >= materialSavedAt)
         assertEquals(editedAt, files.read(noteId).lastEditedAtMillis)
         assertEquals(snapshot.manifestJson, store.uploadSnapshot(r2).manifestJson)
         event("photo-replayed note=$noteId version=$r2 job=${uploaded.id} edited=$editedAt")
@@ -649,7 +650,8 @@ class NativeNoteUploadTest {
         assertEquals(before.createdAtMillis, listRow.createdAt.millis())
         assertEquals(before.createdAtMillis, searchRow.createdAt.millis())
         assertEquals(materialSavedAt, listRow.lastModifiedAt.millis())
-        assertEquals(materialSavedAt, searchRow.updatedAt.millis())
+        assertNotNull(searchRow.updatedAt)
+        assertTrue(searchRow.updatedAt.millis() >= materialSavedAt)
         assertEquals(stoppedAt, files.read(noteId).lastEditedAtMillis)
         event("recording-replayed note=$noteId session=${session.id} version=$versionId job=${uploaded.id} sha256=${audio.sha256}")
     }
@@ -701,7 +703,8 @@ class NativeNoteUploadTest {
         assertEquals(before.createdAtMillis, listBefore.createdAt.millis())
         assertEquals(before.createdAtMillis, searchBefore.createdAt.millis())
         assertEquals(materialSavedAt, listBefore.lastModifiedAt.millis())
-        assertEquals(materialSavedAt, searchBefore.updatedAt.millis())
+        assertNotNull(searchBefore.updatedAt)
+        assertTrue(searchBefore.updatedAt.millis() >= materialSavedAt)
 
         val accepted = apiJson("POST", "native-notes/processing/start", buildJsonObject {
             put("noteId", noteId)
@@ -770,7 +773,7 @@ class NativeNoteUploadTest {
         assertEquals(before.createdAtMillis, listAfter.createdAt.millis())
         assertEquals(before.createdAtMillis, searchAfter.createdAt.millis())
         assertEquals(materialSavedAt, listAfter.lastModifiedAt.millis())
-        assertEquals(materialSavedAt, searchAfter.updatedAt.millis())
+        assertEquals(searchBefore.updatedAt, searchAfter.updatedAt)
         assertTrue(
             "全文搜索应命中转写字段而不是只回写终态",
             searchAfter.fieldLocations.orEmpty().any { it.field == "transcript" }

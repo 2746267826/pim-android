@@ -106,13 +106,15 @@ class NoteUploadReconciler(
             hasConflict = promoted.hasConflict,
         )
         return jobs.update(job.id) {
-            it.copy(
-                phase = NoteUploadPhase.Uploaded,
-                currentVersionId = promoted.currentVersionId,
-                conflictRemoteVersion = chosen,
-                resolutionVersionId = selectedVersionId,
+            // The CAS receipt is the authority for this resolution: persist its phase,
+            // current version and isCurrent flag before any cleanup may run. The other
+            // copy's summary stays as read-back evidence but no longer gates the job.
+            it.withServerReceipt(
+                promoted,
+                remoteVersion = chosen,
+                promotedVersionId = selectedVersionId,
                 problem = null,
-            )
+            ).copy(conflictRemoteVersion = chosen)
         }
     }
 

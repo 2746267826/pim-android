@@ -24,7 +24,9 @@ import java.util.zip.ZipInputStream
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -455,6 +457,18 @@ class NativeNotePhotoForensicsTest {
         compose.waitUntil(180_000) {
             jobs.jobs().any { it.versionId == versionId && it.phase == NoteUploadPhase.Uploaded }
         }
+        qaEvent(
+            "noteId" to noteId,
+            "versionId" to versionId,
+            "assetId" to assetId,
+            "originalBlockId" to photoId,
+            "copiedBlockId" to copied.string("id"),
+            "originalSha256" to originalSha,
+            "originalBytes" to bytes.size,
+            "derivedOriginalSha256" to sha256(derivedOriginalBytes),
+            "derivedCopiedSha256" to sha256(derivedCopiedBytes),
+            "edit" to edit.toString(),
+        )
         return PhotoFixture(
             noteId = noteId,
             versionId = versionId,
@@ -518,6 +532,23 @@ class NativeNotePhotoForensicsTest {
         OkHttpClient().newCall(Request.Builder().url("$origin/__qa/$path").build()).execute().use { response ->
             check(response.isSuccessful) { "QA endpoint failed (${response.code}): ${response.body?.string()}" }
             return Json.parseToJsonElement(checkNotNull(response.body).string()).jsonObject
+        }
+    }
+
+    private fun qaEvent(vararg fields: Pair<String, Any?>) {
+        val origin = PimServerEndpoints.from(base).trustedOrigin
+        val body = buildJsonObject {
+            fields.forEach { (key, value) -> when (value) {
+                null -> put(key, JsonNull)
+                is Boolean -> put(key, value)
+                is Number -> put(key, value)
+                else -> put(key, value.toString())
+            } }
+        }.toString().toRequestBody("application/json".toMediaType())
+        OkHttpClient().newCall(
+            Request.Builder().url("$origin/__qa/event").post(body).build()
+        ).execute().use { response ->
+            check(response.isSuccessful) { "QA event failed (${response.code()})" }
         }
     }
 

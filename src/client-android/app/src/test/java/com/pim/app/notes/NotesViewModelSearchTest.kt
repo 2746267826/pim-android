@@ -167,8 +167,8 @@ class NotesViewModelSearchTest {
 
     @Test
     fun loadMoreNeverResolvesTheOldQueryAgainstTheNewIdentity() {
-        searchPages[1] = page(page = 1, totalPages = 2, totalCount = 2, items = listOf(localA to "A 第一页"))
-        searchPages[2] = page(page = 2, totalPages = 2, totalCount = 2, items = listOf(cloudB to "A 第二页"))
+        searchPages[1] = page(page = 1, totalPages = 2, totalCount = 21, items = listOf(localA to "A 第一页"))
+        searchPages[2] = page(page = 2, totalPages = 2, totalCount = 21, items = listOf(cloudB to "A 第二页"))
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
         awaitUntil { model.noteSearchState.value.items.size == 1 && !model.noteSearchState.value.loading }
         assertEquals(ownerA, model.noteSearchState.value.target?.binding?.ownerId)
@@ -205,7 +205,7 @@ class NotesViewModelSearchTest {
 
     @Test
     fun resumeRevalidationClearsOldTitlesExcerptsOpenTargetAndPageCursor() {
-        searchPages[1] = page(page = 1, totalPages = 2, totalCount = 2, items = listOf(localA to "A 旧标题"))
+        searchPages[1] = page(page = 1, totalPages = 1, totalCount = 1, items = listOf(localA to "A 旧标题"))
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
         awaitUntil { model.noteSearchState.value.items.size == 1 && !model.noteSearchState.value.loading }
         model.openSearchTarget(NativeNoteSearchTarget(localA, "唯一词", "body", 1))
@@ -275,14 +275,14 @@ class NotesViewModelSearchTest {
     fun formalSearchRestoreKeepsDirtyDraftAndRetriesTheExactRevision() {
         val a = model.notes.create()
         val r1Blocks = listOf(markdownBlock("A r1"), inkBlock(240f))
-        model.notes.update(a) { it.withBlocks(r1Blocks).nextRevision() }
+        model.notes.update(a) { it.withBlocks(r1Blocks) }
         awaitSaved(a)
         val inkId = model.notes.state.value.documents.getValue(a).blocks[1].string("id")
         val historyBefore = model.notes.state.value.editHistory[a]?.undoDepth ?: 0
 
         model.notes.checkpointFailureForTests = { throw IOException("forced checkpoint failure") }
         val r2Blocks = listOf(markdownBlock("A r2 待保存"), model.notes.state.value.documents.getValue(a).blocks[1])
-        model.notes.update(a) { it.withBlocks(r2Blocks).nextRevision() }
+        model.notes.update(a) { it.withBlocks(r2Blocks) }
         val r2 = model.notes.state.value.documents.getValue(a)
         assertEquals(inkId, r2.blocks[1].string("id"))
         awaitUntil { a in model.notes.state.value.errors }
@@ -333,7 +333,7 @@ class NotesViewModelSearchTest {
     @Test
     fun reloadPreservesADraftBeforeTheSaveQueueSamplesIt() {
         val a = model.notes.create()
-        model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A r1"))).nextRevision() }
+        model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A r1"))) }
         awaitSaved(a)
         val gate = CountDownLatch(1)
         val entered = CountDownLatch(1)
@@ -341,7 +341,7 @@ class NotesViewModelSearchTest {
             entered.countDown()
             check(gate.await(20, TimeUnit.SECONDS)) { "checkpoint gate timed out" }
         }
-        model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A r2 尚未取样"))).nextRevision() }
+        model.notes.update(a) { it.withBlocks(listOf(markdownBlock("A r2 尚未取样"))) }
         val r2 = model.notes.state.value.documents.getValue(a)
         assertTrue(entered.await(20, TimeUnit.SECONDS))
 

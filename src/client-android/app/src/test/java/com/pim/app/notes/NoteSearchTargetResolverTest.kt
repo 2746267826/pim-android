@@ -38,9 +38,9 @@ class NoteSearchTargetResolverTest {
     @Test
     fun unsynchronizedInsertionBeforeTheServerBlockDoesNotClaimASuccessfulScroll() {
         val blocks = listOf(
+            markdownBlock("服务器第一段"),
             markdownBlock("本机新插入的无匹配块"),
             markdownBlock("服务器第二段含唯一词"),
-            markdownBlock("服务器第三段"),
         )
 
         val resolution = resolveNoteSearchTarget(target(index = 2), blocks, dirty = true)

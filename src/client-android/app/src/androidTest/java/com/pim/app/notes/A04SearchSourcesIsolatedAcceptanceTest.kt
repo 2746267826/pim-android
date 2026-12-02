@@ -51,6 +51,15 @@ class A04SearchSourcesIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
     }
 
     @Test
+    fun titleSourceOpensSummaryTabHighlightsHeaderTitleAndRestoresSearchContext() {
+        assertTabLanding(
+            kind = "title",
+            expectedTab = "summary",
+            targetTag = "note-search-hit-title",
+        )
+    }
+
+    @Test
     fun publishedSearchReturnsSummaryOverviewAndTagsAsIndependentSources() {
         val token = newToken("A04来源")
         val summarySeed = seed(
@@ -114,11 +123,17 @@ class A04SearchSourcesIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
 
     private fun assertNativeSource(seed: Seed, field: String, label: String, token: String) {
         openResult(seed.noteId)
-        awaitTag("note-search-derived-$field")
-        val cardText = textsUnderTag("note-search-derived-$field")
-        assertTrue("阅读页必须显示当前版本的$label：$cardText", cardText.any { it.contains(label) })
-        val excerpt = textsUnderTag("note-search-excerpt-$field")
-        assertTrue("阅读页必须显示服务当前快照的$label 摘录：$excerpt", excerpt.any { it.contains(token) })
+        if (field == "tags") {
+            awaitTag("note-search-hit-tags")
+            val tags = textsUnderTag("note-search-hit-tags")
+            assertTrue("总结页头部必须显示命中的$label：$tags", tags.any { it.contains(token) })
+        } else {
+            awaitTag("note-search-derived-$field")
+            val cardText = textsUnderTag("note-search-derived-$field")
+            assertTrue("阅读页必须显示当前版本的$label：$cardText", cardText.any { it.contains(label) })
+            val excerpt = textsUnderTag("note-search-excerpt-$field")
+            assertTrue("阅读页必须显示服务当前快照的$label 摘录：$excerpt", excerpt.any { it.contains(token) })
+        }
         assertFalse("阅读页不得伪造正文块高亮", tagsWithPrefix("note-search-hit-block-").isNotEmpty())
         backToSearch()
         compose.waitUntil(30_000) {
@@ -135,9 +150,14 @@ class A04SearchSourcesIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
      */
     private fun assertTabLanding(kind: String, expectedTab: String, targetTag: String) {
         val token = newToken("A04页签$kind")
+        val longText = (1..14).joinToString("\n") { line ->
+            "第${line}行与目标词无关的当前版本内容。"
+        } + "\n最后一行包含 $token。"
         val target = seed(
             "notes-qa-carol", token, kind, "目标",
             at("2026-11-20T08:00:00Z"), at("2026-11-20T08:00:00Z"),
+            summary = longText.takeIf { kind == "summary" },
+            overview = longText.takeIf { kind == "overview" },
         )
         val fillers = (1..7).map { index ->
             seed(
@@ -187,6 +207,17 @@ class A04SearchSourcesIsolatedAcceptanceTest : A04IsolatedSearchTestBase() {
         assertTrue(
             "目标节点必须显示真实命中的当前版本内容：${textsUnderTag(targetTag)}",
             textsUnderTag(targetTag).any { it.contains(token) },
+        )
+        val highlightTag = when (kind) {
+            "summary" -> "note-search-excerpt-summary"
+            "overview" -> "note-search-excerpt-overview"
+            else -> targetTag
+        }
+        awaitTag(highlightTag)
+        compose.onNodeWithTag(highlightTag, useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(
+            "高亮节点本身必须在可视区显示真实命中文本：${textsUnderTag(highlightTag)}",
+            textsUnderTag(highlightTag).any { it.contains(token) },
         )
 
         backToSearch()

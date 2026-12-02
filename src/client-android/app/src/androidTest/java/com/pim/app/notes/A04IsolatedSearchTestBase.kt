@@ -219,7 +219,8 @@ abstract class A04IsolatedSearchTestBase {
             useUnmergedTree = true,
         )
             .fetchSemanticsNodes().flatMap { node ->
-                node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                    listOfNotNull(node.config.getOrNull(SemanticsProperties.EditableText)?.text)
             }.distinct()
 
     protected fun tagsWithPrefix(prefix: String): List<String> =

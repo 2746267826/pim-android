@@ -17,7 +17,8 @@ import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
 class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @Assisted parameters: WorkerParameters,
-    private val clients: ApiClientProvider, private val execution: NoteUploadExecution) : CoroutineWorker(context, parameters) {
+    private val clients: ApiClientProvider, private val execution: NoteUploadExecution,
+    private val retention: NoteRetentionRepository) : CoroutineWorker(context, parameters) {
     @AssistedFactory interface Factory { fun create(context: Context, parameters: WorkerParameters): NoteUploadWorker }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -49,6 +50,9 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
                 shouldYield = { android.os.SystemClock.elapsedRealtime() - started >= 120_000 }) { coroutine.ensureActive() }.run(id)
             }
             coroutine.ensureActive()
+            if (progress.phase == NoteUploadPhase.Uploaded && progress.serverUpload?.phase == "Uploaded") {
+                try { retention.attemptNow(progress.id) } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+            }
             if (progress.phase == NoteUploadPhase.Uploading)
                 WorkManager.getInstance(applicationContext).enqueueUniqueWork("note-upload-$id", ExistingWorkPolicy.APPEND_OR_REPLACE, noteUploadRequest(id, job.serverIdentity)).result.get()
             Result.success()

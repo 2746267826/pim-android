@@ -60,6 +60,9 @@ internal fun NoteLibraryScreen(
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
+    onRefreshUploadReceipt: (String) -> Unit = {},
+    onPromoteUploadConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
 ) {
     val d = PimTheme.dimensions
     var search by rememberSaveable { mutableStateOf("") }
@@ -457,7 +460,11 @@ internal fun NoteLibraryScreen(
                 Spacer(Modifier.height(d.spaceMedium))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("云端笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onRefreshCloudNotes, enabled = !cloudNotes.loading && !busy) {
+                    TextButton(
+                        onClick = onRefreshCloudNotes,
+                        enabled = !cloudNotes.loading && !busy,
+                        modifier = Modifier.testTag("notes-cloud-refresh"),
+                    ) {
                         Text(if (cloudNotes.loading) "正在刷新" else "刷新")
                     }
                 }
@@ -530,6 +537,9 @@ internal fun NoteLibraryScreen(
             focusTitle = uploadHistoryNoteId?.let { noteDisplayTitle(state, it) },
             onResume = onResumeUpload,
             onPause = onPauseUpload,
+            onRefreshUploadReceipt = onRefreshUploadReceipt,
+            onPromoteConflict = onPromoteUploadConflict,
+            onConflictAction = onConflictAction,
             onShowAll = { uploadHistoryNoteId = null },
             onDismiss = { showUploadHistory = false },
         )

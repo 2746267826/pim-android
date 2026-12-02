@@ -39,6 +39,43 @@ data class NoteImportQuarantineSummary(
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
 
+    fun exists(id: String): Boolean {
+        require(validNoteId(id))
+        return File(root, id).isDirectory
+    }
+
+    fun localBytes(id: String): Long {
+        require(validNoteId(id))
+        val folder = File(root, id)
+        return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+    }
+
+    internal suspend fun recoverRetentionStaging(): NoteRetentionStaging.RecoveryReport =
+        NoteRetentionStaging.recover(root)
+
+    internal fun hasCommittedDeletionForCleanup(id: String): Boolean =
+        NoteRetentionStaging.committedDeletion(root, id) != null
+
+    fun stageForCleanup(id: String): File? = synchronized(importLock) {
+        NoteRetentionStaging.stage(root, id)
+    }
+
+    internal fun discardStagedForCleanup(staged: File): NoteRetentionStaging.DiscardOutcome =
+        NoteRetentionStaging.discard(staged)
+
+    internal fun restoreStagedForCleanup(staged: File): NoteRetentionStaging.RestoreOutcome =
+        NoteRetentionStaging.restore(root, staged)
+
+    /** 删除前复核已暂存的正文；不能用已移走的正式路径代表当前本机稿。 */
+    internal fun readStagedForCleanup(staged: File): NoteDocument {
+        require(staged.name.endsWith(".pending") && staged.isDirectory)
+        val document = NoteDocument.decode(
+            AtomicFile(File(staged, "note.json")).readFully().toString(Charsets.UTF_8),
+        )
+        require(document.id == staged.name.substringBefore('.'))
+        return document
+    }
+
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
         val token = newNoteId()
@@ -216,10 +253,25 @@ class NoteFileStore(private val root: File) {
         }
     }
 
+    /** 只回收尚未发布正文清单的半成品副本；已发布笔记必须走正式清理流程。 */
+    internal fun deleteUnpublished(id: String) {
+        require(validNoteId(id))
+        val folder = File(root, id)
+        if (folder.isDirectory && !File(folder, "note.json").exists() && !File(folder, "note.json.bak").exists()) {
+            folder.deleteRecursively()
+        }
+    }
+
     fun photoFile(id: String, asset: String): File {
         require(validNoteId(asset))
         return listOf("jpg", "png", "webp").map { File(directory(id), "assets/$asset.$it") }.firstOrNull { it.isFile }
             ?: File(directory(id), "assets/$asset.jpg")
+    }
+
+    fun materialFile(id: String, relativePath: String): File {
+        require(validNoteId(id))
+        require(relativePath.startsWith("assets/") && !relativePath.contains("..") && !relativePath.contains('\\'))
+        return File(directory(id), relativePath)
     }
 
     @Synchronized fun exportDocument(note: NoteDocument, output: OutputStream) {

@@ -35,6 +35,9 @@ internal fun NoteUploadHistoryDialog(
     focusTitle: String?,
     onResume: (String) -> Unit,
     onPause: (String) -> Unit,
+    onRefreshUploadReceipt: (String) -> Unit = {},
+    onPromoteConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
     onShowAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -106,6 +109,10 @@ internal fun NoteUploadHistoryDialog(
                         showHeading = false,
                         initiallyExpanded = true,
                         showProcessingStatuses = false,
+                        showConflictActions = true,
+                        onRefreshReceipt = onRefreshUploadReceipt,
+                        onPromoteConflict = onPromoteConflict,
+                        onConflictAction = onConflictAction,
                     )
                 }
             }

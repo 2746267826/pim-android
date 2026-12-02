@@ -139,6 +139,73 @@ class CloudNoteRepository @Inject constructor(
 
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory
 
+    /**
+     * Q07 按需单文件读取：先用已发布 current 版本元数据定位清单索引，再只请求该索引。
+     * 返回前核对长度与 SHA-256；账号或服务器切换会取消结果。
+     */
+    internal suspend fun readCurrentMaterial(noteId: String, path: String): CloudMaterialReader.ReadFile =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val target = target() ?: throw IOException("请登录后读取云端材料")
+                val api = clients.noteUploadApiService(target.binding)
+                val response = api.getCurrentNativeNoteVersion(noteId)
+                val version = requireData(response.code, response.data, response.message)
+                require(version.upload.noteId == noteId && version.upload.isCurrent &&
+                    version.upload.currentVersionId == version.upload.versionId &&
+                    version.upload.phase == "Uploaded") {
+                    "云端当前版本尚未完整，不能按需读取材料"
+                }
+                val read = CloudMaterialReader(api, checkCurrent = { checkCurrent(target) }).read(version, path)
+                checkCurrent(target)
+                read
+            }
+        }
+
+    /** 只读取一个录音分块，不下载同版本其他录音材料。 */
+    internal suspend fun readCurrentRecordingChunk(
+        noteId: String,
+        recordingId: String,
+        fileName: String,
+    ): CloudMaterialReader.ReadFile {
+        require(recordingId.matches(Regex("[0-9a-f-]{36}")) && fileName.matches(Regex("s[0-9]{4,}-c[0-9]{6,}\\.wav"))) {
+            "录音分块身份非法"
+        }
+        return readCurrentMaterial(noteId, "recordings/$recordingId/$fileName")
+    }
+
+    /**
+     * 按需恢复单个照片/手写预览到已存在的本机笔记目录，不整版下载。已存在且摘要一致
+     * 的文件直接复用；摘要不一致时拒绝覆盖。
+     */
+    internal suspend fun restoreMaterialFile(noteId: String, path: String): File = withContext(Dispatchers.IO) {
+        require(path.startsWith("assets/") && path.split('/').size == 2 && !path.contains("..")) {
+            "按需恢复只接受笔记资产路径"
+        }
+        val expected = target() ?: throw IOException("请登录后读取云端材料")
+        val read = readCurrentMaterial(noteId, path)
+        val noteRoot = File(context.noBackupFilesDir, "notes/$noteId")
+        require(File(noteRoot, "note.json").isFile) { "请先恢复正文外壳，再按需读取材料" }
+        val destination = File(noteRoot, path)
+        if (destination.isFile) {
+            require(destination.length() == read.sizeBytes &&
+                sha256(destination.readBytes()) == read.sha256) { "本机已有同路径但不同内容的材料；拒绝覆盖" }
+            return@withContext destination
+        }
+        val after = target()
+        require(after != null && after.binding == expected.binding && after.generation == expected.generation) {
+            "账号或服务器在按需读取期间变化；未写入材料"
+        }
+        check(destination.parentFile!!.isDirectory || destination.parentFile!!.mkdirs())
+        val temp = File(destination.parentFile, ".${destination.name}.${newNoteId()}.tmp")
+        try {
+            temp.writeBytes(read.bytes)
+            check(temp.renameTo(destination)) { "无法原子发布按需恢复材料" }
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
+        destination
+    }
+
     private suspend fun restoreVersion(
         version: NoteMaterialVersionDto,
         target: CloudNoteTarget,

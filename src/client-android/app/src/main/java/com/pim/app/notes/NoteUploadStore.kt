@@ -1,17 +1,47 @@
 package com.pim.app.notes
 
+import com.pim.app.recording.RecordingSession
 import com.pim.core.contract.NoteMaterialUploadDto
 import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 
 data class NoteUploadSnapshot(val versionId: String, val noteId: String, val revision: Long,
-    val inputJson: String, val manifestJson: String, val files: List<NoteMaterialFile>) {
+    val inputJson: String, val manifestJson: String, val files: List<NoteMaterialFile>,
+    val recordings: List<RecordingSession> = emptyList()) {
     val sizeBytes: Long get() = files.sumOf { it.sizeBytes }
 }
 
 @Serializable
 enum class NoteUploadPhase { Queued, Uploading, WaitingForNetwork, Paused, NeedsLogin, Failed, Uploaded, Conflict }
+
+/**
+ * 本机持久副本的处理状态。它只描述本机清理，不改变服务器回执或版本当前态。
+ * `Protected` 表示按 Q07 规则明确保留；`Failed` 表示可重试的删除失败。
+ */
+@Serializable
+enum class NoteRetentionState { Pending, Protected, Cleaned, Failed }
+
+/** 清理结果元数据；服务器回执仍保存在 [NoteUploadJob.serverUpload]，不在这里替换。 */
+@Serializable
+data class NoteRetentionInfo(
+    val state: NoteRetentionState = NoteRetentionState.Pending,
+    val reason: String? = null,
+    val attempts: Int = 0,
+    val updatedAtMillis: Long = 0,
+    val cloudVerifiedAtMillis: Long? = null,
+    val deletedPaths: Int = 0,
+    val releasedBytes: Long = 0,
+    val failures: List<String> = emptyList(),
+    val crossDeviceResolutionBlocked: Boolean = false,
+    /** 固定版本目录已经删除，但正文或录音副本上次删除失败仍需继续清理。 */
+    val versionCopyReleased: Boolean = false,
+    val pendingRecordingIds: List<String> = emptyList(),
+    /** 固定版本目录已删除，但上次未删成功的 Blob；手动入口会重新原子复核引用后重试。 */
+    val pendingBlobHashes: List<String> = emptyList(),
+    /** 正文副本已不再完整，但编辑历史上次删除失败仍需重试。 */
+    val pendingHistoryDelete: Boolean = false,
+)
 
 /** Private queue metadata. Tokens never enter this record, WorkData, or material archives. */
 @Serializable
@@ -27,6 +57,13 @@ data class NoteUploadJob(
     val localVersion: NoteMaterialVersionSummary? = null,
     val conflictRemoteVersion: NoteMaterialVersionSummary? = null,
     val resolutionVersionId: String? = null,
+    /**
+     * 一旦服务器返回过 `Conflict`，就永久记住。跨设备解决后服务器只暴露 phase/current，
+     * 不能用它们推断远端用户已经处理；必须另有本机明确选版回执 [localResolutionEvidence]。
+     */
+    val everConflicted: Boolean = false,
+    val localResolutionEvidence: String? = null,
+    val retention: NoteRetentionInfo = NoteRetentionInfo(),
 ) {
     override fun toString() = "NoteUploadJob(id=$id, phase=$phase, bytes=$uploadedBytes/$totalBytes)"
 }
@@ -48,6 +85,7 @@ data class NoteUploadsState(
     val loadFailed: Boolean = false,
     val busyJobIds: Set<String> = emptySet(),
     val jobMessages: Map<String, String> = emptyMap(),
+    val mergePreviews: Map<String, NoteConflictMergePreview> = emptyMap(),
 )
 
 class NoteUploadStore(private val root: File) {
@@ -93,6 +131,18 @@ class NoteUploadStore(private val root: File) {
         job.conflictRemoteVersion?.let {
             require(it.noteId == job.noteId)
         }
+        require(job.retention.attempts in 0..10_000)
+        require(job.retention.updatedAtMillis >= 0)
+        require(job.retention.cloudVerifiedAtMillis == null || job.retention.cloudVerifiedAtMillis >= 0)
+        require(job.retention.deletedPaths in 0..1_000_000)
+        require(job.retention.releasedBytes >= 0)
+        require(job.retention.failures.size <= 32 && job.retention.failures.all { it.length <= 500 })
+        require(job.retention.pendingRecordingIds.size <= 64 &&
+            job.retention.pendingRecordingIds.distinct().size == job.retention.pendingRecordingIds.size &&
+            job.retention.pendingRecordingIds.all(::validNoteId))
+        require(job.retention.pendingBlobHashes.size <= 2_000 &&
+            job.retention.pendingBlobHashes.distinct().size == job.retention.pendingBlobHashes.size &&
+            job.retention.pendingBlobHashes.all(::validMaterialDigest))
         job.serverUpload?.let {
             require(it.versionId == job.versionId && it.noteId == job.noteId && it.baseVersionId == job.baseVersionId)
             require(it.phase in setOf("Uploading", "Uploaded", "Conflict"))

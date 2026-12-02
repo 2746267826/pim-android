@@ -9,6 +9,31 @@ import kotlinx.serialization.json.Json
 class RecordingFileStore(private val root: File) {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
+    fun exists(id: String): Boolean {
+        require(validId(id))
+        return File(root, id).isDirectory
+    }
+
+    fun localBytes(id: String): Long {
+        require(validId(id))
+        val folder = File(root, id)
+        return if (folder.isDirectory) folder.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+    }
+
+    internal suspend fun recoverRetentionStaging(): com.pim.app.notes.NoteRetentionStaging.RecoveryReport =
+        com.pim.app.notes.NoteRetentionStaging.recover(root)
+
+    internal fun hasCommittedDeletionForCleanup(id: String): Boolean =
+        com.pim.app.notes.NoteRetentionStaging.committedDeletion(root, id) != null
+
+    fun stageForCleanup(id: String): File? = com.pim.app.notes.NoteRetentionStaging.stage(root, id)
+
+    internal fun discardStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.DiscardOutcome =
+        com.pim.app.notes.NoteRetentionStaging.discard(staged)
+
+    internal fun restoreStagedForCleanup(staged: File): com.pim.app.notes.NoteRetentionStaging.RestoreOutcome =
+        com.pim.app.notes.NoteRetentionStaging.restore(root, staged)
+
     fun create(now: Long, noteId: String? = null): RecordingSession {
         val session = RecordingSession(UUID.randomUUID().toString(), now, noteId = noteId)
         check(directory(session.id).mkdirs()) { "Cannot create recording directory" }
@@ -33,6 +58,12 @@ class RecordingFileStore(private val root: File) {
     fun audioFile(id: String, chunk: RecordingChunk): File {
         require(chunk.segment > 0 && chunk.index > 0)
         return File(directory(id), chunk.fileName)
+    }
+
+    /** F09 离线副本失败时回收尚未发布的半成品录音目录。 */
+    internal fun unpublishedDirectory(id: String): File {
+        require(validId(id))
+        return directory(id)
     }
 
     /**

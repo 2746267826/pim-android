@@ -123,6 +123,12 @@ internal fun NoteUploadJob.withServerReceipt(
         resolved != null -> remoteVersion?.takeIf { it.versionId == resolved }
         else -> remoteVersion
     }
+    // Only a durable local explicit-promotion receipt can authorize later cleanup of a
+    // version that once conflicted. Server phase/current state alone is not proof that a
+    // remote device resolved *this* candidate, and Q07 forbids inferring that.
+    val localResolution = localResolutionEvidence?.takeIf {
+        upload.currentVersionId == versionId && !upload.hasConflict
+    }
     return copy(
         phase = nextPhase,
         uploadedBytes = bytes,
@@ -130,6 +136,8 @@ internal fun NoteUploadJob.withServerReceipt(
         serverUpload = upload,
         conflictRemoteVersion = remote,
         resolutionVersionId = resolved,
+        everConflicted = everConflicted || upload.hasConflict || phase == NoteUploadPhase.Conflict,
+        localResolutionEvidence = localResolution,
         problem = if (nextPhase == NoteUploadPhase.Failed && upload.phase == "Uploading") {
             problem ?: this.problem
         } else {

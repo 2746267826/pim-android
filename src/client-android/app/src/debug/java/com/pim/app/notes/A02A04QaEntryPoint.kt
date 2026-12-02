@@ -17,4 +17,7 @@ internal interface NotesDepsEntryPoint {
     fun uploads(): NoteUploadRepository
     fun materials(): NoteMaterialRepository
     fun materialSaves(): NoteMaterialSaveCoordinator
+    fun retention(): NoteRetentionRepository
+    fun usage(): NoteMaterialUsage
+    fun cloudNotes(): CloudNoteRepository
 }

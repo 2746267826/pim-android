@@ -14,6 +14,14 @@ import androidx.compose.ui.unit.dp
 import com.pim.core.network.BoundUploadSession
 import com.pim.app.ui.theme.PimTheme
 
+enum class NoteConflictAction {
+    PreviewMerge,
+    MergeKeepLocal,
+    MergeAdoptServer,
+    CopyLocalOffline,
+    CopyLocalText,
+}
+
 internal fun uploadPhaseText(phase: NoteUploadPhase): String = when (phase) {
     NoteUploadPhase.Queued -> "等待网络上传"
     NoteUploadPhase.Uploading -> "正在上传材料"
@@ -23,6 +31,14 @@ internal fun uploadPhaseText(phase: NoteUploadPhase): String = when (phase) {
     NoteUploadPhase.Failed -> "上传未完成，请核对后重试"
     NoteUploadPhase.Uploaded -> "服务器已接收完整材料"
     NoteUploadPhase.Conflict -> "材料已保存，存在版本冲突"
+}
+
+internal fun noteRetentionText(job: NoteUploadJob): String = when (job.retention.state) {
+    NoteRetentionState.Pending -> "本机固定副本：等待完整上传后的清理检查"
+    NoteRetentionState.Cleaned -> "本机固定副本已清理；服务器版本仍可读回" +
+        (job.retention.releasedBytes.takeIf { it > 0 }?.let { "（约 ${it / 1024} KiB）" } ?: "")
+    NoteRetentionState.Protected -> "本机固定副本按规则保留：${job.retention.reason ?: "存在保护条件"}"
+    NoteRetentionState.Failed -> "本机清理未完成，将保留原件并重试：${job.retention.reason ?: "未确认原因"}"
 }
 
 internal data class NoteUploadCardVisibility(
@@ -84,6 +100,7 @@ internal fun NoteUploadJobs(
     onRefreshReceipt: (String) -> Unit = {},
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
     onPromoteConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
 ) {
     val d = PimTheme.dimensions
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
@@ -121,6 +138,18 @@ internal fun NoteUploadJobs(
                         Text(uploadReceiptPhaseText(job), style = MaterialTheme.typography.bodySmall,
                             color = if (job.phase == NoteUploadPhase.Conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("note-upload-receipt-status-${job.id}"))
+                    }
+                    if (visibility.sameTarget) {
+                        Text(
+                            noteRetentionText(job),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = when (job.retention.state) {
+                                NoteRetentionState.Failed -> MaterialTheme.colorScheme.error
+                                NoteRetentionState.Cleaned -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.testTag("note-upload-retention-${job.id}"),
+                        )
                     }
                     if (!visibility.sameTarget) {
                         Text("服务器逐文件回执、处理状态与冲突摘要仅原账号和服务器可查看；本机固定材料仍保留。",
@@ -170,7 +199,8 @@ internal fun NoteUploadJobs(
                     }
                     if (visibility.showConflict) {
                         if (showConflictActions) NoteUploadConflictPanel(job, localMaterial, busy,
-                            visibility.allowPromotion, visibility.allowRefreshReceipt, onRefreshReceipt, onPromoteConflict)
+                            visibility.allowPromotion, visibility.allowRefreshReceipt, onRefreshReceipt, onPromoteConflict,
+                            state.mergePreviews[job.id], onConflictAction)
                         else Text("服务器保留了双方完整材料；请在材料版本中查看双方摘要并显式选择保留版本。",
                             style = MaterialTheme.typography.bodySmall)
                     }
@@ -315,6 +345,8 @@ private fun NoteUploadConflictPanel(
     refreshEnabled: Boolean,
     onRefreshReceipt: (String) -> Unit,
     onPromoteConflict: (String, String) -> Unit,
+    mergePreview: NoteConflictMergePreview?,
+    onConflictAction: (String, NoteConflictAction) -> Unit,
 ) {
     val d = PimTheme.dimensions
     Text("版本冲突 · 双方材料均保留", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
@@ -367,6 +399,60 @@ private fun NoteUploadConflictPanel(
             }
         }
     }
+    Spacer(Modifier.height(d.spaceSmall))
+    Text("合并可相容内容与离线复制", style = MaterialTheme.typography.titleSmall)
+    Text("不同稳定 ID 的段落、照片和手写块会保留双方；同一段或同一材料两侧改动不同时必须选择。合并稿是新本机笔记，不会自动上传或改变服务端冲突。",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    mergePreview?.let { preview ->
+        Text("可无损合并 ${preview.blocks.size - preview.conflicts.size} 个块 · 冲突 ${preview.conflicts.size} 个 · " +
+            "新增材料 本机 ${preview.localOnlyBlockIds.size} / 云端 ${preview.remoteOnlyBlockIds.size}",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("note-conflict-merge-summary-${job.id}"))
+        preview.conflicts.take(3).forEachIndexed { index, conflict ->
+            when (conflict) {
+                is NoteMergeConflict.Paragraph -> Column(
+                    Modifier.fillMaxWidth().testTag("note-conflict-paragraph-${job.id}-$index"),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text("段落冲突（同一段两侧不同）", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                    Text("本机：${conflict.localText.take(120)}", style = MaterialTheme.typography.bodySmall)
+                    Text("云端：${conflict.remoteText.take(120)}", style = MaterialTheme.typography.bodySmall)
+                }
+                is NoteMergeConflict.Material -> Text(
+                    "材料冲突：${conflict.reason}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("note-conflict-material-${job.id}-$index"),
+                )
+            }
+        }
+    } ?: Text("先比较双方内容；不会自动改变当前版本。", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { onConflictAction(job.id, NoteConflictAction.PreviewMerge) },
+        enabled = refreshEnabled,
+        modifier = Modifier.fillMaxWidth().testTag("note-conflict-merge-preview-${job.id}")) {
+        Text("比较可合并段落与材料")
+    }
+    Button(onClick = { onConflictAction(job.id, NoteConflictAction.MergeKeepLocal) },
+        enabled = promotionEnabled && mergePreview != null,
+        modifier = Modifier.fillMaxWidth().testTag("note-conflict-merge-local-${job.id}")) {
+        Text("创建合并稿并保留本机冲突内容")
+    }
+    Button(onClick = { onConflictAction(job.id, NoteConflictAction.MergeAdoptServer) },
+        enabled = promotionEnabled && mergePreview != null,
+        modifier = Modifier.fillMaxWidth().testTag("note-conflict-merge-server-${job.id}")) {
+        Text("采用云端冲突内容并创建合并稿")
+    }
+    TextButton(onClick = { onConflictAction(job.id, NoteConflictAction.CopyLocalOffline) },
+        enabled = promotionEnabled,
+        modifier = Modifier.testTag("note-conflict-copy-offline-${job.id}")) {
+        Text("离线复制本机版本到新笔记")
+    }
+    TextButton(onClick = { onConflictAction(job.id, NoteConflictAction.CopyLocalText) },
+        enabled = promotionEnabled,
+        modifier = Modifier.testTag("note-conflict-copy-text-${job.id}")) {
+        Text("复制本机冲突正文")
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -390,7 +476,11 @@ internal fun NoteUploadConsentSheet(version: NoteMaterialEntry, target: NoteUplo
                 Text("服务器：${pinnedTarget.binding.serverIdentity}", style = MaterialTheme.typography.bodyMedium)
                 if (!same) Text("账号或服务器已变化，请关闭后重新核对目标。", color = MaterialTheme.colorScheme.error)
             }
-            Text("本次只将材料保存至上述服务器，不自动调用模型。录音和笔记仍保留本机；上传进度可在材料版本与笔记库查看。", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "本次只将材料保存至上述服务器，不自动调用模型。服务器完整确认后会尝试清理本次固定版本的本机副本；" +
+                    "冲突、编辑/播放/导出占用、共享引用或清理失败时保留原件并显示原因。上传进度可在材料版本与笔记库查看。",
+                style = MaterialTheme.typography.bodySmall,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(consent, { consent = it }, enabled = same && version.phase == NoteMaterialPhase.Ready, modifier = Modifier.testTag("note-upload-consent-check"))
                 Text("确认将该固定版本的全部原始材料上传至上述账号和服务器", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

@@ -28,6 +28,7 @@ internal fun NoteMaterialsSheet(
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     onRefreshUploadReceipt: (String) -> Unit = {}, onPromoteConflict: (String, String) -> Unit = { _, _ -> },
+    onConflictAction: (String, NoteConflictAction) -> Unit = { _, _ -> },
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
@@ -96,6 +97,7 @@ internal fun NoteMaterialsSheet(
                                 onRefreshReceipt = onRefreshUploadReceipt,
                                 onRefreshProcessing = onRefreshProcessing,
                                 onPromoteConflict = onPromoteConflict,
+                                onConflictAction = onConflictAction,
                             )
                         }
                         if (version.phase == NoteMaterialPhase.Preparing)
@@ -107,7 +109,9 @@ internal fun NoteMaterialsSheet(
                 }
             }
             item {
-                Text("首次准备占用额外空间，未变材料跨版本复用；暂无自动清理或导入。导出包含原始音频和照片（可能含 EXIF），请谨慎分享。",
+                Text(
+                    "首次准备占用额外空间，未变材料跨版本复用。服务器完整确认后自动尝试清理已上传固定版本的本机副本；" +
+                        "冲突、占用、共享引用或失败时保留并显示原因。导出包含原始音频和照片（可能含 EXIF），请谨慎分享。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onDismiss) { Text("返回编辑") }
             }

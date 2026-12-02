@@ -85,11 +85,16 @@ class NoteUploadReconciler(
         }
         if (selectedVersionId == job.versionId) {
             return jobs.update(job.id) {
-                it.withServerReceipt(
+                val confirmed = it.withServerReceipt(
                     promoted,
                     remoteVersion = null,
                     promotedVersionId = selectedVersionId,
                     problem = null,
+                )
+                confirmed.copy(
+                    everConflicted = true,
+                    localResolutionEvidence =
+                        "local-promote:${promoted.versionId}:${promoted.currentVersionId}:${System.currentTimeMillis()}",
                 )
             }
         }
@@ -101,6 +106,9 @@ class NoteUploadReconciler(
             hasConflict = promoted.hasConflict,
         )
         return jobs.update(job.id) {
+            // serverUpload keeps this job's own candidate receipt (still Conflict on the
+            // server); the CAS response's authority is stored on the selected summary and
+            // currentVersionId so neither copy's identity is overwritten.
             it.copy(
                 phase = NoteUploadPhase.Uploaded,
                 currentVersionId = promoted.currentVersionId,

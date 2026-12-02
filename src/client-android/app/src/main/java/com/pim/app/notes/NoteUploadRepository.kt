@@ -1,7 +1,10 @@
 package com.pim.app.notes
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.work.*
+import com.pim.app.recording.RecordingFileStore
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.ApiClientProvider
@@ -9,6 +12,8 @@ import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import com.pim.core.settings.ServerSessionCommitResult
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.*
@@ -29,6 +34,9 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val sessions: TokenManager, private val settings: ServerSettingsStore,
     private val clients: ApiClientProvider? = null) {
     private val store = NoteUploadStore.at(context.noBackupFilesDir)
+    private val notes = NoteFileStore(File(context.noBackupFilesDir, "notes"))
+    private val materials = NoteMaterialStore.at(context.noBackupFilesDir)
+    private val recordings = RecordingFileStore(File(context.noBackupFilesDir, "recordings"))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialization = Mutex()
     private val autoSubmitLock = Mutex()
@@ -40,6 +48,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val workManager get() = WorkManager.getInstance(context)
     private var busyJobIds: Set<String> = emptySet()
     private var jobMessages: Map<String, String> = emptyMap()
+    private var mergePreviews: Map<String, NoteConflictMergePreview> = emptyMap()
 
     suspend fun authorizeAutoSubmit(target: NoteUploadTarget): Boolean = withContext(Dispatchers.IO) {
         autoSubmitLock.withLock {
@@ -272,6 +281,235 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         }
     }
 
+    /**
+     * F09 段落/相容材料合并预览。只在已确认的冲突任务上读取本机固定版本、服务端当前版
+     * 和可用的基线版本；不改变任何 upload job 或服务端当前态。
+     */
+    suspend fun previewConflictMerge(jobId: String): NoteConflictMergePreview = withContext(Dispatchers.IO) {
+        val preview = loadConflictMerge(jobId)
+        mergePreviews = mergePreviews + (jobId to preview)
+        refresh()
+        setMessage(
+            jobId,
+            "可无损合并 ${preview.blocks.size - preview.conflicts.size} 个块；" +
+                "冲突 ${preview.conflicts.size} 个；新增材料 本机 ${preview.localOnlyBlockIds.size} / " +
+                "云端 ${preview.remoteOnlyBlockIds.size}。双方完整版本仍保留。",
+        )
+        preview
+    }
+
+    /**
+     * 把合并结果落到一篇新本机笔记。`adoptServerConflicts` 只替换逐段/材料冲突处，
+     * 其他相容合并结果继续保留；不会把新笔记绑定到原版本，也不会伪造跨设备解决回执。
+     */
+    suspend fun materializeConflictMerge(jobId: String, adoptServerConflicts: Boolean): String =
+        withContext(Dispatchers.IO) {
+            val preview = loadConflictMerge(jobId)
+            val job = store.read(jobId)
+            val confirmed = target() ?: throw IOException("请先登录原账号和服务器后再合并")
+            if (confirmed.binding != BoundUploadSession(job.serverIdentity, job.ownerId)) {
+                throw IOException("该冲突属于原账号和服务器；请切回原目标后再合并")
+            }
+            val api = clients?.noteUploadApiService(confirmed.binding)
+                ?: throw IOException("当前页面无法访问服务器")
+            val remote = readVersionInput(api, job, preview.remoteVersionId, requireCurrent = true)
+            val localSnapshot = materials.uploadSnapshot(job.versionId)
+            val localInput = decodeSnapshotInput(localSnapshot)
+            val blocks = if (adoptServerConflicts) preview.remoteAdoptedBlocks else preview.blocks
+            val remoteBytes = downloadNeededRemotePhotos(api, remote.first, localSnapshot, blocks)
+            val afterDownload = target()
+            require(afterDownload != null && afterDownload.binding == confirmed.binding &&
+                afterDownload.generation == confirmed.generation) {
+                "账号或服务器在合并期间变化；未创建合并稿"
+            }
+            val result = NoteConflictMaterializer(notes, materials, recordings).materialize(
+                source = localSnapshot,
+                blocks = blocks,
+                title = if (adoptServerConflicts) {
+                    "合并稿（采用云端冲突段）· ${localInput.document.title}"
+                } else {
+                    "合并稿 · ${localInput.document.title}"
+                },
+                remotePhotoBytes = remoteBytes,
+            )
+            val message = buildString {
+                append(if (adoptServerConflicts) "已创建合并稿并采用云端冲突内容：" else "已创建合并稿并保留本机冲突内容：")
+                append(result.noteId)
+                append("；${result.blockCount} 个块，${result.photoCount} 张照片，${result.inkCount} 个手写块")
+                if (result.recordingCount > 0) append("，${result.recordingCount} 条录音")
+                if (result.recordingFailures.isNotEmpty()) {
+                    append("；部分录音未复制，原件仍保留：")
+                    append(result.recordingFailures.take(2).joinToString("；"))
+                }
+                append("。新笔记身份独立，未绑定原上传任务或服务端版本。")
+            }
+            mergePreviews = mergePreviews + (jobId to preview)
+            setMessage(jobId, message)
+            refresh()
+            result.noteId
+        }
+
+    /**
+     * 离线复制本机固定版本到新笔记。该入口不访问网络，也不复用原 note/version/upload
+     * 身份；恢复网络后不会产生原版本回执或自动解决原冲突。
+     */
+    suspend fun copyConflictVersionToNewNote(jobId: String, versionId: String): String =
+        withContext(Dispatchers.IO) {
+            val job = store.read(jobId)
+            require(versionId == job.versionId) {
+                "离线复制只接受本机固定版本；服务器当前版需要联网按需读取"
+            }
+            val snapshot = materials.uploadSnapshot(job.versionId)
+            val input = decodeSnapshotInput(snapshot)
+            val result = NoteConflictMaterializer(notes, materials, recordings).materialize(
+                source = snapshot,
+                blocks = input.document.blocks,
+                title = "离线副本 · ${input.document.title}",
+            )
+            val message = buildString {
+                append("已离线复制本机固定版本到新笔记：")
+                append(result.noteId)
+                append("；${result.blockCount} 个块，${result.photoCount} 张照片，${result.inkCount} 个手写块")
+                if (result.recordingCount > 0) append("，${result.recordingCount} 条录音")
+                if (result.recordingFailures.isNotEmpty()) {
+                    append("；部分录音未复制，原件仍保留：")
+                    append(result.recordingFailures.take(2).joinToString("；"))
+                }
+                append("。原冲突双方、上传任务和服务端回执均未改变。")
+            }
+            setMessage(jobId, message)
+            refresh()
+            result.noteId
+        }
+
+    /** 离线复制本机固定版本的正文到系统剪贴板；不会读取云端当前版本。 */
+    suspend fun copyConflictTextToClipboard(jobId: String): String = withContext(Dispatchers.IO) {
+        val job = store.read(jobId)
+        val input = decodeSnapshotInput(materials.uploadSnapshot(job.versionId))
+        val text = input.document.blocks
+            .filter { it.string("kind") == "markdown" }
+            .joinToString("\n\n") { it.string("text") }
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("PIM 本机冲突文字", text))
+        setMessage(jobId, "已复制本机固定版本正文；原冲突双方材料仍保留")
+        refresh()
+        text
+    }
+
+    private suspend fun loadConflictMerge(jobId: String): NoteConflictMergePreview {
+        val job = store.read(jobId)
+        require(job.phase == NoteUploadPhase.Conflict || job.serverUpload?.hasConflict == true) {
+            "只有已确认的版本冲突才能做内容合并预览"
+        }
+        val confirmed = target() ?: throw IOException("请先登录原账号和服务器")
+        if (confirmed.binding != BoundUploadSession(job.serverIdentity, job.ownerId)) {
+            throw IOException("该冲突属于原账号和服务器；请切回原目标")
+        }
+        val api = clients?.noteUploadApiService(confirmed.binding)
+            ?: throw IOException("当前页面无法访问服务器")
+        val remoteVersionId = job.serverUpload?.currentVersionId?.takeIf { it != job.versionId }
+            ?: throw IOException("服务器未给出另一当前版本，无法逐段比较")
+        val localSnapshot = materials.uploadSnapshot(job.versionId)
+        val localInput = decodeSnapshotInput(localSnapshot)
+        val remote = readVersionInput(api, job, remoteVersionId, requireCurrent = true)
+        val base = job.baseVersionId?.takeIf { it != job.versionId }?.let { id ->
+            runCatching { readVersionInput(api, job, id, requireCurrent = false) }.getOrNull()?.second
+        }
+        val merged = NoteConflictMerge.merge(
+            base = base?.document,
+            local = localInput.document,
+            remote = remote.second.document,
+        )
+        val after = target()
+        if (after?.binding != confirmed.binding || after.generation != confirmed.generation) {
+            throw IOException("账号或服务器在合并预览期间变化；未写入任何内容")
+        }
+        return NoteConflictMergePreview(
+            jobId = job.id,
+            noteId = job.noteId,
+            localVersionId = job.versionId,
+            remoteVersionId = remoteVersionId,
+            baseVersionId = job.baseVersionId,
+            localTitle = localInput.document.title,
+            remoteTitle = remote.second.document.title,
+            blocks = merged.blocks,
+            remoteAdoptedBlocks = merged.remoteAdoptedBlocks,
+            conflicts = merged.conflicts,
+            localOnlyBlockIds = merged.localOnlyBlockIds,
+            remoteOnlyBlockIds = merged.remoteOnlyBlockIds,
+        )
+    }
+
+    private suspend fun readVersionInput(
+        api: com.pim.core.network.ApiService,
+        job: NoteUploadJob,
+        versionId: String,
+        requireCurrent: Boolean,
+    ): Pair<com.pim.core.contract.NoteMaterialVersionDto, NoteMaterialInput> {
+        val response = api.getNoteMaterialVersion(versionId)
+        if (response.code != 0) {
+            throw IOException(response.message.ifBlank { "服务器版本暂时无法读取" })
+        }
+        val version = response.data
+            ?: throw IOException(response.message.ifBlank { "服务器版本暂时无法读取" })
+        require(version.upload.versionId == versionId && version.upload.noteId == job.noteId) {
+            "服务器返回了其他笔记的版本"
+        }
+        val input = NoteJson.decodeFromString<NoteMaterialInput>(version.inputJson)
+        val manifest = NoteJson.decodeFromString<NoteMaterialManifest>(version.manifestJson)
+        require(input.id == versionId && input.document.id == job.noteId &&
+            input.document.revision == manifest.revision &&
+            manifest.versionId == versionId && manifest.noteId == job.noteId &&
+            manifest.inputSha256 == materialDigest(version.inputJson)) {
+            "服务器固定版本正文与清单不一致"
+        }
+        if (requireCurrent) {
+            require(version.upload.phase == "Uploaded" && !version.upload.hasConflict &&
+                version.upload.isCurrent && version.upload.currentVersionId == versionId) {
+                "服务器当前版本尚未完整或已变化"
+            }
+        }
+        return version to input
+    }
+
+    private suspend fun downloadNeededRemotePhotos(
+        api: com.pim.core.network.ApiService,
+        remote: com.pim.core.contract.NoteMaterialVersionDto,
+        local: NoteUploadSnapshot,
+        blocks: List<kotlinx.serialization.json.JsonObject>,
+    ): Map<String, ByteArray> {
+        val manifest = NoteJson.decodeFromString<NoteMaterialManifest>(remote.manifestJson)
+        val localByPath = local.files.associateBy { it.path }
+        val needed = blocks.filter { it.string("kind") == "photo" }
+            .map { NoteFileStore.photoPath(it) to it.string("sha256") }
+            .filter { (path, sha) -> localByPath[path]?.sha256 != sha }
+            .distinctBy { it.first }
+        val result = mutableMapOf<String, ByteArray>()
+        needed.forEach { (path, expectedSha) ->
+            val index = manifest.files.indexOfFirst { it.path == path && it.kind == NoteMaterialKind.Photo }
+            require(index >= 0) { "服务器清单缺少合并所需照片：$path" }
+            val descriptor = manifest.files[index]
+            require(descriptor.sha256 == expectedSha) { "服务器照片身份与合并块不一致：$path" }
+            val response = api.downloadNoteMaterialFile(remote.upload.versionId, index)
+            require(response.isSuccessful) { "服务器照片下载失败：$path" }
+            val bytes = response.body()?.bytes() ?: throw IOException("服务器照片内容为空：$path")
+            require(bytes.size.toLong() == descriptor.sizeBytes &&
+                materialDigest(bytes.inputStream()) == descriptor.sha256) {
+                "服务器照片长度或摘要校验失败：$path"
+            }
+            result[path] = bytes
+        }
+        return result
+    }
+
+    private fun decodeSnapshotInput(snapshot: NoteUploadSnapshot): NoteMaterialInput =
+        NoteJson.decodeFromString<NoteMaterialInput>(snapshot.inputJson).also { input ->
+            input.document.validate()
+            require(input.id == snapshot.versionId && input.document.id == snapshot.noteId) {
+                "本机固定材料身份不一致"
+            }
+        }
+
     private fun enqueue(id: String, policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {
         workManager.enqueueUniqueWork("note-upload-$id", policy, noteUploadRequest(id, store.read(id).serverIdentity)).result.get()
     }
@@ -325,23 +563,40 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private fun setBusy(id: String, busy: Boolean) {
         synchronized(this) {
             busyJobIds = if (busy) busyJobIds + id else busyJobIds - id
-            mutableState.value = state.value.copy(busyJobIds = busyJobIds, jobMessages = jobMessages)
+            mutableState.value = state.value.copy(
+                busyJobIds = busyJobIds,
+                jobMessages = jobMessages,
+                mergePreviews = mergePreviews,
+            )
         }
     }
 
     private fun setMessage(id: String, message: String) {
         synchronized(this) {
             jobMessages = jobMessages + (id to message)
-            mutableState.value = state.value.copy(busyJobIds = busyJobIds, jobMessages = jobMessages)
+            mutableState.value = state.value.copy(
+                busyJobIds = busyJobIds,
+                jobMessages = jobMessages,
+                mergePreviews = mergePreviews,
+            )
         }
     }
 
     private fun refresh() {
         synchronized(this) {
             try {
-                mutableState.value = store.load().copy(busyJobIds = busyJobIds, jobMessages = jobMessages)
+                mutableState.value = store.load().copy(
+                    busyJobIds = busyJobIds,
+                    jobMessages = jobMessages,
+                    mergePreviews = mergePreviews,
+                )
             } catch (_: Exception) {
-                mutableState.value = state.value.copy(loadFailed = true, busyJobIds = busyJobIds, jobMessages = jobMessages)
+                mutableState.value = state.value.copy(
+                    loadFailed = true,
+                    busyJobIds = busyJobIds,
+                    jobMessages = jobMessages,
+                    mergePreviews = mergePreviews,
+                )
             }
         }
     }

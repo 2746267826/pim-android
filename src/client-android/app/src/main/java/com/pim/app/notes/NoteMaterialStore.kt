@@ -12,12 +12,241 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
+internal data class BlobCleanupResult(
+    val failures: List<String> = emptyList(),
+    val failedHashes: List<String> = emptyList(),
+    val deletedHashes: List<String> = emptyList(),
+    val deletedBytes: Long = 0,
+)
+
+internal sealed interface BlobReferenceScan {
+    data class Known(val hashes: Set<String>) : BlobReferenceScan
+    data class Indeterminate(val reason: String) : BlobReferenceScan
+}
+
 class NoteMaterialStore(
     private val root: File,
     private val notes: NoteFileStore,
     private val recordings: RecordingFileStore
 ) {
     private val blobs = NoteMaterialBlobs(File(root, "blobs"))
+
+    fun hasVersion(id: String): Boolean = synchronized(diskLock) {
+        require(validNoteId(id))
+        materialFileExists(inputFile(id))
+    }
+
+    internal suspend fun recoverRetentionStaging(): NoteRetentionStaging.RecoveryReport =
+        NoteRetentionStaging.recover(root)
+
+    internal fun hasCommittedDeletionForCleanup(id: String): Boolean =
+        NoteRetentionStaging.committedDeletion(root, id) != null
+
+    fun stageVersionForCleanup(id: String): File? = synchronized(diskLock) {
+        require(validNoteId(id))
+        NoteRetentionStaging.stage(root, id)
+    }
+
+    internal fun discardStagedForCleanup(staged: File): NoteRetentionStaging.DiscardOutcome =
+        NoteRetentionStaging.discard(staged)
+
+    internal fun restoreStagedForCleanup(staged: File): NoteRetentionStaging.RestoreOutcome =
+        NoteRetentionStaging.restore(root, staged)
+
+    /**
+     * 固定稿的 `note` 是打包后的契约形状。只有本机当前笔记仍逐字对应它时，
+     * 删除本机正文才不会丢掉上传之后的新编辑。
+     */
+    fun matchesPackagedNote(id: String, local: NoteDocument): Boolean = synchronized(diskLock) {
+        val input = read(id)
+        input.document.id == local.id && input.document.revision == local.revision &&
+            input.note == packagedSource(local)
+    }
+
+    /**
+     * 逐项核对本机原件仍与已上传清单一致。任何缺失或摘要变化都返回原因，
+     * 调用方必须保留原件而不是继续删除。
+     */
+    fun verifyLocalSources(id: String): List<String> = synchronized(diskLock) {
+        val input = read(id)
+        val committed = manifest(input)
+        val note = notes.read(input.document.id)
+        val problems = mutableListOf<String>()
+        fun verify(path: String, file: File, expectedSha: String, expectedSize: Long) {
+            if (!file.isFile) {
+                problems += "$path 缺失"
+                return
+            }
+            if (file.length() != expectedSize) {
+                problems += "$path 长度已变化"
+                return
+            }
+            val actual = file.inputStream().use { materialDigest(it) }
+            if (actual != expectedSha) problems += "$path 摘要已变化"
+        }
+        committed.files.forEach { file ->
+            when (file.kind) {
+                NoteMaterialKind.Document -> {
+                    val bytes = packagedSource(note).toString().toByteArray(Charsets.UTF_8)
+                    if (bytes.size.toLong() != file.sizeBytes || materialDigest(bytes.inputStream()) != file.sha256) {
+                        problems += "${file.path} 与当前正文不一致"
+                    }
+                }
+                NoteMaterialKind.Markdown -> {
+                    val bytes = notes.markdown(note).toByteArray(Charsets.UTF_8)
+                    if (bytes.size.toLong() != file.sizeBytes || materialDigest(bytes.inputStream()) != file.sha256) {
+                        problems += "${file.path} 与当前正文不一致"
+                    }
+                }
+                NoteMaterialKind.Photo -> {
+                    val block = note.blocks.firstOrNull { it.string("id") == file.blockId }
+                    if (block == null) problems += "${file.path} 对应照片块缺失"
+                    else verify(file.path, notes.materialFile(note.id, NoteFileStore.photoPath(block)), file.sha256, file.sizeBytes)
+                }
+                NoteMaterialKind.InkPreview -> {
+                    val block = note.blocks.firstOrNull { it.string("id") == file.blockId }
+                    if (block == null) problems += "${file.path} 对应手写块缺失"
+                    else verify(file.path, notes.materialFile(note.id, NoteFileStore.inkPath(block)), file.sha256, file.sizeBytes)
+                }
+                NoteMaterialKind.RecordingManifest -> {
+                    val session = input.recordings.firstOrNull { it.id == file.recordingId }
+                    if (session == null) problems += "${file.path} 对应录音会话缺失"
+                    else {
+                        val bytes = NoteJson.encodeToString(session).toByteArray(Charsets.UTF_8)
+                        if (bytes.size.toLong() != file.sizeBytes || materialDigest(bytes.inputStream()) != file.sha256) {
+                            problems += "${file.path} 与录音清单不一致"
+                        }
+                    }
+                }
+                NoteMaterialKind.AudioChunk -> {
+                    val session = input.recordings.firstOrNull { it.id == file.recordingId }
+                    val chunk = session?.chunks?.firstOrNull {
+                        it.segment == file.segment && it.index == file.chunkIndex
+                    }
+                    if (chunk == null) problems += "${file.path} 对应录音分块缺失"
+                    else verify(file.path, recordings.audioFile(session!!.id, chunk), file.sha256, file.sizeBytes)
+                }
+            }
+        }
+        problems
+    }
+
+    /** 本机固定材料目录（含 Blob）的实际占用，用于设置页的当前设备占用。 */
+    fun storeBytes(): Long = synchronized(diskLock) {
+        if (!root.isDirectory) return@synchronized 0L
+        root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    fun blobHashesReferencedElsewhere(excludedVersionId: String): Set<String> = synchronized(diskLock) {
+        when (val scan = referencedBlobHashesLocked(excludedVersionId)) {
+            is BlobReferenceScan.Known -> scan.hashes
+            is BlobReferenceScan.Indeterminate -> throw IllegalStateException(scan.reason)
+        }
+    }
+
+    /**
+     * A fixed version is part of the shared-blob reference index as soon as either its
+     * completeness manifest or its prepare journal exists. Any unreadable or malformed
+     * index makes the whole scan indeterminate: callers must not treat missing references
+     * as absent references.
+     */
+    private fun referencedBlobHashesLocked(excludedVersionId: String): BlobReferenceScan {
+        val versionFolders = try {
+            folders()
+        } catch (error: Exception) {
+            return BlobReferenceScan.Indeterminate(
+                "共享材料引用索引暂时不可读：无法列出本机固定版本（${error.message ?: error.javaClass.simpleName}）",
+            )
+        }
+        val hashes = mutableSetOf<String>()
+        for (folder in versionFolders) {
+            if (folder.name == excludedVersionId) continue
+            val manifest = File(folder, "manifest.json")
+            val journal = File(folder, "files.json")
+            val manifestExists = materialFileExists(manifest)
+            val journalExists = materialFileExists(journal)
+            // A version directory with only input.json is still preparing and has not
+            // pinned any shared blob yet. It is not part of the reference index.
+            if (!manifestExists && !journalExists) continue
+            if (manifestExists) {
+                val parsed = try {
+                    NoteJson.decodeFromString<NoteMaterialManifest>(readMaterialFile(manifest))
+                } catch (error: Exception) {
+                    return BlobReferenceScan.Indeterminate(
+                        "共享材料引用索引暂时不可读：固定版本 ${folder.name} 的 manifest.json" +
+                            "（${error.message ?: error.javaClass.simpleName}）",
+                    )
+                }
+                hashes += parsed.files.map { it.sha256 }
+            }
+            if (journalExists) {
+                val parsed = try {
+                    NoteJson.decodeFromString<List<NoteMaterialFile>>(readMaterialFile(journal))
+                } catch (error: Exception) {
+                    return BlobReferenceScan.Indeterminate(
+                        "共享材料引用索引暂时不可读：固定版本 ${folder.name} 的 files.json" +
+                            "（${error.message ?: error.javaClass.simpleName}）",
+                    )
+                }
+                hashes += parsed.map { it.sha256 }
+            }
+        }
+        return BlobReferenceScan.Known(hashes)
+    }
+
+    fun recordingIdsReferencedElsewhere(excludedVersionId: String): Set<String> = synchronized(diskLock) {
+        folders().filter { it.name != excludedVersionId }.flatMap { folder ->
+            runCatching {
+                NoteJson.decodeFromString<NoteMaterialInput>(readMaterialFile(File(folder, "input.json")))
+                    .recordings.map { it.id }
+            }.getOrDefault(emptyList())
+        }.toSet()
+    }
+
+    /**
+     * 引用复核与删除必须在同一临界区完成。准备任务会在 [prepare] 中复用同一 SHA-256 并把
+     * 新引用写入 `files.json`/`manifest.json`；若先扫描后删除，旧候选会删掉新版仍需的 Blob。
+     * 这里在删除前重新扫描所有其他固定版本，只回收仍无人引用且删除成功的文件。
+     */
+    internal fun deleteUnreferencedBlobsForVersion(
+        excludedVersionId: String,
+        candidates: Collection<String>,
+        delete: (File) -> Boolean = { it.delete() },
+    ): BlobCleanupResult = synchronized(diskLock) {
+        val wanted = candidates.distinct().filter(::validMaterialDigest)
+        val scan = referencedBlobHashesLocked(excludedVersionId)
+        if (scan is BlobReferenceScan.Indeterminate) {
+            // Fail closed: keep every candidate byte and path untouched and let the
+            // existing retryable failure state ask for a complete scan again.
+            return@synchronized if (wanted.isEmpty()) BlobCleanupResult()
+            else BlobCleanupResult(failures = listOf(scan.reason), failedHashes = wanted)
+        }
+        val keep = (scan as BlobReferenceScan.Known).hashes
+        val failures = mutableListOf<String>()
+        val failedHashes = mutableListOf<String>()
+        val deletedHashes = mutableListOf<String>()
+        var deletedBytes = 0L
+        wanted.forEach { hash ->
+            if (hash in keep) return@forEach
+            val file = blobs.file(hash)
+            if (!file.isFile) return@forEach
+            val size = file.length()
+            if (delete(file)) {
+                deletedHashes += hash
+                deletedBytes += size
+            } else {
+                failures += "共享材料 $hash 暂未删除"
+                failedHashes += hash
+            }
+        }
+        BlobCleanupResult(failures, failedHashes, deletedHashes, deletedBytes)
+    }
+
+    fun hasUnreadySibling(noteId: String, excludedVersionId: String): Boolean = synchronized(diskLock) {
+        entries().any { entry ->
+            entry.noteId == noteId && entry.id != excludedVersionId && entry.phase != NoteMaterialPhase.Ready
+        }
+    }
 
     fun create(note: NoteDocument, sessions: List<RecordingSession>): NoteMaterialInput = synchronized(diskLock) {
         note.validate()
@@ -66,7 +295,19 @@ class NoteMaterialStore(
         val inputJson = readMaterialFile(inputFile(id))
         require(materialDigest(inputJson) == committed.inputSha256) { "Pinned input bytes changed" }
         NoteUploadSnapshot(id, input.document.id, input.document.revision, inputJson,
-            readMaterialFile(manifestFile(id)), committed.files)
+            readMaterialFile(manifestFile(id)), committed.files, input.recordings)
+    }
+
+    /** Read one pinned file by its manifest path; used by F09 copy/merge without unpacking a whole version. */
+    internal fun readMaterialBytes(id: String, path: String): ByteArray = synchronized(diskLock) {
+        val input = read(id)
+        val file = manifest(input).files.singleOrNull { it.path == path }
+            ?: throw IllegalArgumentException("固定版本中没有该材料：$path")
+        require(file.sizeBytes in 0..MAX_READABLE_MATERIAL_BYTES) { "固定材料超过单文件读取上限" }
+        val bytes = blobs.file(file.sha256).readBytes()
+        require(bytes.size.toLong() == file.sizeBytes &&
+            materialDigest(bytes.inputStream()) == file.sha256) { "固定材料读取校验失败：$path" }
+        bytes
     }
 
     fun uploadPart(id: String, fileIndex: Int, partIndex: Int, partSize: Int, checkActive: () -> Unit = {}): ByteArray = synchronized(diskLock) {
@@ -259,6 +500,7 @@ class NoteMaterialStore(
     companion object {
         // Worker and editor stores share one disk transaction boundary in this single-process app.
         private val diskLock = Any()
+        private const val MAX_READABLE_MATERIAL_BYTES = 64L * 1024 * 1024
         fun at(noBackupDirectory: File) = NoteMaterialStore(File(noBackupDirectory, "note-material-versions"),
             NoteFileStore(File(noBackupDirectory, "notes")), RecordingFileStore(File(noBackupDirectory, "recordings")))
     }

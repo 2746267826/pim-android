@@ -117,8 +117,13 @@ class NoteUploadReceiptTest {
         assertEquals(remoteVersion.versionId, promoted.currentVersionId)
         assertEquals(NoteUploadPhase.Uploaded, promoted.phase)
         assertEquals("Conflict", promoted.serverUpload?.phase)
+        assertTrue(promoted.serverUpload!!.hasConflict)
         assertNotNull(promoted.serverUpload)
         assertNotNull(promoted.conflictRemoteVersion)
+        assertEquals(remoteVersion.versionId, promoted.conflictRemoteVersion?.versionId)
+        assertEquals("Uploaded", promoted.conflictRemoteVersion?.serverPhase)
+        assertTrue(promoted.conflictRemoteVersion?.isCurrent == true)
+        assertFalse(promoted.conflictRemoteVersion?.hasConflict ?: true)
         assertEquals(local.versionId, materials.read(local.versionId).id)
         assertTrue(materials.entries().any { it.id == local.versionId })
     }

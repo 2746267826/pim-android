@@ -76,6 +76,9 @@ class FirstRunServerViewModel @Inject constructor(
         )
     }
 
+    /** RED-only seam: the old screen has no in-flight cancellation. */
+    fun cancelPendingConnection() {}
+
     fun updateAddress(value: String) {
         val validation = ServerUrlValidator.validate(value)
         _state.update {

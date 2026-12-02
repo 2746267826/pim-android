@@ -66,6 +66,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val writes = Mutex()
     private var activeBinding: BoundUploadSession? = null
     private var activeOwnerName: String = ""
+    /** Deterministic JVM failure seam for the old load path; production leaves it null. */
+    internal var scopedLoadFault: (() -> Unit)? = null
 
     init {
         // Saving belongs to the application, not the lifetime of an editor Activity.
@@ -113,6 +115,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             activeOwnerName = ownerName
         }
         try {
+            scopedLoadFault?.invoke()
             runCatching { store.recoverAbandonedImports() }
             val importQuarantine = runCatching { store.importQuarantineSummary() }
                 .getOrDefault(NoteImportQuarantineSummary())

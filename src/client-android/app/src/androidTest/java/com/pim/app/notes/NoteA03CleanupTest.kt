@@ -32,6 +32,7 @@ class NoteA03CleanupTest {
                     onOpen = {},
                     onExit = null,
                     uploads = NoteUploadsState(loaded = true, jobs = listOf(job)),
+                    currentTarget = targetFor(job),
                 )
             }
         }
@@ -68,6 +69,7 @@ class NoteA03CleanupTest {
                     onOpen = {},
                     onExit = null,
                     uploads = NoteUploadsState(loaded = true, jobs = listOf(failed, uploaded)),
+                    currentTarget = targetFor(failed),
                 )
             }
         }
@@ -253,5 +255,10 @@ class NoteA03CleanupTest {
         phase = phase,
         totalBytes = 1024,
         problem = "测试网络错误",
+    )
+
+    private fun targetFor(job: NoteUploadJob): NoteUploadTarget = NoteUploadTarget(
+        binding = com.pim.core.network.BoundUploadSession(job.serverIdentity, job.ownerId),
+        name = job.ownerName,
     )
 }

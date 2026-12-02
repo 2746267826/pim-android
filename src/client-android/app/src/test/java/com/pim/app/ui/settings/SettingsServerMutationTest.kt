@@ -322,7 +322,7 @@ class SettingsServerMutationTest {
 
         val state = fixture.viewModel.state.value
         assertEquals(SERVER_A_URL, fixture.serverSettings.getBaseUrl())
-        assertEquals("insecure-http", state.apiError)
+        assertEquals("地址问题：远程服务器必须使用 HTTPS", state.apiError)
         assertEquals("API 地址无效，无法保存。", state.apiStatus)
     }
 

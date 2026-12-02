@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.viewModelScope
 import com.pim.app.status.ConnectionFailureKind
 import com.pim.app.status.ConnectionProbe
 import com.pim.app.status.ConnectionProbeOutcome
@@ -14,8 +15,10 @@ import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.ServerSettingsStore
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -23,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -73,12 +77,15 @@ class FirstRunServerViewModelTest {
         viewModel.connectAndContinue()
 
         assertEquals(0, probes)
-        assertEquals("invalid-api-url", viewModel.state.value.error)
+        assertTrue(
+            "an invalid draft must show a user-facing address reason",
+            viewModel.state.value.error?.contains("地址") == true,
+        )
         assertEquals("", settings.getBaseUrl())
     }
 
     @Test
-    fun blockedProbeKeepsTheSavedAddressForRetry() {
+    fun blockedProbeKeepsThePreviousTargetAndNeverPublishesTheDraft() {
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             blocked(ConnectionFailureKind.Connect)
         })
@@ -88,13 +95,15 @@ class FirstRunServerViewModelTest {
 
         assertNotNull(viewModel.state.value.error)
         assertFalse(viewModel.state.value.isBusy)
-        assertEquals(SERVER_URL, settings.getBaseUrl())
-        assertTrue(viewModel.state.value.canReturnToLogin)
+        assertEquals("", settings.getBaseUrl())
+        assertFalse(viewModel.state.value.canReturnToLogin)
     }
 
     @Test
-    fun partialProbeWithNativeCapabilityPersistsAddress() {
+    fun partialProbeWithNativeCapabilityPublishesOnlyAfterProbeCompletes() {
+        var persistedWhileProbing: String? = null
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
+            persistedWhileProbing = settings.getBaseUrl()
             partialWithNativeCapability()
         })
         viewModel.updateAddress(SERVER_URL)
@@ -104,10 +113,11 @@ class FirstRunServerViewModelTest {
         assertEquals(null, viewModel.state.value.error)
         assertFalse(viewModel.state.value.isBusy)
         assertEquals(SERVER_URL, settings.getBaseUrl())
+        assertEquals("probe must see the unpublished draft", "", persistedWhileProbing)
     }
 
     @Test
-    fun probeWithoutMobileCapabilityKeepsTheSavedAddressForRetry() {
+    fun probeWithoutMobileCapabilityDoesNotPublishTheDraft() {
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             reachable(mobileCapability = false)
         })
@@ -116,11 +126,12 @@ class FirstRunServerViewModelTest {
         viewModel.connectAndContinue()
 
         assertNotNull(viewModel.state.value.error)
-        assertEquals(SERVER_URL, settings.getBaseUrl())
+        assertEquals("", settings.getBaseUrl())
+        assertFalse(viewModel.state.value.canReturnToLogin)
     }
 
     @Test
-    fun thrownProbeKeepsUserOnServerScreen() {
+    fun thrownProbeKeepsUserOnServerScreenWithoutPublishing() {
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             throw IOException("offline")
         })
@@ -130,11 +141,12 @@ class FirstRunServerViewModelTest {
 
         assertNotNull(viewModel.state.value.error)
         assertFalse(viewModel.state.value.isBusy)
-        assertEquals(SERVER_URL, settings.getBaseUrl())
+        assertEquals("", settings.getBaseUrl())
+        assertFalse(viewModel.state.value.canReturnToLogin)
     }
 
     @Test
-    fun addressCommitFailureStopsBeforeProbeAndKeepsThePreviousTarget() {
+    fun addressCommitFailureAfterASuccessfulProbeKeepsThePreviousTargetAndSession() {
         var probes = 0
         val scripted = ScriptedCommitSharedPreferences(
             context.getSharedPreferences("first_run_server_failure", Context.MODE_PRIVATE)
@@ -143,7 +155,17 @@ class FirstRunServerViewModelTest {
             SharedPreferencesContext(context, scripted),
             tokens,
         )
-        failing.setBaseUrl("https://old.example/api/v1/")
+        failing.setBaseUrl(OLD_SERVER_URL)
+        assertTrue(
+            tokens.saveOwned(
+                "access-old",
+                "refresh-old",
+                Long.MAX_VALUE,
+                OLD_SERVER_ORIGIN,
+                ALICE_ID,
+                "Alice",
+            )
+        )
         scripted.failOnceAfterMemoryWrite = true
         val viewModel = FirstRunServerViewModel(failing, ConnectionProbe {
             probes++
@@ -153,10 +175,97 @@ class FirstRunServerViewModelTest {
 
         viewModel.connectAndContinue()
 
-        assertEquals(0, probes)
-        assertEquals("https://old.example/api/v1/", failing.getBaseUrl())
-        assertNotNull(viewModel.state.value.error)
+        assertEquals("the draft is probed before the atomic publish", 1, probes)
+        assertEquals(OLD_SERVER_URL, failing.getBaseUrl())
+        assertTrue(viewModel.state.value.error?.contains("保存") == true)
         assertFalse(viewModel.state.value.isBusy)
+        assertTrue(viewModel.state.value.canReturnToLogin)
+        assertEquals("access-old", tokens.getAccessTokenForServer(OLD_SERVER_URL))
+        assertEquals(
+            com.pim.core.settings.ServerSessionCommitResult.Committed,
+            failing.commitSessionIfCurrentServer(OLD_SERVER_ORIGIN) { true },
+        )
+    }
+
+    @Test
+    fun pendingProbeDoesNotPublishTheAddressOrOfferLogin() {
+        val probeResult = CompletableDeferred<ConnectionProbeResult>()
+        val viewModel = FirstRunServerViewModel(settings, ConnectionProbe { probeResult.await() })
+        viewModel.updateAddress(SERVER_URL)
+
+        viewModel.connectAndContinue()
+
+        assertTrue(viewModel.state.value.isBusy)
+        assertEquals("", settings.getBaseUrl())
+        assertFalse(viewModel.state.value.canReturnToLogin)
+
+        probeResult.complete(reachable())
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(viewModel.state.value.isBusy)
+        assertEquals(SERVER_URL, settings.getBaseUrl())
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun cancelledProbeNeverPublishesTheAddress() {
+        val probeResult = CompletableDeferred<ConnectionProbeResult>()
+        val viewModel = FirstRunServerViewModel(settings, ConnectionProbe { probeResult.await() })
+        viewModel.updateAddress(SERVER_URL)
+        viewModel.connectAndContinue()
+        assertTrue(viewModel.state.value.isBusy)
+
+        viewModel.viewModelScope.cancel()
+        probeResult.complete(reachable())
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals("", settings.getBaseUrl())
+    }
+
+    @Test
+    fun leavingFirstRunCancelsAPendingProbeBeforeItCanPublish() {
+        val probeResult = CompletableDeferred<ConnectionProbeResult>()
+        val viewModel = FirstRunServerViewModel(settings, ConnectionProbe { probeResult.await() })
+        viewModel.updateAddress(SERVER_URL)
+        viewModel.connectAndContinue()
+        assertTrue(viewModel.state.value.isBusy)
+
+        viewModel.cancelPendingConnection()
+        probeResult.complete(reachable())
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(viewModel.state.value.isBusy)
+        assertEquals("", settings.getBaseUrl())
+    }
+
+    @Test
+    fun failedProbePreservesAnExistingAddressAndSession() {
+        settings.setBaseUrl(OLD_SERVER_URL)
+        assertTrue(
+            tokens.saveOwned(
+                "access-old",
+                "refresh-old",
+                Long.MAX_VALUE,
+                OLD_SERVER_ORIGIN,
+                ALICE_ID,
+                "Alice",
+            )
+        )
+        val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
+            blocked(ConnectionFailureKind.Connect)
+        })
+        viewModel.reloadSavedAddress()
+        viewModel.updateAddress(SERVER_URL)
+
+        viewModel.connectAndContinue()
+
+        assertEquals(OLD_SERVER_URL, settings.getBaseUrl())
+        assertEquals("access-old", tokens.getAccessTokenForServer(OLD_SERVER_URL))
+        assertTrue(viewModel.state.value.canReturnToLogin)
+        assertEquals(
+            com.pim.core.settings.ServerSessionCommitResult.ServerChanged,
+            settings.commitSessionIfCurrentServer(SERVER_ORIGIN) { true },
+        )
     }
 
     private fun reachable(
@@ -205,6 +314,10 @@ class FirstRunServerViewModelTest {
     private companion object {
         const val AUTH_PREFS = "first_run_auth_test"
         const val SERVER_URL = "https://pim.example.com/api/v1/"
+        const val SERVER_ORIGIN = "https://pim.example.com"
+        const val OLD_SERVER_URL = "https://old.example/api/v1/"
+        const val OLD_SERVER_ORIGIN = "https://old.example"
+        const val ALICE_ID = "11111111-1111-4111-8111-111111111111"
     }
 }
 

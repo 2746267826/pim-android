@@ -451,6 +451,7 @@ class NativeNotePhotoActionsTest {
                 check(hookOriginalReadable) { "Original photo disappeared before note.json write" }
                 check(hookDerivedObserved) { "Derived photo was not generated before note.json write" }
                 check(fault.mkdirs()) { "Could not arm note.json write failure at ${fault.path}" }
+                File(fault, "blocker").writeText("block exact note.json.new replacement")
             }
             compose.onNodeWithTag("photo-edit-save").performClick()
 
@@ -505,6 +506,7 @@ class NativeNotePhotoActionsTest {
             assertTrue("Derived must exist when note.json fails", hookDerivedObserved)
 
             stage = "clear-fault-and-retry"
+            assertTrue(File(fault, "blocker").delete())
             assertTrue(fault.delete())
             compose.onNodeWithTag("photo-edit-save").performClick()
             compose.waitUntil(20_000) {

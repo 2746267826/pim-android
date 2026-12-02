@@ -67,12 +67,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 try {
                     checkpoint(id)
                 } catch (error: Exception) {
-                    synchronized(this@NoteRepository) {
-                        mutableState.value = state.value.copy(
-                            errors = state.value.errors + id,
-                            saveProblems = state.value.saveProblems + (id to noteSaveProblemText(error)),
-                        )
-                    }
+                    markSaveFailure(id, error)
                 }
             }
         }
@@ -250,7 +245,14 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
         // The editor must not close on an in-memory-only edit. Persist the body first so a
         // note.json failure reaches the photo editor while its crop and stroke draft are alive.
-        checkpoint(id)
+        try {
+            checkpoint(id)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            markSaveFailure(id, error)
+            throw error
+        }
     }
 
     suspend fun exportDocument(note: NoteDocument, open: () -> OutputStream) = withContext(Dispatchers.IO) {
@@ -348,6 +350,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private fun publish(note: NoteDocument) {
         publish(note, recordHistory = true)
+    }
+
+    private fun markSaveFailure(id: String, error: Throwable) {
+        synchronized(this@NoteRepository) {
+            mutableState.value = state.value.copy(
+                errors = state.value.errors + id,
+                saveProblems = state.value.saveProblems + (id to noteSaveProblemText(error)),
+            )
+        }
     }
 
     @Synchronized

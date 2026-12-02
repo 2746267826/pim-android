@@ -4,11 +4,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.theme.PimTheme
@@ -190,6 +192,7 @@ class NoteA03StateMatrixTest {
             }
         }
 
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-${note.id}"))
         compose.onNodeWithTag("note-upload-notice-${note.id}", useUnmergedTree = true)
             .assertTextContains("上传未完成", substring = true)
         compose.onNodeWithTag("note-upload-issue-${note.id}").performClick()
@@ -218,6 +221,7 @@ class NoteA03StateMatrixTest {
             }
         }
 
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-${note.id}"))
         compose.onNodeWithTag("note-upload-notice-${note.id}", useUnmergedTree = true)
             .assertTextContains("上传冲突", substring = true)
         compose.onNodeWithTag("note-upload-issue-${note.id}").performClick()
@@ -238,7 +242,7 @@ class NoteA03StateMatrixTest {
         id = newNoteId(),
         versionId = newNoteId(),
         noteId = noteId,
-        revision = 1,
+        revision = 0,
         serverIdentity = "https://pim.example.test",
         ownerId = "00000000-0000-0000-0000-0000000000aa",
         ownerName = "测试账号",

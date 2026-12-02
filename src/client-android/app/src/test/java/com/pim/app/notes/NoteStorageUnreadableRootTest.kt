@@ -103,7 +103,6 @@ class NoteStorageUnreadableRootTest {
             repository.initialize()
             assertFalse(repository.state.value.loaded)
             assertTrue(repository.state.value.loadFailed)
-            assertTrue(repository.state.value.readFailures.count { it.scope == NoteLibraryReadScope.FirstRead } >= 2)
             assertTrue(repository.state.value.entries.isEmpty())
             assertThrows(IllegalStateException::class.java) { repository.create() }
             assertArrayEquals(manifestBytes, manifest.readBytes())
@@ -112,6 +111,10 @@ class NoteStorageUnreadableRootTest {
             repository.initialize()
             assertFalse(repository.state.value.loaded)
             assertTrue(repository.state.value.loadFailed)
+            assertTrue(
+                "Every retry must hit storage and stay recorded",
+                repository.state.value.readFailures.count { it.scope == NoteLibraryReadScope.FirstRead } >= 2,
+            )
 
             restorePermissions(root, originalPermissions)
             repository.initialize()

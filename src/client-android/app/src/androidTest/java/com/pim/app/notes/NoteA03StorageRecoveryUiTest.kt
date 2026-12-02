@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -145,6 +146,10 @@ class NoteA03StorageRecoveryUiTest {
         compose.onNodeWithTag("notes-refresh-error").assertIsDisplayed()
         compose.onNodeWithText("更新失败", substring = true).assertIsDisplayed()
         compose.onNodeWithText("笔记正文、照片和手写已恢复", substring = true).assertDoesNotExist()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("云端笔记已保存到本机", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
 
         restoreNotePermission(A3_ID)
         compose.onNodeWithTag("notes-refresh-retry").performClick()
@@ -153,9 +158,13 @@ class NoteA03StorageRecoveryUiTest {
             state.loaded && state.refreshFailure == null && !state.entries.any { it.damaged } &&
                 state.documents.containsKey(cloud.noteId)
         }
+        compose.waitForIdle()
 
         scrollTo("note-open-${cloud.noteId}")
-        compose.onNodeWithTag("note-open-${cloud.noteId}").assertIsEnabled().performClick()
+        compose.onNodeWithTag("note-open-${cloud.noteId}")
+            .assertIsEnabled()
+            .assertIsDisplayed()
+            .performClick()
         val activity = awaitEditor()
         compose.waitUntil(20_000) { activity.model.selectedId.value == cloud.noteId }
         val document = activity.model.notes.state.value.documents.getValue(cloud.noteId)
@@ -489,8 +498,12 @@ class NoteA03StorageRecoveryUiTest {
 
     private fun awaitLibraryResumed() {
         // A finished editor can leave MainActivity STARTED; lifecycle-aware state and frames resume with RESUMED.
+        // The outer fixture teardown runs after the compose rule has closed its ActivityScenario, so
+        // there is no live MainActivity left to wait for at that point.
+        val activity = runCatching { compose.activity }.getOrNull() ?: return
+        if (activity.isDestroyed) return
         compose.waitUntil(15_000) {
-            compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
     }
 

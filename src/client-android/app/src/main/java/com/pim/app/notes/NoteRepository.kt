@@ -513,8 +513,10 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                     } else {
                         current.editHistory - id
                     },
-                    errors = current.errors - id,
-                    saveProblems = current.saveProblems - id,
+                    // Only the saved revision may clear its own failure. If a newer revision was
+                    // published while this write was in flight, its save problem must stay visible.
+                    errors = if (stillCurrent) current.errors - id else current.errors,
+                    saveProblems = if (stillCurrent) current.saveProblems - id else current.saveProblems,
                 )
             }
             note

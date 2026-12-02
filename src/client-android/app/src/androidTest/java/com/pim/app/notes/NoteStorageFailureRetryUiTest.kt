@@ -103,6 +103,54 @@ class NoteStorageFailureRetryUiTest {
         assertEquals(body, compose.activity.model.notes.state.value.documents.getValue(note.id).blocks.single().string("text"))
     }
 
+    @Test fun firstReadFailureKeepsTheLibraryClosedAndRecoversTheOriginalNoteOnTheSamePage() {
+        requirePosixPermissions(notesRoot)
+        compose.waitUntil(15_000) { compose.activity.model.notes.state.value.loaded }
+        val title = "首次读取失败前的原笔记"
+        val body = "首次读取失败恢复后的正文-${System.nanoTime()}"
+        val note = NoteDocument.create()
+            .withTitle(title)
+            .withBlocks(listOf(markdownBlock(body)))
+        createdNotes += note.id
+        NoteFileStore(notesRoot).save(note)
+        runBlocking { compose.activity.model.notes.reload() }
+        compose.waitUntil(15_000) {
+            compose.activity.model.notes.state.value.documents.containsKey(note.id)
+        }
+
+        compose.activity.model.notes.resetInMemoryStateForTest()
+        makeUnlistable(notesRoot)
+        runBlocking { compose.activity.model.notes.initialize() }
+        compose.waitUntil(15_000) {
+            val state = compose.activity.model.notes.state.value
+            !state.loaded && state.loadFailed
+        }
+
+        compose.onNodeWithTag("notes-load-error").assertIsDisplayed()
+        compose.onNodeWithText("本机记录读取失败", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("notes-load-retry").assertIsDisplayed()
+        compose.onNodeWithTag("notes-empty").assertDoesNotExist()
+        compose.onNodeWithTag("notes-create").assertIsNotEnabled()
+
+        restorePermissions(notesRoot, requireNotNull(restoreModes[notesRoot]))
+        compose.onNodeWithTag("notes-load-retry").performClick()
+        compose.waitUntil(15_000) {
+            val state = compose.activity.model.notes.state.value
+            state.loaded && !state.loadFailed && state.documents.containsKey(note.id)
+        }
+        compose.onNodeWithTag("notes-create").assertIsEnabled()
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-${note.id}"))
+        compose.onNodeWithTag("note-open-${note.id}")
+            .assertIsEnabled()
+            .assertTextContains(title, substring = true)
+            .performClick()
+        compose.waitUntil(5_000) { compose.activity.model.selectedId.value == note.id }
+        assertEquals(
+            body,
+            compose.activity.model.notes.state.value.documents.getValue(note.id).blocks.single().string("text"),
+        )
+    }
+
     @Test fun uploadHistoryReadFailureKeepsJobAndReloadsSameFixedMaterialFromTheDialog() {
         requirePosixPermissions(notesRoot)
         compose.waitUntil(15_000) { compose.activity.model.notes.state.value.loaded }

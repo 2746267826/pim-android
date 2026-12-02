@@ -196,8 +196,8 @@ class NativeNoteC13SavedRecordingContinueTest {
             } == true
         }
         compose.waitUntil(15_000) {
-            model.notes.state.value.documents[noteId]?.materialSavedRecordings
-                ?.get(original.id)?.let { it > firstSaveAt } == true
+            model.notes.state.value.documents[noteId]?.lastEditedAtMillis
+                ?.let { it > firstSaveAt } == true
         }
         val continued = requireNotNull(model.recordings.state.value.session)
         assertEquals(original.id, continued.id)
@@ -214,10 +214,15 @@ class NativeNoteC13SavedRecordingContinueTest {
             sha256(recordingStore.audioFile(continued.id, originalChunk).readBytes()),
         )
         val stoppedSaved = model.notes.state.value.documents.getValue(noteId)
-        val secondSaveAt = checkNotNull(stoppedSaved.materialSavedRecordings[original.id])
+        val secondSaveAt = checkNotNull(stoppedSaved.lastEditedAtMillis)
         assertTrue("同会话新增实际音频后必须再次推进最后编辑", secondSaveAt > firstSaveAt)
         assertTrue("停止录音的保存时刻必须晚于续录开始", secondSaveAt >= continuationStartedAt)
         assertEquals("最后编辑精确取停止时落盘的保存时刻", secondSaveAt, stoppedSaved.lastEditedAtMillis)
+        assertEquals(
+            "录音账本保留首次计入时刻",
+            firstSaveAt,
+            stoppedSaved.materialSavedRecordings.getValue(original.id),
+        )
         assertEquals(continued.samples, stoppedSaved.materialSavedSamples.getValue(original.id))
 
         // The formal whole-note Finish must not move the clock again for the same audio.
@@ -227,7 +232,7 @@ class NativeNoteC13SavedRecordingContinueTest {
         val secondSaved = model.notes.state.value.documents.getValue(noteId)
         assertTrue("整篇结束必须晚于停止保存", finishRequestedAt > secondSaveAt)
         assertEquals("整篇组包同一份音频不得再次推进最后编辑", secondSaveAt, secondSaved.lastEditedAtMillis)
-        assertEquals(secondSaveAt, secondSaved.materialSavedRecordings.getValue(original.id))
+        assertEquals(firstSaveAt, secondSaved.materialSavedRecordings.getValue(original.id))
         assertEquals(continued.samples, secondSaved.materialSavedSamples.getValue(original.id))
         assertEquals(createdAt, secondSaved.createdAtMillis)
         val secondVersion = checkNotNull(model.completion.value).versionId

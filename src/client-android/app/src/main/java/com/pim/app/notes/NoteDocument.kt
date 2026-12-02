@@ -10,7 +10,8 @@ internal fun validNoteId(value: String): Boolean = runCatching { UUID.fromString
 internal fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
 
 /**
- * 本机材料记账：录音会话身份 -> 该会话最近一次计入本篇时的保存时刻。与
+ * 本机材料记账：录音会话身份 -> 该会话首次计入本篇时的保存时刻。同一会话后来新增音频
+ * 再次保存时保留这个首次时刻，只更新 [NOTE_MATERIAL_SAVED_SAMPLES] 与本篇最后编辑。与
  * `lastEditedAtMillis` 同处一份 note.json、同一次原子写入，进程在中间退出时不会只留下
  * 其中一项。它只是本机记账，不参与撤销/重做，也不进入冻结材料包或文档导出。
  */
@@ -50,7 +51,7 @@ data class NoteDocument(val source: JsonObject) {
     val lastEditedAtMillis: Long? get() = (source["lastEditedAtMillis"] as? JsonPrimitive)?.longOrNull
     val createdAtMillis: Long? get() = (source["createdAtMillis"] as? JsonPrimitive)?.longOrNull
 
-    /** 已计入本篇编辑时钟的录音会话及其保存时刻；非法旧值忽略，不让记账损坏整篇笔记。 */
+    /** 已计入本篇编辑时钟的录音会话及其首次计入时刻；非法旧值忽略，不让记账损坏整篇笔记。 */
     val materialSavedRecordings: Map<String, Long> get() =
         (source[NOTE_MATERIAL_SAVED_RECORDINGS] as? JsonObject).orEmpty()
             .mapNotNull { (id, value) ->
@@ -77,7 +78,7 @@ data class NoteDocument(val source: JsonObject) {
     fun withMaterialSavedRecordings(sessionIds: Collection<String>, savedAtMillis: Long): NoteDocument {
         require(savedAtMillis >= 0 && sessionIds.all(::validNoteId)) { "Invalid recording material save" }
         val saved = materialSavedRecordings.toMutableMap()
-        sessionIds.distinct().forEach { saved[it] = savedAtMillis }
+        sessionIds.distinct().forEach { saved.putIfAbsent(it, savedAtMillis) }
         val clock = maxOf(savedAtMillis, lastEditedAtMillis ?: savedAtMillis)
         val withSaves = JsonObject(source + (NOTE_MATERIAL_SAVED_RECORDINGS to
             JsonObject(saved.mapValues { (_, millis) -> JsonPrimitive(millis) })))
@@ -86,7 +87,8 @@ data class NoteDocument(val source: JsonObject) {
 
     /**
      * 把会话身份、实际样本数与本次保存时钟写进同一份来源，并推进本篇“最后编辑”。
-     * 时钟保持单调：若本机时钟回拨，会话仍记录本次保存时刻，文档时钟不退回到更早值。
+     * 会话账本保留首次计入时刻，样本数更新为本次实际值；时钟保持单调：若本机时钟回拨，
+     * 文档时钟不退回到更早值。
      */
     fun withMaterialSavedRecordings(sessionSamples: Map<String, Long>, savedAtMillis: Long): NoteDocument {
         require(savedAtMillis >= 0 &&
@@ -96,7 +98,7 @@ data class NoteDocument(val source: JsonObject) {
         val saved = materialSavedRecordings.toMutableMap()
         val counted = materialSavedSamples.toMutableMap()
         sessionSamples.forEach { (id, samples) ->
-            saved[id] = savedAtMillis
+            saved.putIfAbsent(id, savedAtMillis)
             counted[id] = samples
         }
         val clock = maxOf(savedAtMillis, lastEditedAtMillis ?: savedAtMillis)

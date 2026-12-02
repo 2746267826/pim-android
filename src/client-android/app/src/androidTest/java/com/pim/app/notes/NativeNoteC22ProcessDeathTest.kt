@@ -280,6 +280,7 @@ class NativeNoteC22ProcessDeathTest {
         val firstSaved = activity.model.notes.state.value.documents.getValue(noteId)
         val firstSaveAt = checkNotNull(firstSaved.lastEditedAtMillis)
         assertEquals(createdAt, firstSaved.createdAtMillis)
+        assertEquals(firstSaveAt, firstSaved.materialSavedRecordings.getValue(original.id))
         assertEquals(original.samples, firstSaved.materialSavedSamples.getValue(original.id))
         compose.onNodeWithTag("note-continue-editing").performScrollTo().performClick()
         compose.waitUntil(10_000) { activity.model.completion.value == null }
@@ -412,8 +413,8 @@ class NativeNoteC22ProcessDeathTest {
             } == true
         }
         compose.waitUntil(15_000) {
-            activity.model.notes.state.value.documents[noteId]?.materialSavedRecordings
-                ?.get(sessionId)?.let { it > firstSaveAt } == true
+            activity.model.notes.state.value.documents[noteId]?.lastEditedAtMillis
+                ?.let { it > firstSaveAt } == true
         }
         val saved = requireNotNull(repository.state.value.session)
         assertEquals(sessionId, saved.id)
@@ -431,10 +432,15 @@ class NativeNoteC22ProcessDeathTest {
             sha256(File(recordingsRoot, "$sessionId/$originalFileName").readBytes()),
         )
         val afterStop = activity.model.notes.state.value.documents.getValue(noteId)
-        val secondSaveAt = checkNotNull(afterStop.materialSavedRecordings[sessionId])
+        val secondSaveAt = checkNotNull(afterStop.lastEditedAtMillis)
         assertTrue("同会话新增音频后必须再次推进最后编辑", secondSaveAt > firstSaveAt)
         assertTrue("停止录音的保存时刻必须晚于本次续录开始", secondSaveAt >= continuationResumedAt)
         assertEquals("最后编辑精确取停止时落盘的保存时刻", secondSaveAt, afterStop.lastEditedAtMillis)
+        assertEquals(
+            "录音账本保留首次计入时刻",
+            firstSaveAt,
+            afterStop.materialSavedRecordings.getValue(sessionId),
+        )
         assertEquals(saved.samples, afterStop.materialSavedSamples.getValue(sessionId))
         assertEquals(noteCreatedAt, afterStop.createdAtMillis)
 
@@ -444,11 +450,12 @@ class NativeNoteC22ProcessDeathTest {
         val after = activity.model.notes.state.value.documents.getValue(noteId)
         assertTrue("整篇结束必须晚于停止保存", finishRequestedAt > secondSaveAt)
         assertEquals("整篇组包同一份音频不得再次推进最后编辑", secondSaveAt, after.lastEditedAtMillis)
-        assertEquals(secondSaveAt, after.materialSavedRecordings.getValue(sessionId))
+        assertEquals(firstSaveAt, after.materialSavedRecordings.getValue(sessionId))
         assertEquals(saved.samples, after.materialSavedSamples.getValue(sessionId))
         assertEquals(noteCreatedAt, after.createdAtMillis)
         val onDisk = NoteFileStore(File(context.noBackupFilesDir, "notes")).read(noteId)
         assertEquals(secondSaveAt, onDisk.lastEditedAtMillis)
+        assertEquals(firstSaveAt, onDisk.materialSavedRecordings.getValue(sessionId))
         assertEquals(saved.samples, onDisk.materialSavedSamples.getValue(sessionId))
         val post = buildJsonObject {
             put("noteId", noteId)

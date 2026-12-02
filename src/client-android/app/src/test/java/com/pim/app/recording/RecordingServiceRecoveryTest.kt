@@ -248,7 +248,8 @@ class RecordingServiceRecoveryTest {
         }
         val stopped = requireNotNull(recordings.state.value.session)
         val second = notes.state.value.documents.getValue(noteId)
-        val secondSaveAt = requireNotNull(second.materialSavedRecordings[first.id])
+        assertEquals("录音账本保留首次计入时刻", firstSaveAt, second.materialSavedRecordings.getValue(first.id))
+        val secondSaveAt = requireNotNull(second.lastEditedAtMillis)
         assertTrue("同会话新增音频后必须再次推进", secondSaveAt > firstSaveAt)
         assertEquals("本次保存时刻必须写入编辑时钟", secondSaveAt, second.lastEditedAtMillis)
         assertEquals(stopped.samples, second.materialSavedSamples.getValue(first.id))
@@ -261,12 +262,13 @@ class RecordingServiceRecoveryTest {
         runBlocking { coordinator.accountWholeNoteFinish(noteId, finishAt) }
         val finished = notes.state.value.documents.getValue(noteId)
         assertEquals("整篇组包同一份音频不得再次推进", secondSaveAt, finished.lastEditedAtMillis)
-        assertEquals(secondSaveAt, finished.materialSavedRecordings[first.id])
+        assertEquals(firstSaveAt, finished.materialSavedRecordings.getValue(first.id))
         assertEquals(stopped.samples, finished.materialSavedSamples[first.id])
 
         val onDisk = NoteFileStore(File(app.noBackupFilesDir, "notes")).read(noteId)
         assertEquals(secondSaveAt, onDisk.lastEditedAtMillis)
         assertEquals(created, onDisk.createdAtMillis)
+        assertEquals(mapOf(first.id to firstSaveAt), onDisk.materialSavedRecordings)
         assertEquals(mapOf(first.id to stopped.samples), onDisk.materialSavedSamples)
     }
 

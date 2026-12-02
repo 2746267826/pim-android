@@ -136,14 +136,20 @@ class RecordingMaterialSaveTest {
         val continued = h.continueRecording(firstSegment, RecordingPolicy.SAMPLE_RATE / 2)
         assertTrue(continued.samples > firstSegment.samples)
         assertEquals(2, continued.currentSegment)
+        val secondSaveRequestedAt = System.currentTimeMillis()
         assertTrue(
             "同会话新增实际音频后必须再次推进编辑时钟",
-            h.coordinator.accountStopped(id, continued.id, System.currentTimeMillis()),
+            h.coordinator.accountStopped(id, continued.id, secondSaveRequestedAt),
         )
         val second = h.notes.state.value.documents.getValue(id)
-        val secondSaveAt = requireNotNull(second.materialSavedRecordings[continued.id])
+        assertEquals(
+            "录音账本保留首次计入时刻",
+            firstSaveAt,
+            second.materialSavedRecordings.getValue(continued.id),
+        )
+        val secondSaveAt = requireNotNull(second.lastEditedAtMillis)
         assertTrue(secondSaveAt > firstSaveAt)
-        assertEquals("最后编辑精确取本次保存时刻", secondSaveAt, second.lastEditedAtMillis)
+        assertEquals("最后编辑精确取本次保存时刻", secondSaveRequestedAt, secondSaveAt)
         assertEquals(continued.samples, second.materialSavedSamples.getValue(continued.id))
         assertEquals(created, second.createdAtMillis)
         assertEquals(firstSegment.id, continued.id)
@@ -176,6 +182,7 @@ class RecordingMaterialSaveTest {
 
         val onDisk = NoteFileStore(notesRoot).read(id)
         assertEquals(secondSaveAt, onDisk.lastEditedAtMillis)
+        assertEquals(mapOf(continued.id to firstSaveAt), onDisk.materialSavedRecordings)
         assertEquals(created, onDisk.createdAtMillis)
         assertEquals(mapOf(continued.id to continued.samples), onDisk.materialSavedSamples)
     }

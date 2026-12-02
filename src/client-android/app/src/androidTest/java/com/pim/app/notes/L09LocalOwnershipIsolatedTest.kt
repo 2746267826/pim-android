@@ -26,6 +26,7 @@ import com.pim.app.MainActivity
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
 import com.pim.app.ui.root.RootSessionTestEntryPoint
+import com.pim.app.ui.settings.SettingsViewModel
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
@@ -331,11 +332,22 @@ class L09LocalOwnershipIsolatedTest {
         compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("settings-api-address").fetchSemanticsNodes().isNotEmpty()
         }
+        val session = tokenManager().snapshot()
+        assertEquals("退出登录前必须仍绑定当前隔离服务器", origin(), session.serverIdentity)
+        val settingsViewModel = ViewModelProvider(compose.activity)[SettingsViewModel::class.java]
+        val settingsLoggedIn = runCatching {
+            compose.waitUntil(20_000) { settingsViewModel.state.value.isLoggedIn }
+            true
+        }.getOrDefault(false)
+        assertTrue(
+            "设置页登录态必须与当前 AuthSession 一致；owner=${session.ownerName.orEmpty()}, " +
+                "authTokens=${session.tokens != null}, settingsIsLoggedIn=$settingsLoggedIn",
+            settingsLoggedIn,
+        )
         compose.waitUntil(60_000) {
             compose.onAllNodesWithText("退出登录").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithTag("settings-login-username").fetchSemanticsNodes().isNotEmpty()
         }
-        val session = tokenManager().snapshot()
         assertTrue(
             "正式设置页必须显示退出登录；owner=${session.ownerName.orEmpty()}, " +
                 "server=${serverSettingsStore().getBaseUrl()}, hasTokens=${session.tokens != null}",

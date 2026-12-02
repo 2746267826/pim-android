@@ -34,10 +34,6 @@ class NoteFileStore(private val root: File) {
     internal var noteManifestWriteHookForTest: (() -> Unit)? = null
     internal var noteManifestAfterFsyncHookForTest: (() -> Unit)? = null
 
-    internal fun setNoteManifestAfterFsyncHookForTest(hook: (() -> Unit)?) {
-        noteManifestAfterFsyncHookForTest = hook
-    }
-
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
         val token = newNoteId()

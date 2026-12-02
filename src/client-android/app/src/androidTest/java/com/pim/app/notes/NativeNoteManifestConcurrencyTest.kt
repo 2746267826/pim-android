@@ -27,7 +27,7 @@ class NativeNoteManifestConcurrencyTest {
             val readerFailure = AtomicReference<Throwable?>()
             val newExistedAtReader = AtomicBoolean(false)
 
-            writerStore.setNoteManifestAfterFsyncHookForTest {
+            writerStore.noteManifestAfterFsyncHookForTest = {
                 writerPaused.countDown()
                 check(readerDone.await(10, TimeUnit.SECONDS)) {
                     "Concurrent reader never finished while the writer was paused after fsync"
@@ -55,7 +55,7 @@ class NativeNoteManifestConcurrencyTest {
                 writerFailure = failure
             }
             reader.join(10_000)
-            writerStore.setNoteManifestAfterFsyncHookForTest(null)
+            writerStore.noteManifestAfterFsyncHookForTest = null
 
             assertNull("Writer must complete or fail clearly: $writerFailure", writerFailure)
             assertNull("Reader must not fail: ${readerFailure.get()}", readerFailure.get())

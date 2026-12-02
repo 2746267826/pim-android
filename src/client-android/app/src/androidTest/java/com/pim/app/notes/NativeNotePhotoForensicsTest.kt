@@ -404,10 +404,17 @@ class NativeNotePhotoForensicsTest {
         assertEquals(fixture.originalSha, sha256(restoredOriginal.readBytes()))
 
         val localNoteBytes = File(folder, "note.json").readBytes()
+        val serverNote = NoteDocument.decode(serverNoteBytes.toString(Charsets.UTF_8))
+        val localNote = NoteDocument.decode(localNoteBytes.toString(Charsets.UTF_8))
+        // The server package uses the contract field updatedAtMillis; the local store
+        // persists the same clock as lastEditedAtMillis. All other body/photo fields must
+        // survive the formal cloud restore byte-for-field.
+        val serverEditedAt = (serverNote.source["updatedAtMillis"] as? JsonPrimitive)?.longOrNull
         assertEquals(
-            NoteDocument.decode(serverNoteBytes.toString(Charsets.UTF_8)).source,
-            NoteDocument.decode(localNoteBytes.toString(Charsets.UTF_8)).source,
+            serverNote.source - "updatedAtMillis" - "lastEditedAtMillis",
+            localNote.source - "lastEditedAtMillis",
         )
+        assertEquals(serverEditedAt, localNote.lastEditedAtMillis)
         val assetFiles = File(folder, "assets").listFiles().orEmpty().filter { it.isFile }
         assertEquals(1, assetFiles.size)
         assertEquals("${fixture.assetId}.png", assetFiles.single().name)
@@ -490,19 +497,25 @@ class NativeNotePhotoForensicsTest {
 
     @Test fun fixedApiListNullLastModifiedAtIsRejectedByGeneratedDto() {
         val fixture = uploadEditedPhoto()
+        // The uploaded package now supplies updatedAtMillis, so the fixed API can legitimately
+        // report a non-null lastModifiedAt for it. Seed one note without an edit clock and use
+        // that row to keep the live null-field contract check deterministic.
+        val seededNoteId = qa(
+            "search-seed?owner=notes-qa-alice&token=seed&kind=body&suffix=null-last-modified",
+        ).getString("noteId")
         val direct = runCatching { runBlocking { reader().listNativeNotes(0, 50) } }
         val rawRead = qa("summary").getValue("nativeNoteReads").jsonArray.map { it.jsonObject }
             .lastOrNull { read ->
                 read.string("kind") == "list" && read.stringOrNull("rawBody") != null &&
                     read.getValue("items").jsonArray.any {
-                        it.jsonObject.stringOrNull("noteId") == fixture.noteId
+                        it.jsonObject.stringOrNull("noteId") == seededNoteId
                     }
             }
         assertNotNull("The isolated host must expose the fixed API raw list body", rawRead)
         val rawBody = checkNotNull(rawRead).string("rawBody")
         val rawTarget = Json.parseToJsonElement(rawBody).jsonObject
             .getValue("data").jsonObject.getValue("items").jsonArray.map { it.jsonObject }
-            .single { it.string("noteId") == fixture.noteId }
+            .single { it.string("noteId") == seededNoteId }
         assertNull("API 20ed must still expose lastModifiedAt:null", rawTarget.stringOrNull("lastModifiedAt"))
         val parseError = runCatching {
             Json { ignoreUnknownKeys = true }
@@ -511,7 +524,7 @@ class NativeNotePhotoForensicsTest {
         assertNotNull("The generated DTO must reject the API's null lastModifiedAt", parseError)
         qaEvent(
             "event" to "api-null-last-modified-rejected",
-            "noteId" to fixture.noteId,
+            "noteId" to seededNoteId,
             "exception" to "${parseError!!::class.java.name}: ${parseError.message}",
         )
 

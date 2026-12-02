@@ -123,6 +123,18 @@ class RecordingRepository @Inject constructor(@ApplicationContext context: Conte
     }
 
     @Synchronized
+    internal fun materialSavedSessionIds(noteId: String): Set<String> =
+        store.materialSavedSessionIds(noteId)
+
+    /** Reads one already-finalized session without rejecting a newer active recording. */
+    @Synchronized
+    internal fun materialSession(noteId: String, sessionId: String): RecordingSession? {
+        initialize()
+        return store.archives(recover = false).mapNotNull { it.session }
+            .firstOrNull { it.id == sessionId && it.noteId == noteId && it.materializable }
+    }
+
+    @Synchronized
     internal fun materialPlan(noteId: String): RecordingMaterialPlan {
         initialize()
         check(!state.value.preparing) { "Recording is still starting" }

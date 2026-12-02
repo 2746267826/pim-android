@@ -35,6 +35,23 @@ class RecordingFileStore(private val root: File) {
         return File(directory(id), chunk.fileName)
     }
 
+    /**
+     * 兼容旧版“会话 marker”账本：旧实现曾把已计入会话写在录音目录旁。新写入统一进入
+     * note.json，这里只读旧标记，保证升级后旧稿不会被再计一次。
+     */
+    fun materialSavedSessionIds(noteId: String): Set<String> {
+        require(validId(noteId))
+        return root.listFiles().orEmpty().asSequence()
+            .filter { it.isDirectory && validId(it.name) }
+            .filter { folder ->
+                runCatching {
+                    File(folder, MATERIAL_SAVED_MARKER).readText(Charsets.UTF_8).trim() == noteId
+                }.getOrDefault(false)
+            }
+            .map { it.name }
+            .toSet()
+    }
+
     fun archives(recover: Boolean): List<RecordingArchive> = root.listFiles().orEmpty()
         .filter { it.isDirectory && validId(it.name) }
         .sortedByDescending { it.lastModified() }
@@ -93,6 +110,7 @@ class RecordingFileStore(private val root: File) {
     }
 
     companion object {
+        private const val MATERIAL_SAVED_MARKER = "material-saved"
         private val CHUNK_NAME = Regex("s([0-9]{4,})-c([0-9]{6,})\\.wav")
         private fun validId(id: String): Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     }

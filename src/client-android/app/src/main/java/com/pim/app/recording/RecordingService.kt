@@ -9,6 +9,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
+import com.pim.app.notes.NoteMaterialSaveCoordinator
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class RecordingService : Service() {
     @Inject lateinit var repository: RecordingRepository
+    @Inject lateinit var materialSaves: NoteMaterialSaveCoordinator
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private var started = false
@@ -81,6 +83,7 @@ class RecordingService : Service() {
         var pendingContinue = continuingId != null
         var automaticContinue = false
         var resumed = false
+        var userStoppedAtMillis: Long? = null
         val wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PIM:recording").apply {
             setReferenceCounted(false)
         }
@@ -157,7 +160,11 @@ class RecordingService : Service() {
                         // Old notification actions must never control a later recording.
                         if (command.sessionId != session.id) continue@recording
                         when (command.action) {
-                            RecordingController.FINISH -> { finished = true; break@recording }
+                            RecordingController.FINISH -> {
+                                userStoppedAtMillis = System.currentTimeMillis()
+                                finished = true
+                                break@recording
+                            }
                             RecordingController.PAUSE -> if (session.phase == RecordingPhase.Recording) {
                                 try {
                                     active.pause()
@@ -237,6 +244,15 @@ class RecordingService : Service() {
             try { input?.close() } catch (_: Exception) { if (failure == null) failure = RecordingProblem.Input }
             if (wake.isHeld) wake.release()
             repository.finish(interruptionReason(failure))
+            val stoppedAt = userStoppedAtMillis
+            val stopped = repository.state.value.session
+            val stoppedNoteId = stopped?.noteId
+            if (stoppedAt != null && stopped != null && stoppedNoteId != null && stopped.materializable) {
+                try { materialSaves.accountStopped(stoppedNoteId, stopped.id, stoppedAt) }
+                catch (_: Exception) {
+                    // 本机笔记保存失败不能阻止录音服务收尾；NoteRepository 会记录该篇的保存问题。
+                }
+            }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             if (repository.state.value.problem != null) notifyState(interrupted = true)
             stopSelf()

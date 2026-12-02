@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 data class NoteCompletion(
     val noteId: String,
@@ -28,6 +26,7 @@ class NotesViewModel @Inject constructor(
     val notes: NoteRepository,
     val recordings: RecordingRepository,
     val materials: NoteMaterialRepository,
+    private val materialSaves: NoteMaterialSaveCoordinator,
     private val saved: SavedStateHandle,
     val uploads: NoteUploadRepository,
     val asr: NoteAsrRepository,
@@ -638,17 +637,14 @@ class NotesViewModel @Inject constructor(
     fun finishLocal(id: String, sessionId: String?) {
         if (busy.value) return
         mutableBusy.value = true
+        val savedAtMillis = System.currentTimeMillis()
         viewModelScope.launch {
             try {
                 if (sessionId != null) withTimeout(10_000) {
                     recordings.state.first { it.session?.id != sessionId || !it.active }
                 }
-                notes.update(id) { note ->
-                    if (note.source.containsKey("endedAtMillis")) note
-                    else note.copy(source = JsonObject(note.source + ("endedAtMillis" to JsonPrimitive(System.currentTimeMillis()))))
-                }
-                val snapshot = notes.checkpoint(id)
-                val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.materialPlan(id) }
+                // 保存时钟取用户按下结束的时刻；停止入口与整篇组包共用同一记账锁。
+                val (plan, snapshot) = materialSaves.accountWholeNoteFinish(id, savedAtMillis)
                 val versionId = materials.freeze(snapshot, plan.included)
                 val registration = try { uploads.submitIfAuthorized(versionId) }
                 catch (error: CancellationException) { throw error }

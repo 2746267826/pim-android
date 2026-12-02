@@ -86,6 +86,7 @@ class FirstRunServerViewModelTest {
 
     @Test
     fun blockedProbeKeepsThePreviousTargetAndNeverPublishesTheDraft() {
+        val changeFlowBefore = settings.changeFlow.value
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe {
             blocked(ConnectionFailureKind.Connect)
         })
@@ -96,6 +97,7 @@ class FirstRunServerViewModelTest {
         assertNotNull(viewModel.state.value.error)
         assertFalse(viewModel.state.value.isBusy)
         assertEquals("", settings.getBaseUrl())
+        assertEquals(changeFlowBefore, settings.changeFlow.value)
         assertFalse(viewModel.state.value.canReturnToLogin)
     }
 
@@ -146,7 +148,48 @@ class FirstRunServerViewModelTest {
     }
 
     @Test
-    fun addressCommitFailureAfterASuccessfulProbeKeepsThePreviousTargetAndSession() {
+    fun candidateAddressWriteFailureStopsBeforeProbeAndKeepsThePreviousTarget() {
+        var probes = 0
+        val scripted = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("first_run_candidate_failure", Context.MODE_PRIVATE)
+        )
+        val failing = ServerSettingsStore(
+            SharedPreferencesContext(context, scripted),
+            tokens,
+        )
+        failing.setBaseUrl(OLD_SERVER_URL)
+        assertTrue(
+            tokens.saveOwned(
+                "access-old",
+                "refresh-old",
+                Long.MAX_VALUE,
+                OLD_SERVER_ORIGIN,
+                ALICE_ID,
+                "Alice",
+            )
+        )
+        scripted.resetCommits()
+        scripted.failOnCommit = 1
+        val changeFlowBefore = failing.changeFlow.value
+        val viewModel = FirstRunServerViewModel(failing, ConnectionProbe {
+            probes++
+            reachable()
+        })
+        viewModel.updateAddress(SERVER_URL)
+
+        viewModel.connectAndContinue()
+
+        assertEquals("a candidate write failure must not probe", 0, probes)
+        assertEquals(OLD_SERVER_URL, failing.getBaseUrl())
+        assertEquals(changeFlowBefore, failing.changeFlow.value)
+        assertTrue(viewModel.state.value.error?.contains("保存") == true)
+        assertFalse(viewModel.state.value.isBusy)
+        assertTrue(viewModel.state.value.canReturnToLogin)
+        assertEquals("access-old", tokens.getAccessTokenForServer(OLD_SERVER_URL))
+    }
+
+    @Test
+    fun publishCommitFailureAfterSuccessfulProbeKeepsThePreviousTargetAndSession() {
         var probes = 0
         val scripted = ScriptedCommitSharedPreferences(
             context.getSharedPreferences("first_run_server_failure", Context.MODE_PRIVATE)
@@ -166,7 +209,8 @@ class FirstRunServerViewModelTest {
                 "Alice",
             )
         )
-        scripted.failOnceAfterMemoryWrite = true
+        scripted.resetCommits()
+        scripted.failOnCommit = 2
         val viewModel = FirstRunServerViewModel(failing, ConnectionProbe {
             probes++
             reachable()
@@ -190,6 +234,7 @@ class FirstRunServerViewModelTest {
     @Test
     fun pendingProbeDoesNotPublishTheAddressOrOfferLogin() {
         val probeResult = CompletableDeferred<ConnectionProbeResult>()
+        val changeFlowBefore = settings.changeFlow.value
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe { probeResult.await() })
         viewModel.updateAddress(SERVER_URL)
 
@@ -197,6 +242,7 @@ class FirstRunServerViewModelTest {
 
         assertTrue(viewModel.state.value.isBusy)
         assertEquals("", settings.getBaseUrl())
+        assertEquals(changeFlowBefore, settings.changeFlow.value)
         assertFalse(viewModel.state.value.canReturnToLogin)
 
         probeResult.complete(reachable())
@@ -204,12 +250,14 @@ class FirstRunServerViewModelTest {
 
         assertFalse(viewModel.state.value.isBusy)
         assertEquals(SERVER_URL, settings.getBaseUrl())
+        assertTrue(settings.changeFlow.value > changeFlowBefore)
         assertNull(viewModel.state.value.error)
     }
 
     @Test
     fun cancelledProbeNeverPublishesTheAddress() {
         val probeResult = CompletableDeferred<ConnectionProbeResult>()
+        val changeFlowBefore = settings.changeFlow.value
         val viewModel = FirstRunServerViewModel(settings, ConnectionProbe { probeResult.await() })
         viewModel.updateAddress(SERVER_URL)
         viewModel.connectAndContinue()
@@ -220,6 +268,7 @@ class FirstRunServerViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals("", settings.getBaseUrl())
+        assertEquals(changeFlowBefore, settings.changeFlow.value)
     }
 
     @Test
@@ -331,7 +380,13 @@ private class SharedPreferencesContext(
 private class ScriptedCommitSharedPreferences(
     private val delegate: SharedPreferences,
 ) : SharedPreferences {
-    var failOnceAfterMemoryWrite = false
+    var failOnCommit: Int? = null
+    private var commitAttempts = 0
+
+    fun resetCommits() {
+        commitAttempts = 0
+        failOnCommit = null
+    }
 
     override fun getAll() = delegate.getAll()
     override fun getString(key: String, defValue: String?) = delegate.getString(key, defValue)
@@ -360,8 +415,8 @@ private class ScriptedCommitSharedPreferences(
         override fun clear() = apply { delegate.clear() }
 
         override fun commit(): Boolean {
-            if (failOnceAfterMemoryWrite) {
-                failOnceAfterMemoryWrite = false
+            commitAttempts += 1
+            if (failOnCommit == commitAttempts) {
                 delegate.commit()
                 return false
             }

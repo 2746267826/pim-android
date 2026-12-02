@@ -68,6 +68,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private var activeOwnerName: String = ""
     private var identityEpoch = 0L
     private val detachedSaves = mutableMapOf<String, NoteDocument>()
+    /** Deterministic JVM failure seam for note file writes; production leaves it null. */
+    internal var saveFault: ((String) -> Unit)? = null
     /** Deterministic JVM failure seam for the fail-closed load path; production leaves it null. */
     internal var scopedLoadFault: (() -> Unit)? = null
 
@@ -79,7 +81,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 if (detached != null) {
                     // The identity was cleared before this edit was checkpointed.
                     // Persist the captured original without attaching it to the new view.
-                    runCatching { writes.withLock { store.save(detached) } }
+                    runCatching { writes.withLock { saveNote(detached) } }
                     continue
                 }
                 if (!synchronized(this@NoteRepository) { state.value.documents.containsKey(id) }) {
@@ -304,7 +306,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 }
                 note to history
             }
-            if (state.value.savedRevisions[id] != note.revision) store.save(note)
+            if (state.value.savedRevisions[id] != note.revision) saveNote(note)
             val preserveDamagedJournal = state.value.historyUnavailable[id] ==
                 NoteHistoryUnavailableReason.DamagedJournal
             if (history != null) editHistory.save(history)
@@ -448,6 +450,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private fun publish(note: NoteDocument) {
         publish(note, recordHistory = true)
+    }
+
+    private fun saveNote(note: NoteDocument) {
+        saveFault?.invoke(note.id)
+        store.save(note)
     }
 
     @Synchronized

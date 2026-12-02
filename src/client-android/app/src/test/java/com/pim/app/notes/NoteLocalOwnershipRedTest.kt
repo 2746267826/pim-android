@@ -9,6 +9,7 @@ import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -158,6 +159,110 @@ class NoteLocalOwnershipRedTest {
         val restored = repository.state.value.documents.getValue(id)
         assertEquals("Alice 失败前草稿", restored.title)
         assertTrue(restored.blocks.any { it.string("text") == "Alice 的失败前正文" })
+    }
+
+    @Test
+    fun unsavedRebindKeepsTheLatestBytesAndRetriesWithoutLeakingToAnotherIdentity() = runBlocking {
+        repository.initialize(ALICE_BINDING)
+        val id = repository.create()
+        repository.update(id) {
+            it.withTitle("Alice 保存前草稿").withBlocks(listOf(markdownBlock("保存前正文")))
+        }
+        repository.checkpoint(id)
+
+        repository.saveFault = { throw IOException("injected note save failure") }
+        repository.update(id) {
+            it.withTitle("Alice 最新草稿").withBlocks(listOf(markdownBlock("最新正文")))
+        }
+
+        // A same-binding reload must settle or replay the unsaved revision instead of
+        // publishing the old on-disk body.
+        repository.reload(ALICE_BINDING)
+        val afterSameBindingReload = repository.state.value.documents.getValue(id)
+        assertEquals("Alice 最新草稿", afterSameBindingReload.title)
+        assertTrue(afterSameBindingReload.blocks.any { it.string("text") == "最新正文" })
+        assertTrue(
+            "a failed replay must stay retryable",
+            repository.state.value.saveProblems.containsKey(id),
+        )
+
+        repository.reload(BOB_BINDING)
+        assertTrue("Bob must not see Alice's unsaved draft", repository.state.value.documents.isEmpty())
+
+        // Fast switch back while the save is still failing: the newest snapshot must be
+        // replayed in memory, never the stale disk revision.
+        repository.reload(ALICE_BINDING)
+        val afterFastSwitchBack = repository.state.value.documents.getValue(id)
+        assertEquals("Alice 最新草稿", afterFastSwitchBack.title)
+        assertTrue(afterFastSwitchBack.blocks.any { it.string("text") == "最新正文" })
+
+        repository.saveFault = null
+        repository.reload(ALICE_BINDING)
+        val reopened = repository.state.value.documents.getValue(id)
+        assertEquals("Alice 最新草稿", reopened.title)
+        assertTrue(reopened.blocks.any { it.string("text") == "最新正文" })
+        assertFalse(
+            "a successful retry must clear the save problem",
+            repository.state.value.saveProblems.containsKey(id),
+        )
+        assertEquals("Alice 最新草稿", NoteFileStore(File(root, "notes")).read(id).title)
+    }
+
+    @Test
+    fun damagedOwnerSidecarHidesOnlyThatNoteAndKeepsItsOriginalBytes() = runBlocking {
+        val notesRoot = File(root, "notes")
+        val notes = NoteFileStore(notesRoot)
+        val aliceNote = NoteDocument.create().withTitle("Alice 合法所属稿")
+        notes.save(aliceNote)
+        notes.writeOwner(aliceNote.id, NoteOwner.of(ALICE_BINDING, "Alice"))
+        val unowned = NoteDocument.create().withTitle("合法无归属稿")
+        notes.save(unowned)
+
+        val damagedNoJob = NoteDocument.create().withTitle("损坏归属无任务稿")
+        notes.save(damagedNoJob)
+        val damagedNoJobOwner = File(notesRoot, "${damagedNoJob.id}/owner.json")
+        val damagedNoJobBytes = "{not a valid owner".toByteArray()
+        damagedNoJobOwner.writeBytes(damagedNoJobBytes)
+
+        val damagedWithJob = NoteDocument.create().withTitle("损坏归属有任务稿")
+        notes.save(damagedWithJob)
+        val damagedWithJobOwner = File(notesRoot, "${damagedWithJob.id}/owner.json")
+        val damagedWithJobBytes = "{\"serverIdentity\":\"broken\"}".toByteArray()
+        damagedWithJobOwner.writeBytes(damagedWithJobBytes)
+        val damagedManifest = File(notesRoot, "${damagedWithJob.id}/note.json")
+        val damagedManifestBytes = damagedManifest.readBytes()
+        val materials = NoteMaterialStore.at(root)
+        val input = materials.create(damagedWithJob, emptyList())
+        materials.prepare(input.id)
+        NoteUploadStore.at(root).create(
+            materials.uploadSnapshot(input.id),
+            SERVER_A_ORIGIN,
+            ALICE_ID,
+            "Alice",
+        )
+
+        repository.initialize(null)
+        assertTrue("a legal unattributed draft must stay local-only", repository.state.value.documents.containsKey(unowned.id))
+        assertFalse(
+            "a damaged sidecar must be hidden from the no-identity list",
+            repository.state.value.documents.containsKey(damagedNoJob.id),
+        )
+        assertFalse(repository.state.value.documents.containsKey(aliceNote.id))
+
+        repository.reload(ALICE_BINDING)
+        assertTrue(repository.state.value.documents.containsKey(aliceNote.id))
+        assertFalse(
+            "upload jobs must not guess ownership for a damaged sidecar",
+            repository.state.value.documents.containsKey(damagedWithJob.id),
+        )
+        assertFalse(repository.state.value.documents.containsKey(unowned.id))
+
+        repository.reload(BOB_BINDING)
+        assertTrue(repository.state.value.documents.isEmpty())
+
+        assertArrayEquals(damagedNoJobBytes, damagedNoJobOwner.readBytes())
+        assertArrayEquals(damagedWithJobBytes, damagedWithJobOwner.readBytes())
+        assertArrayEquals(damagedManifestBytes, damagedManifest.readBytes())
     }
 
     @Test

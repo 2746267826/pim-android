@@ -76,7 +76,7 @@ class CloudNoteWebContinuationGoldenTest {
 
         repository.refresh()
         assertEquals(golden.noteId, repository.state.value.entries.single().summary.noteId)
-        val restored = repository.restore(golden.noteId)
+        val restored = repository.restore(golden.noteId, checkNotNull(repository.target()))
         assertEquals(golden.title, restored.title)
         assertEquals(golden.blockIds, restored.blocks.map { it.string("id") })
         assertEquals(golden.blockKinds, restored.blocks.map { it.string("kind") })
@@ -97,7 +97,7 @@ class CloudNoteWebContinuationGoldenTest {
         val second = CloudNoteRepository(context, provider, auth, settings)
         second.refresh()
         try {
-            second.restore(golden.noteId)
+            second.restore(golden.noteId, checkNotNull(second.target()))
             throw AssertionError("existing local note must not be replaced")
         } catch (error: IllegalArgumentException) {
             assertTrue(error.message.orEmpty().contains("不会覆盖本机原件"))

@@ -342,7 +342,7 @@ class NotesViewModel @Inject constructor(
         viewModelScope.launch {
             mutableBusy.value = true
             try {
-                val restored = cloudNotes.restore(noteId)
+                val restored = cloudNotes.restore(noteId, expected)
                 if (cloudNotes.target() != expected) {
                     tell("账号或服务器已切换，未打开旧身份下载的云端笔记")
                     return@launch

@@ -102,21 +102,23 @@ class CloudNoteRepository @Inject constructor(
         }
     }
 
-    suspend fun restore(noteId: String): NoteDocument = withContext(Dispatchers.IO) {
+    suspend fun restore(
+        noteId: String,
+        expected: BoundNoteSearchTarget,
+    ): NoteDocument = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val target = target() ?: throw IOException("请登录后打开云端笔记")
-            checkCurrent(target)
+            checkCurrent(expected)
             val entry = state.value.entries.firstOrNull { it.summary.noteId == noteId }
                 ?: throw IOException("云端笔记已不在当前列表中，请刷新")
             val summary = entry.summary
-            checkCurrent(target)
-            val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
+            checkCurrent(expected)
+            val response = clients.noteUploadApiService(expected.binding).getCurrentNativeNoteVersion(noteId)
             val current = requireData(response.code, response.data, response.message)
             require(current.upload.noteId == noteId && current.upload.versionId == summary.currentVersionId && current.upload.isCurrent) {
                 "云端版本已变化，请刷新后重试"
             }
-            val restored = restoreVersion(current, target)
-            installRestored(target, restored)
+            val restored = restoreVersion(current, expected)
+            installRestored(expected, restored)
         }
     }
 

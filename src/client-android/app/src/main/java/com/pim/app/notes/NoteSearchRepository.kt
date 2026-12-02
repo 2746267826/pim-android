@@ -194,7 +194,7 @@ class NoteSearchRepository @Inject constructor(
         val index = location.index ?: return true
         return when (location.field) {
             "transcript" -> index >= 0
-            "title", "tags" -> true
+            "title", "tags" -> index >= 0
             else -> index > 0
         }
     }

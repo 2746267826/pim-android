@@ -67,4 +67,46 @@ class NativeNoteManifestConcurrencyTest {
             root.deleteRecursively()
         }
     }
+
+    @Test fun confirmedBaseWinsOverStaleBackupOnReadReopenAndRetry() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "manifest-stale-backup-${UUID.randomUUID()}")
+        check(root.mkdirs()) { "Cannot create manifest stale-backup root" }
+        try {
+            val writer = NoteFileStore(root)
+            val first = NoteDocument.create().withTitle("confirmed-original")
+            writer.save(first)
+            val folder = File(root, first.id)
+            val manifest = File(folder, "note.json")
+            val firstBytes = manifest.readBytes()
+            val second = first.withTitle("confirmed-edited").nextRevision()
+            writer.save(second)
+            val secondBytes = manifest.readBytes()
+            assertFalse(firstBytes.contentEquals(secondBytes))
+
+            // Reproduce the API 26-29 finishWrite terminal state: the new base file is
+            // committed, but the previous revision is still present in note.json.bak.
+            val backup = File(folder, "note.json.bak")
+            backup.writeBytes(firstBytes)
+            assertArrayEquals(secondBytes, manifest.readBytes())
+
+            val reopened = NoteFileStore(root)
+            assertEquals("The confirmed base must win over a stale backup", second, reopened.read(first.id))
+            assertEquals(second, reopened.readForCreate(first.id))
+            assertArrayEquals(secondBytes, manifest.readBytes())
+            assertTrue("The stale backup must remain visible until the retry retires it", backup.isFile)
+
+            val third = second.withTitle("confirmed-third").nextRevision()
+            reopened.save(third)
+            assertFalse("A confirmed retry must retire the stale backup", backup.exists())
+            assertEquals(third, NoteFileStore(root).read(first.id))
+
+            // A legacy directory with no base file can still recover its last complete backup.
+            check(manifest.delete())
+            backup.writeBytes(firstBytes)
+            assertEquals(first, NoteFileStore(root).read(first.id))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

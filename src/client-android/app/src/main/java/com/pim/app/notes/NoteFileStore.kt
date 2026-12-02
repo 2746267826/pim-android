@@ -8,6 +8,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -39,6 +40,7 @@ class NoteFileStore(private val root: File) {
     private val importLock = Any()
     internal var noteManifestWriteHookForTest: (() -> Unit)? = null
     internal var noteManifestAfterFsyncHookForTest: (() -> Unit)? = null
+    internal var noteManifestAfterFinishHookForTest: (() -> Unit)? = null
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
@@ -159,8 +161,10 @@ class NoteFileStore(private val root: File) {
         }
         val afterFsync = noteManifestAfterFsyncHookForTest
         noteManifestAfterFsyncHookForTest = null
+        val afterFinish = noteManifestAfterFinishHookForTest
+        noteManifestAfterFinishHookForTest = null
         // The editable source is authoritative; previews are regenerable, version-specific projections.
-        atomicWrite(File(folder, "note.json"), afterFsync) {
+        atomicWrite(File(folder, "note.json"), afterFsync, afterFinish) {
             it.write(note.source.toString().toByteArray(Charsets.UTF_8))
         }
     }
@@ -414,29 +418,50 @@ class NoteFileStore(private val root: File) {
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
 
     /**
-     * Android's AtomicFile.finishWrite() only logs a failed final rename and returns normally.
-     * The committed bytes are independently read back so a failed replacement can never be
-     * reported as a saved revision. Readers bypass AtomicFile.openRead(), which deletes an
-     * in-flight .new when the committed base file already exists.
+     * Android 14 AtomicFile.finishWrite() only logs a failed final rename, while API 26-29
+     * writes the base file directly and only logs a failed .bak deletion. This writer uses a
+     * private .new staging file on every API level, verifies the exact committed bytes, and
+     * refuses to report success while a legacy .bak could roll the next read back.
+     * Readers bypass AtomicFile.openRead(), which promotes .bak over a confirmed base file.
      */
-    private fun atomicWrite(file: File, afterFsync: (() -> Unit)? = null, write: (OutputStream) -> Unit) {
+    private fun atomicWrite(
+        file: File,
+        afterFsync: (() -> Unit)? = null,
+        afterFinish: (() -> Unit)? = null,
+        write: (OutputStream) -> Unit,
+    ) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
         val locks = locksFor(file)
         locks.writer.withLock {
-            val atomic = AtomicFile(file)
-            val stream = locks.commit.writeLock().withLock { atomic.startWrite() }
+            val legacy = File(file.path + ".bak")
+            retireLegacyBackup(file, legacy, locks)
+            val staged = File(file.path + ".new")
+            if (staged.isFile && !staged.delete()) {
+                throw IOException("Cannot remove stale atomic staging file: ${staged.name}")
+            }
             val digest = MessageDigest.getInstance("SHA-256")
+            var stream: FileOutputStream? = null
             try {
-                val output = DigestOutputStream(stream, digest)
+                val opened = FileOutputStream(staged)
+                stream = opened
+                val output = DigestOutputStream(opened, digest)
                 write(output)
                 output.flush()
-                stream.fd.sync()
+                opened.fd.sync()
+                opened.close()
+                stream = null
                 afterFsync?.invoke()
-                locks.commit.writeLock().withLock { atomic.finishWrite(stream) }
+                locks.commit.writeLock().withLock {
+                    if (!staged.renameTo(file)) {
+                        throw IOException("Atomic write was not confirmed on disk: ${file.name}")
+                    }
+                }
             } catch (error: Exception) {
-                runCatching { atomic.failWrite(stream) }
+                stream?.let { runCatching { it.close() } }
+                if (staged.isFile) runCatching { staged.delete() }
                 throw error
             }
+            afterFinish?.invoke()
             val actual = runCatching {
                 locks.commit.readLock().withLock {
                     file.inputStream().use { input ->
@@ -452,31 +477,45 @@ class NoteFileStore(private val root: File) {
                 }
             }.getOrNull()
             if (actual == null || !MessageDigest.isEqual(digest.digest(), actual)) {
-                runCatching { File(file.path + ".new").delete() }
                 throw IOException("Atomic write was not confirmed on disk: ${file.name}")
+            }
+            // A backup that survives the final replacement is a recoverable older revision to
+            // AtomicFile.openRead(). Never report this state as a durable save; the retry path
+            // retires it first and verifies the deletion.
+            if (legacy.exists()) {
+                throw IOException("Atomic write left a stale backup: ${legacy.name}")
             }
         }
     }
 
     /**
-     * Reads only the committed base file. Android 14 AtomicFile.openRead() deletes .new when
-     * both files exist, which would let a concurrent reader destroy another writer's staging
-     * file. A legacy .bak is migrated explicitly before the base read.
+     * Runs with the writer lock held, so an in-flight .new file is never touched. A legacy
+     * .bak is recovered only when the base file is absent; otherwise it is retired only after
+     * a verified delete. This prevents API 26-29's surviving .bak from rolling back a base
+     * file that was already confirmed as the new revision.
      */
-    private fun committedBytes(file: File): ByteArray {
-        val legacy = File(file.path + ".bak")
-        if (legacy.isFile) {
-            val locks = locksFor(file)
-            locks.writer.withLock {
-                locks.commit.writeLock().withLock {
-                    if (legacy.isFile) {
-                        check(legacy.renameTo(file)) { "Cannot recover legacy atomic file ${file.name}" }
-                    }
+    private fun retireLegacyBackup(file: File, legacy: File, locks: AtomicFileLocks) {
+        if (!legacy.exists()) return
+        locks.commit.writeLock().withLock {
+            if (!legacy.exists()) return@withLock
+            if (!file.exists()) {
+                check(legacy.renameTo(file)) { "Cannot recover legacy atomic file ${file.name}" }
+            } else {
+                check(legacy.delete() && !legacy.exists()) {
+                    "Cannot retire stale atomic backup ${legacy.name}"
                 }
             }
         }
-        return locksFor(file).commit.readLock().withLock { file.readBytes() }
     }
+
+    private fun committedBytes(file: File): ByteArray =
+        locksFor(file).commit.readLock().withLock {
+            if (!file.isFile) {
+                val legacy = File(file.path + ".bak")
+                if (legacy.isFile) return@withLock legacy.readBytes()
+            }
+            file.readBytes()
+        }
 
     private fun retainImportFailure(staging: File, importRoot: File, id: String): Boolean {
         if (!importRoot.isDirectory && !importRoot.mkdirs()) return false

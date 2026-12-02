@@ -654,12 +654,19 @@ class L09LocalOwnershipIsolatedTest {
         noteId: String,
         timeoutMillis: Long = 30_000,
     ) {
-        try {
-            compose.waitUntil(timeoutMillis) {
-                compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("notes-library")))
-                    .fetchSemanticsNodes().isEmpty()
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMillis
+        while (true) {
+            // waitUntil only advances the Compose clock; the LazyColumn needs a real
+            // measure/layout pass before its semantics drop the removed item.
+            compose.waitForIdle()
+            val visible = compose.onAllNodes(
+                hasText(text) and hasAnyAncestor(hasTestTag("notes-library")),
+            ).fetchSemanticsNodes()
+            if (visible.isEmpty()) return
+            if (android.os.SystemClock.uptimeMillis() < deadline) {
+                Thread.sleep(50)
+                continue
             }
-        } catch (timedOut: androidx.compose.ui.test.ComposeTimeoutException) {
             val state = mainNotesModel().notes.state.value
             val ownerState = runCatching {
                 NoteFileStore(File(context.noBackupFilesDir, "notes")).ownerState(noteId)
@@ -673,7 +680,7 @@ class L09LocalOwnershipIsolatedTest {
             )
             compose.onAllNodesWithTag("notes-library").printToLog("L09ListFull", maxDepth = 10)
             compose.onAllNodesWithText(text).printToLog("L09NoListTitle")
-            throw timedOut
+            throw AssertionError("当前身份列表仍显示「$text」")
         }
     }
     private fun qaText(path: String): String {

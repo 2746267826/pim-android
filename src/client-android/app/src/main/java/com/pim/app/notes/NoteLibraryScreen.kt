@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -45,13 +44,6 @@ internal fun NoteLibraryScreen(
     onOpenCloudNote: (String) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
-    SideEffect {
-        android.util.Log.i(
-            "L09LibraryCompose",
-            "loaded=${state.loaded} entries=${state.entries.map { it.id }} " +
-                "documents=${state.documents.keys} binding=${state.binding}",
-        )
-    }
     val scopedUploads = uploads.forTarget(currentTarget)
     var search by rememberSaveable { mutableStateOf("") }
     var showMore by rememberSaveable { mutableStateOf(false) }

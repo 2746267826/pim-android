@@ -60,6 +60,8 @@ data class NoteSearchPage(
     val localCountDelta: Int = 0,
 )
 
+data class NoteSearchReturnFocus(val noteId: String?)
+
 data class NoteSearchUiState(
     val visible: Boolean = false,
     val query: String = "",
@@ -79,6 +81,7 @@ data class NoteSearchUiState(
     val localFields: Set<NoteSearchLocalField> = setOf(NoteSearchLocalField.Title, NoteSearchLocalField.Body),
     val localCountDelta: Int = 0,
     val sessionGeneration: Long = 0,
+    val returnFocus: NoteSearchReturnFocus? = null,
 ) {
     val hasMore: Boolean get() = page > 0 && page < totalPages
 }

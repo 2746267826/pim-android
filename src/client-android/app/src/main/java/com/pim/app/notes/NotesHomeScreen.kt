@@ -1,5 +1,7 @@
 package com.pim.app.notes
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -17,6 +19,9 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val notes by model.notes.state.collectAsStateWithLifecycle()
     val cloudNotes by model.cloudNotesState.collectAsStateWithLifecycle()
     val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
+    val openSearchEditor = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        model.refreshNoteSearchAfterReading()
+    }
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
@@ -113,9 +118,10 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             onSearchNotes = model::searchNotes,
             onNoteSearchLoadMore = model::loadMoreNoteSearch,
             onRetryNoteSearch = model::retryNoteSearch,
+            onNoteSearchReturnFocus = model::consumeNoteSearchReturnFocus,
             onOpenNoteSearchResult = { hit ->
                 model.openNoteSearchResult(hit) { target ->
-                    context.startActivity(
+                    openSearchEditor.launch(
                         NativeNotesActivity.intent(
                             context,
                             target.noteId,

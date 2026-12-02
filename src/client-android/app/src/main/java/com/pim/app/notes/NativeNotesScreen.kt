@@ -127,8 +127,9 @@ fun NativeNotesScreen(
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 val list = rememberLazyListState()
-                val landing = remember(note.id, note.revision, searchTarget) {
-                    searchTarget?.takeIf { it.noteId == note.id }?.let { resolveNoteSearchLanding(note, it) }
+                val landing = rememberNoteSearchLanding(note, searchTarget)
+                val bodyLanding = landing?.takeIf {
+                    it.field == "body" && it.blockId != null && it.status != NoteSearchLandingStatus.Missing
                 }
                 var viewportBounds by remember { mutableStateOf<Rect?>(null) }
                 val saved = state.savedRevisions[note.id] == note.revision && !editor.pending && !committing
@@ -163,7 +164,7 @@ fun NativeNotesScreen(
                 val dockClearance = d.noteDockClearance + if (showTextTools) d.minimumTouchTarget + d.spaceSmall else 0.dp
                 LaunchedEffect(note.id, searchTarget) {
                     val current = landing ?: return@LaunchedEffect
-                    if (current.status == NoteSearchLandingStatus.Found && current.field == "body") {
+                    if (bodyLanding != null) {
                         val index = note.blocks.indexOfFirst { it.string("id") == current.blockId }
                         if (index >= 0) list.scrollToItem(index + 2)
                     } else {
@@ -217,15 +218,11 @@ fun NativeNotesScreen(
                                 item(key = "heading") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                                         val current = landing
-                                        if (current != null &&
-                                            !(current.status == NoteSearchLandingStatus.Found &&
-                                                current.field in setOf("body", "summary", "overview", "tags"))) {
-                                            NoteSearchLandingNotice(current)
-                                        }
-                                        if (current != null &&
-                                            current.status == NoteSearchLandingStatus.Found &&
-                                            current.field in setOf("summary", "overview", "tags")) {
-                                            NoteSearchDerivedCard(current)
+                                        if (current != null) {
+                                            val derivedHit = current.status == NoteSearchLandingStatus.Found &&
+                                                current.field in setOf("summary", "overview", "tags")
+                                            if (derivedHit) NoteSearchDerivedCard(current)
+                                            else if (bodyLanding == null) NoteSearchLandingNotice(current)
                                         }
                                         NoteDocumentHeading(note, !busy && !committing, preview, latest,
                                             latest?.matches(note, sessions) == false, sessions.size,
@@ -319,22 +316,23 @@ fun NativeNotesScreen(
                                     }
                                 }
                                 items(note.blocks, key = { it.string("id") }) { block ->
-                                    val bodyHit = landing?.takeIf {
-                                        it.status == NoteSearchLandingStatus.Found &&
-                                            it.field == "body" && it.blockId == block.string("id")
-                                    }
+                                    val blockId = block.string("id")
+                                    val blockLanding = bodyLanding?.takeIf { it.blockId == blockId }
+                                    val bodyHit = blockLanding?.takeIf { it.status == NoteSearchLandingStatus.Found }
+                                    val changeNotice = blockLanding?.status?.bodyChangeNotice
                                     Column(
                                         Modifier.fillMaxWidth().then(
-                                            if (bodyHit != null) {
-                                                Modifier.testTag("note-search-hit-block-${block.string("id")}")
+                                            when {
+                                                bodyHit != null -> Modifier.testTag("note-search-hit-block-$blockId")
                                                     .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                                                     .padding(d.spaceSmall)
-                                            } else {
-                                                Modifier
+                                                changeNotice != null -> Modifier.testTag("note-search-context-$blockId")
+                                                else -> Modifier
                                             },
                                         ),
                                     ) {
                                         if (bodyHit != null) NoteSearchBlockHit(bodyHit)
+                                        changeNotice?.let { PimStatusBanner(it, PimStatusTone.Info) }
                                         when (block.string("kind")) {
                                         "markdown" -> MarkdownBlockView(block, preview, !busy && !committing, editor,
                                             readCurrentText = { readDocument(note.id)?.blocks?.firstOrNull { it.string("id") == block.string("id") }?.string("text") },

@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import android.os.Bundle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -20,7 +29,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.os.bundleOf
 import com.pim.app.ui.theme.PimTheme
+
+private val NoteSearchBodyAnchorSaver = Saver<NoteSearchBodyAnchor?, Bundle>(
+    save = { anchor ->
+        anchor?.let {
+            bundleOf("block" to it.blockId, "index" to it.index, "before" to it.beforeId, "after" to it.afterId)
+        }
+    },
+    restore = { bundle ->
+        bundle.getString("block")?.let {
+            NoteSearchBodyAnchor(it, bundle.getInt("index"), bundle.getString("before"), bundle.getString("after"))
+        }
+    },
+)
+
+@Composable
+internal fun rememberNoteSearchLanding(note: NoteDocument, target: NativeNoteSearchTarget?): NoteSearchLanding? {
+    val currentTarget = target?.takeIf { it.noteId == note.id } ?: return null
+    return key(currentTarget) {
+        var anchor by rememberSaveable(stateSaver = NoteSearchBodyAnchorSaver) {
+            mutableStateOf<NoteSearchBodyAnchor?>(null)
+        }
+        val landing = remember(note, currentTarget, anchor) { resolveNoteSearchLanding(note, currentTarget, anchor) }
+        landing.bodyAnchor?.let { currentAnchor -> SideEffect { anchor = currentAnchor } }
+        landing
+    }
+}
+
+internal val NoteSearchLandingStatus.bodyChangeNotice: String?
+    get() = when (this) {
+        NoteSearchLandingStatus.BodyUpdated -> "该处已更新"
+        NoteSearchLandingStatus.BodyDeleted -> "该段已删除"
+        else -> null
+    }
 
 @Composable
 internal fun NoteSearchExcerptText(
@@ -85,6 +128,8 @@ internal fun NoteSearchLandingNotice(
             Text(
                 when (landing.status) {
                     NoteSearchLandingStatus.Found -> "已定位到命中位置。"
+                    NoteSearchLandingStatus.BodyUpdated, NoteSearchLandingStatus.BodyDeleted ->
+                        landing.status.bodyChangeNotice.orEmpty()
                     NoteSearchLandingStatus.Missing ->
                         "当前内容未找到该搜索词，或命中位置已过期；未执行定位，请按关键词核对。"
                     NoteSearchLandingStatus.Elsewhere -> when (landing.field) {

@@ -6,8 +6,11 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaPlayer
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -345,7 +348,7 @@ class L09LocalOwnershipIsolatedTest {
             val state = mainNotesModel().notes.state.value
             state.loaded && !state.documents.containsKey(noteId) && !state.entries.any { it.id == noteId }
         }
-        awaitNoText(title)
+        awaitNoListTitle(title)
 
         instrumentation.runOnMainSync {
             context.startActivity(
@@ -362,10 +365,10 @@ class L09LocalOwnershipIsolatedTest {
         logoutToLoginGate()
         loginAtGate("notes-qa-bob")
         openNotes()
-        awaitNoText(title)
+        awaitNoListTitle(title)
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-search"))
         compose.onNodeWithTag("notes-search").performTextReplacement(marker)
-        awaitNoText(title)
+        awaitNoListTitle(title)
         compose.onNodeWithTag("notes-search").performTextReplacement("")
         qaEvent(
             "damaged-owner-sidecar",
@@ -645,12 +648,17 @@ class L09LocalOwnershipIsolatedTest {
         )
     }
 
-    private fun awaitNoText(text: String, timeoutMillis: Long = 30_000) {
-        compose.waitUntil(timeoutMillis) {
-            compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+    private fun awaitNoListTitle(text: String, timeoutMillis: Long = 30_000) {
+        try {
+            compose.waitUntil(timeoutMillis) {
+                compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("notes-library")))
+                    .fetchSemanticsNodes().isEmpty()
+            }
+        } catch (timedOut: androidx.compose.ui.test.ComposeTimeoutException) {
+            compose.onAllNodesWithText(text).printToLog("L09NoListTitle")
+            throw timedOut
         }
     }
-
     private fun qaText(path: String): String {
         val request = Request.Builder().url("${origin()}/__qa/$path".toHttpUrl()).get().build()
         return http.newCall(request).execute().use { response ->

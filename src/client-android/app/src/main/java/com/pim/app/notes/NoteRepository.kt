@@ -300,6 +300,18 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     /**
+     * Deterministic JVM seam: drive the same settle routine on a caller-owned
+     * coroutine while a reload is suspended. Production uses the pending channel.
+     */
+    internal suspend fun settlePendingSaveNowForTest(id: String) {
+        val plan = synchronized(this) {
+            val pending = detachedSaves[id] ?: return
+            ScopedLoad(currentIdentityLocked(), mapOf(id to pending))
+        }
+        settleDetachedSaves(plan)
+    }
+
+    /**
      * Capture the newest in-memory revisions and hide the old projection in one
      * synchronized step. The returned pending map is the authoritative snapshot for
      * this reload; a later background save may remove the map entry, but the captured

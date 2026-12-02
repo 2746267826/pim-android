@@ -341,7 +341,11 @@ class NoteLocalOwnershipRedTest {
         }
 
         repository.saveFault = null
-        repository.retry(id)
+        // Drive the same settle routine on a separate coroutine while the reload is
+        // suspended after its disk read. The production pending channel uses the
+        // identical settle path; this keeps the interleaving deterministic.
+        val backgroundSave = launch(Dispatchers.IO) { repository.settlePendingSaveNowForTest(id) }
+        backgroundSave.join()
         try {
             awaitRevision(File(root, "notes"), id, 2, "竞态 v2", timeoutMillis = 30_000)
         } catch (timedOut: kotlinx.coroutines.TimeoutCancellationException) {

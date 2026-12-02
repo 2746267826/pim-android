@@ -1110,10 +1110,12 @@ class NativeNoteUploadTest {
         val snapshotB = store.uploadSnapshot(versionB)
         val candidates = snapshotA.files.map { it.sha256 }
         val shared = candidates.toSet().intersect(snapshotB.files.map { it.sha256 }.toSet())
-        val unique = candidates.toSet() - shared
+        val referencedElsewhere = store.blobHashesReferencedElsewhere(versionA)
+        val uniquelyDeletable = candidates.toSet() - referencedElsewhere
         val sharedPhoto = snapshotA.files.single { it.kind == NoteMaterialKind.Photo && it.sha256 in shared }
         assertTrue("两篇固定版必须共享同一照片 Blob", shared.contains(sharedPhoto.sha256))
-        assertTrue("A 必须具备仅自己引用的候选 Blob", unique.isNotEmpty())
+        assertTrue("B 的共享 Blob 必须计入其他版本引用", shared.all { it in referencedElsewhere })
+        assertTrue("A 必须具备无任何其他版本引用的候选 Blob", uniquelyDeletable.isNotEmpty())
 
         submit(versionA)
         val job = awaitPhase(versionA, NoteUploadPhase.Uploaded)
@@ -1143,7 +1145,8 @@ class NativeNoteUploadTest {
             assertFalse("B files.json 必须实际不可读", journalB.canRead())
             event(
                 "index-fault-armed noteA=$noteA versionA=$versionA noteB=$noteB versionB=$versionB " +
-                    "shared=${shared.size} unique=${unique.size} photo=${sharedPhoto.sha256}",
+                    "shared=${shared.size} deletable=${uniquelyDeletable.size} " +
+                    "otherRefs=${referencedElsewhere.size} photo=${sharedPhoto.sha256}",
             )
 
             finishEditorAndAwaitHoldRelease(noteA)
@@ -1212,7 +1215,7 @@ class NativeNoteUploadTest {
         assertTrue("恢复后待重试 Blob 必须清空", cleaned.retention.pendingBlobHashes.isEmpty())
         assertTrue("恢复后共享 Blob 必须仍在", sharedBlob.isFile)
         assertArrayEquals("恢复后共享 Blob 必须逐字节一致", sharedBefore, sharedBlob.readBytes())
-        unique.forEach { hash ->
+        uniquelyDeletable.forEach { hash ->
             assertFalse("完整扫描成功后无其他引用的候选仍应删除：$hash",
                 File(context.noBackupFilesDir, "note-material-versions/blobs/$hash").exists())
         }
@@ -1230,7 +1233,8 @@ class NativeNoteUploadTest {
         assertEquals(snapshotA.files.map { it.path to it.sha256 }, remoteA.upload.files.map { it.path to it.sha256 })
         event(
             "index-fault-recovered job=${job.id} released=${cleaned.retention.releasedBytes} " +
-                "paths=${cleaned.retention.deletedPaths} shared=${shared.size} unique=${unique.size} " +
+                "paths=${cleaned.retention.deletedPaths} shared=${shared.size} " +
+                "deletable=${uniquelyDeletable.size} otherRefs=${referencedElsewhere.size} " +
                 "versionB=$versionB bytes=${snapshotB.manifestJson.length}",
         )
         shot("index-fault-recovered")

@@ -109,7 +109,7 @@ class NoteRetentionTest {
         val failed = jobs.read(job.id)
         assertEquals(NoteRetentionState.Failed, failed.retention.state)
         assertEquals("first round's real deletion must be kept", 1, failed.retention.deletedPaths)
-        assertEquals("first round's real bytes must be kept", 7, failed.retention.releasedBytes)
+        assertEquals("first round's real bytes must be kept", 7L, failed.retention.releasedBytes)
         assertTrue(failed.retention.reason.orEmpty().contains("可再次检查"))
 
         NoteRetentionRecovery.apply(
@@ -133,7 +133,7 @@ class NoteRetentionTest {
         assertEquals("the successful round must append only the remaining files",
             3, cleaned.retention.deletedPaths)
         assertEquals("the successful round must append only the remaining bytes",
-            18, cleaned.retention.releasedBytes)
+            18L, cleaned.retention.releasedBytes)
         assertEquals(NoteRetentionState.Failed, cleaned.retention.state)
     }
 

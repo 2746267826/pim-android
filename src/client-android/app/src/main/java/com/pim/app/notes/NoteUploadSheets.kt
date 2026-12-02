@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.pim.core.network.BoundUploadSession
 import com.pim.app.ui.theme.PimTheme
 
-internal enum class NoteConflictAction {
+enum class NoteConflictAction {
     PreviewMerge,
     MergeKeepLocal,
     MergeAdoptServer,

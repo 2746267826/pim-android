@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * - 同一段落两侧改动不同、同一照片/手写块两侧改动不同，或一端删除另一端修改时必须冲突；
  * - 冲突预览保留本机文字/材料，采用云端路径只替换冲突部分，其他可兼容改动不变。
  */
-internal sealed interface NoteMergeConflict {
+sealed interface NoteMergeConflict {
     val blockId: String
     val kind: String
 
@@ -48,7 +48,7 @@ internal data class NoteMergeResult(
     val remoteOnlyBlockIds: List<String>,
 )
 
-internal data class NoteConflictMergePreview(
+data class NoteConflictMergePreview(
     val jobId: String,
     val noteId: String,
     val localVersionId: String,

@@ -447,10 +447,11 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         requireCurrent: Boolean,
     ): Pair<com.pim.core.contract.NoteMaterialVersionDto, NoteMaterialInput> {
         val response = api.getNoteMaterialVersion(versionId)
-        if (response.code != 0 || response.data == null) {
+        if (response.code != 0) {
             throw IOException(response.message.ifBlank { "服务器版本暂时无法读取" })
         }
         val version = response.data
+            ?: throw IOException(response.message.ifBlank { "服务器版本暂时无法读取" })
         require(version.upload.versionId == versionId && version.upload.noteId == job.noteId) {
             "服务器返回了其他笔记的版本"
         }

@@ -730,7 +730,7 @@ class NativeNoteUploadTest {
             ?: fail("离线复制消息缺少新笔记身份：$offlineMessage")
         assertNotEquals(fixture.noteId, offlineId)
         val offline = files.read(offlineId)
-        assertEquals(0, offline.revision)
+        assertEquals(0L, offline.revision)
         assertTrue("离线副本必须保留本机段落", offline.blocks.any {
             it.string("kind") == "markdown" && it.string("text").contains("C 本机段落")
         })
@@ -766,7 +766,7 @@ class NativeNoteUploadTest {
             ?: fail("合并消息缺少新笔记身份：$mergeMessage")
         assertNotEquals(fixture.noteId, mergedId)
         val merged = files.read(mergedId)
-        assertEquals(0, merged.revision)
+        assertEquals(0L, merged.revision)
         assertTrue("采用云端只替换冲突段落，必须使用另一端正文", merged.blocks.any {
             it.string("kind") == "markdown" && it.string("text").contains("B 云端段落")
         })

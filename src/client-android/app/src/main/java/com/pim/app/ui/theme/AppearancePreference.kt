@@ -8,12 +8,15 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import timber.log.Timber
 
 enum class AppearanceMode {
     FollowSystem,
     Light,
     Dark,
+}
+
+fun interface AppearanceFailureSink {
+    fun record(mode: AppearanceMode, cause: Throwable?)
 }
 
 /**
@@ -22,14 +25,17 @@ enum class AppearanceMode {
  * this device.
  */
 @Singleton
-class AppearancePreference @Inject constructor(@ApplicationContext private val context: Context) {
+class AppearancePreference @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val failureSink: AppearanceFailureSink,
+) {
     private val prefs by lazy { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     private val mutableMode = MutableStateFlow(read())
     val mode: StateFlow<AppearanceMode> = mutableMode.asStateFlow()
     private val mutableSaveError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = mutableSaveError.asStateFlow()
     internal var persistMode: (AppearanceMode) -> Boolean = { mode ->
-        runCatching { prefs.edit().putString(KEY_MODE, mode.name).commit() }.getOrDefault(false)
+        prefs.edit().putString(KEY_MODE, mode.name).commit()
     }
 
     @Synchronized
@@ -37,10 +43,11 @@ class AppearancePreference @Inject constructor(@ApplicationContext private val c
         mutableSaveError.value = null
         mutableMode.value = mode
         AppCompatDelegate.setDefaultNightMode(mode.toNightMode())
-        if (runCatching { persistMode(mode) }.getOrDefault(false)) return true
+        val persisted = runCatching { persistMode(mode) }
+        if (persisted.getOrDefault(false)) return true
         // Keep the visible choice for this session, but say plainly that it was not saved.
         mutableMode.value = mode
-        Timber.e("外观偏好写入失败：%s", mode.name)
+        runCatching { failureSink.record(mode, persisted.exceptionOrNull()) }
         mutableSaveError.value = "外观偏好无法写入本机设置。当前显示已保留，请重试。"
         return false
     }

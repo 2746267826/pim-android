@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -259,6 +261,7 @@ class NoteA03StorageRecoveryUiTest {
         assertTrue(merged.entries.any { it.id == cloud.noteId })
 
         scrollTo("note-open-$A2_ID")
+        awaitLibraryCardOpenable(A2_ID)
         compose.onNodeWithTag("note-open-$A2_ID").performClick()
         val retryEditor = awaitEditor()
         compose.waitUntil(20_000) { retryEditor.model.selectedId.value == A2_ID }
@@ -278,6 +281,7 @@ class NoteA03StorageRecoveryUiTest {
         finishEditor()
         showNotes()
         scrollTo("note-open-$A2_ID")
+        awaitLibraryCardOpenable(A2_ID)
         compose.onNodeWithTag("note-open-$A2_ID").performClick()
         val reopened = awaitEditor()
         compose.waitUntil(20_000) { reopened.model.selectedId.value == A2_ID }
@@ -508,6 +512,21 @@ class NoteA03StorageRecoveryUiTest {
     private fun scrollTo(tag: String) {
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag(tag))
         compose.onNodeWithTag(tag).assertExists()
+    }
+
+    /**
+     * A restore/retry that just completed can still hold the shared busy flag for a frame, and a
+     * click on the disabled card is a no-op. Wait for the production card semantics (enabled) and
+     * for the repository to publish the row as loaded before opening it.
+     */
+    private fun awaitLibraryCardOpenable(id: String) {
+        val tag = "note-open-$id"
+        compose.waitUntil(20_000) {
+            val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().singleOrNull()
+            notes.isLoaded(id) && node != null &&
+                node.config.getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag(tag).assertIsEnabled()
     }
 
     private fun scrollToTop() {

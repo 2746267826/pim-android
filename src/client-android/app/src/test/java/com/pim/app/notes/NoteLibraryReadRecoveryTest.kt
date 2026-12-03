@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -327,6 +328,60 @@ class NoteLibraryReadRecoveryTest {
         val onDisk = NoteFileStore(root).read(id)
         assertEquals("磁盘 note.json 必须保持 checkpoint 的 r+1", 1L, onDisk.revision)
         assertEquals("竞态乙", onDisk.title)
+    }
+
+    @Test
+    fun checkpointDoesNotAdvanceSavedRevisionWhenAtomicReplacementIsLost() = runBlocking {
+        val id = seed("替换窗口甲", 1_000L, "替换窗口旧正文")
+        repository.initialize()
+        val manifest = File(root, "$id/note.json")
+        val beforeBytes = manifest.readBytes()
+        val beforeRevision = repository.state.value.savedRevisions.getValue(id)
+
+        val paused = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        repository.fileStoreForTest.afterFsyncBeforeFinishWriteForTest = { file ->
+            if (file == manifest) {
+                paused.countDown()
+                check(release.await(20, TimeUnit.SECONDS)) { "等待放行替换窗口超时" }
+            }
+        }
+        try {
+            repository.update(id) { it.withBlocks(listOf(markdownBlock("替换窗口新正文"))) }
+            assertTrue("checkpoint 未停在 fsync 与 finishWrite 之间", paused.await(20, TimeUnit.SECONDS))
+            val staged = File(manifest.path + ".new")
+            assertTrue("checkpoint 必须已经写入 .new", staged.isFile)
+            assertTrue(staged.delete())
+            release.countDown()
+            withTimeout(10_000) {
+                repository.state.first { state ->
+                    id in state.saveProblems || state.savedRevisions[id] != beforeRevision
+                }
+            }
+            val failed = repository.state.value
+            val disk = NoteFileStore(root).read(id)
+            assertEquals("替换失败时磁盘必须仍是 r", beforeRevision, disk.revision)
+            assertArrayEquals("原 manifest 字节不得改变", beforeBytes, manifest.readBytes())
+            assertEquals("替换失败不得推进 savedRevisions", beforeRevision, failed.savedRevisions[id])
+            assertTrue("必须发布可见保存错误", failed.saveProblems.containsKey(id))
+            assertTrue(id in failed.errors)
+            assertEquals(
+                "页面仍须保留内存 r+1",
+                "替换窗口新正文",
+                failed.documents.getValue(id).blocks.single().string("text"),
+            )
+        } finally {
+            repository.fileStoreForTest.afterFsyncBeforeFinishWriteForTest = null
+            release.countDown()
+        }
+
+        repository.checkpoint(id)
+        val recovered = repository.state.value
+        assertEquals(beforeRevision + 1, recovered.savedRevisions[id])
+        assertFalse(id in recovered.saveProblems)
+        val disk = NoteFileStore(root).read(id)
+        assertEquals(beforeRevision + 1, disk.revision)
+        assertEquals("替换窗口新正文", disk.blocks.single().string("text"))
     }
 
     @Test

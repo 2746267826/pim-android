@@ -390,6 +390,118 @@ class NoteA03StorageRecoveryUiTest {
         finishEditor()
     }
 
+    @Test
+    fun atomicReplacementWindowIsReportedAndSamePageRetryCommitsNewRevision() {
+        val manifest = File(notesRoot(), "$A2_ID/note.json")
+        val originalBytes = manifest.readBytes()
+        val baseline = notes.state.value.savedRevisions.getValue(A2_ID)
+        val newerBody = "A2 替换窗口正文 ${System.nanoTime()}"
+        val staged = File(manifest.path + ".new")
+
+        val atReplace = CountDownLatch(1)
+        val releaseReplace = CountDownLatch(1)
+        val readerReachedSnapshot = CountDownLatch(1)
+        val releaseReader = CountDownLatch(1)
+
+        notes.fileStoreForTest.afterFsyncBeforeFinishWriteForTest = { file ->
+            if (file == manifest) {
+                atReplace.countDown()
+                check(releaseReplace.await(20, TimeUnit.SECONDS)) { "等待放行替换窗口超时" }
+            }
+        }
+        notes.loadSnapshotBarrierForTest = {
+            readerReachedSnapshot.countDown()
+            check(releaseReader.await(20, TimeUnit.SECONDS)) { "等待放行刷新超时" }
+        }
+
+        try {
+            showNotes()
+            scrollTo("note-open-$A2_ID")
+            awaitLibraryCardOpenable(A2_ID)
+            openLibraryCard(A2_ID)
+            val editor = awaitEditor()
+            compose.waitUntil(20_000) { editor.model.selectedId.value == A2_ID }
+
+            compose.runOnUiThread {
+                editor.model.notes.update(A2_ID) { it.withBlocks(listOf(markdownBlock(newerBody))) }
+            }
+            assertTrue(
+                "后台 checkpoint 未停在 fsync 与 finishWrite 之间",
+                atReplace.await(20, TimeUnit.SECONDS),
+            )
+            assertTrue("checkpoint 必须已写入 .new", staged.isFile)
+
+            finishEditor()
+            showNotes()
+            scrollToTop()
+            compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("notes-top-more"))
+            compose.onNodeWithTag("notes-top-more").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("notes-refresh").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("notes-refresh").performClick()
+
+            // The old reader could reach the post-read barrier and delete .new while the writer was
+            // paused. The fixed reader must wait on the repository write lock. This is a lock probe,
+            // not a widened UI wait; the final assertions below still bind the real disk state.
+            val readerRanWhileCheckpointHeld = readerReachedSnapshot.await(2, TimeUnit.SECONDS)
+            if (!readerRanWhileCheckpointHeld) {
+                assertTrue("修复路径在放行前必须仍持有 .new", staged.isFile)
+                assertTrue(staged.delete())
+            }
+            releaseReplace.countDown()
+            releaseReader.countDown()
+
+            compose.waitUntil(20_000) {
+                val state = notes.state.value
+                A2_ID in state.saveProblems || state.savedRevisions[A2_ID] != baseline
+            }
+            val failed = notes.state.value
+            val diskAfterFailure = NoteFileStore(notesRoot()).read(A2_ID)
+            assertEquals("替换失败时磁盘必须仍是 r", baseline, diskAfterFailure.revision)
+            assertArrayEquals("替换失败时原 manifest 字节不得改变", originalBytes, manifest.readBytes())
+            assertEquals("替换失败时不得推进 savedRevisions", baseline, failed.savedRevisions[A2_ID])
+            assertTrue("替换失败必须发布可见保存错误", failed.saveProblems.containsKey(A2_ID))
+            assertTrue(A2_ID in failed.errors)
+            assertEquals(newerBody, markdownText(failed.documents.getValue(A2_ID)))
+            assertFalse("reader 不得在 checkpoint 持有写入锁时取得快照", readerRanWhileCheckpointHeld)
+
+            scrollTo("note-save-problem-$A2_ID")
+            compose.onNodeWithTag("note-save-problem-$A2_ID").assertIsDisplayed()
+
+            scrollTo("note-open-$A2_ID")
+            awaitLibraryCardOpenable(A2_ID)
+            openLibraryCard(A2_ID)
+            val retryEditor = awaitEditor()
+            compose.waitUntil(20_000) { retryEditor.model.selectedId.value == A2_ID }
+            compose.onNodeWithText("重试本地保存").performClick()
+            compose.waitUntil(20_000) {
+                val state = retryEditor.model.notes.state.value
+                state.savedRevisions[A2_ID] == state.documents.getValue(A2_ID).revision &&
+                    !state.saveProblems.containsKey(A2_ID)
+            }
+            val retried = retryEditor.model.notes.state.value
+            assertEquals(baseline + 1, retried.documents.getValue(A2_ID).revision)
+            val diskAfterRetry = NoteFileStore(notesRoot()).read(A2_ID)
+            assertEquals(baseline + 1, diskAfterRetry.revision)
+            assertEquals(newerBody, markdownText(diskAfterRetry))
+            assertFalse("重试后 manifest 必须真实替换", originalBytes.contentEquals(manifest.readBytes()))
+
+            val fresh = NoteRepository(appContext)
+            runBlocking { fresh.initialize() }
+            val freshDocument = checkNotNull(fresh.state.value.documents[A2_ID])
+            assertEquals(baseline + 1, freshDocument.revision)
+            assertEquals(newerBody, markdownText(freshDocument))
+
+            finishEditor()
+        } finally {
+            notes.fileStoreForTest.afterFsyncBeforeFinishWriteForTest = null
+            notes.loadSnapshotBarrierForTest = null
+            releaseReplace.countDown()
+            releaseReader.countDown()
+        }
+    }
+
     private fun prepareIsolatedCloud() {
         server.start()
         fixture = CloudFixture.load(instrumentation.context)

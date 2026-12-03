@@ -39,6 +39,14 @@ data class NoteImportQuarantineSummary(
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
 
+    /**
+     * Test-only hook invoked after the manifest bytes have been synced and before AtomicFile's
+     * final rename. Production leaves it null; the API 34 regression uses it to hold the exact
+     * replacement window reviewed by QA.
+     */
+    @Volatile
+    internal var afterFsyncBeforeFinishWriteForTest: ((File) -> Unit)? = null
+
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
         val token = newNoteId()
@@ -395,7 +403,12 @@ class NoteFileStore(private val root: File) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
         val atomic = AtomicFile(file)
         val stream = atomic.startWrite()
-        try { write(stream); stream.fd.sync(); atomic.finishWrite(stream) }
+        try {
+            write(stream)
+            stream.fd.sync()
+            afterFsyncBeforeFinishWriteForTest?.invoke(file)
+            atomic.finishWrite(stream)
+        }
         catch (error: Exception) { atomic.failWrite(stream); throw error }
     }
 

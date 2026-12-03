@@ -82,6 +82,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      */
     internal var checkpointGateForTest: (suspend (String) -> Unit)? = null
 
+    /** Production store used by this repository; tests attach only the AtomicFile window probe. */
+    internal val fileStoreForTest: NoteFileStore get() = store
+
     private data class LoadedNotes(
         val entries: List<NoteEntry>,
         val documents: Map<String, NoteDocument>,

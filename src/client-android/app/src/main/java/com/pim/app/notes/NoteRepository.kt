@@ -116,7 +116,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 val loaded = loadNotes(recoverImports = true)
                 loadSnapshotBarrierForTest?.invoke()
                 synchronized(this@NoteRepository) {
-                    publishLoaded(loaded)
+                    publishLoaded(loaded, readBaseline)
                 }
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
@@ -149,7 +149,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 val loaded = loadNotes(recoverImports = false)
                 loadSnapshotBarrierForTest?.invoke()
                 synchronized(this@NoteRepository) {
-                    publishLoaded(loaded)
+                    publishLoaded(loaded, readBaseline)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -315,21 +315,38 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         )
     }
 
-    private fun publishLoaded(loaded: LoadedNotes) {
+    /**
+     * Publishes a disk snapshot read by [loadNotes]. [readBaseline] is the saved-revision map as it
+     * was captured *before* the disk read started: if a checkpoint publishes a newer saved revision
+     * while that read is in flight, the snapshot is older than a write the repository already
+     * acknowledged and must not roll the document, saved baseline or history back.
+     */
+    private fun publishLoaded(loaded: LoadedNotes, readBaseline: Map<String, Long>) {
         val old = state.value
         val inMemoryHistories = histories.toMap()
         val preserved = old.documents.filter { (id, document) ->
             val baseline = old.savedRevisions[id]
+            val disk = loaded.documents[id]
             val hasProblem = id in old.errors || old.saveProblems.containsKey(id)
             val newerThanBaseline = when (baseline) {
-                null -> loaded.documents[id]?.source != document.source
+                null -> disk?.source != document.source
                 else -> document.revision > baseline
             }
+            // A checkpoint that completed after this snapshot was read may already have advanced
+            // savedRevisions past the snapshot. The disk copy would then be older than a write we
+            // have published as saved, so the in-memory revision wins.
+            val staleDisk = baseline != null && disk != null && disk.revision < baseline
+            // The snapshot can also predate the first successful write of a note (the folder was
+            // absent when the read ran). Only treat that as a surviving draft when this id's saved
+            // baseline really changed after the read started; a folder that disappeared without
+            // such a write is a deletion and must not be resurrected from memory.
+            val savedAfterSnapshot = baseline != null && disk == null && baseline != readBaseline[id]
             // A dirty copy survives a successful reread only while its note still exists on disk.
-            // A previously saved note whose folder is gone was deleted, not a draft to resurrect;
-            // a note that has never reached disk has no saved revision and still belongs to the user.
+            // A note that has never reached disk has no saved revision and still belongs to the
+            // user; one saved after this read started was not actually deleted.
             val stillOnDisk = loaded.entries.any { it.id == id }
-            (hasProblem || newerThanBaseline) && (stillOnDisk || baseline == null)
+            (hasProblem || newerThanBaseline || staleDisk || savedAfterSnapshot) &&
+                (stillOnDisk || baseline == null || savedAfterSnapshot)
         }
         val documents = loaded.documents.toMutableMap()
         val entries = loaded.entries.toMutableList()
@@ -342,9 +359,14 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
         preserved.forEach { (id, document) ->
             val disk = loaded.documents[id]
-            documents[id] = document
             val baseline = old.savedRevisions[id]
-            if (disk == null) {
+            val staleDisk = baseline != null && disk != null && disk.revision < baseline
+            val savedAfterSnapshot = baseline != null && disk == null && baseline != readBaseline[id]
+            documents[id] = document
+            if (staleDisk || savedAfterSnapshot) {
+                // Keep the baseline the checkpoint already published, never the stale disk revision.
+                savedRevisions[id] = checkNotNull(baseline)
+            } else if (disk == null) {
                 if (baseline == null) savedRevisions.remove(id)
                 else savedRevisions[id] = baseline
             } else {

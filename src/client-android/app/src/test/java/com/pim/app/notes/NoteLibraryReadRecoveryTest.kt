@@ -351,10 +351,9 @@ class NoteLibraryReadRecoveryTest {
             checkpointEntered.countDown()
             check(releaseCheckpoint.await(20, TimeUnit.SECONDS)) { "等待放行未落盘草稿的 checkpoint 超时" }
         }
-        var draftId = ""
+        repository.initialize()
+        val draftId = repository.create()
         try {
-            repository.initialize()
-            draftId = repository.create()
             assertTrue("新草稿的首个 checkpoint 应被闸门挡住", checkpointEntered.await(20, TimeUnit.SECONDS))
             val pending = repository.state.value
             assertNull("未落盘草稿在保存前没有基线", pending.savedRevisions[draftId])

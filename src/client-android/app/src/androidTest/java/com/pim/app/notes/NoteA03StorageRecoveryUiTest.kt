@@ -466,8 +466,10 @@ class NoteA03StorageRecoveryUiTest {
             assertEquals(newerBody, markdownText(failed.documents.getValue(A2_ID)))
             assertFalse("reader 不得在 checkpoint 持有写入锁时取得快照", readerRanWhileCheckpointHeld)
 
-            scrollTo("note-save-problem-$A2_ID")
-            compose.onNodeWithTag("note-save-problem-$A2_ID").assertIsDisplayed()
+            // The save-problem text lives inside the clickable card, which merges its descendants;
+            // read the unmerged tree after scrolling the card itself into view.
+            scrollTo("note-open-$A2_ID")
+            compose.onNodeWithTag("note-save-problem-$A2_ID", useUnmergedTree = true).assertIsDisplayed()
 
             scrollTo("note-open-$A2_ID")
             awaitLibraryCardOpenable(A2_ID)

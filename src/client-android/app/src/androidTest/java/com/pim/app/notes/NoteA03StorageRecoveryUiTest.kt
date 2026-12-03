@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -47,6 +48,12 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -320,6 +327,60 @@ class NoteA03StorageRecoveryUiTest {
         assertEquals(a3TreeDigest, treeDigest(File(notesRoot(), A3_ID)))
         assertTrue(aEditor.model.notes.state.value.documents.containsKey(B3_ID))
         assertEquals(b3Body, markdownText(aEditor.model.notes.state.value.documents.getValue(B3_ID)))
+    }
+
+    @Test
+    fun samePageRereadKeepsCheckpointRevisionPublishedAfterItsDiskSnapshot() {
+        showNotes()
+        val baseline = notes.state.value.savedRevisions.getValue(A2_ID)
+        val newerTitle = "A2 checkpoint 新标题 ${System.nanoTime()}"
+        val newerBody = "A2 checkpoint 新正文 ${System.nanoTime()}"
+
+        val snapshotRead = CountDownLatch(1)
+        val releasePublish = CountDownLatch(1)
+        notes.loadSnapshotBarrierForTest = {
+            snapshotRead.countDown()
+            check(releasePublish.await(20, TimeUnit.SECONDS)) { "等待放行旧全库快照超时" }
+        }
+        val reloadScope = CoroutineScope(Dispatchers.IO)
+        val staleReload = reloadScope.async { runCatching { notes.reload() } }
+        try {
+            assertTrue("全库读取未停在取得旧快照之后", snapshotRead.await(20, TimeUnit.SECONDS))
+            notes.update(A2_ID) {
+                it.withTitle(newerTitle).withBlocks(listOf(markdownBlock(newerBody)))
+            }
+            runBlocking { notes.checkpoint(A2_ID) }
+            val checkpointed = notes.state.value
+            assertEquals("真实 checkpoint 应先发布 r+1", baseline + 1, checkpointed.documents.getValue(A2_ID).revision)
+            assertEquals(baseline + 1, checkpointed.savedRevisions[A2_ID])
+            assertFalse(A2_ID in checkpointed.errors)
+            assertFalse(A2_ID in checkpointed.saveProblems)
+        } finally {
+            releasePublish.countDown()
+            notes.loadSnapshotBarrierForTest = null
+        }
+        assertTrue("放行后的重读必须成功", runBlocking { staleReload.await() }.isSuccess)
+        reloadScope.cancel()
+
+        val published = notes.state.value
+        assertEquals("旧快照不得把页面标题退回 r", newerTitle, published.documents.getValue(A2_ID).title)
+        assertEquals(newerBody, markdownText(published.documents.getValue(A2_ID)))
+        assertEquals("旧快照不得把保存基线退回 r", baseline + 1, published.savedRevisions[A2_ID])
+        assertTrue("编辑历史必须仍绑定 r+1", (published.editHistory[A2_ID]?.undoDepth ?: 0) >= 1)
+        val onDisk = NoteFileStore(notesRoot()).read(A2_ID)
+        assertEquals(newerTitle, onDisk.title)
+        assertEquals(newerBody, markdownText(onDisk))
+
+        waitFor("A2 row keeps the checkpoint title") {
+            notes.state.value.entries.any { it.id == A2_ID && it.title == newerTitle }
+        }
+        scrollTo("note-open-$A2_ID")
+        compose.onNodeWithTag("note-open-$A2_ID").performClick()
+        val activity = awaitEditor()
+        compose.waitUntil(20_000) { activity.model.selectedId.value == A2_ID }
+        compose.onNodeWithTag("note-title").performScrollTo().assertTextEquals(newerTitle)
+        assertEquals(newerBody, markdownText(activity.model.notes.state.value.documents.getValue(A2_ID)))
+        finishEditor()
     }
 
     private fun prepareIsolatedCloud() {

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -262,7 +264,7 @@ class NoteA03StorageRecoveryUiTest {
 
         scrollTo("note-open-$A2_ID")
         awaitLibraryCardOpenable(A2_ID)
-        compose.onNodeWithTag("note-open-$A2_ID").performClick()
+        openLibraryCard(A2_ID)
         val retryEditor = awaitEditor()
         compose.waitUntil(20_000) { retryEditor.model.selectedId.value == A2_ID }
         assertEquals(
@@ -282,7 +284,7 @@ class NoteA03StorageRecoveryUiTest {
         showNotes()
         scrollTo("note-open-$A2_ID")
         awaitLibraryCardOpenable(A2_ID)
-        compose.onNodeWithTag("note-open-$A2_ID").performClick()
+        openLibraryCard(A2_ID)
         val reopened = awaitEditor()
         compose.waitUntil(20_000) { reopened.model.selectedId.value == A2_ID }
         assertEquals(
@@ -379,7 +381,8 @@ class NoteA03StorageRecoveryUiTest {
             notes.state.value.entries.any { it.id == A2_ID && it.title == newerTitle }
         }
         scrollTo("note-open-$A2_ID")
-        compose.onNodeWithTag("note-open-$A2_ID").performClick()
+        awaitLibraryCardOpenable(A2_ID)
+        openLibraryCard(A2_ID)
         val activity = awaitEditor()
         compose.waitUntil(20_000) { activity.model.selectedId.value == A2_ID }
         compose.onNodeWithTag("note-title").performScrollTo().assertTextEquals(newerTitle)
@@ -527,6 +530,26 @@ class NoteA03StorageRecoveryUiTest {
                 node.config.getOrNull(SemanticsProperties.Disabled) == null
         }
         compose.onNodeWithTag(tag).assertIsEnabled()
+        compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
+    /**
+     * The transient snackbar can cover the last card, so a touch click may hit the snackbar
+     * instead of the card. Invoke the production card's click semantics and prove the formal
+     * launch entry really starts NativeNotesActivity.
+     */
+    private fun openLibraryCard(id: String) {
+        val tag = "note-open-$id"
+        val monitor = instrumentation.addMonitor(NativeNotesActivity::class.java.name, null, false)
+        try {
+            compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+            assertNotNull(
+                "正式列表卡的 onClick 必须启动 NativeNotesActivity",
+                monitor.waitForActivityWithTimeout(5_000),
+            )
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
     }
 
     private fun scrollToTop() {

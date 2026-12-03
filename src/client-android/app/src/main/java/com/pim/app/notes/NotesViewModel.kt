@@ -142,13 +142,28 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun retryUploadsLoad() {
+        viewModelScope.launch { uploads.reload() }
+    }
+
     fun openCloudNote(noteId: String, onRestored: (String) -> Unit) {
         if (busy.value) return
         viewModelScope.launch {
             mutableBusy.value = true
             try {
                 val restored = cloudNotes.restore(noteId)
-                notes.reload()
+                val reloaded = try {
+                    notes.reload()
+                    true
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    false
+                }
+                if (!reloaded || !notes.isLoaded(restored.id)) {
+                    tell("云端笔记已保存到本机，但本机记录暂时无法读取；原文件保留，请在当前页重新读取后打开。")
+                    return@launch
+                }
                 open(restored.id)
                 onRestored(restored.id)
                 if (cloudNotes.hasReadOnlyRecordingArchive(noteId)) {

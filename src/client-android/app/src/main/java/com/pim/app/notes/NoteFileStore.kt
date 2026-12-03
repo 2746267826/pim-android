@@ -17,11 +17,14 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
+import kotlin.concurrent.withLock
 
 data class NoteEntry(
     val id: String,
@@ -38,6 +41,15 @@ data class NoteImportQuarantineSummary(
 
 class NoteFileStore(private val root: File) {
     private val importLock = Any()
+    private val fileLock = fileLockFor(root)
+
+    /**
+     * Test-only hook invoked after the manifest bytes have been synced and before AtomicFile's
+     * final rename. Production leaves it null; the API 34 regression uses it to hold the exact
+     * replacement window reviewed by QA.
+     */
+    @Volatile
+    internal var afterFsyncBeforeFinishWriteForTest: ((File) -> Unit)? = null
 
     fun saveInsertion(anchor: NoteInsertion): String {
         anchor.validate()
@@ -57,20 +69,22 @@ class NoteFileStore(private val root: File) {
         return File(root, ".insertions/$token.json")
     }
 
-    fun entries(): List<NoteEntry> = dedupeNoteEntries(
-        readableFolders().filter { it.isDirectory && validNoteId(it.name) }
-            .sortedByDescending { it.lastModified() }.map { folder ->
-                runCatching { read(folder.name).let { note -> NoteEntry(note.id, note.title) } }
-                    .getOrElse { error ->
-                        NoteEntry(
-                            id = folder.name,
-                            title = "无法读取的记录（原材料保留）",
-                            damaged = true,
-                            readProblem = noteRowReadProblemText(error),
-                        )
-                    }
-            }
-    )
+    fun entries(): List<NoteEntry> = withFileLock {
+        dedupeNoteEntries(
+            readableFolders().filter { it.isDirectory && validNoteId(it.name) }
+                .sortedByDescending { it.lastModified() }.map { folder ->
+                    runCatching { read(folder.name).let { note -> NoteEntry(note.id, note.title) } }
+                        .getOrElse { error ->
+                            NoteEntry(
+                                id = folder.name,
+                                title = "无法读取的记录（原材料保留）",
+                                damaged = true,
+                                readProblem = noteRowReadProblemText(error),
+                            )
+                        }
+                }
+        )
+    }
 
     /**
      * A missing root is a legitimate empty library (first launch). A root that exists but cannot
@@ -84,8 +98,10 @@ class NoteFileStore(private val root: File) {
         return root.listFiles() ?: throw IOException("Notes root cannot be listed")
     }
 
-    fun read(id: String) = NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
-        .also { require(it.id == id) }
+    fun read(id: String) = withFileLock {
+        NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
+            .also { require(it.id == id) }
+    }
 
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
@@ -161,7 +177,7 @@ class NoteFileStore(private val root: File) {
         false
     }
 
-    @Synchronized fun save(note: NoteDocument) {
+    @Synchronized fun save(note: NoteDocument) = withFileLock {
         note.validate()
         val folder = directory(note.id).apply { check(isDirectory || mkdirs()) }
         val manifest = AtomicFile(File(folder, "note.json"))
@@ -172,6 +188,28 @@ class NoteFileStore(private val root: File) {
         prepareInk(note)
         // The editable source is authoritative; previews are regenerable, version-specific projections.
         atomicWrite(File(folder, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
+        // AtomicFile.finishWrite() logs a failed final rename instead of throwing. A reader that
+        // raced this write could therefore make the checkpoint publish a revision that never
+        // replaced note.json. Only a read-back of the exact source may count as committed.
+        val committed = read(note.id)
+        if (committed.revision != note.revision || committed.source != note.source) {
+            throw IOException(
+                "Note manifest replacement was not committed " +
+                    "(disk revision ${committed.revision}, expected ${note.revision})",
+            )
+        }
+    }
+
+    /** Confirms an already acknowledged note revision is still the exact manifest on disk. */
+    @Synchronized fun verify(note: NoteDocument) = withFileLock {
+        note.validate()
+        val committed = read(note.id)
+        if (committed.revision != note.revision || committed.source != note.source) {
+            throw IOException(
+                "Note manifest on disk does not match the acknowledged revision " +
+                    "(disk revision ${committed.revision}, expected ${note.revision})",
+            )
+        }
     }
 
     private fun prepareInk(note: NoteDocument, regenerate: Boolean = false) {
@@ -395,9 +433,16 @@ class NoteFileStore(private val root: File) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
         val atomic = AtomicFile(file)
         val stream = atomic.startWrite()
-        try { write(stream); stream.fd.sync(); atomic.finishWrite(stream) }
+        try {
+            write(stream)
+            stream.fd.sync()
+            afterFsyncBeforeFinishWriteForTest?.invoke(file)
+            atomic.finishWrite(stream)
+        }
         catch (error: Exception) { atomic.failWrite(stream); throw error }
     }
+
+    private inline fun <T> withFileLock(block: () -> T): T = fileLock.withLock(block)
 
     private fun retainImportFailure(staging: File, importRoot: File, id: String): Boolean {
         if (!importRoot.isDirectory && !importRoot.mkdirs()) return false
@@ -456,6 +501,9 @@ class NoteFileStore(private val root: File) {
         private const val MAX_EXPANDED_BYTES = 192L * 1024 * 1024
         private const val MAX_ARCHIVE_ENTRIES = 2048
         private const val MIN_IMPORT_SPACE_BYTES = 64L * 1024 * 1024
+        private val FILE_LOCKS = ConcurrentHashMap<String, ReentrantLock>()
+        private fun fileLockFor(root: File): ReentrantLock =
+            FILE_LOCKS.computeIfAbsent(root.absoluteFile.normalize().path) { ReentrantLock() }
         private val PHOTO_ENTRY = Regex("""assets/[0-9a-f-]{36}\.(?:jpg|png|webp)""")
         private val INK_ENTRY = Regex("""assets/[0-9a-f-]{36}-[0-9a-f]{64}\.png""")
         private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)

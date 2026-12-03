@@ -116,7 +116,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             if (state.value.loaded) return@withLock
             try {
                 val readBaseline = synchronized(this@NoteRepository) { state.value.savedRevisions }
-                val loaded = loadNotes(recoverImports = true)
+                val loaded = writes.withLock { loadNotes(recoverImports = true) }
                 loadSnapshotBarrierForTest?.invoke()
                 synchronized(this@NoteRepository) {
                     publishLoaded(loaded, readBaseline)
@@ -149,7 +149,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         initialization.withLock {
             try {
                 val readBaseline = synchronized(this@NoteRepository) { state.value.savedRevisions }
-                val loaded = loadNotes(recoverImports = false)
+                val loaded = writes.withLock { loadNotes(recoverImports = false) }
                 loadSnapshotBarrierForTest?.invoke()
                 synchronized(this@NoteRepository) {
                     publishLoaded(loaded, readBaseline)
@@ -235,51 +235,53 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
      * it with the decoded note, failure keeps it as a readable error row with the new reason.
      */
     suspend fun retryReadNote(id: String) = withContext(Dispatchers.IO) {
-        synchronized(this@NoteRepository) {
-            val current = state.value
-            if (current.entries.none { it.id == id }) return@synchronized
-            val result = runCatching { store.read(id) }
-            val document = result.getOrNull()
-            if (document == null) {
-                val reason = noteRowReadProblemText(result.exceptionOrNull())
-                val failed = NoteLibraryReadFailureRecord(
-                    scope = NoteLibraryReadScope.Note,
-                    reason = reason,
-                    attempt = 1,
-                    noteId = id,
-                )
-                Log.w(
-                    READ_FAILURE_LOG_TAG,
-                    "note-read-failure scope=${failed.scope} reason=${failed.reason} attempt=${failed.attempt} noteId=${failed.noteId.orEmpty()}",
-                )
+        writes.withLock {
+            synchronized(this@NoteRepository) {
+                val current = state.value
+                if (current.entries.none { it.id == id }) return@synchronized
+                val result = runCatching { store.read(id) }
+                val document = result.getOrNull()
+                if (document == null) {
+                    val reason = noteRowReadProblemText(result.exceptionOrNull())
+                    val failed = NoteLibraryReadFailureRecord(
+                        scope = NoteLibraryReadScope.Note,
+                        reason = reason,
+                        attempt = 1,
+                        noteId = id,
+                    )
+                    Log.w(
+                        READ_FAILURE_LOG_TAG,
+                        "note-read-failure scope=${failed.scope} reason=${failed.reason} attempt=${failed.attempt} noteId=${failed.noteId.orEmpty()}",
+                    )
+                    mutableState.value = current.copy(
+                        entries = dedupeNoteEntries(replaceNoteEntry(
+                            current.entries,
+                            NoteEntry(id, "无法读取的记录（原材料保留）", damaged = true, readProblem = reason),
+                        )),
+                        readFailures = current.readFailures + failed,
+                    )
+                    return@synchronized
+                }
+                val history = runCatching {
+                    if (!NoteEditHistory.canStore(document)) null
+                    else editHistory.read(id)?.reconcile(document) ?: NoteEditHistory.initial(document)
+                }.getOrNull()
+                if (history != null) histories[id] = history else histories.remove(id)
                 mutableState.value = current.copy(
                     entries = dedupeNoteEntries(replaceNoteEntry(
                         current.entries,
-                        NoteEntry(id, "无法读取的记录（原材料保留）", damaged = true, readProblem = reason),
+                        NoteEntry(document.id, document.title),
                     )),
-                    readFailures = current.readFailures + failed,
+                    documents = current.documents + (id to document),
+                    savedRevisions = current.savedRevisions + (id to document.revision),
+                    editHistory = current.editHistory + (id to (histories[id]?.availability() ?: NoteHistoryAvailability())),
+                    historyUnavailable = if (history != null) {
+                        current.historyUnavailable - id
+                    } else {
+                        current.historyUnavailable + (id to NoteHistoryUnavailableReason.SnapshotTooLarge)
+                    },
                 )
-                return@synchronized
             }
-            val history = runCatching {
-                if (!NoteEditHistory.canStore(document)) null
-                else editHistory.read(id)?.reconcile(document) ?: NoteEditHistory.initial(document)
-            }.getOrNull()
-            if (history != null) histories[id] = history else histories.remove(id)
-            mutableState.value = current.copy(
-                entries = dedupeNoteEntries(replaceNoteEntry(
-                    current.entries,
-                    NoteEntry(document.id, document.title),
-                )),
-                documents = current.documents + (id to document),
-                savedRevisions = current.savedRevisions + (id to document.revision),
-                editHistory = current.editHistory + (id to (histories[id]?.availability() ?: NoteHistoryAvailability())),
-                historyUnavailable = if (history != null) {
-                    current.historyUnavailable - id
-                } else {
-                    current.historyUnavailable + (id to NoteHistoryUnavailableReason.SnapshotTooLarge)
-                },
-            )
         }
     }
 
@@ -543,6 +545,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
                 note to history
             }
             if (state.value.savedRevisions[id] != note.revision) store.save(note)
+            else store.verify(note)
             val preserveDamagedJournal = state.value.historyUnavailable[id] ==
                 NoteHistoryUnavailableReason.DamagedJournal
             if (history != null) editHistory.save(history)

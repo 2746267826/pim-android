@@ -87,6 +87,10 @@ data class PimServerEndpoints(
             return trustedOrigin.resolve("$API_PATH/")!!
         }
 
+        fun rootUrlForTrustedOrigin(value: String): HttpUrl {
+            return normalizeTrustedOrigin(value).toHttpUrl()
+        }
+
         private const val API_PATH = "/api/v1"
     }
 }

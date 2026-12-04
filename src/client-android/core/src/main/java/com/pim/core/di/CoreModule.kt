@@ -6,6 +6,7 @@ import com.pim.core.auth.AuthSessionStore
 import com.pim.core.auth.ServerBoundSetupCoordinator
 import com.pim.core.auth.ServerBoundSetupTransport
 import com.pim.core.auth.ServerBoundLoginTransport
+import com.pim.core.auth.SetupServerBinding
 import com.pim.core.auth.SetupServerIdentitySource
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.SetupInitializeRequest
@@ -17,7 +18,6 @@ import com.pim.core.network.AuthInterceptor
 import com.pim.core.network.AuthRefreshCoordinator
 import com.pim.core.network.RetrofitAuthRefreshOperation
 import com.pim.core.network.applyPimApiTimeouts
-import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import dagger.Module
 import dagger.Provides
@@ -87,9 +87,9 @@ object CoreModule {
     ): ServerBoundSetupCoordinator {
         return ServerBoundSetupCoordinator(
             SetupServerIdentitySource {
-                runCatching {
-                    PimServerEndpoints.from(settingsStore.getBaseUrl()).trustedOrigin
-                }.getOrNull()
+                settingsStore.getServerBinding()?.let { binding ->
+                    SetupServerBinding(binding.identity, binding.generation)
+                }
             },
             transport
         )

@@ -3,6 +3,7 @@ package com.pim.app.auth
 import com.pim.core.auth.ServerBoundSetupCoordinator
 import com.pim.core.auth.ServerBoundSetupResult
 import com.pim.core.auth.ServerBoundSetupTransport
+import com.pim.core.auth.SetupServerBinding
 import com.pim.core.auth.SetupServerIdentitySource
 import com.pim.core.contract.SetupInitializeRequest
 import com.pim.core.contract.SetupStatusResponse
@@ -73,7 +74,7 @@ class ServerBoundSetupCoordinatorTest {
         val source = MutableIdentitySource(SERVER_A)
         val transport = RecordingSetupTransport(
             status = SetupStatusResponse(needsSetup = false),
-            onStatus = { source.value = SERVER_B },
+            onStatus = { source.switchTo(SERVER_B) },
         )
         val coordinator = ServerBoundSetupCoordinator(source, transport)
 
@@ -85,7 +86,7 @@ class ServerBoundSetupCoordinatorTest {
     fun serverChangeDuringInitializeIsDiscardedAsStale() = runBlocking {
         val source = MutableIdentitySource(SERVER_A)
         val transport = RecordingSetupTransport(
-            onInitialize = { source.value = SERVER_B },
+            onInitialize = { source.switchTo(SERVER_B) },
         )
         val coordinator = ServerBoundSetupCoordinator(source, transport)
 
@@ -99,8 +100,8 @@ class ServerBoundSetupCoordinatorTest {
         val transport = RecordingSetupTransport(
             status = SetupStatusResponse(needsSetup = false),
             onStatus = {
-                source.value = SERVER_B
-                source.value = SERVER_A
+                source.switchTo(SERVER_B)
+                source.switchTo(SERVER_A)
             },
         )
         val coordinator = ServerBoundSetupCoordinator(source, transport)
@@ -115,8 +116,8 @@ class ServerBoundSetupCoordinatorTest {
         val source = MutableIdentitySource(SERVER_A)
         val transport = RecordingSetupTransport(
             onInitialize = {
-                source.value = SERVER_B
-                source.value = SERVER_A
+                source.switchTo(SERVER_B)
+                source.switchTo(SERVER_A)
             },
         )
         val coordinator = ServerBoundSetupCoordinator(source, transport)
@@ -192,8 +193,17 @@ class ServerBoundSetupCoordinatorTest {
     }
 }
 
-private class MutableIdentitySource(var value: String?) : SetupServerIdentitySource {
-    override fun currentServerIdentity(): String? = value
+private class MutableIdentitySource(
+    private var value: String?,
+    private var generation: Long = 0L,
+) : SetupServerIdentitySource {
+    override fun currentServerBinding(): SetupServerBinding? =
+        value?.let { SetupServerBinding(it, generation) }
+
+    fun switchTo(next: String) {
+        value = next
+        generation += 1
+    }
 }
 
 private class RecordingSetupTransport(

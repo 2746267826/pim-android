@@ -14,6 +14,11 @@ enum class ServerSessionCommitResult {
     InvalidServer
 }
 
+data class ServerBindingSnapshot(
+    val identity: String,
+    val generation: Long
+)
+
 @Singleton
 class ServerSettingsStore @Inject constructor(
     @ApplicationContext context: Context,
@@ -26,6 +31,24 @@ class ServerSettingsStore @Inject constructor(
         return normalizeBaseUrl(prefs.getString(KEY_SERVER_BASE_URL, DEFAULT_BASE_URL))
     }
 
+    /**
+     * 原子读取当前 trusted origin 与服务器代次。
+     *
+     * 代次与 base URL 在同一个 SharedPreferences commit 中持久化，因此服务器切回旧地址后
+     * 代次仍会前进；在途请求必须同时匹配 identity 与 generation 才能被接受。
+     */
+    @Synchronized
+    fun getServerBinding(): ServerBindingSnapshot? {
+        val normalized = getBaseUrl()
+        val identity = runCatching {
+            PimServerEndpoints.from(normalized).trustedOrigin
+        }.getOrNull() ?: return null
+        return ServerBindingSnapshot(
+            identity = identity,
+            generation = prefs.getLong(KEY_SERVER_GENERATION, 0L)
+        )
+    }
+
     @Synchronized
     fun setBaseUrl(baseUrl: String): String {
         val validation = ServerUrlValidator.validate(baseUrl)
@@ -35,8 +58,10 @@ class ServerSettingsStore @Inject constructor(
         val normalized = validation.normalizedUrl
         val serverIdentity = PimServerEndpoints.from(normalized).trustedOrigin
         invalidateSessionBoundToAnotherServer(serverIdentity)
+        val nextGeneration = prefs.getLong(KEY_SERVER_GENERATION, 0L) + 1
         val committed = prefs.edit()
             .putString(KEY_SERVER_BASE_URL, normalized)
+            .putLong(KEY_SERVER_GENERATION, nextGeneration)
             .commit()
         if (!committed) {
             throw IllegalStateException("API address could not be persisted")
@@ -86,6 +111,7 @@ class ServerSettingsStore @Inject constructor(
         const val DEFAULT_BASE_URL = ""
         const val KEY_SERVER_BASE_URL = "server_base_url"
         private const val PREFS_NAME = "pim_server_settings"
+        private const val KEY_SERVER_GENERATION = "server_generation"
 
         fun normalizeBaseUrl(value: String?): String {
             return ServerUrlValidator.validate(value).normalizedUrl

@@ -94,6 +94,41 @@ class ServerBoundSetupCoordinatorTest {
     }
 
     @Test
+    fun serverSwitchAwayAndBackDuringStatusIsDiscardedAsStale() = runBlocking {
+        val source = MutableIdentitySource(SERVER_A)
+        val transport = RecordingSetupTransport(
+            status = SetupStatusResponse(needsSetup = false),
+            onStatus = {
+                source.value = SERVER_B
+                source.value = SERVER_A
+            },
+        )
+        val coordinator = ServerBoundSetupCoordinator(source, transport)
+
+        assertEquals(ServerBoundSetupResult.StaleServer, coordinator.getStatus())
+        assertEquals(SERVER_A, transport.capturedIdentity.get())
+        assertEquals(1, transport.statusCalls.get())
+    }
+
+    @Test
+    fun serverSwitchAwayAndBackDuringInitializeIsDiscardedAsStale() = runBlocking {
+        val source = MutableIdentitySource(SERVER_A)
+        val transport = RecordingSetupTransport(
+            onInitialize = {
+                source.value = SERVER_B
+                source.value = SERVER_A
+            },
+        )
+        val coordinator = ServerBoundSetupCoordinator(source, transport)
+        val request = validRequest()
+
+        assertEquals(ServerBoundSetupResult.StaleServer, coordinator.initialize(request))
+        assertEquals(SERVER_A, transport.capturedIdentity.get())
+        assertEquals(request, transport.capturedRequest.get())
+        assertEquals(1, transport.initializeCalls.get())
+    }
+
+    @Test
     fun invalidInitializePayloadFailsClosedBeforeCallingTransport() = runBlocking {
         val invalidRequests = listOf(
             validRequest(token = ""),

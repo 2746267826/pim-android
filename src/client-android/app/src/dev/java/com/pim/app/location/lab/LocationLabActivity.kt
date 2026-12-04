@@ -96,6 +96,10 @@ class LocationLabActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         safeEvent("activity_foreground")
+        if (store.requested && !store.sameBoot) {
+            runCatching { store.stop(SystemClock.elapsedRealtime(), LocationLabStore.REBOOT_REASON) }
+                .onFailure { show("记录写入失败：${it.javaClass.simpleName}") }
+        }
         main.post(refresh)
         if (store.requested && !store.attached && granted(Manifest.permission.ACCESS_FINE_LOCATION)) launchService()
     }
@@ -141,8 +145,10 @@ class LocationLabActivity : ComponentActivity() {
     private fun render() {
         val snapshot = com.pim.locationtest.DemoRuntime.snapshot()
         val phase = when {
-            store.attached -> "采样中；离开页面与锁屏后继续记录"
+            store.attached && store.sameBoot -> "采样中；离开页面与锁屏后继续记录"
+            store.requested && !store.sameBoot -> "设备已重启；上一轮记录已保留，请开始新一轮"
             store.requested -> "等待服务恢复；已有记录仍可导出"
+            store.csvFile.exists() && !store.sameBoot -> "已停止；设备已重启，上一轮记录已保留"
             store.csvFile.exists() -> "已停止；本地记录已保留"
             else -> "尚未开始"
         }

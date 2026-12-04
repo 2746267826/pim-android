@@ -88,16 +88,23 @@ class DevLocationExperiment @Inject constructor(
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 service.startForeground(NOTIFICATION_ID, notification())
             }
-            if (!store.requested) store.begin(now)
-            if (!store.sameBoot || now < store.origin || now - store.origin >= LocationLabStore.MAX_SESSION_MILLIS) {
-                shutdown("上次联测已超过一小时或设备已重启，请开始新一轮", stopRequested = true, stopService = true)
+            // Check an existing session and the device before rotating the CSV.
+            // A rejected new round must leave the previous round readable.
+            if (store.requested && !store.sameBoot) {
+                shutdown(LocationLabStore.REBOOT_REASON, stopRequested = true, stopService = true)
+                return Service.START_NOT_STICKY
+            }
+            if (store.requested && (now < store.origin || now - store.origin >= LocationLabStore.MAX_SESSION_MILLIS)) {
+                shutdown("上次联测已超过一小时，请开始新一轮", stopRequested = true, stopService = true)
                 return Service.START_NOT_STICKY
             }
             val prerequisite = prerequisiteIssue()
             if (prerequisite != null) {
+                if (!store.requested) store.rejectStart(prerequisite)
                 shutdown(prerequisite, stopRequested = true, stopService = true)
                 return Service.START_NOT_STICKY
             }
+            if (!store.requested) store.begin(now)
             val thread = HandlerThread("PimJointLocationLab").also { it.start() }
             worker = thread
             val workHandler = Handler(thread.looper).also { handler = it }
@@ -118,11 +125,24 @@ class DevLocationExperiment @Inject constructor(
         }
     }
 
-    private fun prerequisiteIssue(): String? = when {
+    internal fun prerequisiteIssue(
+        playServicesAvailable: Boolean = GoogleApiAvailability.getInstance()
+            .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+    ): String? = when {
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED -> "精确定位权限未授予"
-        !context.getSystemService(LocationManager::class.java).isLocationEnabled -> "系统定位未开启"
-        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS -> "Google Play Services 不可用"
+        !systemLocationEnabled() -> "系统定位未开启"
+        !playServicesAvailable -> "Google Play Services 不可用"
         else -> null
+    }
+
+    private fun systemLocationEnabled(): Boolean {
+        val manager = context.getSystemService(LocationManager::class.java)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager.isLocationEnabled
+        } else {
+            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ||
+                manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        }
     }
 
     @SuppressLint("MissingPermission")

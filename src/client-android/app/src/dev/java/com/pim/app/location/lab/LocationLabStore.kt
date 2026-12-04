@@ -21,12 +21,19 @@ class LocationLabStore @Inject constructor(@ApplicationContext private val conte
     val requested: Boolean get() = preferences.getBoolean("requested", false)
     val origin: Long get() = preferences.getLong("origin", 0)
     val generation: Int get() = preferences.getInt("generation", 0)
+    /** Rows may only be appended while the persisted session belongs to this boot. */
     val sameBoot: Boolean get() = preferences.getInt("boot_count", -1) == Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
     @Volatile var attached = false
         private set
     @Volatile var latestStatus = preferences.getString("stop_reason", null)?.let { "上次停止：$it。记录可导出。" }
         ?: "尚未开始；无需登录。"
         private set
+
+    /** Reports a rejected start without rotating or appending to the current CSV. */
+    @Synchronized
+    fun rejectStart(reason: String) {
+        latestStatus = "无法开始：$reason。未创建新记录；上一轮记录保持不变。"
+    }
 
     @Synchronized
     fun begin(now: Long) {
@@ -40,6 +47,7 @@ class LocationLabStore @Inject constructor(@ApplicationContext private val conte
 
     @Synchronized
     fun attach(now: Long) {
+        if (!sameBoot) return
         val previousHeartbeat = preferences.getLong("last_heartbeat", 0)
         preferences.edit().putInt("generation", generation + 1).commit()
         attached = true
@@ -65,6 +73,7 @@ class LocationLabStore @Inject constructor(@ApplicationContext private val conte
 
     @Synchronized
     fun record(now: Long, kind: String, windows: Map<String, SensorWindow>, sensorStatus: String, locationEventAt: Long? = null) {
+        if (!sameBoot) return
         val runtime = DemoRuntime.snapshot()
         val fix = runtime.latest
         val columns = linkedMapOf(
@@ -128,6 +137,9 @@ class LocationLabStore @Inject constructor(@ApplicationContext private val conte
     @Synchronized
     private fun append(kind: String, now: Long, values: Map<String, String>) {
         if (!csvFile.exists()) return
+        // SystemClock.elapsedRealtime() restarts after a reboot. Never mix that
+        // clock into a segment persisted before this boot.
+        if (!sameBoot) return
         val power = context.getSystemService(PowerManager::class.java)
         val row = values + mapOf(
             "row_kind" to kind, "elapsed_ms" to (now - origin).toString(),
@@ -167,6 +179,7 @@ class LocationLabStore @Inject constructor(@ApplicationContext private val conte
 
     companion object {
         const val MAX_SESSION_MILLIS = 60 * 60_000L
+        const val REBOOT_REASON = "设备已重启，上一轮记录已保留，请开始新一轮"
         val SENSOR_NAMES = listOf("accel", "gyro", "linear")
         val HEADERS = listOf(
             "row_kind", "elapsed_ms", "uptime_ms", "service_generation", "screen_interactive", "device_idle", "power_save",

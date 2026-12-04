@@ -19,34 +19,40 @@ data class ServerBindingSnapshot(
     val generation: Long
 )
 
+private data class ConfirmedServerState(
+    val baseUrl: String,
+    val generation: Long,
+    val identity: String?
+) {
+    val binding: ServerBindingSnapshot?
+        get() = identity?.let { ServerBindingSnapshot(it, generation) }
+}
+
 @Singleton
 class ServerSettingsStore @Inject constructor(
     @ApplicationContext context: Context,
     private val authSessionStore: AuthSessionStore
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private var confirmedState: ConfirmedServerState = loadConfirmedState()
+    private var setupBindingUnavailable: Boolean = false
 
     @Synchronized
     fun getBaseUrl(): String {
-        return normalizeBaseUrl(prefs.getString(KEY_SERVER_BASE_URL, DEFAULT_BASE_URL))
+        return confirmedState.baseUrl
     }
 
     /**
      * 原子读取当前 trusted origin 与服务器代次。
      *
-     * 代次与 base URL 在同一个 SharedPreferences commit 中持久化，因此服务器切回旧地址后
-     * 代次仍会前进；在途请求必须同时匹配 identity 与 generation 才能被接受。
+     * 只返回最后一次确认写盘成功的绑定。Android 的同步 commit 失败时可能已经更新进程内
+     * 映射，因此这里不能直接读 SharedPreferences；回滚也无法确认时返回 null，由 setup
+     * 调用方 fail-closed。
      */
     @Synchronized
     fun getServerBinding(): ServerBindingSnapshot? {
-        val normalized = getBaseUrl()
-        val identity = runCatching {
-            PimServerEndpoints.from(normalized).trustedOrigin
-        }.getOrNull() ?: return null
-        return ServerBindingSnapshot(
-            identity = identity,
-            generation = prefs.getLong(KEY_SERVER_GENERATION, 0L)
-        )
+        if (setupBindingUnavailable) return null
+        return confirmedState.binding
     }
 
     @Synchronized
@@ -58,14 +64,21 @@ class ServerSettingsStore @Inject constructor(
         val normalized = validation.normalizedUrl
         val serverIdentity = PimServerEndpoints.from(normalized).trustedOrigin
         invalidateSessionBoundToAnotherServer(serverIdentity)
-        val nextGeneration = prefs.getLong(KEY_SERVER_GENERATION, 0L) + 1
+        val nextGeneration = confirmedState.generation + 1
         val committed = prefs.edit()
             .putString(KEY_SERVER_BASE_URL, normalized)
             .putLong(KEY_SERVER_GENERATION, nextGeneration)
             .commit()
         if (!committed) {
+            rollbackOrPoisonConfirmedState()
             throw IllegalStateException("API address could not be persisted")
         }
+        confirmedState = ConfirmedServerState(
+            baseUrl = normalized,
+            generation = nextGeneration,
+            identity = serverIdentity
+        )
+        setupBindingUnavailable = false
         return normalized
     }
 
@@ -105,6 +118,28 @@ class ServerSettingsStore @Inject constructor(
         if (!authSessionStore.clear()) {
             throw IllegalStateException("Existing authentication session could not be cleared")
         }
+    }
+
+    private fun rollbackOrPoisonConfirmedState() {
+        val previous = confirmedState
+        val rolledBack = prefs.edit()
+            .putString(KEY_SERVER_BASE_URL, previous.baseUrl)
+            .putLong(KEY_SERVER_GENERATION, previous.generation)
+            .commit()
+        setupBindingUnavailable = !rolledBack
+    }
+
+    private fun loadConfirmedState(): ConfirmedServerState {
+        val baseUrl = normalizeBaseUrl(prefs.getString(KEY_SERVER_BASE_URL, DEFAULT_BASE_URL))
+        val generation = prefs.getLong(KEY_SERVER_GENERATION, 0L)
+        val identity = runCatching {
+            PimServerEndpoints.from(baseUrl).trustedOrigin
+        }.getOrNull()
+        return ConfirmedServerState(
+            baseUrl = baseUrl,
+            generation = generation,
+            identity = identity
+        )
     }
 
     companion object {

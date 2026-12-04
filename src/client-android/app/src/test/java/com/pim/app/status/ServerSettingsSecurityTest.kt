@@ -9,10 +9,10 @@ import com.pim.core.auth.AuthSessionStore
 import com.pim.core.auth.AuthTokens
 import com.pim.core.auth.ServerBoundSetupResult
 import com.pim.core.auth.ServerBoundSetupTransport
+import com.pim.core.contract.RefreshRequest
 import com.pim.core.contract.SetupInitializeRequest
 import com.pim.core.contract.SetupStatusResponse
 import com.pim.core.contract.StringApiResponse
-import com.pim.core.contract.RefreshRequest
 import com.pim.core.di.CoreModule
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.settings.PimServerEndpoints
@@ -162,13 +162,14 @@ class ServerSettingsSecurityTest {
         )
         settings.setBaseUrl(SERVER_A_URL)
         scriptedPreferences.enqueueCommitFailureAfterDelegateCommit()
-        scriptedPreferences.enqueueCommitFailureAfterDelegateCommit()
+        scriptedPreferences.enqueueCommitResult(false)
 
         assertThrows(IllegalStateException::class.java) {
             settings.setBaseUrl(SERVER_B_URL)
         }
 
         assertNull(settings.getServerBinding())
+        assertEquals(SERVER_A_URL, settings.getBaseUrl())
 
         val transportCalls = AtomicInteger()
         val transport = object : ServerBoundSetupTransport {
@@ -217,7 +218,7 @@ class ServerSettingsSecurityTest {
         )
         settings.setBaseUrl(SERVER_A_URL)
         scriptedPreferences.enqueueCommitFailureAfterDelegateCommit()
-        scriptedPreferences.enqueueCommitFailureAfterDelegateCommit()
+        scriptedPreferences.enqueueCommitResult(false)
         assertThrows(IllegalStateException::class.java) {
             settings.setBaseUrl(SERVER_B_URL)
         }

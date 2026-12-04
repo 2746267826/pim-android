@@ -1,5 +1,9 @@
-package com.pim.core.auth
+package com.pim.app.auth
 
+import com.pim.core.auth.ServerBoundSetupCoordinator
+import com.pim.core.auth.ServerBoundSetupResult
+import com.pim.core.auth.ServerBoundSetupTransport
+import com.pim.core.auth.SetupServerIdentitySource
 import com.pim.core.contract.SetupInitializeRequest
 import com.pim.core.contract.SetupStatusResponse
 import com.pim.core.contract.StringApiResponse

@@ -1,5 +1,7 @@
-package com.pim.core.contract
+package com.pim.app.contract
 
+import com.pim.core.contract.SetupInitializeRequest
+import com.pim.core.contract.SetupStatusResponse
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json

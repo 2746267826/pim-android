@@ -3,8 +3,8 @@
 本文件是 **`pim-api` 仓契约的只读快照**，仅供本仓开发时对照，**不要手工编辑**。
 
 - 来源：`2746267826/pim-api` 的 `contract/openapi.json`（该仓 CI 从 Test 实例导出并硬校验与代码同步）
-- 快照取自：`pim-api@940fe42face873e48c7c36af030d8ca838791471`（`master` 解析于 2026-10-12，938271 字节）
-- 文件 sha256：`4dd7eafb4938818e13766e7177e1d05f45a4090643f9fe6dcd8d108c4f82af53`
+- 快照取自：`pim-api@aa8216109cf2be5d21f17bbda1d6747fc4894a56`（`master` 解析于 2026-12-04，1,483,738 字节）
+- 文件 sha256：`515d0f5ee8bf9ae67300ed33b4dc9f798d1146ae4fd271d1d53e6bb67e8ff325`
 
 > 上面这三行是**人读摘要**；机器可读的来源记录在同目录 [`provenance.json`](provenance.json)
 > （由刷新脚本写出，`repo`/`ref`/`resolvedRef`/`sourcePath`/`bytes`/`sha256`，无时间戳、可复现）。

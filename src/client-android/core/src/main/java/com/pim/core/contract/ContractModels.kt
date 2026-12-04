@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // 本文件由工具生成，请勿手工修改 / GENERATED FILE — DO NOT EDIT BY HAND.
 //
-//   契约快照 : contract/openapi.json (sha256 c5fb27c3a56ddf8442881f9eb4300946259d4739c73e5ec2d2be526f1757db46)
+//   契约快照 : contract/openapi.json (sha256 515d0f5ee8bf9ae67300ed33b4dc9f798d1146ae4fd271d1d53e6bb67e8ff325)
 //   生成器   : scripts/contract/generate-kotlin.py
 //   重新生成 : bash scripts/ci/generate-contract-kotlin.sh
 //   一致性   : bash scripts/ci/check-contract-kotlin.sh（CI 逐字节比对，改了就红）
@@ -701,9 +701,11 @@ data class GlobalSearchResult(
     val groups: List<SearchGroup>,
     val items: List<SearchResult>,
     val match: String,
+    val noteFields: String? = null,
     val page: Int,
     val pageSize: Int,
     val query: String,
+    val resultSetRevision: String? = null,
     val scope: String,
     val sort: String,
     val totalCount: Int,
@@ -1392,6 +1394,7 @@ data class MobileUsageSummaryResponseApiResponse(
 @Serializable
 data class NativeNotePageDto(
     val items: List<NativeNoteSummaryDto>,
+    val nextCursor: String? = null,
     val offset: Int,
     val total: Int,
 )
@@ -1433,7 +1436,7 @@ data class NativeNoteSummaryDto(
     val createdAt: String,
     val currentVersionId: String,
     val hasConflict: Boolean,
-    val lastModifiedAt: String,
+    val lastModifiedAt: String? = null,
     val noteId: String,
     val processing: NativeNoteProcessingSummaryDto,
     val title: String,
@@ -1932,6 +1935,7 @@ data class NoteMaterialUploadDto(
     val files: List<NoteMaterialUploadFileDto>,
     val hasConflict: Boolean,
     val isCurrent: Boolean,
+    val lastModifiedAt: String? = null,
     val limits: NoteMaterialUploadLimitsDto,
     val noteId: String,
     val phase: String,
@@ -2555,15 +2559,6 @@ data class RefreshRequest(
     val refreshToken: String,
 )
 
-/** 契约 `components.schemas.RegisterRequest`（request）。 */
-@Serializable
-data class RegisterRequest(
-    val displayName: String? = null,
-    val email: String,
-    val password: String,
-    val username: String,
-)
-
 /** 契约 `components.schemas.ReminderResponse`（response）。 */
 @Serializable
 data class ReminderResponse(
@@ -2661,9 +2656,16 @@ data class SearchEventOccurrence(
 /** 契约 `components.schemas.SearchFieldLocation`（response）。 */
 @Serializable
 data class SearchFieldLocation(
+    val evidenceId: String? = null,
+    val excerpt: String? = null,
     val field: String,
     val index: Int? = null,
     val label: String,
+    val pending: Boolean? = null,
+    val segmentIndex: Int? = null,
+    val sourceId: String? = null,
+    val taskId: String? = null,
+    val versionId: String? = null,
 )
 
 /** 契约 `components.schemas.SearchGroup`（response）。 */
@@ -2692,6 +2694,7 @@ data class SearchResult(
     val domain: String? = null,
     val eventOccurrence: SearchEventOccurrence? = null,
     val fieldLocations: List<SearchFieldLocation>? = null,
+    val hasConflict: Boolean? = null,
     val id: String,
     val matchedFields: List<String>? = null,
     val moduleName: String,
@@ -2710,6 +2713,20 @@ data class SearchResult(
 data class SelectNoteDerivedVersionRequest(
     val expectedHeadRevision: String,
     val versionId: String,
+)
+
+/** 契约 `components.schemas.SetupInitializeRequest`（request）。 */
+@Serializable
+data class SetupInitializeRequest(
+    val password: String,
+    val token: String,
+    val username: String,
+)
+
+/** 契约 `components.schemas.SetupStatusResponse`（response）。 */
+@Serializable
+data class SetupStatusResponse(
+    val needsSetup: Boolean,
 )
 
 /** 契约 `components.schemas.SiteDailyRowDto`（response）。 */

@@ -812,7 +812,6 @@ class ScheduleWindowRepositoryTest {
             return EventResponsePagedResultApiResponse(code = code, message = msg, data = EventResponsePagedResult(items = events, page = 1, pageSize = 100, totalCount = events.size, totalPages = 1), timestamp = "2026-10-14T00:00:00Z")
         }
         override suspend fun login(body: com.pim.core.contract.LoginRequest) = error("not mocked")
-        override suspend fun register(body: com.pim.core.contract.RegisterRequest) = error("not mocked")
         override suspend fun refresh(body: com.pim.core.contract.RefreshRequest) = error("not mocked")
         override suspend fun getCalendars() = error("not mocked")
         override suspend fun createCalendar(body: com.pim.core.contract.CreateCalendarRequest) = error("not mocked")
@@ -916,7 +915,6 @@ class ScheduleWindowRepositoryTest {
         }
 
         override suspend fun login(body: com.pim.core.contract.LoginRequest) = error("not mocked")
-        override suspend fun register(body: com.pim.core.contract.RegisterRequest) = error("not mocked")
         override suspend fun refresh(body: com.pim.core.contract.RefreshRequest) = error("not mocked")
         override suspend fun getCalendars() = error("not mocked")
         override suspend fun createCalendar(body: com.pim.core.contract.CreateCalendarRequest) = error("not mocked")

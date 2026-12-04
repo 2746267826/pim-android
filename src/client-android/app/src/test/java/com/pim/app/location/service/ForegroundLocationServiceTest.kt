@@ -275,7 +275,6 @@ class ForegroundLocationServiceTest {
             override suspend fun getEvents(start: String, end: String, page: Int?, pageSize: Int?): EventResponsePagedResultApiResponse =
                 EventResponsePagedResultApiResponse(code = 0, message = "ok", data = EventResponsePagedResult(items = emptyList(), page = 1, pageSize = 100, totalCount = 0, totalPages = 0), timestamp = "2026-10-14T00:00:00Z")
             override suspend fun login(request: com.pim.core.contract.LoginRequest) = error("not mocked")
-            override suspend fun register(request: com.pim.core.contract.RegisterRequest) = error("not mocked")
             override suspend fun refresh(request: com.pim.core.contract.RefreshRequest) = error("not mocked")
             override suspend fun getCalendars() = error("not mocked")
             override suspend fun createCalendar(request: com.pim.core.contract.CreateCalendarRequest) = error("not mocked")
@@ -859,7 +858,6 @@ class ForegroundLocationServiceTest {
                 throw CancellationException("test cancellation")
             }
             override suspend fun login(request: com.pim.core.contract.LoginRequest) = error("not mocked")
-            override suspend fun register(request: com.pim.core.contract.RegisterRequest) = error("not mocked")
             override suspend fun refresh(request: com.pim.core.contract.RefreshRequest) = error("not mocked")
             override suspend fun getCalendars() = error("not mocked")
             override suspend fun createCalendar(request: com.pim.core.contract.CreateCalendarRequest) = error("not mocked")
@@ -3651,7 +3649,6 @@ class ForegroundLocationServiceTest {
         }
 
         override suspend fun login(body: com.pim.core.contract.LoginRequest) = error("not mocked")
-        override suspend fun register(body: com.pim.core.contract.RegisterRequest) = error("not mocked")
         override suspend fun refresh(body: com.pim.core.contract.RefreshRequest) = error("not mocked")
         override suspend fun getCalendars() = error("not mocked")
         override suspend fun createCalendar(body: com.pim.core.contract.CreateCalendarRequest) = error("not mocked")

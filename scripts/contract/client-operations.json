@@ -9,8 +9,9 @@
   ],
   "operations": [
     { "apiService": "login", "method": "POST", "path": "/api/v1/auth/login" },
-    { "apiService": "register", "method": "POST", "path": "/api/v1/auth/register" },
     { "apiService": "refresh", "method": "POST", "path": "/api/v1/auth/refresh" },
+    { "apiService": "getSetupStatus", "method": "GET", "path": "/api/setup/status" },
+    { "apiService": "initializeSetup", "method": "POST", "path": "/api/setup/initialize" },
     { "apiService": "getCalendars", "method": "GET", "path": "/api/v1/calendar/calendars" },
     { "apiService": "createCalendar", "method": "POST", "path": "/api/v1/calendar/calendars" },
     { "apiService": "getEvents", "method": "GET", "path": "/api/v1/calendar/events" },

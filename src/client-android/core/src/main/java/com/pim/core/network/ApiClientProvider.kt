@@ -31,6 +31,12 @@ class ApiClientProvider @Inject constructor(
         return createApiService(apiBaseUrl.toString(), refreshOkHttpClient)
     }
 
+    fun setupApiServiceForServer(serverIdentity: String): SetupApiService {
+        val rootUrl = PimServerEndpoints.rootUrlForTrustedOrigin(serverIdentity)
+        return createRetrofit(rootUrl.toString(), setupOkHttpClient)
+            .create(SetupApiService::class.java)
+    }
+
     fun noteUploadApiService(binding: BoundUploadSession): ApiService =
         boundUploadApiService(binding, BoundUploadRoute.NativeNotes)
 
@@ -115,12 +121,16 @@ class ApiClientProvider @Inject constructor(
             .getOrElse { failure ->
                 throw IllegalStateException("API address is not configured or invalid", failure)
             }
+        return createRetrofit(endpoints.apiBaseUrl.toString(), client)
+            .create(ApiService::class.java)
+    }
+
+    private fun createRetrofit(baseUrl: String, client: OkHttpClient): Retrofit {
         return Retrofit.Builder()
-            .baseUrl(endpoints.apiBaseUrl)
+            .baseUrl(baseUrl)
             .client(client)
             .addConverterFactory(json.asConverterFactory(JSON_MEDIA_TYPE))
             .build()
-            .create(ApiService::class.java)
     }
 
     private fun invokeApiMethod(method: Method, args: Array<Any?>?): Any? {
@@ -150,6 +160,10 @@ class ApiClientProvider @Inject constructor(
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
         private val refreshOkHttpClient = OkHttpClient.Builder()
             .applyPimApiTimeouts()
+            .build()
+        private val setupOkHttpClient = refreshOkHttpClient.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
     }
 }

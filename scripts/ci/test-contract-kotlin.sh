@@ -321,6 +321,14 @@ PY
   fi
 fi
 
+log "[10] Q01 operation manifest 与 setup 生成物"
+if bash "$ROOT/scripts/ci/test-contract-q01-manifest.sh" >"$TMP_ROOT/q01-manifest.log" 2>&1; then
+  ok "Q01 operation manifest 与 setup 生成物符合契约"
+else
+  bad "Q01 operation manifest 与 setup 生成物不符合契约"
+  sed -n '1,80p' "$TMP_ROOT/q01-manifest.log" | sed 's/^/      | /'
+fi
+
 log ""
 log "== 结果：通过 $PASSED 项，失败 $FAILED 项 =="
 if [ "$FAILED" -ne 0 ]; then

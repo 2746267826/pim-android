@@ -7,7 +7,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.AuthSessionStore
 import com.pim.core.auth.AuthTokens
+import com.pim.core.auth.ServerBoundSetupResult
+import com.pim.core.auth.ServerBoundSetupTransport
 import com.pim.core.contract.RefreshRequest
+import com.pim.core.contract.SetupInitializeRequest
+import com.pim.core.contract.SetupStatusResponse
+import com.pim.core.contract.StringApiResponse
+import com.pim.core.di.CoreModule
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
@@ -20,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +35,7 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -76,6 +84,149 @@ class ServerSettingsSecurityTest {
 
         assertEquals(1, sessions.clearCalls)
         assertNull(sessions.snapshot().tokens)
+    }
+
+    @Test
+    fun serverSwitchAwayAndBackAdvancesGenerationAndSurvivesReload() {
+        val sessions = RecordingBoundSessionStore(null)
+        val settings = ServerSettingsStore(context, sessions)
+
+        settings.setBaseUrl(SERVER_A_URL)
+        val atA = settings.getServerBinding()
+        settings.setBaseUrl(SERVER_B_URL)
+        val atB = settings.getServerBinding()
+        settings.setBaseUrl(SERVER_A_URL)
+        val backAtA = settings.getServerBinding()
+
+        assertEquals(SERVER_A_IDENTITY, atA?.identity)
+        assertEquals(SERVER_B_IDENTITY, atB?.identity)
+        assertEquals(SERVER_A_IDENTITY, backAtA?.identity)
+        assertTrue(atB!!.generation > atA!!.generation)
+        assertTrue(backAtA!!.generation > atB.generation)
+
+        val reloaded = ServerSettingsStore(context, sessions)
+        assertEquals(backAtA, reloaded.getServerBinding())
+    }
+
+    @Test
+    fun failedServerCommitDoesNotAdvanceGeneration() {
+        val scriptedPreferences = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+        )
+        val settings = ServerSettingsStore(
+            SharedPreferencesContext(context, scriptedPreferences),
+            RecordingBoundSessionStore(null)
+        )
+        settings.setBaseUrl(SERVER_A_URL)
+        val before = settings.getServerBinding()
+        scriptedPreferences.enqueueCommitResult(false)
+
+        assertThrows(IllegalStateException::class.java) {
+            settings.setBaseUrl(SERVER_B_URL)
+        }
+
+        assertEquals(before, settings.getServerBinding())
+        assertEquals(SERVER_A_URL, settings.getBaseUrl())
+    }
+
+    @Test
+    fun commitFailureAfterMemoryUpdateRetainsLastConfirmedBinding() {
+        val scriptedPreferences = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+        )
+        val settings = ServerSettingsStore(
+            SharedPreferencesContext(context, scriptedPreferences),
+            RecordingBoundSessionStore(null)
+        )
+        settings.setBaseUrl(SERVER_A_URL)
+        val confirmed = settings.getServerBinding()
+        scriptedPreferences.enqueueCommitFailureAfterDelegateCommit()
+
+        assertThrows(IllegalStateException::class.java) {
+            settings.setBaseUrl(SERVER_B_URL)
+        }
+
+        assertEquals(confirmed, settings.getServerBinding())
+        assertEquals(SERVER_A_IDENTITY, settings.getServerBinding()?.identity)
+        assertEquals(SERVER_A_URL, settings.getBaseUrl())
+    }
+
+    @Test
+    fun failedRollbackAfterCommitFailurePoisonsBindingAndSetupFailsClosed() = runBlocking {
+        val scriptedPreferences = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+        )
+        val settings = ServerSettingsStore(
+            SharedPreferencesContext(context, scriptedPreferences),
+            RecordingBoundSessionStore(null)
+        )
+        settings.setBaseUrl(SERVER_A_URL)
+        scriptedPreferences.enqueueCommitFailureAfterDelegateCommit()
+        scriptedPreferences.enqueueCommitResult(false)
+
+        assertThrows(IllegalStateException::class.java) {
+            settings.setBaseUrl(SERVER_B_URL)
+        }
+
+        assertNull(settings.getServerBinding())
+        assertEquals(SERVER_A_URL, settings.getBaseUrl())
+
+        val transportCalls = AtomicInteger()
+        val transport = object : ServerBoundSetupTransport {
+            override suspend fun getStatus(serverIdentity: String): SetupStatusResponse {
+                transportCalls.incrementAndGet()
+                return SetupStatusResponse(needsSetup = true)
+            }
+
+            override suspend fun initialize(
+                serverIdentity: String,
+                request: SetupInitializeRequest
+            ): StringApiResponse {
+                transportCalls.incrementAndGet()
+                return StringApiResponse(
+                    code = 0,
+                    data = "ok",
+                    message = "ok",
+                    timestamp = "2026-12-04T00:00:00Z"
+                )
+            }
+        }
+        val coordinator = CoreModule.provideServerBoundSetupCoordinator(settings, transport)
+
+        assertEquals(ServerBoundSetupResult.InvalidServer, coordinator.getStatus())
+        assertEquals(
+            ServerBoundSetupResult.InvalidServer,
+            coordinator.initialize(
+                SetupInitializeRequest(
+                    token = "bootstrap-token",
+                    username = "root",
+                    password = "correct-horse"
+                )
+            )
+        )
+        assertEquals(0, transportCalls.get())
+    }
+
+    @Test
+    fun successfulSaveAfterFailedRollbackRecoversSetupBinding() {
+        val scriptedPreferences = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+        )
+        val settings = ServerSettingsStore(
+            SharedPreferencesContext(context, scriptedPreferences),
+            RecordingBoundSessionStore(null)
+        )
+        settings.setBaseUrl(SERVER_A_URL)
+        scriptedPreferences.enqueueCommitFailureAfterDelegateCommit()
+        scriptedPreferences.enqueueCommitResult(false)
+        assertThrows(IllegalStateException::class.java) {
+            settings.setBaseUrl(SERVER_B_URL)
+        }
+
+        settings.setBaseUrl(SERVER_B_URL)
+
+        assertEquals(SERVER_B_IDENTITY, settings.getServerBinding()?.identity)
+        assertEquals(SERVER_B_URL, settings.getBaseUrl())
     }
 
     @Test
@@ -156,12 +307,14 @@ class ServerSettingsSecurityTest {
         )
         val settings = ServerSettingsStore(context, sessions)
         settings.setBaseUrl("https://server-a.example/api/v1/")
+        val before = settings.getServerBinding()
 
         assertThrows(IllegalStateException::class.java) {
             settings.setBaseUrl("https://server-b.example/api/v1/")
         }
 
         assertEquals("https://server-a.example/api/v1/", settings.getBaseUrl())
+        assertEquals(before, settings.getServerBinding())
         assertEquals("access-a", sessions.snapshot().tokens?.accessToken)
     }
 
@@ -208,10 +361,29 @@ private class SharedPreferencesContext(
 private open class ScriptedCommitSharedPreferences(
     private val delegate: SharedPreferences
 ) : SharedPreferences {
-    private val commitResults = ArrayDeque<Boolean>()
+    private data class CommitOutcome(
+        val reportsSuccess: Boolean,
+        val updatesDelegateFirst: Boolean
+    )
+
+    private val commitOutcomes = ArrayDeque<CommitOutcome>()
 
     fun enqueueCommitResult(result: Boolean) {
-        commitResults.addLast(result)
+        commitOutcomes.addLast(
+            CommitOutcome(
+                reportsSuccess = result,
+                updatesDelegateFirst = result
+            )
+        )
+    }
+
+    fun enqueueCommitFailureAfterDelegateCommit() {
+        commitOutcomes.addLast(
+            CommitOutcome(
+                reportsSuccess = false,
+                updatesDelegateFirst = true
+            )
+        )
     }
 
     override fun getAll() = delegate.getAll()
@@ -267,9 +439,17 @@ private open class ScriptedCommitSharedPreferences(
         }
 
         override fun commit(): Boolean {
-            val shouldCommit = if (commitResults.isEmpty()) true else commitResults.removeFirst()
-            if (!shouldCommit) return false
-            return delegate.commit()
+            val outcome = if (commitOutcomes.isEmpty()) {
+                CommitOutcome(reportsSuccess = true, updatesDelegateFirst = true)
+            } else {
+                commitOutcomes.removeFirst()
+            }
+            if (!outcome.updatesDelegateFirst) return outcome.reportsSuccess
+            val delegated = delegate.commit()
+            check(delegated || outcome.reportsSuccess) {
+                "Scripted commit expected the delegate to update memory before reporting failure"
+            }
+            return outcome.reportsSuccess && delegated
         }
 
         override fun apply() {

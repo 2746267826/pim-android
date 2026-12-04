@@ -1229,7 +1229,7 @@ class A02A04AcceptanceRedTest {
         val listResponse = NoteJson.encodeToString(
             NativeNotePageDtoApiResponse(
                 0,
-                NativeNotePageDto(listOf(summary), 0, 1),
+                NativeNotePageDto(items = listOf(summary), offset = 0, total = 1),
                 "ok",
                 timestamp,
             ),

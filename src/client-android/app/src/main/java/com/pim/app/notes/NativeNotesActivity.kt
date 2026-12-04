@@ -214,6 +214,7 @@ class NativeNotesActivity : ComponentActivity() {
                     legacyMigrationActions = legacyMigrationActions,
                     onRequestRecordingPermissions = { model.selectedId.value?.let { requestRecording(it) } },
                     onOpenRecordingSettings = ::openRecordingSettings,
+                    onReloadUploads = model::retryUploadsLoad,
                     onRetryLibraryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
                     onRefreshLibrary = model::refreshLibrary,
                     searchTarget = searchTarget,

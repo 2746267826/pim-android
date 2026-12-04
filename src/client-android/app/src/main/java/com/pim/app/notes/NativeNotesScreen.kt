@@ -65,6 +65,7 @@ fun NativeNotesScreen(
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
     onContinueRecording: (RecordingSession) -> Unit = {},
+    onReloadUploads: () -> Unit = {},
     onRetryLibraryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
     onRefreshLibrary: () -> Unit = {},
     deviceOffline: Boolean = false,
@@ -93,6 +94,7 @@ fun NativeNotesScreen(
                     onRefreshProcessing = onRefreshProcessing,
                     asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
                     onLegacyQuickNotes = legacyMigrationActions.open,
+                    onReloadUploads = onReloadUploads,
                     onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
                     onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline)
             } else key(note.id) {

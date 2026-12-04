@@ -45,6 +45,7 @@ internal fun NoteLibraryScreen(
     onLegacyQuickNotes: () -> Unit = {},
     cloudNotes: CloudNotesState = CloudNotesState(), onRefreshCloudNotes: () -> Unit = {},
     onOpenCloudNote: (String) -> Unit = {},
+    onReloadUploads: () -> Unit = {},
     onRetryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
     onRefreshNotes: () -> Unit = {},
     noteSearch: NoteSearchUiState = NoteSearchUiState(),
@@ -530,6 +531,7 @@ internal fun NoteLibraryScreen(
             focusTitle = uploadHistoryNoteId?.let { noteDisplayTitle(state, it) },
             onResume = onResumeUpload,
             onPause = onPauseUpload,
+            onReload = onReloadUploads,
             onShowAll = { uploadHistoryNoteId = null },
             onDismiss = { showUploadHistory = false },
         )

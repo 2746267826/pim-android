@@ -145,7 +145,9 @@ class CloudNoteWebContinuationGoldenTest {
                 )
                 val timestamp = "2026-11-05T00:00:00Z"
                 val page = NativeNotePageDto(
-                    listOf(cloudNoteSummary(manifest.versionId, manifest.noteId, input.document.title)), 0, 1,
+                    items = listOf(cloudNoteSummary(manifest.versionId, manifest.noteId, input.document.title)),
+                    offset = 0,
+                    total = 1,
                 )
                 val listResponse = json.encodeToString(NativeNotePageDtoApiResponse(0, page, "ok", timestamp))
                 val versionResponse = json.encodeToString(NoteMaterialVersionDtoApiResponse(0, version, "ok", timestamp))

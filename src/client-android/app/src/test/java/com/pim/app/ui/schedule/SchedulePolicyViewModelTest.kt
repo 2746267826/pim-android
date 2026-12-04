@@ -601,7 +601,6 @@ class SchedulePolicyViewModelTest {
         }
 
         override suspend fun login(body: com.pim.core.contract.LoginRequest) = error("not mocked")
-        override suspend fun register(body: com.pim.core.contract.RegisterRequest) = error("not mocked")
         override suspend fun refresh(body: com.pim.core.contract.RefreshRequest) = error("not mocked")
         override suspend fun getCalendars() = error("not mocked")
         override suspend fun createCalendar(body: com.pim.core.contract.CreateCalendarRequest) = error("not mocked")

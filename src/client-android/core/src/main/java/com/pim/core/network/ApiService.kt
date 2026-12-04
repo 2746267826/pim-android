@@ -99,7 +99,6 @@ import com.pim.core.contract.OutlookWriteResultApiResponse
 import com.pim.core.contract.QuickNoteDetailDtoApiResponse
 import com.pim.core.contract.QuickNoteListItemDtoPagedResultApiResponse
 import com.pim.core.contract.RefreshRequest
-import com.pim.core.contract.RegisterRequest
 import com.pim.core.contract.ReminderResponseApiResponse
 import com.pim.core.contract.ReminderResponseIReadOnlyListApiResponse
 import com.pim.core.contract.RestoreQuickNoteRequest
@@ -334,9 +333,6 @@ interface ApiService {
     // Auth
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponseApiResponse
-
-    @POST("auth/register")
-    suspend fun register(@Body request: RegisterRequest): AuthResponseApiResponse
 
     @POST("auth/refresh")
     suspend fun refresh(@Body request: RefreshRequest): Response<AuthResponseApiResponse>

@@ -243,9 +243,26 @@ class NoteUploadEngineTest {
             val files = source.files.mapIndexed { index, file -> NoteMaterialUploadFileDto(index, file.kind.name,
                 ((file.sizeBytes + size - 1) / size).toInt(), file.path, file.sha256, file.sizeBytes, parts.keys.filter { it.first == index }.map { it.second }) }
             val phase = if (unknownPhase) "Unexpected" else if (completed) { if (conflict) "Conflict" else "Uploaded" } else "Uploading"
-            return NoteMaterialUploadDtoApiResponse(0, NoteMaterialUploadDto(request?.baseVersionId, "2026-10-28T00:00:00Z",
-                if (conflict) otherHead else if (completed) source.versionId else request?.baseVersionId, "2026-11-01T00:00:00Z",
-                files, conflict && completed, completed && !conflict, limits, source.noteId, phase, source.versionId), "ok", "2026-10-28T00:00:00Z")
+            val upload = NoteMaterialUploadDto(
+                baseVersionId = request?.baseVersionId,
+                createdAt = "2026-10-28T00:00:00Z",
+                currentVersionId = if (conflict) {
+                    otherHead
+                } else if (completed) {
+                    source.versionId
+                } else {
+                    request?.baseVersionId
+                },
+                expiresAt = "2026-11-01T00:00:00Z",
+                files = files,
+                hasConflict = conflict && completed,
+                isCurrent = completed && !conflict,
+                limits = limits,
+                noteId = source.noteId,
+                phase = phase,
+                versionId = source.versionId,
+            )
+            return NoteMaterialUploadDtoApiResponse(0, upload, "ok", "2026-10-28T00:00:00Z")
         }
     }
 }

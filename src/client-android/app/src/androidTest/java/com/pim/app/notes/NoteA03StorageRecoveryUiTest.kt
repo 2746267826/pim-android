@@ -846,9 +846,9 @@ class NoteA03StorageRecoveryUiTest {
                 val version = NoteMaterialVersionDto(inputText, manifestText, upload)
                 val timestamp = "2026-12-03T00:00:00Z"
                 val page = NativeNotePageDto(
-                    listOf(cloudSummary(manifest.versionId, manifest.noteId, input.document.title)),
-                    0,
-                    1,
+                    items = listOf(cloudSummary(manifest.versionId, manifest.noteId, input.document.title)),
+                    offset = 0,
+                    total = 1,
                 )
                 val listResponse = json.encodeToString(
                     NativeNotePageDtoApiResponse(0, page, "ok", timestamp),

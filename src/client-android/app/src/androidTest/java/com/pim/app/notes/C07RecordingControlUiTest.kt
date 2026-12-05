@@ -58,6 +58,16 @@ class C07RecordingControlUiTest {
             assertTrue("所有录音阶段都应贴右侧", abs(current.right - active.right) < 1f)
             assertTrue("所有录音阶段都应保持在编辑区顶部", abs(current.top - active.top) < 1f)
         }
+        compose.runOnIdle {
+            recording = recording.copy(
+                session = recording.session!!.copy(phase = RecordingPhase.Recording),
+                autoResumed = true,
+            )
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val resumed = bounds("recording-pill")
+        assertTrue("自动续接状态也应贴右侧", abs(resumed.right - active.right) < 1f)
+        assertTrue("自动续接状态也应保持在编辑区顶部", abs(resumed.top - active.top) < 1f)
     }
 
     @Test fun C07NarrowEditorPinsRecordingControlToBottomLeftAndKeepsInsertionIndependent() {

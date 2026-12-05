@@ -351,7 +351,8 @@ class C16RecordingPlaybackMediaTest {
         compose.waitUntil(15_000) {
             controller.state.value.sessionId == id &&
                 controller.state.value.playing &&
-                controller.state.value.positionSamples >= 38_000L
+                controller.state.value.positionSamples >= 38_000L &&
+                transports.lastOrNull()?.nativeIsPlaying == true
         }
 
         val started = controller.state.value

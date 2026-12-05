@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.notes.NoteRecordingsSheet
@@ -98,14 +99,14 @@ class C16RecordingPlaybackMediaTest {
         compose.onAllNodesWithText("同一录音内部第 1 段", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("同一录音内部第 2 段", substring = true).assertCountEquals(0)
 
-        compose.onNodeWithTag("c16-playback-toggle-$id").performClick()
+        compose.onNodeWithTag("c16-playback-toggle-$id").performScrollTo().performClick()
         compose.waitUntil(15_000) {
             controller.state.value.playing && controller.state.value.positionSamples > 1_000L
         }
         assertEquals(128_000L, controller.state.value.totalSamples)
         assertEquals(2, controller.state.value.chunkCount)
 
-        compose.onNodeWithTag("c16-playback-toggle-$id").performClick()
+        compose.onNodeWithTag("c16-playback-toggle-$id").performScrollTo().performClick()
         compose.waitUntil(5_000) { controller.state.value.phase == RecordingPlaybackPhase.Paused }
         val frozen = controller.state.value.positionSamples
         val frozenTotal = controller.state.value.totalSamples
@@ -133,15 +134,15 @@ class C16RecordingPlaybackMediaTest {
         assertTrue(pausedTransport.lastSeekSamples >= 38_000L)
 
         compose.onNodeWithTag("c16-playback-rate-$id").assertTextContains("1×")
-        compose.onNodeWithTag("c16-playback-rate-$id").performClick()
+        compose.onNodeWithTag("c16-playback-rate-$id").performScrollTo().performClick()
         listOf("0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0").forEach { rate ->
             compose.onAllNodesWithTag("c16-playback-rate-option-$rate").assertCountEquals(1)
         }
-        compose.onNodeWithTag("c16-playback-rate-option-2.0").performClick()
+        compose.onNodeWithTag("c16-playback-rate-option-2.0").performScrollTo().performClick()
         compose.waitUntil(5_000) { controller.state.value.rate == 2f }
         compose.waitUntil(5_000) { transports.last().appliedSpeed == 2f }
 
-        compose.onNodeWithTag("c16-playback-toggle-$id").performClick()
+        compose.onNodeWithTag("c16-playback-toggle-$id").performScrollTo().performClick()
         compose.waitUntil(5_000) { controller.state.value.playing }
         assertTrue(controller.state.value.positionSamples >= 38_000L)
         compose.waitUntil(10_000) { controller.state.value.chunkIndex == 1 }
@@ -151,7 +152,7 @@ class C16RecordingPlaybackMediaTest {
         assertTrue(controller.state.value.positionSamples >= 64_000L)
         compose.onAllNodesWithTag("c16-playback-player-$id").assertCountEquals(1)
 
-        compose.onNodeWithTag("c16-playback-toggle-$id").performClick()
+        compose.onNodeWithTag("c16-playback-toggle-$id").performScrollTo().performClick()
         compose.waitUntil(5_000) { controller.state.value.phase == RecordingPlaybackPhase.Paused }
         progress.performSemanticsAction(SemanticsActions.SetProgress) { it(6_000f) }
         compose.waitUntil(5_000) { controller.state.value.positionSamples >= 95_000L }

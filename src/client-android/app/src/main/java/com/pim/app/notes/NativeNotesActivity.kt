@@ -44,9 +44,9 @@ class NativeNotesActivity : ComponentActivity() {
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
     private var exportSnapshot: NoteDocument? = null
     private var cameraUri: Uri? = null
-    private val recordingPlayback = RecordingPlaybackController { listener ->
-        MediaPlayerRecordingPlaybackTransport(listener)
-    }
+    private val recordingPlayback = RecordingPlaybackController(
+        transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
+    )
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         refreshRecordingPermissions()

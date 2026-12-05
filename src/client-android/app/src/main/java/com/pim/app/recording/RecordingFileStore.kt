@@ -189,7 +189,7 @@ class RecordingFileStore(private val root: File) {
                         !(session.phase == RecordingPhase.Interrupted && session.finalSavePending)
                     else -> false
                 }
-                val recovered = if (!failureWins) session else session.copy(
+                val recovered = if (failure == null || !failureWins) session else session.copy(
                     phase = RecordingPhase.Interrupted,
                     problem = failure.problem,
                     finalSavePending = true,

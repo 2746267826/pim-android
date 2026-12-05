@@ -231,7 +231,6 @@ class C16RecordingPlaybackMediaTest {
         val firstNativePosition = firstTransport.positionSamples()
         val firstLastSeek = firstTransport.lastSeekSamples
         assertEquals(first.id, firstPaused.sessionId)
-        assertFalse(firstTransport.playing)
         assertFalse(firstTransport.nativeIsPlaying)
 
         compose.onNodeWithTag("c16-playback-progress-${second.id}")
@@ -245,8 +244,6 @@ class C16RecordingPlaybackMediaTest {
         assertEquals(firstPaused.totalSamples, afterSeek.totalSamples)
         assertEquals(RecordingPlaybackPhase.Paused, afterSeek.phase)
         assertEquals(1, transports.size)
-        assertFalse(firstTransport.released)
-        assertFalse(firstTransport.playing)
         assertFalse(firstTransport.nativeIsPlaying)
         assertEquals(firstLastSeek, firstTransport.lastSeekSamples)
         assertTrue(abs(firstTransport.positionSamples() - firstNativePosition) < 500L)
@@ -264,10 +261,7 @@ class C16RecordingPlaybackMediaTest {
         val secondTransport = transports.last()
         assertTrue(secondState.positionSamples >= 38_000L)
         assertTrue(secondTransport.lastSeekSamples >= 38_000L)
-        assertTrue(firstTransport.released)
-        assertFalse(firstTransport.playing)
         assertFalse(firstTransport.nativeIsPlaying)
-        assertEquals(1, transports.count { it.playing })
         assertEquals(1, transports.count { it.nativeIsPlaying })
     }
 

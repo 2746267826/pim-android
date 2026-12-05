@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MicNone
@@ -15,17 +16,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
@@ -50,9 +55,12 @@ fun PimRecordingPill(
     onContinueInterrupted: (() -> Unit)? = null,
     onStartNew: (() -> Unit)? = null,
     canStartNew: Boolean = true,
+    compact: Boolean = false,
+    onExpandedHeightChange: (Dp) -> Unit = {},
 ) {
     val session = state.session ?: return
     val title = noteTitle.ifBlank { "未命名记录" }
+    val density = LocalDensity.current
     var expanded by rememberSaveable(session.id) { mutableStateOf(true) }
     var interactionCount by rememberSaveable(session.id) { mutableStateOf(0) }
 
@@ -73,6 +81,7 @@ fun PimRecordingPill(
         interactionCount++
     }
     if (!expanded) {
+        LaunchedEffect(session.id) { onExpandedHeightChange(0.dp) }
         CollapsedRecordingControl(
             state = state,
             session = session,
@@ -109,6 +118,10 @@ fun PimRecordingPill(
             },
             canStartNew = canStartNew,
             onCollapse = collapse,
+            compact = compact,
+            onMeasuredHeight = { heightPx ->
+                onExpandedHeightChange(with(density) { heightPx.toDp() })
+            },
             modifier = modifier,
         )
     }
@@ -230,6 +243,8 @@ private fun ExpandedRecordingControl(
     onStartNew: (() -> Unit)?,
     canStartNew: Boolean,
     onCollapse: () -> Unit,
+    compact: Boolean,
+    onMeasuredHeight: (Int) -> Unit,
     modifier: Modifier,
 ) {
     val d = PimTheme.dimensions
@@ -241,95 +256,185 @@ private fun ExpandedRecordingControl(
         RecordingPhase.Completed -> MaterialTheme.colorScheme.onSurfaceVariant
         RecordingPhase.Recording -> MaterialTheme.colorScheme.primary
     }
-    PimFloatingSurface(modifier.testTag("recording-pill")) {
-        Row(
-            Modifier.widthIn(max = 360.dp)
-                .defaultMinSize(minHeight = d.minimumTouchTarget)
-                .padding(start = d.spaceMedium, end = d.spaceExtraSmall, top = d.spaceSmall, bottom = d.spaceSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    PimFloatingSurface(
+        modifier = modifier.testTag("recording-pill"),
+        shape = if (compact) MaterialTheme.shapes.extraLarge else CircleShape,
+    ) {
+        if (compact) {
             Column(
-                Modifier.weight(1f, fill = false)
-                    .then(
-                        if (onDetails != null) {
-                            Modifier.clickable(
-                                onClickLabel = "查看本篇录音",
-                                onClick = onDetails,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ),
+                Modifier.defaultMinSize(minHeight = d.minimumTouchTarget)
+                    .onSizeChanged { onMeasuredHeight(it.height) }
+                    .padding(horizontal = d.spaceMedium, vertical = d.spaceSmall),
                 verticalArrangement = Arrangement.spacedBy(d.spaceExtraSmall),
             ) {
+                RecordingInfo(
+                    state = state,
+                    session = session,
+                    title = title,
+                    status = status,
+                    statusColor = statusColor,
+                    onDetails = onDetails,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RecordingActions(
+                        paused = paused,
+                        session = session,
+                        onPauseOrResume = onPauseOrResume,
+                        onContinueInterrupted = onContinueInterrupted,
+                        onStartNew = onStartNew,
+                        canStartNew = canStartNew,
+                        onCollapse = onCollapse,
+                    )
+                }
+            }
+        } else {
+            Row(
+                Modifier.widthIn(max = 360.dp)
+                    .defaultMinSize(minHeight = d.minimumTouchTarget)
+                    .onSizeChanged { onMeasuredHeight(it.height) }
+                    .padding(start = d.spaceMedium, end = d.spaceExtraSmall, top = d.spaceSmall, bottom = d.spaceSmall),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RecordingInfo(
+                    state = state,
+                    session = session,
+                    title = title,
+                    status = status,
+                    statusColor = statusColor,
+                    onDetails = onDetails,
+                    compact = false,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                RecordingActions(
+                    paused = paused,
+                    session = session,
+                    onPauseOrResume = onPauseOrResume,
+                    onContinueInterrupted = onContinueInterrupted,
+                    onStartNew = onStartNew,
+                    canStartNew = canStartNew,
+                    onCollapse = onCollapse,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordingInfo(
+    state: RecordingState,
+    session: RecordingSession,
+    title: String,
+    status: String,
+    statusColor: Color,
+    onDetails: (() -> Unit)?,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val d = PimTheme.dimensions
+    Column(
+        modifier.then(
+            if (onDetails != null) {
+                Modifier.clickable(
+                    onClickLabel = "查看本篇录音",
+                    onClick = onDetails,
+                )
+            } else {
+                Modifier
+            },
+        ),
+        verticalArrangement = Arrangement.spacedBy(d.spaceExtraSmall),
+    ) {
+        Text(
+            title,
+            Modifier.testTag("recording-title"),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = if (compact) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
+        ) {
+            RecordingWaveform(
+                state = state,
+                session = session,
+                accessibilityLabel = waveformAccessibilityLabel(session),
+                modifier = Modifier.size(d.recordingWaveWidth, d.recordingWaveHeight)
+                    .testTag("recording-pill-waveform"),
+            )
+            Text(
+                recordingDuration(session.durationMillis),
+                Modifier.testTag("recording-duration"),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+            if (!compact) {
                 Text(
-                    title,
-                    Modifier.testTag("recording-title"),
-                    style = MaterialTheme.typography.titleSmall,
+                    status,
+                    Modifier.testTag("recording-state"),
+                    color = statusColor,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(d.spaceSmall),
-                ) {
-                    RecordingWaveform(
-                        state = state,
-                        session = session,
-                        accessibilityLabel = waveformAccessibilityLabel(session),
-                        modifier = Modifier.size(d.recordingWaveWidth, d.recordingWaveHeight)
-                            .testTag("recording-pill-waveform"),
-                    )
-                    Text(
-                        recordingDuration(session.durationMillis),
-                        Modifier.testTag("recording-duration"),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                    )
-                    Text(
-                        status,
-                        Modifier.testTag("recording-state"),
-                        color = statusColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (session.active) {
-                IconButton(
-                    onClick = onPauseOrResume,
-                    modifier = Modifier.size(d.minimumTouchTarget).testTag("recording-pause-resume"),
-                ) {
-                    Icon(
-                        if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                        if (paused) "继续录音" else "暂停录音",
-                    )
-                }
-            } else if (session.phase == RecordingPhase.Interrupted && session.canContinue && onContinueInterrupted != null) {
-                IconButton(
-                    onClick = onContinueInterrupted,
-                    modifier = Modifier.size(d.minimumTouchTarget).testTag("recording-continue"),
-                ) {
-                    Icon(Icons.Default.PlayArrow, "继续本次录音")
-                }
-            }
-            if (!session.active && onStartNew != null) {
-                IconButton(
-                    onClick = onStartNew,
-                    enabled = canStartNew,
-                    modifier = Modifier.size(d.minimumTouchTarget).testTag("note-start-recording"),
-                ) {
-                    Icon(Icons.Default.MicNone, "开始新录音")
-                }
-            }
-            IconButton(
-                onClick = onCollapse,
-                modifier = Modifier.size(d.minimumTouchTarget).testTag("recording-collapse"),
-            ) {
-                Icon(Icons.Default.KeyboardArrowDown, "收起录音控件")
             }
         }
+        if (compact) {
+            Text(
+                status,
+                Modifier.testTag("recording-state"),
+                color = statusColor,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordingActions(
+    paused: Boolean,
+    session: RecordingSession,
+    onPauseOrResume: () -> Unit,
+    onContinueInterrupted: (() -> Unit)?,
+    onStartNew: (() -> Unit)?,
+    canStartNew: Boolean,
+    onCollapse: () -> Unit,
+) {
+    val d = PimTheme.dimensions
+    if (session.active) {
+        IconButton(
+            onClick = onPauseOrResume,
+            modifier = Modifier.size(d.minimumTouchTarget).testTag("recording-pause-resume"),
+        ) {
+            Icon(
+                if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                if (paused) "继续录音" else "暂停录音",
+            )
+        }
+    } else if (session.phase == RecordingPhase.Interrupted && session.canContinue && onContinueInterrupted != null) {
+        IconButton(
+            onClick = onContinueInterrupted,
+            modifier = Modifier.size(d.minimumTouchTarget).testTag("recording-continue"),
+        ) {
+            Icon(Icons.Default.PlayArrow, "继续本次录音")
+        }
+    }
+    if (!session.active && onStartNew != null) {
+        IconButton(
+            onClick = onStartNew,
+            enabled = canStartNew,
+            modifier = Modifier.size(d.minimumTouchTarget).testTag("note-start-recording"),
+        ) {
+            Icon(Icons.Default.MicNone, "开始新录音")
+        }
+    }
+    IconButton(
+        onClick = onCollapse,
+        modifier = Modifier.size(d.minimumTouchTarget).testTag("recording-collapse"),
+    ) {
+        Icon(Icons.Default.KeyboardArrowDown, "收起录音控件")
     }
 }
 

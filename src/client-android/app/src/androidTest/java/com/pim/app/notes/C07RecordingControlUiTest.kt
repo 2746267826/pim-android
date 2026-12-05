@@ -188,6 +188,146 @@ class C07RecordingControlUiTest {
         compose.onNodeWithTag("note-insert-photo").assertExists()
     }
 
+    @Test fun C07Narrow320InterruptedShowsDurationAndStatusWithAllActions() {
+        val document = NoteDocument.create().withTitle("C07 窄屏可续中断")
+        val interrupted = session(document.id).copy(
+            id = UUID.randomUUID().toString(),
+            createdAtMillis = 1,
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Input,
+            currentSegment = 1,
+            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 16_000)),
+        )
+        var continued: RecordingSession? = null
+        var startedNoteId: String? = null
+        compose.mainClock.autoAdvance = false
+        renderEditor(
+            document,
+            320.dp,
+            800.dp,
+            onContinueRecording = { continued = it },
+            onRecord = { startedNoteId = it },
+        ) { RecordingState(session = interrupted) }
+        advanceFrames(3)
+
+        val pill = bounds("recording-pill")
+        val insert = bounds("note-insert-menu")
+        val viewport = bounds("note-document")
+        assertFalse("窄屏可续中断浮层不能与插入入口相交", pill.overlaps(insert))
+        assertTrue("窄屏浮层应保持在插入入口左侧", pill.right <= insert.left)
+        assertFalse("窄屏展开浮层不能与正文视口相交", pill.overlaps(viewport))
+        assertTrue("窄屏正文视口必须结束在浮层上方", viewport.bottom <= pill.top)
+
+        compose.onNodeWithTag("recording-title", useUnmergedTree = true)
+            .assertTextEquals(document.title)
+        val duration = compose.onNodeWithTag("recording-duration", useUnmergedTree = true)
+            .assertTextEquals("00:00:01")
+            .fetchSemanticsNode().boundsInRoot
+        val state = compose.onNodeWithTag("recording-state", useUnmergedTree = true)
+            .assertTextEquals("录音已中断 · 可继续")
+            .fetchSemanticsNode().boundsInRoot
+        listOf("recording-duration" to duration, "recording-state" to state).forEach { (tag, text) ->
+            assertTrue(
+                "$tag 必须完整落在浮层内",
+                text.left >= pill.left && text.right <= pill.right &&
+                    text.top >= pill.top && text.bottom <= pill.bottom,
+            )
+            assertTrue("$tag 必须有可读尺寸", text.width > 0f && text.height > 0f)
+        }
+        compose.onNodeWithTag("recording-pill-waveform", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("recording-continue").assertHasClickAction().assertIsEnabled()
+        compose.onNodeWithTag("note-start-recording").assertHasClickAction().assertIsEnabled()
+        compose.onNodeWithTag("recording-collapse").assertHasClickAction().assertIsEnabled()
+
+        fun ensureExpanded() {
+            if (compose.onAllNodesWithTag("recording-pill-collapsed").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithTag("recording-pill-collapsed").performClick()
+                compose.mainClock.advanceTimeByFrame()
+            }
+        }
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("note-start-recording").performClick()
+        compose.waitUntil(15_000) { startedNoteId == document.id }
+        compose.waitForIdle()
+        ensureExpanded()
+        compose.onNodeWithTag("recording-continue").performClick()
+        compose.waitUntil(15_000) { continued != null }
+        assertEquals(interrupted.id, continued?.id)
+        compose.waitForIdle()
+        ensureExpanded()
+        compose.onNodeWithTag("recording-collapse").performClick()
+        assertCollapsedCircle()
+        assertTrue(
+            "折叠后应释放窄屏正文视口预留",
+            bounds("note-document").bottom > viewport.bottom,
+        )
+        compose.onNodeWithTag("note-insert-menu").assertHasClickAction().assertIsEnabled().performClick()
+        compose.onNodeWithTag("note-insert-photo").assertExists()
+    }
+
+    @Test fun C07BodyAndOverlayContinueAgreeOnDisplayedSession() {
+        val document = NoteDocument.create().withTitle("C07 正文续录目标")
+        val displayed = session(document.id).copy(
+            id = UUID.randomUUID().toString(),
+            createdAtMillis = 1,
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Input,
+            currentSegment = 1,
+            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 16_000)),
+        )
+        val later = session(document.id).copy(
+            id = UUID.randomUUID().toString(),
+            createdAtMillis = 2,
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Input,
+            currentSegment = 1,
+            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 32_000)),
+        )
+        var recording by mutableStateOf(
+            RecordingState(session = displayed, archives = listOf(RecordingArchive(later.id, later))),
+        )
+        val continued = mutableListOf<RecordingSession>()
+        compose.mainClock.autoAdvance = false
+        renderEditor(document, 1200.dp, 800.dp, onContinueRecording = { continued += it }) { recording }
+        advanceFrames(2)
+
+        compose.onNodeWithTag("note-interrupted-recording")
+            .assertIsDisplayed()
+            .assertTextContains("00:00:01", substring = true)
+        compose.onNodeWithTag("note-continue-interrupted-recording-label", useUnmergedTree = true)
+            .assertTextContains("00:00:01", substring = true)
+        compose.onNodeWithTag("recording-title", useUnmergedTree = true)
+            .assertTextEquals(document.title)
+        compose.onNodeWithTag("recording-duration", useUnmergedTree = true)
+            .assertTextEquals("00:00:01")
+        compose.onNodeWithTag("recording-state", useUnmergedTree = true)
+            .assertTextEquals("录音已中断 · 可继续")
+
+        compose.onNodeWithTag("note-continue-interrupted-recording-alert")
+            .assertIsDisplayed()
+            .performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(15_000) { continued.size == 1 }
+        assertEquals("正文提示必须续接浮层展示的 A", displayed.id, continued.single().id)
+        compose.waitForIdle()
+
+        if (compose.onAllNodesWithTag("recording-pill-collapsed").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("recording-pill-collapsed").performClick()
+            compose.mainClock.advanceTimeByFrame()
+        }
+        compose.onNodeWithTag("recording-continue").performClick()
+        compose.waitUntil(15_000) { continued.size == 2 }
+        assertEquals(
+            "正文与浮层的继续动作必须指向同一条会话 A",
+            listOf(displayed.id, displayed.id),
+            continued.map { it.id },
+        )
+        compose.runOnIdle {
+            assertEquals(RecordingPhase.Interrupted, later.phase)
+            assertEquals(later, recording.archives.single().session)
+        }
+    }
+
     @Test fun C07ExpandedShowsOwningTitleDurationAndLatestPhase() {
         val session = session(noteId = UUID.randomUUID().toString())
         var state by mutableStateOf(RecordingState(session = session, peaks = listOf(.25f, .5f, .75f), autoResumed = true))
@@ -297,6 +437,7 @@ class C07RecordingControlUiTest {
         width: Dp,
         height: Dp,
         onContinueRecording: (RecordingSession) -> Unit = {},
+        onRecord: (String) -> Unit = {},
         recordingState: @Composable () -> RecordingState,
     ) {
         compose.setContent {
@@ -325,7 +466,7 @@ class C07RecordingControlUiTest {
                         onRetry = {},
                         photoFile = { _, _ -> error("No photo") },
                         onInsertPhoto = { _, _, _ -> },
-                        onRecord = {},
+                        onRecord = onRecord,
                         onPauseResume = {},
                         onFinish = {},
                         onPlaybackToggle = {},

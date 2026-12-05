@@ -135,6 +135,10 @@ fun NativeNotesScreen(
                 val sessions = (listOfNotNull(ownSession) + recording.archives.mapNotNull { it.session }).distinctBy { it.id }
                     .filter { it.noteId == note.id }.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
                 val ownInterrupted = sessions.lastOrNull { it.canContinue }
+                val displayedInterrupted = ownSession?.takeIf { it.canContinue }
+                // A displayed session owns the page's continue action; only the entry state falls
+                // back to the latest recoverable session.
+                val bodyInterrupted = displayedInterrupted ?: ownInterrupted?.takeIf { ownSession == null }
                 val latest = materials.entries.firstOrNull { it.noteId == note.id }
                 val bodySync = noteBodySyncStatus(
                     uploads.jobs,
@@ -192,8 +196,16 @@ fun NativeNotesScreen(
 
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val wide = maxWidth >= d.noteWideBreakpoint
-                    val recordingTopClearance = d.spaceLarge + d.minimumTouchTarget +
-                        d.spaceSmall * 2 + d.spaceSmall
+                    var expandedRecordingHeight by remember(note.id, ownSession?.id) { mutableStateOf(0.dp) }
+                    val recordingTopClearance = maxOf(
+                        d.spaceLarge + d.minimumTouchTarget + d.spaceSmall * 2 + d.spaceSmall,
+                        expandedRecordingHeight + d.spaceLarge + d.spaceSmall,
+                    )
+                    val recordingBottomClearance = maxOf(
+                        dockClearance,
+                        expandedRecordingHeight + d.spaceLarge + d.spaceSmall,
+                    )
+                    val editorBottomClearance = if (wide) dockClearance else recordingBottomClearance
                     val narrowRecordingMaxWidth = (maxWidth - d.spaceLarge * 2 -
                         d.minimumTouchTarget - d.spaceSmall).coerceAtLeast(d.minimumTouchTarget)
                     val recordingControlModifier = if (wide) {
@@ -209,7 +221,7 @@ fun NativeNotesScreen(
                         Row(
                             Modifier.fillMaxSize().padding(
                                 top = if (wide) recordingTopClearance else 0.dp,
-                                bottom = dockClearance,
+                                bottom = editorBottomClearance,
                             ),
                         ) {
                             if (wide) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
@@ -268,9 +280,11 @@ fun NativeNotesScreen(
                                         recording.problem?.takeIf { ownSession != null }?.let {
                                             PimStatusBanner(it.message, PimStatusTone.Error)
                                         }
-                                        ownInterrupted?.takeIf { !ownActive }?.let { interrupted ->
+                                        bodyInterrupted?.takeIf { !ownActive }?.let { interrupted ->
+                                            val interruptedDuration = recordingDuration(interrupted.durationMillis)
                                             PimStatusBanner(
-                                                "这条录音已中断，已保存的材料保留。继续会沿用原录音编号并追加内部段；也可以开始新录音。",
+                                                "这条录音已中断（累计 $interruptedDuration），已保存的材料保留。" +
+                                                    "继续会沿用原录音编号并追加内部段；也可以开始新录音。",
                                                 PimStatusTone.Warning,
                                                 Modifier.testTag("note-interrupted-recording"),
                                             )
@@ -278,7 +292,12 @@ fun NativeNotesScreen(
                                                 onClick = { afterInput { onContinueRecording(interrupted) } },
                                                 enabled = saved && !busy && !committing && !recording.preparing,
                                                 modifier = Modifier.testTag("note-continue-interrupted-recording-alert"),
-                                            ) { Text("继续本次录音", modifier = Modifier.testTag("note-continue-interrupted-recording-label")) }
+                                            ) {
+                                                Text(
+                                                    "继续本次录音（$interruptedDuration）",
+                                                    modifier = Modifier.testTag("note-continue-interrupted-recording-label"),
+                                                )
+                                            }
                                         }
                                         sessions.filter {
                                             !it.canContinue && it.phase == RecordingPhase.Interrupted &&
@@ -383,7 +402,6 @@ fun NativeNotesScreen(
                             else afterInput { onRecord(it.id) }
                         }
                         if (ownSession != null) {
-                            val displayedInterrupted = ownSession.takeIf { it.canContinue }
                             PimRecordingPill(
                                 state = recording,
                                 noteTitle = note.title,
@@ -394,6 +412,8 @@ fun NativeNotesScreen(
                                 },
                                 onStartNew = startRecording,
                                 canStartNew = canRecordNow,
+                                compact = !wide,
+                                onExpandedHeightChange = { expandedRecordingHeight = it },
                                 modifier = recordingControlModifier,
                             )
                         } else {
@@ -416,7 +436,7 @@ fun NativeNotesScreen(
                             modifier = Modifier.align(Alignment.BottomEnd).padding(d.spaceLarge),
                         )
                             if (showTextTools) NoteTextToolbar(editor, Modifier.align(Alignment.BottomCenter)
-                                .padding(horizontal = d.spaceLarge).padding(bottom = d.noteDockClearance))
+                                .padding(horizontal = d.spaceLarge).padding(bottom = editorBottomClearance))
                         }
                     }
                     NoteEditorTopBar(saved, note.id in state.errors, busy || committing, preview,

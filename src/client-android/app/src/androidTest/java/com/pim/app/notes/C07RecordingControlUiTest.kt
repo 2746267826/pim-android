@@ -142,8 +142,14 @@ class C07RecordingControlUiTest {
         assertFalse("展开浮层不能与正文视口相交", pill.overlaps(viewport))
         assertTrue("正文视口必须从浮层下方开始", viewport.top >= pill.bottom)
 
+        compose.mainClock.autoAdvance = true
         compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("note-document-end"))
+        compose.mainClock.autoAdvance = false
+        if (compose.onAllNodesWithTag("recording-pill-collapsed").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("recording-pill-collapsed").performClick()
+        }
         advanceFrames(1)
+        compose.onNodeWithTag("recording-title").assertExists()
         val scrolledPill = bounds("recording-pill")
         val scrolledViewport = bounds("note-document")
         assertFalse("正文滚动后浮层仍不能与视口相交", scrolledPill.overlaps(scrolledViewport))
@@ -174,6 +180,7 @@ class C07RecordingControlUiTest {
         compose.onNodeWithTag("recording-pill-collapsed").performClick()
         advanceFrames(1)
         compose.onNodeWithTag("recording-title").assertExists()
+        compose.mainClock.autoAdvance = true
         compose.onNodeWithTag("note-insert-menu").assertHasClickAction().performClick()
         compose.onNodeWithTag("note-insert-photo").assertExists()
     }

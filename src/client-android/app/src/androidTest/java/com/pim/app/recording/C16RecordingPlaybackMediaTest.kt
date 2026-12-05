@@ -361,6 +361,7 @@ class C16RecordingPlaybackMediaTest {
         assertTrue(started.positionSamples < 64_000L)
         assertTrue(startedTransport.lastSeekSamples >= 38_000L)
         assertEquals(1, transports.count { it.nativeIsPlaying })
+        controller.stop()
     }
 
     private fun fixtureSession(): RecordingSession {

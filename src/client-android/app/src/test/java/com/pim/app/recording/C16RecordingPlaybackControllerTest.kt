@@ -40,6 +40,8 @@ class C16RecordingPlaybackControllerTest {
             private set
         var pauseCalls: Int = 0
             private set
+        var setRateCalls: Int = 0
+            private set
         private var baseSamples: Long = 0L
         private var baseAtMillis: Long = 0L
 
@@ -78,6 +80,8 @@ class C16RecordingPlaybackControllerTest {
             baseSamples = audibleSamples()
             baseAtMillis = clock.nowMillis
             this.rate = rate
+            setRateCalls++
+            playing = true
         }
 
         override fun positionSamples(): Long = audibleSamples()
@@ -295,5 +299,98 @@ class C16RecordingPlaybackControllerTest {
         assertFalse(RecordingPlaybackController.captureActive(
             recording.copy(session = session.copy(phase = RecordingPhase.Paused)),
         ))
+    }
+
+    @Test
+    fun c16SeekingUnplayedSessionDoesNotMoveTheActiveSession() {
+        val harness = Harness()
+        val first = session(listOf(80_000L))
+        val second = session(listOf(80_000L))
+
+        assertTrue(harness.controller.play(first, files(first)))
+        harness.clock.advance(1_000L)
+        harness.controller.tick()
+        assertTrue(harness.controller.pause())
+
+        val paused = harness.controller.state.value
+        val firstTransport = harness.transports.single()
+        assertEquals(first.id, paused.sessionId)
+        assertEquals(16_000L, paused.positionSamples)
+        assertEquals(RecordingPlaybackPhase.Paused, paused.phase)
+        assertFalse(firstTransport.playing)
+        assertNull(firstTransport.lastSeekSamples)
+
+        assertTrue(harness.controller.seekTo(40_000L))
+
+        val afterSeek = harness.controller.state.value
+        assertEquals(first.id, afterSeek.sessionId)
+        assertEquals(paused.positionSamples, afterSeek.positionSamples)
+        assertEquals(paused.totalSamples, afterSeek.totalSamples)
+        assertEquals(RecordingPlaybackPhase.Paused, afterSeek.phase)
+        assertEquals(1, harness.transports.size)
+        assertFalse(firstTransport.released)
+        assertFalse(firstTransport.playing)
+        assertNull(firstTransport.lastSeekSamples)
+
+        assertTrue(harness.controller.play(second, files(second)))
+
+        val secondState = harness.controller.state.value
+        val secondTransport = harness.transports.last()
+        assertEquals(second.id, secondState.sessionId)
+        assertEquals(40_000L, secondState.positionSamples)
+        assertEquals(40_000L, secondTransport.startSamples)
+        assertEquals(40_000L, secondTransport.positionSamples())
+        assertTrue(firstTransport.released)
+        assertFalse(firstTransport.playing)
+        assertEquals(1, harness.transports.count { it.playing })
+    }
+
+    @Test
+    fun c16RateChangeWhilePausedStaysPausedAndAppliesOnResume() {
+        val harness = Harness()
+        val session = session(listOf(32_000L, 32_000L))
+
+        assertTrue(harness.controller.play(session, files(session)))
+        harness.clock.advance(1_000L)
+        harness.controller.tick()
+        assertTrue(harness.controller.pause())
+
+        val paused = harness.controller.state.value
+        val transport = harness.transports.single()
+        val setRateCalls = transport.setRateCalls
+        assertEquals(16_000L, paused.positionSamples)
+        assertFalse(transport.playing)
+
+        assertTrue(harness.controller.setRate(2f))
+
+        val afterRate = harness.controller.state.value
+        assertEquals(2f, afterRate.rate)
+        assertEquals(RecordingPlaybackPhase.Paused, afterRate.phase)
+        assertEquals(paused.positionSamples, afterRate.positionSamples)
+        assertEquals(paused.totalSamples, afterRate.totalSamples)
+        assertFalse(transport.playing)
+        assertEquals(setRateCalls, transport.setRateCalls)
+
+        harness.clock.advance(1_000L)
+        harness.controller.tick()
+        assertEquals(paused.positionSamples, harness.controller.state.value.positionSamples)
+        assertFalse(transport.playing)
+
+        assertTrue(harness.controller.resume())
+        assertEquals(RecordingPlaybackPhase.Playing, harness.controller.state.value.phase)
+        assertEquals(2f, transport.rate)
+        assertTrue(transport.playing)
+
+        harness.clock.advance(1_000L)
+        harness.controller.tick()
+
+        val nextChunk = harness.controller.state.value
+        val nextTransport = harness.transports.last()
+        assertEquals(1, nextChunk.chunkIndex)
+        assertEquals(32_000L, nextChunk.positionSamples)
+        assertEquals(2f, nextChunk.rate)
+        assertEquals(2f, nextTransport.rate)
+        assertTrue(nextTransport.playing)
+        assertEquals(1, harness.transports.count { it.playing })
     }
 }

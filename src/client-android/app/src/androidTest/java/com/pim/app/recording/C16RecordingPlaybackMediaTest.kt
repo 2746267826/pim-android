@@ -26,6 +26,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -140,15 +141,26 @@ class C16RecordingPlaybackMediaTest {
         }
         compose.onNodeWithTag("c16-playback-rate-option-2.0").performScrollTo().performClick()
         compose.waitUntil(5_000) { controller.state.value.rate == 2f }
-        compose.waitUntil(5_000) { transports.last().appliedSpeed == 2f }
+        val pausedPositionBeforeRate = controller.state.value.positionSamples
+        val nativePositionBeforeRate = pausedTransport.positionSamples()
+        val rateChangedAt = SystemClock.elapsedRealtime()
+        compose.waitUntil(2_000) { SystemClock.elapsedRealtime() >= rateChangedAt + 900L }
+        assertEquals(RecordingPlaybackPhase.Paused, controller.state.value.phase)
+        assertEquals(pausedPositionBeforeRate, controller.state.value.positionSamples)
+        assertFalse(pausedTransport.nativeIsPlaying)
+        assertTrue(abs(pausedTransport.positionSamples() - nativePositionBeforeRate) < 500L)
 
         compose.onNodeWithTag("c16-playback-toggle-$id").performScrollTo().performClick()
         compose.waitUntil(5_000) { controller.state.value.playing }
+        compose.waitUntil(5_000) { pausedTransport.nativeIsPlaying }
+        compose.waitUntil(5_000) { pausedTransport.appliedSpeed == 2f }
         assertTrue(controller.state.value.positionSamples >= 38_000L)
+        compose.waitUntil(10_000) { controller.state.value.positionSamples > pausedPositionBeforeRate + 4_000L }
         compose.waitUntil(10_000) { controller.state.value.chunkIndex == 1 }
         assertEquals(session.id, controller.state.value.sessionId)
         assertEquals(2, controller.state.value.chunkCount)
         assertEquals(2f, controller.state.value.rate)
+        assertEquals(2f, transports.last().appliedSpeed)
         assertTrue(controller.state.value.positionSamples >= 64_000L)
         compose.onAllNodesWithTag("c16-playback-player-$id").assertCountEquals(1)
 
@@ -157,6 +169,106 @@ class C16RecordingPlaybackMediaTest {
         progress.performSemanticsAction(SemanticsActions.SetProgress) { it(6_000f) }
         compose.waitUntil(5_000) { controller.state.value.positionSamples >= 95_000L }
         compose.waitUntil(5_000) { transports.last().lastSeekSamples >= 30_000L }
+    }
+
+    @Test
+    fun c16SeekingUnplayedSessionDoesNotMoveTheActiveSession() {
+        val first = fixtureSession()
+        val second = fixtureSession()
+        val firstFiles = fixtureFiles(first)
+        val secondFiles = fixtureFiles(second)
+        val transports = mutableListOf<MediaPlayerRecordingPlaybackTransport>()
+        val controller = RecordingPlaybackController(
+            transportFactory = { listener ->
+                MediaPlayerRecordingPlaybackTransport(listener).also { transports += it }
+            },
+            clock = { SystemClock.elapsedRealtime() },
+        )
+
+        compose.setContent {
+            val playback by controller.state.collectAsState()
+            LaunchedEffect(playback.playing) {
+                while (controller.state.value.playing) {
+                    controller.tick()
+                    delay(50)
+                }
+            }
+            PimTheme {
+                NoteRecordingsSheet(
+                    sessions = listOf(first, second),
+                    recording = RecordingState(),
+                    onDismiss = {},
+                    onPauseResume = {},
+                    onStop = {},
+                    playback = playback,
+                    onPlaybackToggle = { session ->
+                        controller.toggle(
+                            session,
+                            if (session.id == first.id) firstFiles else secondFiles,
+                        )
+                    },
+                    onPlaybackSeek = { controller.seekTo(it) },
+                    onPlaybackRate = controller::setRate,
+                    recordingAudioFiles = { session ->
+                        if (session.id == first.id) firstFiles else secondFiles
+                    },
+                )
+            }
+        }
+
+        compose.waitForIdle()
+        compose.onNodeWithTag("c16-playback-toggle-${first.id}").performScrollTo().performClick()
+        compose.waitUntil(15_000) {
+            controller.state.value.sessionId == first.id &&
+                controller.state.value.playing &&
+                controller.state.value.positionSamples > 1_000L
+        }
+        compose.onNodeWithTag("c16-playback-toggle-${first.id}").performScrollTo().performClick()
+        compose.waitUntil(5_000) { controller.state.value.phase == RecordingPlaybackPhase.Paused }
+
+        val firstPaused = controller.state.value
+        val firstTransport = transports.single()
+        val firstNativePosition = firstTransport.positionSamples()
+        val firstLastSeek = firstTransport.lastSeekSamples
+        assertEquals(first.id, firstPaused.sessionId)
+        assertFalse(firstTransport.playing)
+        assertFalse(firstTransport.nativeIsPlaying)
+
+        compose.onNodeWithTag("c16-playback-progress-${second.id}")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(2_500f) }
+        compose.waitForIdle()
+
+        val afterSeek = controller.state.value
+        assertEquals(first.id, afterSeek.sessionId)
+        assertEquals(firstPaused.positionSamples, afterSeek.positionSamples)
+        assertEquals(firstPaused.totalSamples, afterSeek.totalSamples)
+        assertEquals(RecordingPlaybackPhase.Paused, afterSeek.phase)
+        assertEquals(1, transports.size)
+        assertFalse(firstTransport.released)
+        assertFalse(firstTransport.playing)
+        assertFalse(firstTransport.nativeIsPlaying)
+        assertEquals(firstLastSeek, firstTransport.lastSeekSamples)
+        assertTrue(abs(firstTransport.positionSamples() - firstNativePosition) < 500L)
+
+        val secondRange = compose.onNodeWithTag("c16-playback-progress-${second.id}")
+            .fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(2_500f, secondRange.current, 100f)
+
+        compose.onNodeWithTag("c16-playback-toggle-${second.id}").performScrollTo().performClick()
+        compose.waitUntil(15_000) {
+            controller.state.value.sessionId == second.id && controller.state.value.playing
+        }
+
+        val secondState = controller.state.value
+        val secondTransport = transports.last()
+        assertTrue(secondState.positionSamples >= 38_000L)
+        assertTrue(secondTransport.lastSeekSamples >= 38_000L)
+        assertTrue(firstTransport.released)
+        assertFalse(firstTransport.playing)
+        assertFalse(firstTransport.nativeIsPlaying)
+        assertEquals(1, transports.count { it.playing })
+        assertEquals(1, transports.count { it.nativeIsPlaying })
     }
 
     private fun fixtureSession(): RecordingSession {
@@ -175,8 +287,9 @@ class C16RecordingPlaybackMediaTest {
 
     private fun fixtureFiles(session: RecordingSession): List<File> {
         val fixture = assetContext.assets.open("recording/c16-playback-fixture.wav").use { it.readBytes() }
+        val sessionDirectory = File(directory, session.id).apply { check(mkdirs()) }
         return session.chunks.map { chunk ->
-            File(directory, chunk.fileName).apply { writeBytes(fixture) }
+            File(sessionDirectory, chunk.fileName).apply { writeBytes(fixture) }
         }
     }
 

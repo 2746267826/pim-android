@@ -20,6 +20,8 @@ internal class MediaPlayerRecordingPlaybackTransport(
         private set
     internal val appliedSpeed: Float?
         get() = runCatching { player?.playbackParams?.speed }.getOrNull()
+    internal val nativeIsPlaying: Boolean
+        get() = runCatching { player?.isPlaying == true }.getOrDefault(false)
 
     override fun load(file: File, startSamples: Long, totalSamples: Long, rate: Float) {
         release()

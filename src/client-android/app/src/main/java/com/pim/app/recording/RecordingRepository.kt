@@ -104,7 +104,11 @@ class RecordingRepository internal constructor(
                 runCatching { store.markFinalSaveFailure(failed.id, RecordingProblem.Storage) }
             }
             mutableState.value = state.value.copy(
-                session = engine?.session?.copy(phase = RecordingPhase.Interrupted, problem = RecordingProblem.Storage),
+                session = engine?.session?.copy(
+                    phase = RecordingPhase.Interrupted,
+                    problem = RecordingProblem.Storage,
+                    finalSavePending = true,
+                ),
                 preparing = false,
                 peaks = emptyList(),
                 problem = RecordingProblem.Storage,

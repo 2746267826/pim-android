@@ -76,7 +76,11 @@ internal class RecordingEngine private constructor(
     fun reopenInterrupted() {
         check(session.phase == RecordingPhase.Interrupted)
         check(session.problem != RecordingProblem.Damaged)
-        session = session.copy(phase = RecordingPhase.Recording, problem = null)
+        session = session.copy(
+            phase = RecordingPhase.Recording,
+            problem = null,
+            finalSavePending = session.finalSavePending || session.problem == RecordingProblem.Storage,
+        )
         store.save(session)
         sinceCheckpoint = 0
     }
@@ -84,17 +88,30 @@ internal class RecordingEngine private constructor(
     fun finish(problem: RecordingProblem? = null) {
         if (!session.active) {
             if (problem != null && session.phase == RecordingPhase.Interrupted && problem != session.problem) {
-                session = session.copy(problem = problem)
+                session = session.copy(
+                    problem = problem,
+                    finalSavePending = session.finalSavePending || problem == RecordingProblem.Storage,
+                )
                 store.save(session)
             }
             return
         }
         var failure = problem
+        if (failure == null && session.samples > 0) {
+            session = session.copy(finalSavePending = true)
+            try {
+                store.markFinalizationIntent(session.id)
+            } catch (_: Exception) {
+                failure = RecordingProblem.Storage
+            }
+        }
         try { closeChunk() } catch (_: Exception) { failure = RecordingProblem.Storage }
         if (session.samples == 0L && failure == null) failure = RecordingProblem.Empty
         session = session.copy(
             phase = if (failure == null) RecordingPhase.Completed else RecordingPhase.Interrupted,
-            problem = failure
+            problem = failure,
+            finalSavePending = if (failure == null) false
+            else session.finalSavePending || failure == RecordingProblem.Storage,
         )
         store.save(session)
     }

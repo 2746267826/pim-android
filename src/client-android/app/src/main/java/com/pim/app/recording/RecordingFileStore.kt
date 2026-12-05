@@ -5,12 +5,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class RecordingFileStore(private val root: File) {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
     private val ownerFailureRoot = File(root.parentFile ?: root, FINAL_SAVE_FAILURE_OWNER_DIR)
+    private val manifestSequences = ConcurrentHashMap<String, Long>()
 
     /**
      * Test-only seam replacing AtomicFile's final replacement step. Production leaves it null;
@@ -18,6 +20,13 @@ class RecordingFileStore(private val root: File) {
      */
     @Volatile
     internal var commitManifestForTest: ((AtomicFile, FileOutputStream) -> Unit)? = null
+
+    /**
+     * Test-only seam blocking a marker path while leaving an older marker readable. Production
+     * leaves it null; regressions use it to prove that a newer fallback marker wins.
+     */
+    @Volatile
+    internal var markerWriteBlockedForTest: ((File) -> Boolean)? = null
 
     fun create(now: Long, noteId: String? = null): RecordingSession {
         val session = RecordingSession(UUID.randomUUID().toString(), now, noteId = noteId)
@@ -28,7 +37,15 @@ class RecordingFileStore(private val root: File) {
 
     fun save(session: RecordingSession) {
         validate(session)
-        val bytes = json.encodeToString(session).toByteArray(Charsets.UTF_8)
+        val sequence = nextManifestSequence(session)
+        val durable = when {
+            session.phase == RecordingPhase.Completed ->
+                session.copy(finalSavePending = false, manifestSequence = sequence)
+            session.phase == RecordingPhase.Interrupted && session.problem == RecordingProblem.Storage ->
+                session.copy(finalSavePending = true, manifestSequence = sequence)
+            else -> session.copy(manifestSequence = sequence)
+        }
+        val bytes = json.encodeToString(durable).toByteArray(Charsets.UTF_8)
         val atomic = AtomicFile(File(directory(session.id), "manifest.json"))
         val stream = atomic.startWrite()
         try {
@@ -50,12 +67,11 @@ class RecordingFileStore(private val root: File) {
         if (!committed.contentEquals(bytes)) {
             throw IOException("Recording manifest replacement was not committed")
         }
-        val problem = session.problem
-        if (session.phase == RecordingPhase.Completed) {
+        manifestSequences[session.id] = sequence
+        val problem = durable.problem
+        if (durable.phase == RecordingPhase.Completed) {
             clearFinalSaveFailure(session.id)
-        } else if (session.phase == RecordingPhase.Interrupted && problem != null &&
-            finalSaveFailure(session.id) != null
-        ) {
+        } else if (durable.phase == RecordingPhase.Interrupted && problem != null && durable.finalSavePending) {
             // A retry can interrupt again with Input, Silenced, ProcessEnded or a new storage
             // error. The original lost final commit is still unresolved until a later Completed
             // save is committed, so keep the pending identity and refresh the latest reason.
@@ -73,10 +89,14 @@ class RecordingFileStore(private val root: File) {
      * always sees a persisted failure instead of a stale Paused manifest.
      */
     internal fun markFinalSaveFailure(id: String, problem: RecordingProblem) {
-        val bytes = problem.name.toByteArray(Charsets.UTF_8)
+        val sequence = nextFinalSaveFailureSequence(id)
+        val bytes = "${problem.name}\n$sequence\n".toByteArray(Charsets.UTF_8)
         var firstFailure: Exception? = null
         for (marker in finalSaveFailureMarkers(id)) {
             try {
+                if (markerWriteBlockedForTest?.invoke(marker) == true) {
+                    throw IOException("Recording final-save failure marker write was blocked")
+                }
                 val parent = marker.parentFile
                 if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
                     throw IOException("Recording final-save failure marker directory was not created")
@@ -85,8 +105,10 @@ class RecordingFileStore(private val root: File) {
                     output.write(bytes)
                     output.fd.sync()
                 }
-                val committed = runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull()
-                if (committed != problem.name) {
+                val committed = parseFinalSaveFailure(
+                    runCatching { marker.readText(Charsets.UTF_8) }.getOrNull(),
+                )
+                if (committed.first != problem || committed.second != sequence) {
                     throw IOException("Recording final-save failure marker was not committed")
                 }
                 return
@@ -95,6 +117,37 @@ class RecordingFileStore(private val root: File) {
             }
         }
         throw IOException("Recording final-save failure marker could not be committed", firstFailure)
+    }
+
+    /**
+     * Persist the explicit final-save intent before the final manifest replacement starts.
+     * An ordinary pause never writes this marker, so a cold start can keep ProcessEnded
+     * semantics for a normal process loss while a failed final save remains fail-closed even
+     * when the final manifest and every failure marker cannot be created.
+     */
+    internal fun markFinalizationIntent(id: String) {
+        val bytes = FINALIZATION_INTENT_CONTENT.toByteArray(Charsets.UTF_8)
+        var firstFailure: Exception? = null
+        for (marker in finalizationIntentMarkers(id)) {
+            try {
+                val parent = marker.parentFile
+                if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
+                    throw IOException("Recording finalization intent directory was not created")
+                }
+                FileOutputStream(marker, false).use { output ->
+                    output.write(bytes)
+                    output.fd.sync()
+                }
+                val committed = runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull()
+                if (committed != FINALIZATION_INTENT_CONTENT) {
+                    throw IOException("Recording finalization intent was not committed")
+                }
+                return
+            } catch (error: Exception) {
+                if (firstFailure == null) firstFailure = error else firstFailure.addSuppressed(error)
+            }
+        }
+        throw IOException("Recording finalization intent could not be committed", firstFailure)
     }
 
     fun audioFile(id: String, chunk: RecordingChunk): File {
@@ -130,9 +183,15 @@ class RecordingFileStore(private val root: File) {
                 require(session.id == folder.name)
                 validate(session)
                 val failure = if (session.phase == RecordingPhase.Completed) null else finalSaveFailure(session.id)
-                val recovered = if (failure == null) session else session.copy(
+                val failureWins = failure != null && when {
+                    failure.sequence > session.manifestSequence -> true
+                    failure.sequence == 0L ->
+                        !(session.phase == RecordingPhase.Interrupted && session.finalSavePending)
+                    else -> false
+                }
+                val recovered = if (failure == null || !failureWins) session else session.copy(
                     phase = RecordingPhase.Interrupted,
-                    problem = failure,
+                    problem = failure.problem,
                     finalSavePending = true,
                 )
                 if (!recover) RecordingArchive(
@@ -158,8 +217,12 @@ class RecordingFileStore(private val root: File) {
         }.sortedWith(compareBy({ it.segment }, { it.index }))
         val missing = known.filterKeys { name -> found.none { it.fileName == name } }.values
         if (missing.isNotEmpty()) damaged = true
+        val pending = session.finalSavePending ||
+            session.problem == RecordingProblem.Storage ||
+            hasFinalizationIntent(session.id)
         val problem = when {
             damaged -> RecordingProblem.Damaged
+            session.active && pending -> RecordingProblem.Storage
             session.active -> RecordingProblem.ProcessEnded
             else -> session.problem
         }
@@ -167,7 +230,8 @@ class RecordingFileStore(private val root: File) {
             chunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index })),
             currentSegment = maxOf(session.currentSegment, found.maxOfOrNull { it.segment } ?: 1),
             phase = if (session.active || damaged) RecordingPhase.Interrupted else session.phase,
-            problem = problem
+            problem = problem,
+            finalSavePending = pending,
         )
         if (repaired != session) save(repaired)
         return RecordingArchive(session.id, repaired, damaged)
@@ -188,20 +252,74 @@ class RecordingFileStore(private val root: File) {
         File(ownerFailureRoot, id),
     )
 
-    private fun finalSaveFailure(id: String): RecordingProblem? {
-        var found = false
+    private data class FinalSaveFailure(val problem: RecordingProblem, val sequence: Long)
+
+    private fun finalSaveFailure(id: String): FinalSaveFailure? {
+        var best: FinalSaveFailure? = null
         for (marker in finalSaveFailureMarkers(id)) {
             if (!marker.isFile) continue
-            found = true
-            val name = runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull()
-            val problem = name?.let { runCatching { RecordingProblem.valueOf(it) }.getOrNull() }
-            if (problem != null) return problem
+            val parsed = parseFinalSaveFailure(runCatching { marker.readText(Charsets.UTF_8) }.getOrNull())
+            val problem = parsed.first ?: RecordingProblem.Storage
+            if (best == null || parsed.second > best.sequence) {
+                best = FinalSaveFailure(problem, parsed.second)
+            }
         }
-        return if (found) RecordingProblem.Storage else null
+        return best
+    }
+
+    private fun nextFinalSaveFailureSequence(id: String): Long {
+        val manifestSequence = maxOf(
+            manifestSequences[id] ?: 0L,
+            persistedManifestSequence(id),
+        )
+        return maxOf(finalSaveFailureSequence(id), manifestSequence) + 1
+    }
+
+    private fun nextManifestSequence(session: RecordingSession): Long {
+        val tracked = manifestSequences[session.id] ?: 0L
+        return maxOf(session.manifestSequence, tracked, finalSaveFailureSequence(session.id)) + 1
+    }
+
+    private fun finalSaveFailureSequence(id: String): Long {
+        var maxSequence = 0L
+        for (marker in finalSaveFailureMarkers(id)) {
+            if (!marker.isFile) continue
+            val sequence = parseFinalSaveFailure(
+                runCatching { marker.readText(Charsets.UTF_8) }.getOrNull(),
+            ).second
+            if (sequence > maxSequence) maxSequence = sequence
+        }
+        return maxSequence
+    }
+
+    private fun persistedManifestSequence(id: String): Long = runCatching {
+        json.decodeFromString<RecordingSession>(
+            AtomicFile(File(directory(id), "manifest.json")).readFully().toString(Charsets.UTF_8),
+        ).manifestSequence
+    }.getOrDefault(0L)
+
+    private fun hasFinalizationIntent(id: String): Boolean =
+        finalizationIntentMarkers(id).any { marker ->
+            marker.isFile &&
+                runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull() == FINALIZATION_INTENT_CONTENT
+        }
+
+    private fun finalizationIntentMarkers(id: String): List<File> = listOf(
+        File(directory(id), FINALIZATION_INTENT_MARKER),
+        File(ownerFailureRoot, "$id$FINALIZATION_INTENT_OWNER_SUFFIX"),
+    )
+
+    private fun parseFinalSaveFailure(text: String?): Pair<RecordingProblem?, Long> {
+        if (text == null) return null to 0L
+        val lines = text.trim().lines()
+        val problem = lines.firstOrNull()?.let { runCatching { RecordingProblem.valueOf(it) }.getOrNull() }
+        val sequence = lines.getOrNull(1)?.toLongOrNull() ?: 0L
+        return problem to sequence
     }
 
     private fun clearFinalSaveFailure(id: String) {
         finalSaveFailureMarkers(id).forEach { marker -> runCatching { marker.delete() } }
+        finalizationIntentMarkers(id).forEach { marker -> runCatching { marker.delete() } }
         runCatching { ownerFailureRoot.delete() }
     }
 
@@ -218,6 +336,9 @@ class RecordingFileStore(private val root: File) {
         private const val FINAL_SAVE_FAILURE_RECOVERY_MARKER = "final-save-failure.recovery"
         private const val FINAL_SAVE_FAILURE_ROOT_MARKER_PREFIX = ".final-save-failure-"
         private const val FINAL_SAVE_FAILURE_OWNER_DIR = ".recording-final-save-failures"
+        private const val FINALIZATION_INTENT_MARKER = "final-save-intent"
+        private const val FINALIZATION_INTENT_OWNER_SUFFIX = ".intent"
+        private const val FINALIZATION_INTENT_CONTENT = "finalize"
         private val CHUNK_NAME = Regex("s([0-9]{4,})-c([0-9]{6,})\\.wav")
         private fun validId(id: String): Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     }

@@ -177,6 +177,23 @@ class RecordingPlaybackController(
     fun seekTo(session: RecordingSession, samples: Long): Boolean {
         val current = mutableState.value
         if (current.sessionId == session.id && current.active) return seekActiveTo(samples)
+        if (current.sessionId == session.id && !current.active) {
+            val total = current.totalSamples.takeIf { it > 0L } ?: session.samples
+            val target = samples.coerceIn(0L, total)
+            val targetIndex = if (items.isEmpty()) {
+                current.chunkIndex
+            } else {
+                items.indexOfLast { target >= it.startSamples }
+            }
+            pendingAutoPlay = false
+            seekGuardSamples = null
+            mutableState.value = current.copy(
+                positionSamples = target,
+                chunkIndex = targetIndex,
+                pendingPositions = current.pendingPositions + (session.id to target),
+            )
+            return true
+        }
         if (session.samples <= 0L) return false
         val target = samples.coerceIn(0L, session.samples)
         mutableState.value = current.copy(
@@ -194,6 +211,7 @@ class RecordingPlaybackController(
         if (target >= current.totalSamples) {
             releaseTransport()
             pendingAutoPlay = false
+            chunkIndex = items.lastIndex
             mutableState.value = current.copy(
                 phase = when (current.phase) {
                     RecordingPlaybackPhase.Playing,
@@ -201,7 +219,7 @@ class RecordingPlaybackController(
                     else -> current.phase
                 },
                 positionSamples = current.totalSamples,
-                chunkIndex = items.lastIndex,
+                chunkIndex = chunkIndex,
             )
             return true
         }

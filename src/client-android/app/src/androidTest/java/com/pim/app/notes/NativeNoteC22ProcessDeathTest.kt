@@ -10,8 +10,8 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -180,11 +180,11 @@ class NativeNoteC22ProcessDeathTest {
         compose.onNodeWithText("本篇录音").performClick()
         compose.onNodeWithTag("note-recording-status-$sessionId")
             .assertTextContains("录音已中断", substring = true)
-        compose.onNodeWithText("同一录音内部第 1 段", substring = true).performClick()
+        compose.onNodeWithTag("c16-playback-toggle-$sessionId").performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("停止回放").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("暂停回放").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("停止回放").performClick()
+        compose.onNodeWithTag("c16-playback-toggle-$sessionId").performClick()
 
         compose.onNodeWithTag("note-continue-interrupted-recording-sheet").performClick()
         compose.waitUntil(30_000) {

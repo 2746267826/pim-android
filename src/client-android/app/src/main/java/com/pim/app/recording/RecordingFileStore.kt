@@ -3,6 +3,7 @@ package com.pim.app.recording
 import android.util.AtomicFile
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.UUID
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -26,15 +27,27 @@ class RecordingFileStore(private val root: File) {
 
     fun save(session: RecordingSession) {
         validate(session)
+        val bytes = json.encodeToString(session).toByteArray(Charsets.UTF_8)
         val atomic = AtomicFile(File(directory(session.id), "manifest.json"))
         val stream = atomic.startWrite()
         try {
-            stream.write(json.encodeToString(session).toByteArray(Charsets.UTF_8))
+            stream.write(bytes)
             stream.fd.sync()
-            commitManifestForTest?.invoke(atomic, stream) ?: atomic.finishWrite(stream)
         } catch (error: Exception) {
             atomic.failWrite(stream)
             throw error
+        }
+        // AtomicFile.finishWrite() logs and deletes the replacement when its final rename fails;
+        // it does not throw. Read the durable manifest back so a lost commit is a storage failure
+        // rather than a saved recording that only exists in memory.
+        commitManifestForTest?.invoke(atomic, stream) ?: atomic.finishWrite(stream)
+        val committed = try {
+            atomic.readFully()
+        } catch (error: Exception) {
+            throw IOException("Recording manifest was not committed", error)
+        }
+        if (!committed.contentEquals(bytes)) {
+            throw IOException("Recording manifest replacement was not committed")
         }
     }
 

@@ -357,7 +357,7 @@ class RecordingNotificationActionsTest {
     private fun recordingService(fake: FakePcmInput): RecordingService =
         Robolectric.buildService(RecordingService::class.java).get().apply {
             repository = recordings
-            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptySet() }
+            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), recordings) { emptySet<String>() }
             openInput = { fake }
         }.also { services += it }
 

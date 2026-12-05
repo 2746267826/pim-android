@@ -560,7 +560,7 @@ class RecordingNotificationActionsTest {
 
         val sidecar = File(File(root, paused.id), "final-save-failure")
         assertTrue("the pending retry sidecar must survive an Input interruption", sidecar.isFile)
-        assertEquals("Input", sidecar.readText(Charsets.UTF_8).trim())
+        assertEquals("Input", markerProblem(sidecar))
 
         val afterInterruption = restarted.materialPlan(noteId)
         assertTrue(afterInterruption.included.isEmpty())
@@ -580,7 +580,7 @@ class RecordingNotificationActionsTest {
         assertEquals(originalSamples, afterRestart.chunks.filter { it.segment == 1 }.sumOf { it.samples })
         assertArrayEquals(originalBytes, audio.readBytes())
         assertTrue(sidecar.isFile)
-        assertEquals("Input", sidecar.readText(Charsets.UTF_8).trim())
+        assertEquals("Input", markerProblem(sidecar))
 
         val secondBaseline = requireNotNull(secondStore.archives(recover = false).single { it.id == paused.id }.session)
         assertEquals(RecordingPhase.Interrupted, secondBaseline.phase)
@@ -829,7 +829,7 @@ class RecordingNotificationActionsTest {
 
         val ownerMarker = File(ownerFailureRoot, paused.id)
         assertTrue("a root-external owner sidecar must survive all tenant marker blockers", ownerMarker.isFile)
-        assertEquals("Storage", ownerMarker.readText(Charsets.UTF_8).trim())
+        assertEquals("Storage", markerProblem(ownerMarker))
 
         val beforeRetry = restarted.materialPlan(noteId)
         assertTrue(beforeRetry.included.isEmpty())
@@ -1040,18 +1040,13 @@ class RecordingNotificationActionsTest {
 
     @Test fun newerFailureReasonBeatsOlderReadableMarkerAcrossRestart() {
         val noteId = UUID.randomUUID().toString()
-        val service = recordingService(FakePcmInput())
-        service.onStartCommand(startIntent(service, noteId), 0, 1)
-        awaitState("recording has samples before the old failure marker") {
-            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
-        }
-        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
-        service.onStartCommand(actionIntent(activeNotification, 0), 0, 2)
-        val paused = awaitState("recording paused before the old failure marker") {
-            it.session?.let { session -> session.phase == RecordingPhase.Paused } == true
-        }.session!!
+        val setupStore = RecordingFileStore(root)
+        val setupEngine = RecordingEngine(setupStore, noteId = noteId)
+        setupEngine.append(ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 1 }, RecordingPolicy.SAMPLE_RATE / 10)
+        setupEngine.pause()
+        val paused = setupEngine.session
 
-        val audio = requireNotNull(recordings.audioFiles(paused).singleOrNull())
+        val audio = setupStore.audioFile(paused.id, requireNotNull(paused.chunks.singleOrNull()))
         val originalBytes = audio.readBytes()
         val originalSamples = paused.samples
         PcmWavFile.validate(audio, originalSamples)
@@ -1210,6 +1205,9 @@ class RecordingNotificationActionsTest {
 
     private fun actionIntent(notification: Notification, index: Int): Intent =
         shadowOf(notification.actions[index].actionIntent).savedIntent
+
+    private fun markerProblem(file: File): String =
+        file.readText(Charsets.UTF_8).lineSequence().first()
 
     private fun wavSamples(bytes: ByteArray): Long =
         ByteBuffer.wrap(bytes, 40, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() / 2

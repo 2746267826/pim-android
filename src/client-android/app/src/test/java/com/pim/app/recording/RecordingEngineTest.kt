@@ -185,7 +185,9 @@ class RecordingEngineTest {
         val recovered = store.archives(recover = true).single().session!!
         assertEquals(5L, recovered.samples)
         assertEquals(RecordingPhase.Interrupted, recovered.phase)
-        assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
+        assertEquals(RecordingProblem.Storage, recovered.problem)
+        assertTrue(recovered.finalSavePending)
+        assertFalse(recovered.materializable)
         assertEquals(10, ByteBuffer.wrap(audio.readBytes(), 40, 4).order(ByteOrder.LITTLE_ENDIAN).int)
         assertFalse(recovered.active)
     }

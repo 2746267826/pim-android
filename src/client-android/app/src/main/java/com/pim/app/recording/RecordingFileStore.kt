@@ -35,7 +35,13 @@ class RecordingFileStore(private val root: File) {
 
     fun save(session: RecordingSession) {
         validate(session)
-        val bytes = json.encodeToString(session).toByteArray(Charsets.UTF_8)
+        val durable = when {
+            session.phase == RecordingPhase.Completed -> session.copy(finalSavePending = false)
+            session.phase == RecordingPhase.Interrupted && session.problem == RecordingProblem.Storage ->
+                session.copy(finalSavePending = true)
+            else -> session
+        }
+        val bytes = json.encodeToString(durable).toByteArray(Charsets.UTF_8)
         val atomic = AtomicFile(File(directory(session.id), "manifest.json"))
         val stream = atomic.startWrite()
         try {
@@ -61,7 +67,7 @@ class RecordingFileStore(private val root: File) {
         if (session.phase == RecordingPhase.Completed) {
             clearFinalSaveFailure(session.id)
         } else if (session.phase == RecordingPhase.Interrupted && problem != null &&
-            finalSaveFailure(session.id) != null
+            (problem == RecordingProblem.Storage || finalSaveFailure(session.id) != null)
         ) {
             // A retry can interrupt again with Input, Silenced, ProcessEnded or a new storage
             // error. The original lost final commit is still unresolved until a later Completed
@@ -80,7 +86,8 @@ class RecordingFileStore(private val root: File) {
      * always sees a persisted failure instead of a stale Paused manifest.
      */
     internal fun markFinalSaveFailure(id: String, problem: RecordingProblem) {
-        val bytes = problem.name.toByteArray(Charsets.UTF_8)
+        val sequence = nextFinalSaveFailureSequence(id)
+        val bytes = "${problem.name}\n$sequence\n".toByteArray(Charsets.UTF_8)
         var firstFailure: Exception? = null
         for (marker in finalSaveFailureMarkers(id)) {
             try {
@@ -95,8 +102,10 @@ class RecordingFileStore(private val root: File) {
                     output.write(bytes)
                     output.fd.sync()
                 }
-                val committed = runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull()
-                if (committed != problem.name) {
+                val committed = parseFinalSaveFailure(
+                    runCatching { marker.readText(Charsets.UTF_8) }.getOrNull(),
+                )
+                if (committed.first != problem || committed.second != sequence) {
                     throw IOException("Recording final-save failure marker was not committed")
                 }
                 return
@@ -168,8 +177,11 @@ class RecordingFileStore(private val root: File) {
         }.sortedWith(compareBy({ it.segment }, { it.index }))
         val missing = known.filterKeys { name -> found.none { it.fileName == name } }.values
         if (missing.isNotEmpty()) damaged = true
+        val pending = session.finalSavePending || session.problem == RecordingProblem.Storage ||
+            (session.active && !damaged)
         val problem = when {
             damaged -> RecordingProblem.Damaged
+            session.active && session.phase == RecordingPhase.Paused -> RecordingProblem.Storage
             session.active -> RecordingProblem.ProcessEnded
             else -> session.problem
         }
@@ -177,7 +189,8 @@ class RecordingFileStore(private val root: File) {
             chunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index })),
             currentSegment = maxOf(session.currentSegment, found.maxOfOrNull { it.segment } ?: 1),
             phase = if (session.active || damaged) RecordingPhase.Interrupted else session.phase,
-            problem = problem
+            problem = problem,
+            finalSavePending = pending,
         )
         if (repaired != session) save(repaired)
         return RecordingArchive(session.id, repaired, damaged)
@@ -200,14 +213,39 @@ class RecordingFileStore(private val root: File) {
 
     private fun finalSaveFailure(id: String): RecordingProblem? {
         var found = false
+        var bestSequence = Long.MIN_VALUE
+        var bestProblem: RecordingProblem? = null
         for (marker in finalSaveFailureMarkers(id)) {
             if (!marker.isFile) continue
             found = true
-            val name = runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull()
-            val problem = name?.let { runCatching { RecordingProblem.valueOf(it) }.getOrNull() }
-            if (problem != null) return problem
+            val parsed = parseFinalSaveFailure(runCatching { marker.readText(Charsets.UTF_8) }.getOrNull())
+            val problem = parsed.first ?: RecordingProblem.Storage
+            if (parsed.second > bestSequence) {
+                bestSequence = parsed.second
+                bestProblem = problem
+            }
         }
-        return if (found) RecordingProblem.Storage else null
+        return bestProblem ?: if (found) RecordingProblem.Storage else null
+    }
+
+    private fun nextFinalSaveFailureSequence(id: String): Long {
+        var maxSequence = 0L
+        for (marker in finalSaveFailureMarkers(id)) {
+            if (!marker.isFile) continue
+            val sequence = parseFinalSaveFailure(
+                runCatching { marker.readText(Charsets.UTF_8) }.getOrNull(),
+            ).second
+            if (sequence > maxSequence) maxSequence = sequence
+        }
+        return maxSequence + 1
+    }
+
+    private fun parseFinalSaveFailure(text: String?): Pair<RecordingProblem?, Long> {
+        if (text == null) return null to 0L
+        val lines = text.trim().lines()
+        val problem = lines.firstOrNull()?.let { runCatching { RecordingProblem.valueOf(it) }.getOrNull() }
+        val sequence = lines.getOrNull(1)?.toLongOrNull() ?: 0L
+        return problem to sequence
     }
 
     private fun clearFinalSaveFailure(id: String) {

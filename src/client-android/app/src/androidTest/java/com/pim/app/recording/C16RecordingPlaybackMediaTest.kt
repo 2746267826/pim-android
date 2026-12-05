@@ -11,9 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -99,8 +97,8 @@ class C16RecordingPlaybackMediaTest {
             compose.onAllNodesWithTag("c16-playback-player-$id").fetchSemanticsNodes().size == 1
         }
         compose.onAllNodesWithTag("c16-playback-player-$id").assertCountEquals(1)
-        compose.onNodeWithTag("c16-playback-progress-$id").assertExists()
-        compose.onNodeWithTag("c16-playback-waveform-$id").assertExists()
+        compose.onAllNodesWithTag("c16-playback-progress-$id").assertCountEquals(1)
+        compose.onAllNodesWithTag("c16-playback-waveform-$id").assertCountEquals(1)
         compose.onAllNodesWithText("同一录音内部第 1 段", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("同一录音内部第 2 段", substring = true).assertCountEquals(0)
 
@@ -124,7 +122,7 @@ class C16RecordingPlaybackMediaTest {
         val progress = compose.onNodeWithTag("c16-playback-progress-$id")
         val range = progress.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(0f, range.range.start, 1f)
-        assertEquals(session.durationMillis.toFloat(), range.range.end, 2f)
+        assertEquals(session.durationMillis.toFloat(), range.range.endInclusive, 2f)
         assertEquals((frozen * 1000.0 / RecordingPolicy.SAMPLE_RATE).toFloat(), range.current, 40f)
 
         val pausedTransport = transports.last()
@@ -141,7 +139,7 @@ class C16RecordingPlaybackMediaTest {
         compose.onNodeWithTag("c16-playback-rate-$id").assertTextContains("1×")
         compose.onNodeWithTag("c16-playback-rate-$id").performClick()
         listOf("0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0").forEach { rate ->
-            compose.onNodeWithTag("c16-playback-rate-option-$rate").assertExists()
+            compose.onAllNodesWithTag("c16-playback-rate-option-$rate").assertCountEquals(1)
         }
         compose.onNodeWithTag("c16-playback-rate-option-2.0").performClick()
         compose.waitUntil(5_000) { controller.state.value.rate == 2f }
@@ -264,7 +262,7 @@ class C16RecordingPlaybackMediaTest {
             player = null
         }
 
-        private fun millis(samples: Long): Int =
-            (samples * 1000L / RecordingPolicy.SAMPLE_RATE).toInt()
+        private fun millis(samples: Long): Long =
+            samples * 1000L / RecordingPolicy.SAMPLE_RATE
     }
 }

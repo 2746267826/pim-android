@@ -17,6 +17,7 @@ data class RecordingPlaybackState(
     val chunkIndex: Int = 0,
     val chunkCount: Int = 0,
     val problem: String? = null,
+    val pendingPositions: Map<String, Long> = emptyMap(),
 ) {
     val active: Boolean
         get() = phase == RecordingPlaybackPhase.Preparing ||
@@ -45,7 +46,7 @@ interface RecordingPlaybackTransport {
 
     fun load(file: File, startSamples: Long, totalSamples: Long, rate: Float)
 
-    fun play()
+    fun play(rate: Float)
 
     fun pause()
 
@@ -99,20 +100,29 @@ class RecordingPlaybackController(
             )
             return false
         }
+        val totalSamples = nextItems.last().endSamples
+        val startSamples = (current.pendingPositions[session.id] ?: 0L)
+            .coerceIn(0L, totalSamples)
+        val startIndex = nextItems.indexOfLast { startSamples >= it.startSamples }
+        val startLocal = startSamples - nextItems[startIndex].startSamples
+        val pendingPositions = current.pendingPositions - session.id
         releaseTransport()
         items = nextItems
-        chunkIndex = 0
+        chunkIndex = startIndex
         prepared = false
         pendingAutoPlay = true
-        seekGuardSamples = null
+        if (startSamples > 0L) armSeekGuard(startSamples) else seekGuardSamples = null
         mutableState.value = RecordingPlaybackState(
             sessionId = session.id,
             phase = RecordingPlaybackPhase.Preparing,
-            totalSamples = nextItems.last().endSamples,
+            positionSamples = startSamples,
+            totalSamples = totalSamples,
             rate = DEFAULT_RATE,
+            chunkIndex = startIndex,
             chunkCount = nextItems.size,
+            pendingPositions = pendingPositions,
         )
-        loadCurrent(0L)
+        loadCurrent(startLocal)
         return mutableState.value.phase != RecordingPlaybackPhase.Failed
     }
 
@@ -153,7 +163,7 @@ class RecordingPlaybackController(
         if (activeTransport != null && prepared) {
             if (local > 0L) armSeekGuard(current.positionSamples)
             activeTransport.seekTo(local)
-            activeTransport.play()
+            activeTransport.play(current.rate)
             mutableState.value = current.copy(phase = RecordingPlaybackPhase.Playing)
             return true
         }
@@ -164,7 +174,18 @@ class RecordingPlaybackController(
         return mutableState.value.phase != RecordingPlaybackPhase.Failed
     }
 
-    fun seekTo(samples: Long): Boolean {
+    fun seekTo(session: RecordingSession, samples: Long): Boolean {
+        val current = mutableState.value
+        if (current.sessionId == session.id && current.active) return seekActiveTo(samples)
+        if (session.samples <= 0L) return false
+        val target = samples.coerceIn(0L, session.samples)
+        mutableState.value = current.copy(
+            pendingPositions = current.pendingPositions + (session.id to target),
+        )
+        return true
+    }
+
+    private fun seekActiveTo(samples: Long): Boolean {
         val current = mutableState.value
         if (!current.active || items.isEmpty() || current.totalSamples <= 0L) return false
         val target = samples.coerceIn(0L, current.totalSamples)
@@ -209,8 +230,9 @@ class RecordingPlaybackController(
 
     fun setRate(rate: Float): Boolean {
         if (rate !in SUPPORTED_RATES) return false
-        transport?.setRate(rate)
-        mutableState.value = mutableState.value.copy(rate = rate)
+        val current = mutableState.value
+        if (current.phase == RecordingPlaybackPhase.Playing) transport?.setRate(rate)
+        mutableState.value = current.copy(rate = rate)
         return true
     }
 
@@ -261,7 +283,7 @@ class RecordingPlaybackController(
         if (current.phase == RecordingPlaybackPhase.Preparing || pendingAutoPlay) {
             pendingAutoPlay = false
             try {
-                transport.play()
+                transport.play(mutableState.value.rate)
             } catch (_: Exception) {
                 failTransport()
                 return

@@ -121,7 +121,7 @@ internal fun NoteMaterialsSheet(
 internal fun NoteRecordingsSheet(
     sessions: List<RecordingSession>, recording: RecordingState, playback: RecordingPlaybackState,
     onDismiss: () -> Unit, onPlaybackToggle: (RecordingSession) -> Unit,
-    onPlaybackSeek: (Long) -> Unit, onPlaybackRate: (Float) -> Unit,
+    onPlaybackSeek: (RecordingSession, Long) -> Unit, onPlaybackRate: (Float) -> Unit,
     onPauseResume: () -> Unit, onStop: () -> Unit,
     onContinueInterrupted: (RecordingSession) -> Unit = {},
     recordingAudioFiles: (RecordingSession) -> List<File> = { emptyList() },
@@ -205,6 +205,7 @@ internal fun NoteRecordingsSheet(
                             playback = playback.takeIf { it.sessionId == session.id }
                                 ?: RecordingPlaybackState(
                                     sessionId = session.id,
+                                    positionSamples = playback.pendingPositions[session.id] ?: 0L,
                                     totalSamples = session.samples,
                                 ),
                             enabled = !capturing && session.problem != RecordingProblem.Damaged,

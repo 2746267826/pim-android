@@ -57,7 +57,8 @@ class C16RecordingPlaybackControllerTest {
             listener.onPrepared(this)
         }
 
-        override fun play() {
+        override fun play(rate: Float) {
+            this.rate = rate
             baseSamples = audibleSamples()
             baseAtMillis = clock.nowMillis
             playing = true
@@ -195,7 +196,7 @@ class C16RecordingPlaybackControllerTest {
         assertTrue(state.positionSamples in 0L..state.totalSamples)
         assertTrue(state.progress in 0f..1f)
 
-        assertTrue(harness.controller.seekTo(72_000L))
+        assertTrue(harness.controller.seekTo(session, 72_000L))
         state = harness.controller.state.value
         assertEquals(RecordingPlaybackPhase.Playing, state.phase)
         assertEquals(72_000L, state.positionSamples)
@@ -208,7 +209,7 @@ class C16RecordingPlaybackControllerTest {
         assertEquals(72_000L, harness.controller.state.value.positionSamples)
 
         assertTrue(harness.controller.pause())
-        assertTrue(harness.controller.seekTo(90_000L))
+        assertTrue(harness.controller.seekTo(session, 90_000L))
         state = harness.controller.state.value
         assertEquals(RecordingPlaybackPhase.Paused, state.phase)
         assertEquals(90_000L, state.positionSamples)
@@ -320,13 +321,14 @@ class C16RecordingPlaybackControllerTest {
         assertFalse(firstTransport.playing)
         assertNull(firstTransport.lastSeekSamples)
 
-        assertTrue(harness.controller.seekTo(40_000L))
+        assertTrue(harness.controller.seekTo(second, 40_000L))
 
         val afterSeek = harness.controller.state.value
         assertEquals(first.id, afterSeek.sessionId)
         assertEquals(paused.positionSamples, afterSeek.positionSamples)
         assertEquals(paused.totalSamples, afterSeek.totalSamples)
         assertEquals(RecordingPlaybackPhase.Paused, afterSeek.phase)
+        assertEquals(40_000L, afterSeek.pendingPositions[second.id])
         assertEquals(1, harness.transports.size)
         assertFalse(firstTransport.released)
         assertFalse(firstTransport.playing)

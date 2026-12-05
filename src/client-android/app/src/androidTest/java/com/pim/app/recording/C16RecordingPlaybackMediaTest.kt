@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.notes.NoteRecordingsSheet
@@ -131,7 +133,7 @@ class C16RecordingPlaybackMediaTest {
         }
         assertTrue(abs(controller.state.value.positionSamples - 40_000L) < 2_000L)
         assertEquals(RecordingPlaybackPhase.Paused, controller.state.value.phase)
-        compose.waitUntil(5_000) { abs(pausedTransport.positionSamples() - 40_000L) < 2_000L }
+        compose.waitUntil(5_000) { abs(pausedTransport.positionSamples() - 40_000L) < 500L }
         assertTrue(pausedTransport.lastSeekSamples >= 38_000L)
 
         compose.onNodeWithTag("c16-playback-rate-$id").assertTextContains("1×")
@@ -160,6 +162,7 @@ class C16RecordingPlaybackMediaTest {
         assertEquals(session.id, controller.state.value.sessionId)
         assertEquals(2, controller.state.value.chunkCount)
         assertEquals(2f, controller.state.value.rate)
+        compose.waitUntil(5_000) { transports.last().appliedSpeed == 2f }
         assertEquals(2f, transports.last().appliedSpeed)
         assertTrue(controller.state.value.positionSamples >= 64_000L)
         compose.onAllNodesWithTag("c16-playback-player-$id").assertCountEquals(1)
@@ -173,8 +176,8 @@ class C16RecordingPlaybackMediaTest {
 
     @Test
     fun c16SeekingUnplayedSessionDoesNotMoveTheActiveSession() {
-        val first = fixtureSession()
-        val second = fixtureSession()
+        val first = fixtureSession().copy(createdAtMillis = 1L)
+        val second = fixtureSession().copy(createdAtMillis = 2L)
         val firstFiles = fixtureFiles(first)
         val secondFiles = fixtureFiles(second)
         val transports = mutableListOf<MediaPlayerRecordingPlaybackTransport>()
@@ -207,7 +210,7 @@ class C16RecordingPlaybackMediaTest {
                             if (session.id == first.id) firstFiles else secondFiles,
                         )
                     },
-                    onPlaybackSeek = { controller.seekTo(it) },
+                    onPlaybackSeek = controller::seekTo,
                     onPlaybackRate = controller::setRate,
                     recordingAudioFiles = { session ->
                         if (session.id == first.id) firstFiles else secondFiles
@@ -217,6 +220,8 @@ class C16RecordingPlaybackMediaTest {
         }
 
         compose.waitForIdle()
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasTestTag("c16-playback-toggle-${first.id}"))
         compose.onNodeWithTag("c16-playback-toggle-${first.id}").performScrollTo().performClick()
         compose.waitUntil(15_000) {
             controller.state.value.sessionId == first.id &&
@@ -233,6 +238,8 @@ class C16RecordingPlaybackMediaTest {
         assertEquals(first.id, firstPaused.sessionId)
         assertFalse(firstTransport.nativeIsPlaying)
 
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasTestTag("c16-playback-progress-${second.id}"))
         compose.onNodeWithTag("c16-playback-progress-${second.id}")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(2_500f) }
@@ -254,7 +261,9 @@ class C16RecordingPlaybackMediaTest {
 
         compose.onNodeWithTag("c16-playback-toggle-${second.id}").performScrollTo().performClick()
         compose.waitUntil(15_000) {
-            controller.state.value.sessionId == second.id && controller.state.value.playing
+            controller.state.value.sessionId == second.id &&
+                controller.state.value.playing &&
+                transports.last().nativeIsPlaying
         }
 
         val secondState = controller.state.value

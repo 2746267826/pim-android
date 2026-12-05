@@ -42,7 +42,7 @@ fun NativeNotesScreen(
     photoFile: (String, String) -> File,
     onInsertPhoto: (String, NoteInsertion, Boolean) -> Unit, onRecord: (String) -> Unit,
     onPauseResume: () -> Unit, onFinish: (String) -> Unit,
-    onPlaybackToggle: (RecordingSession) -> Unit, onPlaybackSeek: (Long) -> Unit,
+    onPlaybackToggle: (RecordingSession) -> Unit, onPlaybackSeek: (RecordingSession, Long) -> Unit,
     onPlaybackRate: (Float) -> Unit, onExport: (NoteDocument) -> Unit,
     onRetryMaterial: (String) -> Unit, onExportMaterial: (String) -> Unit,
     onImport: () -> Unit = {},

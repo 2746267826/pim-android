@@ -53,7 +53,7 @@ internal fun RecordingPlaybackPlayer(
     enabled: Boolean,
     audioFiles: List<File>,
     onToggle: () -> Unit,
-    onSeek: (Long) -> Unit,
+    onSeek: (RecordingSession, Long) -> Unit,
     onRate: (Float) -> Unit,
 ) {
     val d = PimTheme.dimensions
@@ -153,7 +153,7 @@ internal fun RecordingPlaybackPlayer(
                 onValueChange = { scrubMillis = it },
                 onValueChangeFinished = {
                     scrubMillis?.let {
-                        onSeek((it * RecordingPolicy.SAMPLE_RATE / 1000f).toLong())
+                        onSeek(session, (it * RecordingPolicy.SAMPLE_RATE / 1000f).toLong())
                     }
                     scrubMillis = null
                 },

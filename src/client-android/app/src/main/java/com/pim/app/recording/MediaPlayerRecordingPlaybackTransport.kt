@@ -53,7 +53,10 @@ internal class MediaPlayerRecordingPlaybackTransport(
                 seekPending = false
                 if (startAfterSeek) {
                     startAfterSeek = false
-                    runCatching { done.start() }
+                    runCatching {
+                        done.start()
+                        applyRate(done)
+                    }
                 }
             }
             media.setOnCompletionListener { done ->
@@ -70,14 +73,15 @@ internal class MediaPlayerRecordingPlaybackTransport(
         }
     }
 
-    override fun play() {
+    override fun play(rate: Float) {
+        this.rate = rate
         val media = player ?: return
         if (!prepared) return
-        applyRate(media)
         if (seekPending) {
             startAfterSeek = true
         } else {
             media.start()
+            applyRate(media)
         }
     }
 
@@ -95,7 +99,8 @@ internal class MediaPlayerRecordingPlaybackTransport(
 
     override fun setRate(rate: Float) {
         this.rate = rate
-        player?.let(::applyRate)
+        val media = player ?: return
+        if (runCatching { media.isPlaying }.getOrDefault(false)) applyRate(media)
     }
 
     override fun positionSamples(): Long =

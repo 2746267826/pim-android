@@ -100,6 +100,9 @@ class RecordingRepository internal constructor(
             publish(emptyList(), autoResumed = false)
             mutableState.value = state.value.copy(archives = store.archives(recover = false))
         } catch (_: Exception) {
+            engine?.session?.let { failed ->
+                runCatching { store.markFinalSaveFailure(failed.id, RecordingProblem.Storage) }
+            }
             mutableState.value = state.value.copy(
                 session = engine?.session?.copy(phase = RecordingPhase.Interrupted, problem = RecordingProblem.Storage),
                 preparing = false,

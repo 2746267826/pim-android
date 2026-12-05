@@ -49,6 +49,29 @@ class RecordingFileStore(private val root: File) {
         if (!committed.contentEquals(bytes)) {
             throw IOException("Recording manifest replacement was not committed")
         }
+        if (session.phase == RecordingPhase.Completed ||
+            (session.phase == RecordingPhase.Interrupted && session.problem != RecordingProblem.Storage)
+        ) {
+            clearFinalSaveFailure(session.id)
+        }
+    }
+
+    /**
+     * Persist a final-save failure next to the recording so a fresh store can still
+     * recover the same session as Interrupted + Storage after the manifest replacement
+     * was lost. The marker is removed only after a later terminal save succeeds.
+     */
+    internal fun markFinalSaveFailure(id: String, problem: RecordingProblem) {
+        val marker = finalSaveFailureMarker(id)
+        val bytes = problem.name.toByteArray(Charsets.UTF_8)
+        FileOutputStream(marker, false).use { output ->
+            output.write(bytes)
+            output.fd.sync()
+        }
+        val committed = runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull()
+        if (committed != problem.name) {
+            throw IOException("Recording final-save failure marker was not committed")
+        }
     }
 
     fun audioFile(id: String, chunk: RecordingChunk): File {
@@ -83,8 +106,16 @@ class RecordingFileStore(private val root: File) {
                 )
                 require(session.id == folder.name)
                 validate(session)
-                if (!recover) RecordingArchive(session.id, session, damaged = session.problem == RecordingProblem.Damaged)
-                else recover(session)
+                val failure = if (session.phase == RecordingPhase.Completed) null else finalSaveFailure(session.id)
+                val recovered = if (failure == null) session else session.copy(
+                    phase = RecordingPhase.Interrupted,
+                    problem = failure,
+                )
+                if (!recover) RecordingArchive(
+                    recovered.id,
+                    recovered,
+                    damaged = recovered.problem == RecordingProblem.Damaged,
+                ) else recover(recovered)
             } catch (_: Exception) {
                 RecordingArchive(folder.name, null, damaged = true)
             }
@@ -123,6 +154,21 @@ class RecordingFileStore(private val root: File) {
         return File(root, id)
     }
 
+    private fun finalSaveFailureMarker(id: String): File =
+        File(directory(id), FINAL_SAVE_FAILURE_MARKER)
+
+    private fun finalSaveFailure(id: String): RecordingProblem? {
+        val marker = finalSaveFailureMarker(id)
+        if (!marker.isFile) return null
+        val name = runCatching { marker.readText(Charsets.UTF_8).trim() }.getOrNull()
+        return name?.let { runCatching { RecordingProblem.valueOf(it) }.getOrNull() }
+            ?: RecordingProblem.Storage
+    }
+
+    private fun clearFinalSaveFailure(id: String) {
+        runCatching { finalSaveFailureMarker(id).delete() }
+    }
+
     private fun validate(session: RecordingSession) {
         require(session.schemaVersion == 1 && session.currentSegment > 0)
         require(session.noteId == null || validId(session.noteId))
@@ -132,6 +178,7 @@ class RecordingFileStore(private val root: File) {
 
     companion object {
         private const val MATERIAL_SAVED_MARKER = "material-saved"
+        private const val FINAL_SAVE_FAILURE_MARKER = "final-save-failure"
         private val CHUNK_NAME = Regex("s([0-9]{4,})-c([0-9]{6,})\\.wav")
         private fun validId(id: String): Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     }

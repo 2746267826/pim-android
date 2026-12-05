@@ -35,6 +35,7 @@ data class RecordingSession(
     val schemaVersion: Int = 1,
     val noteId: String? = null,
     val finalSavePending: Boolean = false,
+    val manifestSequence: Long = 0,
 ) {
     val samples: Long get() = chunks.sumOf { it.samples }
     val durationMillis: Long get() = samples * 1000 / RecordingPolicy.SAMPLE_RATE

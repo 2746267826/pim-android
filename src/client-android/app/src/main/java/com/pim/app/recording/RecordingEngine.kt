@@ -97,6 +97,14 @@ internal class RecordingEngine private constructor(
             return
         }
         var failure = problem
+        if (failure == null && session.samples > 0) {
+            session = session.copy(finalSavePending = true)
+            try {
+                store.markFinalizationIntent(session.id)
+            } catch (_: Exception) {
+                failure = RecordingProblem.Storage
+            }
+        }
         try { closeChunk() } catch (_: Exception) { failure = RecordingProblem.Storage }
         if (session.samples == 0L && failure == null) failure = RecordingProblem.Empty
         session = session.copy(

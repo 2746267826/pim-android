@@ -9,8 +9,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 @Singleton
-class RecordingRepository @Inject constructor(@ApplicationContext context: Context) {
-    private val store = RecordingFileStore(File(context.noBackupFilesDir, "recordings"))
+class RecordingRepository internal constructor(
+    private val store: RecordingFileStore,
+) {
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(
+        RecordingFileStore(File(context.noBackupFilesDir, "recordings")),
+    )
+
     private val mutableState = MutableStateFlow(RecordingState())
     val state = mutableState.asStateFlow()
     private var initialized = false

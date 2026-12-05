@@ -2,12 +2,20 @@ package com.pim.app.recording
 
 import android.util.AtomicFile
 import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class RecordingFileStore(private val root: File) {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+
+    /**
+     * Test-only seam replacing AtomicFile's final replacement step. Production leaves it null;
+     * regression tests use it to reproduce a final manifest save that does not become durable.
+     */
+    @Volatile
+    internal var commitManifestForTest: ((AtomicFile, FileOutputStream) -> Unit)? = null
 
     fun create(now: Long, noteId: String? = null): RecordingSession {
         val session = RecordingSession(UUID.randomUUID().toString(), now, noteId = noteId)
@@ -23,7 +31,7 @@ class RecordingFileStore(private val root: File) {
         try {
             stream.write(json.encodeToString(session).toByteArray(Charsets.UTF_8))
             stream.fd.sync()
-            atomic.finishWrite(stream)
+            commitManifestForTest?.invoke(atomic, stream) ?: atomic.finishWrite(stream)
         } catch (error: Exception) {
             atomic.failWrite(stream)
             throw error

@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +33,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -42,9 +43,10 @@ class NativeNotesActivity : ComponentActivity() {
     private var restoredPermissionWait = false
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
     private var exportSnapshot: NoteDocument? = null
-    private var player: MediaPlayer? = null
-    private var playing by mutableStateOf<String?>(null)
     private var cameraUri: Uri? = null
+    private val recordingPlayback = RecordingPlaybackController { listener ->
+        MediaPlayerRecordingPlaybackTransport(listener)
+    }
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         refreshRecordingPermissions()
@@ -98,6 +100,7 @@ class NativeNotesActivity : ComponentActivity() {
         setContent {
             val notes by model.notes.state.collectAsStateWithLifecycle()
             val recording by model.recordings.state.collectAsStateWithLifecycle()
+            val playback by recordingPlayback.state.collectAsStateWithLifecycle()
             val selected by model.selectedId.collectAsStateWithLifecycle()
             val searchTarget by model.searchTarget.collectAsStateWithLifecycle()
             val message by model.message.collectAsStateWithLifecycle()
@@ -140,6 +143,16 @@ class NativeNotesActivity : ComponentActivity() {
                     },
                 )
             }
+            val captureActive = RecordingPlaybackController.captureActive(recording)
+            LaunchedEffect(captureActive) {
+                if (captureActive) recordingPlayback.onCaptureActive()
+            }
+            LaunchedEffect(playback.playing) {
+                while (recordingPlayback.state.value.playing) {
+                    recordingPlayback.tick()
+                    delay(50)
+                }
+            }
             PimTheme {
                 val barColor = (if (selected == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface).toArgb()
                 SideEffect {
@@ -150,7 +163,7 @@ class NativeNotesActivity : ComponentActivity() {
                         isAppearanceLightNavigationBars = true
                     }
                 }
-                NativeNotesScreen(notes, selected, recording, busy, message, playing, recordingPermissions, materials,
+                NativeNotesScreen(notes, selected, recording, playback, busy, message, recordingPermissions, materials,
                     onCreate = { model.create() }, onOpen = { id ->
                         if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false)) finish() else model.open(id)
                     },
@@ -172,8 +185,12 @@ class NativeNotesActivity : ComponentActivity() {
                     },
                     onPauseResume = {
                         recording.session?.let {
-                            val error = if (it.phase == RecordingPhase.Paused) RecordingController.resume(this, it.id)
-                                else RecordingController.pause(this, it.id)
+                            val error = if (it.phase == RecordingPhase.Paused) {
+                                stopPlayback()
+                                RecordingController.resume(this, it.id)
+                            } else {
+                                RecordingController.pause(this, it.id)
+                            }
                             error?.let { problem -> model.tell(problem.message) }
                         }
                     },
@@ -182,7 +199,21 @@ class NativeNotesActivity : ComponentActivity() {
                         val error = session?.let { RecordingController.finish(this, it.id) }
                         if (error != null) model.tell(error.message) else model.finishLocal(id, session?.id)
                     },
-                    onPlay = ::playSegment,
+                    onPlaybackToggle = { session ->
+                        val started = recordingPlayback.toggle(
+                            session,
+                            model.recordings.audioFiles(session),
+                            captureActive = RecordingPlaybackController.captureActive(recording),
+                        )
+                        if (!started) {
+                            val failure = recordingPlayback.state.value
+                                .takeIf { it.phase == RecordingPlaybackPhase.Failed }
+                                ?.problem
+                            model.tell(failure ?: "录音进行中，暂不能回放已有录音")
+                        }
+                    },
+                    onPlaybackSeek = recordingPlayback::seekTo,
+                    onPlaybackRate = recordingPlayback::setRate,
                     onExport = { note ->
                         exportSnapshot = note
                         try { export.launch("PIM-document.zip") } catch (_: Exception) { exportSnapshot = null; model.tell("没有可用的文档导出位置") }
@@ -218,6 +249,7 @@ class NativeNotesActivity : ComponentActivity() {
                     onRetryLibraryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
                     onRefreshLibrary = model::refreshLibrary,
                     searchTarget = searchTarget,
+                    recordingAudioFiles = model.recordings::audioFiles,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
                             NoteArtifactOverlay(
@@ -257,6 +289,7 @@ class NativeNotesActivity : ComponentActivity() {
     override fun onStop() { stopPlayback(); super.onStop() }
     override fun onDestroy() {
         if (isFinishing) recordingRequests.cancel()
+        recordingPlayback.stop()
         super.onDestroy()
     }
     private fun openFromIntent(intent: Intent) {
@@ -445,27 +478,7 @@ class NativeNotesActivity : ComponentActivity() {
             }
     }
 
-    private fun playSegment(session: RecordingSession, segment: Int) {
-        val key = "${session.id}:$segment"
-        if (playing == key) { stopPlayback(); return }
-        stopPlayback()
-        val files = model.recordings.audioFiles(session).filter { file -> session.chunks.any { it.segment == segment && it.fileName == file.name } }
-        playing = key
-        fun next(index: Int) {
-            if (playing != key || index >= files.size) { stopPlayback(); return }
-            try {
-                player?.release()
-                player = MediaPlayer().apply {
-                    setDataSource(files[index].absolutePath)
-                    setOnPreparedListener { it.start() }; setOnCompletionListener { next(index + 1) }
-                    setOnErrorListener { _, _, _ -> model.tell("录音回放失败，原材料保留"); stopPlayback(); true }
-                    prepareAsync()
-                }
-            } catch (_: Exception) { stopPlayback(); model.tell("录音回放失败，原材料保留") }
-        }
-        next(0)
-    }
-    private fun stopPlayback() { player?.release(); player = null; playing = null }
+    private fun stopPlayback() { recordingPlayback.stop() }
 
     companion object {
         private const val NOTE_ID = "native_note_id"

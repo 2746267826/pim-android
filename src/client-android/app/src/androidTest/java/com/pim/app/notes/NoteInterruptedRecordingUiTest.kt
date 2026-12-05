@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollToNode
 import com.pim.app.recording.RecordingChunk
 import com.pim.app.recording.RecordingPermissions
 import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingPlaybackState
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingSession
 import com.pim.app.recording.RecordingState
@@ -44,7 +45,7 @@ class NoteInterruptedRecordingUiTest {
                     recording = RecordingState(session = session),
                     busy = false,
                     message = null,
-                    playing = null,
+                    playback = RecordingPlaybackState(),
                     recordingPermissions = RecordingPermissions(),
                     materials = NoteMaterialsState(loaded = true),
                     onCreate = {},
@@ -58,7 +59,9 @@ class NoteInterruptedRecordingUiTest {
                     onRecord = {},
                     onPauseResume = {},
                     onFinish = {},
-                    onPlay = { _, _ -> },
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = {},
+                    onPlaybackRate = {},
                     onExport = {},
                     onRetryMaterial = {},
                     onExportMaterial = {},
@@ -87,9 +90,11 @@ class NoteInterruptedRecordingUiTest {
                 NoteRecordingsSheet(
                     sessions = listOf(recoverable, damaged),
                     recording = RecordingState(),
-                    playing = null,
+                    playback = RecordingPlaybackState(),
                     onDismiss = {},
-                    onPlay = { _, _ -> },
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = {},
+                    onPlaybackRate = {},
                     onPauseResume = {},
                     onStop = {},
                     onContinueInterrupted = { continued = it },
@@ -142,7 +147,7 @@ class NoteInterruptedRecordingUiTest {
                     ),
                     busy = false,
                     message = null,
-                    playing = null,
+                    playback = RecordingPlaybackState(),
                     recordingPermissions = RecordingPermissions(),
                     materials = NoteMaterialsState(loaded = true),
                     onCreate = {},
@@ -156,7 +161,9 @@ class NoteInterruptedRecordingUiTest {
                     onRecord = {},
                     onPauseResume = {},
                     onFinish = {},
-                    onPlay = { _, _ -> },
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = {},
+                    onPlaybackRate = {},
                     onExport = {},
                     onRetryMaterial = {},
                     onExportMaterial = {},
@@ -184,9 +191,11 @@ class NoteInterruptedRecordingUiTest {
                 NoteRecordingsSheet(
                     sessions = listOf(empty),
                     recording = RecordingState(session = empty),
-                    playing = null,
+                    playback = RecordingPlaybackState(),
                     onDismiss = {},
-                    onPlay = { _, _ -> },
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = {},
+                    onPlaybackRate = {},
                     onPauseResume = {},
                     onStop = {},
                     onContinueInterrupted = { error("An empty stop must not continue") },
@@ -215,9 +224,11 @@ class NoteInterruptedRecordingUiTest {
                 NoteRecordingsSheet(
                     sessions = listOf(continued),
                     recording = RecordingState(session = continued, autoResumed = true),
-                    playing = null,
+                    playback = RecordingPlaybackState(),
                     onDismiss = {},
-                    onPlay = { _, _ -> },
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = {},
+                    onPlaybackRate = {},
                     onPauseResume = {},
                     onStop = {},
                 )
@@ -228,10 +239,11 @@ class NoteInterruptedRecordingUiTest {
         compose.onAllNodesWithText("录音 2", substring = true).assertCountEquals(0)
         compose.onNodeWithTag("note-recording-auto-resumed").assertIsDisplayed()
             .assertTextContains("已自动续接，正在录音", substring = true)
-        compose.onNodeWithText("内部第 1 段 · 00:00:01", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("note-recordings-sheet")
-            .performScrollToNode(hasText("内部第 2 段 · 00:00:00", substring = true))
-        compose.onNodeWithText("内部第 2 段 · 00:00:00", substring = true).assertIsDisplayed()
+            .performScrollToNode(hasTestTag("c16-playback-player-${continued.id}"))
+        compose.onNodeWithTag("c16-playback-player-${continued.id}").assertIsDisplayed()
+        compose.onAllNodesWithText("内部第 1 段", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("内部第 2 段", substring = true).assertCountEquals(0)
     }
 
     @Test fun recordingsSheetListsStoppedRecordingsAsSeparateUserNumbersWithIndependentDurations() {
@@ -255,9 +267,11 @@ class NoteInterruptedRecordingUiTest {
                 NoteRecordingsSheet(
                     sessions = listOf(second, first),
                     recording = RecordingState(session = second),
-                    playing = null,
+                    playback = RecordingPlaybackState(),
                     onDismiss = {},
-                    onPlay = { _, _ -> },
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = {},
+                    onPlaybackRate = {},
                     onPauseResume = {},
                     onStop = {},
                 )
@@ -286,9 +300,11 @@ class NoteInterruptedRecordingUiTest {
                 NoteRecordingsSheet(
                     sessions = listOf(recording, paused),
                     recording = RecordingState(session = paused),
-                    playing = null,
+                    playback = RecordingPlaybackState(),
                     onDismiss = {},
-                    onPlay = { _, _ -> },
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = {},
+                    onPlaybackRate = {},
                     onPauseResume = {},
                     onStop = {},
                 )

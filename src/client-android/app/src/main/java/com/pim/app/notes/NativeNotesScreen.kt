@@ -32,7 +32,8 @@ import kotlinx.serialization.json.JsonPrimitive
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun NativeNotesScreen(
-    state: NotesState, selectedId: String?, recording: RecordingState, busy: Boolean, message: String?, playing: String?,
+    state: NotesState, selectedId: String?, recording: RecordingState, playback: RecordingPlaybackState,
+    busy: Boolean, message: String?,
     recordingPermissions: RecordingPermissions,
     materials: NoteMaterialsState,
     onCreate: () -> Unit, onOpen: (String?) -> Unit,
@@ -41,7 +42,8 @@ fun NativeNotesScreen(
     photoFile: (String, String) -> File,
     onInsertPhoto: (String, NoteInsertion, Boolean) -> Unit, onRecord: (String) -> Unit,
     onPauseResume: () -> Unit, onFinish: (String) -> Unit,
-    onPlay: (RecordingSession, Int) -> Unit, onExport: (NoteDocument) -> Unit,
+    onPlaybackToggle: (RecordingSession) -> Unit, onPlaybackSeek: (Long) -> Unit,
+    onPlaybackRate: (Float) -> Unit, onExport: (NoteDocument) -> Unit,
     onRetryMaterial: (String) -> Unit, onExportMaterial: (String) -> Unit,
     onImport: () -> Unit = {},
     onUndo: (String) -> Unit = {}, onRedo: (String) -> Unit = {},
@@ -69,6 +71,7 @@ fun NativeNotesScreen(
     onRetryLibraryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
     onRefreshLibrary: () -> Unit = {},
     deviceOffline: Boolean = false,
+    recordingAudioFiles: (RecordingSession) -> List<File> = { emptyList() },
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -430,8 +433,12 @@ fun NativeNotesScreen(
                     onRefreshProcessing = onRefreshProcessing,
                     onPromoteConflict = onPromoteUploadConflict,
                     onAsr = { asrVersionId = it; showAsr = true })
-                if (showRecordings) NoteRecordingsSheet(sessions, recording, playing, { showRecordings = false }, onPlay, onPauseResume, onStopRecording,
-                    onContinueInterrupted = { session -> showRecordings = false; afterInput { onContinueRecording(session) } })
+                if (showRecordings) NoteRecordingsSheet(
+                    sessions, recording, playback, { showRecordings = false }, onPlaybackToggle,
+                    onPlaybackSeek, onPlaybackRate, onPauseResume, onStopRecording,
+                    onContinueInterrupted = { session -> showRecordings = false; afterInput { onContinueRecording(session) } },
+                    recordingAudioFiles = recordingAudioFiles,
+                )
                 completion?.takeIf { it.noteId == note.id }?.let { finished ->
                     NoteCompletionSheet(materials.entries.firstOrNull { it.id == finished.versionId }, onDismissCompletion,
                         skippedRecordings = finished.skippedRecordings,

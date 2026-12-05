@@ -1,9 +1,6 @@
 package com.pim.app.recording
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.PlaybackParams
 import android.os.SystemClock
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,10 +58,10 @@ class C16RecordingPlaybackMediaTest {
     fun c16FixedFixtureUsesOneSessionPlayerAndRealMediaPlayPauseSeekRate() {
         val session = fixtureSession()
         val files = fixtureFiles(session)
-        val transports = mutableListOf<TestMediaPlayerTransport>()
+        val transports = mutableListOf<MediaPlayerRecordingPlaybackTransport>()
         val controller = RecordingPlaybackController(
             transportFactory = { listener ->
-                TestMediaPlayerTransport(listener).also { transports += it }
+                MediaPlayerRecordingPlaybackTransport(listener).also { transports += it }
             },
             clock = { SystemClock.elapsedRealtime() },
         )
@@ -81,9 +78,7 @@ class C16RecordingPlaybackMediaTest {
                 NoteRecordingsSheet(
                     sessions = listOf(session),
                     recording = RecordingState(),
-                    playing = null,
                     onDismiss = {},
-                    onPlay = { _, _ -> },
                     onPauseResume = {},
                     onStop = {},
                     playback = playback,
@@ -134,7 +129,7 @@ class C16RecordingPlaybackMediaTest {
         }
         assertTrue(abs(controller.state.value.positionSamples - 40_000L) < 2_000L)
         assertEquals(RecordingPlaybackPhase.Paused, controller.state.value.phase)
-        compose.waitUntil(5_000) { abs(pausedTransport.mediaPositionSamples() - 40_000L) < 2_000L }
+        compose.waitUntil(5_000) { abs(pausedTransport.positionSamples() - 40_000L) < 2_000L }
         assertTrue(pausedTransport.lastSeekSamples >= 38_000L)
 
         compose.onNodeWithTag("c16-playback-rate-$id").assertTextContains("1×")
@@ -156,6 +151,8 @@ class C16RecordingPlaybackMediaTest {
         assertTrue(controller.state.value.positionSamples >= 64_000L)
         compose.onAllNodesWithTag("c16-playback-player-$id").assertCountEquals(1)
 
+        compose.onNodeWithTag("c16-playback-toggle-$id").performClick()
+        compose.waitUntil(5_000) { controller.state.value.phase == RecordingPlaybackPhase.Paused }
         progress.performSemanticsAction(SemanticsActions.SetProgress) { it(6_000f) }
         compose.waitUntil(5_000) { controller.state.value.positionSamples >= 95_000L }
         compose.waitUntil(5_000) { transports.last().lastSeekSamples >= 30_000L }
@@ -182,88 +179,4 @@ class C16RecordingPlaybackMediaTest {
         }
     }
 
-    private class TestMediaPlayerTransport(
-        private val listener: RecordingPlaybackTransport.Listener,
-    ) : RecordingPlaybackTransport {
-        private var player: MediaPlayer? = null
-        private var prepared = false
-        private var rate = RecordingPlaybackController.DEFAULT_RATE
-
-        var lastSeekSamples: Long = 0L
-            private set
-        var pauseCalls: Int = 0
-            private set
-        val appliedSpeed: Float?
-            get() = runCatching { player?.playbackParams?.speed }.getOrNull()
-
-        override fun load(file: File, startSamples: Long, totalSamples: Long, rate: Float) {
-            release()
-            this.rate = rate
-            lastSeekSamples = startSamples
-            val media = MediaPlayer()
-            player = media
-            try {
-                media.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build(),
-                )
-                media.setDataSource(file.absolutePath)
-                media.setOnPreparedListener { ready ->
-                    if (ready !== player) return@setOnPreparedListener
-                    prepared = true
-                    runCatching { ready.setPlaybackParams(PlaybackParams().setSpeed(rate).setPitch(1f)) }
-                    if (startSamples > 0L) {
-                        ready.seekTo(millis(startSamples), MediaPlayer.SEEK_CLOSEST)
-                    }
-                    listener.onPrepared(this)
-                }
-                media.setOnCompletionListener { done ->
-                    if (done === player) listener.onCompleted(this)
-                }
-                media.setOnErrorListener { failed, _, _ ->
-                    if (failed === player) listener.onError(this)
-                    true
-                }
-                media.prepareAsync()
-            } catch (_: Exception) {
-                release()
-                listener.onError(this)
-            }
-        }
-
-        override fun play() {
-            player?.start()
-        }
-
-        override fun pause() {
-            runCatching { player?.pause() }
-            pauseCalls++
-        }
-
-        override fun seekTo(samples: Long) {
-            lastSeekSamples = samples
-            runCatching { player?.seekTo(millis(samples), MediaPlayer.SEEK_CLOSEST) }
-        }
-
-        override fun setRate(rate: Float) {
-            this.rate = rate
-            runCatching { player?.setPlaybackParams(PlaybackParams().setSpeed(rate).setPitch(1f)) }
-        }
-
-        override fun positionSamples(): Long =
-            if (prepared) (player?.currentPosition ?: 0) * RecordingPolicy.SAMPLE_RATE / 1000L else 0L
-
-        fun mediaPositionSamples(): Long = positionSamples()
-
-        override fun release() {
-            prepared = false
-            runCatching { player?.release() }
-            player = null
-        }
-
-        private fun millis(samples: Long): Long =
-            samples * 1000L / RecordingPolicy.SAMPLE_RATE
-    }
 }

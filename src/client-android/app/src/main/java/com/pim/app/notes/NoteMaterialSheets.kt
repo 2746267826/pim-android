@@ -119,13 +119,11 @@ internal fun NoteMaterialsSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteRecordingsSheet(
-    sessions: List<RecordingSession>, recording: RecordingState, playing: String?,
-    onDismiss: () -> Unit, onPlay: (RecordingSession, Int) -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit,
+    sessions: List<RecordingSession>, recording: RecordingState, playback: RecordingPlaybackState,
+    onDismiss: () -> Unit, onPlaybackToggle: (RecordingSession) -> Unit,
+    onPlaybackSeek: (Long) -> Unit, onPlaybackRate: (Float) -> Unit,
+    onPauseResume: () -> Unit, onStop: () -> Unit,
     onContinueInterrupted: (RecordingSession) -> Unit = {},
-    playback: RecordingPlaybackState = RecordingPlaybackState(),
-    onPlaybackToggle: (RecordingSession) -> Unit = {},
-    onPlaybackSeek: (Long) -> Unit = {},
-    onPlaybackRate: (Float) -> Unit = {},
     recordingAudioFiles: (RecordingSession) -> List<File> = { emptyList() },
 ) {
     val d = PimTheme.dimensions
@@ -136,7 +134,7 @@ internal fun NoteRecordingsSheet(
             contentPadding = PaddingValues(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceLarge)) {
             item {
                 Text("本篇录音", style = MaterialTheme.typography.titleLarge)
-                Text("每段单独保留。逐段转写会先显示当前账号的实际 ASR 目标并单独征求同意；上传材料本身不会发送给模型。",
+                Text("每条录音显示一个播放器，内部文件边界不单独展示。逐段转写会先显示当前账号的实际 ASR 目标并单独征求同意；上传材料本身不会发送给模型。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (orderedSessions.isEmpty()) Text("还没有录音，关闭面板后点击左下角开始。", Modifier.padding(top = d.spaceLarge))
@@ -200,15 +198,37 @@ internal fun NoteRecordingsSheet(
                         Text("仍归为录音 $index；继续后追加内部段，不会新建录音编号。", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    session.chunks.map { it.segment }.distinct().forEach { segment ->
-                        val isPlaying = playing == "${session.id}:$segment"
-                        val millis = session.chunks.filter { it.segment == segment }.sumOf { it.samples } * 1000 / RecordingPolicy.SAMPLE_RATE
-                        OutlinedButton(onClick = { onPlay(session, segment) },
-                            enabled = !recording.active && session.problem != RecordingProblem.Damaged,
-                            modifier = Modifier.fillMaxWidth()) {
-                            Icon(if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow, null)
-                            Spacer(Modifier.width(d.spaceSmall))
-                            Text(if (isPlaying) "停止回放" else "同一录音内部第 $segment 段 · ${recordingDuration(millis)}")
+                    if (session.samples > 0L) {
+                        val capturing = RecordingPlaybackController.captureActive(recording)
+                        RecordingPlaybackPlayer(
+                            session = session,
+                            playback = playback.takeIf { it.sessionId == session.id }
+                                ?: RecordingPlaybackState(
+                                    sessionId = session.id,
+                                    totalSamples = session.samples,
+                                ),
+                            enabled = !capturing && session.problem != RecordingProblem.Damaged,
+                            audioFiles = recordingAudioFiles(session),
+                            onToggle = { onPlaybackToggle(session) },
+                            onSeek = onPlaybackSeek,
+                            onRate = onPlaybackRate,
+                        )
+                        when {
+                            capturing -> Text(
+                                "录音进行中，暂不能回放已有录音",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            session.problem == RecordingProblem.Damaged -> Text(
+                                "这条录音材料无法读取，不能回放",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            session.phase == RecordingPhase.Paused -> Text(
+                                "录音已暂停，可试听已有录音；继续录音前会停止回放",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                     Divider(color = MaterialTheme.colorScheme.outlineVariant)

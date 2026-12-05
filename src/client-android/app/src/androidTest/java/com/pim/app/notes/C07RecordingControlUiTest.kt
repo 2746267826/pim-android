@@ -1,5 +1,8 @@
 package com.pim.app.notes
 
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
@@ -14,7 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,6 +32,9 @@ import com.pim.app.recording.RecordingState
 import com.pim.app.ui.components.PimRecordingPill
 import com.pim.app.ui.theme.PimTheme
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.*
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class C07RecordingControlUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun C07WideEditorPinsRecordingControlToTopRightForEveryPhase() {
         val document = NoteDocument.create().withTitle("C07 宽屏笔记")
@@ -445,6 +451,201 @@ class C07RecordingControlUiTest {
         advanceFrames(1)
         compose.onNodeWithTag("recording-pill-collapsed").assertExists()
     }
+
+    @Test fun C07WideFormatToolbarDoesNotOverlapBodyViewport() {
+        val document = NoteDocument.create().withTitle("C07 宽屏工具栏")
+            .withBlocks(listOf(markdownBlock("宽屏正文块\n\n用于验证格式工具栏不会落进正文视口。")))
+        val blockId = renderRichEditor(document, 1200.dp, 800.dp)
+        focusRichEditor(blockId)
+        ensureRecordingExpanded()
+        compose.mainClock.autoAdvance = false
+        advanceFrames(4)
+
+        assertFormatToolbarAboveBody()
+        compose.onNodeWithTag("recording-pill").assertExists()
+        assertDockAndRecordingOperable()
+    }
+
+    @Test fun C07Narrow320FormatToolbarDoesNotOverlapBodyViewport() {
+        val document = NoteDocument.create()
+            .withTitle("C07 窄屏工具栏" + "长标题用于验证控件仍可操作".repeat(8))
+            .withBlocks(listOf(markdownBlock("窄屏正文块\n\n格式工具栏应保持在正文视口之外。")))
+        val blockId = renderRichEditor(document, 320.dp, 800.dp)
+        focusRichEditor(blockId)
+        ensureRecordingExpanded()
+        compose.mainClock.autoAdvance = false
+        advanceFrames(4)
+
+        assertFormatToolbarAboveBody()
+        assertDockAndRecordingOperable()
+        assertFalse(
+            "展开录音浮层不能与插入入口相交",
+            bounds("recording-pill").overlaps(bounds("note-insert-menu")),
+        )
+
+        compose.onNodeWithTag("recording-collapse").assertHasClickAction().performClick()
+        advanceFrames(4)
+        assertCollapsedCircle()
+        assertFormatToolbarAboveBody()
+        assertDockAndRecordingOperable()
+        compose.onNodeWithTag("recording-pill-collapsed").assertHasClickAction()
+    }
+
+    @Test fun C07LastLineCaretRevealsAboveFormatToolbar() {
+        val ending = "末行必须滚到工具栏上方"
+        val body = (1..36).joinToString("\n\n") { index ->
+            "第 $index 段用于制造足够长的正文，验证末行光标避让。"
+        } + "\n\n$ending"
+        val document = NoteDocument.create().withTitle("C07 末行光标")
+            .withBlocks(listOf(markdownBlock(body)))
+        val blockId = renderRichEditor(document, 1200.dp, 800.dp, fullScreen = true)
+        focusRichEditor(blockId)
+
+        eval(
+            blockId,
+            """
+            (() => {
+              const root = document.querySelector('.tiptap');
+              root.focus();
+              const range = document.createRange();
+              range.selectNodeContents(root);
+              range.collapse(false);
+              const selection = window.getSelection();
+              selection.removeAllRanges();
+              selection.addRange(range);
+              return true;
+            })()
+            """.trimIndent(),
+        )
+        compose.waitUntil(15_000) {
+            eval(blockId, "JSON.parse(window.PimEditor.snapshot(true)).before").contains(ending)
+        }
+        var observed = ""
+        compose.waitUntil(15_000) {
+            val caret = caretInRoot(blockId)
+            val documentBounds = bounds("note-document")
+            val toolsBounds = bounds("note-text-tools")
+            val limit = minOf(documentBounds.bottom, toolsBounds.top)
+            observed = "caret=$caret document=$documentBounds tools=$toolsBounds"
+            caret.bottom > caret.top && caret.bottom <= limit + 1f
+        }
+        assertTrue("末行光标未被滚到工具栏上方：$observed", observed.isNotBlank())
+        assertFormatToolbarAboveBody()
+    }
+
+    private fun renderRichEditor(
+        document: NoteDocument,
+        width: Dp,
+        height: Dp,
+        fullScreen: Boolean = false,
+    ): String {
+        val blockId = document.blocks.single().string("id")
+        compose.mainClock.autoAdvance = true
+        renderEditor(document, width, height, fullScreen = fullScreen) { recordingState(document.id) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("note-document").performScrollToIndex(2)
+        compose.waitUntil(15_000) { richWebOrNull(blockId) != null }
+        compose.waitUntil(15_000) {
+            eval(blockId, "Boolean(document.querySelector('.tiptap'))") == "true"
+        }
+        return blockId
+    }
+
+    private fun focusRichEditor(blockId: String) {
+        compose.onNodeWithTag("rich-markdown-$blockId")
+            .performTouchInput { click(androidx.compose.ui.geometry.Offset(30f, 30f)) }
+        eval(blockId, "document.querySelector('.tiptap').focus(); true")
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("note-text-tools").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun ensureRecordingExpanded() {
+        if (compose.onAllNodesWithTag("recording-pill-collapsed").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("recording-pill-collapsed").performClick()
+            compose.mainClock.advanceTimeByFrame()
+        }
+        compose.onNodeWithTag("recording-pill").assertExists()
+    }
+
+    private fun assertFormatToolbarAboveBody() {
+        val documentBounds = bounds("note-document")
+        val toolsBounds = bounds("note-text-tools")
+        assertTrue(
+            "正文视口底边必须在格式工具栏上方：document=$documentBounds tools=$toolsBounds",
+            documentBounds.bottom <= toolsBounds.top,
+        )
+        assertFalse("正文视口不能与格式工具栏相交", documentBounds.overlaps(toolsBounds))
+        compose.onNodeWithTag("note-text-tools").assertIsDisplayed()
+        compose.onNodeWithTag("note-format-bold")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .assertHasClickAction()
+            .assertIsEnabled()
+    }
+
+    private fun assertDockAndRecordingOperable() {
+        compose.onNodeWithTag("note-dock").assertIsDisplayed()
+        compose.onNodeWithTag("note-insert-menu").assertIsDisplayed().assertHasClickAction().assertIsEnabled()
+        if (compose.onAllNodesWithTag("recording-pill-collapsed").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("recording-pill-collapsed").assertHasClickAction().assertIsEnabled()
+        } else {
+            compose.onNodeWithTag("recording-pause-resume").assertHasClickAction().assertIsEnabled()
+            compose.onNodeWithTag("recording-collapse").assertHasClickAction().assertIsEnabled()
+        }
+    }
+
+    private fun eval(blockId: String, script: String): String {
+        var result = ""
+        val latch = CountDownLatch(1)
+        compose.runOnUiThread {
+            richWeb(blockId).evaluateJavascript(script) {
+                result = it
+                latch.countDown()
+            }
+        }
+        check(latch.await(10, TimeUnit.SECONDS)) { "富文本编辑器未响应 JavaScript" }
+        return result
+    }
+
+    private fun caretInRoot(blockId: String): Rect {
+        val raw = eval(
+            blockId,
+            """
+            (() => {
+              const selection = window.getSelection();
+              if (!selection || selection.rangeCount === 0) return null;
+              const range = selection.getRangeAt(0).getBoundingClientRect();
+              return {top: range.top, bottom: range.bottom};
+            })()
+            """.trimIndent(),
+        )
+        if (raw == "null") return Rect.Zero
+        val caret = NoteJson.parseToJsonElement(raw).jsonObject
+        val webOrigin = IntArray(2)
+        val rootOrigin = IntArray(2)
+        var scale = 1f
+        compose.runOnIdle {
+            richWeb(blockId).getLocationOnScreen(webOrigin)
+            compose.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(rootOrigin)
+            scale = compose.activity.resources.displayMetrics.density
+        }
+        val top = webOrigin[1] + caret.getValue("top").jsonPrimitive.float * scale - rootOrigin[1]
+        val bottom = webOrigin[1] + caret.getValue("bottom").jsonPrimitive.float * scale - rootOrigin[1]
+        return Rect(0f, top, 0f, bottom)
+    }
+
+    private fun richWebOrNull(blockId: String): OfflineMarkdownView? =
+        descendants(compose.activity.window.decorView)
+            .filterIsInstance<OfflineMarkdownView>()
+            .firstOrNull { it.blockId == blockId }
+
+    private fun richWeb(blockId: String): OfflineMarkdownView =
+        checkNotNull(richWebOrNull(blockId)) { "未找到富文本编辑器 $blockId" }
+
+    private fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup) {
+        (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) }
+    } else emptyList()
 
     private fun renderEditor(
         document: NoteDocument,

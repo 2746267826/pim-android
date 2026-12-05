@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -115,6 +117,7 @@ fun NativeNotesScreen(
                 var showRecordingConflict by remember(note.id) { mutableStateOf(false) }
                 val focus = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
+                val density = LocalDensity.current
                 val list = rememberLazyListState()
                 val landing = rememberNoteSearchLanding(note, searchTarget)
                 val bodyLanding = landing?.takeIf {
@@ -154,7 +157,7 @@ fun NativeNotesScreen(
                 val saveProblem = state.saveProblems[note.id]
                 val lastMarkdown = note.blocks.lastOrNull { it.string("kind") == "markdown" }
                 val showTextTools = editor.activeRichBlock != null && !preview && !busy && !committing
-                val dockClearance = d.noteDockClearance + if (showTextTools) d.minimumTouchTarget + d.spaceSmall else 0.dp
+                var textToolbarHeight by remember { mutableStateOf(0.dp) }
                 LaunchedEffect(note.id, searchTarget) {
                     val current = landing ?: return@LaunchedEffect
                     if (bodyLanding != null) {
@@ -202,10 +205,12 @@ fun NativeNotesScreen(
                         expandedRecordingHeight + d.spaceLarge + d.spaceSmall,
                     )
                     val recordingBottomClearance = maxOf(
-                        dockClearance,
+                        d.noteDockClearance,
                         expandedRecordingHeight + d.spaceLarge + d.spaceSmall,
                     )
-                    val editorBottomClearance = if (wide) dockClearance else recordingBottomClearance
+                    val baseEditorBottomClearance = if (wide) d.noteDockClearance else recordingBottomClearance
+                    val documentBottomClearance = baseEditorBottomClearance +
+                        if (showTextTools) textToolbarHeight + d.spaceSmall else 0.dp
                     val narrowRecordingMaxWidth = (maxWidth - d.spaceLarge * 2 -
                         d.minimumTouchTarget - d.spaceSmall).coerceAtLeast(d.minimumTouchTarget)
                     val recordingControlModifier = if (wide) {
@@ -221,7 +226,7 @@ fun NativeNotesScreen(
                         Row(
                             Modifier.fillMaxSize().padding(
                                 top = if (wide) recordingTopClearance else 0.dp,
-                                bottom = editorBottomClearance,
+                                bottom = documentBottomClearance,
                             ),
                         ) {
                             if (wide) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
@@ -436,7 +441,8 @@ fun NativeNotesScreen(
                             modifier = Modifier.align(Alignment.BottomEnd).padding(d.spaceLarge),
                         )
                             if (showTextTools) NoteTextToolbar(editor, Modifier.align(Alignment.BottomCenter)
-                                .padding(horizontal = d.spaceLarge).padding(bottom = editorBottomClearance))
+                                .padding(horizontal = d.spaceLarge).padding(bottom = baseEditorBottomClearance)
+                                .onSizeChanged { textToolbarHeight = with(density) { it.height.toDp() } })
                         }
                     }
                     NoteEditorTopBar(saved, note.id in state.errors, busy || committing, preview,

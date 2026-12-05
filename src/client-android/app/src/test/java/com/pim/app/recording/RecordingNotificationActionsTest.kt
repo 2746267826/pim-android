@@ -757,14 +757,14 @@ class RecordingNotificationActionsTest {
         assertEquals("录音已保存", RecordingNotifications.build(app, restarted.state.value).extras.getString("android.title"))
     }
 
-    private fun recordingService(fake: FakePcmInput): RecordingService =
-        recordingService(fake, recordings)
+    private fun recordingService(input: PcmInput): RecordingService =
+        recordingService(input, recordings)
 
-    private fun recordingService(fake: FakePcmInput, repository: RecordingRepository): RecordingService =
+    private fun recordingService(input: PcmInput, repository: RecordingRepository): RecordingService =
         Robolectric.buildService(RecordingService::class.java).get().apply {
             this.repository = repository
             materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), repository) { emptySet<String>() }
-            openInput = { fake }
+            openInput = { input }
         }.also { services += it }
 
     private fun startIntent(service: RecordingService, noteId: String?): Intent =

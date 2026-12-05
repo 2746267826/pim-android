@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 
 class RecordingFileStore(private val root: File) {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+    private val ownerFailureRoot = File(root.parentFile ?: root, FINAL_SAVE_FAILURE_OWNER_DIR)
 
     /**
      * Test-only seam replacing AtomicFile's final replacement step. Production leaves it null;
@@ -76,6 +77,10 @@ class RecordingFileStore(private val root: File) {
         var firstFailure: Exception? = null
         for (marker in finalSaveFailureMarkers(id)) {
             try {
+                val parent = marker.parentFile
+                if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
+                    throw IOException("Recording final-save failure marker directory was not created")
+                }
                 FileOutputStream(marker, false).use { output ->
                     output.write(bytes)
                     output.fd.sync()
@@ -174,11 +179,13 @@ class RecordingFileStore(private val root: File) {
     }
 
     // The first path is the historical sidecar. The fallbacks keep the identity durable when
-    // that exact path cannot be created; every fresh archive read checks all of them.
+    // that exact path cannot be created. The last path lives outside the recordings root so a
+    // failure that blocks every tenant-root/session write can still preserve the identity.
     private fun finalSaveFailureMarkers(id: String): List<File> = listOf(
         File(directory(id), FINAL_SAVE_FAILURE_MARKER),
         File(directory(id), FINAL_SAVE_FAILURE_RECOVERY_MARKER),
         File(root, "$FINAL_SAVE_FAILURE_ROOT_MARKER_PREFIX$id"),
+        File(ownerFailureRoot, id),
     )
 
     private fun finalSaveFailure(id: String): RecordingProblem? {
@@ -195,6 +202,7 @@ class RecordingFileStore(private val root: File) {
 
     private fun clearFinalSaveFailure(id: String) {
         finalSaveFailureMarkers(id).forEach { marker -> runCatching { marker.delete() } }
+        runCatching { ownerFailureRoot.delete() }
     }
 
     private fun validate(session: RecordingSession) {
@@ -209,6 +217,7 @@ class RecordingFileStore(private val root: File) {
         private const val FINAL_SAVE_FAILURE_MARKER = "final-save-failure"
         private const val FINAL_SAVE_FAILURE_RECOVERY_MARKER = "final-save-failure.recovery"
         private const val FINAL_SAVE_FAILURE_ROOT_MARKER_PREFIX = ".final-save-failure-"
+        private const val FINAL_SAVE_FAILURE_OWNER_DIR = ".recording-final-save-failures"
         private val CHUNK_NAME = Regex("s([0-9]{4,})-c([0-9]{6,})\\.wav")
         private fun validId(id: String): Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     }

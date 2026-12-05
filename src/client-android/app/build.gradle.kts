@@ -81,6 +81,7 @@ android {
             "\"${System.getenv("CI_DISPLAY_VERSION") ?: "0.0.0-local"}\""
         )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "LOCAL_LOCATION_LAB", "false")
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments["room.schemaLocation"] = "$projectDir/schemas"
@@ -97,6 +98,7 @@ android {
         jvmTarget = "17"
     }
     sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
+    sourceSets.maybeCreate("dev").assets.srcDir("$projectDir/schemas")
     sourceSets.getByName("main").assets.srcDir(noteEditorAssets)
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
     testOptions {
@@ -123,6 +125,13 @@ android {
                 signingConfig = signingConfigs.getByName("ci")
             }
         }
+        create("dev") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev-location-lab"
+            matchingFallbacks += listOf("debug")
+            buildConfigField("boolean", "LOCAL_LOCATION_LAB", "true")
+        }
     }
 }
 
@@ -147,6 +156,7 @@ kapt {
 }
 
 dependencies {
+    "devImplementation"(project(":location-diagnostics"))
     implementation(project(":core"))
     implementation(project(":features:calendar"))
 

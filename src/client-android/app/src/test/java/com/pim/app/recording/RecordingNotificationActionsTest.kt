@@ -1,0 +1,974 @@
+package com.pim.app.recording
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import com.pim.app.TestPimApp
+import com.pim.app.notes.NoteMaterialSaveCoordinator
+import com.pim.app.notes.NoteRepository
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = TestPimApp::class)
+class RecordingNotificationActionsTest {
+    private lateinit var app: Application
+    private lateinit var root: File
+    private lateinit var ownerFailureRoot: File
+    private lateinit var store: RecordingFileStore
+    private lateinit var recordings: RecordingRepository
+    private val services = mutableListOf<RecordingService>()
+
+    @Before fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        root = File(app.noBackupFilesDir, "recordings")
+        ownerFailureRoot = File(root.parentFile, ".recording-final-save-failures")
+        root.deleteRecursively()
+        ownerFailureRoot.deleteRecursively()
+        File(app.noBackupFilesDir, "notes").deleteRecursively()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.POST_NOTIFICATIONS,
+            Manifest.permission.WAKE_LOCK,
+        )
+        RecordingNotifications.createChannel(app)
+        store = RecordingFileStore(root)
+        recordings = RecordingRepository(store)
+    }
+
+    @After fun tearDown() {
+        store.commitManifestForTest = null
+        services.forEach { runCatching { it.onDestroy() } }
+        services.clear()
+        root.deleteRecursively()
+        ownerFailureRoot.deleteRecursively()
+        File(app.noBackupFilesDir, "notes").deleteRecursively()
+    }
+
+    @Test fun notificationPauseResumeAndFinishDriveTheSameActiveSessionToASavedManifest() {
+        val fake = FakePcmInput()
+        val service = recordingService(fake)
+        service.onStartCommand(startIntent(service, noteId = null), 0, 1)
+        awaitState("first samples captured") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val first = requireNotNull(recordings.state.value.session)
+
+        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
+        assertEquals(listOf("暂停", "结束录音"), activeNotification.actions.map { it.title.toString() })
+        val pause = actionIntent(activeNotification, 0)
+        assertEquals(RecordingController.PAUSE, pause.action)
+        assertEquals(first.id, pause.getStringExtra(RecordingController.SESSION))
+
+        service.onStartCommand(pause, 0, 2)
+        val paused = awaitState("same session paused") {
+            it.session?.let { session -> session.id == first.id && session.phase == RecordingPhase.Paused } == true
+        }.session!!
+        assertEquals(1, fake.pauseCount.get())
+
+        val pausedNotification = RecordingNotifications.build(app, recordings.state.value)
+        assertEquals(listOf("继续", "结束录音"), pausedNotification.actions.map { it.title.toString() })
+        val resume = actionIntent(pausedNotification, 0)
+        assertEquals(RecordingController.RESUME, resume.action)
+        assertEquals(first.id, resume.getStringExtra(RecordingController.SESSION))
+        val pausedSamples = paused.samples
+
+        service.onStartCommand(resume, 0, 3)
+        val resumed = awaitState("same session resumed") {
+            it.session?.let { session ->
+                session.id == first.id && session.phase == RecordingPhase.Recording &&
+                    session.samples > pausedSamples
+            } == true
+        }.session!!
+        assertEquals(1, resumed.currentSegment)
+        assertEquals(2, fake.startCount.get())
+
+        val resumedNotification = RecordingNotifications.build(app, recordings.state.value)
+        val finish = actionIntent(resumedNotification, 1)
+        assertEquals(RecordingController.FINISH, finish.action)
+        assertEquals(first.id, finish.getStringExtra(RecordingController.SESSION))
+        service.onStartCommand(finish, 0, 4)
+        val saved = awaitState("notification finish saved the same session") {
+            it.session?.let { session -> session.id == first.id && session.phase == RecordingPhase.Completed } == true
+        }.session!!
+
+        val archived = requireNotNull(store.archives(recover = false).single().session)
+        assertEquals(saved.id, archived.id)
+        assertEquals(RecordingPhase.Completed, archived.phase)
+        assertEquals(saved.samples, archived.samples)
+        assertEquals(
+            archived.chunks.sumOf { 44L + it.samples * 2 },
+            archived.chunks.sumOf { store.audioFile(archived.id, it).length() },
+        )
+        assertEquals(1, root.listFiles().orEmpty().count { it.isDirectory })
+    }
+
+    @Test fun staleRandomAndCompletedNotificationIntentsCannotControlALaterSession() {
+        val firstFake = FakePcmInput()
+        val firstService = recordingService(firstFake)
+        firstService.onStartCommand(startIntent(firstService, noteId = null), 0, 1)
+        awaitState("first session active") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val first = requireNotNull(recordings.state.value.session)
+        val firstActive = RecordingNotifications.build(app, recordings.state.value)
+        val pauseFirst = actionIntent(firstActive, 0)
+        val finishFirst = actionIntent(firstActive, 1)
+        firstService.onStartCommand(pauseFirst, 0, 2)
+        awaitState("first session paused") {
+            it.session?.let { session -> session.id == first.id && session.phase == RecordingPhase.Paused } == true
+        }
+        val firstPaused = RecordingNotifications.build(app, recordings.state.value)
+        val resumeFirst = actionIntent(firstPaused, 0)
+        val finishFirstPaused = actionIntent(firstPaused, 1)
+        firstService.onStartCommand(resumeFirst, 0, 3)
+        awaitState("first session resumed") {
+            it.session?.let { session -> session.id == first.id && session.phase == RecordingPhase.Recording } == true
+        }
+        firstService.onStartCommand(finishFirstPaused, 0, 4)
+        awaitState("first session completed") {
+            it.session?.let { session -> session.id == first.id && session.phase == RecordingPhase.Completed } == true
+        }
+        assertEquals(2, firstFake.startCount.get())
+        assertEquals(1, firstFake.pauseCount.get())
+
+        val random = RecordingSession(
+            UUID.randomUUID().toString(),
+            1,
+            chunks = listOf(RecordingChunk(1, 1, 1600)),
+        )
+        val randomActive = RecordingNotifications.build(app, RecordingState(random))
+        val randomPaused = RecordingNotifications.build(app, RecordingState(random.copy(phase = RecordingPhase.Paused)))
+        val randomPause = actionIntent(randomActive, 0)
+        val randomResume = actionIntent(randomPaused, 0)
+        val randomFinish = actionIntent(randomActive, 1)
+
+        val laterFake = FakePcmInput()
+        val laterService = recordingService(laterFake)
+        laterService.onStartCommand(startIntent(laterService, noteId = null), 0, 1)
+        awaitState("later session active") {
+            it.session?.let { session -> session.id != first.id && session.active && session.samples > 0 } == true &&
+                !it.preparing
+        }
+        val later = requireNotNull(recordings.state.value.session)
+        assertNotEquals(first.id, later.id)
+        val laterActive = RecordingNotifications.build(app, recordings.state.value)
+        val pauseLater = actionIntent(laterActive, 0)
+
+        laterService.onStartCommand(finishFirst, 0, 10)
+        laterService.onStartCommand(randomFinish, 0, 11)
+        laterService.onStartCommand(finishFirstPaused, 0, 12)
+        laterService.onStartCommand(pauseLater, 0, 13)
+        awaitState("stale finishes did not end the later session") {
+            it.session?.let { session -> session.id == later.id && session.phase == RecordingPhase.Paused } == true
+        }
+        assertEquals(1, laterFake.pauseCount.get())
+
+        val laterPaused = RecordingNotifications.build(app, recordings.state.value)
+        val finishLater = actionIntent(laterPaused, 1)
+        laterService.onStartCommand(resumeFirst, 0, 14)
+        laterService.onStartCommand(randomResume, 0, 15)
+        laterService.onStartCommand(resumeFirst, 0, 16)
+        laterService.onStartCommand(finishLater, 0, 17)
+        awaitState("later session completed without a stale resume") {
+            it.session?.let { session -> session.id == later.id && session.phase == RecordingPhase.Completed } == true
+        }
+        assertEquals(1, laterFake.startCount.get())
+
+        val finalFake = FakePcmInput()
+        val finalService = recordingService(finalFake)
+        finalService.onStartCommand(startIntent(finalService, noteId = null), 0, 1)
+        awaitState("final session active") {
+            it.session?.let { session -> session.id !in setOf(first.id, later.id) && session.active && session.samples > 0 } == true &&
+                !it.preparing
+        }
+        val final = requireNotNull(recordings.state.value.session)
+        val finalActive = RecordingNotifications.build(app, recordings.state.value)
+        val finishFinal = actionIntent(finalActive, 1)
+
+        finalService.onStartCommand(pauseFirst, 0, 20)
+        finalService.onStartCommand(randomPause, 0, 21)
+        finalService.onStartCommand(finishFinal, 0, 22)
+        awaitState("final session completed without a stale pause") {
+            it.session?.let { session -> session.id == final.id && session.phase == RecordingPhase.Completed } == true
+        }
+        assertEquals(0, finalFake.pauseCount.get())
+        assertEquals(1, finalFake.startCount.get())
+        val archived = store.archives(recover = false)
+        assertEquals(3, archived.size)
+        assertEquals(
+            setOf(first.id, later.id, final.id),
+            archived.mapNotNull { it.session }.map { it.id }.toSet(),
+        )
+        assertTrue(archived.all { it.session?.phase == RecordingPhase.Completed })
+    }
+
+    @Test fun lockScreenPublicVersionCarriesOnlyGenericStatusDurationAndSegment() {
+        val session = RecordingSession(
+            "private-session-identity",
+            1,
+            currentSegment = 2,
+            chunks = listOf(
+                RecordingChunk(1, 1, 16_000L * 60),
+                RecordingChunk(2, 1, 16_000L * 30),
+            ),
+            noteId = "private-note-secret",
+        )
+        val expected = listOf(
+            RecordingPhase.Recording to "正在录音",
+            RecordingPhase.Paused to "录音已暂停",
+            RecordingPhase.Interrupted to "录音已中断",
+        )
+        for ((phase, title) in expected) {
+            val state = RecordingState(
+                session.copy(phase = phase, problem = if (phase == RecordingPhase.Interrupted) RecordingProblem.Input else null),
+                problem = if (phase == RecordingPhase.Interrupted) RecordingProblem.Input else null,
+            )
+            val full = RecordingNotifications.build(app, state)
+            val public = requireNotNull(full.publicVersion)
+
+            assertEquals(title, public.extras.getString("android.title"))
+            assertEquals("00:01:30 · 内部第 2 段", public.extras.getString("android.text"))
+            assertTrue(public.actions.orEmpty().isEmpty())
+            assertNull(public.contentIntent)
+            val exposed = public.extras.toString()
+            assertFalse(exposed.contains(session.id))
+            assertFalse(exposed.contains("private-note-secret"))
+            assertFalse(exposed.contains("token"))
+            assertFalse(exposed.contains("GraphEventId"))
+        }
+        val active = RecordingNotifications.build(app, RecordingState(session))
+        assertEquals(listOf("暂停", "结束录音"), active.actions.map { it.title.toString() })
+        assertTrue(active.publicVersion!!.actions.orEmpty().isEmpty())
+    }
+
+    @Test fun finalManifestSaveFailureKeepsOriginalWavAndTheSameSessionRetryEntry() {
+        val noteId = UUID.randomUUID().toString()
+        val fake = FakePcmInput()
+        val service = recordingService(fake)
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        awaitState("recording has samples") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(activeNotification, 0), 0, 2)
+        val paused = awaitState("recording paused before finalization") {
+            it.session?.let { session -> session.phase == RecordingPhase.Paused } == true
+        }.session!!
+
+        val audio = requireNotNull(recordings.audioFiles(paused).singleOrNull())
+        val originalBytes = audio.readBytes()
+        val originalSamples = paused.samples
+        assertEquals(originalSamples, wavSamples(originalBytes))
+        PcmWavFile.validate(audio, originalSamples)
+
+        val droppedCommits = AtomicInteger()
+        store.commitManifestForTest = { atomic, stream ->
+            droppedCommits.incrementAndGet()
+            stream.close()
+            File(atomic.baseFile.path + ".new").delete()
+        }
+
+        val pausedNotification = RecordingNotifications.build(app, recordings.state.value)
+        val finish = actionIntent(pausedNotification, 1)
+        service.onStartCommand(finish, 0, 3)
+        val failed = awaitState("final manifest save failure became observable") {
+            it.session?.let { session ->
+                session.id == paused.id &&
+                    session.phase in setOf(RecordingPhase.Interrupted, RecordingPhase.Completed) &&
+                    !it.preparing
+            } == true
+        }.session!!
+        assertTrue("the commit fault must be exercised", droppedCommits.get() >= 2)
+        assertEquals(paused.id, failed.id)
+        assertEquals(RecordingPhase.Interrupted, failed.phase)
+        assertEquals(RecordingProblem.Storage, failed.problem)
+        assertEquals(RecordingProblem.Storage, recordings.state.value.problem)
+        assertFalse(failed.materializable)
+        assertFalse(recordings.state.value.active)
+
+        assertArrayEquals(originalBytes, audio.readBytes())
+        assertEquals(originalSamples, wavSamples(audio.readBytes()))
+        PcmWavFile.validate(audio, originalSamples)
+
+        val failureNotification = RecordingNotifications.build(app, recordings.state.value)
+        assertEquals("录音已中断", failureNotification.extras.getString("android.title"))
+        val failureText = requireNotNull(failureNotification.extras.getString("android.text"))
+        assertTrue(failureText.contains(RecordingProblem.Storage.message))
+        assertTrue(failureText.contains("可继续本次录音"))
+        assertFalse(failureText.contains("已保存"))
+        val retry = failureNotification.actions.single()
+        assertEquals("继续本次录音", retry.title.toString())
+        val retryIntent = shadowOf(retry.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, retryIntent.action)
+        assertEquals(paused.id, retryIntent.getStringExtra(RecordingController.SESSION))
+        assertEquals(paused.id, retryIntent.data?.lastPathSegment)
+
+        val plan = recordings.materialPlan(noteId)
+        assertTrue(plan.included.isEmpty())
+        assertEquals(listOf(paused.id), plan.excluded.map { it.id })
+        assertTrue(recordings.materialSessions(noteId).isEmpty())
+
+        store.commitManifestForTest = null
+        val retryFake = FakePcmInput()
+        val retryService = recordingService(retryFake)
+        retryService.onStartCommand(retryIntent, 0, 1)
+        val resumed = awaitState("retry reopens the same recording as the next internal segment") {
+            it.session?.let { session ->
+                session.id == paused.id && session.phase == RecordingPhase.Recording &&
+                    session.currentSegment == 2 && session.samples > originalSamples
+            } == true && !it.preparing
+        }.session!!
+        assertEquals(1, retryFake.startCount.get())
+
+        val retryNotification = RecordingNotifications.build(app, recordings.state.value)
+        retryService.onStartCommand(actionIntent(retryNotification, 1), 0, 2)
+        val saved = awaitState("retry finishes the same recording") {
+            it.session?.let { session -> session.id == paused.id && session.phase == RecordingPhase.Completed } == true
+        }.session!!
+        val archived = requireNotNull(store.archives(recover = false).single().session)
+        assertEquals(saved.id, archived.id)
+        assertEquals(RecordingPhase.Completed, archived.phase)
+        assertTrue(archived.samples > originalSamples)
+        val originalChunk = requireNotNull(archived.chunks.firstOrNull { it.segment == 1 && it.samples > 0 })
+        assertArrayEquals(originalBytes, store.audioFile(archived.id, originalChunk).readBytes())
+        assertEquals(1, root.listFiles().orEmpty().count { it.isDirectory })
+    }
+
+    @Test fun finalSaveFailureSurvivesRestartAndOnlyRetryMakesItMaterializable() {
+        val noteId = UUID.randomUUID().toString()
+        val fake = FakePcmInput()
+        val service = recordingService(fake)
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        awaitState("recording has samples before the failed final save") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(activeNotification, 0), 0, 2)
+        val paused = awaitState("recording paused before the failed final save") {
+            it.session?.let { session -> session.phase == RecordingPhase.Paused } == true
+        }.session!!
+
+        val audio = requireNotNull(recordings.audioFiles(paused).singleOrNull())
+        val originalBytes = audio.readBytes()
+        val originalSamples = paused.samples
+        PcmWavFile.validate(audio, originalSamples)
+
+        val droppedCommits = AtomicInteger()
+        store.commitManifestForTest = { atomic, stream ->
+            droppedCommits.incrementAndGet()
+            stream.close()
+            File(atomic.baseFile.path + ".new").delete()
+        }
+        val pausedNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(pausedNotification, 1), 0, 3)
+        val failed = awaitState("failed final save is observable before restart") {
+            it.session?.let { session ->
+                session.id == paused.id &&
+                    session.phase in setOf(RecordingPhase.Interrupted, RecordingPhase.Completed) &&
+                    !it.preparing
+            } == true
+        }.session!!
+        assertTrue("the commit fault must be exercised", droppedCommits.get() >= 2)
+        assertEquals(paused.id, failed.id)
+        assertEquals(RecordingPhase.Interrupted, failed.phase)
+        assertEquals(RecordingProblem.Storage, failed.problem)
+        store.commitManifestForTest = null
+
+        val restartedStore = RecordingFileStore(root)
+        val restarted = RecordingRepository(restartedStore)
+        restarted.initialize()
+        val recovered = requireNotNull(restarted.state.value.session)
+        assertEquals(paused.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.Storage, recovered.problem)
+        assertEquals(RecordingProblem.Storage, restarted.state.value.problem)
+        assertTrue("the same session must remain retryable", recovered.canContinue)
+        assertEquals(originalSamples, recovered.samples)
+        assertArrayEquals(originalBytes, audio.readBytes())
+        assertEquals(originalSamples, wavSamples(audio.readBytes()))
+        PcmWavFile.validate(audio, originalSamples)
+
+        val beforeRetry = restarted.materialPlan(noteId)
+        assertTrue("a failed final save must not enter the whole-note material plan", beforeRetry.included.isEmpty())
+        assertEquals(listOf(paused.id), beforeRetry.excluded.map { it.id })
+        assertEquals(1, beforeRetry.skippedRecordings)
+        assertTrue(restarted.materialSessions(noteId).isEmpty())
+
+        val failureNotification = RecordingNotifications.build(app, restarted.state.value)
+        assertEquals("录音已中断", failureNotification.extras.getString("android.title"))
+        val failureText = requireNotNull(failureNotification.extras.getString("android.text"))
+        assertTrue(failureText.contains(RecordingProblem.Storage.message))
+        assertTrue(failureText.contains("可继续本次录音"))
+        val retry = failureNotification.actions.single()
+        assertEquals("继续本次录音", retry.title.toString())
+        val retryIntent = shadowOf(retry.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, retryIntent.action)
+        assertEquals(paused.id, retryIntent.getStringExtra(RecordingController.SESSION))
+        assertEquals(paused.id, retryIntent.data?.lastPathSegment)
+
+        val retryFake = FakePcmInput()
+        val retryService = recordingService(retryFake, restarted)
+        retryService.onStartCommand(retryIntent, 0, 1)
+        awaitState("restarted retry reopens the same session", repository = restarted) {
+            it.session?.let { session ->
+                session.id == paused.id && session.phase == RecordingPhase.Recording &&
+                    session.currentSegment == 2 && session.samples > originalSamples
+            } == true && !it.preparing
+        }
+        val retryNotification = RecordingNotifications.build(app, restarted.state.value)
+        retryService.onStartCommand(actionIntent(retryNotification, 1), 0, 2)
+        val saved = awaitState("restarted retry finishes and saves", repository = restarted) {
+            it.session?.let { session -> session.id == paused.id && session.phase == RecordingPhase.Completed } == true
+        }.session!!
+
+        val afterRetry = restarted.materialPlan(noteId)
+        assertEquals(listOf(paused.id), afterRetry.included.map { it.id })
+        assertTrue(afterRetry.excluded.isEmpty())
+        assertEquals(listOf(paused.id), restarted.materialSessions(noteId).map { it.id })
+        val archived = requireNotNull(restartedStore.archives(recover = false).single().session)
+        assertEquals(saved.id, archived.id)
+        assertEquals(RecordingPhase.Completed, archived.phase)
+        assertNull(archived.problem)
+        assertArrayEquals(
+            originalBytes,
+            restartedStore.audioFile(
+                archived.id,
+                requireNotNull(archived.chunks.firstOrNull { it.segment == 1 && it.samples > 0 }),
+            ).readBytes(),
+        )
+    }
+
+    @Test fun retryInterruptedBeforeSuccessKeepsFailedSessionExcludedAcrossRestarts() {
+        val noteId = UUID.randomUUID().toString()
+        val service = recordingService(FakePcmInput())
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        awaitState("recording has samples before the failed final save") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(activeNotification, 0), 0, 2)
+        val paused = awaitState("recording paused before the failed final save") {
+            it.session?.let { session -> session.phase == RecordingPhase.Paused } == true
+        }.session!!
+
+        val audio = requireNotNull(recordings.audioFiles(paused).singleOrNull())
+        val originalBytes = audio.readBytes()
+        val originalSamples = paused.samples
+        PcmWavFile.validate(audio, originalSamples)
+
+        val droppedCommits = AtomicInteger()
+        store.commitManifestForTest = { atomic, stream ->
+            droppedCommits.incrementAndGet()
+            stream.close()
+            File(atomic.baseFile.path + ".new").delete()
+        }
+        val pausedNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(pausedNotification, 1), 0, 3)
+        val failed = awaitState("initial final save failure is observable") {
+            it.session?.let { session ->
+                session.id == paused.id &&
+                    session.phase == RecordingPhase.Interrupted &&
+                    session.problem == RecordingProblem.Storage &&
+                    !it.preparing
+            } == true
+        }.session!!
+        assertTrue("the commit fault must be exercised", droppedCommits.get() >= 2)
+        assertEquals(paused.id, failed.id)
+        store.commitManifestForTest = null
+
+        val restartedStore = RecordingFileStore(root)
+        val restarted = RecordingRepository(restartedStore)
+        restarted.initialize()
+        val recovered = requireNotNull(restarted.state.value.session)
+        assertEquals(paused.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.Storage, recovered.problem)
+        val beforeRetry = restarted.materialPlan(noteId)
+        assertTrue(beforeRetry.included.isEmpty())
+        assertEquals(listOf(paused.id), beforeRetry.excluded.map { it.id })
+        assertEquals(1, beforeRetry.skippedRecordings)
+
+        val retryNotification = RecordingNotifications.build(app, restarted.state.value)
+        val retry = retryNotification.actions.single()
+        assertEquals("继续本次录音", retry.title.toString())
+        val retryIntent = shadowOf(retry.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, retryIntent.action)
+        assertEquals(paused.id, retryIntent.getStringExtra(RecordingController.SESSION))
+
+        val failing = FailingReadPcmInput()
+        val failingService = recordingService(failing, restarted)
+        failingService.onStartCommand(retryIntent, 0, 1)
+        val interrupted = awaitState("the retry itself is interrupted by input", repository = restarted) {
+            it.session?.let { session ->
+                session.id == paused.id &&
+                    session.phase == RecordingPhase.Interrupted &&
+                    session.problem == RecordingProblem.Input &&
+                    !it.preparing
+            } == true
+        }.session!!
+        assertEquals(2, failing.startCount.get())
+        assertTrue(interrupted.canContinue)
+        assertFalse(interrupted.materializable)
+        assertEquals(originalSamples, interrupted.chunks.filter { it.segment == 1 }.sumOf { it.samples })
+
+        val firstBaseline = requireNotNull(restartedStore.archives(recover = false).single { it.id == paused.id }.session)
+        assertEquals(paused.id, firstBaseline.id)
+        assertEquals(RecordingPhase.Interrupted, firstBaseline.phase)
+        assertEquals(RecordingProblem.Input, firstBaseline.problem)
+        assertFalse(firstBaseline.materializable)
+        assertArrayEquals(originalBytes, audio.readBytes())
+        assertEquals(originalSamples, wavSamples(audio.readBytes()))
+        PcmWavFile.validate(audio, originalSamples)
+
+        val firstNotification = RecordingNotifications.build(app, restarted.state.value)
+        assertEquals("录音已中断", firstNotification.extras.getString("android.title"))
+        val firstText = requireNotNull(firstNotification.extras.getString("android.text"))
+        assertTrue(firstText.contains(RecordingProblem.Input.message))
+        assertTrue(firstText.contains("可继续本次录音"))
+        assertFalse(firstText.contains("录音已保存"))
+        val firstRetry = firstNotification.actions.single()
+        assertEquals("继续本次录音", firstRetry.title.toString())
+        assertEquals(
+            paused.id,
+            shadowOf(firstRetry.actionIntent).savedIntent.getStringExtra(RecordingController.SESSION),
+        )
+
+        val sidecar = File(File(root, paused.id), "final-save-failure")
+        assertTrue("the pending retry sidecar must survive an Input interruption", sidecar.isFile)
+        assertEquals("Input", sidecar.readText(Charsets.UTF_8).trim())
+
+        val afterInterruption = restarted.materialPlan(noteId)
+        assertTrue(afterInterruption.included.isEmpty())
+        assertEquals(listOf(paused.id), afterInterruption.excluded.map { it.id })
+        assertEquals(1, afterInterruption.skippedRecordings)
+        assertTrue(restarted.materialSessions(noteId).isEmpty())
+
+        val secondStore = RecordingFileStore(root)
+        val second = RecordingRepository(secondStore)
+        second.initialize()
+        val afterRestart = requireNotNull(second.state.value.session)
+        assertEquals(paused.id, afterRestart.id)
+        assertEquals(RecordingPhase.Interrupted, afterRestart.phase)
+        assertEquals(RecordingProblem.Input, afterRestart.problem)
+        assertTrue(afterRestart.canContinue)
+        assertFalse(afterRestart.materializable)
+        assertEquals(originalSamples, afterRestart.chunks.filter { it.segment == 1 }.sumOf { it.samples })
+        assertArrayEquals(originalBytes, audio.readBytes())
+        assertTrue(sidecar.isFile)
+        assertEquals("Input", sidecar.readText(Charsets.UTF_8).trim())
+
+        val secondBaseline = requireNotNull(secondStore.archives(recover = false).single { it.id == paused.id }.session)
+        assertEquals(RecordingPhase.Interrupted, secondBaseline.phase)
+        assertEquals(RecordingProblem.Input, secondBaseline.problem)
+        assertFalse(secondBaseline.materializable)
+        val afterRestartPlan = second.materialPlan(noteId)
+        assertTrue(afterRestartPlan.included.isEmpty())
+        assertEquals(listOf(paused.id), afterRestartPlan.excluded.map { it.id })
+        assertEquals(1, afterRestartPlan.skippedRecordings)
+        assertTrue(second.materialSessions(noteId).isEmpty())
+
+        val secondRetry = RecordingNotifications.build(app, second.state.value).actions.single()
+        assertEquals("继续本次录音", secondRetry.title.toString())
+        val secondRetryIntent = shadowOf(secondRetry.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, secondRetryIntent.action)
+        assertEquals(paused.id, secondRetryIntent.getStringExtra(RecordingController.SESSION))
+
+        val goodService = recordingService(FakePcmInput(), second)
+        goodService.onStartCommand(secondRetryIntent, 0, 1)
+        awaitState("the retried recording is active again", repository = second) {
+            it.session?.let { session ->
+                session.id == paused.id && session.phase == RecordingPhase.Recording &&
+                    session.samples > originalSamples
+            } == true && !it.preparing
+        }
+        val activeAgain = RecordingNotifications.build(app, second.state.value)
+        goodService.onStartCommand(actionIntent(activeAgain, 1), 0, 2)
+        val completed = awaitState("the retried recording is completed and saved", repository = second) {
+            it.session?.let { session -> session.id == paused.id && session.phase == RecordingPhase.Completed } == true
+        }.session!!
+        assertEquals(paused.id, completed.id)
+        listOf(
+            File(File(root, paused.id), "final-save-failure"),
+            File(File(root, paused.id), "final-save-failure.recovery"),
+            File(root, ".final-save-failure-${paused.id}"),
+        ).forEach { assertFalse(it.exists()) }
+
+        val finalBaseline = requireNotNull(secondStore.archives(recover = false).single { it.id == paused.id }.session)
+        assertEquals(RecordingPhase.Completed, finalBaseline.phase)
+        assertNull(finalBaseline.problem)
+        assertTrue(finalBaseline.samples > originalSamples)
+        assertArrayEquals(
+            originalBytes,
+            secondStore.audioFile(
+                finalBaseline.id,
+                requireNotNull(finalBaseline.chunks.firstOrNull { it.segment == 1 && it.samples > 0 }),
+            ).readBytes(),
+        )
+        val finalPlan = second.materialPlan(noteId)
+        assertEquals(listOf(paused.id), finalPlan.included.map { it.id })
+        assertTrue(finalPlan.excluded.isEmpty())
+        assertEquals(0, finalPlan.skippedRecordings)
+        assertEquals(listOf(paused.id), second.materialSessions(noteId).map { it.id })
+        assertEquals("录音已保存", RecordingNotifications.build(app, second.state.value).extras.getString("android.title"))
+    }
+
+    @Test fun sidecarCreationFailureStillKeepsTerminalSaveFailureVisibleAcrossRestart() {
+        val noteId = UUID.randomUUID().toString()
+        val service = recordingService(FakePcmInput())
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        awaitState("recording has samples before the failed final save") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(activeNotification, 0), 0, 2)
+        val paused = awaitState("recording paused before the failed final save") {
+            it.session?.let { session -> session.phase == RecordingPhase.Paused } == true
+        }.session!!
+
+        val audio = requireNotNull(recordings.audioFiles(paused).singleOrNull())
+        val originalBytes = audio.readBytes()
+        val originalSamples = paused.samples
+        PcmWavFile.validate(audio, originalSamples)
+
+        val blockedSidecar = File(File(root, paused.id), "final-save-failure")
+        assertTrue("the sidecar path must start as an absent file", !blockedSidecar.exists())
+        assertTrue("the sidecar path must be blocked by a directory", blockedSidecar.mkdirs())
+
+        val droppedCommits = AtomicInteger()
+        store.commitManifestForTest = { atomic, stream ->
+            droppedCommits.incrementAndGet()
+            stream.close()
+            File(atomic.baseFile.path + ".new").delete()
+        }
+        val pausedNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(pausedNotification, 1), 0, 3)
+        val failed = awaitState("final save failure is observable in memory") {
+            it.session?.let { session ->
+                session.id == paused.id &&
+                    session.phase == RecordingPhase.Interrupted &&
+                    session.problem == RecordingProblem.Storage &&
+                    !it.preparing
+            } == true
+        }.session!!
+        assertEquals(paused.id, failed.id)
+        assertTrue("both manifest commit attempts must be exercised", droppedCommits.get() >= 2)
+
+        store.commitManifestForTest = null
+        assertTrue("the blocking directory must be removable", blockedSidecar.delete())
+        assertFalse(blockedSidecar.exists())
+
+        val failureMarkers = listOf(
+            blockedSidecar,
+            File(File(root, paused.id), "final-save-failure.recovery"),
+            File(root, ".final-save-failure-${paused.id}"),
+        ).filter { it.isFile }
+        assertTrue("a durable final-save failure marker must survive the blocked sidecar path", failureMarkers.isNotEmpty())
+
+        val restartedStore = RecordingFileStore(root)
+        val restarted = RecordingRepository(restartedStore)
+        restarted.initialize()
+        val recovered = requireNotNull(restarted.state.value.session)
+        assertEquals(paused.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.Storage, recovered.problem)
+        assertEquals(RecordingProblem.Storage, restarted.state.value.problem)
+        assertTrue("the same session must remain retryable", recovered.canContinue)
+        assertFalse(recovered.materializable)
+        assertEquals(originalSamples, recovered.samples)
+        assertArrayEquals(originalBytes, audio.readBytes())
+        assertEquals(originalSamples, wavSamples(audio.readBytes()))
+        PcmWavFile.validate(audio, originalSamples)
+
+        val baseline = requireNotNull(restartedStore.archives(recover = false).single { it.id == paused.id }.session)
+        assertEquals(paused.id, baseline.id)
+        assertEquals(RecordingPhase.Interrupted, baseline.phase)
+        assertEquals(RecordingProblem.Storage, baseline.problem)
+        assertFalse(baseline.materializable)
+        val plan = restarted.materialPlan(noteId)
+        assertTrue(plan.included.isEmpty())
+        assertEquals(listOf(paused.id), plan.excluded.map { it.id })
+        assertEquals(1, plan.skippedRecordings)
+        assertTrue(restarted.materialSessions(noteId).isEmpty())
+
+        val failureNotification = RecordingNotifications.build(app, restarted.state.value)
+        assertEquals("录音已中断", failureNotification.extras.getString("android.title"))
+        val failureText = requireNotNull(failureNotification.extras.getString("android.text"))
+        assertTrue(failureText.contains(RecordingProblem.Storage.message))
+        assertTrue(failureText.contains("可继续本次录音"))
+        assertFalse(failureText.contains("已保存"))
+        val retry = failureNotification.actions.single()
+        assertEquals("继续本次录音", retry.title.toString())
+        val retryIntent = shadowOf(retry.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, retryIntent.action)
+        assertEquals(paused.id, retryIntent.getStringExtra(RecordingController.SESSION))
+
+        val retryService = recordingService(FakePcmInput(), restarted)
+        retryService.onStartCommand(retryIntent, 0, 1)
+        awaitState("the recovered session is retried", repository = restarted) {
+            it.session?.let { session ->
+                session.id == paused.id && session.phase == RecordingPhase.Recording &&
+                    session.samples > originalSamples
+            } == true && !it.preparing
+        }
+        val retryNotification = RecordingNotifications.build(app, restarted.state.value)
+        retryService.onStartCommand(actionIntent(retryNotification, 1), 0, 2)
+        val saved = awaitState("the recovered session is completed and saved", repository = restarted) {
+            it.session?.let { session -> session.id == paused.id && session.phase == RecordingPhase.Completed } == true
+        }.session!!
+        assertEquals(paused.id, saved.id)
+        assertTrue("a successful retry must clear the pending identity", failureMarkers.none { it.exists() })
+
+        val savedBaseline = requireNotNull(restartedStore.archives(recover = false).single { it.id == paused.id }.session)
+        assertEquals(RecordingPhase.Completed, savedBaseline.phase)
+        assertNull(savedBaseline.problem)
+        assertTrue(savedBaseline.samples > originalSamples)
+        assertArrayEquals(
+            originalBytes,
+            restartedStore.audioFile(
+                savedBaseline.id,
+                requireNotNull(savedBaseline.chunks.firstOrNull { it.segment == 1 && it.samples > 0 }),
+            ).readBytes(),
+        )
+        val savedPlan = restarted.materialPlan(noteId)
+        assertEquals(listOf(paused.id), savedPlan.included.map { it.id })
+        assertTrue(savedPlan.excluded.isEmpty())
+        assertEquals(0, savedPlan.skippedRecordings)
+        assertEquals("录音已保存", RecordingNotifications.build(app, restarted.state.value).extras.getString("android.title"))
+    }
+
+    @Test fun sharedStorageCreationFailureStillKeepsFinalSaveFailureAcrossRestart() {
+        val noteId = UUID.randomUUID().toString()
+        val service = recordingService(FakePcmInput())
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        awaitState("recording has samples before the shared-storage failure") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(activeNotification, 0), 0, 2)
+        val paused = awaitState("recording paused before the shared-storage failure") {
+            it.session?.let { session -> session.phase == RecordingPhase.Paused } == true
+        }.session!!
+
+        val audio = requireNotNull(recordings.audioFiles(paused).singleOrNull())
+        val originalBytes = audio.readBytes()
+        val originalSamples = paused.samples
+        PcmWavFile.validate(audio, originalSamples)
+
+        val canonical = File(File(root, paused.id), "final-save-failure")
+        val recovery = File(File(root, paused.id), "final-save-failure.recovery")
+        val rootMarker = File(root, ".final-save-failure-${paused.id}")
+        listOf(canonical, recovery, rootMarker).forEach { marker ->
+            assertFalse("${marker.name} must start absent", marker.exists())
+            assertTrue("${marker.name} must be blocked as a directory", marker.mkdirs())
+        }
+
+        val droppedCommits = AtomicInteger()
+        store.commitManifestForTest = { atomic, stream ->
+            droppedCommits.incrementAndGet()
+            stream.close()
+            File(atomic.baseFile.path + ".new").delete()
+        }
+        val pausedNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(pausedNotification, 1), 0, 3)
+        val failed = awaitState("final save failure is observable while every root marker is blocked") {
+            it.session?.let { session ->
+                session.id == paused.id &&
+                    session.phase == RecordingPhase.Interrupted &&
+                    session.problem == RecordingProblem.Storage &&
+                    !it.preparing
+            } == true
+        }.session!!
+        assertEquals(paused.id, failed.id)
+        assertTrue("both manifest commit attempts must be exercised", droppedCommits.get() >= 2)
+        store.commitManifestForTest = null
+
+        listOf(canonical, recovery, rootMarker).forEach { marker ->
+            assertTrue("${marker.name} must remain the blocked tenant path", marker.isDirectory)
+            assertTrue("${marker.name} must be removable to restore storage", marker.delete())
+        }
+
+        val restartedStore = RecordingFileStore(root)
+        val restarted = RecordingRepository(restartedStore)
+        restarted.initialize()
+        val recovered = requireNotNull(restarted.state.value.session)
+        assertEquals(paused.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.Storage, recovered.problem)
+        assertEquals(RecordingProblem.Storage, restarted.state.value.problem)
+        assertTrue("the same session must remain retryable", recovered.canContinue)
+        assertFalse("a final-save failure must not become materializable", recovered.materializable)
+        assertEquals(originalSamples, recovered.samples)
+        assertArrayEquals(originalBytes, audio.readBytes())
+        assertEquals(originalSamples, wavSamples(audio.readBytes()))
+        PcmWavFile.validate(audio, originalSamples)
+
+        val ownerMarker = File(ownerFailureRoot, paused.id)
+        assertTrue("a root-external owner sidecar must survive all tenant marker blockers", ownerMarker.isFile)
+        assertEquals("Storage", ownerMarker.readText(Charsets.UTF_8).trim())
+
+        val beforeRetry = restarted.materialPlan(noteId)
+        assertTrue(beforeRetry.included.isEmpty())
+        assertEquals(listOf(paused.id), beforeRetry.excluded.map { it.id })
+        assertEquals(1, beforeRetry.skippedRecordings)
+        assertTrue(restarted.materialSessions(noteId).isEmpty())
+
+        val failureNotification = RecordingNotifications.build(app, restarted.state.value)
+        assertEquals("录音已中断", failureNotification.extras.getString("android.title"))
+        val failureText = requireNotNull(failureNotification.extras.getString("android.text"))
+        assertTrue(failureText.contains(RecordingProblem.Storage.message))
+        assertTrue(failureText.contains("可继续本次录音"))
+        assertFalse(failureText.contains("已保存"))
+        val retry = failureNotification.actions.single()
+        assertEquals("继续本次录音", retry.title.toString())
+        val retryIntent = shadowOf(retry.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, retryIntent.action)
+        assertEquals(paused.id, retryIntent.getStringExtra(RecordingController.SESSION))
+
+        val retryService = recordingService(FakePcmInput(), restarted)
+        retryService.onStartCommand(retryIntent, 0, 1)
+        awaitState("the owner-sidecar session is retried", repository = restarted) {
+            it.session?.let { session ->
+                session.id == paused.id && session.phase == RecordingPhase.Recording &&
+                    session.samples > originalSamples
+            } == true && !it.preparing
+        }
+        val retryNotification = RecordingNotifications.build(app, restarted.state.value)
+        retryService.onStartCommand(actionIntent(retryNotification, 1), 0, 2)
+        val completed = awaitState("the owner-sidecar session is completed and saved", repository = restarted) {
+            it.session?.let { session -> session.id == paused.id && session.phase == RecordingPhase.Completed } == true
+        }.session!!
+        assertEquals(paused.id, completed.id)
+        listOf(
+            canonical,
+            recovery,
+            rootMarker,
+            ownerMarker,
+        ).forEach { marker -> assertFalse("${marker.name} must be cleared after Completed", marker.exists()) }
+
+        val savedBaseline = requireNotNull(restartedStore.archives(recover = false).single { it.id == paused.id }.session)
+        assertEquals(RecordingPhase.Completed, savedBaseline.phase)
+        assertNull(savedBaseline.problem)
+        assertTrue(savedBaseline.samples > originalSamples)
+        assertArrayEquals(
+            originalBytes,
+            restartedStore.audioFile(
+                savedBaseline.id,
+                requireNotNull(savedBaseline.chunks.firstOrNull { it.segment == 1 && it.samples > 0 }),
+            ).readBytes(),
+        )
+        val savedPlan = restarted.materialPlan(noteId)
+        assertEquals(listOf(paused.id), savedPlan.included.map { it.id })
+        assertTrue(savedPlan.excluded.isEmpty())
+        assertEquals(0, savedPlan.skippedRecordings)
+        assertEquals(listOf(paused.id), restarted.materialSessions(noteId).map { it.id })
+        assertEquals("录音已保存", RecordingNotifications.build(app, restarted.state.value).extras.getString("android.title"))
+    }
+
+    private fun recordingService(input: PcmInput): RecordingService =
+        recordingService(input, recordings)
+
+    private fun recordingService(input: PcmInput, repository: RecordingRepository): RecordingService =
+        Robolectric.buildService(RecordingService::class.java).get().apply {
+            this.repository = repository
+            materialSaves = NoteMaterialSaveCoordinator(NoteRepository(app), repository) { emptySet<String>() }
+            openInput = { input }
+        }.also { services += it }
+
+    private fun startIntent(service: RecordingService, noteId: String?): Intent =
+        Intent(service, RecordingService::class.java).setAction(RecordingController.START).apply {
+            if (noteId != null) putExtra(RecordingController.NOTE, noteId)
+        }
+
+    private fun actionIntent(notification: Notification, index: Int): Intent =
+        shadowOf(notification.actions[index].actionIntent).savedIntent
+
+    private fun wavSamples(bytes: ByteArray): Long =
+        ByteBuffer.wrap(bytes, 40, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() / 2
+
+    private fun awaitState(
+        description: String,
+        timeoutMillis: Long = 15_000,
+        repository: RecordingRepository = recordings,
+        predicate: (RecordingState) -> Boolean,
+    ): RecordingState = try {
+        runBlocking { withTimeout(timeoutMillis) { repository.state.first(predicate) } }
+    } catch (error: TimeoutCancellationException) {
+        throw AssertionError("Timed out waiting for $description", error)
+    }
+
+    private class FakePcmInput : PcmInput {
+        private var budget = 0
+        private var value = 0
+        val startCount = AtomicInteger()
+        val pauseCount = AtomicInteger()
+
+        override fun start() {
+            startCount.incrementAndGet()
+        }
+
+        override fun pause() {
+            pauseCount.incrementAndGet()
+        }
+
+        override fun read(buffer: ShortArray): Int {
+            if (budget == 0) {
+                try {
+                    Thread.sleep(10)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return -1
+                }
+                budget = RecordingPolicy.SAMPLE_RATE / 10
+            }
+            val count = minOf(budget, buffer.size)
+            budget -= count
+            for (index in 0 until count) {
+                value = (value + 1) and 0x7FFF
+                buffer[index] = value.toShort()
+            }
+            return count
+        }
+
+        override fun close() = Unit
+    }
+
+    private class FailingReadPcmInput : PcmInput {
+        val startCount = AtomicInteger()
+
+        override fun start() {
+            startCount.incrementAndGet()
+        }
+
+        override fun pause() = Unit
+
+        override fun read(buffer: ShortArray): Int =
+            throw IOException("Synthetic microphone read failure")
+
+        override fun close() = Unit
+    }
+}

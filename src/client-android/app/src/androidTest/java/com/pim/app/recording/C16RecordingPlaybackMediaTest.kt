@@ -39,19 +39,22 @@ class C16RecordingPlaybackMediaTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val context: Context get() = InstrumentationRegistry.getInstrumentation().context
+    private val workContext: Context
+        get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val assetContext: Context
+        get() = InstrumentationRegistry.getInstrumentation().context
     private lateinit var directory: File
 
     @Before
     fun setUp() {
-        directory = File(context.cacheDir, "c16-playback-${UUID.randomUUID()}").apply {
+        directory = File(workContext.cacheDir, "c16-playback-${UUID.randomUUID()}").apply {
             check(mkdirs())
         }
     }
 
     @After
     fun tearDown() {
-        directory.deleteRecursively()
+        if (::directory.isInitialized) directory.deleteRecursively()
     }
 
     @Test
@@ -93,9 +96,7 @@ class C16RecordingPlaybackMediaTest {
         }
 
         val id = session.id
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithTag("c16-playback-player-$id").fetchSemanticsNodes().size == 1
-        }
+        compose.waitForIdle()
         compose.onAllNodesWithTag("c16-playback-player-$id").assertCountEquals(1)
         compose.onAllNodesWithTag("c16-playback-progress-$id").assertCountEquals(1)
         compose.onAllNodesWithTag("c16-playback-waveform-$id").assertCountEquals(1)
@@ -175,7 +176,7 @@ class C16RecordingPlaybackMediaTest {
     }
 
     private fun fixtureFiles(session: RecordingSession): List<File> {
-        val fixture = context.assets.open("recording/c16-playback-fixture.wav").use { it.readBytes() }
+        val fixture = assetContext.assets.open("recording/c16-playback-fixture.wav").use { it.readBytes() }
         return session.chunks.map { chunk ->
             File(directory, chunk.fileName).apply { writeBytes(fixture) }
         }

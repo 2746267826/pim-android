@@ -1,0 +1,275 @@
+package com.pim.app.notes
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.pim.app.recording.RecordingChunk
+import com.pim.app.recording.RecordingPermissions
+import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingPlaybackState
+import com.pim.app.recording.RecordingProblem
+import com.pim.app.recording.RecordingSession
+import com.pim.app.recording.RecordingState
+import com.pim.app.ui.components.PimRecordingPill
+import com.pim.app.ui.theme.PimTheme
+import java.util.UUID
+import kotlin.math.abs
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class C07RecordingControlUiTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun C07WideEditorPinsRecordingControlToTopRightForEveryPhase() {
+        val document = NoteDocument.create().withTitle("C07 宽屏笔记")
+        var recording by mutableStateOf(recordingState(document.id))
+        renderEditor(document, 1200.dp, 800.dp) { recording }
+
+        val editor = bounds("note-editor-area")
+        val active = bounds("recording-pill")
+        assertTrue("宽屏录音控件应位于编辑区右上方", active.right > editor.left + editor.width * 0.75f)
+        assertTrue("宽屏录音控件应贴右侧", active.right <= editor.right && editor.right - active.right < editor.width * 0.05f)
+        assertTrue("宽屏录音控件不能压到顶栏", active.top >= editor.top && active.top - editor.top < editor.height * 0.1f)
+
+        val phases = listOf(
+            recording.session!!.copy(phase = RecordingPhase.Paused),
+            recording.session!!.copy(phase = RecordingPhase.Interrupted, problem = RecordingProblem.Input),
+            recording.session!!.copy(phase = RecordingPhase.Completed, problem = null),
+        )
+        phases.forEach { session ->
+            compose.runOnIdle { recording = recording.copy(session = session, autoResumed = false) }
+            compose.mainClock.advanceTimeByFrame()
+            val current = bounds("recording-pill")
+            assertTrue("所有录音阶段都应贴右侧", abs(current.right - active.right) < 1f)
+            assertTrue("所有录音阶段都应保持在编辑区顶部", abs(current.top - active.top) < 1f)
+        }
+        compose.runOnIdle {
+            recording = recording.copy(
+                session = recording.session!!.copy(phase = RecordingPhase.Recording),
+                autoResumed = true,
+            )
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val resumed = bounds("recording-pill")
+        assertTrue("自动续接状态也应贴右侧", abs(resumed.right - active.right) < 1f)
+        assertTrue("自动续接状态也应保持在编辑区顶部", abs(resumed.top - active.top) < 1f)
+    }
+
+    @Test fun C07NarrowEditorPinsRecordingControlToBottomLeftAndKeepsInsertionIndependent() {
+        val document = NoteDocument.create().withTitle("C07 窄屏笔记")
+        renderEditor(document, 400.dp, 800.dp) { recordingState(document.id) }
+
+        val editor = bounds("note-editor-area")
+        val control = bounds("recording-pill")
+        assertTrue("窄屏录音控件应位于编辑区左下方", control.left < editor.left + editor.width * 0.25f)
+        assertTrue("窄屏录音控件应贴左侧", control.left >= editor.left && control.left - editor.left < editor.width * 0.1f)
+        assertTrue("窄屏录音控件应贴底部", control.bottom <= editor.bottom && editor.bottom - control.bottom < editor.height * 0.1f)
+        assertTrue("窄屏录音控件不能遮住独立插入入口", control.right < bounds("note-insert-menu").left)
+
+        compose.onNodeWithTag("note-dock").assertExists()
+        compose.onNodeWithTag("note-insert-menu").assertExists()
+        compose.onNode(hasTestTag("recording-pill") and hasAnyAncestor(hasTestTag("note-dock"))).assertDoesNotExist()
+        compose.onNode(hasTestTag("recording-entry") and hasAnyAncestor(hasTestTag("note-dock"))).assertDoesNotExist()
+    }
+
+    @Test fun C07ExpandedShowsOwningTitleDurationAndLatestPhase() {
+        val session = session(noteId = UUID.randomUUID().toString())
+        var state by mutableStateOf(RecordingState(session = session, peaks = listOf(.25f, .5f, .75f), autoResumed = true))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PimTheme {
+                PimRecordingPill(state, "访谈原稿", onPauseOrResume = {})
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithTag("recording-title").assertTextEquals("访谈原稿")
+        compose.onNodeWithTag("recording-duration").assertTextEquals("00:00:03")
+        compose.onNodeWithTag("recording-state").assertTextContains("已自动续接", substring = true)
+        compose.onNodeWithTag("recording-pill-waveform", useUnmergedTree = true).assertExists()
+
+        listOf(
+            session.copy(phase = RecordingPhase.Paused) to "已暂停",
+            session.copy(phase = RecordingPhase.Interrupted, problem = RecordingProblem.Input) to "录音已中断",
+            session.copy(phase = RecordingPhase.Completed, problem = null) to "录音已保存本机",
+        ).forEach { (next, label) ->
+            compose.runOnIdle { state = state.copy(session = next, autoResumed = false) }
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithTag("recording-title").assertTextEquals("访谈原稿")
+            compose.onNodeWithTag("recording-state").assertTextContains(label, substring = true)
+        }
+    }
+
+    @Test fun C07FiveSecondIdleCollapsesToWaveformCircleAndTapRestartsTheWindow() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PimTheme {
+                PimRecordingPill(recordingState(UUID.randomUUID().toString()), "C07 闲置收起", onPauseOrResume = {})
+            }
+        }
+        advanceFrames(2)
+        compose.onNodeWithTag("recording-title").assertExists()
+
+        compose.mainClock.advanceTimeBy(4_900)
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-title").assertExists()
+        compose.mainClock.advanceTimeBy(100)
+        advanceFrames(1)
+        assertCollapsedCircle()
+
+        compose.onNodeWithTag("recording-pill-collapsed").performClick()
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-title").assertExists()
+        compose.mainClock.advanceTimeBy(4_900)
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-title").assertExists()
+        compose.mainClock.advanceTimeBy(100)
+        advanceFrames(1)
+        assertCollapsedCircle()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun C07KeyboardActivationRestoresTheCircleAndRestartsTheIdleWindow() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PimTheme {
+                PimRecordingPill(recordingState(UUID.randomUUID().toString()), "C07 键盘恢复", onPauseOrResume = {})
+            }
+        }
+        advanceFrames(2)
+        compose.mainClock.advanceTimeBy(5_000)
+        advanceFrames(1)
+        assertCollapsedCircle()
+
+        compose.onNodeWithTag("recording-pill-collapsed")
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithTag("recording-pill-collapsed")
+            .performKeyInput { pressKey(Key.Enter) }
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-title").assertExists()
+
+        compose.mainClock.advanceTimeBy(4_900)
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-title").assertExists()
+        compose.mainClock.advanceTimeBy(100)
+        advanceFrames(1)
+        assertCollapsedCircle()
+        compose.onNodeWithTag("recording-pill-collapsed")
+            .assertContentDescriptionContains("展开录音控件", substring = true)
+    }
+
+    @Test fun C07ManualCollapseIsImmediate() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PimTheme {
+                PimRecordingPill(recordingState(UUID.randomUUID().toString()), "C07 手动收起", onPauseOrResume = {})
+            }
+        }
+        advanceFrames(1)
+
+        compose.onNodeWithTag("recording-collapse").performClick()
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-pill-collapsed").assertExists()
+        compose.onNodeWithTag("recording-title").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(6_000)
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-pill-collapsed").assertExists()
+    }
+
+    private fun renderEditor(
+        document: NoteDocument,
+        width: Dp,
+        height: Dp,
+        recordingState: @Composable () -> RecordingState,
+    ) {
+        compose.setContent {
+            PimTheme {
+                CompositionLocalProvider(LocalDensity provides Density(density = 0.35f, fontScale = 1f)) {
+                    Box(Modifier.requiredSize(width, height)) {
+                        NativeNotesScreen(
+                        state = NotesState(
+                            loaded = true,
+                            entries = listOf(NoteEntry(document.id, document.title)),
+                            documents = mapOf(document.id to document),
+                            savedRevisions = mapOf(document.id to document.revision),
+                        ),
+                        selectedId = document.id,
+                        recording = recordingState(),
+                        busy = false,
+                        message = null,
+                        playback = RecordingPlaybackState(),
+                        recordingPermissions = RecordingPermissions(),
+                        materials = NoteMaterialsState(loaded = true),
+                        onCreate = {},
+                        onOpen = {},
+                        readDocument = { document },
+                        onProblem = {},
+                        onChange = { _, _ -> },
+                        onRetry = {},
+                        photoFile = { _, _ -> error("No photo") },
+                        onInsertPhoto = { _, _, _ -> },
+                        onRecord = {},
+                        onPauseResume = {},
+                        onFinish = {},
+                        onPlaybackToggle = {},
+                        onPlaybackSeek = { _, _ -> },
+                        onPlaybackRate = {},
+                        onExport = {},
+                        onRetryMaterial = {},
+                            onExportMaterial = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun recordingState(noteId: String) = RecordingState(
+        session = session(noteId),
+        peaks = listOf(.2f, .45f, .8f, .35f),
+    )
+
+    private fun session(noteId: String) = RecordingSession(
+        id = UUID.randomUUID().toString(),
+        createdAtMillis = 1,
+        phase = RecordingPhase.Recording,
+        currentSegment = 2,
+        chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 32_000), RecordingChunk(segment = 2, index = 1, samples = 16_000)),
+        noteId = noteId,
+    )
+
+    private fun assertCollapsedCircle() {
+        compose.onNodeWithTag("recording-pill-collapsed")
+            .assertExists()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("recording-pill-waveform", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("recording-title").assertDoesNotExist()
+        compose.onNodeWithTag("recording-duration").assertDoesNotExist()
+        compose.onNodeWithTag("recording-state").assertDoesNotExist()
+        compose.onNodeWithTag("recording-pause-resume").assertDoesNotExist()
+        compose.onNodeWithTag("recording-collapse").assertDoesNotExist()
+    }
+
+    private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    private fun advanceFrames(count: Int) {
+        repeat(count) { compose.mainClock.advanceTimeByFrame() }
+    }
+}

@@ -39,7 +39,7 @@ class C16RecordingPlaybackMediaTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().context
     private lateinit var directory: File
 
     @Before

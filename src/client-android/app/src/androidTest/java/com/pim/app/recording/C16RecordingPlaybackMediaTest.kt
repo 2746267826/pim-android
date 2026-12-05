@@ -274,6 +274,94 @@ class C16RecordingPlaybackMediaTest {
         assertEquals(1, transports.count { it.nativeIsPlaying })
     }
 
+    @Test
+    fun c16SeekingOwnEndedSessionDisplaysPendingPositionAndStartsThere() {
+        val session = fixtureSession()
+        val files = fixtureFiles(session)
+        val transports = mutableListOf<MediaPlayerRecordingPlaybackTransport>()
+        val controller = RecordingPlaybackController(
+            transportFactory = { listener ->
+                MediaPlayerRecordingPlaybackTransport(listener).also { transports += it }
+            },
+            clock = { SystemClock.elapsedRealtime() },
+        )
+
+        compose.setContent {
+            val playback by controller.state.collectAsState()
+            LaunchedEffect(playback.playing) {
+                while (controller.state.value.playing) {
+                    controller.tick()
+                    delay(50)
+                }
+            }
+            PimTheme {
+                NoteRecordingsSheet(
+                    sessions = listOf(session),
+                    recording = RecordingState(),
+                    onDismiss = {},
+                    onPauseResume = {},
+                    onStop = {},
+                    playback = playback,
+                    onPlaybackToggle = { controller.toggle(it, files) },
+                    onPlaybackSeek = controller::seekTo,
+                    onPlaybackRate = controller::setRate,
+                    recordingAudioFiles = { files },
+                )
+            }
+        }
+
+        val id = session.id
+        compose.waitForIdle()
+        compose.onNodeWithTag("note-recordings-sheet")
+            .performScrollToNode(hasTestTag("c16-playback-progress-$id"))
+        compose.onNodeWithTag("c16-playback-toggle-$id")
+            .performScrollTo()
+            .performClick()
+        compose.waitUntil(15_000) {
+            controller.state.value.playing && controller.state.value.positionSamples > 1_000L
+        }
+
+        val progress = compose.onNodeWithTag("c16-playback-progress-$id")
+        progress.performSemanticsAction(SemanticsActions.SetProgress) { it(7_500f) }
+        compose.waitUntil(15_000) {
+            controller.state.value.phase == RecordingPlaybackPhase.Ended
+        }
+        assertEquals(128_000L, controller.state.value.positionSamples)
+        assertEquals(1, controller.state.value.chunkIndex)
+        val transportsAtEnd = transports.size
+        assertFalse(transports.any { it.nativeIsPlaying })
+
+        progress.performSemanticsAction(SemanticsActions.SetProgress) { it(2_500f) }
+        compose.waitForIdle()
+
+        val endedSeek = controller.state.value
+        assertEquals(RecordingPlaybackPhase.Ended, endedSeek.phase)
+        assertEquals(40_000L, endedSeek.pendingPositions[id])
+        assertEquals(40_000L, endedSeek.positionSamples)
+        assertEquals(0, endedSeek.chunkIndex)
+        assertEquals(transportsAtEnd, transports.size)
+        assertFalse(transports.any { it.nativeIsPlaying })
+        val endedRange = progress.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(2_500f, endedRange.current, 100f)
+        compose.onNodeWithTag("c16-playback-position-$id").assertTextContains("00:00:02")
+
+        compose.onNodeWithTag("c16-playback-toggle-$id")
+            .performScrollTo()
+            .performClick()
+        compose.waitUntil(15_000) {
+            controller.state.value.sessionId == id &&
+                controller.state.value.playing &&
+                controller.state.value.positionSamples >= 38_000L
+        }
+
+        val started = controller.state.value
+        val startedTransport = transports.last()
+        assertTrue(started.positionSamples >= 38_000L)
+        assertTrue(started.positionSamples < 64_000L)
+        assertTrue(startedTransport.lastSeekSamples >= 38_000L)
+        assertEquals(1, transports.count { it.nativeIsPlaying })
+    }
+
     private fun fixtureSession(): RecordingSession {
         val samples = 4L * RecordingPolicy.SAMPLE_RATE
         return RecordingSession(

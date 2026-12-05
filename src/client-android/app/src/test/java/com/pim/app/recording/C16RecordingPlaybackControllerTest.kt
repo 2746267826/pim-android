@@ -395,4 +395,45 @@ class C16RecordingPlaybackControllerTest {
         assertTrue(nextTransport.playing)
         assertEquals(1, harness.transports.count { it.playing })
     }
+
+    @Test
+    fun c16PausedSeekToTimelineEndResumesFromLastWav() {
+        val harness = Harness()
+        val session = session(listOf(64_000L, 64_000L))
+        val sessionFiles = files(session)
+
+        assertTrue(harness.controller.play(session, sessionFiles))
+        harness.clock.advance(1_000L)
+        harness.controller.tick()
+        assertTrue(harness.controller.pause())
+        var state = harness.controller.state.value
+        assertEquals(16_000L, state.positionSamples)
+        assertEquals(0, state.chunkIndex)
+
+        assertTrue(harness.controller.seekTo(session, session.samples))
+        state = harness.controller.state.value
+        assertEquals(RecordingPlaybackPhase.Paused, state.phase)
+        assertEquals(128_000L, state.positionSamples)
+        assertEquals(1, state.chunkIndex)
+        assertTrue(harness.transports.all { it.released })
+        val transportsBeforeResume = harness.transports.size
+
+        assertTrue(harness.controller.resume())
+        state = harness.controller.state.value
+        assertEquals(128_000L, state.positionSamples)
+        assertEquals(1, state.chunkIndex)
+        assertEquals(transportsBeforeResume + 1, harness.transports.size)
+        val resumedTransport = harness.transports.last()
+        assertEquals(sessionFiles[1], resumedTransport.file)
+        assertEquals(64_000L, resumedTransport.startSamples)
+        assertEquals(64_000L, resumedTransport.positionSamples())
+        assertEquals(1, harness.transports.count { it.playing })
+
+        harness.controller.tick()
+        state = harness.controller.state.value
+        assertEquals(RecordingPlaybackPhase.Ended, state.phase)
+        assertEquals(128_000L, state.positionSamples)
+        assertEquals(1, state.chunkIndex)
+        assertTrue(harness.transports.none { it.playing })
+    }
 }

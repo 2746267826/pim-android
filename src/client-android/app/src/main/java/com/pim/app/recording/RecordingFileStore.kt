@@ -19,6 +19,13 @@ class RecordingFileStore(private val root: File) {
     @Volatile
     internal var commitManifestForTest: ((AtomicFile, FileOutputStream) -> Unit)? = null
 
+    /**
+     * Test-only seam blocking a marker path while leaving an older marker readable. Production
+     * leaves it null; regressions use it to prove that a newer fallback marker wins.
+     */
+    @Volatile
+    internal var markerWriteBlockedForTest: ((File) -> Boolean)? = null
+
     fun create(now: Long, noteId: String? = null): RecordingSession {
         val session = RecordingSession(UUID.randomUUID().toString(), now, noteId = noteId)
         check(directory(session.id).mkdirs()) { "Cannot create recording directory" }
@@ -77,6 +84,9 @@ class RecordingFileStore(private val root: File) {
         var firstFailure: Exception? = null
         for (marker in finalSaveFailureMarkers(id)) {
             try {
+                if (markerWriteBlockedForTest?.invoke(marker) == true) {
+                    throw IOException("Recording final-save failure marker write was blocked")
+                }
                 val parent = marker.parentFile
                 if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
                     throw IOException("Recording final-save failure marker directory was not created")

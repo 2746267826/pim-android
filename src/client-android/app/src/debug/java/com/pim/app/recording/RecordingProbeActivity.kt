@@ -109,13 +109,18 @@ class RecordingProbeActivity : ComponentActivity() {
                             }
                             if (playbackFailed) Text("回放失败，原始文件仍保留在本机", color = MaterialTheme.colorScheme.error)
                         }
-                        if (state.active) PimRecordingPill(state, onPauseOrResume = {
-                            state.session?.let {
-                                val problem = if (it.phase == RecordingPhase.Paused) RecordingController.resume(this@RecordingProbeActivity, it.id)
-                                    else RecordingController.pause(this@RecordingProbeActivity, it.id)
-                                problem?.let(repository::report)
-                            }
-                        }, modifier = Modifier.align(Alignment.BottomStart))
+                        if (state.active) PimRecordingPill(
+                            state = state,
+                            noteTitle = "本机验证录音",
+                            onPauseOrResume = {
+                                state.session?.let {
+                                    val problem = if (it.phase == RecordingPhase.Paused) RecordingController.resume(this@RecordingProbeActivity, it.id)
+                                        else RecordingController.pause(this@RecordingProbeActivity, it.id)
+                                    problem?.let(repository::report)
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.BottomStart),
+                        )
                     }
                 }
             }

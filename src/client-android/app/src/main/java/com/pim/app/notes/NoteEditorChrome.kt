@@ -19,7 +19,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pim.app.recording.*
 import com.pim.app.ui.components.PimFloatingSurface
-import com.pim.app.ui.components.PimRecordingPill
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
@@ -164,51 +163,30 @@ internal fun NoteDocumentHeading(
 
 @Composable
 internal fun NoteEditorDock(
-    recording: RecordingState, ownActive: Boolean, activeOtherTitle: String?, canRecord: Boolean, canInsert: Boolean,
-    onRecord: () -> Unit, onContinueInterrupted: () -> Unit = {}, onPauseResume: () -> Unit, onRecordings: () -> Unit,
-    onPhoto: (Boolean) -> Unit, onInk: () -> Unit, modifier: Modifier = Modifier,
-    interruptedSession: RecordingSession? = null,
+    canInsert: Boolean,
+    onPhoto: (Boolean) -> Unit,
+    onInk: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val d = PimTheme.dimensions
     var insert by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().testTag("note-dock"), verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(d.spaceLarge)) {
-        Box(Modifier.weight(1f)) {
-            if (ownActive) PimRecordingPill(recording, onPauseResume, onDetails = onRecordings)
-            else if (interruptedSession != null) PimFloatingSurface {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onContinueInterrupted, enabled = canRecord,
-                        contentPadding = PaddingValues(horizontal = d.spaceMedium),
-                        modifier = Modifier.heightIn(min = d.minimumTouchTarget).testTag("note-continue-interrupted-recording")) {
-                        Icon(Icons.Default.PlayArrow, null, Modifier.size(d.iconSize))
-                        Spacer(Modifier.width(d.spaceExtraSmall))
-                        Text("继续本次录音", maxLines = 1)
-                    }
-                    TextButton(onClick = onRecord, enabled = canRecord,
-                        contentPadding = PaddingValues(horizontal = d.spaceMedium),
-                        modifier = Modifier.heightIn(min = d.minimumTouchTarget).testTag("note-start-recording")) {
-                        Text("新录音", maxLines = 1)
-                    }
-                }
-            }
-            else PimFloatingSurface {
-                TextButton(onClick = onRecord, enabled = canRecord,
-                    contentPadding = PaddingValues(horizontal = d.spaceMedium),
-                    modifier = Modifier.heightIn(min = d.minimumTouchTarget).testTag("note-start-recording")) {
-                    Icon(Icons.Default.MicNone, null, Modifier.size(d.iconSize))
-                    Spacer(Modifier.width(d.spaceSmall))
-                    Text(when {
-                        recording.preparing -> "正在开启"
-                        activeOtherTitle != null -> "《$activeOtherTitle》正在录音"
-                        else -> "开始录音"
-                    }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
+    Row(
+        modifier.fillMaxWidth().testTag("note-dock"),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.End,
+    ) {
         Box {
             PimFloatingSurface {
-                IconButton(onClick = { insert = true }, enabled = canInsert, modifier = Modifier.size(d.minimumTouchTarget).testTag("note-insert-menu")) {
-                    Icon(Icons.Default.Add, "插入照片或手写卡片", tint = if (canInsert) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(
+                    onClick = { insert = true },
+                    enabled = canInsert,
+                    modifier = Modifier.size(d.minimumTouchTarget).testTag("note-insert-menu"),
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        "插入照片或手写卡片",
+                        tint = if (canInsert) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             DropdownMenu(expanded = insert, onDismissRequest = { insert = false }) {

@@ -82,11 +82,14 @@ class NativeNotesExperienceTest {
         edit("## 课堂笔记\n\n记录中也能编辑，全部保存在本机。", keyboard = true)
         compose.waitUntil(5_000) { ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
         assertDockBounds()
+        expandRecordingIfCollapsed()
         val pill = compose.onNodeWithTag("recording-pill").fetchSemanticsNode().boundsInRoot
         val insert = compose.onNodeWithTag("note-insert-menu").fetchSemanticsNode().boundsInRoot
         assertTrue(pill.right < insert.left)
+        compose.onNode(hasTestTag("recording-pill") and hasAnyAncestor(hasTestTag("note-dock"))).assertDoesNotExist()
         compose.onNodeWithTag("recording-pause-resume").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
         compose.waitUntil(5_000) { model.recordings.state.value.session?.phase == RecordingPhase.Paused }
+        expandRecordingIfCollapsed()
         compose.onNodeWithTag("recording-pause-resume").performClick()
         compose.waitUntil(5_000) { model.recordings.state.value.session?.phase == RecordingPhase.Recording }
         evidence("keyboard-recording")
@@ -166,6 +169,11 @@ class NativeNotesExperienceTest {
         saved()
         compose.onNodeWithTag("note-start-recording").performClick()
         compose.waitUntil(10_000) { model.recordings.state.value.active && (model.recordings.state.value.session?.samples ?: 0) >= 3200 }
+    }
+    private fun expandRecordingIfCollapsed() {
+        if (compose.onAllNodesWithTag("recording-pill-collapsed").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("recording-pill-collapsed").performClick()
+        }
     }
     private fun edit(text: String, keyboard: Boolean = false) {
         val mode = "markdown-mode-${note().blocks.first { it.string("kind") == "markdown" }.string("id")}"

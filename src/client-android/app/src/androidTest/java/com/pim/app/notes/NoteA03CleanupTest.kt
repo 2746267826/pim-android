@@ -361,18 +361,7 @@ class NoteA03CleanupTest {
         compose.onNodeWithTag("note-document-end").assertExists()
     }
 
-    @Test fun recordingStateStaysInTheBottomDockInsteadOfReplacingSaveStatus() {
-        val noteId = newNoteId()
-        val recording = RecordingState(
-            session = RecordingSession(
-                id = newNoteId(),
-                createdAtMillis = 1,
-                phase = RecordingPhase.Recording,
-                currentSegment = 1,
-                chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 16_000)),
-                noteId = noteId,
-            ),
-        )
+    @Test fun recordingControlStaysOutOfTheIndependentInsertionDock() {
         compose.setContent {
             PimTheme {
                 Column {
@@ -392,14 +381,7 @@ class NoteA03CleanupTest {
                         onAbout = {},
                     )
                     NoteEditorDock(
-                        recording = recording,
-                        ownActive = true,
-                        activeOtherTitle = null,
-                        canRecord = true,
                         canInsert = true,
-                        onRecord = {},
-                        onPauseResume = {},
-                        onRecordings = {},
                         onPhoto = {},
                         onInk = {},
                     )
@@ -408,7 +390,13 @@ class NoteA03CleanupTest {
         }
 
         compose.onNodeWithTag("note-save-status", useUnmergedTree = true).assertTextEquals("已保存本机")
-        compose.onNode(hasTestTag("recording-pill") and hasAnyAncestor(hasTestTag("note-dock"))).assertExists()
+        compose.onNodeWithTag("note-dock").assertExists()
+        compose.onNodeWithTag("note-insert-menu").assertExists()
+        compose.onNodeWithTag("recording-pill").assertDoesNotExist()
+        compose.onNodeWithTag("recording-entry").assertDoesNotExist()
+        compose.onNode(
+            hasTestTag("note-dock") and hasAnyDescendant(hasText("开始录音", substring = true)),
+        ).assertDoesNotExist()
         compose.onNode(
             hasTestTag("note-top-bar") and hasAnyDescendant(hasText("录音中", substring = true)),
         ).assertDoesNotExist()

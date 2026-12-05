@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -143,6 +144,7 @@ class C07RecordingControlUiTest {
         assertCollapsedCircle()
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun C07KeyboardActivationRestoresTheCircleAndRestartsTheIdleWindow() {
         compose.mainClock.autoAdvance = false
         compose.setContent {

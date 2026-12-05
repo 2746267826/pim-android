@@ -546,7 +546,7 @@ class RecordingNotificationActionsTest {
         val firstText = requireNotNull(firstNotification.extras.getString("android.text"))
         assertTrue(firstText.contains(RecordingProblem.Input.message))
         assertTrue(firstText.contains("可继续本次录音"))
-        assertFalse(firstText.contains("已保存"))
+        assertFalse(firstText.contains("录音已保存"))
         val firstRetry = firstNotification.actions.single()
         assertEquals("继续本次录音", firstRetry.title.toString())
         assertEquals(

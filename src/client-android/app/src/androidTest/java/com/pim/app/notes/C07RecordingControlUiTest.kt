@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pim.app.recording.RecordingArchive
 import com.pim.app.recording.RecordingChunk
 import com.pim.app.recording.RecordingPermissions
 import com.pim.app.recording.RecordingPhase
@@ -29,6 +30,8 @@ import com.pim.app.ui.components.PimRecordingPill
 import com.pim.app.ui.theme.PimTheme
 import java.util.UUID
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -86,6 +89,93 @@ class C07RecordingControlUiTest {
         compose.onNodeWithTag("note-insert-menu").assertExists()
         compose.onNode(hasTestTag("recording-pill") and hasAnyAncestor(hasTestTag("note-dock"))).assertDoesNotExist()
         compose.onNode(hasTestTag("recording-entry") and hasAnyAncestor(hasTestTag("note-dock"))).assertDoesNotExist()
+    }
+
+    @Test fun C07ContinueResumesDisplayedInterruptedSessionNotLatest() {
+        val document = NoteDocument.create().withTitle("C07 归属").withBlocks(listOf(inkBlock(320f)))
+        val displayed = session(document.id).copy(
+            id = UUID.randomUUID().toString(),
+            createdAtMillis = 1,
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Input,
+            currentSegment = 1,
+            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 16_000)),
+        )
+        val later = session(document.id).copy(
+            id = UUID.randomUUID().toString(),
+            createdAtMillis = 2,
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Input,
+            currentSegment = 1,
+            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 32_000)),
+        )
+        var recording by mutableStateOf(
+            RecordingState(session = displayed, archives = listOf(RecordingArchive(later.id, later))),
+        )
+        var continued: RecordingSession? = null
+        compose.mainClock.autoAdvance = false
+        renderEditor(document, 1200.dp, 800.dp, onContinueRecording = { continued = it }) { recording }
+        advanceFrames(2)
+
+        compose.onNodeWithTag("recording-title").assertTextEquals(document.title)
+        compose.onNodeWithTag("recording-duration").assertTextEquals("00:00:01")
+        compose.onNodeWithTag("recording-state").assertTextContains("录音已中断", substring = true)
+        compose.onNodeWithTag("recording-continue").assertExists().performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(5_000) { continued != null }
+        assertEquals("继续按钮必须续接浮层展示的 A", displayed.id, continued?.id)
+        compose.runOnIdle {
+            assertEquals(RecordingPhase.Interrupted, later.phase)
+            assertEquals(later, recording.archives.single().session)
+        }
+    }
+
+    @Test fun C07WideExpandedDoesNotOverlapBodyViewportAtDefaultSize() {
+        val document = NoteDocument.create().withTitle("C07 长正文")
+            .withBlocks(List(24) { index -> markdownBlock("第 $index 段用于验证宽屏正文滚动后的视口边界。") })
+        compose.mainClock.autoAdvance = false
+        renderEditor(document, 1200.dp, 800.dp) { recordingState(document.id) }
+        advanceFrames(2)
+
+        val pill = bounds("recording-pill")
+        val viewport = bounds("note-document")
+        assertFalse("展开浮层不能与正文视口相交", pill.overlaps(viewport))
+        assertTrue("正文视口必须从浮层下方开始", viewport.top >= pill.bottom)
+
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("note-document-end"))
+        advanceFrames(1)
+        val scrolledPill = bounds("recording-pill")
+        val scrolledViewport = bounds("note-document")
+        assertFalse("正文滚动后浮层仍不能与视口相交", scrolledPill.overlaps(scrolledViewport))
+        assertTrue("光标避让所用的视口必须保持在浮层下方", scrolledViewport.top >= scrolledPill.bottom)
+    }
+
+    @Test fun C07Narrow320LongTitleKeepsRecordingControlAndInsertEntryOperable() {
+        val document = NoteDocument.create()
+            .withTitle("C07 窄屏长标题" + "用于验证录音控件与插入入口边界".repeat(8))
+        compose.mainClock.autoAdvance = false
+        renderEditor(document, 320.dp, 800.dp) { recordingState(document.id) }
+        advanceFrames(2)
+
+        val editor = bounds("note-editor-area")
+        val control = bounds("recording-pill")
+        val insert = bounds("note-insert-menu")
+        assertFalse("窄屏录音控件不能与插入入口相交", control.overlaps(insert))
+        assertTrue("窄屏录音控件应保持在插入入口左侧", control.right <= insert.left)
+        assertTrue("窄屏录音控件仍应贴左侧", control.left - editor.left < editor.width * 0.1f)
+        assertTrue("窄屏录音控件仍应贴底部", editor.bottom - control.bottom < editor.height * 0.1f)
+
+        compose.onNodeWithTag("recording-collapse").assertHasClickAction().performClick()
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-pill-collapsed")
+            .assertExists()
+            .assertHasClickAction()
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithTag("recording-pill-collapsed").performClick()
+        advanceFrames(1)
+        compose.onNodeWithTag("recording-title").assertExists()
+        compose.onNodeWithTag("note-insert-menu").assertHasClickAction().performClick()
+        compose.onNodeWithTag("note-insert-photo").assertExists()
     }
 
     @Test fun C07ExpandedShowsOwningTitleDurationAndLatestPhase() {
@@ -196,6 +286,7 @@ class C07RecordingControlUiTest {
         document: NoteDocument,
         width: Dp,
         height: Dp,
+        onContinueRecording: (RecordingSession) -> Unit = {},
         recordingState: @Composable () -> RecordingState,
     ) {
         compose.setContent {
@@ -232,7 +323,8 @@ class C07RecordingControlUiTest {
                         onPlaybackRate = {},
                         onExport = {},
                         onRetryMaterial = {},
-                            onExportMaterial = {},
+                        onExportMaterial = {},
+                        onContinueRecording = onContinueRecording,
                         )
                     }
                 }

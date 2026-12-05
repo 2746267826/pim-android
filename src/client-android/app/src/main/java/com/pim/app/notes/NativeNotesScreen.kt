@@ -192,17 +192,26 @@ fun NativeNotesScreen(
 
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val wide = maxWidth >= d.noteWideBreakpoint
+                    val recordingTopClearance = d.spaceLarge + d.minimumTouchTarget +
+                        d.spaceSmall * 2 + d.spaceSmall
+                    val narrowRecordingMaxWidth = (maxWidth - d.spaceLarge * 2 -
+                        d.minimumTouchTarget - d.spaceSmall).coerceAtLeast(d.minimumTouchTarget)
                     val recordingControlModifier = if (wide) {
                         Modifier.align(Alignment.TopEnd).padding(top = d.spaceLarge, end = d.spaceLarge)
                     } else {
                         Modifier.align(Alignment.BottomStart)
                             .padding(start = d.spaceLarge, bottom = d.spaceLarge)
-                            .widthIn(max = 264.dp)
+                            .widthIn(max = narrowRecordingMaxWidth.coerceAtMost(264.dp))
                     }
                     Box(Modifier.fillMaxSize().padding(top = d.noteHeaderClearance)) {
                         Box(Modifier.fillMaxSize().testTag("note-editor-area")) {
                         // Constrain the viewport too: content padding alone lets the caret scroll behind the dock.
-                        Row(Modifier.fillMaxSize().padding(bottom = dockClearance)) {
+                        Row(
+                            Modifier.fillMaxSize().padding(
+                                top = if (wide) recordingTopClearance else 0.dp,
+                                bottom = dockClearance,
+                            ),
+                        ) {
                             if (wide) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
                                 val index = note.blocks.indexOfFirst { it.string("id") == id }
                                 if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
@@ -213,7 +222,7 @@ fun NativeNotesScreen(
                                     contentPadding = PaddingValues(
                                         start = d.spaceLarge,
                                         end = d.spaceLarge,
-                                        top = if (wide) d.minimumTouchTarget + d.spaceLarge else 0.dp,
+                                        top = if (wide) d.spaceSmall else 0.dp,
                                         bottom = d.spaceLarge,
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
@@ -374,12 +383,13 @@ fun NativeNotesScreen(
                             else afterInput { onRecord(it.id) }
                         }
                         if (ownSession != null) {
+                            val displayedInterrupted = ownSession.takeIf { it.canContinue }
                             PimRecordingPill(
                                 state = recording,
                                 noteTitle = note.title,
                                 onPauseOrResume = onPauseResume,
                                 onDetails = { leaveInput(); showRecordings = true },
-                                onContinueInterrupted = ownInterrupted?.let { interrupted ->
+                                onContinueInterrupted = displayedInterrupted?.let { interrupted ->
                                     { afterInput { onContinueRecording(interrupted) } }
                                 },
                                 onStartNew = startRecording,

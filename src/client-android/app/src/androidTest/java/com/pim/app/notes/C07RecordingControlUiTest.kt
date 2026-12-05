@@ -117,9 +117,12 @@ class C07RecordingControlUiTest {
         renderEditor(document, 1200.dp, 800.dp, onContinueRecording = { continued = it }) { recording }
         advanceFrames(2)
 
-        compose.onNodeWithTag("recording-title").assertTextEquals(document.title)
-        compose.onNodeWithTag("recording-duration").assertTextEquals("00:00:01")
-        compose.onNodeWithTag("recording-state").assertTextContains("录音已中断", substring = true)
+        compose.onNodeWithTag("recording-title", useUnmergedTree = true)
+            .assertTextEquals(document.title)
+        compose.onNodeWithTag("recording-duration", useUnmergedTree = true)
+            .assertTextEquals("00:00:01")
+        compose.onNodeWithTag("recording-state", useUnmergedTree = true)
+            .assertTextContains("录音已中断", substring = true)
         compose.onNodeWithTag("recording-continue").assertExists().performClick()
         compose.mainClock.autoAdvance = true
         compose.waitUntil(5_000) { continued != null }
@@ -149,7 +152,7 @@ class C07RecordingControlUiTest {
             compose.onNodeWithTag("recording-pill-collapsed").performClick()
         }
         advanceFrames(1)
-        compose.onNodeWithTag("recording-title").assertExists()
+        compose.onNodeWithTag("recording-title", useUnmergedTree = true).assertExists()
         val scrolledPill = bounds("recording-pill")
         val scrolledViewport = bounds("note-document")
         assertFalse("正文滚动后浮层仍不能与视口相交", scrolledPill.overlaps(scrolledViewport))
@@ -179,7 +182,7 @@ class C07RecordingControlUiTest {
             .performSemanticsAction(SemanticsActions.RequestFocus)
         compose.onNodeWithTag("recording-pill-collapsed").performClick()
         advanceFrames(1)
-        compose.onNodeWithTag("recording-title").assertExists()
+        compose.onNodeWithTag("recording-title", useUnmergedTree = true).assertExists()
         compose.mainClock.autoAdvance = true
         compose.onNodeWithTag("note-insert-menu").assertHasClickAction().performClick()
         compose.onNodeWithTag("note-insert-photo").assertExists()

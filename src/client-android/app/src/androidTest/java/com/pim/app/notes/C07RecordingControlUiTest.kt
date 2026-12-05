@@ -267,6 +267,7 @@ class C07RecordingControlUiTest {
 
     @Test fun C07BodyAndOverlayContinueAgreeOnDisplayedSession() {
         val document = NoteDocument.create().withTitle("C07 正文续录目标")
+            .withBlocks(listOf(inkBlock(320f)))
         val displayed = session(document.id).copy(
             id = UUID.randomUUID().toString(),
             createdAtMillis = 1,
@@ -288,20 +289,33 @@ class C07RecordingControlUiTest {
         )
         val continued = mutableListOf<RecordingSession>()
         compose.mainClock.autoAdvance = false
-        renderEditor(document, 1200.dp, 800.dp, onContinueRecording = { continued += it }) { recording }
-        advanceFrames(2)
+        renderEditor(
+            document,
+            1200.dp,
+            800.dp,
+            onContinueRecording = { continued += it },
+            fullScreen = true,
+        ) { recording }
+        advanceFrames(3)
 
-        compose.onNodeWithTag("note-interrupted-recording")
-            .assertIsDisplayed()
-            .assertTextContains("00:00:01", substring = true)
-        compose.onNodeWithTag("note-continue-interrupted-recording-label", useUnmergedTree = true)
-            .assertTextContains("00:00:01", substring = true)
         compose.onNodeWithTag("recording-title", useUnmergedTree = true)
             .assertTextEquals(document.title)
         compose.onNodeWithTag("recording-duration", useUnmergedTree = true)
             .assertTextEquals("00:00:01")
         compose.onNodeWithTag("recording-state", useUnmergedTree = true)
             .assertTextEquals("录音已中断 · 可继续")
+
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("note-document").performScrollToIndex(0)
+        compose.mainClock.autoAdvance = false
+        advanceFrames(1)
+        compose.onNodeWithTag("note-interrupted-recording")
+            .assertIsDisplayed()
+            .assertTextContains("00:00:01", substring = true)
+        compose.onNodeWithTag("note-continue-interrupted-recording-label", useUnmergedTree = true)
+            .assertTextContains("00:00:01", substring = true)
+        val viewportHeight = bounds("note-document").height
+        assertTrue("正文视口必须有可见高度，实际 $viewportHeight", viewportHeight > 0f)
 
         compose.onNodeWithTag("note-continue-interrupted-recording-alert")
             .assertIsDisplayed()
@@ -438,13 +452,13 @@ class C07RecordingControlUiTest {
         height: Dp,
         onContinueRecording: (RecordingSession) -> Unit = {},
         onRecord: (String) -> Unit = {},
+        fullScreen: Boolean = false,
         recordingState: @Composable () -> RecordingState,
     ) {
         compose.setContent {
             PimTheme {
-                CompositionLocalProvider(LocalDensity provides Density(density = 0.35f, fontScale = 1f)) {
-                    Box(Modifier.requiredSize(width, height)) {
-                        NativeNotesScreen(
+                val editor: @Composable () -> Unit = {
+                    NativeNotesScreen(
                         state = NotesState(
                             loaded = true,
                             entries = listOf(NoteEntry(document.id, document.title)),
@@ -476,7 +490,15 @@ class C07RecordingControlUiTest {
                         onRetryMaterial = {},
                         onExportMaterial = {},
                         onContinueRecording = onContinueRecording,
-                        )
+                    )
+                }
+                if (fullScreen) {
+                    editor()
+                } else {
+                    CompositionLocalProvider(LocalDensity provides Density(density = 0.35f, fontScale = 1f)) {
+                        Box(Modifier.requiredSize(width, height)) {
+                            editor()
+                        }
                     }
                 }
             }

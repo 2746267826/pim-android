@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import com.pim.app.recording.*
 import com.pim.app.ui.components.PimButton
 import com.pim.app.ui.theme.PimTheme
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,6 +122,11 @@ internal fun NoteRecordingsSheet(
     sessions: List<RecordingSession>, recording: RecordingState, playing: String?,
     onDismiss: () -> Unit, onPlay: (RecordingSession, Int) -> Unit, onPauseResume: () -> Unit, onStop: () -> Unit,
     onContinueInterrupted: (RecordingSession) -> Unit = {},
+    playback: RecordingPlaybackState = RecordingPlaybackState(),
+    onPlaybackToggle: (RecordingSession) -> Unit = {},
+    onPlaybackSeek: (Long) -> Unit = {},
+    onPlaybackRate: (Float) -> Unit = {},
+    recordingAudioFiles: (RecordingSession) -> List<File> = { emptyList() },
 ) {
     val d = PimTheme.dimensions
     val orderedSessions = sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))

@@ -916,6 +916,13 @@ class RecordingNotificationActionsTest {
             assertFalse("${marker.name} must start absent", marker.exists())
             assertTrue("${marker.name} must be blocked as a directory", marker.mkdirs())
         }
+        val sessionIntent = File(File(root, paused.id), "final-save-intent")
+        val ownerIntent = File(ownerFailureRoot, "${paused.id}.intent")
+        val blockedIntents = listOf(sessionIntent, ownerIntent)
+        blockedIntents.forEach { intent ->
+            assertFalse("${intent.name} must start absent", intent.exists())
+            assertTrue("${intent.name} must be blocked as a directory", intent.mkdirs())
+        }
 
         val droppedCommits = AtomicInteger()
         store.commitManifestForTest = { atomic, stream ->
@@ -942,6 +949,26 @@ class RecordingNotificationActionsTest {
             assertTrue("${marker.name} must be removable to restore storage", marker.delete())
         }
         assertTrue("no failure marker may have been created during the outage", blockedMarkers.none { it.isFile })
+        blockedIntents.forEach { intent ->
+            assertTrue("${intent.name} must remain the blocked path", intent.isDirectory)
+            assertTrue("${intent.name} must be removable to restore storage", intent.delete())
+        }
+        assertTrue("no finalization intent may have been created during the outage", blockedIntents.none { it.exists() })
+        assertEquals(
+            listOf("manifest.json", "s0001-c00001.wav"),
+            File(root, paused.id).listFiles().orEmpty().map { it.name }.sorted(),
+        )
+        assertEquals(emptyList<String>(), ownerFailureRoot.listFiles().orEmpty().map { it.name }.sorted())
+        val lastDurablePause = requireNotNull(store.archives(recover = false).single { it.id == paused.id }.session)
+        assertEquals(RecordingPhase.Paused, lastDurablePause.phase)
+        assertNull(lastDurablePause.problem)
+        assertFalse(lastDurablePause.finalSavePending)
+        println(
+            "C05 unpersistable end intent leaves the same paused disk state: " +
+                "files=${File(root, paused.id).listFiles().orEmpty().map { it.name }.sorted()} " +
+                "ownerFiles=${ownerFailureRoot.listFiles().orEmpty().map { it.name }.sorted()} " +
+                "manifest=${File(File(root, paused.id), "manifest.json").readText(Charsets.UTF_8)}",
+        )
 
         val restartedStore = RecordingFileStore(root)
         val restarted = RecordingRepository(restartedStore)

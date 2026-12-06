@@ -563,7 +563,6 @@ class C07RecordingControlUiTest {
     private fun ensureRecordingExpanded() {
         if (compose.onAllNodesWithTag("recording-pill-collapsed").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithTag("recording-pill-collapsed").performClick()
-            compose.mainClock.advanceTimeByFrame()
         }
         compose.onNodeWithTag("recording-pill").assertExists()
     }
@@ -577,11 +576,18 @@ class C07RecordingControlUiTest {
         )
         assertFalse("正文视口不能与格式工具栏相交", documentBounds.overlaps(toolsBounds))
         compose.onNodeWithTag("note-text-tools").assertIsDisplayed()
+        val boldBounds = bounds("note-format-bold")
+        assertTrue(
+            "加粗按钮必须完整落在可见工具栏内：bold=$boldBounds tools=$toolsBounds",
+            boldBounds.width > 0f && boldBounds.height > 0f &&
+                boldBounds.left >= toolsBounds.left && boldBounds.right <= toolsBounds.right &&
+                boldBounds.top >= toolsBounds.top && boldBounds.bottom <= toolsBounds.bottom,
+        )
         compose.onNodeWithTag("note-format-bold")
-            .assertIsDisplayed()
             .assertHeightIsAtLeast(48.dp)
             .assertHasClickAction()
             .assertIsEnabled()
+            .performClick()
     }
 
     private fun assertDockAndRecordingOperable() {

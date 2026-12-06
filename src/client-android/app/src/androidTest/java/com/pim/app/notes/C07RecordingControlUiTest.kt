@@ -533,6 +533,196 @@ class C07RecordingControlUiTest {
         assertFormatToolbarAboveBody()
     }
 
+    @Test fun C07WideFormatToolbarFirstFrameDoesNotOverlapBodyViewport() {
+        val document = NoteDocument.create().withTitle("C07 宽屏工具栏首帧")
+            .withBlocks(listOf(markdownBlock("宽屏正文块\n\n用于验证格式工具栏出现的第一帧就不会落进正文视口。")))
+        val blockId = renderRichEditor(document, 1200.dp, 800.dp, density = 0.25f)
+        compose.mainClock.autoAdvance = false
+        assertTrue("聚焦前不应显示格式工具栏", !nodeExists("note-text-tools"))
+
+        compose.onNodeWithTag("rich-markdown-$blockId")
+            .performTouchInput { click(androidx.compose.ui.geometry.Offset(30f, 30f)) }
+        eval(blockId, "document.querySelector('.tiptap').focus(); true")
+        assertFormatToolbarClearOfBodyOnEveryFrame("宽屏")
+        assertFormatToolbarAboveBody()
+    }
+
+    @Test fun C07Narrow320FormatToolbarFirstFrameDoesNotOverlapBodyViewport() {
+        val document = NoteDocument.create().withTitle("C07 窄屏工具栏首帧")
+            .withBlocks(listOf(markdownBlock("窄屏正文块\n\n格式工具栏出现的第一帧就必须缩小正文视口。")))
+        val blockId = renderRichEditor(document, 320.dp, 800.dp)
+        compose.mainClock.autoAdvance = false
+        assertTrue("聚焦前不应显示格式工具栏", !nodeExists("note-text-tools"))
+
+        compose.onNodeWithTag("rich-markdown-$blockId")
+            .performTouchInput { click(androidx.compose.ui.geometry.Offset(30f, 30f)) }
+        eval(blockId, "document.querySelector('.tiptap').focus(); true")
+        assertFormatToolbarClearOfBodyOnEveryFrame("窄屏")
+        assertFormatToolbarAboveBody()
+        assertDockAndRecordingOperable()
+    }
+
+    @Test fun C07WideRecordingFirstAppearanceFrameDoesNotOverlapBodyViewport() {
+        val document = NoteDocument.create().withTitle("C07 宽屏浮层首帧")
+            .withBlocks(List(8) { index -> markdownBlock("第 $index 段正文用于验证宽屏浮层出现的第一帧。") })
+        var recording by mutableStateOf(RecordingState())
+        compose.mainClock.autoAdvance = false
+        renderEditor(document, 1200.dp, 800.dp, density = 0.25f) { recording }
+        advanceFrames(3)
+        compose.onNodeWithTag("recording-entry").assertExists()
+        assertFalse("没有录音会话时不应有录音浮层", nodeExists("recording-pill"))
+
+        compose.runOnIdle { recording = recordingState(document.id) }
+        var firstFrame = -1
+        var checked = 0
+        for (frame in 0 until 90) {
+            compose.mainClock.advanceTimeByFrame()
+            val pill = boundsOrNull("recording-pill") ?: continue
+            if (firstFrame < 0) firstFrame = frame
+            val viewport = bounds("note-document")
+            assertFalse("宽屏浮层出现后第 $frame 帧不能与正文视口相交：pill=$pill viewport=$viewport", pill.overlaps(viewport))
+            assertTrue("宽屏正文视口必须从浮层下方开始", viewport.top >= pill.bottom)
+            checked++
+            if (checked >= 8) break
+        }
+        assertTrue("宽屏展开浮层未出现", firstFrame >= 0)
+        compose.onNodeWithTag("recording-title", useUnmergedTree = true).assertExists()
+        val editor = bounds("note-editor-area")
+        val active = bounds("recording-pill")
+        assertTrue("宽屏录音控件应位于编辑区右上方", active.right > editor.left + editor.width * 0.75f)
+        assertTrue("宽屏录音控件必须贴右侧", editor.right - active.right < editor.width * 0.05f)
+        assertTrue("宽屏录音控件不能压到顶栏", active.top - editor.top < editor.height * 0.1f)
+    }
+
+    @Test fun C07Narrow320RecordingFirstExpandFrameDoesNotOverlapBodyViewport() {
+        val document = NoteDocument.create()
+            .withTitle("C07 窄屏浮层首帧" + "长标题用于验证展开首帧".repeat(8))
+            .withBlocks(List(8) { index -> markdownBlock("第 $index 段正文用于验证窄屏浮层重新展开的第一帧。") })
+        compose.mainClock.autoAdvance = false
+        renderEditor(document, 320.dp, 800.dp) { recordingState(document.id) }
+        advanceFrames(3)
+        compose.onNodeWithTag("recording-title", useUnmergedTree = true).assertExists()
+
+        compose.onNodeWithTag("recording-collapse").assertHasClickAction().performClick()
+        advanceFrames(2)
+        assertCollapsedCircle()
+        val collapsedViewport = bounds("note-document")
+        assertFalse("折叠波形圆也不能与正文视口相交", bounds("recording-pill").overlaps(collapsedViewport))
+
+        var expandedFirstFrame = -1
+        var expandedViewportBottom = 0f
+        var expandedFrames = 0
+        compose.onNodeWithTag("recording-pill-collapsed").performClick()
+        for (frame in 0 until 90) {
+            compose.mainClock.advanceTimeByFrame()
+            val pill = boundsOrNull("recording-pill") ?: continue
+            val viewport = bounds("note-document")
+            val insert = bounds("note-insert-menu")
+            assertFalse("窄屏第 $frame 帧录音控件不能与正文视口相交：pill=$pill viewport=$viewport", pill.overlaps(viewport))
+            assertFalse("窄屏第 $frame 帧录音控件不能与插入入口相交：pill=$pill insert=$insert", pill.overlaps(insert))
+            assertTrue("窄屏第 $frame 帧正文视口底边必须结束在浮层上方", viewport.bottom <= pill.top)
+            if (nodeExists("recording-title", useUnmergedTree = true)) {
+                if (expandedFirstFrame < 0) expandedFirstFrame = frame
+                expandedViewportBottom = viewport.bottom
+                expandedFrames++
+                if (expandedFrames >= 8) break
+            }
+        }
+        assertTrue("录音浮层未从波形圆重新展开", expandedFirstFrame >= 0)
+        assertTrue(
+            "重新展开后应重新预留底部空间",
+            expandedViewportBottom < collapsedViewport.bottom,
+        )
+        compose.onNodeWithTag("recording-pause-resume").assertHasClickAction().assertIsEnabled()
+        compose.onNodeWithTag("recording-collapse").assertHasClickAction().assertIsEnabled()
+
+        compose.mainClock.advanceTimeBy(5_000)
+        advanceFrames(2)
+        assertCollapsedCircle()
+        assertTrue(
+            "闲置折叠后必须释放正文视口预留",
+            bounds("note-document").bottom > expandedViewportBottom,
+        )
+        compose.onNodeWithTag("note-insert-menu").assertHasClickAction().assertIsEnabled()
+    }
+
+    @Test fun C07LastLineCaretStaysAboveToolbarOnFirstFrame() {
+        val ending = "末行必须滚到工具栏上方"
+        val body = (1..36).joinToString("\n\n") { index ->
+            "第 $index 段用于制造足够长的正文，验证首帧光标避让。"
+        } + "\n\n$ending"
+        val document = NoteDocument.create().withTitle("C07 末行光标首帧")
+            .withBlocks(listOf(markdownBlock(body)))
+        val blockId = renderRichEditor(document, 1200.dp, 800.dp, fullScreen = true)
+        compose.mainClock.autoAdvance = false
+
+        compose.onNodeWithTag("rich-markdown-$blockId")
+            .performTouchInput { click(androidx.compose.ui.geometry.Offset(30f, 30f)) }
+        eval(
+            blockId,
+            """
+            (() => {
+              const root = document.querySelector('.tiptap');
+              root.focus();
+              const range = document.createRange();
+              range.selectNodeContents(root);
+              range.collapse(false);
+              const selection = window.getSelection();
+              selection.removeAllRanges();
+              selection.addRange(range);
+              return JSON.parse(window.PimEditor.snapshot(true)).focused;
+            })()
+            """.trimIndent(),
+        )
+
+        var toolbarFirstFrame = -1
+        var settledFrames = 0
+        var observed = ""
+        for (frame in 0 until 240) {
+            compose.mainClock.advanceTimeByFrame()
+            val tools = boundsOrNull("note-text-tools") ?: continue
+            if (toolbarFirstFrame < 0) toolbarFirstFrame = frame
+            val viewport = bounds("note-document")
+            assertTrue(
+                "第 $frame 帧正文视口底边必须在工具栏上方：document=$viewport tools=$tools",
+                viewport.bottom <= tools.top,
+            )
+            val caret = caretInRoot(blockId)
+            val limit = minOf(viewport.bottom, tools.top)
+            observed = "frame=$frame caret=$caret document=$viewport tools=$tools"
+            if (caret.bottom > caret.top) {
+                if (caret.bottom <= limit + 1f) settledFrames++ else settledFrames = 0
+                if (settledFrames >= 3) break
+            }
+        }
+        assertTrue("格式工具栏未在 240 帧内出现", toolbarFirstFrame >= 0)
+        assertTrue(
+            "末行光标未在工具栏首帧场景中滚到 min(note-document.bottom, note-text-tools.top) 之上：$observed",
+            settledFrames >= 3,
+        )
+        assertFormatToolbarAboveBody()
+    }
+
+    private fun assertFormatToolbarClearOfBodyOnEveryFrame(label: String) {
+        var firstFrame = -1
+        var checked = 0
+        for (frame in 0 until 240) {
+            compose.mainClock.advanceTimeByFrame()
+            val tools = boundsOrNull("note-text-tools") ?: continue
+            if (firstFrame < 0) firstFrame = frame
+            val viewport = bounds("note-document")
+            assertTrue(
+                "$label 第 $frame 帧（首帧 $firstFrame）正文视口底边必须在工具栏上方：" +
+                    "document=$viewport tools=$tools",
+                viewport.bottom <= tools.top,
+            )
+            assertFalse("$label 第 $frame 帧正文视口不能与工具栏相交", viewport.overlaps(tools))
+            checked++
+            if (checked >= 12) break
+        }
+        assertTrue("$label 格式工具栏未在 240 帧内出现", firstFrame >= 0)
+    }
+
     private fun renderRichEditor(
         document: NoteDocument,
         width: Dp,
@@ -742,6 +932,17 @@ class C07RecordingControlUiTest {
     }
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    private fun boundsOrNull(tag: String, useUnmergedTree: Boolean = false): Rect? =
+        compose.onAllNodesWithTag(tag, useUnmergedTree = useUnmergedTree)
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.boundsInRoot
+
+    private fun nodeExists(tag: String, useUnmergedTree: Boolean = false): Boolean =
+        compose.onAllNodesWithTag(tag, useUnmergedTree = useUnmergedTree)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
 
     private fun advanceFrames(count: Int) {
         repeat(count) { compose.mainClock.advanceTimeByFrame() }

@@ -455,7 +455,7 @@ class C07RecordingControlUiTest {
     @Test fun C07WideFormatToolbarDoesNotOverlapBodyViewport() {
         val document = NoteDocument.create().withTitle("C07 宽屏工具栏")
             .withBlocks(listOf(markdownBlock("宽屏正文块\n\n用于验证格式工具栏不会落进正文视口。")))
-        val blockId = renderRichEditor(document, 1200.dp, 800.dp)
+        val blockId = renderRichEditor(document, 1200.dp, 800.dp, density = 0.25f)
         focusRichEditor(blockId)
         ensureRecordingExpanded()
         compose.mainClock.autoAdvance = false
@@ -538,10 +538,11 @@ class C07RecordingControlUiTest {
         width: Dp,
         height: Dp,
         fullScreen: Boolean = false,
+        density: Float = 0.35f,
     ): String {
         val blockId = document.blocks.single().string("id")
         compose.mainClock.autoAdvance = true
-        renderEditor(document, width, height, fullScreen = fullScreen) { recordingState(document.id) }
+        renderEditor(document, width, height, fullScreen = fullScreen, density = density) { recordingState(document.id) }
         compose.waitForIdle()
         compose.onNodeWithTag("note-document").performScrollToIndex(2)
         compose.waitUntil(15_000) { richWebOrNull(blockId) != null }
@@ -660,6 +661,7 @@ class C07RecordingControlUiTest {
         onContinueRecording: (RecordingSession) -> Unit = {},
         onRecord: (String) -> Unit = {},
         fullScreen: Boolean = false,
+        density: Float = 0.35f,
         recordingState: @Composable () -> RecordingState,
     ) {
         compose.setContent {
@@ -702,7 +704,7 @@ class C07RecordingControlUiTest {
                 if (fullScreen) {
                     editor()
                 } else {
-                    CompositionLocalProvider(LocalDensity provides Density(density = 0.35f, fontScale = 1f)) {
+                    CompositionLocalProvider(LocalDensity provides Density(density = density, fontScale = 1f)) {
                         Box(Modifier.requiredSize(width, height)) {
                             editor()
                         }

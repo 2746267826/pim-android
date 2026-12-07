@@ -96,10 +96,11 @@ class RecordingRepository internal constructor(
     internal fun prepareContinue(sessionId: String, noteId: String? = null) {
         initialize()
         check(engine == null) { "Another recording is already prepared" }
-        if (state.value.recoveryPending) {
+        val scan = store.archiveScan(recover = true)
+        if (scan.retainIds == null) {
             throw IOException("Recording state is not currently readable; retry after storage recovers")
         }
-        val archive = state.value.archives.firstOrNull { it.id == sessionId }
+        val archive = scan.archives.firstOrNull { it.id == sessionId }
             ?: throw IllegalArgumentException("Recording session not found")
         if (archive.unavailable) {
             throw IOException("Recording archive is not currently readable; retry after storage recovers")

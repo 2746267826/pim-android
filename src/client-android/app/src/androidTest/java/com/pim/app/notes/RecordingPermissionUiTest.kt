@@ -15,6 +15,7 @@ import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingPermissions
 import com.pim.app.recording.RecordingSession
 import com.pim.app.recording.RecordingState
+import com.pim.app.ui.components.PimRecordingEntry
 import com.pim.app.ui.theme.PimTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,17 +126,11 @@ class RecordingPermissionUiTest {
         compose.setContent {
             PimTheme {
                 Box {
-                    NoteEditorDock(
+                    PimRecordingEntry(
                         recording = RecordingState(RecordingSession("session-1", 1, noteId = "note-1")),
-                        ownActive = false,
                         activeOtherTitle = "访谈原稿",
                         canRecord = true,
-                        canInsert = true,
                         onRecord = { clicked = true },
-                        onPauseResume = {},
-                        onRecordings = {},
-                        onPhoto = { _ -> },
-                        onInk = {},
                     )
                 }
             }
@@ -158,18 +153,12 @@ class RecordingPermissionUiTest {
         compose.setContent {
             PimTheme {
                 Box {
-                    NoteEditorDock(
+                    PimRecordingEntry(
                         recording = RecordingState(session = session),
-                        ownActive = false,
                         activeOtherTitle = null,
                         canRecord = true,
-                        canInsert = true,
                         onRecord = { started++ },
                         onContinueInterrupted = { continued++ },
-                        onPauseResume = {},
-                        onRecordings = {},
-                        onPhoto = { _ -> },
-                        onInk = {},
                         interruptedSession = session,
                     )
                 }

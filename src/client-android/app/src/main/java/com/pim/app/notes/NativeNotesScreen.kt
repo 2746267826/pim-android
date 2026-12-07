@@ -13,14 +13,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.pim.app.recording.*
+import com.pim.app.ui.components.PimRecordingEntry
+import com.pim.app.ui.components.PimRecordingPill
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
@@ -133,6 +137,10 @@ fun NativeNotesScreen(
                 val sessions = (listOfNotNull(ownSession) + recording.archives.mapNotNull { it.session }).distinctBy { it.id }
                     .filter { it.noteId == note.id }.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
                 val ownInterrupted = sessions.lastOrNull { it.canContinue }
+                val displayedInterrupted = ownSession?.takeIf { it.canContinue }
+                // A displayed session owns the page's continue action; only the entry state falls
+                // back to the latest recoverable session.
+                val bodyInterrupted = displayedInterrupted ?: ownInterrupted?.takeIf { ownSession == null }
                 val latest = materials.entries.firstOrNull { it.noteId == note.id }
                 val bodySync = noteBodySyncStatus(
                     uploads.jobs,
@@ -148,7 +156,6 @@ fun NativeNotesScreen(
                 val saveProblem = state.saveProblems[note.id]
                 val lastMarkdown = note.blocks.lastOrNull { it.string("kind") == "markdown" }
                 val showTextTools = editor.activeRichBlock != null && !preview && !busy && !committing
-                val dockClearance = d.noteDockClearance + if (showTextTools) d.minimumTouchTarget + d.spaceSmall else 0.dp
                 LaunchedEffect(note.id, searchTarget) {
                     val current = landing ?: return@LaunchedEffect
                     if (bodyLanding != null) {
@@ -190,18 +197,32 @@ fun NativeNotesScreen(
 
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val wide = maxWidth >= d.noteWideBreakpoint
-                    // Constrain the viewport too: content padding alone lets the caret scroll behind the dock.
-                    Row(Modifier.fillMaxSize().padding(top = d.noteHeaderClearance, bottom = dockClearance)) {
-                        if (wide) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
-                            val index = note.blocks.indexOfFirst { it.string("id") == id }
-                            if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
-                        }
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                            LazyColumn(
-                                Modifier.widthIn(max = d.noteDocumentMaxWidth).fillMaxSize().onGloballyPositioned { viewportBounds = it.boundsInRoot() }.testTag("note-document"), state = list,
-                                contentPadding = PaddingValues(start = d.spaceLarge, end = d.spaceLarge, bottom = d.spaceLarge),
-                                verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
-                            ) {
+                    val narrowRecordingMaxWidth = (maxWidth - d.spaceLarge * 2 -
+                        d.minimumTouchTarget - d.spaceSmall).coerceAtLeast(d.minimumTouchTarget)
+                    val recordingControlModifier = if (wide) {
+                        Modifier
+                    } else {
+                        Modifier.widthIn(max = narrowRecordingMaxWidth.coerceAtMost(264.dp))
+                    }
+                    Box(Modifier.fillMaxSize().padding(top = d.noteHeaderClearance)) {
+                        Layout(
+                            content = {
+                        Row(Modifier.fillMaxSize()) {
+                            if (wide) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
+                                val index = note.blocks.indexOfFirst { it.string("id") == id }
+                                if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
+                            }
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                                LazyColumn(
+                                    Modifier.widthIn(max = d.noteDocumentMaxWidth).fillMaxSize().onGloballyPositioned { viewportBounds = it.boundsInRoot() }.testTag("note-document"), state = list,
+                                    contentPadding = PaddingValues(
+                                        start = d.spaceLarge,
+                                        end = d.spaceLarge,
+                                        top = if (wide) d.spaceSmall else 0.dp,
+                                        bottom = d.spaceLarge,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
+                                ) {
                                 item(key = "heading") {
                                     Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                                         val current = landing
@@ -243,9 +264,11 @@ fun NativeNotesScreen(
                                         recording.problem?.takeIf { ownSession != null }?.let {
                                             PimStatusBanner(it.message, PimStatusTone.Error)
                                         }
-                                        ownInterrupted?.takeIf { !ownActive }?.let { interrupted ->
+                                        bodyInterrupted?.takeIf { !ownActive }?.let { interrupted ->
+                                            val interruptedDuration = recordingDuration(interrupted.durationMillis)
                                             PimStatusBanner(
-                                                "这条录音已中断，已保存的材料保留。继续会沿用原录音编号并追加内部段；也可以开始新录音。",
+                                                "这条录音已中断（累计 $interruptedDuration），已保存的材料保留。" +
+                                                    "继续会沿用原录音编号并追加内部段；也可以开始新录音。",
                                                 PimStatusTone.Warning,
                                                 Modifier.testTag("note-interrupted-recording"),
                                             )
@@ -253,7 +276,12 @@ fun NativeNotesScreen(
                                                 onClick = { afterInput { onContinueRecording(interrupted) } },
                                                 enabled = saved && !busy && !committing && !recording.preparing,
                                                 modifier = Modifier.testTag("note-continue-interrupted-recording-alert"),
-                                            ) { Text("继续本次录音", modifier = Modifier.testTag("note-continue-interrupted-recording-label")) }
+                                            ) {
+                                                Text(
+                                                    "继续本次录音（$interruptedDuration）",
+                                                    modifier = Modifier.testTag("note-continue-interrupted-recording-label"),
+                                                )
+                                            }
                                         }
                                         sessions.filter {
                                             !it.canContinue && it.phase == RecordingPhase.Interrupted &&
@@ -348,6 +376,103 @@ fun NativeNotesScreen(
                                 item(key = "document-end") {
                                     NoteDocumentEnd(preview)
                                 }
+                                }
+                            }
+                        }
+                        val canRecordNow = saved && !busy && !committing && !recording.preparing
+                        val canInsertNow = !busy && !committing && !preview && lastMarkdown != null
+                        val startRecording = {
+                            if (activeOtherSession != null) showRecordingConflict = true
+                            else afterInput { onRecord(it.id) }
+                        }
+                        if (ownSession != null) {
+                            PimRecordingPill(
+                                state = recording,
+                                noteTitle = note.title,
+                                onPauseOrResume = onPauseResume,
+                                onDetails = { leaveInput(); showRecordings = true },
+                                onContinueInterrupted = displayedInterrupted?.let { interrupted ->
+                                    { afterInput { onContinueRecording(interrupted) } }
+                                },
+                                onStartNew = startRecording,
+                                canStartNew = canRecordNow,
+                                compact = !wide,
+                                modifier = recordingControlModifier,
+                            )
+                        } else {
+                            PimRecordingEntry(
+                                recording = recording,
+                                activeOtherTitle = activeOtherTitle,
+                                canRecord = canRecordNow,
+                                onRecord = startRecording,
+                                onContinueInterrupted = {
+                                    ownInterrupted?.let { interrupted -> afterInput { onContinueRecording(interrupted) } }
+                                },
+                                interruptedSession = ownInterrupted,
+                                modifier = recordingControlModifier,
+                            )
+                        }
+                        NoteEditorDock(
+                            canInsert = canInsertNow,
+                            onPhoto = { capture -> afterInput { current -> onInsertPhoto(current.id, editor.insertion(current), capture) } },
+                            onInk = { afterInput { current -> onChange(current.id) { it.insert(editor.insertion(current), inkBlock(d.noteDefaultInkWidth.value)) } } },
+                            modifier = Modifier.padding(d.spaceLarge),
+                        )
+                        if (showTextTools) NoteTextToolbar(editor)
+                            },
+                            modifier = Modifier.fillMaxSize().testTag("note-editor-area"),
+                        ) { measurables, constraints ->
+                            val width = constraints.maxWidth
+                            val height = constraints.maxHeight
+                            val spaceLarge = d.spaceLarge.roundToPx()
+                            val spaceSmall = d.spaceSmall.roundToPx()
+                            val minimumTouchTarget = d.minimumTouchTarget.roundToPx()
+                            val noteDockClearance = d.noteDockClearance.roundToPx()
+
+                            // Measure every floating control before the document so the viewport
+                            // below is already reduced on the first frame, without a second pass.
+                            // Child order: 0 = document, 1 = recording control, 2 = insert dock,
+                            // 3 = format toolbar (present only while showTextTools).
+                            val recording = measurables[1].measure(
+                                Constraints(maxWidth = width, maxHeight = height),
+                            )
+                            val toolbar = if (showTextTools) {
+                                measurables[3].measure(
+                                    Constraints(
+                                        maxWidth = (width - spaceLarge * 2).coerceAtLeast(0),
+                                        maxHeight = height,
+                                    ),
+                                )
+                            } else null
+                            val dock = measurables[2].measure(
+                                Constraints(maxWidth = width, maxHeight = height),
+                            )
+                            val documentTop = if (wide) maxOf(
+                                spaceLarge + minimumTouchTarget + spaceSmall * 2 + spaceSmall,
+                                recording.height + spaceLarge + spaceSmall,
+                            ) else 0
+                            val baseBottom = if (wide) noteDockClearance else maxOf(
+                                noteDockClearance,
+                                recording.height + spaceLarge + spaceSmall,
+                            )
+                            val documentBottom = baseBottom + (toolbar?.let { it.height + spaceSmall } ?: 0)
+                            val documentHeight = (height - documentTop - documentBottom).coerceAtLeast(0)
+                            val document = measurables[0].measure(Constraints.fixed(width, documentHeight))
+
+                            layout(width, height) {
+                                document.place(0, documentTop)
+                                val recordingX = if (wide) {
+                                    (width - spaceLarge - recording.width).coerceAtLeast(0)
+                                } else spaceLarge
+                                val recordingY = if (wide) spaceLarge else {
+                                    (height - spaceLarge - recording.height).coerceAtLeast(0)
+                                }
+                                recording.place(recordingX, recordingY)
+                                dock.place(0, (height - dock.height).coerceAtLeast(0))
+                                toolbar?.place(
+                                    (width - toolbar.width) / 2,
+                                    (height - baseBottom - toolbar.height).coerceAtLeast(0),
+                                )
                             }
                         }
                     }
@@ -391,21 +516,6 @@ fun NativeNotesScreen(
                         },
                         onDismiss = { showSaveStatus = false },
                     )
-                    NoteEditorDock(recording, ownActive, activeOtherTitle, saved && !busy && !committing && !recording.preparing,
-                        !busy && !committing && !preview && lastMarkdown != null,
-                        onRecord = {
-                            if (activeOtherSession != null) showRecordingConflict = true
-                            else afterInput { onRecord(it.id) }
-                        }, onContinueInterrupted = {
-                            ownInterrupted?.let { interrupted -> afterInput { onContinueRecording(interrupted) } }
-                        }, onPauseResume = onPauseResume,
-                        onRecordings = { leaveInput(); showRecordings = true },
-                        onPhoto = { capture -> afterInput { current -> onInsertPhoto(current.id, editor.insertion(current), capture) } },
-                        onInk = { afterInput { current -> onChange(current.id) { it.insert(editor.insertion(current), inkBlock(d.noteDefaultInkWidth.value)) } } },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(d.spaceLarge),
-                        interruptedSession = ownInterrupted)
-                    if (showTextTools) NoteTextToolbar(editor, Modifier.align(Alignment.BottomCenter)
-                        .padding(horizontal = d.spaceLarge).padding(bottom = d.noteDockClearance))
                 }
                 if (showRecordingConflict && activeOtherSession != null) ActiveRecordingConflictDialog(
                     title = activeOtherTitle ?: "另一篇笔记",

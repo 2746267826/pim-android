@@ -1320,7 +1320,7 @@ class RecordingNotificationActionsTest {
             val active = awaitState("the first checkpoint is durable before the finish action") {
                 it.session?.let { session ->
                     session.phase == RecordingPhase.Recording &&
-                        session.samples >= RecordingPolicy.checkpointSamples
+                        session.samples >= RecordingPolicy().checkpointSamples
                 } == true && !it.preparing
             }.session!!
             assertTrue("the capture thread must block in read()", input.awaitBlocked())
@@ -1372,7 +1372,7 @@ class RecordingNotificationActionsTest {
             val active = awaitState("the entry-boundary recording reaches a checkpoint") {
                 it.session?.let { session ->
                     session.phase == RecordingPhase.Recording &&
-                        session.samples >= RecordingPolicy.checkpointSamples
+                        session.samples >= RecordingPolicy().checkpointSamples
                 } == true && !it.preparing
             }.session!!
             assertTrue(input.awaitBlocked())

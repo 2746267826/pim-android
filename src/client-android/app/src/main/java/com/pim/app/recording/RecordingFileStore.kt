@@ -235,8 +235,15 @@ class RecordingFileStore(
         return ArchiveScan(
             archives = archives,
             retainIds = retainIds,
-            complete = signals is RecordingEndSignalSnapshot.Known &&
-                archives.none { it.unavailable },
+            complete = archives.none { it.unavailable } &&
+                (signals is RecordingEndSignalSnapshot.Known ||
+                    archives.none { archive ->
+                        archive.session?.let { session ->
+                            session.phase != RecordingPhase.Completed &&
+                                session.problem != RecordingProblem.Empty &&
+                                session.problem != RecordingProblem.Damaged
+                        } == true
+                    }),
         )
     }
 

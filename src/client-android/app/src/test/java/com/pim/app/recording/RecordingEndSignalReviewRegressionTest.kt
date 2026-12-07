@@ -23,7 +23,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -600,7 +599,7 @@ class RecordingEndSignalReviewRegressionTest {
 
     private class FakeEndSignalScheduler : RecordingEndSignalScheduler {
         private val jobs = linkedMapOf<Int, JobInfo>()
-        private val blockedJob = AtomicReference<Int?>(null)
+        private val blockedJob = AtomicInteger(-1)
         private val scheduleBlocked = CountDownLatch(1)
         private val scheduleReleased = CountDownLatch(1)
 
@@ -616,7 +615,7 @@ class RecordingEndSignalReviewRegressionTest {
         fun releaseSchedule() = scheduleReleased.countDown()
 
         override fun schedule(job: JobInfo): Int {
-            if (blockedJob.compareAndSet(job.id, null)) {
+            if (blockedJob.compareAndSet(job.id, -1)) {
                 scheduleBlocked.countDown()
                 check(scheduleReleased.await(15, TimeUnit.SECONDS)) {
                     "timed out waiting to release the callback write"

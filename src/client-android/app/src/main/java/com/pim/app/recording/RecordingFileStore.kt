@@ -306,19 +306,26 @@ class RecordingFileStore(
             recoveredWithSignal
         }
         if (!recover) {
+            val projected = if (signals is RecordingEndSignalSnapshot.Unknown) {
+                failClosed(recovered)
+            } else {
+                recovered
+            }
             RecordingArchive(
                 recovered.id,
-                if (signals is RecordingEndSignalSnapshot.Unknown) failClosed(recovered) else recovered,
+                projected,
                 damaged = recovered.problem == RecordingProblem.Damaged,
+                unavailable = projected != recovered,
             )
         } else {
             val archive = recover(recovered, persistHint = recovered != session, signals)
             if (signals is RecordingEndSignalSnapshot.Unknown) {
+                val projected = failClosed(archive.session)
                 RecordingArchive(
                     archive.id,
-                    failClosed(archive.session),
+                    projected,
                     archive.damaged,
-                    archive.unavailable,
+                    archive.unavailable || projected != archive.session,
                 )
             } else {
                 archive

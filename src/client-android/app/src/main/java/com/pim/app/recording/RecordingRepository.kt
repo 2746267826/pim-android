@@ -62,6 +62,18 @@ class RecordingRepository internal constructor(
     internal fun resume() { checkNotNull(engine).resume(); publish(emptyList(), autoResumed = false) }
 
     @Synchronized
+    internal fun markEndRequested(sessionId: String): Boolean {
+        val current = engine?.session ?: return false
+        if (!current.active || current.id != sessionId) return false
+        return try {
+            store.markEndRequested(sessionId)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Synchronized
     internal fun continueAfterInterruption(automatic: Boolean = false) {
         val current = checkNotNull(engine)
         if (current.session.phase == RecordingPhase.Interrupted) current.reopenInterrupted()

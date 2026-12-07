@@ -891,6 +891,7 @@ class RecordingNotificationActionsTest {
 
     @Test fun allWritesBlockedFinalSaveStaysRecoverableAndExcludedAcrossRestart() {
         val noteId = UUID.randomUUID().toString()
+        val signals = useEndSignals()
         val service = recordingService(FakePcmInput())
         service.onStartCommand(startIntent(service, noteId), 0, 1)
         awaitState("recording has samples before the fully blocked final save") {
@@ -941,6 +942,11 @@ class RecordingNotificationActionsTest {
             } == true
         }.session!!
         assertEquals(paused.id, failed.id)
+        assertEquals(
+            "the end action must be committed to the system signal before finalization",
+            setOf(paused.id),
+            signals.snapshot(),
+        )
         assertTrue("both manifest commit attempts must be exercised", droppedCommits.get() >= 2)
         store.commitManifestForTest = null
 
@@ -959,7 +965,9 @@ class RecordingNotificationActionsTest {
         assertTrue("durable manifest missing: $durableFiles", durableFiles.contains("manifest.json"))
         assertTrue("durable WAV missing: $durableFiles", durableFiles.any { it.endsWith(".wav") })
         assertTrue("failure marker or intent remained: $ownerFiles", ownerFiles.none { it.endsWith(".intent") || it == paused.id })
-        val lastDurablePause = requireNotNull(store.archives(recover = false).single { it.id == paused.id }.session)
+        val lastDurablePause = requireNotNull(
+            RecordingFileStore(root).archives(recover = false).single { it.id == paused.id }.session,
+        )
         assertEquals(RecordingPhase.Paused, lastDurablePause.phase)
         assertNull(lastDurablePause.problem)
         assertFalse(lastDurablePause.finalSavePending)
@@ -970,7 +978,7 @@ class RecordingNotificationActionsTest {
                 "manifest=${File(File(root, paused.id), "manifest.json").readText(Charsets.UTF_8)}",
         )
 
-        val restartedStore = RecordingFileStore(root)
+        val restartedStore = RecordingFileStore(root, signals)
         val restarted = RecordingRepository(restartedStore)
         restarted.initialize()
         val recovered = requireNotNull(restarted.state.value.session)
@@ -985,6 +993,7 @@ class RecordingNotificationActionsTest {
         assertArrayEquals(originalBytes, audio.readBytes())
         assertEquals(originalSamples, wavSamples(audio.readBytes()))
         PcmWavFile.validate(audio, originalSamples)
+        assertTrue("the system end signal must survive the restart", signals.contains(paused.id))
 
         val baseline = requireNotNull(restartedStore.archives(recover = false).single { it.id == paused.id }.session)
         assertEquals(paused.id, baseline.id)
@@ -1003,7 +1012,7 @@ class RecordingNotificationActionsTest {
         assertEquals(1, beforeRetry.skippedRecordings)
         assertTrue(restarted.materialSessions(noteId).isEmpty())
 
-        val secondStore = RecordingFileStore(root)
+        val secondStore = RecordingFileStore(root, signals)
         val second = RecordingRepository(secondStore)
         second.initialize()
         val afterRestart = requireNotNull(second.state.value.session)
@@ -1063,6 +1072,149 @@ class RecordingNotificationActionsTest {
         assertEquals(0, savedPlan.skippedRecordings)
         assertEquals(listOf(paused.id), second.materialSessions(noteId).map { it.id })
         assertEquals("录音已保存", RecordingNotifications.build(app, second.state.value).extras.getString("android.title"))
+        assertEquals("Completed must clear the system end signal", emptySet<String>(), signals.snapshot())
+    }
+
+    @Test fun committedCompletedManifestIgnoresAndClearsStaleEndSignal() {
+        val signals = useEndSignals()
+        val noteId = UUID.randomUUID().toString()
+        val engine = RecordingEngine(store, noteId = noteId)
+        engine.append(ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 7 }, RecordingPolicy.SAMPLE_RATE / 10)
+        signals.mark(engine.session.id)
+        signals.failClear = true
+        engine.finish()
+        signals.failClear = false
+
+        val completed = engine.session
+        assertEquals(RecordingPhase.Completed, completed.phase)
+        assertNull(completed.problem)
+        assertTrue(completed.materializable)
+        assertTrue(
+            "a failed signal clear must leave the committed Completed manifest readable",
+            signals.contains(completed.id),
+        )
+
+        val restartedStore = RecordingFileStore(root, signals)
+        val restarted = RecordingRepository(restartedStore)
+        restarted.initialize()
+        val recovered = requireNotNull(restarted.state.value.session)
+        assertEquals(completed.id, recovered.id)
+        assertEquals(RecordingPhase.Completed, recovered.phase)
+        assertNull(recovered.problem)
+        assertFalse(recovered.finalSavePending)
+        assertTrue("a stale end signal must not downgrade a committed Completed manifest", recovered.materializable)
+        assertFalse("a fresh recovery must retry and clear the stale signal", signals.contains(completed.id))
+
+        val plan = restarted.materialPlan(noteId)
+        assertEquals(listOf(completed.id), plan.included.map { it.id })
+        assertTrue(plan.excluded.isEmpty())
+        assertEquals(0, plan.skippedRecordings)
+    }
+
+    @Test fun staleForeignAndCompletedEndSignalsDoNotAffectAnotherSession() {
+        val signals = useEndSignals()
+        val noteId = UUID.randomUUID().toString()
+        val signaled = pausedSession(store, noteId, 3)
+        val ordinary = pausedSession(store, noteId, 5)
+        val completedEngine = RecordingEngine(store, noteId = noteId)
+        completedEngine.append(
+            ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 9 },
+            RecordingPolicy.SAMPLE_RATE / 10,
+        )
+        completedEngine.finish()
+        val completed = completedEngine.session
+        val foreign = UUID.randomUUID().toString()
+
+        signals.mark(signaled.id)
+        signals.mark(completed.id)
+        signals.mark(foreign)
+
+        val restartedStore = RecordingFileStore(root, signals)
+        val restarted = RecordingRepository(restartedStore)
+        restarted.initialize()
+        val archives = restartedStore.archives(recover = false).associateBy { it.id }
+
+        val signaledRecovered = requireNotNull(archives.getValue(signaled.id).session)
+        assertEquals(RecordingPhase.Interrupted, signaledRecovered.phase)
+        assertEquals(RecordingProblem.Storage, signaledRecovered.problem)
+        assertTrue(signaledRecovered.finalSavePending)
+        assertFalse(signaledRecovered.materializable)
+
+        val ordinaryRecovered = requireNotNull(archives.getValue(ordinary.id).session)
+        assertEquals(RecordingPhase.Interrupted, ordinaryRecovered.phase)
+        assertEquals(RecordingProblem.ProcessEnded, ordinaryRecovered.problem)
+        assertFalse(ordinaryRecovered.finalSavePending)
+        assertTrue(ordinaryRecovered.materializable)
+
+        val completedRecovered = requireNotNull(archives.getValue(completed.id).session)
+        assertEquals(RecordingPhase.Completed, completedRecovered.phase)
+        assertTrue(completedRecovered.materializable)
+
+        assertEquals(
+            "only the unresolved same-session signal may remain",
+            setOf(signaled.id),
+            signals.snapshot(),
+        )
+
+        val plan = restarted.materialPlan(noteId)
+        assertEquals(setOf(ordinary.id, completed.id), plan.included.map { it.id }.toSet())
+        assertEquals(listOf(signaled.id), plan.excluded.map { it.id })
+        assertEquals(1, plan.skippedRecordings)
+    }
+
+    @Test fun endSignalSubmissionFailureIsVisibleAndNeverClaimsSaved() {
+        val signals = useEndSignals()
+        val noteId = UUID.randomUUID().toString()
+        val service = recordingService(FakePcmInput())
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        awaitState("recording has samples before a failed end signal") {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }
+        val activeNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(activeNotification, 0), 0, 2)
+        val paused = awaitState("recording paused before a failed end signal") {
+            it.session?.let { session -> session.phase == RecordingPhase.Paused } == true
+        }.session!!
+        val audio = requireNotNull(recordings.audioFiles(paused).singleOrNull())
+        val originalBytes = audio.readBytes()
+        val originalSamples = paused.samples
+        PcmWavFile.validate(audio, originalSamples)
+
+        signals.failMark = true
+        val pausedNotification = RecordingNotifications.build(app, recordings.state.value)
+        service.onStartCommand(actionIntent(pausedNotification, 1), 0, 3)
+        val failed = awaitState("the finish action settles after a rejected end signal") {
+            it.session?.let { session ->
+                session.id == paused.id && !session.active && !it.preparing
+            } == true
+        }.session!!
+        assertEquals(RecordingPhase.Interrupted, failed.phase)
+        assertEquals(RecordingProblem.Storage, failed.problem)
+        assertEquals(paused.id, failed.id)
+        assertTrue(signals.markAttempts.get() >= 1)
+        assertTrue("a rejected system signal must not be published as durable", signals.snapshot().isEmpty())
+        assertEquals(RecordingProblem.Storage, recordings.state.value.problem)
+        assertFalse(failed.materializable)
+        assertEquals(originalSamples, failed.samples)
+        assertArrayEquals(originalBytes, audio.readBytes())
+        PcmWavFile.validate(audio, originalSamples)
+
+        val notification = RecordingNotifications.build(app, recordings.state.value)
+        assertEquals("录音已中断", notification.extras.getString("android.title"))
+        val text = requireNotNull(notification.extras.getString("android.text"))
+        assertTrue(text.contains(RecordingProblem.Storage.message))
+        assertFalse(text.contains("录音已保存"))
+        val retry = notification.actions.single()
+        assertEquals("继续本次录音", retry.title.toString())
+        val retryIntent = shadowOf(retry.actionIntent).savedIntent
+        assertEquals(RecordingController.CONTINUE, retryIntent.action)
+        assertEquals(paused.id, retryIntent.getStringExtra(RecordingController.SESSION))
+
+        val durable = requireNotNull(store.archives(recover = false).single().session)
+        assertEquals(RecordingPhase.Interrupted, durable.phase)
+        assertEquals(RecordingProblem.Storage, durable.problem)
+        assertTrue(durable.finalSavePending)
+        assertFalse(durable.materializable)
     }
 
     @Test fun newerFailureReasonBeatsOlderReadableMarkerAcrossRestart() {
@@ -1399,6 +1551,23 @@ class RecordingNotificationActionsTest {
         assertEquals(0, savedPlan.skippedRecordings)
     }
 
+    private fun useEndSignals(): FakeRecordingEndSignalStore {
+        val signals = FakeRecordingEndSignalStore()
+        store = RecordingFileStore(root, signals)
+        recordings = RecordingRepository(store)
+        return signals
+    }
+
+    private fun pausedSession(store: RecordingFileStore, noteId: String, value: Int): RecordingSession {
+        val engine = RecordingEngine(store, noteId = noteId)
+        engine.append(
+            ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { value.toShort() },
+            RecordingPolicy.SAMPLE_RATE / 10,
+        )
+        engine.pause()
+        return engine.session
+    }
+
     private fun recordingService(input: PcmInput): RecordingService =
         recordingService(input, recordings)
 
@@ -1432,6 +1601,33 @@ class RecordingNotificationActionsTest {
         runBlocking { withTimeout(timeoutMillis) { repository.state.first(predicate) } }
     } catch (error: TimeoutCancellationException) {
         throw AssertionError("Timed out waiting for $description", error)
+    }
+
+    private class FakeRecordingEndSignalStore : RecordingEndSignalStore {
+        private val ids = java.util.Collections.synchronizedSet(linkedSetOf<String>())
+        val markAttempts = AtomicInteger()
+
+        @Volatile var failMark = false
+        @Volatile var failClear = false
+
+        override fun mark(sessionId: String) {
+            markAttempts.incrementAndGet()
+            if (failMark) throw IOException("Synthetic system end signal failure")
+            ids.add(sessionId)
+        }
+
+        override fun contains(sessionId: String): Boolean = ids.contains(sessionId)
+
+        override fun clear(sessionId: String) {
+            if (failClear) throw IOException("Synthetic system end signal clear failure")
+            ids.remove(sessionId)
+        }
+
+        override fun retain(sessionIds: Set<String>) {
+            ids.retainAll(sessionIds)
+        }
+
+        fun snapshot(): Set<String> = synchronized(ids) { ids.toSet() }
     }
 
     private class FakePcmInput : PcmInput {

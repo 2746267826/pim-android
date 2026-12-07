@@ -9,7 +9,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class RecordingFileStore(private val root: File) {
+class RecordingFileStore(
+    private val root: File,
+    private val endSignals: RecordingEndSignalStore = RecordingEndSignalStore.None,
+) {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
     private val ownerFailureRoot = File(root.parentFile ?: root, FINAL_SAVE_FAILURE_OWNER_DIR)
     private val manifestSequences = ConcurrentHashMap<String, Long>()
@@ -33,6 +36,11 @@ class RecordingFileStore(private val root: File) {
         check(directory(session.id).mkdirs()) { "Cannot create recording directory" }
         save(session)
         return session
+    }
+
+    internal fun markEndRequested(id: String) {
+        require(validId(id)) { "Invalid recording identity" }
+        endSignals.mark(id)
     }
 
     fun save(session: RecordingSession) {

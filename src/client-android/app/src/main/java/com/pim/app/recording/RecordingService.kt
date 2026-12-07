@@ -161,6 +161,7 @@ class RecordingService : Service() {
                         if (command.sessionId != session.id) continue@recording
                         when (command.action) {
                             RecordingController.FINISH -> {
+                                repository.markEndRequested(session.id)
                                 userStoppedAtMillis = System.currentTimeMillis()
                                 finished = true
                                 break@recording

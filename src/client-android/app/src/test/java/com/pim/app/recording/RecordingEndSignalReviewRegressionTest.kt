@@ -231,6 +231,17 @@ class RecordingEndSignalReviewRegressionTest {
         assertTrue("an interrupted retry must remain reschedulable", service.onStopJob(params))
     }
 
+    @Test fun completedReconcileFinishesWithoutRescheduleOrStopRetry() {
+        val service = Robolectric.buildService(RecordingEndSignalJobService::class.java).get()
+        val platform = FakeJobPlatform(EndSignalJobReconcile.Done)
+        service.platform = platform
+        val params = newJobParameters()
+
+        assertFalse(service.onStartJob(params))
+        assertFalse("a completed reconcile must not call jobFinished", platform.finished)
+        assertFalse("a completed reconcile must not request a stop retry", service.onStopJob(params))
+    }
+
     @Test fun manifestPermissionFailureKeepsTheSignalAndConvergesAfterRestore() {
         val signals = FakeRecordingEndSignalStore()
         val store = RecordingFileStore(root, signals)

@@ -1,11 +1,18 @@
 package com.pim.app.recording
 
+import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -166,6 +173,92 @@ class RecordingEndSignalPlatformTest {
         }
     }
 
+    @Test fun platformCallbackCannotResurrectAConcurrentClear() {
+        runPlatformInterleaving(
+            mutation = { store, a, _ -> store.clear(a) },
+            expectedPresent = emptySet(),
+        )
+    }
+
+    @Test fun platformCallbackCannotDropAConcurrentMark() {
+        runPlatformInterleaving(
+            mutation = { store, _, b -> store.mark(b) },
+            expectedPresent = setOf("a", "b"),
+        )
+    }
+
+    private fun runPlatformInterleaving(
+        mutation: (RecordingEndSignalStore, String, String) -> Unit,
+        expectedPresent: Set<String>,
+    ) {
+        val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
+        val control = BlockingJobScheduler(scheduler)
+        val callbackStore = AndroidRecordingEndSignalStore(context, control)
+        val mutationStore = AndroidRecordingEndSignalStore(context, control)
+        val a = UUID.randomUUID().toString()
+        val b = UUID.randomUUID().toString()
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            callbackStore.mark(a)
+            control.blockNextSchedule(AndroidRecordingEndSignalStore.JOB_ID)
+            val callback = executor.submit<EndSignalJobReconcile> {
+                callbackStore.reconcileExecutedJob(
+                    AndroidRecordingEndSignalStore.JOB_ID,
+                    null,
+                    null,
+                )
+            }
+            assertTrue(
+                "the callback must pause between its system read and its slot write",
+                control.awaitScheduleBlocked(),
+            )
+
+            val mutationStarted = CountDownLatch(1)
+            val mutationThread = AtomicReference<Thread>()
+            val mutationFuture = executor.submit {
+                mutationThread.set(Thread.currentThread())
+                mutationStarted.countDown()
+                mutation(mutationStore, a, b)
+            }
+            assertTrue(mutationStarted.await(5, TimeUnit.SECONDS))
+            val blockedDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (mutationThread.get()?.state != Thread.State.BLOCKED &&
+                System.nanoTime() < blockedDeadline
+            ) {
+                Thread.sleep(10)
+            }
+            assertEquals(
+                "the mutation must be waiting for the callback's shared monitor",
+                Thread.State.BLOCKED,
+                mutationThread.get()?.state,
+            )
+            val mutationCompletedBeforeRelease = try {
+                mutationFuture.get(1, TimeUnit.SECONDS)
+                true
+            } catch (_: TimeoutException) {
+                false
+            }
+
+            control.releaseSchedule()
+            assertEquals(EndSignalJobReconcile.Done, callback.get(10, TimeUnit.SECONDS))
+            if (!mutationCompletedBeforeRelease) mutationFuture.get(10, TimeUnit.SECONDS)
+            assertFalse(
+                "a platform mutation must wait for the callback's whole read-modify-write",
+                mutationCompletedBeforeRelease,
+            )
+            val snapshot = AndroidRecordingEndSignalStore(context).snapshot()
+            assertTrue(snapshot is RecordingEndSignalSnapshot.Known)
+            assertEquals(
+                expectedPresent.map { if (it == "a") a else b }.toSet(),
+                (snapshot as RecordingEndSignalSnapshot.Known).sessionIds,
+            )
+        } finally {
+            control.releaseSchedule()
+            executor.shutdownNow()
+            AndroidRecordingEndSignalStore(context).clearAll()
+        }
+    }
+
     @Test fun uncheckpointedFirstChunkUsesTheSystemSignalAndRecoveredSamples() {
         val noteId = UUID.randomUUID().toString()
         val isolatedRoot = File(
@@ -215,5 +308,33 @@ class RecordingEndSignalPlatformTest {
         } finally {
             isolatedRoot.deleteRecursively()
         }
+    }
+
+    private class BlockingJobScheduler(
+        private val delegate: JobScheduler,
+    ) : RecordingEndSignalScheduler {
+        private val blockedJob = AtomicInteger(-1)
+        private val scheduleBlocked = CountDownLatch(1)
+        private val scheduleReleased = CountDownLatch(1)
+
+        fun blockNextSchedule(jobId: Int) = blockedJob.set(jobId)
+
+        fun awaitScheduleBlocked(): Boolean = scheduleBlocked.await(15, TimeUnit.SECONDS)
+
+        fun releaseSchedule() = scheduleReleased.countDown()
+
+        override fun schedule(job: JobInfo): Int {
+            if (blockedJob.compareAndSet(job.id, -1)) {
+                scheduleBlocked.countDown()
+                check(scheduleReleased.await(15, TimeUnit.SECONDS)) {
+                    "timed out waiting to release the platform interleaving"
+                }
+            }
+            return delegate.schedule(job)
+        }
+
+        override fun cancel(jobId: Int) = delegate.cancel(jobId)
+
+        override fun pending(jobId: Int): JobInfo? = delegate.getPendingJob(jobId)
     }
 }

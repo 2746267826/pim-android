@@ -1359,7 +1359,7 @@ class RecordingNotificationActionsTest {
         } finally {
             input.release()
             runCatching {
-                awaitState("the blocked capture finalizes", timeoutMillis = 5_000) {
+                awaitState("the blocked capture finalizes", timeoutMillis = 5_000L) {
                     it.session?.active != true && !it.preparing
                 }
             }
@@ -1411,7 +1411,7 @@ class RecordingNotificationActionsTest {
         } finally {
             input.release()
             runCatching {
-                awaitState("the blocked capture finalizes", timeoutMillis = 5_000) {
+                awaitState("the blocked capture finalizes", timeoutMillis = 5_000L) {
                     it.session?.active != true && !it.preparing
                 }
             }

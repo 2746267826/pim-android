@@ -401,7 +401,8 @@ class RecordingFileStore(
      * material must stay excluded. The fail-closed state is only returned to callers; the honest
      * on-disk state is persisted separately so a later readable scan can converge.
      */
-    private fun failClosed(session: RecordingSession): RecordingSession {
+    private fun failClosed(session: RecordingSession?): RecordingSession? {
+        if (session == null) return null
         if (session.phase == RecordingPhase.Completed ||
             session.problem == RecordingProblem.Empty ||
             session.problem == RecordingProblem.Damaged ||

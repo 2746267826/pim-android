@@ -1,7 +1,6 @@
 package com.pim.app.recording
 
 import android.app.job.JobParameters
-import android.app.job.JobScheduler
 import android.app.job.JobService
 
 /**
@@ -14,17 +13,11 @@ import android.app.job.JobService
 class RecordingEndSignalJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val ids = AndroidRecordingEndSignalStore.sessionIds(params.extras)
-        if (ids.isNotEmpty()) {
-            runCatching {
-                getSystemService(JobScheduler::class.java)?.schedule(
-                    AndroidRecordingEndSignalStore.buildJob(
-                        this,
-                        AndroidRecordingEndSignalStore.alternateJobId(params.jobId),
-                        ids,
-                    ),
-                )
-            }
-        }
+        AndroidRecordingEndSignalStore(this).reconcileExecutedJob(
+            jobId = params.jobId,
+            generation = AndroidRecordingEndSignalStore.generation(params.extras),
+            ids = ids,
+        )
         return false
     }
 

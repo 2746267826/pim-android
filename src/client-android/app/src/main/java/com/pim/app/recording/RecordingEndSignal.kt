@@ -16,6 +16,11 @@ import java.util.concurrent.TimeUnit
  * files, so it remains readable after the recording process dies even when the manifest,
  * finalization intents and every failure marker cannot be written.
  */
+sealed interface RecordingEndSignalSnapshot {
+    data class Known(val sessionIds: Set<String>) : RecordingEndSignalSnapshot
+    data object Unknown : RecordingEndSignalSnapshot
+}
+
 interface RecordingEndSignalStore {
     @Throws(IOException::class)
     fun mark(sessionId: String)
@@ -27,11 +32,29 @@ interface RecordingEndSignalStore {
 
     fun retain(sessionIds: Set<String>) = Unit
 
+    fun snapshot(): RecordingEndSignalSnapshot = RecordingEndSignalSnapshot.Known(emptySet())
+
     object None : RecordingEndSignalStore {
         override fun mark(sessionId: String) = Unit
         override fun contains(sessionId: String) = false
         override fun clear(sessionId: String) = Unit
     }
+}
+
+internal enum class EndSignalJobReconcile { Done, Retry }
+
+internal interface RecordingEndSignalScheduler {
+    fun schedule(job: JobInfo): Int
+    fun cancel(jobId: Int)
+    fun pending(jobId: Int): JobInfo?
+}
+
+private class SystemRecordingEndSignalScheduler(
+    private val scheduler: JobScheduler,
+) : RecordingEndSignalScheduler {
+    override fun schedule(job: JobInfo): Int = scheduler.schedule(job)
+    override fun cancel(jobId: Int) = scheduler.cancel(jobId)
+    override fun pending(jobId: Int): JobInfo? = scheduler.getPendingJob(jobId)
 }
 
 /**
@@ -45,7 +68,9 @@ interface RecordingEndSignalStore {
  */
 internal class AndroidRecordingEndSignalStore(
     context: Context,
-    private val scheduler: JobScheduler? = context.getSystemService(JobScheduler::class.java),
+    private val scheduler: RecordingEndSignalScheduler? =
+        context.applicationContext.getSystemService(JobScheduler::class.java)
+            ?.let(::SystemRecordingEndSignalScheduler),
 ) : RecordingEndSignalStore {
     private val appContext = context.applicationContext
 
@@ -79,15 +104,35 @@ internal class AndroidRecordingEndSignalStore(
     }
 
     @Synchronized
+    override fun snapshot(): RecordingEndSignalSnapshot =
+        RecordingEndSignalSnapshot.Known(readIds())
+
+    @Synchronized
     internal fun clearAll() {
         cancelJobs()
+    }
+
+    @Synchronized
+    internal fun reconcileExecutedJob(
+        jobId: Int,
+        generation: Long?,
+        ids: Set<String>?,
+    ): EndSignalJobReconcile {
+        if (ids.isNullOrEmpty()) return EndSignalJobReconcile.Done
+        val jobScheduler = scheduler ?: return EndSignalJobReconcile.Retry
+        val scheduled = runCatching {
+            jobScheduler.schedule(
+                buildJob(appContext, alternateJobId(jobId), ids, generation ?: 0L),
+            )
+        }.getOrNull() == JobScheduler.RESULT_SUCCESS
+        return if (scheduled) EndSignalJobReconcile.Done else EndSignalJobReconcile.Retry
     }
 
     private fun readIds(): Set<String> {
         val jobScheduler = scheduler ?: return emptySet()
         val ids = linkedSetOf<String>()
         for (jobId in JOB_IDS) {
-            val job = runCatching { jobScheduler.getPendingJob(jobId) }.getOrNull() ?: continue
+            val job = runCatching { jobScheduler.pending(jobId) }.getOrNull() ?: continue
             ids += sessionIds(job.extras)
         }
         return ids
@@ -126,7 +171,7 @@ internal class AndroidRecordingEndSignalStore(
         for (jobId in JOB_IDS) {
             try {
                 jobScheduler.cancel(jobId)
-                if (jobScheduler.getPendingJob(jobId) != null) {
+                if (jobScheduler.pending(jobId) != null) {
                     throw IOException("Recording end signal job was not cancelled")
                 }
             } catch (error: Exception) {
@@ -143,12 +188,19 @@ internal class AndroidRecordingEndSignalStore(
         internal const val JOB_ID_BACKUP = 0x434F0532
         internal val JOB_IDS = intArrayOf(JOB_ID, JOB_ID_BACKUP)
         internal const val KEY_SESSION_IDS = "com.pim.app.recording.endSignal.sessions"
+        internal const val KEY_GENERATION = "com.pim.app.recording.endSignal.generation"
         internal val LATENCY_MILLIS: Long = TimeUnit.DAYS.toMillis(3650)
         private const val MAX_SESSIONS = 32
 
-        internal fun buildJob(context: Context, jobId: Int, ids: Collection<String>): JobInfo {
+        internal fun buildJob(
+            context: Context,
+            jobId: Int,
+            ids: Collection<String>,
+            generation: Long = 0L,
+        ): JobInfo {
             val extras = PersistableBundle().apply {
                 putStringArray(KEY_SESSION_IDS, ids.sorted().toTypedArray())
+                putLong(KEY_GENERATION, generation)
             }
             return JobInfo.Builder(
                 jobId,
@@ -169,6 +221,10 @@ internal class AndroidRecordingEndSignalStore(
                 .filter(::validSessionId)
                 .toSet()
         }.getOrDefault(emptySet())
+
+        internal fun generation(extras: PersistableBundle?): Long? = runCatching {
+            extras?.getLong(KEY_GENERATION)
+        }.getOrNull()
 
         internal fun validSessionId(value: String): Boolean =
             runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)

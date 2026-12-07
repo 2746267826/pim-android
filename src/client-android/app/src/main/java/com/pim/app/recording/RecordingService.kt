@@ -72,16 +72,17 @@ class RecordingService : Service() {
             }
         } else if (action != null && action != RecordingController.START && action != RecordingController.CONTINUE) {
             val sessionId = intent.getStringExtra(RecordingController.SESSION)
+            var endSignalCommitted = true
             if (action == RecordingController.FINISH) {
                 // Commit the system-owned end signal at the entry boundary, before the command is
                 // queued: a capture thread blocked in read() must not leave a window where the
                 // service has acknowledged FINISH but the process can die with no durable signal.
                 val current = repository.state.value.session
                 if (sessionId != null && current != null && current.active && current.id == sessionId) {
-                    repository.markEndRequested(sessionId)
+                    endSignalCommitted = repository.markEndRequested(sessionId)
                 }
             }
-            commands.trySend(Command(action, sessionId))
+            commands.trySend(Command(action, sessionId, endSignalCommitted = endSignalCommitted))
         }
         return START_NOT_STICKY
     }
@@ -173,9 +174,9 @@ class RecordingService : Service() {
                             RecordingController.FINISH -> {
                                 userStoppedAtMillis = System.currentTimeMillis()
                                 finished = true
-                                if (!repository.markEndRequested(session.id)) {
-                                    failure = RecordingProblem.Storage
-                                }
+                                // The entry boundary already made the single authoritative mark.
+                                // Never call mark() again to wash a partial failure into success.
+                                if (!command.endSignalCommitted) failure = RecordingProblem.Storage
                                 break@recording
                             }
                             RecordingController.PAUSE -> if (session.phase == RecordingPhase.Recording) {
@@ -308,6 +309,7 @@ class RecordingService : Service() {
         val action: String,
         val sessionId: String?,
         val inputToken: Any? = null,
+        val endSignalCommitted: Boolean = true,
     )
 
     companion object { private const val INPUT_LOST = "input-silenced" }

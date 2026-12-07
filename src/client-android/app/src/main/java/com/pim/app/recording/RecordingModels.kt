@@ -59,7 +59,12 @@ data class RecordingPolicy(
     companion object { const val SAMPLE_RATE = 16_000 }
 }
 
-data class RecordingArchive(val id: String, val session: RecordingSession?, val damaged: Boolean = false)
+data class RecordingArchive(
+    val id: String,
+    val session: RecordingSession?,
+    val damaged: Boolean = false,
+    val unavailable: Boolean = false,
+)
 
 data class RecordingMaterialPlan(
     val included: List<RecordingSession>,
@@ -77,6 +82,7 @@ data class RecordingState(
     val archives: List<RecordingArchive> = emptyList(),
     val initialized: Boolean = false,
     val autoResumed: Boolean = false,
+    val recoveryPending: Boolean = false,
 ) {
     val active: Boolean get() = session?.active == true
 }

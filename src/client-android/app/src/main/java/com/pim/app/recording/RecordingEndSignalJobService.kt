@@ -35,13 +35,25 @@ private class AndroidRecordingEndSignalJobPlatform(
  */
 class RecordingEndSignalJobService : JobService() {
     internal var platform: RecordingEndSignalJobPlatform? = null
+    @Volatile private var retryOutstanding = false
 
     override fun onStartJob(params: JobParameters): Boolean {
-        val reconcile = (platform ?: AndroidRecordingEndSignalJobPlatform(this)).reconcile(params)
-        // Keeping the job pending when the alternate slot could not be re-registered makes the
-        // failure observable to the platform instead of silently losing the durable signal.
-        return reconcile == EndSignalJobReconcile.Retry
+        val target = platform ?: AndroidRecordingEndSignalJobPlatform(this)
+        val reconcile = target.reconcile(params)
+        if (reconcile != EndSignalJobReconcile.Retry) {
+            retryOutstanding = false
+            return false
+        }
+        retryOutstanding = true
+        // Retry must be expressed through the platform contract. Returning true without finishing
+        // leaves Android waiting until timeout; jobFinished(params, true) asks for a replacement.
+        return try {
+            target.finished(params, true)
+            true
+        } catch (_: Exception) {
+            true
+        }
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = false
+    override fun onStopJob(params: JobParameters): Boolean = retryOutstanding
 }

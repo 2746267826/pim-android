@@ -57,6 +57,8 @@ private class SystemRecordingEndSignalScheduler(
     override fun pending(jobId: Int): JobInfo? = scheduler.getPendingJob(jobId)
 }
 
+private object RecordingEndSignalProcessMutex
+
 /**
  * The system-held production implementation.
  *
@@ -77,76 +79,100 @@ internal class AndroidRecordingEndSignalStore(
 
     private data class Slot(val ids: Set<String>, val generation: Long)
 
+    private sealed interface SlotQuery {
+        data class Found(val job: JobInfo) : SlotQuery
+        data object Absent : SlotQuery
+        data object Unknown : SlotQuery
+    }
+
     private sealed interface State {
         data class Known(
             val slots: Map<Int, Slot>,
             val generation: Long?,
             val ids: Set<String>,
-        ) : State
+        ) : State {
+            fun fullyCommitted(ids: Set<String>): Boolean =
+                if (generation == null) {
+                    slots.isEmpty() && ids.isEmpty()
+                } else {
+                    JOB_IDS.all { jobId ->
+                        slots[jobId]?.let { it.generation == generation && it.ids == ids } == true
+                    }
+                }
+        }
 
         data object Unknown : State
     }
 
-    @Synchronized
     override fun mark(sessionId: String) {
         require(validSessionId(sessionId)) { "Invalid recording session identity" }
-        val current = requireKnown()
-        if (sessionId in current.ids) return
-        if (current.ids.size >= MAX_SESSIONS) {
-            throw IOException("Recording end signal store is full")
+        synchronized(RecordingEndSignalProcessMutex) {
+            val current = requireKnown()
+            val target = current.ids + sessionId
+            if (target.size > MAX_SESSIONS) {
+                throw IOException("Recording end signal store is full")
+            }
+            if (current.fullyCommitted(target)) return
+            write(target)
         }
-        write(current.ids + sessionId)
     }
 
-    @Synchronized
-    override fun contains(sessionId: String): Boolean = when (val state = readState()) {
-        is State.Known -> sessionId in state.ids
-        State.Unknown -> false
+    override fun contains(sessionId: String): Boolean = synchronized(RecordingEndSignalProcessMutex) {
+        when (val state = readState()) {
+            is State.Known -> sessionId in state.ids
+            State.Unknown -> false
+        }
     }
 
-    @Synchronized
     override fun clear(sessionId: String) {
-        val current = requireKnown()
-        if (sessionId !in current.ids) return
-        write(current.ids - sessionId)
+        synchronized(RecordingEndSignalProcessMutex) {
+            val current = requireKnown()
+            val target = current.ids - sessionId
+            if (current.fullyCommitted(target)) return
+            write(target)
+        }
     }
 
-    @Synchronized
     override fun retain(sessionIds: Set<String>) {
-        val current = requireKnown()
-        val retained = current.ids.intersect(sessionIds)
-        if (retained == current.ids) return
-        write(retained)
+        synchronized(RecordingEndSignalProcessMutex) {
+            val current = requireKnown()
+            val retained = current.ids.intersect(sessionIds)
+            if (current.fullyCommitted(retained)) return
+            write(retained)
+        }
     }
 
-    @Synchronized
-    override fun snapshot(): RecordingEndSignalSnapshot = when (val state = readState()) {
-        is State.Known -> RecordingEndSignalSnapshot.Known(state.ids)
-        State.Unknown -> RecordingEndSignalSnapshot.Unknown
+    override fun snapshot(): RecordingEndSignalSnapshot = synchronized(RecordingEndSignalProcessMutex) {
+        when (val state = readState()) {
+            is State.Known -> RecordingEndSignalSnapshot.Known(state.ids)
+            State.Unknown -> RecordingEndSignalSnapshot.Unknown
+        }
     }
 
-    @Synchronized
     internal fun clearAll() {
-        cancelJobs()
+        synchronized(RecordingEndSignalProcessMutex) {
+            cancelJobs()
+        }
     }
 
-    @Synchronized
     internal fun reconcileExecutedJob(
         jobId: Int,
         generation: Long?,
         ids: Set<String>?,
-    ): EndSignalJobReconcile {
+    ): EndSignalJobReconcile = synchronized(RecordingEndSignalProcessMutex) {
         // The callback's own extras are deliberately ignored: a slot may have been executed after a
         // newer generation changed the signal, so replaying its ids could resurrect a cleared id.
-        val state = readState()
-        if (state is State.Unknown) return EndSignalJobReconcile.Retry
-        state as State.Known
-        if (state.slots.isEmpty()) return EndSignalJobReconcile.Done
-        return try {
-            write(state.ids)
-            EndSignalJobReconcile.Done
-        } catch (_: Exception) {
-            EndSignalJobReconcile.Retry
+        when (val state = readState()) {
+            State.Unknown -> EndSignalJobReconcile.Retry
+            is State.Known -> {
+                if (state.slots.isEmpty()) return@synchronized EndSignalJobReconcile.Done
+                try {
+                    write(state.ids)
+                    EndSignalJobReconcile.Done
+                } catch (_: Exception) {
+                    EndSignalJobReconcile.Retry
+                }
+            }
         }
     }
 
@@ -163,12 +189,12 @@ internal class AndroidRecordingEndSignalStore(
         val jobScheduler = scheduler ?: return State.Unknown
         val slots = linkedMapOf<Int, Slot>()
         for (jobId in JOB_IDS) {
-            val job = try {
-                jobScheduler.pending(jobId)
-            } catch (_: Exception) {
-                return State.Unknown
-            } ?: continue
-            slots[jobId] = Slot(sessionIds(job.extras), generation(job.extras) ?: 0L)
+            when (val query = querySlot(jobScheduler, jobId)) {
+                SlotQuery.Unknown -> return State.Unknown
+                SlotQuery.Absent -> Unit
+                is SlotQuery.Found ->
+                    slots[jobId] = Slot(sessionIds(query.job.extras), generation(query.job.extras) ?: 0L)
+            }
         }
         val newest = slots.values.maxOfOrNull { it.generation }
         val ids = if (newest == null) {
@@ -177,6 +203,45 @@ internal class AndroidRecordingEndSignalStore(
             slots.values.filter { it.generation == newest }.flatMap { it.ids }.toSet()
         }
         return State.Known(slots, newest, ids)
+    }
+
+    /**
+     * Android 14's public JobSchedulerImpl converts a failed binder call into `null`, exactly like
+     * a slot that is not pending. A persisted probe job is the cross-signal that distinguishes a
+     * confirmed absence from an unreadable system store. The probe is established through the same
+     * public API, so a binder failure yields a failed schedule and therefore Unknown, never empty.
+     */
+    private fun querySlot(jobScheduler: RecordingEndSignalScheduler, jobId: Int): SlotQuery {
+        if (!probeReadable(jobScheduler)) return SlotQuery.Unknown
+        val job = try {
+            jobScheduler.pending(jobId)
+        } catch (_: Exception) {
+            return SlotQuery.Unknown
+        }
+        if (job != null) return SlotQuery.Found(job)
+        return if (probeReadable(jobScheduler)) SlotQuery.Absent else SlotQuery.Unknown
+    }
+
+    private fun probeReadable(jobScheduler: RecordingEndSignalScheduler): Boolean {
+        val existing = try {
+            jobScheduler.pending(PROBE_JOB_ID)
+        } catch (_: Exception) {
+            return false
+        }
+        if (existing != null) return probeToken(existing.extras) == PROBE_TOKEN
+
+        val result = try {
+            jobScheduler.schedule(buildProbeJob(appContext))
+        } catch (_: Exception) {
+            return false
+        }
+        if (result != JobScheduler.RESULT_SUCCESS) return false
+        val repaired = try {
+            jobScheduler.pending(PROBE_JOB_ID)
+        } catch (_: Exception) {
+            return false
+        }
+        return repaired != null && probeToken(repaired.extras) == PROBE_TOKEN
     }
 
     /**
@@ -189,7 +254,7 @@ internal class AndroidRecordingEndSignalStore(
     private fun write(ids: Set<String>) {
         val jobScheduler = scheduler ?: throw IOException("JobScheduler is unavailable")
         val current = requireKnown()
-        val generation = (current.generation ?: 0L) + 1
+        val generation = nextGeneration(current.generation)
         var firstFailure: Exception? = null
         for (jobId in JOB_IDS) {
             try {
@@ -212,6 +277,14 @@ internal class AndroidRecordingEndSignalStore(
         }
     }
 
+    private fun nextGeneration(current: Long?): Long {
+        val generation = current ?: 0L
+        if (generation == Long.MAX_VALUE) {
+            throw IOException("Recording end signal generation is exhausted")
+        }
+        return generation + 1
+    }
+
     private fun cancelJobs() {
         val jobScheduler = scheduler ?: throw IOException("JobScheduler is unavailable")
         var firstFailure: Exception? = null
@@ -229,14 +302,18 @@ internal class AndroidRecordingEndSignalStore(
         if (state is State.Known && state.ids.isNotEmpty()) {
             throw IOException("Recording end signal jobs were not cancelled", firstFailure)
         }
+        runCatching { jobScheduler.cancel(PROBE_JOB_ID) }
     }
 
     companion object {
         internal const val JOB_ID = 0x434F0531
         internal const val JOB_ID_BACKUP = 0x434F0532
+        private const val PROBE_JOB_ID = 0x434F0533
         internal val JOB_IDS = intArrayOf(JOB_ID, JOB_ID_BACKUP)
         internal const val KEY_SESSION_IDS = "com.pim.app.recording.endSignal.sessions"
         internal const val KEY_GENERATION = "com.pim.app.recording.endSignal.generation"
+        private const val KEY_PROBE_TOKEN = "com.pim.app.recording.endSignal.probe"
+        private const val PROBE_TOKEN = "readable"
         internal val LATENCY_MILLIS: Long = TimeUnit.DAYS.toMillis(3650)
         private const val MAX_SESSIONS = 32
 
@@ -260,6 +337,20 @@ internal class AndroidRecordingEndSignalStore(
                 .build()
         }
 
+        private fun buildProbeJob(context: Context): JobInfo =
+            JobInfo.Builder(
+                PROBE_JOB_ID,
+                ComponentName(context, RecordingEndSignalJobService::class.java),
+            )
+                .setPersisted(true)
+                .setMinimumLatency(LATENCY_MILLIS)
+                .setExtras(
+                    PersistableBundle().apply {
+                        putString(KEY_PROBE_TOKEN, PROBE_TOKEN)
+                    },
+                )
+                .build()
+
         internal fun alternateJobId(jobId: Int): Int =
             if (jobId == JOB_ID) JOB_ID_BACKUP else JOB_ID
 
@@ -272,6 +363,10 @@ internal class AndroidRecordingEndSignalStore(
 
         internal fun generation(extras: PersistableBundle?): Long? = runCatching {
             extras?.getLong(KEY_GENERATION)
+        }.getOrNull()
+
+        private fun probeToken(extras: PersistableBundle?): String? = runCatching {
+            extras?.getString(KEY_PROBE_TOKEN)
         }.getOrNull()
 
         internal fun validSessionId(value: String): Boolean =

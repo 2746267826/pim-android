@@ -195,12 +195,14 @@ class RecordingFileStore(
     internal data class ArchiveScan(
         val archives: List<RecordingArchive>,
         val retainIds: Set<String>?,
+        val complete: Boolean,
     )
 
     fun archives(recover: Boolean): List<RecordingArchive> = archiveScan(recover).archives
 
     internal fun archiveScan(recover: Boolean): ArchiveScan {
-        val listing = root.listFiles() ?: return ArchiveScan(emptyList(), retainIds = null)
+        val listing = root.listFiles()
+            ?: return ArchiveScan(emptyList(), retainIds = null, complete = false)
         val signals = signalSnapshot()
         val archives = mutableListOf<RecordingArchive>()
         val retainIds = linkedSetOf<String>()
@@ -215,7 +217,12 @@ class RecordingFileStore(
                     // A transient I/O failure says nothing about whether the archive (or its end
                     // signal) is still valid, so keep both for the next scan.
                     retainIds += folder.name
-                    archives += RecordingArchive(folder.name, null, damaged = true)
+                    archives += RecordingArchive(
+                        folder.name,
+                        null,
+                        damaged = false,
+                        unavailable = true,
+                    )
                 }
                 ManifestRead.Corrupt -> {
                     // A permanently undecodable directory can never become a retryable session, so
@@ -225,7 +232,12 @@ class RecordingFileStore(
                 }
             }
         }
-        return ArchiveScan(archives, retainIds)
+        return ArchiveScan(
+            archives = archives,
+            retainIds = retainIds,
+            complete = signals is RecordingEndSignalSnapshot.Known &&
+                archives.none { it.unavailable },
+        )
     }
 
     private sealed interface ManifestRead {
@@ -235,15 +247,23 @@ class RecordingFileStore(
     }
 
     private fun readManifest(folder: File): ManifestRead = try {
+        val manifest = File(folder, "manifest.json")
         val session = json.decodeFromString<RecordingSession>(
-            AtomicFile(File(folder, "manifest.json")).readFully().toString(Charsets.UTF_8),
+            AtomicFile(manifest).readFully().toString(Charsets.UTF_8),
         )
         require(session.id == folder.name)
         validate(session)
         ManifestRead.Ok(session)
     } catch (_: FileNotFoundException) {
-        ManifestRead.Corrupt
+        val manifest = File(folder, "manifest.json")
+        if (manifest.exists() || File("${manifest.path}.bak").exists()) {
+            ManifestRead.Unreadable
+        } else {
+            ManifestRead.Corrupt
+        }
     } catch (_: IOException) {
+        ManifestRead.Unreadable
+    } catch (_: SecurityException) {
         ManifestRead.Unreadable
     } catch (_: Exception) {
         ManifestRead.Corrupt
@@ -287,13 +307,18 @@ class RecordingFileStore(
         } else {
             val archive = recover(recovered, persistHint = recovered != session, signals)
             if (signals is RecordingEndSignalSnapshot.Unknown) {
-                RecordingArchive(archive.id, failClosed(archive.session), archive.damaged)
+                RecordingArchive(
+                    archive.id,
+                    failClosed(archive.session),
+                    archive.damaged,
+                    archive.unavailable,
+                )
             } else {
                 archive
             }
         }
     } catch (_: Exception) {
-        RecordingArchive(session.id, null, damaged = true)
+        RecordingArchive(session.id, null, damaged = false, unavailable = true)
     }
 
     private fun signalSnapshot(): RecordingEndSignalSnapshot =
@@ -305,15 +330,33 @@ class RecordingFileStore(
         signals: RecordingEndSignalSnapshot = RecordingEndSignalSnapshot.Known(emptySet()),
     ): RecordingArchive {
         var damaged = session.problem == RecordingProblem.Damaged
+        var unavailable: Throwable? = null
         val known = session.chunks.associateBy { it.fileName }
         val files = directory(session.id).listFiles().orEmpty().filter { it.extension == "wav" }
         val found = files.mapNotNull { file ->
             val match = CHUNK_NAME.matchEntire(file.name)
             if (match == null) { damaged = true; return@mapNotNull null }
             val chunk = RecordingChunk(match.groupValues[1].toInt(), match.groupValues[2].toInt())
-            try { chunk.copy(samples = PcmWavFile.recover(file)) }
-            catch (_: Exception) { damaged = true; known[file.name] ?: chunk }
+            when (val recovery = PcmWavFile.recover(file)) {
+                is PcmWavRecovery.Recovered -> chunk.copy(samples = recovery.samples)
+                PcmWavRecovery.Corrupt -> {
+                    damaged = true
+                    known[file.name] ?: chunk
+                }
+                is PcmWavRecovery.Unavailable -> {
+                    if (unavailable == null) unavailable = recovery.cause
+                    known[file.name] ?: chunk
+                }
+            }
         }.sortedWith(compareBy({ it.segment }, { it.index }))
+        if (unavailable != null) {
+            return RecordingArchive(
+                session.id,
+                temporaryUnavailable(session),
+                damaged = false,
+                unavailable = true,
+            )
+        }
         val missing = known.filterKeys { name -> found.none { it.fileName == name } }.values
         if (missing.isNotEmpty()) damaged = true
         val repairedChunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index }))
@@ -352,7 +395,7 @@ class RecordingFileStore(
                 if (!persistHint) throw error
             }
         }
-        return RecordingArchive(session.id, repaired, damaged)
+        return RecordingArchive(session.id, repaired, damaged, unavailable = false)
     }
 
     internal fun retainEndSignals(sessionIds: Set<String>) {
@@ -403,10 +446,17 @@ class RecordingFileStore(
      */
     private fun failClosed(session: RecordingSession?): RecordingSession? {
         if (session == null) return null
+        return temporaryUnavailable(session)
+    }
+
+    /**
+     * Excludes an archive that cannot currently be trusted without writing that inference into the
+     * recording's durable identity. The next readable scan is authoritative.
+     */
+    private fun temporaryUnavailable(session: RecordingSession): RecordingSession {
         if (session.phase == RecordingPhase.Completed ||
             session.problem == RecordingProblem.Empty ||
             session.problem == RecordingProblem.Damaged ||
-            (session.phase == RecordingPhase.Interrupted && session.finalSavePending) ||
             effectiveSamples(session) == 0L
         ) return session
         return session.copy(

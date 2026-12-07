@@ -212,7 +212,7 @@ class RecordingEndSignalReviewRegressionTest {
 
     @Test fun staleExecutedJobCannotDropAConcurrentMark() {
         runReconcileInterleaving(
-            mutation = { store, a, b -> store.mark(b) },
+            mutation = { store, _, b -> store.mark(b) },
             expectedPresent = setOf("a", "b"),
         )
     }

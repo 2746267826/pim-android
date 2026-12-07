@@ -1268,6 +1268,43 @@ class RecordingNotificationActionsTest {
         assertFalse(durable.materializable)
     }
 
+    @Test fun emptyAndDamagedArchivesDoNotRetainEndSignalsAcrossColdStarts() {
+        val signals = useEndSignals()
+        val noteId = UUID.randomUUID().toString()
+        val emptyEngine = RecordingEngine(store, noteId = noteId)
+        val emptyId = emptyEngine.session.id
+        signals.mark(emptyId)
+        emptyEngine.finish()
+        val empty = requireNotNull(store.archives(recover = false).single { it.id == emptyId }.session)
+        assertEquals(RecordingPhase.Interrupted, empty.phase)
+        assertEquals(RecordingProblem.Empty, empty.problem)
+        assertTrue(
+            "an empty archive has no retry path, so its end signal must not be retained",
+            signals.snapshot().isEmpty(),
+        )
+
+        // A signal left behind by an older build/process must not survive a fresh read either.
+        signals.mark(emptyId)
+        val emptyRestarted = RecordingRepository(RecordingFileStore(root, signals))
+        emptyRestarted.initialize()
+        assertEquals(RecordingProblem.Empty, emptyRestarted.state.value.session?.problem)
+        assertTrue("a cold start must prune the empty archive's stale signal", signals.snapshot().isEmpty())
+        assertTrue(emptyRestarted.materialPlan(noteId).included.isEmpty())
+        assertEquals(1, emptyRestarted.materialPlan(noteId).skippedRecordings)
+
+        val broken = pausedSession(store, noteId, 8)
+        signals.mark(broken.id)
+        File(File(root, broken.id), broken.chunks.single().fileName).delete()
+        val damagedRepo = RecordingRepository(RecordingFileStore(root, signals))
+        damagedRepo.initialize()
+        val damaged = requireNotNull(damagedRepo.state.value.archives.firstOrNull { it.id == broken.id })
+        assertTrue(damaged.damaged)
+        assertTrue(
+            "a damaged archive has no retry path, so its end signal must not be retained",
+            signals.snapshot().isEmpty(),
+        )
+    }
+
     @Test fun newerFailureReasonBeatsOlderReadableMarkerAcrossRestart() {
         val noteId = UUID.randomUUID().toString()
         val setupStore = RecordingFileStore(root)

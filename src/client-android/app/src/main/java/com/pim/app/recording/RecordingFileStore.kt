@@ -82,6 +82,10 @@ class RecordingFileStore(
             // The committed manifest is authoritative. A failed clear only leaves a stale signal
             // that the next archive read ignores and retries.
             runCatching { endSignals.clear(session.id) }
+        } else if (durable.problem == RecordingProblem.Empty || durable.problem == RecordingProblem.Damaged) {
+            // Neither an empty nor a damaged archive can be retried into a Completed manifest, so
+            // its end signal would otherwise occupy a system signal slot forever.
+            runCatching { endSignals.clear(session.id) }
         } else if (durable.phase == RecordingPhase.Interrupted && problem != null && durable.finalSavePending) {
             // A retry can interrupt again with Input, Silenced, ProcessEnded or a new storage
             // error. The original lost final commit is still unresolved until a later Completed
@@ -209,7 +213,13 @@ class RecordingFileStore(
                         problem = failure.problem,
                         finalSavePending = true,
                     )
-                    applyEndSignal(markerRecovered)
+                    val recoveredWithSignal = applyEndSignal(markerRecovered)
+                    if (recoveredWithSignal.problem == RecordingProblem.Empty ||
+                        recoveredWithSignal.problem == RecordingProblem.Damaged
+                    ) {
+                        runCatching { endSignals.clear(recoveredWithSignal.id) }
+                    }
+                    recoveredWithSignal
                 }
                 if (!recover) RecordingArchive(
                     recovered.id,

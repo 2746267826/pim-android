@@ -12,13 +12,18 @@ import android.app.job.JobService
  */
 class RecordingEndSignalJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        val ids = AndroidRecordingEndSignalStore.sessionIds(params.extras)
-        AndroidRecordingEndSignalStore(this).reconcileExecutedJob(
-            jobId = params.jobId,
-            generation = AndroidRecordingEndSignalStore.generation(params.extras),
-            ids = ids,
-        )
-        return false
+        val reconcile = try {
+            AndroidRecordingEndSignalStore(this).reconcileExecutedJob(
+                jobId = params.jobId,
+                generation = AndroidRecordingEndSignalStore.generation(params.extras),
+                ids = AndroidRecordingEndSignalStore.sessionIds(params.extras),
+            )
+        } catch (_: Exception) {
+            EndSignalJobReconcile.Retry
+        }
+        // Keeping the job pending when the alternate slot could not be re-registered makes the
+        // failure observable to the platform instead of silently losing the durable signal.
+        return reconcile == EndSignalJobReconcile.Retry
     }
 
     override fun onStopJob(params: JobParameters): Boolean = false

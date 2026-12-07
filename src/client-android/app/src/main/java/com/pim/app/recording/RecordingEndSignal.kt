@@ -60,11 +60,12 @@ private class SystemRecordingEndSignalScheduler(
 /**
  * The system-held production implementation.
  *
- * Two persisted jobs carry the same session set. The jobs live in the system's job store, not in
- * app-private files, and [JobInfo.Builder.setExtras] documents that the extras are persisted.
- * Keeping a second slot means an executed job cannot make the signal unreadable while the system
- * retires that job. The store reads through the binder every time, so a completely new app process
- * or a fresh store instance sees the same signal.
+ * Two persisted jobs carry the same session set and a monotonically increasing generation. The jobs
+ * live in the system's job store, not in app-private files, and [JobInfo.Builder.setExtras]
+ * documents that the extras are persisted. Keeping a second slot means an executed job cannot make
+ * the signal unreadable while the system retires that job, and the generation lets a reader ignore
+ * a slot that a callback did not manage to update. The store reads through the binder every time,
+ * so a completely new app process or a fresh store instance sees the same signal.
  */
 internal class AndroidRecordingEndSignalStore(
     context: Context,
@@ -74,38 +75,55 @@ internal class AndroidRecordingEndSignalStore(
 ) : RecordingEndSignalStore {
     private val appContext = context.applicationContext
 
-    @Synchronized
-    override fun mark(sessionId: String) {
-        require(validSessionId(sessionId)) { "Invalid recording session identity" }
-        val current = readIds()
-        if (sessionId in current) return
-        if (current.size >= MAX_SESSIONS) {
-            throw IOException("Recording end signal store is full")
-        }
-        write(current + sessionId)
+    private data class Slot(val ids: Set<String>, val generation: Long)
+
+    private sealed interface State {
+        data class Known(
+            val slots: Map<Int, Slot>,
+            val generation: Long?,
+            val ids: Set<String>,
+        ) : State
+
+        data object Unknown : State
     }
 
     @Synchronized
-    override fun contains(sessionId: String): Boolean = sessionId in readIds()
+    override fun mark(sessionId: String) {
+        require(validSessionId(sessionId)) { "Invalid recording session identity" }
+        val current = requireKnown()
+        if (sessionId in current.ids) return
+        if (current.ids.size >= MAX_SESSIONS) {
+            throw IOException("Recording end signal store is full")
+        }
+        write(current.ids + sessionId)
+    }
+
+    @Synchronized
+    override fun contains(sessionId: String): Boolean = when (val state = readState()) {
+        is State.Known -> sessionId in state.ids
+        State.Unknown -> false
+    }
 
     @Synchronized
     override fun clear(sessionId: String) {
-        val current = readIds()
-        if (sessionId !in current) return
-        writeOrCancel(current - sessionId)
+        val current = requireKnown()
+        if (sessionId !in current.ids) return
+        write(current.ids - sessionId)
     }
 
     @Synchronized
     override fun retain(sessionIds: Set<String>) {
-        val current = readIds()
-        val retained = current.intersect(sessionIds)
-        if (retained == current) return
-        writeOrCancel(retained)
+        val current = requireKnown()
+        val retained = current.ids.intersect(sessionIds)
+        if (retained == current.ids) return
+        write(retained)
     }
 
     @Synchronized
-    override fun snapshot(): RecordingEndSignalSnapshot =
-        RecordingEndSignalSnapshot.Known(readIds())
+    override fun snapshot(): RecordingEndSignalSnapshot = when (val state = readState()) {
+        is State.Known -> RecordingEndSignalSnapshot.Known(state.ids)
+        State.Unknown -> RecordingEndSignalSnapshot.Unknown
+    }
 
     @Synchronized
     internal fun clearAll() {
@@ -118,49 +136,78 @@ internal class AndroidRecordingEndSignalStore(
         generation: Long?,
         ids: Set<String>?,
     ): EndSignalJobReconcile {
-        if (ids.isNullOrEmpty()) return EndSignalJobReconcile.Done
-        val jobScheduler = scheduler ?: return EndSignalJobReconcile.Retry
-        val scheduled = runCatching {
-            jobScheduler.schedule(
-                buildJob(appContext, alternateJobId(jobId), ids, generation ?: 0L),
-            )
-        }.getOrNull() == JobScheduler.RESULT_SUCCESS
-        return if (scheduled) EndSignalJobReconcile.Done else EndSignalJobReconcile.Retry
-    }
-
-    private fun readIds(): Set<String> {
-        val jobScheduler = scheduler ?: return emptySet()
-        val ids = linkedSetOf<String>()
-        for (jobId in JOB_IDS) {
-            val job = runCatching { jobScheduler.pending(jobId) }.getOrNull() ?: continue
-            ids += sessionIds(job.extras)
+        // The callback's own extras are deliberately ignored: a slot may have been executed after a
+        // newer generation changed the signal, so replaying its ids could resurrect a cleared id.
+        val state = readState()
+        if (state is State.Unknown) return EndSignalJobReconcile.Retry
+        state as State.Known
+        if (state.slots.isEmpty()) return EndSignalJobReconcile.Done
+        return try {
+            write(state.ids)
+            EndSignalJobReconcile.Done
+        } catch (_: Exception) {
+            EndSignalJobReconcile.Retry
         }
-        return ids
     }
 
-    private fun writeOrCancel(ids: Set<String>) {
-        if (ids.isEmpty()) cancelJobs() else write(ids)
+    private fun requireKnown(): State.Known = when (val state = readState()) {
+        is State.Known -> state
+        State.Unknown -> throw IOException("Recording end signal state is unreadable")
     }
 
+    /**
+     * Reads both slots. A query failure is not an empty signal: it says nothing about the slot's
+     * contents, so callers must fail closed instead of pruning or overwriting it.
+     */
+    private fun readState(): State {
+        val jobScheduler = scheduler ?: return State.Unknown
+        val slots = linkedMapOf<Int, Slot>()
+        for (jobId in JOB_IDS) {
+            val job = try {
+                jobScheduler.pending(jobId)
+            } catch (_: Exception) {
+                return State.Unknown
+            } ?: continue
+            slots[jobId] = Slot(sessionIds(job.extras), generation(job.extras) ?: 0L)
+        }
+        val newest = slots.values.maxOfOrNull { it.generation }
+        val ids = if (newest == null) {
+            emptySet()
+        } else {
+            slots.values.filter { it.generation == newest }.flatMap { it.ids }.toSet()
+        }
+        return State.Known(slots, newest, ids)
+    }
+
+    /**
+     * Writes the exact set at a new generation. Success requires both slots to hold that generation
+     * and exactly that set; a single slot landing is reported as a failure even though a reader can
+     * already see the new set through the slot that did commit. An empty set is written as an empty
+     * generation instead of being cancelled, so a stale executed callback cannot resurrect an id
+     * after the logical signal became empty.
+     */
     private fun write(ids: Set<String>) {
         val jobScheduler = scheduler ?: throw IOException("JobScheduler is unavailable")
+        val current = requireKnown()
+        val generation = (current.generation ?: 0L) + 1
         var firstFailure: Exception? = null
-        var scheduled = 0
         for (jobId in JOB_IDS) {
             try {
-                val result = jobScheduler.schedule(buildJob(appContext, jobId, ids))
+                val result = jobScheduler.schedule(buildJob(appContext, jobId, ids, generation))
                 if (result != JobScheduler.RESULT_SUCCESS) {
                     throw IOException("Recording end signal job was not scheduled: $result")
                 }
-                scheduled += 1
             } catch (error: Exception) {
                 if (firstFailure == null) firstFailure = error else firstFailure.addSuppressed(error)
             }
         }
-        if (scheduled == 0) {
-            throw IOException("Recording end signal jobs could not be scheduled", firstFailure)
-        }
-        if (!readIds().containsAll(ids)) {
+        val verified = readState()
+        val committed = verified is State.Known &&
+            verified.generation == generation &&
+            JOB_IDS.all { jobId ->
+                verified.slots[jobId]?.let { it.generation == generation && it.ids == ids } == true
+            }
+        if (!committed) {
             throw IOException("Recording end signal jobs were not committed", firstFailure)
         }
     }
@@ -178,7 +225,8 @@ internal class AndroidRecordingEndSignalStore(
                 if (firstFailure == null) firstFailure = error else firstFailure.addSuppressed(error)
             }
         }
-        if (readIds().isNotEmpty()) {
+        val state = readState()
+        if (state is State.Known && state.ids.isNotEmpty()) {
             throw IOException("Recording end signal jobs were not cancelled", firstFailure)
         }
     }

@@ -71,7 +71,17 @@ class RecordingService : Service() {
                 )
             }
         } else if (action != null && action != RecordingController.START && action != RecordingController.CONTINUE) {
-            commands.trySend(Command(action, intent.getStringExtra(RecordingController.SESSION)))
+            val sessionId = intent.getStringExtra(RecordingController.SESSION)
+            if (action == RecordingController.FINISH) {
+                // Commit the system-owned end signal at the entry boundary, before the command is
+                // queued: a capture thread blocked in read() must not leave a window where the
+                // service has acknowledged FINISH but the process can die with no durable signal.
+                val current = repository.state.value.session
+                if (sessionId != null && current != null && current.active && current.id == sessionId) {
+                    repository.markEndRequested(sessionId)
+                }
+            }
+            commands.trySend(Command(action, sessionId))
         }
         return START_NOT_STICKY
     }

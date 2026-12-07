@@ -2,6 +2,7 @@ package com.pim.app.recording
 
 import android.util.AtomicFile
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
@@ -187,51 +188,122 @@ class RecordingFileStore(
             .toSet()
     }
 
-    fun archives(recover: Boolean): List<RecordingArchive> = root.listFiles().orEmpty()
-        .filter { it.isDirectory && validId(it.name) }
-        .sortedByDescending { it.lastModified() }
-        .map { folder ->
-            try {
-                val session = json.decodeFromString<RecordingSession>(
-                    AtomicFile(File(folder, "manifest.json")).readFully().toString(Charsets.UTF_8)
-                )
-                require(session.id == folder.name)
-                validate(session)
-                val recovered = if (session.phase == RecordingPhase.Completed) {
-                    runCatching { endSignals.clear(session.id) }
-                    session
-                } else {
-                    val failure = finalSaveFailure(session.id)
-                    val failureWins = failure != null && when {
-                        failure.sequence > session.manifestSequence -> true
-                        failure.sequence == 0L ->
-                            !(session.phase == RecordingPhase.Interrupted && session.finalSavePending)
-                        else -> false
-                    }
-                    val markerRecovered = if (failure == null || !failureWins) session else session.copy(
-                        phase = RecordingPhase.Interrupted,
-                        problem = failure.problem,
-                        finalSavePending = true,
-                    )
-                    val recoveredWithSignal = applyEndSignal(markerRecovered)
-                    if (recoveredWithSignal.problem == RecordingProblem.Empty ||
-                        recoveredWithSignal.problem == RecordingProblem.Damaged
-                    ) {
-                        runCatching { endSignals.clear(recoveredWithSignal.id) }
-                    }
-                    recoveredWithSignal
+    /**
+     * A scan of the recordings root. [retainIds] is null when the directory listing itself could
+     * not be read: that is not the same as an empty root, so callers must not prune end signals.
+     */
+    internal data class ArchiveScan(
+        val archives: List<RecordingArchive>,
+        val retainIds: Set<String>?,
+    )
+
+    fun archives(recover: Boolean): List<RecordingArchive> = archiveScan(recover).archives
+
+    internal fun archiveScan(recover: Boolean): ArchiveScan {
+        val listing = root.listFiles() ?: return ArchiveScan(emptyList(), retainIds = null)
+        val signals = signalSnapshot()
+        val archives = mutableListOf<RecordingArchive>()
+        val retainIds = linkedSetOf<String>()
+        for (folder in listing.filter { it.isDirectory && validId(it.name) }
+            .sortedByDescending { it.lastModified() }) {
+            when (val manifest = readManifest(folder)) {
+                is ManifestRead.Ok -> {
+                    retainIds += folder.name
+                    archives += readArchive(manifest.session, recover, signals)
                 }
-                if (!recover) RecordingArchive(
-                    recovered.id,
-                    recovered,
-                    damaged = recovered.problem == RecordingProblem.Damaged,
-                ) else recover(recovered, persistHint = recovered != session)
-            } catch (_: Exception) {
-                RecordingArchive(folder.name, null, damaged = true)
+                ManifestRead.Unreadable -> {
+                    // A transient I/O failure says nothing about whether the archive (or its end
+                    // signal) is still valid, so keep both for the next scan.
+                    retainIds += folder.name
+                    archives += RecordingArchive(folder.name, null, damaged = true)
+                }
+                ManifestRead.Corrupt -> {
+                    // A permanently undecodable directory can never become a retryable session, so
+                    // releasing its signal is required to avoid burning the bounded system slots.
+                    runCatching { endSignals.clear(folder.name) }
+                    archives += RecordingArchive(folder.name, null, damaged = true)
+                }
             }
         }
+        return ArchiveScan(archives, retainIds)
+    }
 
-    private fun recover(session: RecordingSession, persistHint: Boolean = false): RecordingArchive {
+    private sealed interface ManifestRead {
+        data class Ok(val session: RecordingSession) : ManifestRead
+        data object Corrupt : ManifestRead
+        data object Unreadable : ManifestRead
+    }
+
+    private fun readManifest(folder: File): ManifestRead = try {
+        val session = json.decodeFromString<RecordingSession>(
+            AtomicFile(File(folder, "manifest.json")).readFully().toString(Charsets.UTF_8),
+        )
+        require(session.id == folder.name)
+        validate(session)
+        ManifestRead.Ok(session)
+    } catch (_: FileNotFoundException) {
+        ManifestRead.Corrupt
+    } catch (_: IOException) {
+        ManifestRead.Unreadable
+    } catch (_: Exception) {
+        ManifestRead.Corrupt
+    }
+
+    private fun readArchive(
+        session: RecordingSession,
+        recover: Boolean,
+        signals: RecordingEndSignalSnapshot,
+    ): RecordingArchive = try {
+        val recovered = if (session.phase == RecordingPhase.Completed) {
+            runCatching { endSignals.clear(session.id) }
+            session
+        } else {
+            val failure = finalSaveFailure(session.id)
+            val failureWins = failure != null && when {
+                failure.sequence > session.manifestSequence -> true
+                failure.sequence == 0L ->
+                    !(session.phase == RecordingPhase.Interrupted && session.finalSavePending)
+                else -> false
+            }
+            val markerRecovered = if (failure == null || !failureWins) session else session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = failure.problem,
+                finalSavePending = true,
+            )
+            val recoveredWithSignal = applyEndSignal(markerRecovered, signals)
+            if (recoveredWithSignal.problem == RecordingProblem.Empty ||
+                recoveredWithSignal.problem == RecordingProblem.Damaged
+            ) {
+                runCatching { endSignals.clear(recoveredWithSignal.id) }
+            }
+            recoveredWithSignal
+        }
+        if (!recover) {
+            RecordingArchive(
+                recovered.id,
+                if (signals is RecordingEndSignalSnapshot.Unknown) failClosed(recovered) else recovered,
+                damaged = recovered.problem == RecordingProblem.Damaged,
+            )
+        } else {
+            val archive = recover(recovered, persistHint = recovered != session, signals)
+            if (signals is RecordingEndSignalSnapshot.Unknown) {
+                RecordingArchive(archive.id, failClosed(archive.session), archive.damaged)
+            } else {
+                archive
+            }
+        }
+    } catch (_: Exception) {
+        RecordingArchive(session.id, null, damaged = true)
+    }
+
+    private fun signalSnapshot(): RecordingEndSignalSnapshot =
+        runCatching { endSignals.snapshot() }.getOrElse { RecordingEndSignalSnapshot.Unknown }
+
+    private fun recover(
+        session: RecordingSession,
+        persistHint: Boolean = false,
+        signals: RecordingEndSignalSnapshot = RecordingEndSignalSnapshot.Known(emptySet()),
+    ): RecordingArchive {
         var damaged = session.problem == RecordingProblem.Damaged
         val known = session.chunks.associateBy { it.fileName }
         val files = directory(session.id).listFiles().orEmpty().filter { it.extension == "wav" }
@@ -244,25 +316,31 @@ class RecordingFileStore(
         }.sortedWith(compareBy({ it.segment }, { it.index }))
         val missing = known.filterKeys { name -> found.none { it.fileName == name } }.values
         if (missing.isNotEmpty()) damaged = true
+        val repairedChunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index }))
+        val repairedSamples = repairedChunks.sumOf { it.samples }
         val pending = session.finalSavePending ||
             session.problem == RecordingProblem.Storage ||
             hasFinalizationIntent(session.id) ||
-            (session.samples > 0 &&
+            (repairedSamples > 0 &&
                 session.phase != RecordingPhase.Completed &&
                 session.problem != RecordingProblem.Damaged &&
-                endSignalRequested(session.id))
+                signals is RecordingEndSignalSnapshot.Known &&
+                session.id in signals.sessionIds)
         val problem = when {
             damaged -> RecordingProblem.Damaged
+            repairedSamples == 0L && (session.active || session.problem == null) -> RecordingProblem.Empty
             session.active && pending -> RecordingProblem.Storage
             session.active -> RecordingProblem.ProcessEnded
             else -> session.problem
         }
         val repaired = session.copy(
-            chunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index })),
+            chunks = repairedChunks,
             currentSegment = maxOf(session.currentSegment, found.maxOfOrNull { it.segment } ?: 1),
             phase = if (session.active || damaged) RecordingPhase.Interrupted else session.phase,
             problem = problem,
-            finalSavePending = pending,
+            finalSavePending = pending &&
+                problem != RecordingProblem.Empty &&
+                problem != RecordingProblem.Damaged,
         )
         if (repaired != session || persistHint) {
             try {
@@ -281,21 +359,55 @@ class RecordingFileStore(
         runCatching { endSignals.retain(sessionIds) }
     }
 
-    private fun endSignalRequested(id: String): Boolean =
-        runCatching { endSignals.contains(id) }.getOrDefault(false)
-
     /**
      * A system end signal is the durable fact that the user requested the end but no Completed
      * manifest was confirmed. It must never downgrade a committed Completed manifest, and a
      * committed Interrupted manifest that already carries finalSavePending keeps its newer reason.
      */
-    private fun applyEndSignal(session: RecordingSession): RecordingSession {
+    private fun applyEndSignal(
+        session: RecordingSession,
+        signals: RecordingEndSignalSnapshot,
+    ): RecordingSession {
         if (session.phase == RecordingPhase.Completed ||
-            session.samples == 0L ||
+            session.problem == RecordingProblem.Empty ||
             session.problem == RecordingProblem.Damaged ||
             (session.phase == RecordingPhase.Interrupted && session.finalSavePending)
         ) return session
-        if (!endSignalRequested(session.id)) return session
+        if (effectiveSamples(session) == 0L) return session
+        if (signals !is RecordingEndSignalSnapshot.Known || session.id !in signals.sessionIds) {
+            return session
+        }
+        return session.copy(
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Storage,
+            finalSavePending = true,
+        )
+    }
+
+    /**
+     * The system end signal must also classify a recording whose first checkpoint never committed:
+     * the durable manifest still reports zero samples while the WAV payload already holds PCM.
+     */
+    private fun effectiveSamples(session: RecordingSession): Long {
+        val known = session.samples
+        if (known > 0L) return known
+        return directory(session.id).listFiles().orEmpty()
+            .filter { it.extension == "wav" }
+            .sumOf { file -> ((file.length() - WAV_HEADER_BYTES).coerceAtLeast(0L)) / 2L }
+    }
+
+    /**
+     * When the system signal store cannot be read, a non-terminal recording that could still hold
+     * material must stay excluded. The fail-closed state is only returned to callers; the honest
+     * on-disk state is persisted separately so a later readable scan can converge.
+     */
+    private fun failClosed(session: RecordingSession): RecordingSession {
+        if (session.phase == RecordingPhase.Completed ||
+            session.problem == RecordingProblem.Empty ||
+            session.problem == RecordingProblem.Damaged ||
+            (session.phase == RecordingPhase.Interrupted && session.finalSavePending) ||
+            effectiveSamples(session) == 0L
+        ) return session
         return session.copy(
             phase = RecordingPhase.Interrupted,
             problem = RecordingProblem.Storage,
@@ -405,6 +517,7 @@ class RecordingFileStore(
         private const val FINALIZATION_INTENT_MARKER = "final-save-intent"
         private const val FINALIZATION_INTENT_OWNER_SUFFIX = ".intent"
         private const val FINALIZATION_INTENT_CONTENT = "finalize"
+        private const val WAV_HEADER_BYTES = 44L
         private val CHUNK_NAME = Regex("s([0-9]{4,})-c([0-9]{6,})\\.wav")
         private fun validId(id: String): Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     }

@@ -1357,8 +1357,13 @@ class RecordingNotificationActionsTest {
                 RecordingNotifications.build(app, cold.state.value).actions.single().title.toString(),
             )
         } finally {
-            service.onDestroy()
             input.release()
+            runCatching {
+                awaitState("the blocked capture finalizes", timeoutMillis = 5_000) {
+                    it.session?.active != true && !it.preparing
+                }
+            }
+            service.onDestroy()
         }
     }
 
@@ -1404,8 +1409,13 @@ class RecordingNotificationActionsTest {
             assertEquals(setOf(active.id), signals.ids())
             assertEquals(RecordingPhase.Recording, recordings.state.value.session?.phase)
         } finally {
-            service.onDestroy()
             input.release()
+            runCatching {
+                awaitState("the blocked capture finalizes", timeoutMillis = 5_000) {
+                    it.session?.active != true && !it.preparing
+                }
+            }
+            service.onDestroy()
         }
     }
 
@@ -1640,6 +1650,16 @@ class RecordingNotificationActionsTest {
         assertEquals(1, plan.skippedRecordings)
         assertThrows(IOException::class.java) { signals.mark(UUID.randomUUID().toString()) }
         assertThrows(IOException::class.java) { signals.clear(paused.id) }
+
+        signals.failRead = false
+        val readable = RecordingRepository(RecordingFileStore(root, signals))
+        readable.initialize()
+        val readableRecovered = requireNotNull(readable.state.value.session)
+        assertEquals(paused.id, readableRecovered.id)
+        assertEquals(RecordingProblem.Storage, readableRecovered.problem)
+        assertTrue(readableRecovered.finalSavePending)
+        assertFalse(readableRecovered.materializable)
+        assertEquals(1, readable.materialPlan(noteId).skippedRecordings)
     }
 
     @Test fun partiallyUnreadableEndSignalSlotsAreUnknownAndRejectWrites() {

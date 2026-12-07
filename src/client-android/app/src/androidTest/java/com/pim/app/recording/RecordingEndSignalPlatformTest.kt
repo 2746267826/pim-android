@@ -108,8 +108,14 @@ class RecordingEndSignalPlatformTest {
             ).readBytes(),
         )
         assertFalse(AndroidRecordingEndSignalStore(context).contains(paused.id))
-        assertNull(scheduler.getPendingJob(AndroidRecordingEndSignalStore.JOB_ID))
-        assertNull(scheduler.getPendingJob(AndroidRecordingEndSignalStore.JOB_ID_BACKUP))
+        AndroidRecordingEndSignalStore.JOB_IDS.forEach { jobId ->
+            scheduler.getPendingJob(jobId)?.let { job ->
+                assertTrue(
+                    "a cleared signal is persisted as an empty generation, not as a stale id",
+                    AndroidRecordingEndSignalStore.sessionIds(job.extras).isEmpty(),
+                )
+            }
+        }
 
         val restarted = RecordingRepository(RecordingFileStore(root, AndroidRecordingEndSignalStore(context)))
         restarted.initialize()
@@ -117,5 +123,97 @@ class RecordingEndSignalPlatformTest {
         assertEquals(listOf(paused.id), savedPlan.included.map { it.id })
         assertTrue(savedPlan.excluded.isEmpty())
         assertEquals(0, savedPlan.skippedRecordings)
+    }
+
+    @Test fun generationProtocolClearsOneSessionAndIgnoresAStaleExecutedJob() {
+        val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
+        val a = UUID.randomUUID().toString()
+        val b = UUID.randomUUID().toString()
+        val store = AndroidRecordingEndSignalStore(context)
+        try {
+            store.mark(a)
+            store.mark(b)
+            val stale = requireNotNull(scheduler.getPendingJob(AndroidRecordingEndSignalStore.JOB_ID))
+            val staleGeneration = requireNotNull(AndroidRecordingEndSignalStore.generation(stale.extras))
+            val staleIds = AndroidRecordingEndSignalStore.sessionIds(stale.extras)
+            assertEquals(setOf(a, b), staleIds)
+
+            store.clear(a)
+            assertFalse("a cleared id must not stay readable through an older slot", store.contains(a))
+            assertTrue(store.contains(b))
+            AndroidRecordingEndSignalStore.JOB_IDS.forEach { jobId ->
+                val job = requireNotNull(scheduler.getPendingJob(jobId)) {
+                    "both system slots must hold the cleared generation"
+                }
+                assertEquals(setOf(b), AndroidRecordingEndSignalStore.sessionIds(job.extras))
+                assertTrue(
+                    AndroidRecordingEndSignalStore.generation(job.extras)!! > staleGeneration,
+                )
+            }
+
+            assertEquals(
+                EndSignalJobReconcile.Done,
+                store.reconcileExecutedJob(
+                    AndroidRecordingEndSignalStore.JOB_ID,
+                    staleGeneration,
+                    staleIds,
+                ),
+            )
+            assertFalse("a stale executed job must not replay a cleared id", store.contains(a))
+            assertTrue(store.contains(b))
+        } finally {
+            store.clearAll()
+        }
+    }
+
+    @Test fun uncheckpointedFirstChunkUsesTheSystemSignalAndRecoveredSamples() {
+        val noteId = UUID.randomUUID().toString()
+        val isolatedRoot = File(
+            context.noBackupFilesDir,
+            "c05-end-signal-precheckpoint-${UUID.randomUUID()}",
+        ).apply { check(mkdirs()) }
+        try {
+            val setupStore = RecordingFileStore(isolatedRoot, AndroidRecordingEndSignalStore(context))
+            val engine = RecordingEngine(setupStore, noteId = noteId)
+            engine.append(
+                ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 17 },
+                RecordingPolicy.SAMPLE_RATE / 10,
+            )
+            val session = engine.session
+            val manifest = requireNotNull(
+                setupStore.archives(recover = false).single { it.id == session.id }.session,
+            )
+            assertEquals("the durable manifest must still report zero samples", 0L, manifest.samples)
+            val audio = setupStore.audioFile(session.id, session.chunks.single())
+            val originalBytes = audio.readBytes()
+            AndroidRecordingEndSignalStore(context).mark(session.id)
+
+            val cold = RecordingRepository(
+                RecordingFileStore(isolatedRoot, AndroidRecordingEndSignalStore(context)),
+            )
+            cold.initialize()
+            val recovered = requireNotNull(cold.state.value.session)
+            assertEquals(session.id, recovered.id)
+            assertEquals(RecordingPhase.Interrupted, recovered.phase)
+            assertEquals(RecordingProblem.Storage, recovered.problem)
+            assertTrue(recovered.finalSavePending)
+            assertFalse(recovered.materializable)
+            assertEquals(RecordingPolicy.SAMPLE_RATE / 10L, recovered.samples)
+            val repairedBytes = audio.readBytes()
+            assertEquals(originalBytes.size, repairedBytes.size)
+            assertArrayEquals(
+                "the uncheckpointed PCM payload must survive recovery",
+                originalBytes.copyOfRange(44, originalBytes.size),
+                repairedBytes.copyOfRange(44, repairedBytes.size),
+            )
+            PcmWavFile.validate(audio, RecordingPolicy.SAMPLE_RATE / 10L)
+
+            val plan = cold.materialPlan(noteId)
+            assertTrue(plan.included.isEmpty())
+            assertEquals(listOf(session.id), plan.excluded.map { it.id })
+            assertEquals(1, plan.skippedRecordings)
+        } finally {
+            isolatedRoot.deleteRecursively()
+        }
     }
 }

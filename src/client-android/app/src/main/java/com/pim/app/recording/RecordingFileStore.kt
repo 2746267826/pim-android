@@ -79,6 +79,9 @@ class RecordingFileStore(
         val problem = durable.problem
         if (durable.phase == RecordingPhase.Completed) {
             clearFinalSaveFailure(session.id)
+            // The committed manifest is authoritative. A failed clear only leaves a stale signal
+            // that the next archive read ignores and retries.
+            runCatching { endSignals.clear(session.id) }
         } else if (durable.phase == RecordingPhase.Interrupted && problem != null && durable.finalSavePending) {
             // A retry can interrupt again with Input, Silenced, ProcessEnded or a new storage
             // error. The original lost final commit is still unresolved until a later Completed
@@ -190,18 +193,24 @@ class RecordingFileStore(
                 )
                 require(session.id == folder.name)
                 validate(session)
-                val failure = if (session.phase == RecordingPhase.Completed) null else finalSaveFailure(session.id)
-                val failureWins = failure != null && when {
-                    failure.sequence > session.manifestSequence -> true
-                    failure.sequence == 0L ->
-                        !(session.phase == RecordingPhase.Interrupted && session.finalSavePending)
-                    else -> false
+                val recovered = if (session.phase == RecordingPhase.Completed) {
+                    runCatching { endSignals.clear(session.id) }
+                    session
+                } else {
+                    val failure = finalSaveFailure(session.id)
+                    val failureWins = failure != null && when {
+                        failure.sequence > session.manifestSequence -> true
+                        failure.sequence == 0L ->
+                            !(session.phase == RecordingPhase.Interrupted && session.finalSavePending)
+                        else -> false
+                    }
+                    val markerRecovered = if (failure == null || !failureWins) session else session.copy(
+                        phase = RecordingPhase.Interrupted,
+                        problem = failure.problem,
+                        finalSavePending = true,
+                    )
+                    applyEndSignal(markerRecovered)
                 }
-                val recovered = if (failure == null || !failureWins) session else session.copy(
-                    phase = RecordingPhase.Interrupted,
-                    problem = failure.problem,
-                    finalSavePending = true,
-                )
                 if (!recover) RecordingArchive(
                     recovered.id,
                     recovered,
@@ -227,7 +236,11 @@ class RecordingFileStore(
         if (missing.isNotEmpty()) damaged = true
         val pending = session.finalSavePending ||
             session.problem == RecordingProblem.Storage ||
-            hasFinalizationIntent(session.id)
+            hasFinalizationIntent(session.id) ||
+            (session.samples > 0 &&
+                session.phase != RecordingPhase.Completed &&
+                session.problem != RecordingProblem.Damaged &&
+                endSignalRequested(session.id))
         val problem = when {
             damaged -> RecordingProblem.Damaged
             session.active && pending -> RecordingProblem.Storage
@@ -243,6 +256,32 @@ class RecordingFileStore(
         )
         if (repaired != session) save(repaired)
         return RecordingArchive(session.id, repaired, damaged)
+    }
+
+    internal fun retainEndSignals(sessionIds: Set<String>) {
+        runCatching { endSignals.retain(sessionIds) }
+    }
+
+    private fun endSignalRequested(id: String): Boolean =
+        runCatching { endSignals.contains(id) }.getOrDefault(false)
+
+    /**
+     * A system end signal is the durable fact that the user requested the end but no Completed
+     * manifest was confirmed. It must never downgrade a committed Completed manifest, and a
+     * committed Interrupted manifest that already carries finalSavePending keeps its newer reason.
+     */
+    private fun applyEndSignal(session: RecordingSession): RecordingSession {
+        if (session.phase == RecordingPhase.Completed ||
+            session.samples == 0L ||
+            session.problem == RecordingProblem.Damaged ||
+            (session.phase == RecordingPhase.Interrupted && session.finalSavePending)
+        ) return session
+        if (!endSignalRequested(session.id)) return session
+        return session.copy(
+            phase = RecordingPhase.Interrupted,
+            problem = RecordingProblem.Storage,
+            finalSavePending = true,
+        )
     }
 
     private fun directory(id: String): File {

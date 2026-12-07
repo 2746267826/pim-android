@@ -1111,6 +1111,56 @@ class RecordingNotificationActionsTest {
         assertEquals(0, plan.skippedRecordings)
     }
 
+    @Test fun committedInterruptedManifestKeepsItsOwnReasonOverEndSignal() {
+        val signals = useEndSignals()
+        val noteId = UUID.randomUUID().toString()
+        val engine = RecordingEngine(store, noteId = noteId)
+        engine.append(ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 4 }, RecordingPolicy.SAMPLE_RATE / 10)
+        engine.pause()
+        val paused = engine.session
+        store.save(
+            paused.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.Input,
+                finalSavePending = true,
+            ),
+        )
+        signals.mark(paused.id)
+
+        val restartedStore = RecordingFileStore(root, signals)
+        val restarted = RecordingRepository(restartedStore)
+        restarted.initialize()
+        val recovered = requireNotNull(restarted.state.value.session)
+        assertEquals(paused.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals("the committed Input reason must outrank the older end signal", RecordingProblem.Input, recovered.problem)
+        assertTrue(recovered.finalSavePending)
+        assertFalse(recovered.materializable)
+
+        val beforeRetry = restarted.materialPlan(noteId)
+        assertTrue(beforeRetry.included.isEmpty())
+        assertEquals(listOf(paused.id), beforeRetry.excluded.map { it.id })
+        assertEquals(1, beforeRetry.skippedRecordings)
+        val notificationText = requireNotNull(
+            RecordingNotifications.build(app, restarted.state.value).extras.getString("android.text"),
+        )
+        assertTrue(notificationText.contains(RecordingProblem.Input.message))
+        assertFalse(notificationText.contains(RecordingProblem.Storage.message))
+
+        val retry = RecordingEngine.reopen(restartedStore, recovered)
+        retry.append(ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 6 }, RecordingPolicy.SAMPLE_RATE / 10)
+        retry.finish()
+        val completed = requireNotNull(restartedStore.archives(recover = false).single().session)
+        assertEquals(RecordingPhase.Completed, completed.phase)
+        assertNull(completed.problem)
+        assertFalse(completed.finalSavePending)
+        assertTrue(completed.materializable)
+        assertFalse("Completed must clear the end signal", signals.contains(paused.id))
+        val savedPlan = restarted.materialPlan(noteId)
+        assertEquals(listOf(paused.id), savedPlan.included.map { it.id })
+        assertEquals(0, savedPlan.skippedRecordings)
+    }
+
     @Test fun staleForeignAndCompletedEndSignalsDoNotAffectAnotherSession() {
         val signals = useEndSignals()
         val noteId = UUID.randomUUID().toString()

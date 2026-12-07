@@ -14,7 +14,10 @@ class RecordingRepository internal constructor(
 ) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(
-        RecordingFileStore(File(context.noBackupFilesDir, "recordings")),
+        RecordingFileStore(
+            File(context.noBackupFilesDir, "recordings"),
+            AndroidRecordingEndSignalStore(context),
+        ),
     )
 
     private val mutableState = MutableStateFlow(RecordingState())
@@ -26,6 +29,7 @@ class RecordingRepository internal constructor(
     fun initialize() {
         if (initialized) return
         val archives = store.archives(recover = true)
+        store.retainEndSignals(archives.map { it.id }.toSet())
         mutableState.value = RecordingState(
             session = archives.firstOrNull()?.session,
             problem = archives.firstOrNull()?.let { if (it.damaged) RecordingProblem.Damaged else it.session?.problem },

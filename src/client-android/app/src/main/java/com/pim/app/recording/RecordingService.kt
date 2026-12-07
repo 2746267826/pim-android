@@ -161,9 +161,11 @@ class RecordingService : Service() {
                         if (command.sessionId != session.id) continue@recording
                         when (command.action) {
                             RecordingController.FINISH -> {
-                                repository.markEndRequested(session.id)
                                 userStoppedAtMillis = System.currentTimeMillis()
                                 finished = true
+                                if (!repository.markEndRequested(session.id)) {
+                                    failure = RecordingProblem.Storage
+                                }
                                 break@recording
                             }
                             RecordingController.PAUSE -> if (session.phase == RecordingPhase.Recording) {
@@ -230,7 +232,7 @@ class RecordingService : Service() {
                 try { input?.close() } catch (_: Exception) { if (failure == null && !finished) failure = RecordingProblem.Input }
                 input = null
                 if (wake.isHeld) wake.release()
-                if (finished) { failure = null; break@capture }
+                if (finished) break@capture
                 if (resumeAfterInterruption(failure, resumeAttempted)) {
                     resumeAttempted = true
                     pendingContinue = true

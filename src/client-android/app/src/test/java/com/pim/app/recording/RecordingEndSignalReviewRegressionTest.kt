@@ -276,6 +276,10 @@ class RecordingEndSignalReviewRegressionTest {
         assertEquals(RecordingProblem.Storage, recovered.problem)
         assertTrue(recovered.finalSavePending)
         assertEquals(1, repository.materialPlan(noteId).skippedRecordings)
+        assertEquals(
+            "继续本次录音",
+            RecordingNotifications.build(app, repository.state.value).actions.single().title.toString(),
+        )
     }
 
     @Test fun wavWriteFailureKeepsTheSignalAndConvergesAfterRestore() {
@@ -315,6 +319,10 @@ class RecordingEndSignalReviewRegressionTest {
         assertArrayEquals(originalBytes, audio.readBytes())
         PcmWavFile.validate(audio, paused.samples)
         assertEquals(1, repository.materialPlan(noteId).skippedRecordings)
+        assertEquals(
+            "继续本次录音",
+            RecordingNotifications.build(app, repository.state.value).actions.single().title.toString(),
+        )
     }
 
     @Test fun unreadableSessionDirectoryKeepsTheSignalAndConvergesAfterRestore() {
@@ -353,6 +361,10 @@ class RecordingEndSignalReviewRegressionTest {
         assertEquals(RecordingProblem.Storage, recovered.problem)
         assertTrue(recovered.finalSavePending)
         assertEquals(1, repository.materialPlan(noteId).skippedRecordings)
+        assertEquals(
+            "继续本次录音",
+            RecordingNotifications.build(app, repository.state.value).actions.single().title.toString(),
+        )
     }
 
     @Test fun unknownSystemStateDoesNotPersistPendingOrPrepareUnsafeContinue() {
@@ -448,6 +460,21 @@ class RecordingEndSignalReviewRegressionTest {
         assertEquals(RecordingPhase.Interrupted, recovered.phase)
         assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
         assertTrue(repository.state.value.archives.isNotEmpty())
+    }
+
+    @Test fun missingRootIsInitializedAsAConfirmedEmptyArchive() {
+        val missing = File(base, "missing-recordings")
+        assertFalse(missing.exists())
+        val repository = RecordingRepository(RecordingFileStore(missing))
+
+        repository.initialize()
+
+        assertTrue(
+            "a never-created recordings directory is first-run empty, not unreadable",
+            repository.state.value.initialized,
+        )
+        assertTrue(repository.state.value.archives.isEmpty())
+        assertTrue(missing.isDirectory)
     }
 
     @Test fun generationUpperBoundIsRejectedBeforeAnySlotChanges() {

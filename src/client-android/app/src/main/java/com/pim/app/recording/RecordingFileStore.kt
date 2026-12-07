@@ -201,8 +201,14 @@ class RecordingFileStore(
     fun archives(recover: Boolean): List<RecordingArchive> = archiveScan(recover).archives
 
     internal fun archiveScan(recover: Boolean): ArchiveScan {
-        val listing = root.listFiles()
-            ?: return ArchiveScan(emptyList(), retainIds = null, complete = false)
+        val listing = root.listFiles() ?: run {
+            // A missing recordings root is the confirmed first-run empty archive, not an
+            // unreadable directory. Create it so the same process can converge immediately;
+            // only an existing-but-unlistable root is unknown.
+            if (!root.exists() && root.mkdirs()) emptyArray<File>() else {
+                return ArchiveScan(emptyList(), retainIds = null, complete = false)
+            }
+        }
         val signals = signalSnapshot()
         val archives = mutableListOf<RecordingArchive>()
         val retainIds = linkedSetOf<String>()

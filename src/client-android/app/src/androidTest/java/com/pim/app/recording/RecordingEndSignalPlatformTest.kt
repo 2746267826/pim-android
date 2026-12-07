@@ -88,6 +88,7 @@ class RecordingEndSignalPlatformTest {
 
         val retryStore = RecordingFileStore(root, AndroidRecordingEndSignalStore(context))
         val retry = RecordingEngine.reopen(retryStore, recovered)
+        retry.reopenInterrupted()
         retry.append(
             ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 13 },
             RecordingPolicy.SAMPLE_RATE / 10,

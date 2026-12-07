@@ -215,13 +215,13 @@ class RecordingFileStore(
                     recovered.id,
                     recovered,
                     damaged = recovered.problem == RecordingProblem.Damaged,
-                ) else recover(recovered)
+                ) else recover(recovered, persistHint = recovered != session)
             } catch (_: Exception) {
                 RecordingArchive(folder.name, null, damaged = true)
             }
         }
 
-    private fun recover(session: RecordingSession): RecordingArchive {
+    private fun recover(session: RecordingSession, persistHint: Boolean = false): RecordingArchive {
         var damaged = session.problem == RecordingProblem.Damaged
         val known = session.chunks.associateBy { it.fileName }
         val files = directory(session.id).listFiles().orEmpty().filter { it.extension == "wav" }
@@ -254,7 +254,16 @@ class RecordingFileStore(
             problem = problem,
             finalSavePending = pending,
         )
-        if (repaired != session) save(repaired)
+        if (repaired != session || persistHint) {
+            try {
+                save(repaired)
+            } catch (error: Exception) {
+                // A system signal (or a marker) already carries the failure identity. When the
+                // storage that caused the failure is still unavailable, keep returning the
+                // recovered in-memory state instead of turning the archive into "damaged".
+                if (!persistHint) throw error
+            }
+        }
         return RecordingArchive(session.id, repaired, damaged)
     }
 

@@ -1148,6 +1148,7 @@ class RecordingNotificationActionsTest {
         assertFalse(notificationText.contains(RecordingProblem.Storage.message))
 
         val retry = RecordingEngine.reopen(restartedStore, recovered)
+        retry.reopenInterrupted()
         retry.append(ShortArray(RecordingPolicy.SAMPLE_RATE / 10) { 6 }, RecordingPolicy.SAMPLE_RATE / 10)
         retry.finish()
         val completed = requireNotNull(restartedStore.archives(recover = false).single().session)

@@ -263,7 +263,12 @@ class RecordingFileStore(
         ManifestRead.Ok(session)
     } catch (_: FileNotFoundException) {
         val manifest = File(folder, "manifest.json")
-        if (manifest.exists() || File("${manifest.path}.bak").exists()) {
+        // A missing file is only confirmed corruption when the directory itself is readable.
+        // File.exists() also answers false when the containing directory denies access.
+        if (manifest.exists() ||
+            File("${manifest.path}.bak").exists() ||
+            folder.listFiles() == null
+        ) {
             ManifestRead.Unreadable
         } else {
             ManifestRead.Corrupt

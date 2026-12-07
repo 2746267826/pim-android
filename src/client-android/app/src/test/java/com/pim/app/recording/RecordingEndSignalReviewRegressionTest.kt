@@ -317,6 +317,44 @@ class RecordingEndSignalReviewRegressionTest {
         assertEquals(1, repository.materialPlan(noteId).skippedRecordings)
     }
 
+    @Test fun unreadableSessionDirectoryKeepsTheSignalAndConvergesAfterRestore() {
+        val signals = FakeRecordingEndSignalStore()
+        val store = RecordingFileStore(root, signals)
+        val noteId = UUID.randomUUID().toString()
+        val paused = pausedSession(store, noteId, 8)
+        signals.mark(paused.id)
+        val folder = File(root, paused.id)
+        val manifest = File(folder, "manifest.json")
+        val original = posixPermissions(folder)
+        assumeTrue("POSIX directory permissions are required", original != null)
+        Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("--x------"))
+        assumeTrue(
+            "the manifest must stay readable by name while the directory cannot be listed",
+            folder.listFiles() == null &&
+                runCatching { manifest.inputStream().use { it.read() } }.isSuccess,
+        )
+
+        val repository = RecordingRepository(store)
+        try {
+            repository.initialize()
+            assertTrue(
+                "an unlistable session directory is temporary I/O loss, not corruption",
+                signals.contains(paused.id),
+            )
+            assertTrue(repository.materialPlan(noteId).included.isEmpty())
+        } finally {
+            restorePermissions(folder, checkNotNull(original))
+        }
+
+        repository.initialize()
+        val recovered = requireNotNull(repository.state.value.session)
+        assertEquals(paused.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.Storage, recovered.problem)
+        assertTrue(recovered.finalSavePending)
+        assertEquals(1, repository.materialPlan(noteId).skippedRecordings)
+    }
+
     @Test fun unknownSystemStateDoesNotPersistPendingOrPrepareUnsafeContinue() {
         val signals = FakeRecordingEndSignalStore()
         val store = RecordingFileStore(root, signals)

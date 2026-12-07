@@ -351,7 +351,16 @@ class RecordingFileStore(
         var damaged = session.problem == RecordingProblem.Damaged
         var unavailable: Throwable? = null
         val known = session.chunks.associateBy { it.fileName }
-        val files = directory(session.id).listFiles().orEmpty().filter { it.extension == "wav" }
+        val listing = directory(session.id).listFiles()
+        if (listing == null) {
+            return RecordingArchive(
+                session.id,
+                temporaryUnavailable(session),
+                damaged = false,
+                unavailable = true,
+            )
+        }
+        val files = listing.filter { it.extension == "wav" }
         val found = files.mapNotNull { file ->
             val match = CHUNK_NAME.matchEntire(file.name)
             if (match == null) { damaged = true; return@mapNotNull null }

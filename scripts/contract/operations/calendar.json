@@ -1,0 +1,135 @@
+{
+  "operations": [
+    {
+      "apiService": "getCalendars",
+      "method": "GET",
+      "path": "/api/v1/calendar/calendars"
+    },
+    {
+      "apiService": "createCalendar",
+      "method": "POST",
+      "path": "/api/v1/calendar/calendars"
+    },
+    {
+      "apiService": "getEvents",
+      "method": "GET",
+      "path": "/api/v1/calendar/events"
+    },
+    {
+      "apiService": "createEvent",
+      "method": "POST",
+      "path": "/api/v1/calendar/events"
+    },
+    {
+      "apiService": "deleteEvent",
+      "method": "DELETE",
+      "path": "/api/v1/calendar/events/{id}"
+    },
+    {
+      "apiService": "updateEvent",
+      "method": "PUT",
+      "path": "/api/v1/calendar/events/{id}"
+    },
+    {
+      "apiService": "exportIcs",
+      "method": "GET",
+      "path": "/api/v1/calendar/export-ics"
+    },
+    {
+      "apiService": "getHabits",
+      "method": "GET",
+      "path": "/api/v1/calendar/habits"
+    },
+    {
+      "apiService": "archiveHabit",
+      "method": "POST",
+      "path": "/api/v1/calendar/habits/{id}/archive"
+    },
+    {
+      "apiService": "importIcs",
+      "method": "POST",
+      "path": "/api/v1/calendar/import-ics"
+    },
+    {
+      "apiService": "syncOutlook",
+      "method": "POST",
+      "path": "/api/v1/calendar/outlook/sync"
+    },
+    {
+      "apiService": "getReminders",
+      "method": "GET",
+      "path": "/api/v1/calendar/reminders"
+    },
+    {
+      "apiService": "dismissReminder",
+      "method": "POST",
+      "path": "/api/v1/calendar/reminders/{id}/dismiss"
+    },
+    {
+      "apiService": "snoozeReminder",
+      "method": "POST",
+      "path": "/api/v1/calendar/reminders/{id}/snooze"
+    },
+    {
+      "apiService": "getTaskBooks",
+      "method": "GET",
+      "path": "/api/v1/calendar/task-books"
+    },
+    {
+      "apiService": "createTaskBook",
+      "method": "POST",
+      "path": "/api/v1/calendar/task-books"
+    },
+    {
+      "apiService": "getTasks",
+      "method": "GET",
+      "path": "/api/v1/calendar/tasks"
+    },
+    {
+      "apiService": "getTasksPaged",
+      "method": "GET",
+      "path": "/api/v1/calendar/tasks"
+    },
+    {
+      "apiService": "createTask",
+      "method": "POST",
+      "path": "/api/v1/calendar/tasks"
+    },
+    {
+      "apiService": "deleteTask",
+      "method": "DELETE",
+      "path": "/api/v1/calendar/tasks/{id}"
+    },
+    {
+      "apiService": "updateTask",
+      "method": "PUT",
+      "path": "/api/v1/calendar/tasks/{id}"
+    },
+    {
+      "apiService": "getTaskSegments",
+      "method": "GET",
+      "path": "/api/v1/calendar/tasks/{id}/segments"
+    },
+    {
+      "apiService": "getTaskTimer",
+      "method": "GET",
+      "path": "/api/v1/calendar/tasks/{id}/timer"
+    },
+    {
+      "apiService": "pauseTaskTimer",
+      "method": "POST",
+      "path": "/api/v1/calendar/tasks/{id}/timer/pause"
+    },
+    {
+      "apiService": "startTaskTimer",
+      "method": "POST",
+      "path": "/api/v1/calendar/tasks/{id}/timer/start"
+    },
+    {
+      "apiService": "stopTaskTimer",
+      "method": "POST",
+      "path": "/api/v1/calendar/tasks/{id}/timer/stop"
+    }
+  ],
+  "schemaVersion": 1
+}

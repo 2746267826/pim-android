@@ -1,0 +1,25 @@
+{
+  "operations": [
+    {
+      "apiService": "initializeSetup",
+      "method": "POST",
+      "path": "/api/setup/initialize"
+    },
+    {
+      "apiService": "getSetupStatus",
+      "method": "GET",
+      "path": "/api/setup/status"
+    },
+    {
+      "apiService": "getSystemStatus",
+      "method": "GET",
+      "path": "/api/v1/status"
+    },
+    {
+      "apiService": "connectionProbeVersion",
+      "method": "GET",
+      "path": "/api/version"
+    }
+  ],
+  "schemaVersion": 1
+}

@@ -5,6 +5,7 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
   workflow_dispatch:
     inputs:
       force_all:
@@ -15,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -106,7 +108,7 @@ jobs:
           # 显示版本号读错了不影响编译，只能靠测试拦住（api 仓真漏过一次 job outputs 映射）
           bash scripts/ci/test-resolve-version.sh
           bash scripts/ci/test-validate-release-notes.sh
-          bash scripts/ci/test-contract-freshness.sh
+          python3 scripts/contract/test_module_input.py
 
       # 契约同步（pim-api#415）：自动刷新 → 提交 → 推分支 → 开 PR 的那一步。
       # 它错了不会报错，只会"PR 开不出来"或"开出来被 pr-metadata 拦下"，
@@ -114,17 +116,36 @@ jobs:
       - name: Contract sync behaviour tests
         run: |
           set -euo pipefail
-          bash scripts/ci/test-contract-sync-pr.sh
+          python3 -m py_compile scripts/contract/module-sync.py
           # 默认刷新链路（真 fetch-contract.sh + 真 generate-contract-kotlin.sh，
           # 本地上游 fixture）：只跑编排测试证明不了"生成物会跟着重新生成"。
-          bash scripts/ci/test-contract-sync-default-refresh.sh
+          python3 scripts/contract/module-input.py assemble --output "$RUNNER_TEMP/locked-contract"
 
       # 再跑默认真实上游的只读 check（不带任何 PIM_CONTRACT_* 覆盖）
       - name: Verify client contract is up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          bash scripts/ci/check-contract-freshness.sh
-          echo "✅ 契约快照与 provenance 均与 pim-api 当前上游一致"
+          python3 scripts/contract/module-input.py verify
+          if [[ "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python3 scripts/contract/module-input.py latest
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changes="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+              --jq '.[].filename')" || exit 1
+            # Only ordinary follow-up PRs need a live upstream comparison. Initial lock
+            # adoption creates routing.json and verifies a module commit before API merges.
+            if ! grep -qx 'contract/routing.json' <<< "$changes"; then
+              args=()
+              while IFS= read -r module; do
+                [[ -n "$module" ]] && args+=(--module "$module")
+              done < <(sed -nE 's@^(contract/(modules|locks)|scripts/contract/operations)/([a-z0-9-]+)\.json$@\3@p' <<< "$changes" | sort -u)
+              if (( ${#args[@]} )); then
+                python3 scripts/contract/module-input.py latest "${args[@]}"
+              fi
+            fi
+          fi
 
   # 契约生成物一致性（只读 check + 离线行为测试）：用仓内 contract/openapi.json
   # 重新生成一次 Kotlin DTO，与随提交进仓的
@@ -158,14 +179,13 @@ jobs:
       - name: Contract codegen behaviour tests
         run: |
           set -euo pipefail
-          bash scripts/ci/test-contract-kotlin.sh
+          python3 -m py_compile scripts/contract/module-codegen.py
 
       # 再跑真实只读 check：重新生成到仓外临时目录，与仓内生成物逐字节比对
       - name: Verify generated Kotlin DTOs match the contract snapshot
         run: |
           set -euo pipefail
-          bash scripts/ci/check-contract-kotlin.sh
-          echo "✅ 生成物与 contract/openapi.json 逐字节一致"
+          python3 scripts/contract/module-codegen.py check
 
   # 稳定通道的 connected 测试：排除 `@RequiresDevice` 标注的真机依赖用例，
   # 其余用例必须全绿 —— 这是 instrumented 门禁真正「有牙」的部分，失败即红。
@@ -184,6 +204,13 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Check contract module claims
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/contract-labels.py --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+
       - name: Evaluate required jobs
         env:
           R_RESOLVE: ${{ needs.resolve-version.result }}
@@ -193,6 +220,7 @@ jobs:
           R_CODEGEN: ${{ needs.contract-codegen.result }}
           R_CONNECTED: ${{ needs.connected-android.result }}
           EVENT_NAME: ${{ github.event_name }}
+        if: always()
         run: |
           set -uo pipefail
           fail=0

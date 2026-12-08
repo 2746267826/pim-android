@@ -1,0 +1,60 @@
+{
+  "operations": [
+    {
+      "apiService": "getAppKnowledgeApps",
+      "method": "GET",
+      "path": "/api/v1/pc/app-knowledge/apps"
+    },
+    {
+      "apiService": "getAppKnowledgeContexts",
+      "method": "GET",
+      "path": "/api/v1/pc/app-knowledge/apps/{appId}/contexts"
+    },
+    {
+      "apiService": "saveAppKnowledgeContext",
+      "method": "POST",
+      "path": "/api/v1/pc/app-knowledge/contexts"
+    },
+    {
+      "apiService": "deleteAppKnowledgeContext",
+      "method": "DELETE",
+      "path": "/api/v1/pc/app-knowledge/contexts/{id}"
+    },
+    {
+      "apiService": "getBrowserUsageDaily",
+      "method": "GET",
+      "path": "/api/v1/pc/browser-tt/daily"
+    },
+    {
+      "apiService": "getBrowserUsageSummary",
+      "method": "GET",
+      "path": "/api/v1/pc/browser-tt/summary"
+    },
+    {
+      "apiService": "getBrowserUsageTimeline",
+      "method": "GET",
+      "path": "/api/v1/pc/browser-tt/timeline"
+    },
+    {
+      "apiService": "saveKnowledgeCategory",
+      "method": "POST",
+      "path": "/api/v1/pc/categories"
+    },
+    {
+      "apiService": "getKnowledgeCategoryTree",
+      "method": "GET",
+      "path": "/api/v1/pc/categories/tree"
+    },
+    {
+      "apiService": "deleteKnowledgeCategory",
+      "method": "DELETE",
+      "path": "/api/v1/pc/categories/{id}"
+    },
+    {
+      "apiService": "getPcDetail",
+      "method": "GET",
+      "path": "/api/v1/pc/detail"
+    }
+  ],
+  "schemaVersion": 1
+}

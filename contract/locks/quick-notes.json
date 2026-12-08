@@ -1,0 +1,21 @@
+{
+  "commit": "f10d70e1dd43b45956b6c26ee81df788d95e1967",
+  "schemaVersion": 1,
+  "snapshotSha256": "fb417f099918ae6aa9eb483fe6d4d807a4af6e87b59035f106ae822a790d20d2",
+  "sources": [
+    {
+      "bytes": 28143,
+      "commit": "f10d70e1dd43b45956b6c26ee81df788d95e1967",
+      "sha256": "6aa7cbc35447bb3a25e919dff1e191be754dc9de8e044c85176650726536c1a3",
+      "sourcePath": "contract/modules/quick-notes.json",
+      "sourceUrl": "https://raw.githubusercontent.com/2746267826/pim-api/f10d70e1dd43b45956b6c26ee81df788d95e1967/contract/modules/quick-notes.json"
+    },
+    {
+      "bytes": 14080,
+      "commit": "f10d70e1dd43b45956b6c26ee81df788d95e1967",
+      "sha256": "cc7b3409413a9efd9ba759251548aa06c60bce82a636b3c4ab17ef500a6ce0dc",
+      "sourcePath": "contract/shared.json",
+      "sourceUrl": "https://raw.githubusercontent.com/2746267826/pim-api/f10d70e1dd43b45956b6c26ee81df788d95e1967/contract/shared.json"
+    }
+  ]
+}

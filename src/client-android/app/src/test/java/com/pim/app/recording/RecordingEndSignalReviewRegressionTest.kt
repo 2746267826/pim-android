@@ -200,6 +200,11 @@ class RecordingEndSignalReviewRegressionTest {
         val repository = RecordingRepository(store)
         val input = CheckpointThenFailingPcmInput()
         val service = recordingService(repository, input)
+        val inputOpenCount = AtomicInteger()
+        service.openInput = { _ ->
+            if (inputOpenCount.incrementAndGet() == 1) input
+            else throw IllegalStateException("the synthetic automatic retry cannot reopen input")
+        }
         val noteId = UUID.randomUUID().toString()
         service.onStartCommand(startIntent(service, noteId), 0, 1)
         val active = awaitState("the recording reaches a committed checkpoint", repository) {
@@ -221,6 +226,7 @@ class RecordingEndSignalReviewRegressionTest {
             } == true && !it.preparing
         }.session!!
         assertTrue(interrupted.materializable)
+        assertEquals(2, inputOpenCount.get())
 
         val cold = RecordingRepository(RecordingFileStore(root, signals))
         cold.initialize()

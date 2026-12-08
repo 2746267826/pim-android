@@ -7,6 +7,9 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 
 internal sealed interface PcmWavRecovery {
     data class Recovered(val samples: Long) : PcmWavRecovery
@@ -17,6 +20,7 @@ internal sealed interface PcmWavRecovery {
 internal sealed interface PcmWavAttributeResult {
     data object Regular : PcmWavAttributeResult
     data object Missing : PcmWavAttributeResult
+    data object NotRegular : PcmWavAttributeResult
     data class Unavailable(val cause: Throwable) : PcmWavAttributeResult
 }
 
@@ -68,8 +72,14 @@ internal class PcmWavFile(private val file: File) : Closeable {
             attributeResultForTest: ((File) -> PcmWavAttributeResult?)? = null,
         ): PcmWavRecovery {
             val attributeResult = attributeResultForTest?.invoke(file)
-                ?: if (file.isFile) PcmWavAttributeResult.Regular else PcmWavAttributeResult.Missing
-            if (attributeResult !is PcmWavAttributeResult.Regular) return PcmWavRecovery.Corrupt
+                ?: readAttributes(file)
+            when (attributeResult) {
+                PcmWavAttributeResult.Regular -> Unit
+                PcmWavAttributeResult.Missing,
+                PcmWavAttributeResult.NotRegular -> return PcmWavRecovery.Corrupt
+                is PcmWavAttributeResult.Unavailable ->
+                    return PcmWavRecovery.Unavailable(attributeResult.cause)
+            }
             val input = try {
                 RandomAccessFile(file, "rw")
             } catch (error: FileNotFoundException) {
@@ -102,6 +112,18 @@ internal class PcmWavFile(private val file: File) : Closeable {
                 }
             }
             return result
+        }
+
+        private fun readAttributes(file: File): PcmWavAttributeResult = try {
+            val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+            if (attributes.isRegularFile) PcmWavAttributeResult.Regular
+            else PcmWavAttributeResult.NotRegular
+        } catch (_: NoSuchFileException) {
+            PcmWavAttributeResult.Missing
+        } catch (error: IOException) {
+            PcmWavAttributeResult.Unavailable(error)
+        } catch (error: SecurityException) {
+            PcmWavAttributeResult.Unavailable(error)
         }
 
         private fun recoverOpenFile(input: RandomAccessFile): PcmWavRecovery {

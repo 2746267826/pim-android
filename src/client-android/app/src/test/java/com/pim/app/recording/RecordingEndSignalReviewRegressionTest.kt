@@ -138,7 +138,7 @@ class RecordingEndSignalReviewRegressionTest {
             RecordingEndSignalSnapshot.Unknown,
             signals.snapshot(),
         )
-        assertEquals("the readable probe was checked before and after the null", 3, scheduler.probeReadCount.get())
+        assertEquals("the readable probe was checked before and after the null", 4, scheduler.probeReadCount.get())
 
         val cold = RecordingRepository(store)
         cold.initialize()
@@ -891,6 +891,13 @@ class RecordingEndSignalReviewRegressionTest {
             if (binderFailure) return null
             if (jobId == nullPendingFor) return null
             return synchronized(jobs) { jobs[jobId] }
+        }
+
+        override fun allPendingJobs(): List<JobInfo>? {
+            if (binderFailure ||
+                nullPendingFor?.let { it in AndroidRecordingEndSignalStore.JOB_IDS } == true
+            ) return null
+            return synchronized(jobs) { jobs.values.toList() }
         }
 
         fun put(job: JobInfo) {

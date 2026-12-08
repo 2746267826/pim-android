@@ -30,14 +30,19 @@ class RecordingRepository internal constructor(
     @Synchronized
     fun initialize() {
         if (scanAttempted && scanComplete) return
-        val scan = store.archiveScan(recover = true)
+        val liveSession = engine?.session?.takeIf { it.active }
+        val scan = store.archiveScan(recover = true, protectedSession = liveSession)
         // A null listing is "unknown", not "empty": pruning then would permanently delete the
         // system-owned signal for a recording that is merely unreadable for a moment.
         scan.retainIds?.let { store.retainEndSignals(it) }
         val archives = scan.archives
+        val current = liveSession ?: archives.firstOrNull()?.session
+        val currentArchive = archives.firstOrNull()
         mutableState.value = RecordingState(
-            session = archives.firstOrNull()?.session,
-            problem = archives.firstOrNull()?.let { if (it.damaged) RecordingProblem.Damaged else it.session?.problem },
+            session = current,
+            problem = if (liveSession != null) liveSession.problem else currentArchive?.let {
+                if (it.damaged) RecordingProblem.Damaged else it.session?.problem
+            },
             archives = archives,
             initialized = scan.retainIds != null,
             recoveryPending = !scan.complete,

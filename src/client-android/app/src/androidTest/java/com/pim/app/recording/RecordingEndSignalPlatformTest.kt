@@ -336,5 +336,7 @@ class RecordingEndSignalPlatformTest {
         override fun cancel(jobId: Int) = delegate.cancel(jobId)
 
         override fun pending(jobId: Int): JobInfo? = delegate.getPendingJob(jobId)
+
+        override fun allPendingJobs(): List<JobInfo>? = delegate.allPendingJobs
     }
 }

@@ -206,7 +206,10 @@ class RecordingFileStore(
 
     fun archives(recover: Boolean): List<RecordingArchive> = archiveScan(recover).archives
 
-    internal fun archiveScan(recover: Boolean): ArchiveScan {
+    internal fun archiveScan(
+        recover: Boolean,
+        protectedSession: RecordingSession? = null,
+    ): ArchiveScan {
         val listing = root.listFiles() ?: run {
             // A missing recordings root is the confirmed first-run empty archive, not an
             // unreadable directory. Create it so the same process can converge immediately;
@@ -218,8 +221,13 @@ class RecordingFileStore(
         val signals = signalSnapshot()
         val archives = mutableListOf<RecordingArchive>()
         val retainIds = linkedSetOf<String>()
+        protectedSession?.let {
+            retainIds += it.id
+            archives += RecordingArchive(it.id, it)
+        }
         for (folder in listing.filter { it.isDirectory && validId(it.name) }
             .sortedByDescending { it.lastModified() }) {
+            if (folder.name == protectedSession?.id) continue
             when (val manifest = readManifest(folder)) {
                 is ManifestRead.Ok -> {
                     retainIds += folder.name
@@ -404,12 +412,15 @@ class RecordingFileStore(
         if (missing.isNotEmpty()) damaged = true
         val repairedChunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index }))
         val repairedSamples = repairedChunks.sumOf { it.samples }
+        val committedInterruptionWins = session.phase == RecordingPhase.Interrupted &&
+            session.problem != null && session.problem != RecordingProblem.ProcessEnded
         val pending = session.finalSavePending ||
             session.problem == RecordingProblem.Storage ||
             hasFinalizationIntent(session.id) ||
             (repairedSamples > 0 &&
                 session.phase != RecordingPhase.Completed &&
                 session.problem != RecordingProblem.Damaged &&
+                !committedInterruptionWins &&
                 signals is RecordingEndSignalSnapshot.Known &&
                 session.id in signals.sessionIds)
         val problem = when {
@@ -457,7 +468,9 @@ class RecordingFileStore(
         if (session.phase == RecordingPhase.Completed ||
             session.problem == RecordingProblem.Empty ||
             session.problem == RecordingProblem.Damaged ||
-            (session.phase == RecordingPhase.Interrupted && session.finalSavePending)
+            (session.phase == RecordingPhase.Interrupted &&
+                session.problem != null &&
+                session.problem != RecordingProblem.ProcessEnded)
         ) return session
         if (effectiveSamples(session) == 0L) return session
         if (signals !is RecordingEndSignalSnapshot.Known || session.id !in signals.sessionIds) {

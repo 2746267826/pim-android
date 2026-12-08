@@ -47,6 +47,7 @@ internal interface RecordingEndSignalScheduler {
     fun schedule(job: JobInfo): Int
     fun cancel(jobId: Int)
     fun pending(jobId: Int): JobInfo?
+    fun allPendingJobs(): List<JobInfo>?
 }
 
 private class SystemRecordingEndSignalScheduler(
@@ -55,6 +56,7 @@ private class SystemRecordingEndSignalScheduler(
     override fun schedule(job: JobInfo): Int = scheduler.schedule(job)
     override fun cancel(jobId: Int) = scheduler.cancel(jobId)
     override fun pending(jobId: Int): JobInfo? = scheduler.getPendingJob(jobId)
+    override fun allPendingJobs(): List<JobInfo>? = scheduler.allPendingJobs
 }
 
 private object RecordingEndSignalProcessMutex
@@ -81,7 +83,6 @@ internal class AndroidRecordingEndSignalStore(
 
     private sealed interface SlotQuery {
         data class Found(val job: JobInfo) : SlotQuery
-        data object Absent : SlotQuery
         data object Unknown : SlotQuery
     }
 
@@ -181,19 +182,29 @@ internal class AndroidRecordingEndSignalStore(
         State.Unknown -> throw IOException("Recording end signal state is unreadable")
     }
 
-    /**
-     * Reads both slots. A query failure is not an empty signal: it says nothing about the slot's
-     * contents, so callers must fail closed instead of pruning or overwriting it.
-     */
+    /** Reads a namespace-wide snapshot first; a null or failed per-slot query stays unknown. */
     private fun readState(): State {
         val jobScheduler = scheduler ?: return State.Unknown
         val slots = linkedMapOf<Int, Slot>()
-        for (jobId in JOB_IDS) {
-            when (val query = querySlot(jobScheduler, jobId)) {
-                SlotQuery.Unknown -> return State.Unknown
-                SlotQuery.Absent -> Unit
-                is SlotQuery.Found ->
-                    slots[jobId] = Slot(sessionIds(query.job.extras), generation(query.job.extras) ?: 0L)
+        val pendingJobs = try {
+            jobScheduler.allPendingJobs()
+        } catch (_: Exception) {
+            null
+        }
+        if (pendingJobs != null) {
+            val byId = pendingJobs.associateBy { it.id }
+            for (jobId in JOB_IDS) {
+                byId[jobId]?.let { job ->
+                    slots[jobId] = Slot(sessionIds(job.extras), generation(job.extras) ?: 0L)
+                }
+            }
+        } else {
+            for (jobId in JOB_IDS) {
+                when (val query = querySlot(jobScheduler, jobId)) {
+                    SlotQuery.Unknown -> return State.Unknown
+                    is SlotQuery.Found ->
+                        slots[jobId] = Slot(sessionIds(query.job.extras), generation(query.job.extras) ?: 0L)
+                }
             }
         }
         val newest = slots.values.maxOfOrNull { it.generation }
@@ -205,12 +216,6 @@ internal class AndroidRecordingEndSignalStore(
         return State.Known(slots, newest, ids)
     }
 
-    /**
-     * Android 14's public JobSchedulerImpl converts a failed binder call into `null`, exactly like
-     * a slot that is not pending. A persisted probe job is the cross-signal that distinguishes a
-     * confirmed absence from an unreadable system store. The probe is established through the same
-     * public API, so a binder failure yields a failed schedule and therefore Unknown, never empty.
-     */
     private fun querySlot(jobScheduler: RecordingEndSignalScheduler, jobId: Int): SlotQuery {
         if (!probeReadable(jobScheduler)) return SlotQuery.Unknown
         val job = try {
@@ -219,7 +224,8 @@ internal class AndroidRecordingEndSignalStore(
             return SlotQuery.Unknown
         }
         if (job != null) return SlotQuery.Found(job)
-        return if (probeReadable(jobScheduler)) SlotQuery.Absent else SlotQuery.Unknown
+        probeReadable(jobScheduler)
+        return SlotQuery.Unknown
     }
 
     private fun probeReadable(jobScheduler: RecordingEndSignalScheduler): Boolean {

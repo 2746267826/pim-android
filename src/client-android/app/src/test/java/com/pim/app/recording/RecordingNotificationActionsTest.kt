@@ -2183,6 +2183,9 @@ class RecordingNotificationActionsTest {
             return jobs[jobId]
         }
 
+        override fun allPendingJobs(): List<JobInfo>? =
+            if (failQueryFor != null) null else jobs.values.toList()
+
         fun put(job: JobInfo) {
             jobs[job.id] = job
         }

@@ -19,6 +19,12 @@
       "apiService": "connectionProbeVersion",
       "method": "GET",
       "path": "/api/version"
+    },
+    {
+      "apiService": "shellCheckHealth",
+      "method": "GET",
+      "path": "/health",
+      "raw": true
     }
   ],
   "schemaVersion": 1

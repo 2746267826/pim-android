@@ -8,13 +8,13 @@ import org.junit.Test
 
 /**
  * 移动端查询接口的边界是「契约生成 + 编译期门禁」，因此这里的断言分两类：
- *  * 源码形状断言读的是 `ApiService.kt`（手写）与 `ContractModels.kt`（契约生成）；
+ *  * 源码形状断言读的是 `MobileApi.kt`（手写）与 `ContractModels.kt`（契约生成）；
  *  * 分页/截断标记用**真实构造生成模型**验证 —— 字段名或类型一旦偏离契约，测试根本编译不过。
  */
 class MobileQueryApiContractTest {
     @Test
     fun apiServiceContainsMobileQueryEndpoints() {
-        val api = repoFile("src", "main", "java", "com", "pim", "core", "network", "ApiService.kt").readText()
+        val api = repoFile("src", "main", "java", "com", "pim", "core", "network", "MobileApi.kt").readText()
 
         assertTrue(api.contains("@GET(\"mobile/summary\")"))
         assertTrue(api.contains("@GET(\"mobile/timeline\")"))
@@ -33,7 +33,7 @@ class MobileQueryApiContractTest {
     fun mobileTimelineSupportsPaginationAndTruncationMarkers() {
         // #330：单日会话可达数千条，服务端分页返回；客户端必须能请求指定页
         // 并识别 hasMore/truncated，否则只能显示一天的前一段。
-        val api = repoFile("src", "main", "java", "com", "pim", "core", "network", "ApiService.kt").readText()
+        val api = repoFile("src", "main", "java", "com", "pim", "core", "network", "MobileApi.kt").readText()
 
         assertTrue(api.contains("@Query(\"page\") page: Int? = null"))
         assertTrue(api.contains("@Query(\"pageSize\") pageSize: Int? = null"))

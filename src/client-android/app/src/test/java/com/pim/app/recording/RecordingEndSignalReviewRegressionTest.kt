@@ -191,6 +191,9 @@ class RecordingEndSignalReviewRegressionTest {
             assertEquals(RecordingPhase.Recording, durable.phase)
         } finally {
             input.release()
+            awaitState("the live recording settles after input release", repository) {
+                !it.active && !it.preparing
+            }
         }
     }
 

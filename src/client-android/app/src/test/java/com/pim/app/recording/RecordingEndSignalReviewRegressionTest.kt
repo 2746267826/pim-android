@@ -117,8 +117,10 @@ class RecordingEndSignalReviewRegressionTest {
         val newer = pausedSession(store, noteId, 19)
         signals.mark(older.id)
 
-        val oldGeneration = AndroidRecordingEndSignalStore.generation(
-            checkNotNull(scheduler.raw(AndroidRecordingEndSignalStore.JOB_ID)).extras,
+        val oldGeneration = checkNotNull(
+            AndroidRecordingEndSignalStore.generation(
+                checkNotNull(scheduler.raw(AndroidRecordingEndSignalStore.JOB_ID)).extras,
+            ),
         )
         scheduler.put(
             AndroidRecordingEndSignalStore.buildJob(
@@ -164,26 +166,32 @@ class RecordingEndSignalReviewRegressionTest {
         assertTrue(repository.state.value.archives.single { it.id == old.id }.unavailable)
 
         val noteId = UUID.randomUUID().toString()
-        val service = recordingService(repository, FakePcmInput())
+        val input = FirstSampleThenBlockingPcmInput()
+        val service = recordingService(repository, input)
         service.onStartCommand(startIntent(service, noteId), 0, 1)
-        val live = awaitState("the new recording has samples", repository) {
-            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
-        }.session!!
-        assertTrue(File(root, live.id).setLastModified(System.currentTimeMillis() + 60_000L))
+        try {
+            val live = awaitState("the new recording has samples", repository) {
+                it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+            }.session!!
+            assertTrue(input.awaitBlocked())
+            assertTrue(File(root, live.id).setLastModified(System.currentTimeMillis() + 60_000L))
 
-        repository.initialize()
+            repository.initialize()
 
-        val afterRescan = requireNotNull(repository.state.value.session)
-        assertEquals(live.id, afterRescan.id)
-        assertEquals(RecordingPhase.Recording, afterRescan.phase)
-        assertTrue(afterRescan.active)
-        val planAttempt = runCatching { repository.materialPlan(noteId) }
-        assertTrue("an active recording must not be offered as material", planAttempt.isFailure)
-        assertTrue(planAttempt.exceptionOrNull() is IllegalStateException)
-        val durable = requireNotNull(
-            RecordingFileStore(root).archives(recover = false).single { it.id == live.id }.session,
-        )
-        assertEquals(RecordingPhase.Recording, durable.phase)
+            val afterRescan = requireNotNull(repository.state.value.session)
+            assertEquals(live.id, afterRescan.id)
+            assertEquals(RecordingPhase.Recording, afterRescan.phase)
+            assertTrue(afterRescan.active)
+            val planAttempt = runCatching { repository.materialPlan(noteId) }
+            assertTrue("an active recording must not be offered as material", planAttempt.isFailure)
+            assertTrue(planAttempt.exceptionOrNull() is IllegalStateException)
+            val durable = requireNotNull(
+                RecordingFileStore(root).archives(recover = false).single { it.id == live.id }.session,
+            )
+            assertEquals(RecordingPhase.Recording, durable.phase)
+        } finally {
+            input.release()
+        }
     }
 
     @Test fun committedInputInterruptionOutranksOlderFinishSignalWithoutPendingSave() {
@@ -968,5 +976,35 @@ class RecordingEndSignalReviewRegressionTest {
         }
 
         override fun close() = Unit
+    }
+
+    private class FirstSampleThenBlockingPcmInput : PcmInput {
+        private val blocked = CountDownLatch(1)
+        private val released = CountDownLatch(1)
+        private var firstRead = true
+        private var value = 0
+
+        fun awaitBlocked(): Boolean = blocked.await(15, TimeUnit.SECONDS)
+        fun release() = released.countDown()
+
+        override fun start() = Unit
+        override fun pause() = Unit
+
+        override fun read(buffer: ShortArray): Int {
+            if (firstRead) {
+                firstRead = false
+                val count = minOf(buffer.size, RecordingPolicy.SAMPLE_RATE / 10)
+                for (index in 0 until count) {
+                    value = (value + 1) and 0x7FFF
+                    buffer[index] = value.toShort()
+                }
+                return count
+            }
+            blocked.countDown()
+            check(released.await(15, TimeUnit.SECONDS)) { "timed out waiting to release the live recording" }
+            return -1
+        }
+
+        override fun close() = release()
     }
 }

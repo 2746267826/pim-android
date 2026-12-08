@@ -32,6 +32,12 @@ class RecordingFileStore(
     @Volatile
     internal var markerWriteBlockedForTest: ((File) -> Boolean)? = null
 
+    @Volatile
+    internal var manifestReadBlockedForTest: ((File) -> Boolean)? = null
+
+    @Volatile
+    internal var wavAttributeResultForTest: ((File) -> PcmWavAttributeResult?)? = null
+
     fun create(now: Long, noteId: String? = null): RecordingSession {
         val session = RecordingSession(UUID.randomUUID().toString(), now, noteId = noteId)
         check(directory(session.id).mkdirs()) { "Cannot create recording directory" }
@@ -260,6 +266,9 @@ class RecordingFileStore(
     }
 
     private fun readManifest(folder: File): ManifestRead = try {
+        if (manifestReadBlockedForTest?.invoke(folder) == true) {
+            throw IOException("Recording manifest read was blocked")
+        }
         val manifest = File(folder, "manifest.json")
         val session = json.decodeFromString<RecordingSession>(
             AtomicFile(manifest).readFully().toString(Charsets.UTF_8),
@@ -371,7 +380,7 @@ class RecordingFileStore(
             val match = CHUNK_NAME.matchEntire(file.name)
             if (match == null) { damaged = true; return@mapNotNull null }
             val chunk = RecordingChunk(match.groupValues[1].toInt(), match.groupValues[2].toInt())
-            when (val recovery = PcmWavFile.recover(file)) {
+            when (val recovery = PcmWavFile.recover(file, wavAttributeResultForTest)) {
                 is PcmWavRecovery.Recovered -> chunk.copy(samples = recovery.samples)
                 PcmWavRecovery.Corrupt -> {
                     damaged = true

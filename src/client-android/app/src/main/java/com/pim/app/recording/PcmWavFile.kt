@@ -14,6 +14,12 @@ internal sealed interface PcmWavRecovery {
     data class Unavailable(val cause: Throwable) : PcmWavRecovery
 }
 
+internal sealed interface PcmWavAttributeResult {
+    data object Regular : PcmWavAttributeResult
+    data object Missing : PcmWavAttributeResult
+    data class Unavailable(val cause: Throwable) : PcmWavAttributeResult
+}
+
 internal class PcmWavFile(private val file: File) : Closeable {
     private val output: RandomAccessFile
     var samples: Long = 0
@@ -57,8 +63,13 @@ internal class PcmWavFile(private val file: File) : Closeable {
         }
 
         // The payload is PCM, so process-death recovery needs no codec finalization.
-        fun recover(file: File): PcmWavRecovery {
-            if (!file.isFile) return PcmWavRecovery.Corrupt
+        fun recover(
+            file: File,
+            attributeResultForTest: ((File) -> PcmWavAttributeResult?)? = null,
+        ): PcmWavRecovery {
+            val attributeResult = attributeResultForTest?.invoke(file)
+                ?: if (file.isFile) PcmWavAttributeResult.Regular else PcmWavAttributeResult.Missing
+            if (attributeResult !is PcmWavAttributeResult.Regular) return PcmWavRecovery.Corrupt
             val input = try {
                 RandomAccessFile(file, "rw")
             } catch (error: FileNotFoundException) {

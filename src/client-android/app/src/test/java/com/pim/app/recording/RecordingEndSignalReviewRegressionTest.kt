@@ -31,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -104,6 +105,168 @@ class RecordingEndSignalReviewRegressionTest {
             RecordingEndSignalSnapshot.Known(setOf(paused.id)),
             signals.snapshot(),
         )
+    }
+
+    @Test fun binderNullForLatestBusinessSlotIsUnknownAndExcludesPausedMaterial() {
+        val scheduler = FakeEndSignalScheduler()
+        val signals = AndroidRecordingEndSignalStore(app, scheduler)
+        val store = RecordingFileStore(root, signals)
+        val olderNoteId = UUID.randomUUID().toString()
+        val noteId = UUID.randomUUID().toString()
+        val older = pausedSession(store, olderNoteId, 17)
+        val newer = pausedSession(store, noteId, 19)
+        signals.mark(older.id)
+
+        val oldGeneration = AndroidRecordingEndSignalStore.generation(
+            checkNotNull(scheduler.raw(AndroidRecordingEndSignalStore.JOB_ID)).extras,
+        )
+        scheduler.put(
+            AndroidRecordingEndSignalStore.buildJob(
+                app,
+                AndroidRecordingEndSignalStore.JOB_ID_BACKUP,
+                setOf(older.id, newer.id),
+                oldGeneration + 1,
+            ),
+        )
+        scheduler.nullPendingFor = AndroidRecordingEndSignalStore.JOB_ID_BACKUP
+        scheduler.probeReadCount.set(0)
+
+        assertEquals(
+            "a missing latest business slot is unknown even when both probes succeed",
+            RecordingEndSignalSnapshot.Unknown,
+            signals.snapshot(),
+        )
+        assertEquals("the readable probe was checked before and after the null", 3, scheduler.probeReadCount.get())
+
+        val cold = RecordingRepository(store)
+        cold.initialize()
+        val archive = cold.state.value.archives.single { it.id == newer.id }
+        val projected = requireNotNull(archive.session)
+        assertTrue(archive.unavailable)
+        assertFalse(archive.damaged)
+        assertEquals(RecordingProblem.Storage, projected.problem)
+        assertTrue(projected.finalSavePending)
+        assertFalse(projected.materializable)
+        assertNotEquals(RecordingProblem.ProcessEnded, projected.problem)
+        val plan = cold.materialPlan(noteId)
+        assertTrue(plan.included.isEmpty())
+        assertEquals(listOf(newer.id), plan.excluded.map { it.id })
+        assertEquals(1, plan.skippedRecordings)
+    }
+
+    @Test fun rescanAfterOldArchiveIoFailureDoesNotInterruptLiveSession() {
+        val store = RecordingFileStore(root)
+        val old = pausedSession(store, UUID.randomUUID().toString(), 23)
+        store.manifestReadBlockedForTest = { folder -> folder.name == old.id }
+        val repository = RecordingRepository(store)
+        repository.initialize()
+        assertTrue(repository.state.value.recoveryPending)
+        assertTrue(repository.state.value.archives.single { it.id == old.id }.unavailable)
+
+        val noteId = UUID.randomUUID().toString()
+        val service = recordingService(repository, FakePcmInput())
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        val live = awaitState("the new recording has samples", repository) {
+            it.session?.let { session -> session.active && session.samples > 0 } == true && !it.preparing
+        }.session!!
+        assertTrue(File(root, live.id).setLastModified(System.currentTimeMillis() + 60_000L))
+
+        repository.initialize()
+
+        val afterRescan = requireNotNull(repository.state.value.session)
+        assertEquals(live.id, afterRescan.id)
+        assertEquals(RecordingPhase.Recording, afterRescan.phase)
+        assertTrue(afterRescan.active)
+        val planAttempt = runCatching { repository.materialPlan(noteId) }
+        assertTrue("an active recording must not be offered as material", planAttempt.isFailure)
+        assertTrue(planAttempt.exceptionOrNull() is IllegalStateException)
+        val durable = requireNotNull(
+            RecordingFileStore(root).archives(recover = false).single { it.id == live.id }.session,
+        )
+        assertEquals(RecordingPhase.Recording, durable.phase)
+    }
+
+    @Test fun committedInputInterruptionOutranksOlderFinishSignalWithoutPendingSave() {
+        val signals = FakeRecordingEndSignalStore()
+        val store = RecordingFileStore(root, signals)
+        val repository = RecordingRepository(store)
+        val input = CheckpointThenFailingPcmInput()
+        val service = recordingService(repository, input)
+        val noteId = UUID.randomUUID().toString()
+        service.onStartCommand(startIntent(service, noteId), 0, 1)
+        val active = awaitState("the recording reaches a committed checkpoint", repository) {
+            it.session?.let { session ->
+                session.phase == RecordingPhase.Recording &&
+                    session.samples >= RecordingPolicy().checkpointSamples
+            } == true && !it.preparing
+        }.session!!
+        assertTrue("the next input read must be blocked", input.awaitBlocked())
+
+        val notification = RecordingNotifications.build(app, repository.state.value)
+        service.onStartCommand(actionIntent(notification, 1), 0, 2)
+        assertEquals(setOf(active.id), signals.ids())
+        input.release()
+        val interrupted = awaitState("the blocked read submits an Input interruption", repository) {
+            it.session?.let { session ->
+                session.id == active.id && session.phase == RecordingPhase.Interrupted &&
+                    session.problem == RecordingProblem.Input && !session.finalSavePending
+            } == true && !it.preparing
+        }.session!!
+        assertTrue(interrupted.materializable)
+
+        val cold = RecordingRepository(RecordingFileStore(root, signals))
+        cold.initialize()
+        val recovered = requireNotNull(cold.state.value.session)
+        assertEquals(active.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.Input, recovered.problem)
+        assertFalse(recovered.finalSavePending)
+        assertTrue(recovered.materializable)
+        assertEquals(listOf(active.id), cold.materialPlan(noteId).included.map { it.id })
+        assertEquals(0, cold.materialPlan(noteId).skippedRecordings)
+        assertEquals(setOf(active.id), signals.ids())
+    }
+
+    @Test fun wavAttributeIoFailureIsUnavailableAndConfirmedMissingFileIsDamaged() {
+        val signals = FakeRecordingEndSignalStore()
+        val store = RecordingFileStore(root, signals)
+        val noteId = UUID.randomUUID().toString()
+        val paused = pausedSession(store, noteId, 29)
+        signals.mark(paused.id)
+        val audio = store.audioFile(paused.id, requireNotNull(paused.chunks.singleOrNull()))
+        store.wavAttributeResultForTest = { file ->
+            if (file.path == audio.path) PcmWavAttributeResult.Unavailable(IOException("EIO while reading WAV attributes"))
+            else null
+        }
+
+        val repository = RecordingRepository(store)
+        repository.initialize()
+        val unavailable = repository.state.value.archives.single { it.id == paused.id }
+        assertFalse(unavailable.damaged)
+        assertTrue(unavailable.unavailable)
+        assertTrue(signals.contains(paused.id))
+        assertEquals(RecordingPhase.Paused, durableSession(paused.id).phase)
+        assertTrue(repository.materialPlan(noteId).included.isEmpty())
+
+        store.wavAttributeResultForTest = null
+        repository.initialize()
+        val recovered = requireNotNull(repository.state.value.archives.single { it.id == paused.id }.session)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.Storage, recovered.problem)
+        assertTrue(recovered.finalSavePending)
+        assertFalse(recovered.materializable)
+        assertTrue(signals.contains(paused.id))
+        assertEquals(1, repository.materialPlan(noteId).skippedRecordings)
+
+        val damaged = pausedSession(store, UUID.randomUUID().toString(), 31)
+        signals.mark(damaged.id)
+        assertTrue(store.audioFile(damaged.id, requireNotNull(damaged.chunks.singleOrNull())).delete())
+        val damagedRepository = RecordingRepository(store)
+        damagedRepository.initialize()
+        val confirmed = damagedRepository.state.value.archives.single { it.id == damaged.id }
+        assertTrue(confirmed.damaged)
+        assertEquals(RecordingProblem.Damaged, confirmed.session?.problem)
+        assertFalse("confirmed missing audio releases its obsolete end signal", signals.contains(damaged.id))
     }
 
     @Test fun repeatedMarkAfterPartialCommitRetriesBothSlots() {
@@ -681,6 +844,8 @@ class RecordingEndSignalReviewRegressionTest {
 
         @Volatile var failScheduleFor: Int? = null
         @Volatile var binderFailure = false
+        @Volatile var nullPendingFor: Int? = null
+        val probeReadCount = AtomicInteger()
 
         fun blockNextSchedule(jobId: Int) {
             blockedJob.set(jobId)
@@ -708,7 +873,9 @@ class RecordingEndSignalReviewRegressionTest {
         }
 
         override fun pending(jobId: Int): JobInfo? {
+            if (jobId !in AndroidRecordingEndSignalStore.JOB_IDS) probeReadCount.incrementAndGet()
             if (binderFailure) return null
+            if (jobId == nullPendingFor) return null
             return synchronized(jobs) { jobs[jobId] }
         }
 
@@ -763,6 +930,36 @@ class RecordingEndSignalReviewRegressionTest {
             }
             val count = minOf(budget, buffer.size)
             budget -= count
+            for (index in 0 until count) {
+                value = (value + 1) and 0x7FFF
+                buffer[index] = value.toShort()
+            }
+            return count
+        }
+
+        override fun close() = Unit
+    }
+
+    private class CheckpointThenFailingPcmInput : PcmInput {
+        private val blocked = CountDownLatch(1)
+        private val released = CountDownLatch(1)
+        private var reads = 0
+        private var value = 0
+
+        fun awaitBlocked(): Boolean = blocked.await(15, TimeUnit.SECONDS)
+        fun release() = released.countDown()
+
+        override fun start() = Unit
+        override fun pause() = Unit
+
+        override fun read(buffer: ShortArray): Int {
+            reads += 1
+            if (reads > 10) {
+                blocked.countDown()
+                check(released.await(15, TimeUnit.SECONDS)) { "timed out waiting to fail the input" }
+                return -1
+            }
+            val count = minOf(buffer.size, RecordingPolicy.SAMPLE_RATE / 10)
             for (index in 0 until count) {
                 value = (value + 1) and 0x7FFF
                 buffer[index] = value.toShort()

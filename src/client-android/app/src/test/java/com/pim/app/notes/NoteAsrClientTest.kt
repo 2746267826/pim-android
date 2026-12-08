@@ -53,6 +53,7 @@ class NoteAsrClientTest {
         hasConflict = false,
         isCurrent = true,
         noteId = "33333333-3333-4333-8333-333333333333",
+        phase = "Uploaded",
         recordings = 1,
         sampleRate = 16_000,
         title = "固定课堂 A",

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // 本文件由工具生成，请勿手工修改 / GENERATED FILE — DO NOT EDIT BY HAND.
 //
-//   契约快照 : contract/openapi.json (sha256 515d0f5ee8bf9ae67300ed33b4dc9f798d1146ae4fd271d1d53e6bb67e8ff325)
+//   契约快照 : contract/openapi.json (sha256 b0dbc9dbd3684d7899998aa5dd8722978dddcb8cf1477c4da634060e05cf223c)
 //   生成器   : scripts/contract/generate-kotlin.py
 //   重新生成 : bash scripts/ci/generate-contract-kotlin.sh
 //   一致性   : bash scripts/ci/check-contract-kotlin.sh（CI 逐字节比对，改了就红）
@@ -1542,6 +1542,7 @@ data class NoteAsrSourceDto(
     val hasConflict: Boolean,
     val isCurrent: Boolean,
     val noteId: String,
+    val phase: String,
     val recordings: Int,
     val sampleRate: Int,
     val title: String,

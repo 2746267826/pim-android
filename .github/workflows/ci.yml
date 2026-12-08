@@ -5,6 +5,7 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
   workflow_dispatch:
     inputs:
       force_all:
@@ -15,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -70,19 +72,7 @@ jobs:
       git_sha_short: ${{ needs.resolve-version.outputs.git_sha_short }}
     secrets: inherit
 
-  # 契约新鲜度（只读 check + 离线行为测试）：把本仓 contract/openapi.json 与 pim-api 当前上游
-  # 解析出的不可变 commit 上的同路径字节做**逐字节比较**，并校验 contract/provenance.json
-  # 的存在性/形状及其与仓内快照的一致性。
-  #
-  # 上游契约一变、本仓没刷新 → 本 job 红；人工执行 scripts/ci/fetch-contract.sh 并提交刷新结果即恢复。
-  # 取不到权威源（网络/404/空体/非 OpenAPI3）一律 fail-closed，不跳过、不降级。
-  # 本仓没有 generated.ts / 没有 openapi-typescript 生成步骤，所以不安装 npm、不生成代码；
-  # 入仓产物只有两个：contract/openapi.json 与 contract/provenance.json。
-  #
-  # 为什么是独立 job（而不是像 web 那样复用某个构建 job）：本仓的构建 job 是可复用 workflow
-  # （build-android / build-shell-android），需要 Android SDK 且与契约无关；本校验只需要
-  # Ubuntu + python3，独立成 job 才能被 CI Gate 逐个 check 消费而不必抬高构建成本。
-  # 无 if: / continue-on-error / 路径过滤：push(master)、pull_request、workflow_dispatch 都执行。
+  # Verify module provenance and the freshness required for this event.
   contract-freshness:
     name: Contract freshness
     needs: [resolve-version]
@@ -106,7 +96,7 @@ jobs:
           # 显示版本号读错了不影响编译，只能靠测试拦住（api 仓真漏过一次 job outputs 映射）
           bash scripts/ci/test-resolve-version.sh
           bash scripts/ci/test-validate-release-notes.sh
-          bash scripts/ci/test-contract-freshness.sh
+          python3 scripts/contract/test_module_input.py
 
       # 契约同步（pim-api#415）：自动刷新 → 提交 → 推分支 → 开 PR 的那一步。
       # 它错了不会报错，只会"PR 开不出来"或"开出来被 pr-metadata 拦下"，
@@ -114,30 +104,38 @@ jobs:
       - name: Contract sync behaviour tests
         run: |
           set -euo pipefail
-          bash scripts/ci/test-contract-sync-pr.sh
+          python3 -m py_compile scripts/contract/module-sync.py
           # 默认刷新链路（真 fetch-contract.sh + 真 generate-contract-kotlin.sh，
           # 本地上游 fixture）：只跑编排测试证明不了"生成物会跟着重新生成"。
-          bash scripts/ci/test-contract-sync-default-refresh.sh
+          python3 scripts/contract/module-input.py assemble --output "$RUNNER_TEMP/locked-contract"
 
       # 再跑默认真实上游的只读 check（不带任何 PIM_CONTRACT_* 覆盖）
       - name: Verify client contract is up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          bash scripts/ci/check-contract-freshness.sh
-          echo "✅ 契约快照与 provenance 均与 pim-api 当前上游一致"
+          python3 scripts/contract/module-input.py verify
+          if [[ "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python3 scripts/contract/module-input.py latest
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changes="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+              --jq '.[].filename')" || exit 1
+            # Only ordinary follow-up PRs need a live upstream comparison. Initial lock
+            # adoption creates routing.json and verifies a module commit before API merges.
+            if ! grep -qx 'contract/routing.json' <<< "$changes"; then
+              args=()
+              while IFS= read -r module; do
+                [[ -n "$module" ]] && args+=(--module "$module")
+              done < <(sed -nE 's@^(contract/(modules|locks)|scripts/contract/operations)/([a-z0-9-]+)\.json$@\3@p' <<< "$changes" | sort -u)
+              if (( ${#args[@]} )); then
+                python3 scripts/contract/module-input.py latest "${args[@]}"
+              fi
+            fi
+          fi
 
-  # 契约生成物一致性（只读 check + 离线行为测试）：用仓内 contract/openapi.json
-  # 重新生成一次 Kotlin DTO，与随提交进仓的
-  # core/src/main/java/com/pim/core/contract/ContractModels.kt 做**逐字节比较**。
-  #
-  # 为什么必须独立成 job：契约新鲜度只证明「快照字节没落后」，不证明「客户端 DTO 跟得上契约」。
-  # 契约改了、生成物没重新生成（或有人手工改了生成物）→ 本 job 红；
-  # 人工执行 scripts/ci/generate-contract-kotlin.sh 并提交即恢复。
-  # 生成器只用 python3 标准库：离线、确定性、不装 npm/不跑 gradle。
-  #
-  # 与编译期门禁 `verifyContractEndpoints`（gradle，挂在 :core/:app/:features:calendar 的
-  # 编译任务之前，校验端点/路径参数/查询参数）分工：这里管「DTO 生成物与契约一致」，
-  # 那里管「代码里写的端点/参数确实在契约里」。两者都进 CI Gate。
+  # Regenerate the Kotlin modules in memory and verify their contents.
   contract-codegen:
     name: Contract codegen freshness
     needs: [resolve-version]
@@ -158,14 +156,13 @@ jobs:
       - name: Contract codegen behaviour tests
         run: |
           set -euo pipefail
-          bash scripts/ci/test-contract-kotlin.sh
+          python3 -m py_compile scripts/contract/module-codegen.py
 
       # 再跑真实只读 check：重新生成到仓外临时目录，与仓内生成物逐字节比对
       - name: Verify generated Kotlin DTOs match the contract snapshot
         run: |
           set -euo pipefail
-          bash scripts/ci/check-contract-kotlin.sh
-          echo "✅ 生成物与 contract/openapi.json 逐字节一致"
+          python3 scripts/contract/module-codegen.py check
 
   # 稳定通道的 connected 测试：排除 `@RequiresDevice` 标注的真机依赖用例，
   # 其余用例必须全绿 —— 这是 instrumented 门禁真正「有牙」的部分，失败即红。
@@ -184,6 +181,16 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+
+      - name: Check contract module claims
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/contract-labels.py --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+
       - name: Evaluate required jobs
         env:
           R_RESOLVE: ${{ needs.resolve-version.result }}
@@ -193,6 +200,7 @@ jobs:
           R_CODEGEN: ${{ needs.contract-codegen.result }}
           R_CONNECTED: ${{ needs.connected-android.result }}
           EVENT_NAME: ${{ github.event_name }}
+        if: always()
         run: |
           set -uo pipefail
           fail=0

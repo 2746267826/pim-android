@@ -1,0 +1,12 @@
+{
+  "commit": "f10d70e1dd43b45956b6c26ee81df788d95e1967",
+  "schemaVersion": 1,
+  "snapshotSha256": "ce62c275cf2914ef1b29a2acb2dd4e2b0b4b4ecd0a3af63f5b86f7873f95e562",
+  "source": {
+    "bytes": 213617,
+    "commit": "f10d70e1dd43b45956b6c26ee81df788d95e1967",
+    "sha256": "28675cbb771e3683b3e82c66e39967644f5df3e820d7722eda32100c95d321f8",
+    "sourcePath": "contract/modules/mobile.json",
+    "sourceUrl": "https://raw.githubusercontent.com/2746267826/pim-api/f10d70e1dd43b45956b6c26ee81df788d95e1967/contract/modules/mobile.json"
+  }
+}

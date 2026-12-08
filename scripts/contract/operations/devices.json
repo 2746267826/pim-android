@@ -1,0 +1,30 @@
+{
+  "operations": [
+    {
+      "apiService": "getClientLatest",
+      "method": "GET",
+      "path": "/api/client/shell/latest"
+    },
+    {
+      "apiService": "shellCheckLatest",
+      "method": "GET",
+      "path": "/api/client/shell/latest"
+    },
+    {
+      "apiService": "sendHeartbeat",
+      "method": "POST",
+      "path": "/api/v1/daemon/heartbeat"
+    },
+    {
+      "apiService": "sendEndpointHeartbeat",
+      "method": "POST",
+      "path": "/api/v1/endpoints/{deviceId}/heartbeat"
+    },
+    {
+      "apiService": "sendEndpointNotificationAction",
+      "method": "POST",
+      "path": "/api/v1/endpoints/{deviceId}/notification-actions"
+    }
+  ],
+  "schemaVersion": 1
+}

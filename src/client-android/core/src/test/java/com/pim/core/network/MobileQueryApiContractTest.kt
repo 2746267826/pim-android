@@ -65,7 +65,7 @@ class MobileQueryApiContractTest {
     @Test
     fun mobileModelsContainQueryDtosUsedByAndroidV2() {
         val models = repoFile(
-            "src", "main", "java", "com", "pim", "core", "contract", "ContractModels.kt"
+            "src", "main", "java", "com", "pim", "core", "contract", "ContractModelsMobile.kt"
         ).readText()
 
         for (name in listOf(

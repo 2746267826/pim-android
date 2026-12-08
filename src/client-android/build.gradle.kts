@@ -87,7 +87,7 @@ private data class ContractOperations(
 
 /** 客户端 operation 清单：与 scripts/contract/generate-kotlin.py 用的是同一份。 */
 private fun clientOperationsFile(contractFile: File): File =
-    contractFile.parentFile.parentFile.resolve("scripts/contract/client-operations.json")
+    contractFile.resolveSibling("operations.json")
 
 @Suppress("UNCHECKED_CAST")
 private fun loadClientOperations(operationsFile: File): Set<String> {
@@ -107,8 +107,8 @@ private fun loadClientOperations(operationsFile: File): Set<String> {
 
 /** 生成物路径：与 scripts/contract/generate-kotlin.py 的输出一致。 */
 private fun generatedModelsFile(contractFile: File): File =
-    contractFile.parentFile.parentFile.resolve(
-        "src/client-android/core/src/main/java/com/pim/core/contract/ContractModels.kt"
+    contractFile.parentFile.parentFile.parentFile.resolve(
+        "core/src/main/java/com/pim/core/contract"
     )
 
 /**
@@ -119,7 +119,7 @@ private fun generatedModelsFile(contractFile: File): File =
  * 门禁只该管"真的生成进客户端的类型"。
  */
 private fun loadGeneratedTypeNames(modelsFile: File): Set<String> {
-    if (!modelsFile.isFile) {
+    if (!modelsFile.isDirectory) {
         throw GradleException(
             "契约生成物不存在：$modelsFile（请运行 bash scripts/ci/generate-contract-kotlin.sh）"
         )
@@ -128,7 +128,10 @@ private fun loadGeneratedTypeNames(modelsFile: File): Set<String> {
         """^(?:data\s+class|enum\s+class|value\s+class|sealed\s+interface|interface|typealias)\s+(\w+)""",
         RegexOption.MULTILINE
     )
-    val names = declarations.findAll(modelsFile.readText()).map { it.groupValues[1] }.toSet()
+    val names = modelsFile.listFiles().orEmpty().asSequence()
+        .filter { it.name.startsWith("ContractModels") && it.extension == "kt" }
+        .flatMap { declarations.findAll(it.readText()).map { match -> match.groupValues[1] } }
+        .toSet()
     if (names.isEmpty()) {
         throw GradleException("契约生成物里没有解析出任何类型：$modelsFile")
     }
@@ -664,7 +667,7 @@ private fun verifyContractEndpoints(contractFile: File, sourcesRoot: File): List
         val missing = expected.filterNot { it in generatedTypes }
         if (missing.isNotEmpty()) {
             problems += "契约生成物缺少 $key 的类型 ${missing.sorted()}：" +
-                "请运行 bash scripts/ci/generate-contract-kotlin.sh 重新生成并提交。"
+                "请运行 bash scripts/contract/module-codegen.py update 重新生成并提交。"
         }
     }
 
@@ -1091,17 +1094,36 @@ private fun verifyContractEndpointGuardSelfTest(
     }
 }
 
-private val contractSnapshotFile = rootProject.projectDir.parentFile.parentFile.resolve("contract/openapi.json")
+private val checkoutDir = rootProject.projectDir.parentFile.parentFile
+private val packedContract = rootProject.layout.buildDirectory.dir("contract")
+private val contractSnapshotFile = packedContract.map { it.file("openapi.json") }
+private val assembleContract = tasks.register<Exec>("assembleLockedContract") {
+    workingDir(checkoutDir)
+    val python = providers.environmentVariable("PIM_CONTRACT_PYTHON").orElse(
+        if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+    )
+    commandLine(python.get(), "scripts/contract/module-input.py", "assemble",
+        "--output", packedContract.get().asFile.absolutePath)
+    outputs.dir(packedContract)
+    inputs.files(fileTree(checkoutDir.resolve("contract")) { include("**/*.json") })
+    inputs.files(fileTree(checkoutDir.resolve("scripts/contract")) { include("**/*.json", "module-input.py") })
+    inputs.files(subprojects.map { fileTree(it.projectDir.resolve("src/main")) { include("**/*.kt") } })
+    inputs.files(fileTree(checkoutDir.resolve("src/client-shell-android/app/src/main")) { include("**/*.kt") })
+}
 
 subprojects {
     val moduleDir = projectDir
     val guard = tasks.register("verifyContractEndpoints") {
         group = "verification"
-        description = "把本模块 Kotlin 源码里的 Retrofit 端点/参数/契约类型与 contract/openapi.json 核对（编译期门禁）。"
-        val contractFile = contractSnapshotFile
+        description = "把本模块 Kotlin 源码里的 Retrofit 端点/参数/契约类型与模块契约核对（编译期门禁）。"
+        dependsOn(assembleContract)
+        val contractFile = contractSnapshotFile.get().asFile
         val sourcesRoot = moduleDir.resolve("src")
-        inputs.file(contractFile).withPropertyName("contractSnapshot")
+        inputs.file(contractSnapshotFile).withPropertyName("contractSnapshot")
         inputs.files(fileTree(sourcesRoot) { include("**/*.kt") }).withPropertyName("kotlinSources")
+        inputs.file(packedContract.map { it.file("operations.json") }).withPropertyName("operationList")
+        inputs.files(fileTree(generatedModelsFile(contractFile)) { include("ContractModels*.kt") })
+            .withPropertyName("generatedContractModels")
         doLast {
             // 先自检扫描器（毫秒级，走真实文件扫描入口），再扫真实源码。
             verifyContractEndpointGuardSelfTest(
@@ -1113,7 +1135,7 @@ subprojects {
             if (problems.isNotEmpty()) {
                 throw GradleException(
                     buildString {
-                        appendLine("契约门禁未通过：以下端点/参数/类型与 contract/openapi.json 不符（共 ${problems.size} 处）：")
+                        appendLine("契约门禁未通过：以下端点/参数/类型与已锁定模块契约不符（共 ${problems.size} 处）：")
                         problems.forEach { appendLine("  - $it") }
                         appendLine()
                         appendLine("契约是唯一依据：契约里没有的端点/参数/类型不能写进客户端；需要新接口请先让后端实现并刷新契约快照。")

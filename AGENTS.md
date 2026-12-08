@@ -4,30 +4,11 @@ This repository keeps `master` at the latest runnable version of the Android col
 
 ## 接口契约与门禁
 
-### 与后端的接口
-
-- 本仓与 `pim-api` 的接口以 `contract/openapi.json` 为准（快照随本仓提交，说明见 `contract/README.md`）。
-- **不要凭猜测调用接口**：不得手写或臆测契约里不存在的路径、字段、枚举值。改动涉及接口时，先对照契约确认形状。
-- **不得伪造客户端接口来补齐后端缺失能力**：新接口必须在 `pim-api` 实现并更新契约后，客户端才能刷新快照并接入；这不要求由用户转交需求或采用特定跨仓协作方式。
-- 后端契约更新后，用 `scripts/ci/fetch-contract.sh` 刷新本仓快照（`contract/openapi.json` + `contract/provenance.json`）再提交。
-- **快照落后会让本仓 CI 变红**：`CI` 的 `Contract freshness` job 会把快照与上游按解析出的不可变 commit 做逐字节比较，并将该 job 接进 `CI Gate` 与 `release` 的 `needs`。刷新脚本是唯一写入口；`scripts/ci/check-contract-freshness.sh` 只读、不写仓，CI 调的是它。细节与来源记录见 `contract/README.md`。
-
-### 门禁
-
-- 合并的必需锁是 **`CI Gate`**：逐个 check `resolve-version` / `build-android` / `build-shell-android` / `contract-freshness` / `contract-codegen`，任一失败或 skipped 即 Gate 红；`release` 也依赖这五个 job，契约陈旧或生成物对不上时不发版。
-- 不要绕过门禁：不把失败/取消/意外 skipped 的必需 check 当作通过，不改 ruleset 或 `.github/workflows/*` 来让门禁变绿，不使用 admin bypass。（原来的 PIM Independent Acceptance App 已卸载，没有第二把锁，也不要引入替代的人工盖章流程。）
-
-### 本仓特有的一条：接口边界是「契约生成 + 编译期门禁」，不是手写
-
-- 与后端交互的 DTO 由 `contract/openapi.json` **生成**，落在 `src/client-android/core/src/main/java/com/pim/core/contract/ContractModels.kt`（包 `com.pim.core.contract`）。文件头写着「本文件由工具生成，请勿手工修改」——**不要手改**，改了 CI 的 `Contract codegen freshness` 会红。
-- 生成/校验入口：
-  - `scripts/contract/client-operations.json` —— 客户端用到的 operation 清单（METHOD + 契约路径）；
-  - `scripts/contract/generate-kotlin.py` —— 生成器（只用 python3 标准库，离线、确定性）；
-  - `scripts/ci/generate-contract-kotlin.sh` —— 重新生成（唯一写入口）；
-  - `scripts/ci/check-contract-kotlin.sh` —— CI 用的只读校验（重新生成到仓外临时目录后逐字节比对）；
-  - `scripts/ci/test-contract-kotlin.sh` —— 该门禁的行为测试（一致=绿 / 手工改动=红 / 契约变了没重生成=红 …）。
-- **编译期拦截**：`ApiService.kt` 的端点、`@Path`、`@Query`、`@Body` 由 gradle 任务 `verifyContractEndpoints`（`src/client-android/build.gradle.kts`，挂在各模块编译任务之前）对照契约逐个校验——契约里不存在的端点/参数会**编译失败**；字段名/类型写错则本来就编译不过（DTO 是生成的）。
-- `ApiService.kt` 与调用点必须匹配仓内契约和生成类型；新增接口需要对应的后端实现与契约，不得在客户端伪造。
+- 客户端契约按 `contract/modules/` 存放。`contract/locks/` 记录不可变 API commit、来源 URL 和 SHA-256。
+- 从 HTTP 入口派生操作清单。接口完成后用 `python3 scripts/contract/module-refresh.py --ref <commit> --module <module>` 刷新涉及的模块和生成物。
+- 普通 PR 验证锁定的模块、调用清单和生成物。契约 PR 验证涉及的模块，发布前比对全部消费模块。
+- 接口变更的 PR 用 `contract:<module>` 标签登记占用，并在标题或正文填写一个 `WO-YYYYMMDD-NN`。相关跨仓 PR 使用同一个工单号。
+- `CI Gate` 汇总必需构建、边界测试和契约检查。任何必需 job 失败、取消或意外跳过都会拦截合并。
 
 ## Communication
 

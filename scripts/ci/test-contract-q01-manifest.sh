@@ -24,9 +24,9 @@ PYTHON="$(pim_contract_python)" || {
   exit 2
 }
 
-CONTRACT="${PIM_CONTRACT_Q01_CONTRACT:-$ROOT/contract/openapi.json}"
-OPERATIONS="${PIM_CONTRACT_Q01_OPERATIONS:-$ROOT/scripts/contract/client-operations.json}"
-GENERATED="${PIM_CONTRACT_Q01_GENERATED:-$ROOT/src/client-android/core/src/main/java/com/pim/core/contract/ContractModels.kt}"
+CONTRACT="${PIM_CONTRACT_Q01_CONTRACT:-$ROOT/contract/modules/system.json}"
+OPERATIONS="${PIM_CONTRACT_Q01_OPERATIONS:-$ROOT/scripts/contract/operations/system.json}"
+GENERATED="${PIM_CONTRACT_Q01_GENERATED:-$ROOT/src/client-android/core/src/main/java/com/pim/core/contract/ContractModelsSystem.kt}"
 
 "$PYTHON" - "$CONTRACT" "$OPERATIONS" "$GENERATED" <<'PY'
 import json

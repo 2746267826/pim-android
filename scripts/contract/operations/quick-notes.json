@@ -1,0 +1,45 @@
+{
+  "operations": [
+    {
+      "apiService": "getQuickNotes",
+      "method": "GET",
+      "path": "/api/v1/quick-notes"
+    },
+    {
+      "apiService": "createQuickNote",
+      "method": "POST",
+      "path": "/api/v1/quick-notes"
+    },
+    {
+      "apiService": "deleteQuickNote",
+      "method": "DELETE",
+      "path": "/api/v1/quick-notes/{id}"
+    },
+    {
+      "apiService": "getQuickNote",
+      "method": "GET",
+      "path": "/api/v1/quick-notes/{id}"
+    },
+    {
+      "apiService": "updateQuickNote",
+      "method": "PUT",
+      "path": "/api/v1/quick-notes/{id}"
+    },
+    {
+      "apiService": "archiveQuickNote",
+      "method": "POST",
+      "path": "/api/v1/quick-notes/{id}/archive"
+    },
+    {
+      "apiService": "processQuickNote",
+      "method": "POST",
+      "path": "/api/v1/quick-notes/{id}/process"
+    },
+    {
+      "apiService": "restoreQuickNote",
+      "method": "POST",
+      "path": "/api/v1/quick-notes/{id}/restore"
+    }
+  ],
+  "schemaVersion": 1
+}

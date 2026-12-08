@@ -1,0 +1,90 @@
+{
+  "operations": [
+    {
+      "apiService": "getManagedDevices",
+      "method": "GET",
+      "path": "/api/v1/mobile/devices/manage"
+    },
+    {
+      "apiService": "registerMobileDevice",
+      "method": "POST",
+      "path": "/api/v1/mobile/devices/register"
+    },
+    {
+      "apiService": "deleteManagedDevice",
+      "method": "DELETE",
+      "path": "/api/v1/mobile/devices/{deviceId}"
+    },
+    {
+      "apiService": "getManagedDeviceDeletePreview",
+      "method": "GET",
+      "path": "/api/v1/mobile/devices/{deviceId}/delete-preview"
+    },
+    {
+      "apiService": "renameManagedDevice",
+      "method": "POST",
+      "path": "/api/v1/mobile/devices/{deviceId}/rename"
+    },
+    {
+      "apiService": "uploadMobileForensics",
+      "method": "POST",
+      "path": "/api/v1/mobile/forensics/events"
+    },
+    {
+      "apiService": "getMobileLocationOverview",
+      "method": "GET",
+      "path": "/api/v1/mobile/location/analytics/overview"
+    },
+    {
+      "apiService": "getMobileLocationSegmentPoints",
+      "method": "GET",
+      "path": "/api/v1/mobile/location/analytics/segments/{segmentId}/points"
+    },
+    {
+      "apiService": "getMobileLocationTracks",
+      "method": "GET",
+      "path": "/api/v1/mobile/location/analytics/tracks"
+    },
+    {
+      "apiService": "getMobileLocationHistory",
+      "method": "GET",
+      "path": "/api/v1/mobile/location/history"
+    },
+    {
+      "apiService": "uploadMobileLocation",
+      "method": "POST",
+      "path": "/api/v1/mobile/location/points"
+    },
+    {
+      "apiService": "uploadMobileLocationsBatch",
+      "method": "POST",
+      "path": "/api/v1/mobile/location/points/batch"
+    },
+    {
+      "apiService": "getMobileQuality",
+      "method": "GET",
+      "path": "/api/v1/mobile/quality"
+    },
+    {
+      "apiService": "getMobileSummary",
+      "method": "GET",
+      "path": "/api/v1/mobile/summary"
+    },
+    {
+      "apiService": "getMobileGaps",
+      "method": "POST",
+      "path": "/api/v1/mobile/sync/gaps"
+    },
+    {
+      "apiService": "getMobileTimeline",
+      "method": "GET",
+      "path": "/api/v1/mobile/timeline"
+    },
+    {
+      "apiService": "uploadMobileUsage",
+      "method": "POST",
+      "path": "/api/v1/mobile/usage/events"
+    }
+  ],
+  "schemaVersion": 1
+}

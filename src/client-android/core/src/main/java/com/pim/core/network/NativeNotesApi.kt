@@ -1,0 +1,227 @@
+package com.pim.core.network
+
+import com.pim.core.contract.BeginNoteMaterialUploadRequest
+import com.pim.core.contract.CloneNoteMaterialVersionRequest
+import com.pim.core.contract.ConfirmNoteTaskSuggestionRequest
+import com.pim.core.contract.DismissNoteTaskSuggestionRequest
+import com.pim.core.contract.NativeNotePageDtoApiResponse
+import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
+import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
+import com.pim.core.contract.NoteAsrSourcesDtoApiResponse
+import com.pim.core.contract.NoteAsrTaskDtoApiResponse
+import com.pim.core.contract.NoteAsrTaskDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NoteDerivedArtifactDtoApiResponse
+import com.pim.core.contract.NoteDerivedArtifactDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NoteDerivedDestinationsDtoApiResponse
+import com.pim.core.contract.NoteDerivedLimitsDtoApiResponse
+import com.pim.core.contract.NoteDerivedMutationDtoApiResponse
+import com.pim.core.contract.NoteDerivedStepsDtoApiResponse
+import com.pim.core.contract.NoteDerivedTaskDtoApiResponse
+import com.pim.core.contract.NoteDerivedTaskDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NoteDerivedVersionDtoApiResponse
+import com.pim.core.contract.NoteMaterialUploadDtoApiResponse
+import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
+import com.pim.core.contract.NoteProcessingStatusDtoApiResponse
+import com.pim.core.contract.NoteTaskSuggestionDtoApiResponse
+import com.pim.core.contract.NoteTaskSuggestionExtractionDtoApiResponse
+import com.pim.core.contract.NoteTaskSuggestionListDtoApiResponse
+import com.pim.core.contract.PromoteNoteMaterialVersionRequest
+import com.pim.core.contract.RetryNoteAsrRequest
+import com.pim.core.contract.RetryNoteDerivedTaskRequest
+import com.pim.core.contract.SaveNoteDerivedManualRevisionRequest
+import com.pim.core.contract.SelectNoteDerivedVersionRequest
+import com.pim.core.contract.StartNoteAsrRequest
+import com.pim.core.contract.StartNoteDerivedTaskRequest
+import com.pim.core.contract.StartNoteTaskSuggestionExtractionRequest
+import com.pim.core.contract.StringApiResponse
+import com.pim.core.contract.UpdateNoteTaskSuggestionRequest
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
+import retrofit2.http.Streaming
+
+interface NativeNotesApi {
+    // Fixed native-note versions. These signatures are checked against the generated contract before compilation.
+    @GET("native-notes")
+    suspend fun listNativeNotes(
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 20
+    ): NativeNotePageDtoApiResponse
+
+    @GET("native-notes/{noteId}/current")
+    suspend fun getCurrentNativeNoteVersion(@Path("noteId") noteId: String): NoteMaterialVersionDtoApiResponse
+
+    @POST("native-notes/versions/{sourceVersionId}/clone")
+    suspend fun cloneNativeNoteVersion(
+        @Path("sourceVersionId") sourceVersionId: String,
+        @Body request: CloneNoteMaterialVersionRequest
+    ): NoteMaterialUploadDtoApiResponse
+
+    @POST("native-notes/versions")
+    suspend fun beginNoteMaterialUpload(@Body request: BeginNoteMaterialUploadRequest): NoteMaterialUploadDtoApiResponse
+
+    @GET("native-notes/versions/{versionId}")
+    suspend fun getNoteMaterialVersion(@Path("versionId") versionId: String): NoteMaterialVersionDtoApiResponse
+
+    @POST("native-notes/versions/{versionId}/promote")
+    suspend fun promoteNoteMaterialVersion(
+        @Path("versionId") versionId: String,
+        @Body request: PromoteNoteMaterialVersionRequest
+    ): NoteMaterialUploadDtoApiResponse
+
+    @Streaming
+    @GET("native-notes/versions/{versionId}/files/{fileIndex}")
+    suspend fun downloadNoteMaterialFile(
+        @Path("versionId") versionId: String,
+        @Path("fileIndex") fileIndex: Int
+    ): retrofit2.Response<ResponseBody>
+
+    @PUT("native-notes/versions/{versionId}/files/{fileIndex}/parts/{partIndex}")
+    suspend fun uploadNoteMaterialPart(@Path("versionId") versionId: String, @Path("fileIndex") fileIndex: Int,
+        @Path("partIndex") partIndex: Int, @Query("sha256") sha256: String, @Body body: RequestBody): StringApiResponse
+
+    @POST("native-notes/versions/{versionId}/complete")
+    suspend fun completeNoteMaterialUpload(@Path("versionId") versionId: String): NoteMaterialUploadDtoApiResponse
+
+    @GET("native-notes/processing")
+    suspend fun getNoteProcessingStatus(
+        @Query("noteId") noteId: String,
+        @Query("versionId") versionId: String
+    ): NoteProcessingStatusDtoApiResponse
+
+    // Fixed native-note segmented ASR. The bound client checks owner/server for every physical attempt.
+    @GET("native-notes/asr-tasks/sources")
+    suspend fun getNoteAsrSources(
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 20
+    ): NoteAsrSourcesDtoApiResponse
+
+    @GET("native-notes/asr-tasks/destinations")
+    suspend fun getNoteAsrDestinations(): NoteAsrDestinationsDtoApiResponse
+
+    @GET("native-notes/asr-tasks")
+    suspend fun getNoteAsrTasks(): NoteAsrTaskDtoIReadOnlyListApiResponse
+
+    @POST("native-notes/asr-tasks")
+    suspend fun startNoteAsrTask(@Body request: StartNoteAsrRequest): NoteAsrTaskDtoApiResponse
+
+    @GET("native-notes/asr-tasks/{taskId}")
+    suspend fun getNoteAsrTask(@Path("taskId") taskId: String): NoteAsrTaskDtoApiResponse
+
+    @GET("native-notes/asr-tasks/{taskId}/segments")
+    suspend fun getNoteAsrSegments(
+        @Path("taskId") taskId: String,
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 10
+    ): NoteAsrSegmentsDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/stop")
+    suspend fun stopNoteAsrTask(@Path("taskId") taskId: String): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/retry")
+    suspend fun retryNoteAsrTask(
+        @Path("taskId") taskId: String,
+        @Body request: RetryNoteAsrRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    // Fixed native-note derived artifacts. The same bound owner/server route family covers these calls.
+    @GET("native-notes/derived-tasks/limits")
+    suspend fun getNoteDerivedLimits(): NoteDerivedLimitsDtoApiResponse
+
+    @GET("native-notes/derived-tasks/destinations")
+    suspend fun getNoteDerivedDestinations(): NoteDerivedDestinationsDtoApiResponse
+
+    @GET("native-notes/derived-tasks/sources")
+    suspend fun getNoteDerivedSources(
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 20
+    ): NoteAsrSourcesDtoApiResponse
+
+    @GET("native-notes/derived-tasks")
+    suspend fun getNoteDerivedTasks(@Query("noteId") noteId: String? = null): NoteDerivedTaskDtoIReadOnlyListApiResponse
+
+    @POST("native-notes/derived-tasks")
+    suspend fun startNoteDerivedTask(@Body request: StartNoteDerivedTaskRequest): NoteDerivedTaskDtoApiResponse
+
+    @GET("native-notes/derived-tasks/{taskId}")
+    suspend fun getNoteDerivedTask(@Path("taskId") taskId: String): NoteDerivedTaskDtoApiResponse
+
+    @GET("native-notes/derived-tasks/{taskId}/steps")
+    suspend fun getNoteDerivedSteps(
+        @Path("taskId") taskId: String,
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 10
+    ): NoteDerivedStepsDtoApiResponse
+
+    @POST("native-notes/derived-tasks/{taskId}/stop")
+    suspend fun stopNoteDerivedTask(@Path("taskId") taskId: String): NoteDerivedTaskDtoApiResponse
+
+    @POST("native-notes/derived-tasks/{taskId}/retry")
+    suspend fun retryNoteDerivedTask(
+        @Path("taskId") taskId: String,
+        @Body request: RetryNoteDerivedTaskRequest
+    ): NoteDerivedTaskDtoApiResponse
+
+    @GET("native-notes/derived-artifacts")
+    suspend fun getNoteDerivedArtifacts(@Query("noteId") noteId: String): NoteDerivedArtifactDtoIReadOnlyListApiResponse
+
+    @GET("native-notes/derived-artifacts/{artifactId}")
+    suspend fun getNoteDerivedArtifact(@Path("artifactId") artifactId: String): NoteDerivedArtifactDtoApiResponse
+
+    @GET("native-notes/derived-artifacts/{artifactId}/versions/{versionId}")
+    suspend fun getNoteDerivedVersion(
+        @Path("artifactId") artifactId: String,
+        @Path("versionId") versionId: String
+    ): NoteDerivedVersionDtoApiResponse
+
+    @POST("native-notes/derived-artifacts/{artifactId}/manual-revisions")
+    suspend fun saveNoteDerivedManualRevision(
+        @Path("artifactId") artifactId: String,
+        @Body request: SaveNoteDerivedManualRevisionRequest
+    ): NoteDerivedMutationDtoApiResponse
+
+    @POST("native-notes/derived-artifacts/{artifactId}/select")
+    suspend fun selectNoteDerivedVersion(
+        @Path("artifactId") artifactId: String,
+        @Body request: SelectNoteDerivedVersionRequest
+    ): NoteDerivedArtifactDtoApiResponse
+
+    // Fixed-source task suggestions. These calls use the same bound native-note session.
+    @GET("native-notes/task-suggestions")
+    suspend fun listNoteTaskSuggestions(@Query("noteId") noteId: String): NoteTaskSuggestionListDtoApiResponse
+
+    @POST("native-notes/task-suggestions/extractions")
+    suspend fun startNoteTaskSuggestionExtraction(
+        @Body request: StartNoteTaskSuggestionExtractionRequest
+    ): NoteTaskSuggestionExtractionDtoApiResponse
+
+    @GET("native-notes/task-suggestions/extractions/{id}")
+    suspend fun getNoteTaskSuggestionExtraction(@Path("id") id: String): NoteTaskSuggestionExtractionDtoApiResponse
+
+    @GET("native-notes/task-suggestions/{id}")
+    suspend fun getNoteTaskSuggestion(@Path("id") id: String): NoteTaskSuggestionDtoApiResponse
+
+    @PUT("native-notes/task-suggestions/{id}")
+    suspend fun updateNoteTaskSuggestion(
+        @Path("id") id: String,
+        @Body request: UpdateNoteTaskSuggestionRequest
+    ): NoteTaskSuggestionDtoApiResponse
+
+    @POST("native-notes/task-suggestions/{id}/confirm")
+    suspend fun confirmNoteTaskSuggestion(
+        @Path("id") id: String,
+        @Body request: ConfirmNoteTaskSuggestionRequest
+    ): NoteTaskSuggestionDtoApiResponse
+
+    @POST("native-notes/task-suggestions/{id}/dismiss")
+    suspend fun dismissNoteTaskSuggestion(
+        @Path("id") id: String,
+        @Body request: DismissNoteTaskSuggestionRequest
+    ): NoteTaskSuggestionDtoApiResponse
+}

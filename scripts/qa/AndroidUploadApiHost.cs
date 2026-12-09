@@ -86,7 +86,10 @@ public sealed class TemporaryAndroidUploadHostTests
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
             if (path == "/api/v1/calendar/events" && context.Request.Method == "GET" && response.IsSuccessStatusCode)
             {
-                var data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+                // Buffer the real upstream response once. CopyToAsync below must still
+                // deliver the identical body after the range and ids have been recorded.
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                var data = JsonSerializer.Deserialize<JsonElement>(bytes).GetProperty("data");
                 var start = DateTimeOffset.Parse(context.Request.Query["start"].ToString());
                 var end = DateTimeOffset.Parse(context.Request.Query["end"].ToString());
                 var page = data.GetProperty("page").GetInt32();

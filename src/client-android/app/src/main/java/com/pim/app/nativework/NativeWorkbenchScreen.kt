@@ -1292,7 +1292,7 @@ private fun NarrowWeekCalendar(
     onEditEvent: (EventResponse) -> Unit,
     onDeleteEvent: (EventResponse) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.testTag("native-calendar-week-narrow"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             range.dates.forEach { date ->
                 OutlinedCard(

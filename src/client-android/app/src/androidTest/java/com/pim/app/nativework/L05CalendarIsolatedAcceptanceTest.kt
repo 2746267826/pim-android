@@ -323,31 +323,51 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
 
     @Test
     fun sameAllDayRangeSurvivesDayWeekMonthListAndDateNavigation() {
+        val title = "L05 跨入事项"
+        val carry = qa("fixture").getString("carry")
+        val interval = "全天 · 2月1日 – 2月3日"
         pick(LocalDate.of(2026, 2, 3))
-        expectText("L05 跨入事项")
-        expectText("全天 · 2月1日 – 2月3日")
+        expectText("日视图 · 5 项")
+        val occurrence = hasTestTag("native-calendar-event-$carry")
+        compose.onNode(hasAnyAncestor(occurrence) and hasText(interval), useUnmergedTree = true).assertExists()
         mode("week")
-        expectText("L05 跨入事项")
+        expectText("周视图 · 29 项")
+        val wide = compose.onAllNodes(hasTestTag("native-calendar-week-wide")).fetchSemanticsNodes().isNotEmpty()
+        for (day in 2..4) {
+            val date = LocalDate.of(2026, 2, day)
+            val parent = if (wide) {
+                hasTestTag("native-calendar-week-column-$date")
+            } else {
+                compose.onNodeWithTag("native-calendar-week-day-$date").performScrollTo().performClick()
+                expectText("周视图 · 29 项")
+                hasTestTag("native-calendar-week-narrow")
+            }
+            val eventTitle = compose.onNode(hasAnyAncestor(parent) and hasText(title), useUnmergedTree = true)
+            if (day < 4) eventTitle.assertExists() else eventTitle.assertDoesNotExist()
+        }
         mode("month")
         // Four daily paging fixtures occupy Feb 2–4. Only Feb 2 and 3 also
         // contain the all-day occurrence; Feb 4 is its exclusive end.
         for ((date, count) in listOf("2026-02-02" to 5, "2026-02-03" to 5, "2026-02-04" to 4)) {
             val cell = hasTestTag("native-calendar-date-$date")
             compose.onNode(cell).performScrollTo()
-            val countInCell = hasAnyAncestor(cell) and hasText("$count 项")
+            // Wide cells show two titles and the remaining count. Narrow cells
+            // show the total. Check the same expected count inside this date.
+            val countInCell = hasAnyAncestor(cell) and (hasText("$count 项") or hasText("+${count - 2}"))
             compose.waitUntil(20_000) {
                 compose.onAllNodes(countInCell, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
         }
         compose.onNodeWithTag("native-calendar-date-2026-02-03").performScrollTo().performClick()
-        expectText("全天 · 2月1日 – 2月3日")
+        expectText("日视图 · 5 项")
+        compose.onNode(hasAnyAncestor(occurrence) and hasText(interval), useUnmergedTree = true).assertExists()
         click("native-calendar-next")
         expectText("2月4日 周三")
         expectText("日视图 · 4 项")
-        compose.onNodeWithText("L05 跨入事项").assertDoesNotExist()
+        compose.onNode(occurrence).assertDoesNotExist()
         mode("list")
-        revealEvent(qa("fixture").getString("carry"), "L05 跨入事项")
-        expectText("全天 · 2月1日 – 2月3日")
+        revealEvent(carry, title)
+        expectText(interval)
         mode("month")
         pick(LocalDate.of(2026, 1, 31))
         click("native-calendar-next")

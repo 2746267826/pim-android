@@ -328,6 +328,55 @@ class NoteA03CleanupTest {
         assertOnly(original)
     }
 
+    @Test fun materialVersionQueueHintRowsAndCountUseOnlyTheVersionAndActiveBinding() {
+        val note = document("材料版本归属").nextRevision()
+        val original = uploadJob(note.id, NoteUploadPhase.Paused).copy(revision = note.revision)
+        val otherAccount = original.copy(id = newNoteId(), ownerId = newNoteId())
+        val otherServer = original.copy(id = newNoteId(), serverIdentity = "https://other.example.test")
+        val otherAccountAndServer = otherAccount.copy(id = newNoteId(), serverIdentity = otherServer.serverIdentity)
+        val older = original.copy(id = newNoteId(), versionId = newNoteId(), revision = note.revision - 1)
+        val uploads = listOf(otherAccount, otherServer, otherAccountAndServer, original, older)
+        val versions = listOf(original, older).map {
+            NoteMaterialEntry(it.versionId, note.id, it.revision, it.createdAtMillis, NoteMaterialPhase.Ready)
+        }
+        var current by mutableStateOf<NoteUploadTarget?>(
+            NoteUploadTarget(BoundUploadSession(original.serverIdentity, original.ownerId), original.ownerName),
+        )
+        compose.setContent {
+            PimTheme {
+                NoteMaterialsSheet(
+                    note, emptyList(), NoteMaterialsState(loaded = true, entries = versions), busy = false,
+                    onDismiss = {}, onRetry = {}, onExport = {},
+                    uploads = NoteUploadsState(loaded = true, jobs = uploads), target = current,
+                )
+            }
+        }
+
+        val sheet = compose.onNodeWithTag("material-version-sheet")
+        val version = hasTestTag("material-version-${original.versionId}")
+        val withinVersion = hasAnyAncestor(version)
+        sheet.performScrollToNode(version)
+        // Four bindings have a job for this version. The expand count must not include foreign jobs.
+        compose.onNode(hasText("个上传任务", substring = true) and withinVersion, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasTestTag("note-upload-${original.id}") and withinVersion).assertExists()
+        for (hidden in listOf(otherAccount, otherServer, otherAccountAndServer, older)) {
+            compose.onNode(hasTestTag("note-upload-${hidden.id}") and withinVersion).assertDoesNotExist()
+            compose.onNode(hasTestTag("note-upload-resume-${hidden.id}") and withinVersion).assertDoesNotExist()
+        }
+        val unqueued = hasText("本机材料已齐备 · 尚未加入服务器上传队列") and withinVersion
+        compose.onNode(unqueued, useUnmergedTree = true).assertDoesNotExist()
+        val oldVersion = hasTestTag("material-version-${older.versionId}")
+        sheet.performScrollToNode(oldVersion)
+        compose.onNode(hasTestTag("note-upload-${older.id}") and hasAnyAncestor(oldVersion)).assertExists()
+        compose.onNode(hasTestTag("note-upload-${original.id}") and hasAnyAncestor(oldVersion)).assertDoesNotExist()
+
+        compose.runOnIdle { current = null }
+        sheet.performScrollToNode(version)
+        compose.onNode(unqueued, useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("材料上传") and withinVersion, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasText("个上传任务", substring = true) and withinVersion, useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun saveFailureThenReviewThenLocalSavedIsTheOnlyTopStatusPriority() {
         var saved by mutableStateOf(true)
         var saveFailed by mutableStateOf(true)

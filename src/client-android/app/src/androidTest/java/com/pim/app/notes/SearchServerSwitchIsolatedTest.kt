@@ -81,7 +81,7 @@ class SearchServerSwitchIsolatedTest : IsolatedSearchActivityFixture() {
         val b = summary(second)
         control("hold", "current-note")
         try {
-            click("note-fulltext-result-" + first.id)
+            openResult(first.id)
             awaitCounter("heldReads", a.getInt("heldReads") + 1)
             login(user, second, switchServer = true)
             assertSameSubjectOnOtherServer(subject, second)
@@ -100,12 +100,20 @@ class SearchServerSwitchIsolatedTest : IsolatedSearchActivityFixture() {
         assertEquals(b.getInt("currentReads"), summary(second).getInt("currentReads"))
         assertEquals(b.getInt("materialReads"), summary(second).getInt("materialReads"))
 
+        record("old-cloud-open-discarded", JSONObject().put("sameSubject", true).put("differentOrigins", true)
+            .put("heldVersionAt", "A").put("newServerOldReads", 0).put("oldLocalBinding", false)
+            .put("oldLocalFile", false).put("oldNavigation", false))
         openSearch()
         submit(termB)
         awaitResults(setOf(next.id))
-        click("note-fulltext-result-" + next.id)
+        openResult(next.id)
         val landed = hasTestTag("note-search-hit-block-" + next.blockId)
-        compose.waitUntil(30_000) { compose.onAllNodes(landed, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(landed, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() ||
+                (notesModel.message.value != null && !notesModel.busy.value)
+        }
+        assertTrue("显式打开乙服命中应安装对应正文并定位乙服块；当前提示=" + notesModel.message.value,
+            compose.onAllNodes(landed, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         val document = NoteFileStore(File(context.noBackupFilesDir, "notes")).read(next.id)
         assertTrue(document.blocks.any { it.string("id") == next.blockId && it.string("text").contains(termB) })
         assertFalse(document.blocks.any { it.string("text").contains(termA) })

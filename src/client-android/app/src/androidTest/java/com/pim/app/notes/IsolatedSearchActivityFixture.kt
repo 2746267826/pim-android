@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,7 +25,6 @@ import com.pim.app.MainActivity
 import androidx.lifecycle.ViewModelProvider
 import com.pim.app.mobile.sync.SyncDepsEntryPoint
 import dagger.hilt.android.EntryPointAccessors
-import java.io.File
 import com.pim.core.settings.PimServerEndpoints
 import java.time.Instant
 import okhttp3.HttpUrl
@@ -113,6 +114,12 @@ abstract class IsolatedSearchActivityFixture {
 
     protected fun click(tag: String) {
         compose.onNode(hasTestTag(tag) and hasClickAction()).performScrollTo().performClick()
+    }
+
+    /** The accessibility click activates the visible card even while a transient snackbar overlaps its center. */
+    protected fun openResult(id: String) {
+        compose.onNode(hasTestTag("note-fulltext-result-" + id) and hasClickAction())
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
     protected fun awaitResults(expected: Set<String>) {
@@ -270,6 +277,5 @@ abstract class IsolatedSearchActivityFixture {
     protected fun record(name: String, observation: JSONObject) {
         val safe = JSONObject().put("case", name).put("observation", observation).toString()
         android.util.Log.i("PimSearchQA", safe)
-        File(context.filesDir, "search-acceptance.jsonl").appendText(safe + "\n")
     }
 }

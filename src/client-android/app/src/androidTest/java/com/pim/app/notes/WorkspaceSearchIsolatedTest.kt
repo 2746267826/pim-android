@@ -50,25 +50,80 @@ class WorkspaceSearchIsolatedTest : IsolatedSearchActivityFixture() {
             assertEquals(expected["event"], hits.single { it.domain == "event" }.eventOccurrence?.eventId)
             assertTrue(hits.all { it.fieldLocations.orEmpty().any { loc -> loc.field == "title" } })
 
-            // The formal Android declaration currently omits the optional revision argument.
-            // Probe the published HTTP operation using this isolated subject on this exact origin.
-            val notesPage = checkNotNull(api.search(keyword, scope = "note", page = 1, pageSize = 2).data)
+            val ts = at("2026-12-01T08:00:00Z")
+            val extraNote = seed(user, keyword, "body", "纯笔记兼容对照", ts, ts)
+            val notesPage = checkNotNull(api.search(keyword, scope = "notes", page = 1, pageSize = 1).data)
             val revision = checkNotNull(notesPage.resultSetRevision)
-            val url = (origin() + "/api/v1/search").toHttpUrl().newBuilder()
-                .addQueryParameter("q", keyword).addQueryParameter("scope", "all")
-                .addQueryParameter("page", "2").addQueryParameter("pageSize", "2")
-                .addQueryParameter("resultSetRevision", revision).build()
-            val access = checkNotNull(sessions.getAccessTokenForServer(base))
-            val request = Request.Builder().url(url).header("Authorization", "Bearer " + access).build()
-            qaClient.newCall(request).execute().use { response ->
-                val code = JSONObject(checkNotNull(response.body).string()).getInt("code")
-                assertTrue("a pure-note revision cannot authorize a different result window", code != 0)
-                record("published-cross-domain-pages", JSONObject()
-                    .put("firstCount", first.items.size).put("secondCount", second.items.size)
-                    .put("allDomains", true).put("pureNoteRevisionPresent", true)
-                    .put("aggregateRevisionPresent", first.resultSetRevision != null)
-                    .put("foreignScopeRevisionHttp", response.code).put("foreignScopeRevisionCode", code))
+            val legacyNext = checkNotNull(api.search(keyword, scope = "notes", page = 2, pageSize = 1).data)
+            assertEquals(2, notesPage.totalCount)
+            val expectedNotes = setOf(expected.getValue("note"), extraNote.id)
+            assertEquals(expectedNotes, setOf(notesPage.items.single().id, legacyNext.items.single().id))
+            val (validHttp, validBody) = versionedPage(keyword, "notes", 2, 1, revision)
+            assertEquals(200, validHttp)
+            assertEquals(0, validBody.getInt("code"))
+            val validData = validBody.getJSONObject("data")
+            assertEquals(revision, validData.getString("resultSetRevision"))
+            assertEquals(legacyNext.items.single().id, validData.getJSONArray("items").getJSONObject(0).getString("id"))
+
+            val firstWithVersion = versionedPage(keyword, "notes", 1, 1, revision)
+            val malformed = versionedPage(keyword, "notes", 2, 1, "invalid-version")
+            for ((status, body) in listOf(firstWithVersion, malformed)) {
+                assertEquals(400, status)
+                assertEquals(40001, body.getInt("code"))
             }
+            val (status, body) = versionedPage(keyword, "all", 2, 1, revision)
+            val code = body.getInt("code")
+            assertTrue("a pure-note revision cannot authorize a different result window", code != 0)
+            record("published-cross-domain-pages", JSONObject()
+                .put("firstCount", first.items.size).put("secondCount", second.items.size)
+                .put("allDomains", true).put("pureNoteVersionedAndVersionlessPageMatch", true)
+                .put("pureNoteInvalidArgumentsCode", malformed.second.getInt("code"))
+                .put("aggregateRevisionPresent", first.resultSetRevision != null)
+                .put("foreignScopeRevisionHttp", status).put("foreignScopeRevisionCode", code))
+        }
+    }
+
+    // Probe the optional argument of the published HTTP contract until WorkspaceApi declares it.
+    private fun versionedPage(keyword: String, scope: String, page: Int, pageSize: Int, revision: String): Pair<Int, JSONObject> {
+        val url = (origin() + "/api/v1/search").toHttpUrl().newBuilder()
+            .addQueryParameter("q", keyword).addQueryParameter("scope", scope)
+            .addQueryParameter("page", page.toString()).addQueryParameter("pageSize", pageSize.toString())
+            .addQueryParameter("resultSetRevision", revision).build()
+        val access = checkNotNull(sessions.getAccessTokenForServer(base))
+        val req = Request.Builder().url(url).header("Authorization", "Bearer " + access).build()
+        return qaClient.newCall(req).execute().use { it.code to JSONObject(checkNotNull(it.body).string()) }
+    }
+
+    @Test
+    fun publishedPartialFailurePreservesHealthyGroupsAndTheFailedDomainCanRetryAlone() {
+        val keyword = "分组重试" + UUID.randomUUID().toString().take(8)
+        val seeded = seedThreeDomains(keyword)
+        val bound = BoundUploadSession(origin(), checkNotNull(sessions.snapshot().ownerId))
+        val api = clients.noteSearchApiService(bound)
+        qa("read-window", mapOf("action" to "fail-event", "key" to keyword))
+        runBlocking {
+            val partial = api.search(keyword, scope = "all", page = 1, pageSize = 20)
+            assertEquals(0, partial.code)
+            val data = checkNotNull(partial.data)
+            assertEquals(seeded.filterKeys { it != "event" }, data.items.associate { it.domain to it.id })
+            val failed = data.groups.single { it.domain == "event" }
+            val failure = checkNotNull(failed.failure)
+            assertTrue(failed.items.isEmpty() && failure.retryable && failure.correlationId.isNotBlank())
+            assertTrue(failure.message.isNotBlank() && failure.code.isNotBlank() && failure.code != "4001")
+            data.groups.filter { it.domain != "event" }.forEach { group ->
+                assertTrue(group.failure == null)
+                assertEquals(seeded[group.domain], group.items.single().id)
+            }
+            val retry = checkNotNull(api.search(keyword, scope = "event", page = 1, pageSize = 20).data)
+            assertEquals("event", retry.scope)
+            assertTrue(retry.groups.single().failure == null)
+            assertEquals(seeded["event"], retry.items.single().id)
+            val calls = searchCalls().filter { it.optString("q") == keyword }
+            assertEquals(listOf("all", "event"), calls.map { it.optString("scope") })
+            assertTrue(calls.all { it.optInt("status") == 200 })
+            record("published-partial-domain", JSONObject().put("http", 200)
+                .put("healthyDomains", "note,task").put("retryScope", "event")
+                .put("failureCode", failure.code).put("retryable", failure.retryable))
         }
     }
 
@@ -117,26 +172,44 @@ class WorkspaceSearchIsolatedTest : IsolatedSearchActivityFixture() {
     }
 
     @Test
-    fun currentTranscriptAndSummaryComeFromTheirOwnSourceAndOpenTheirReadingTarget() {
+    fun currentSummaryOpensItsOwnHighlightedExcerpt() =
+        assertSourceLanding("summary", "note-search-excerpt-summary")
+
+    @Test
+    fun currentTranscriptOpensItsOwnAcceptedSegment() =
+        assertSourceLanding("transcript", "note-asr-search-excerpt")
+
+    private fun assertSourceLanding(field: String, landingTag: String) {
         login(user)
         val timestamp = at("2026-12-02T08:00:00Z")
-        for ((field, landingTag) in listOf("summary" to "note-search-excerpt-summary", "transcript" to "note-asr-search-excerpt")) {
-            val keyword = "来源" + UUID.randomUUID().toString().take(8)
-            val seeded = seed(user, keyword, field, "独立来源", timestamp, timestamp)
-            showMain()
-            openSearch()
-            val before = searchCalls().size
-            submit(keyword)
-            awaitResults(setOf(seeded.id))
-            val response = awaitSearch(before, "同版服务未返回指定来源") { it.optString("q") == keyword }
-            val locations = checkNotNull(response.item(seeded.id)).locations()
-            assertTrue(locations.any { it.field == field })
-            assertFalse(locations.any { it.field == "title" || it.field == "body" })
-            click("note-fulltext-result-" + seeded.id)
-            val expected = hasTestTag(landingTag) and hasText(keyword, substring = true)
-            compose.waitUntil(25_000) { compose.onAllNodes(expected, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNode(expected, useUnmergedTree = true).assertIsDisplayed()
+        val keyword = "来源" + UUID.randomUUID().toString().take(8)
+        val seeded = seed(user, keyword, field, "独立来源", timestamp, timestamp)
+        openSearch()
+        val before = searchCalls().size
+        submit(keyword)
+        awaitResults(setOf(seeded.id))
+        val response = awaitSearch(before, "同版服务未返回指定来源") { it.optString("q") == keyword }
+        val locations = checkNotNull(response.item(seeded.id)).locations()
+        assertTrue(locations.any { it.field == field })
+        assertFalse(locations.any { it.field == "title" || it.field == "body" })
+        record("source-search-" + field, JSONObject().put("singleNoteMatch", true).put("field", field))
+        openResult(seeded.id)
+        val expected = hasTestTag(landingTag) and hasText(keyword, substring = true)
+        if (field == "transcript") {
+            val asr = model.asr
+            compose.waitUntil(25_000) {
+                compose.onAllNodes(expected, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() ||
+                    (compose.onAllNodes(hasTestTag("note-asr-search-target")).fetchSemanticsNodes().isNotEmpty() &&
+                        !asr.state.value.syncing && asr.state.value.message != null &&
+                        asr.state.value.tasks.none { it.noteId == seeded.id })
+            }
+            val state = asr.state.value
+            val task = state.tasks.singleOrNull { it.noteId == seeded.id && it.versionId == seeded.versionId }
+            assertTrue("应能读回源任务。任务数=${state.tasks.size}，处理提示=${state.message}", task != null)
         }
+        compose.waitUntil(20_000) { compose.onAllNodes(expected, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(expected, useUnmergedTree = true).assertIsDisplayed()
+        record("source-landing-" + field, JSONObject().put("correctExcerptVisible", true))
     }
 
     private fun seedThreeDomains(keyword: String): Map<String, String> {

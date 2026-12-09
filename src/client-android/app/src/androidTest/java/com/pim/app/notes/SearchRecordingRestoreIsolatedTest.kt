@@ -41,7 +41,7 @@ class SearchRecordingRestoreIsolatedTest : IsolatedSearchActivityFixture() {
         try {
             staging.writeBytes(sentinel)
             val initialReads = summary().getInt("currentReads")
-            click("note-fulltext-result-" + id)
+            openResult(id)
             awaitRestoreAttempt(initialReads, notesModel)
             assertFalse("a failed installation must leave the editor closed",
                 compose.onAllNodes(hasTestTag("note-document")).fetchSemanticsNodes().isNotEmpty())
@@ -51,8 +51,10 @@ class SearchRecordingRestoreIsolatedTest : IsolatedSearchActivityFixture() {
         } finally {
             if (staging.isFile && staging.readBytes().contentEquals(sentinel)) check(staging.delete())
         }
+        record("recording-first-failure", org.json.JSONObject().put("bodyInstalled", false)
+            .put("archivePresent", archive.exists()).put("priorBytesIntact", true))
         val readsAtRetry = summary().getInt("currentReads")
-        click("note-fulltext-result-" + id)
+        openResult(id)
         awaitRestoreAttempt(readsAtRetry, notesModel)
         assertTrue("解除 staging 故障后，同一命中应恢复正文和原录音；实际提示：" + notesModel.message.value,
             File(root, id + "/note.json").isFile)

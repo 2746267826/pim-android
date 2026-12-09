@@ -389,6 +389,11 @@ class NotesViewModelSearchTest {
         model.open(a)
         awaitUntil { model.selectedId.value == a }
         assertEquals(r2.revision, model.notes.state.value.documents.getValue(a).revision)
+        val reopened = NoteRepository(context)
+        runBlocking { reopened.initialize() }
+        assertEquals(r2.source, reopened.state.value.documents.getValue(a).source)
+        assertEquals(history, reopened.state.value.editHistory[a])
+        assertEquals(r2.revision, reopened.state.value.savedRevisions[a])
     }
 
     @Test
@@ -425,6 +430,15 @@ class NotesViewModelSearchTest {
 
     @Test
     fun movingTheIndexedBlockBeforeOpenCannotHighlightADifferentBlockWithTheSameWord() {
+        checkMovedBlockBeforeOpen("本机插入的不同段落也有唯一词")
+    }
+
+    @Test
+    fun insertingAnUnmatchedBlockBeforeTheOriginalHitDoesNotClaimTheOldOrdinal() {
+        checkMovedBlockBeforeOpen("新段没有服务端的检索内容")
+    }
+
+    private fun checkMovedBlockBeforeOpen(insertedText: String) {
         val indexed = markdownBlock("正式命中的唯一词段落")
         val note = NoteDocument.create().withBlocks(listOf(markdownBlock("开头"), indexed))
         installCloudFixture(note)
@@ -437,7 +451,7 @@ class NotesViewModelSearchTest {
         model.searchNotes("唯一词", NoteSearchMatch.All, NoteSearchSort.Relevance)
         awaitUntil { model.noteSearchState.value.items.singleOrNull()?.index == 2 && !model.noteSearchState.value.loading }
         val hit = model.noteSearchState.value.items.single()
-        val inserted = markdownBlock("本机插入的不同段落也有唯一词")
+        val inserted = markdownBlock(insertedText)
         model.notes.update(note.id) { it.withBlocks(listOf(it.blocks.first(), inserted, indexed)) }
         val local = model.notes.state.value.documents.getValue(note.id)
         var destination: NativeNoteSearchTarget? = null
@@ -445,6 +459,9 @@ class NotesViewModelSearchTest {
         val landing = resolveNoteSearchLanding(local, checkNotNull(destination))
         assertFalse("an ordinal collision must not highlight the inserted block", landing.status == NoteSearchLandingStatus.Found &&
             landing.blockId == inserted.string("id"))
+        if (landing.status == NoteSearchLandingStatus.Found) {
+            assertEquals("only the original matching block may be highlighted", indexed.string("id"), landing.blockId)
+        }
         assertEquals(local.source, model.notes.state.value.documents.getValue(note.id).source)
     }
 

@@ -121,17 +121,7 @@ class CloudNoteWebContinuationGoldenTest {
         File(notesRoot, ".cloud-staging").deleteRecursively()
         val blocker = File(notesRoot, ".cloud-staging").apply { writeText("blocked") }
 
-        val auth = TokenManager(object : SecurePreferencesFactory {
-            override fun open() = context.getSharedPreferences("cloud-transaction-${System.nanoTime()}", Context.MODE_PRIVATE)
-        }, nowMillis = { 1_000L })
-        val settings = ServerSettingsStore(context, auth)
-        settings.setBaseUrl(server.url("/api/v1/").toString())
-        val origin = com.pim.core.settings.PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
-        assertTrue(auth.saveOwned("transaction-access", "transaction-refresh", Long.MAX_VALUE, origin, golden.noteId, "golden"))
-        server.dispatcher = golden.dispatcher
-        val provider = ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings)
-        val repository = CloudNoteRepository(context, provider, auth, settings)
-        repository.refresh()
+        val repository = readyForRestore(context, golden)
 
         try {
             repository.restore(golden.noteId)
@@ -157,6 +147,57 @@ class CloudNoteWebContinuationGoldenTest {
         }
         assertTrue(repository.hasReadOnlyRecordingArchive(golden.noteId))
         assertArrayEquals(unrelatedBytes, File(notesRoot, "${unrelated.id}/note.json").readBytes())
+    }
+
+    @Test
+    fun retryCanRecoverAnArchiveLeftByAnEarlierInstallationAndPreservesDifferentBytes() = runBlocking {
+        val golden = loadGoldenOrSkip()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val noteFolder = File(context.noBackupFilesDir, "notes/${golden.noteId}")
+        val archive = File(context.noBackupFilesDir, "cloud-recording-archives/${golden.noteId}")
+        check(!noteFolder.exists() && !archive.exists())
+        val recordings = golden.materials.filterKeys { it.startsWith("recordings/") }
+        recordings.forEach { (path, contents) ->
+            val file = File(archive, path)
+            check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
+            file.writeBytes(contents)
+        }
+        val chunk = recordings.keys.first { it.endsWith(".wav") }
+        val existing = File(archive, chunk)
+        val differentBytes = recordings.getValue(chunk).clone()
+        differentBytes[differentBytes.lastIndex] = (differentBytes.last().toInt() xor 1).toByte()
+        existing.writeBytes(differentBytes)
+
+        val repository = readyForRestore(context, golden)
+        val conflicting = runCatching { repository.restore(golden.noteId) }
+        assertTrue("a different pre-existing recording must not be attached to the cloud note", conflicting.isFailure)
+        assertFalse(noteFolder.exists())
+        recordings.forEach { (path, contents) ->
+            assertArrayEquals(if (path == chunk) differentBytes else contents, File(archive, path).readBytes())
+        }
+
+        // Recreate the exact orphaned archive left by the earlier client after its body write failed.
+        existing.writeBytes(recordings.getValue(chunk))
+        val restored = readyForRestore(context, golden).restore(golden.noteId)
+        assertEquals(golden.blockIds, restored.blocks.map { it.string("id") })
+        assertEquals(restored.source, NoteFileStore(noteFolder.parentFile!!).read(golden.noteId).source)
+        recordings.forEach { (path, contents) -> assertArrayEquals(contents, File(archive, path).readBytes()) }
+        golden.materials.filterKeys { it.startsWith("assets/") }.forEach { (path, contents) ->
+            assertArrayEquals(contents, File(noteFolder, path).readBytes())
+        }
+    }
+
+    private suspend fun readyForRestore(context: Context, golden: Golden): CloudNoteRepository {
+        val auth = TokenManager(object : SecurePreferencesFactory {
+            override fun open() = context.getSharedPreferences("cloud-transaction-${System.nanoTime()}", Context.MODE_PRIVATE)
+        }, nowMillis = { 1_000L })
+        val settings = ServerSettingsStore(context, auth)
+        settings.setBaseUrl(server.url("/api/v1/").toString())
+        val origin = com.pim.core.settings.PimServerEndpoints.from(settings.getBaseUrl()).trustedOrigin
+        assertTrue(auth.saveOwned("transaction-access", "transaction-refresh", Long.MAX_VALUE, origin, golden.noteId, "golden"))
+        server.dispatcher = golden.dispatcher
+        val provider = ApiClientProvider(OkHttpClient(), Json { ignoreUnknownKeys = true }, settings)
+        return CloudNoteRepository(context, provider, auth, settings).also { it.refresh() }
     }
 
     private fun loadGoldenOrSkip(): Golden {

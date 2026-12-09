@@ -47,6 +47,15 @@ private val resumableUploadPhases = setOf(
 internal fun uploadResumeLabel(phase: NoteUploadPhase): String =
     if (phase == NoteUploadPhase.WaitingForNetwork) "立即重试此版本" else "核对此版本并继续"
 
+@Composable
+internal fun rememberUploadJobsForTarget(uploads: NoteUploadsState, target: NoteUploadTarget?): List<NoteUploadJob> {
+    val binding = target?.binding
+    return remember(uploads.jobs, binding) {
+        if (binding == null) emptyList()
+        else uploads.jobs.filter { it.ownerId == binding.ownerId && it.serverIdentity == binding.serverIdentity }
+    }
+}
+
 internal fun NoteUploadJob.cardVisibility(
     target: NoteUploadTarget?,
     busy: Boolean,

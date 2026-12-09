@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -20,6 +21,7 @@ import androidx.test.rule.GrantPermissionRule
 import androidx.work.WorkManager
 import com.pim.app.MainActivity
 import com.pim.app.recording.*
+import com.pim.app.ui.settings.SettingsViewModel
 import com.pim.core.auth.*
 import com.pim.core.contract.NoteProcessingChainState
 import com.pim.core.contract.NoteProcessingState
@@ -42,6 +44,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -51,6 +57,8 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -134,23 +142,224 @@ class NativeNoteUploadTest {
     @Test fun accountSwitchPausesOldIntentThenOriginalOwnerCanExplicitlyResumeSameVersion() {
         login("notes-qa-alice")
         val (_, versionId) = prepare(false)
+        val materials = NoteMaterialStore.at(context.noBackupFilesDir)
+        val source = materials.uploadSnapshot(versionId)
         qa("fault?kind=part"); submit(versionId)
         val captured = awaitPhase(versionId, NoteUploadPhase.WaitingForNetwork)
         login("notes-qa-bob")
         val paused = awaitPhase(versionId, NoteUploadPhase.NeedsLogin)
         assertEquals(captured.ownerId, paused.ownerId); assertEquals(captured.serverIdentity, paused.serverIdentity)
         val bob = freshTokens().snapshot(); assertNotEquals(captured.ownerId, bob.ownerId)
+        assertEquals(captured.serverIdentity, bob.serverIdentity)
         try { runBlocking { reader().getNoteMaterialVersion(versionId) }; fail("Another account must not read the version") }
         catch (error: retrofit2.HttpException) { assertEquals(404, error.code()) }
         showLibrary(); showUploadHistory()
-        compose.onNodeWithTag("note-upload-${captured.id}").performScrollTo(); shot("owner-paused")
+        compose.onNodeWithTag("note-upload-history-scope-all").assertIsDisplayed()
+        assertUploadHidden(captured.id)
+        assertEquals(paused, jobs.read(captured.id))
+        assertEquals(source, materials.uploadSnapshot(versionId))
         compose.onNodeWithTag("note-upload-history-close").performClick()
         login("notes-qa-alice"); showLibrary()
         showUploadHistory()
+        assertEquals(NoteUploadPhase.NeedsLogin, jobs.read(captured.id).phase)
         compose.onNodeWithTag("note-upload-resume-${captured.id}").performScrollTo().performClick()
         val complete = awaitPhase(versionId, NoteUploadPhase.Uploaded)
         assertEquals(captured.id, complete.id); assertEquals(captured.ownerId, complete.ownerId)
-        assertEquals("Uploaded", runBlocking { reader().getNoteMaterialVersion(versionId).data!!.upload.phase })
+        val remote = runBlocking { reader().getNoteMaterialVersion(versionId).data!! }
+        assertEquals("Uploaded", remote.upload.phase)
+        assertEquals(source.inputJson, remote.inputJson)
+        assertEquals(source.manifestJson, remote.manifestJson)
+        assertEquals(source.files.map { it.sha256 }, remote.upload.files.map { it.sha256 })
+    }
+
+    @Test fun sameAccountOnAnotherServerCannotSeePendingJobInOpenNoteOrAllHistory() {
+        login("notes-qa-alice")
+        val (_, versionId) = prepare(false)
+        val materials = NoteMaterialStore.at(context.noBackupFilesDir)
+        val source = materials.uploadSnapshot(versionId)
+        qa("fault?kind=part&versionId=$versionId&count=0")
+        submit(versionId)
+        val job = awaitPhase(versionId, NoteUploadPhase.WaitingForNetwork)
+        showLibrary()
+        val openHistory = "note-upload-issue-${source.noteId}"
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag(openHistory))
+        compose.onNodeWithTag(openHistory).performClick()
+        compose.onNodeWithTag("note-upload-pause-${job.id}").performScrollTo().performClick()
+        val paused = awaitPhase(versionId, NoteUploadPhase.Paused)
+        compose.onNodeWithTag("note-upload-resume-${job.id}").performScrollTo().assertIsEnabled()
+
+        withSecondServerFor(job) { otherBase ->
+            assertEquals(job.ownerId, signInWithoutLeavingPage(job.ownerName, otherBase).ownerId)
+            compose.onNodeWithTag("note-upload-history-note-${job.noteId}").assertIsDisplayed()
+            assertUploadHidden(job.id)
+            compose.onNodeWithTag("note-upload-history-all").performClick()
+            compose.onNodeWithTag("note-upload-history-scope-all").assertIsDisplayed()
+            assertUploadHidden(job.id)
+            assertEquals(paused, jobs.read(job.id))
+            assertEquals(source, materials.uploadSnapshot(versionId))
+            assertEquals(job.ownerId, signInWithoutLeavingPage(job.ownerName, base).ownerId)
+        }
+        assertEquals(paused, jobs.read(job.id))
+        qa("fault?kind=none")
+        compose.onNodeWithTag("note-upload-resume-${job.id}").performScrollTo().assertIsEnabled().performClick()
+        val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        assertEquals(job.id, uploaded.id)
+        assertEquals(job.ownerId, uploaded.ownerId)
+        assertEquals(job.serverIdentity, uploaded.serverIdentity)
+        val current = readCurrent(job.noteId)
+        assertEquals(versionId, current.upload.currentVersionId)
+        assertEquals(source.inputJson, current.inputJson)
+        assertEquals(source.manifestJson, current.manifestJson)
+        assertEquals(source.files.map { it.sha256 }, current.upload.files.map { it.sha256 })
+    }
+
+    private fun assertUploadHidden(id: String) {
+        compose.onNodeWithTag("note-upload-loading").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-reload").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-$id").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-resume-$id").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-pause-$id").assertDoesNotExist()
+    }
+
+    @Test fun openEditorMaterialVersionHidesOriginalUploadAfterAccountSwitch() {
+        val job = pauseUploadInEditor()
+        val source = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(job.versionId)
+        val bob = signInWithoutLeavingPage("notes-qa-bob", base)
+        assertEquals(job.serverIdentity, bob.serverIdentity)
+        assertNotEquals(job.ownerId, bob.ownerId)
+        try { runBlocking { reader().getNoteMaterialVersion(job.versionId) }; fail("Another account must not read the version") }
+        catch (error: retrofit2.HttpException) { assertEquals(404, error.code()) }
+        assertForeignEditorJobHidden(job, source)
+        resumeEditorUploadAsOriginalOwner(job, source)
+    }
+
+    @Test fun openEditorMaterialVersionHidesOriginalUploadOnAnotherServerWithSameOwner() {
+        val job = pauseUploadInEditor()
+        val source = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(job.versionId)
+        withSecondServerFor(job) { otherBase ->
+            val other = signInWithoutLeavingPage(job.ownerName, otherBase)
+            assertEquals(job.ownerId, other.ownerId)
+            assertNotEquals(job.serverIdentity, other.serverIdentity)
+            assertForeignEditorJobHidden(job, source)
+            resumeEditorUploadAsOriginalOwner(job, source)
+        }
+    }
+
+    private fun pauseUploadInEditor(): NoteUploadJob {
+        login("notes-qa-alice")
+        val (_, versionId) = prepare(false)
+        qa("fault?kind=part&versionId=$versionId&count=0")
+        submit(versionId)
+        val waiting = awaitPhase(versionId, NoteUploadPhase.WaitingForNetwork)
+        openMaterialVersions()
+        compose.onNodeWithTag("note-upload-pause-${waiting.id}").performScrollTo().assertIsEnabled().performClick()
+        val paused = awaitPhase(versionId, NoteUploadPhase.Paused)
+        awaitText("note-upload-${paused.id}", "r${paused.revision} · 后续上传已暂停")
+        compose.onNodeWithTag("note-upload-resume-${paused.id}").performScrollTo().assertIsEnabled()
+        return paused
+    }
+
+    private fun assertForeignEditorJobHidden(job: NoteUploadJob, source: NoteUploadSnapshot) {
+        val version = hasTestTag("material-version-${job.versionId}")
+        compose.onNodeWithTag("material-version-sheet").performScrollToNode(version)
+        // The local version still has its own revision. No upload row may expose a second one.
+        val withinVersion = hasAnyAncestor(version)
+        compose.onNode(hasText("r${job.revision} · 本机材料已齐备") and withinVersion, useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithTag("note-upload-${job.id}", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNode(hasText("r${job.revision} · 任务绑定原账号和服务器") and withinVersion, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasText("本机材料已齐备 · 尚未加入服务器上传队列") and withinVersion, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("note-upload-resume-${job.id}").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-pause-${job.id}").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-receipt-refresh-${job.id}").assertDoesNotExist()
+        assertEquals(job, jobs.read(job.id))
+        assertEquals(source, NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(job.versionId))
+    }
+
+    private fun resumeEditorUploadAsOriginalOwner(job: NoteUploadJob, source: NoteUploadSnapshot) {
+        val original = signInWithoutLeavingPage(job.ownerName, base)
+        assertEquals(job.ownerId, original.ownerId)
+        assertEquals(job.serverIdentity, original.serverIdentity)
+        awaitText("note-upload-${job.id}", "r${job.revision} · 后续上传已暂停")
+        assertEquals(job, jobs.read(job.id))
+        qa("fault?kind=none")
+        compose.onNodeWithTag("note-upload-resume-${job.id}").performScrollTo().assertIsEnabled().performClick()
+        val uploaded = awaitPhase(job.versionId, NoteUploadPhase.Uploaded)
+        assertEquals(job.id, uploaded.id)
+        assertEquals(listOf(job.id), jobs.jobs().filter { it.versionId == job.versionId }.map { it.id })
+        val current = readCurrent(job.noteId)
+        assertEquals(job.versionId, current.upload.currentVersionId)
+        assertEquals(source.inputJson, current.inputJson)
+        assertEquals(source.manifestJson, current.manifestJson)
+        assertEquals(source.files.map { it.sha256 }, current.upload.files.map { it.sha256 })
+    }
+
+    // Use the production settings actions while the library dialog or editor sheet stays open.
+    private fun signInWithoutLeavingPage(username: String, url: String): AuthSessionSnapshot {
+        val sessions = EntryPointAccessors.fromApplication(context, NotesQaEntryPoint::class.java).tokens()
+        compose.runOnUiThread {
+            val settings = ViewModelProvider(compose.activity)[SettingsViewModel::class.java]
+            settings.updateApiAddress(url)
+            settings.login(username, "password123")
+        }
+        val origin = PimServerEndpoints.from(url).trustedOrigin
+        compose.waitUntil(20_000) {
+            val session = sessions.snapshot()
+            session.serverIdentity == origin && session.ownerName == username
+        }
+        return sessions.snapshot()
+    }
+
+    private fun withSecondServerFor(job: NoteUploadJob, test: (String) -> Unit) {
+        MockWebServer().use { other ->
+            other.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.method != "POST" || request.path != "/api/v1/auth/login") return MockResponse().setResponseCode(404)
+                    val username = Json.parseToJsonElement(request.body.readUtf8()).jsonObject.string("username")
+                    if (username != job.ownerName) return MockResponse().setResponseCode(401)
+                    return MockResponse().setHeader("Content-Type", "application/json").setBody(
+                        """{"code":0,"message":"OK","timestamp":"2026-01-01T00:00:00Z","data":{"accessToken":"qa-b-access","refreshToken":"qa-b-refresh","expiresAt":"2099-01-01T00:00:00Z","user":{"id":"${job.ownerId}","username":"$username","role":"User"}}}""",
+                    )
+                }
+            }
+            other.start()
+            val otherBase = other.url("/api/v1/").toString()
+            assertNotEquals(job.serverIdentity, PimServerEndpoints.from(otherBase).trustedOrigin)
+            test(otherBase)
+        }
+    }
+
+    @Test fun uploadHistoryReadFailureKeepsOwnersRowAndReloadsSameFixedMaterialFromTheDialog() {
+        login("notes-qa-alice")
+        val (model, versionId) = prepare(false)
+        val materials = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = materials.uploadSnapshot(versionId)
+        submit(versionId)
+        val job = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        showLibrary()
+        runBlocking { model.uploads.reload() }
+        showUploadHistory()
+        val card = "note-upload-${job.id}"
+        fun checkOwnerRow() {
+            compose.onNodeWithTag(card).performScrollTo().assertIsDisplayed()
+            assertTrue(textOf(card).contains("r${job.revision}"))
+            assertTrue(textOf(card).contains("服务器已接收完整材料"))
+        }
+        val directory = File(context.noBackupFilesDir, "note-uploads").toPath()
+        val original = Files.getPosixFilePermissions(directory)
+        try {
+            Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("--x------"))
+            runBlocking { model.uploads.reload() }
+            assertTrue(model.uploads.state.value.loadFailed)
+            checkOwnerRow()
+            compose.onNodeWithTag("note-upload-reload").performScrollTo().assertIsDisplayed()
+        } finally {
+            Files.setPosixFilePermissions(directory, original)
+        }
+        compose.onNodeWithTag("note-upload-reload").performClick()
+        compose.waitUntil(15_000) { !model.uploads.state.value.loadFailed }
+        checkOwnerRow()
+        assertEquals(job, jobs.read(job.id))
+        assertEquals(snapshot, materials.uploadSnapshot(versionId))
     }
 
     @Test fun recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself() {
@@ -1512,9 +1721,13 @@ class NativeNoteUploadTest {
         bitmap.recycle()
     }.toByteArray()
 
-    private fun submit(versionId: String) {
+    private fun openMaterialVersions() {
         compose.onNodeWithContentDescription("更多文档操作").performClick()
         compose.onNodeWithTag("note-material-versions").performClick()
+    }
+
+    private fun submit(versionId: String) {
+        openMaterialVersions()
         compose.onNodeWithTag("material-upload-$versionId").performScrollTo().performClick()
         compose.onNodeWithTag("note-upload-submit").assertIsNotEnabled()
         shot("consent")

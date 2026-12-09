@@ -12,6 +12,7 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.theme.PimTheme
+import com.pim.core.network.BoundUploadSession
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +34,7 @@ class NoteA03CleanupTest {
                     onOpen = {},
                     onExit = null,
                     uploads = NoteUploadsState(loaded = true, jobs = listOf(job)),
+                    currentTarget = NoteUploadTarget(BoundUploadSession(job.serverIdentity, job.ownerId), job.ownerName),
                 )
             }
         }
@@ -267,6 +269,112 @@ class NoteA03CleanupTest {
 
         compose.onNodeWithTag("note-upload-history-all").performClick()
         compose.onNodeWithTag("note-upload-${uploaded.id}").assertExists()
+    }
+
+    @Test fun historyCountRowsAndActionsFollowTheBindingWhileTheDialogIsOpen() {
+        val note = document("归属回归")
+        fun pending() = uploadJob(note.id, NoteUploadPhase.WaitingForNetwork).copy(revision = note.revision)
+        val original = pending()
+        val otherAccount = pending().copy(ownerId = "00000000-0000-0000-0000-0000000000bb")
+        val otherServer = pending().copy(serverIdentity = "https://other.example.test")
+        val jobs = listOf(original, otherAccount, otherServer)
+        fun target(job: NoteUploadJob) = NoteUploadTarget(BoundUploadSession(job.serverIdentity, job.ownerId), job.ownerName)
+        var current by mutableStateOf<NoteUploadTarget?>(target(original))
+        var readFailed by mutableStateOf(false)
+        var resumed: String? = null
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = state(note), selectedId = null, recording = RecordingState(), busy = false,
+                    onCreate = {}, onOpen = {}, onExit = null,
+                    uploads = NoteUploadsState(loaded = true, jobs = jobs, loadFailed = readFailed),
+                    currentTarget = current, onResumeUpload = { resumed = it },
+                    onReloadUploads = { readFailed = false },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-top-more").performClick()
+        compose.onNodeWithTag("notes-upload-history-open").assertTextContains("上传记录 · 1 个").performClick()
+        fun assertOnly(expected: NoteUploadJob?) {
+            for (job in jobs) {
+                val row = compose.onNodeWithTag("note-upload-${job.id}")
+                val resume = compose.onNodeWithTag("note-upload-resume-${job.id}")
+                if (job == expected) {
+                    row.performScrollTo().assertIsDisplayed()
+                    resume.performScrollTo().assertIsEnabled().performClick()
+                    compose.runOnIdle { assertEquals(job.id, resumed) }
+                } else {
+                    row.assertDoesNotExist()
+                    resume.assertDoesNotExist()
+                    compose.onNodeWithTag("note-upload-pause-${job.id}").assertDoesNotExist()
+                }
+            }
+        }
+        assertOnly(original)
+        compose.runOnIdle { readFailed = true }
+        assertOnly(original)
+        compose.onNodeWithTag("note-upload-reload").performScrollTo().performClick()
+        compose.onNodeWithTag("note-upload-reload").assertDoesNotExist()
+        assertOnly(original)
+        compose.runOnIdle { current = target(otherAccount) }
+        assertOnly(otherAccount)
+        compose.runOnIdle { current = target(otherServer) }
+        assertOnly(otherServer)
+        compose.runOnIdle { current = null }
+        assertOnly(null)
+        compose.onNodeWithText("暂无上传记录").assertIsDisplayed()
+        compose.runOnIdle { current = target(original) }
+        assertOnly(original)
+    }
+
+    @Test fun materialVersionQueueHintRowsAndCountUseOnlyTheVersionAndActiveBinding() {
+        val note = document("材料版本归属").nextRevision()
+        val original = uploadJob(note.id, NoteUploadPhase.Paused).copy(revision = note.revision)
+        val otherAccount = original.copy(id = newNoteId(), ownerId = newNoteId())
+        val otherServer = original.copy(id = newNoteId(), serverIdentity = "https://other.example.test")
+        val otherAccountAndServer = otherAccount.copy(id = newNoteId(), serverIdentity = otherServer.serverIdentity)
+        val older = original.copy(id = newNoteId(), versionId = newNoteId(), revision = note.revision - 1)
+        val uploads = listOf(otherAccount, otherServer, otherAccountAndServer, original, older)
+        val versions = listOf(original, older).map {
+            NoteMaterialEntry(it.versionId, note.id, it.revision, it.createdAtMillis, NoteMaterialPhase.Ready)
+        }
+        var current by mutableStateOf<NoteUploadTarget?>(
+            NoteUploadTarget(BoundUploadSession(original.serverIdentity, original.ownerId), original.ownerName),
+        )
+        compose.setContent {
+            PimTheme {
+                NoteMaterialsSheet(
+                    note, emptyList(), NoteMaterialsState(loaded = true, entries = versions), busy = false,
+                    onDismiss = {}, onRetry = {}, onExport = {},
+                    uploads = NoteUploadsState(loaded = true, jobs = uploads), target = current,
+                )
+            }
+        }
+
+        val sheet = compose.onNodeWithTag("material-version-sheet")
+        val version = hasTestTag("material-version-${original.versionId}")
+        val withinVersion = hasAnyAncestor(version)
+        sheet.performScrollToNode(version)
+        // Four bindings have a job for this version. The expand count must not include foreign jobs.
+        compose.onNode(hasText("个上传任务", substring = true) and withinVersion, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasTestTag("note-upload-${original.id}") and withinVersion).assertExists()
+        for (hidden in listOf(otherAccount, otherServer, otherAccountAndServer, older)) {
+            compose.onNode(hasTestTag("note-upload-${hidden.id}") and withinVersion).assertDoesNotExist()
+            compose.onNode(hasTestTag("note-upload-resume-${hidden.id}") and withinVersion).assertDoesNotExist()
+        }
+        val unqueued = hasText("本机材料已齐备 · 尚未加入服务器上传队列") and withinVersion
+        compose.onNode(unqueued, useUnmergedTree = true).assertDoesNotExist()
+        val oldVersion = hasTestTag("material-version-${older.versionId}")
+        sheet.performScrollToNode(oldVersion)
+        compose.onNode(hasTestTag("note-upload-${older.id}") and hasAnyAncestor(oldVersion)).assertExists()
+        compose.onNode(hasTestTag("note-upload-${original.id}") and hasAnyAncestor(oldVersion)).assertDoesNotExist()
+
+        compose.runOnIdle { current = null }
+        sheet.performScrollToNode(version)
+        compose.onNode(unqueued, useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("材料上传") and withinVersion, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasText("个上传任务", substring = true) and withinVersion, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun saveFailureThenReviewThenLocalSavedIsTheOnlyTopStatusPriority() {

@@ -5,9 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -197,7 +195,7 @@ class NoteStorageFailureRetryUiTest {
         )
     }
 
-    @Test fun uploadHistoryReadFailureKeepsJobAndReloadsSameFixedMaterialFromTheDialog() {
+    @Test fun uploadHistoryReadFailureKeepsForeignJobOnDiskAndHiddenAfterDialogReload() {
         requirePosixPermissions(notesRoot)
         compose.waitUntil(15_000) { compose.activity.model.notes.state.value.loaded }
         val activity = compose.activity
@@ -215,6 +213,8 @@ class NoteStorageFailureRetryUiTest {
 
         val jobs = NoteUploadStore.at(app.noBackupFilesDir)
         val created = jobs.create(snapshot, "https://synthetic.invalid", "11111111-1111-4111-8111-111111111111", "测试账号")
+        val binding = activity.model.uploads.target()?.binding
+        assertFalse(binding != null && binding.ownerId == created.ownerId && binding.serverIdentity == created.serverIdentity)
         createdJobs += created.id
         val job = jobs.update(created.id) {
             it.copy(phase = NoteUploadPhase.Uploaded, uploadedBytes = it.totalBytes)
@@ -239,23 +239,13 @@ class NoteStorageFailureRetryUiTest {
         compose.onNodeWithTag("notes-upload-history-open").performClick()
         compose.onNodeWithTag("note-upload-history").assertIsDisplayed()
         compose.onNodeWithText("部分上传任务无法读取，原文件保留；其余任务继续处理。").assertIsDisplayed()
-        compose.onNodeWithTag("note-upload-${job.id}").assertIsDisplayed()
-        compose.onNode(
-            hasText("r${job.revision}", substring = true) and
-                hasAnyAncestor(hasTestTag("note-upload-${job.id}")),
-            useUnmergedTree = true,
-        ).assertExists()
+        compose.onNodeWithTag("note-upload-${job.id}").assertDoesNotExist()
 
         restorePermissions(uploadsRoot, requireNotNull(restoreModes[uploadsRoot]))
         compose.onNodeWithTag("note-upload-reload").performClick()
         compose.waitUntil(15_000) { !compose.activity.model.uploads.state.value.loadFailed }
         assertSame(activity, compose.activity)
-        compose.onNodeWithTag("note-upload-${job.id}").assertIsDisplayed()
-        compose.onNode(
-            hasText("r${job.revision}", substring = true) and
-                hasAnyAncestor(hasTestTag("note-upload-${job.id}")),
-            useUnmergedTree = true,
-        ).assertExists()
+        compose.onNodeWithTag("note-upload-${job.id}").assertDoesNotExist()
         val restored = compose.activity.model.uploads.state.value.jobs.single { it.id == job.id }
         assertEquals(job.versionId, restored.versionId)
         assertEquals(job.inputSha256, restored.inputSha256)

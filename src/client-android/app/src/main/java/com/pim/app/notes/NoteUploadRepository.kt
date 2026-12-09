@@ -34,6 +34,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val autoSubmitLock = Mutex()
     private val mutableState = MutableStateFlow(NoteUploadsState())
     val state = mutableState.asStateFlow()
+    internal val sessionIdentityChanges = sessions.sessionIdentityChanges
     private val autoSubmitStore = NoteAutoSubmitStore(context)
     private val mutableAutoSubmitAuthorization = MutableStateFlow(autoSubmitStore.authorization())
     val autoSubmitAuthorization = mutableAutoSubmitAuthorization.asStateFlow()
@@ -216,9 +217,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     }
 
     suspend fun resume(id: String) = withContext(Dispatchers.IO) {
-        val old = store.read(id)
-        check(target()?.binding == BoundUploadSession(old.serverIdentity, old.ownerId)) { "Please sign in to the original account and server" }
-        val job = store.update(id) {
+        val job = updateOwnedJob(id) {
             if (it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) it
             else it.queuedForExplicitRetry()
         }
@@ -228,11 +227,26 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     }
 
     suspend fun pause(id: String) = withContext(Dispatchers.IO) {
-        store.update(id) {
+        updateOwnedJob(id) {
             if (it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) it
             else it.copy(phase = NoteUploadPhase.Paused, problem = "后续上传已暂停；已发出的分块会核对结果")
         }
         refresh()
+    }
+
+    private fun updateOwnedJob(id: String, change: (NoteUploadJob) -> NoteUploadJob): NoteUploadJob {
+        val job = store.read(id)
+        lateinit var updated: NoteUploadJob
+        val result = settings.commitSessionIfCurrentServer(job.serverIdentity) {
+            val session = sessions.snapshot()
+            if (session.tokens == null || session.ownerId != job.ownerId || session.serverIdentity != job.serverIdentity) {
+                return@commitSessionIfCurrentServer false
+            }
+            updated = store.update(id, change)
+            true
+        }
+        check(result == ServerSessionCommitResult.Committed) { "Please sign in to the original account and server" }
+        return updated
     }
 
     suspend fun refreshReceipt(id: String): String = withContext(Dispatchers.IO) {

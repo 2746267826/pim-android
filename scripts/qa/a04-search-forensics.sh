@@ -26,6 +26,10 @@ case "$mode" in
     )
     device=("$package.ui.permissions.CollectionIdentityAcceptanceTest#airplaneModeKeepsTheRecordedHeartbeatAndPermissionReadingsVisible")
     ;;
+  p04-review-before)
+    jvm=("$package.keepalive.ExactAlarmReadbackTest")
+    device=("$package.keepalive.ui.KeepAliveDiagnosticsReadbackTest")
+    ;;
   p04-acceptance)
     jvm+=(
       "$package.permissions.PermissionStatusRepositoryTest"
@@ -35,10 +39,15 @@ case "$mode" in
       "$package.status.NetworkStatusProviderFlowTest"
       "$package.ui.settings.SettingsServerMutationTest"
       "$package.location.service.ForegroundLocationServiceTest.restrictedNotificationsBlockStickyServiceRecoveryBeforeForegroundCollection"
-      "$package.keepalive.WakeExecutionChainTest.blockedPermissionsSkipAutomaticStartAndFallbackWithoutRaisingAHealthAlert"
       "$package.ui.today.TodayCollectionHealthMapperTest"
       "$package.ui.today.TodayLocalStatusSummaryTest"
       "$package.keepalive.KeepAliveErrorTextTest"
+      "$package.keepalive.ExactAlarmReadbackTest"
+      "$package.keepalive.KeepAliveAlarmSchedulerTest"
+      "$package.keepalive.KeepAliveLedgerTest"
+      "$package.keepalive.KeepAliveCoordinatorTest"
+      "$package.keepalive.WakeExecutionChainTest"
+      "$package.keepalive.FulfillmentRateTest"
     )
     device+=(
       "$package.ui.permissions.PermissionCenterScreenTest"
@@ -50,6 +59,7 @@ case "$mode" in
       "$package.ui.status.StatusCenterScreenTest#keepaliveReadAndRetryAreIndependentOfPermissionsNetworkUploadAndHeartbeat"
       "$package.ui.status.StatusCenterScreenTest#permissionSettingsLaunchFailureShowsSafeActionableMessage"
       "$package.keepalive.ui.KeepAliveScreenTest"
+      "$package.keepalive.ui.KeepAliveDiagnosticsReadbackTest"
     )
     ;;
   *) echo "Unknown P04 suite: $mode" >&2; exit 2 ;;

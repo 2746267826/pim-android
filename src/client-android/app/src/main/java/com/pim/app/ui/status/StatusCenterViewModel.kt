@@ -30,6 +30,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -255,6 +256,7 @@ class StatusCenterViewModel @Inject constructor(
 
     /** 状态页顶部存活区块（REQ-8）。 */
     private val _liveness = MutableStateFlow<LivenessUiSnapshot?>(null)
+    private var livenessRead: Job? = null
     val liveness: StateFlow<LivenessUiSnapshot?> = _liveness.asStateFlow()
 
     /** 「丢弃原因」页（REQ-9）：打开/关闭与数据都挂在状态页同域。 */
@@ -273,7 +275,8 @@ class StatusCenterViewModel @Inject constructor(
     fun refreshLiveness() {
         // 「刷新状态」按钮同时刷新冲刺概况（REQ-9：沿用既有刷新入口，无下拉刷新）。
         refreshSprintSummary()
-        viewModelScope.launch {
+        livenessRead?.cancel()
+        livenessRead = viewModelScope.launch {
             _liveness.value = try {
                 forensicLivenessRepository.snapshot()
             } catch (e: CancellationException) {

@@ -218,6 +218,22 @@ data class NoteAsrSourcesDtoApiResponse(
 )
 
 @Serializable
+data class NoteAsrSourcesSnapshotDto(
+    val items: List<NoteAsrSourceDto>,
+    val offset: Int,
+    val snapshotId: String,
+    val total: Int,
+)
+
+@Serializable
+data class NoteAsrSourcesSnapshotDtoApiResponse(
+    val code: Int,
+    val data: NoteAsrSourcesSnapshotDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
 data class NoteAsrTaskDto(
     val attemptId: String? = null,
     val backgroundProcessingAvailable: Boolean? = null,

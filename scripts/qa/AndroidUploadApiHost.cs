@@ -41,6 +41,8 @@ public sealed class TemporaryAndroidUploadHostTests
         await using var app = builder.Build();
         var gate = new object();
         var reads = new List<object>();
+        var layerReads = new List<object>();
+        var ui = new List<JsonElement>();
         var completedCases = new List<object>();
         string? testCase = null;
         string? armed = null;
@@ -49,20 +51,27 @@ public sealed class TemporaryAndroidUploadHostTests
         object Summary()
         {
             lock (gate) return new { database = "EF Core InMemory", testCase, completedCases = completedCases.ToArray(),
-                reads = reads.ToArray(), held, released, faults };
+                reads = reads.ToArray(), layerReads = layerReads.ToArray(), ui = ui.ToArray(), held, released, faults };
         }
         app.Run(async context =>
         {
             var path = context.Request.Path.Value;
             if (path == "/__qa/summary") { await context.Response.WriteAsJsonAsync(Summary()); return; }
             if (path == "/__qa/fixture") { await context.Response.WriteAsJsonAsync(fixture); return; }
+            if (path == "/__qa/observation")
+            {
+                var value = JsonSerializer.Deserialize<JsonElement>(context.Request.Query["data"].ToString());
+                lock (gate) ui.Add(value);
+                await context.Response.WriteAsJsonAsync(new { recorded = true });
+                return;
+            }
             if (path == "/__qa/device-login") { await context.Response.WriteAsJsonAsync(new { username = User, password }); return; }
             if (path == "/__qa/window")
             {
                 var action = context.Request.Query["action"].ToString();
                 lock (gate)
                 {
-                    if (action is "hold" or "fail") armed = action;
+                    if (action is "hold" or "fail" or "fail-layer" or "hold-layer") armed = action;
                     else if (action is "release" or "reset")
                     {
                         pending?.TrySetResult(true);
@@ -70,9 +79,12 @@ public sealed class TemporaryAndroidUploadHostTests
                         armed = null;
                         if (action == "reset")
                         {
-                            if (testCase != null) completedCases.Add(new { testCase, reads = reads.ToArray(), held, released, faults });
+                            if (testCase != null) completedCases.Add(new { testCase, reads = reads.ToArray(),
+                                layerReads = layerReads.ToArray(), ui = ui.ToArray(), held, released, faults });
                             testCase = context.Request.Query["case"].ToString();
                             reads.Clear();
+                            layerReads.Clear();
+                            ui.Clear();
                             held = released = faults = 0;
                         }
                     }
@@ -93,6 +105,39 @@ public sealed class TemporaryAndroidUploadHostTests
                     request.Content?.Headers.TryAddWithoutValidation(key, value.ToArray());
             }
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
+            if (path == "/api/v1/calendar/layers" && context.Request.Method == "GET" && response.IsSuccessStatusCode)
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                var window = JsonSerializer.Deserialize<JsonElement>(bytes).GetProperty("data");
+                var start = DateTimeOffset.Parse(context.Request.Query["start"].ToString());
+                Task? wait = null;
+                var fail = false;
+                lock (gate)
+                {
+                    if (start == DateTimeOffset.Parse(Second) && armed is "fail-layer" or "hold-layer")
+                    {
+                        if (armed == "fail-layer") { faults++; fail = true; }
+                        else { pending = new(TaskCreationOptions.RunContinuationsAsynchronously); wait = pending.Task; held++; }
+                        armed = null;
+                    }
+                    layerReads.Add(new { start, end = DateTimeOffset.Parse(context.Request.Query["end"].ToString()),
+                        layers = context.Request.Query["layers"].ToString(), timezone = context.Request.Query["timezone"].ToString(),
+                        outlookOnly = context.Request.Query["outlookOnly"].ToString(),
+                        authenticated = request.Headers.Authorization?.Scheme == "Bearer", fail, held = wait != null,
+                        rows = window.GetProperty("items").EnumerateArray().Select(x => new {
+                            id = x.GetProperty("id").GetString(), objectId = x.GetProperty("objectId").GetGuid(),
+                            layer = x.GetProperty("layer").GetString(), status = x.GetProperty("status").GetString(),
+                            startsAt = x.GetProperty("startsAt").GetDateTimeOffset(), endsAt = x.GetProperty("endsAt").GetDateTimeOffset()
+                        }).ToArray() });
+                }
+                if (wait != null) { await wait.WaitAsync(TimeSpan.FromSeconds(60)); lock (gate) released++; }
+                if (fail)
+                {
+                    context.Response.StatusCode = 503;
+                    await context.Response.WriteAsJsonAsync(new { code = 50301, message = "合成图层追加故障" });
+                    return;
+                }
+            }
             if (path == "/api/v1/calendar/events" && context.Request.Method == "GET" && response.IsSuccessStatusCode)
             {
                 // Buffer the real upstream response once. CopyToAsync below must still
@@ -106,7 +151,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 var fail = false;
                 lock (gate)
                 {
-                    if (start == DateTimeOffset.Parse(Second) && page == 1)
+                    if (start == DateTimeOffset.Parse(Second) && page == 1 && armed is "hold" or "fail")
                     {
                         if (armed == "fail") { faults++; fail = true; }
                         if (armed == "hold")
@@ -174,6 +219,9 @@ public sealed class TemporaryAndroidUploadHostTests
         var left = await Event("l05-left", "L05 左边界已结束", "2026-02-01T15:00:00Z", First);
         var spanning = await Event("l05-span", "L05 跨窗计时", "2026-03-01T14:00:00Z", "2026-03-02T16:00:00Z");
         var next = await Event("l05-next", "L05 相邻窗口", Second, "2026-03-01T17:00:00Z");
+        var midnight = await Event("l05-beijing", "北京零点读书", "2026-03-01T16:30:00Z", "2026-03-01T16:40:00Z");
+        var monthSeries = await Event("l05-month-series", "巡检交接", "2026-09-06T16:00:00Z", "2026-09-09T16:00:00Z",
+            "FREQ=WEEKLY;COUNT=2", "2026-09-07", "2026-09-10");
         var series = await Event("l05-series", "L05 三次组会", "2026-02-10T01:00:00Z", "2026-02-10T02:00:00Z", "FREQ=DAILY;COUNT=3");
         for (var i = 1; i <= 4; i++)
             await Event($"l05-page-{i}", $"L05 分页 {i}", $"2026-02-02T0{i}:15:00Z", $"2026-02-02T0{i}:30:00Z", "FREQ=DAILY;COUNT=26");
@@ -192,7 +240,17 @@ public sealed class TemporaryAndroidUploadHostTests
         Assert.Contains(carry, firstIds);
         Assert.DoesNotContain(left, firstIds);
         Assert.DoesNotContain(next, firstIds);
-        Assert.Equal(new[] { spanning, next }, nextIds);
+        Assert.Equal(new[] { spanning, next, midnight }, nextIds);
+        var month = await Page("2026-08-30T16:00:00Z", "2026-10-04T16:00:00Z", 1);
+        var monthOccurrences = month.GetProperty("items").EnumerateArray()
+            .Where(x => x.GetProperty("uid").GetString() == "l05-month-series")
+            .Select(x => new { id = x.GetProperty("id").GetGuid(), master = x.GetProperty("seriesMasterId").GetGuid(),
+                recurrence = x.GetProperty("recurrenceId").GetDateTimeOffset(), first = x.GetProperty("allDayStartDate").GetString(),
+                endExclusive = x.GetProperty("allDayEndDateExclusive").GetString() }).ToArray();
+        Assert.Equal(new[] { "2026-09-07", "2026-09-14" }, monthOccurrences.Select(x => x.first));
+        Assert.Equal(new[] { "2026-09-10", "2026-09-17" }, monthOccurrences.Select(x => x.endExclusive));
+        Assert.All(monthOccurrences, x => Assert.Equal(monthSeries, x.master));
+        Assert.Equal(2, monthOccurrences.Select(x => x.id).Distinct().Count());
         var occurrences = firstRows.Where(x => x.GetProperty("uid").GetString() == "l05-series")
             .Select(x => new { id = x.GetProperty("id").GetGuid(), start = x.GetProperty("dtStart").GetDateTimeOffset(),
                 master = x.GetProperty("seriesMasterId").GetGuid(), recurrence = x.GetProperty("recurrenceId").GetString() }).ToArray();
@@ -230,7 +288,8 @@ public sealed class TemporaryAndroidUploadHostTests
                 x.GetProperty("layer").GetString() == "task-segments" && x.GetProperty("status").GetString() == "completed");
             layerWindows.Add(new { from, to, rows });
         }
-        return new { carry, spanning, next, left, series, occurrences, taskId, planId, segmentId, firstIds, nextIds, layerWindows,
+        return new { carry, spanning, next, left, series, occurrences, midnight, monthSeries, monthOccurrences,
+            taskId, planId, segmentId, firstIds, nextIds, layerWindows,
             plannedStartFilterCount = planned.GetProperty("totalCount").GetInt32(), perTaskSegmentCount = segments.GetArrayLength(),
             firstPages = 2, firstCount = firstIds.Length, mergedCount = firstIds.Union(nextIds).Count() };
     }

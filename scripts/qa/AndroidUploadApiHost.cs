@@ -11,6 +11,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Pim.Core.Notes;
 using Pim.Infrastructure.Notes;
+using Pim.Infrastructure.Auth;
+using Pim.Infrastructure.Data;
+using Pim.Infrastructure.Data.Entities;
 using Pim.UnitTests.Api;
 using Xunit;
 
@@ -31,7 +34,7 @@ public sealed class TemporaryAndroidUploadHostTests
         var users = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
             ["notes-qa-root"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-root", "admin"),
-            ["notes-qa-alice"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-alice", "user"),
+            ["notes-qa-alice"] = await SeedPairedUserAsync(factory),
             ["notes-qa-bob"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-bob", "user"),
         };
         using var upstream = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -44,6 +47,16 @@ public sealed class TemporaryAndroidUploadHostTests
         var heldCalls = 0; var releasedCalls = 0;
         var searches = new List<object>();
         var seeds = new List<object>();
+        // These counters describe only reads in this temporary host, without response content or credentials.
+        var currentReads = 0;
+        var materialReads = 0;
+        var heldReads = 0;
+        var releasedReads = 0;
+        var completedWindows = 0;
+        var simulatedFailures = 0;
+        string? windowKey = null;
+        TaskCompletionSource<bool>? window = null;
+        bool failNextPage = false;
         var eventsFile = Path.Combine(root, "events.jsonl");
         void WriteEvent(string line)
         {
@@ -57,7 +70,8 @@ public sealed class TemporaryAndroidUploadHostTests
                 {
                     receivedParts, completedCalls, heldCalls, releasedCalls, faultedCalls,
                     holdVersionId, nextFault, faultCount, faultVersionId,
-                    searches, seeds,
+                    searches = searches.ToArray(), seeds = seeds.ToArray(),
+                    currentReads, materialReads, heldReads, releasedReads, completedWindows, simulatedFailures,
                     events = File.Exists(eventsFile) ? File.ReadAllLines(eventsFile) : Array.Empty<string>(),
                 };
             }
@@ -153,6 +167,34 @@ public sealed class TemporaryAndroidUploadHostTests
         app.Run(async context =>
         {
             var path = context.Request.Path.Value ?? "";
+            if (path == "/__qa/read-window")
+            {
+                var action = context.Request.Query["action"].ToString();
+                var key = context.Request.Query["key"].ToString();
+                lock (gate)
+                {
+                    switch (action)
+                    {
+                        case "hold" when window == null && (key == "second-page" || key == "current-note"):
+                            windowKey = key;
+                            window = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            break;
+                        case "release":
+                            if (window?.TrySetResult(true) == true) releasedReads++;
+                            windowKey = null;
+                            window = null;
+                            break;
+                        case "fail-second-page":
+                            failNextPage = true;
+                            break;
+                        default:
+                            context.Response.StatusCode = 400;
+                            break;
+                    }
+                }
+                await context.Response.WriteAsJsonAsync(new { action, key });
+                return;
+            }
             if (path == "/__qa/search-seed")
             {
                 var ownerName = context.Request.Query["owner"].ToString();
@@ -202,6 +244,8 @@ public sealed class TemporaryAndroidUploadHostTests
                 {
                     var hashes = await WriteNoteAsync(factory, owner, noteId, seededVersionId, baseVersionId,
                         revision, createdAt, hasUpdatedAt ? updatedAt : null, title, body, summary, overview, tags);
+                    if (kind == "transcript")
+                        await SeedLegacyTranscriptAsync(factory, owner, seededVersionId, 0, token);
                     var seeded = new
                     {
                         owner = ownerName,
@@ -259,6 +303,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 lock (gate)
                 {
                     nextFault = null; faultCount = 0; faultVersionId = null;
+                    window?.TrySetResult(true); window = null; windowKey = null; failNextPage = false;
                     pending = holdGate; holdVersionId = null; holdGate = null;
                     WriteEvent("reset");
                 }
@@ -324,12 +369,48 @@ public sealed class TemporaryAndroidUploadHostTests
                 await context.Response.WriteAsJsonAsync(new { code = 50301, message = "Synthetic service outage before storage" });
                 return;
             }
+            var isCurrentRead = context.Request.Method == "GET" &&
+                path.StartsWith("/api/v1/native-notes/", StringComparison.Ordinal) &&
+                path.EndsWith("/current", StringComparison.Ordinal);
+            var isPageTwo = context.Request.Method == "GET" && path == "/api/v1/search" &&
+                context.Request.Query["page"].ToString() == "2";
+            var failPage = false;
+            lock (gate)
+            {
+                if (isCurrentRead) currentReads++;
+                if (context.Request.Method == "GET" &&
+                    path.StartsWith("/api/v1/native-notes/versions/", StringComparison.Ordinal) &&
+                    path.Contains("/files/", StringComparison.Ordinal)) materialReads++;
+                if (failNextPage && isPageTwo) { failNextPage = false; simulatedFailures++; failPage = true; }
+            }
+            if (failPage)
+            {
+                context.Response.StatusCode = 503;
+                await context.Response.WriteAsJsonAsync(new { code = 50301, message = "Synthetic isolated page outage" });
+                return;
+            }
             using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), "http://localhost" + context.Request.Path + context.Request.QueryString);
             if (context.Request.ContentLength is > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding")) request.Content = new StreamContent(context.Request.Body);
             foreach (var header in context.Request.Headers)
                 if (header.Key is not ("Host" or "Transfer-Encoding"))
                     if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray())) request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
             using var response = await upstream.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
+            Task? releaseRead = null;
+            lock (gate)
+            {
+                if (window != null && response.IsSuccessStatusCode &&
+                    ((windowKey == "second-page" && isPageTwo) || (windowKey == "current-note" && isCurrentRead)))
+                {
+                    heldReads++;
+                    windowKey = null;
+                    releaseRead = window.Task;
+                }
+            }
+            if (releaseRead != null)
+            {
+                await releaseRead.WaitAsync(TimeSpan.FromSeconds(90));
+                lock (gate) completedWindows++;
+            }
             if (path == "/api/v1/search" && context.Request.Method == "GET")
             {
                 var bytes = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
@@ -468,5 +549,74 @@ public sealed class TemporaryAndroidUploadHostTests
         var summary = JsonSerializer.Serialize(Summary());
         await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), summary);
         await app.StopAsync();
+    }
+
+    private static async Task<Guid> SeedPairedUserAsync(WebApplicationFactory<Program> factory)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PimDbContext>();
+        // Both isolated databases receive the same synthetic subject. Each server issues its own tokens.
+        var user = new UserEntity
+        {
+            Id = Guid.Parse("a0400000-0000-4000-8000-000000000008"),
+            Username = "notes-qa-alice", DisplayName = "notes-qa-alice",
+            Email = "notes-qa-alice@example.invalid",
+            PasswordHash = PasswordHasher.Hash(AuthRegistrationTestHost.DefaultPassword),
+            Role = "user", IsActive = true
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return user.Id;
+    }
+
+    private static async Task<Guid> SeedLegacyTranscriptAsync(
+        WebApplicationFactory<Program> factory, Guid owner, Guid versionId,
+        int segmentIndex, string text)
+    {
+        var materials = factory.Services.GetRequiredService<NoteMaterialUploadStore>();
+        var version = await materials.GetAsync(owner, versionId);
+        var asrTasks = factory.Services.GetRequiredService<NoteAsrTaskStore>();
+        var taskId = Guid.NewGuid();
+        var steps = Enumerable.Range(0, 2).Select(index => new NoteAsrStep
+        {
+            Index = index,
+            RecordingId = Guid.NewGuid(),
+            RecordingSegment = 1,
+            ChunkIndex = 1,
+            FileIndex = 2 + index,
+            Path = $"recordings/transcript-{index}.wav",
+            Sha256 = new string('a', 64),
+            SourceOffset = index * 16_000L,
+            Samples = 16_000,
+            Attempts = [new NoteAsrAttempt()]
+        }).ToList();
+        var state = await asrTasks.CreateAsync(owner,
+            new StartNoteAsrRequest(taskId, owner, versionId, null, "auto"),
+            version, steps, default);
+        var logId = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PimDbContext>();
+            db.AiRequestLogs.Add(new AiRequestLogEntity
+            {
+                Id = logId,
+                UserId = owner,
+                Module = "notes",
+                Purpose = "ai.asr-call",
+                SourceObjectType = "native-note-asr-task",
+                SourceObjectId = taskId.ToString("D"),
+                ClientRequestId = state.Steps[segmentIndex].Current.RequestId,
+                Status = "succeeded",
+                ResponseText = text,
+                Provider = "local"
+            });
+            await db.SaveChangesAsync();
+        }
+        await asrTasks.UpdateAsync(owner, taskId, current =>
+        {
+            current.Steps[segmentIndex].Current.Status = "Succeeded";
+            current.Steps[segmentIndex].Current.LogId = logId;
+        }, default);
+        return taskId;
     }
 }

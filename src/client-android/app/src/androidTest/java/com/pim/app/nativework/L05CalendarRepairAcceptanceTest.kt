@@ -192,7 +192,8 @@ class L05CalendarRepairAcceptanceTest : L05CalendarDeviceTest() {
         pick(LocalDate.parse("2026-09-08"))
         mode("month")
         expectText("月视图 · 2 项")
-        val width = content.getUnclippedBoundsInRoot().width.value
+        val bounds = content.getUnclippedBoundsInRoot()
+        val width = (bounds.right - bounds.left).value
         assertTrue("Device viewport width $width dp", width > 0 && width < 600)
         for ((date, index) in listOf("2026-09-07" to 0, "2026-09-08" to 0, "2026-09-15" to 1)) {
             val cell = hasTestTag("native-calendar-date-$date")

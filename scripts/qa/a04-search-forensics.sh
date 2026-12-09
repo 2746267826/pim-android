@@ -3,6 +3,13 @@
 set -euo pipefail
 [[ "$QA_BASE" == "http://127.0.0.1:$QA_PORT/api/v1/" && "$QA_PORT" != 5858 ]]
 adb reverse "tcp:$QA_PORT" "tcp:$QA_PORT"
+# Cached runner images can contain an APK signed by an earlier runner.
+# The cold-start phases below share one installation after this initial cleanup.
+for package in com.pim.app.test com.pim.app; do
+  if adb shell pm path "$package" | grep -q '^package:'; then
+    adb uninstall "$package"
+  fi
+done
 adb shell wm size 960x1800
 adb shell wm density 320
 adb shell settings put global auto_time_zone 0

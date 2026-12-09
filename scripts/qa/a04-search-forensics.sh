@@ -39,7 +39,12 @@ echo "QA base: ${QA_BASE} port: ${QA_PORT}"
 adb reverse --list
 
 set +e
-./gradlew :app:connectedDebugAndroidTest --no-daemon \
+./gradlew :app:testDebugUnitTest \
+  --tests 'com.pim.app.notes.NoteSearchRepositoryTest' \
+  --tests 'com.pim.app.notes.NotesViewModelSearchTest' \
+  --tests 'com.pim.app.notes.CloudNoteWebContinuationGoldenTest' \
+  --tests 'com.pim.app.notes.NoteSearchLandingTest' \
+  :app:connectedDebugAndroidTest --continue --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=${CLASSES}" \
   "-Pandroid.testInstrumentationRunnerArguments.nativeNotesQaApi=${QA_BASE}" \
   "-Pandroid.testInstrumentationRunnerArguments.secondNotesQaApi=$second_origin/api/v1/" \
@@ -48,7 +53,10 @@ GRADLE_EXIT=${PIPESTATUS[0]}
 set -e
 echo "gradle-exit=${GRADLE_EXIT}"
 
-mkdir -p app/build/outputs/qa
+mkdir -p app/build/outputs/qa/search-jvm
+shopt -s nullglob
+reports=(app/build/test-results/testDebugUnitTest/TEST-com.pim.app.notes.*.xml)
+if (( ${#reports[@]} )); then cp "${reports[@]}" app/build/outputs/qa/search-jvm/; fi
 if adb exec-out run-as com.pim.app tar -C files -cf - native-note-upload-qa \
   > app/build/outputs/qa/screenshots.tar.tmp; then
   mv app/build/outputs/qa/screenshots.tar.tmp app/build/outputs/qa/screenshots.tar
@@ -67,7 +75,8 @@ curl -s "http://127.0.0.1:${QA_PORT}/__qa/summary" > app/build/outputs/qa/summar
 for host in A B; do
   if [[ "$host" == A ]]; then origin="http://127.0.0.1:$QA_PORT"; else origin="$second_origin"; fi
   curl --fail --silent --show-error "$origin/__qa/summary" |
-    jq --arg alias "$host" --arg api "$PIM_API_SHA"       '{server:$alias,api:$api,currentReads,materialReads,heldReads,releasedReads,completedWindows,simulatedFailures,
+    jq --arg alias "$host" --arg api "$PIM_API_SHA" \
+      '{server:$alias,api:$api,currentReads,materialReads,heldReads,releasedReads,completedWindows,simulatedFailures,
         completedSearches:(.searches|length)}' > "app/build/outputs/qa/isolated-server-$host.json"
 done
 adb exec-out run-as com.pim.app cat files/search-acceptance.jsonl   > app/build/outputs/qa/search-acceptance.jsonl || true

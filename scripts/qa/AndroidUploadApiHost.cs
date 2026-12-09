@@ -206,6 +206,12 @@ public sealed class TemporaryAndroidUploadHostTests
                     return;
                 }
                 var kind = context.Request.Query["kind"].ToString() is { Length: > 0 } selected ? selected : "body";
+                if (kind == "web-continuation")
+                {
+                    var package = await SeedWebContinuationAsync(factory, owner, context.RequestAborted);
+                    await context.Response.WriteAsJsonAsync(package);
+                    return;
+                }
                 var suffix = context.Request.Query["suffix"].ToString() is { Length: > 0 } marker ? marker : "one";
                 var noteId = Guid.TryParse(context.Request.Query["noteId"].ToString(), out var requestedNoteId)
                     ? requestedNoteId
@@ -549,6 +555,40 @@ public sealed class TemporaryAndroidUploadHostTests
         var summary = JsonSerializer.Serialize(Summary());
         await File.WriteAllTextAsync(Path.Combine(root, "summary.json"), summary);
         await app.StopAsync();
+    }
+
+    private static async Task<object> SeedWebContinuationAsync(
+        WebApplicationFactory<Program> factory, Guid owner, CancellationToken ct)
+    {
+        var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", "notes", "web-continuation-v1");
+        var input = await File.ReadAllTextAsync(Path.Combine(fixture, "input.json"), ct);
+        var manifest = await File.ReadAllTextAsync(Path.Combine(fixture, "manifest.json"), ct);
+        using var source = JsonDocument.Parse(input);
+        using var metadata = JsonDocument.Parse(manifest);
+        var note = source.RootElement.GetProperty("note");
+        var noteId = note.GetProperty("id").GetGuid();
+        var versionId = metadata.RootElement.GetProperty("versionId").GetGuid();
+        var store = factory.Services.GetRequiredService<NoteMaterialUploadStore>();
+        await store.BeginAsync(owner, new BeginNoteMaterialUploadRequest(versionId, noteId, null, input, manifest, true));
+        var files = new List<object>();
+        var index = 0;
+        foreach (var descriptor in metadata.RootElement.GetProperty("files").EnumerateArray())
+        {
+            var relative = descriptor.GetProperty("path").GetString()!;
+            var path = Path.GetFullPath(Path.Combine(fixture, relative));
+            if (!path.StartsWith(fixture + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new InvalidDataException("Unexpected golden fixture path");
+            var bytes = await File.ReadAllBytesAsync(path, ct);
+            var digest = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            if (digest != descriptor.GetProperty("sha256").GetString())
+                throw new InvalidDataException("Golden file differs from its manifest");
+            await using var stream = new MemoryStream(bytes);
+            await store.UploadPartAsync(owner, versionId, index++, 0, digest, stream, ct);
+            files.Add(new { path = relative, sha256 = digest });
+        }
+        await store.CompleteAsync(owner, versionId);
+        return new { noteId, versionId, title = note.GetProperty("title").GetString(),
+            blocks = note.GetProperty("blocks").Clone(), files };
     }
 
     private static async Task<Guid> SeedPairedUserAsync(WebApplicationFactory<Program> factory)

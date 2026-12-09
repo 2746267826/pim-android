@@ -1,0 +1,229 @@
+package com.pim.app.nativework
+
+import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class L05CalendarRepairAcceptanceTest : L05CalendarDeviceTest() {
+    private val content get() = compose.onNodeWithTag("native-calendar-content")
+    private val deviceZone get() = ZoneId.systemDefault().id
+
+    private fun observe(label: String, vararg values: Pair<String, Any>) {
+        val record = JSONObject().put("label", label).put("zone", deviceZone)
+        for ((key, value) in values) record.put(key, value)
+        qa("observation?data=" + Uri.encode(record.toString()))
+    }
+
+    private fun texts(matcher: SemanticsMatcher): List<String> =
+        compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().flatMap { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        }
+
+    private fun reads(key: String): List<JSONObject> {
+        val array = qa("summary").getJSONArray(key)
+        return (0 until array.length()).map(array::getJSONObject)
+    }
+
+    private fun JSONObject.instant(key: String): Instant = OffsetDateTime.parse(getString(key)).toInstant()
+
+    private fun countText(view: String): String = texts(hasText("${view}视图 · ", substring = true)).singleOrNull().orEmpty()
+
+    private fun showControls() {
+        content.performScrollToIndex(0)
+        compose.onNodeWithTag("native-calendar-mode-day").assertExists()
+    }
+
+    private fun control(layer: String) = compose.onNodeWithTag("native-calendar-layer-$layer")
+
+    private fun toggle(layer: String) {
+        content.performScrollToKey("layers")
+        control(layer).performScrollTo().performClick()
+    }
+
+    private fun segment(id: String, interval: String, kind: String) {
+        content.performScrollToKey("segment-$id")
+        val card = hasTestTag("native-calendar-segment-$id")
+        val actual = texts(hasAnyAncestor(card))
+        observe("segment", "id" to id, "texts" to JSONArray(actual))
+        compose.onNode(card).assertIsDisplayed()
+        assertTrue("Segment $id title: $actual", "L05 跨窗计划" in actual)
+        assertTrue("Segment $id kind: $actual", kind in actual)
+        assertTrue("Segment $id interval: $actual", interval in actual)
+    }
+
+    @Test
+    fun bothSegmentsShareTheEventWindowsAndKeepIndependentVisibilityAcrossViews() {
+        val fixture = qa("fixture")
+        val plan = fixture.getString("planId")
+        val actual = fixture.getString("segmentId")
+        assertNotEquals(plan, actual)
+        pick(LocalDate.parse("2026-02-04"))
+        mode("list")
+        compose.waitUntil(20_000) { countText("列表") in setOf("列表视图 · 109 项", "列表视图 · 111 项") }
+        val before = countText("列表")
+        content.performScrollToKey("list-more")
+        click("native-calendar-more")
+        compose.waitUntil(20_000) { reads("reads").any { it.instant("start") == Instant.parse("2026-03-01T16:00:00Z") } }
+        showControls()
+        compose.waitUntil(20_000) { countText("列表") != before && countText("列表").isNotBlank() }
+        val after = countText("列表")
+        val starts = listOf("2026-02-01T16:00:00Z", "2026-03-01T16:00:00Z")
+        val ends = listOf("2026-03-01T16:00:00Z", "2026-03-29T16:00:00Z")
+        val layers = reads("layerReads").filter { r -> starts.indices.any { i ->
+            r.instant("start") == Instant.parse(starts[i]) && r.instant("end") == Instant.parse(ends[i])
+        } }
+        observe("merged-list", "first" to before, "merged" to after, "rangeReads" to layers.size,
+            "planId" to plan, "actualId" to actual)
+        assertEquals("Committed first window including both segments", "列表视图 · 111 项", before)
+        assertEquals("111 different events plus two distinct segments", "列表视图 · 113 项", after)
+        assertEquals(starts, layers.map { it.instant("start").toString() })
+        for ((index, layer) in layers.withIndex()) {
+            assertEquals(Instant.parse(ends[index]), layer.instant("end"))
+            assertEquals("task-segments", layer.getString("layers"))
+            assertTrue(layer.getBoolean("authenticated"))
+            val rows = layer.getJSONArray("rows")
+            assertEquals(setOf(plan, actual), (0 until rows.length()).map { rows.getJSONObject(it).getString("objectId") }.toSet())
+        }
+        segment(plan, "03-01 22:00 – 03-03 00:00", "任务安排")
+        segment(actual, "03-01 23:00 – 03-02 01:00", "实际执行")
+        // Leave only the actual layer on. Every view must retain these three choices.
+        toggle("events")
+        toggle("planned")
+        showControls()
+        expectText("列表视图 · 1 项")
+        pick(LocalDate.parse("2026-03-02"))
+        for ((view, label) in listOf("day" to "日", "week" to "周", "month" to "月", "list" to "列表")) {
+            showControls()
+            mode(view)
+            content.performScrollToKey("layers")
+            control("events").assertIsNotSelected()
+            control("planned").assertIsNotSelected()
+            control("actual").assertIsSelected()
+            showControls()
+            expectText("${label}视图 · 1 项")
+            when (view) {
+                "list" -> segment(actual, "03-01 23:00 – 03-02 01:00", "实际执行")
+                "month" -> {
+                    val parent = hasTestTag("native-calendar-date-2026-03-02")
+                    compose.onNode(parent).performScrollTo()
+                    compose.onNode(hasAnyAncestor(parent) and hasText("L05 跨窗计划"), useUnmergedTree = true).assertExists()
+                }
+                else -> compose.onNodeWithTag("native-calendar-segment-$actual").performScrollTo().assertExists()
+            }
+            compose.onNodeWithTag("native-calendar-segment-$plan").assertDoesNotExist()
+            observe("actual-only", "mode" to view, "id" to actual, "count" to 1)
+        }
+        toggle("actual")
+        showControls()
+        expectText("列表视图 · 0 项")
+        toggle("planned")
+        showControls()
+        expectText("列表视图 · 1 项")
+        segment(plan, "03-01 22:00 – 03-03 00:00", "任务安排")
+        compose.onNodeWithTag("native-calendar-segment-$actual").assertDoesNotExist()
+    }
+
+    @Test
+    fun selectedBeijingDayReadsAndOpensTheMidnightOccurrence() {
+        assertEquals(InstrumentationRegistry.getArguments().getString("calendarExpectedZone"), deviceZone)
+        val id = qa("fixture").getString("midnight")
+        pick(LocalDate.parse("2026-03-02"))
+        expectText("3月2日 周一")
+        val wanted = Instant.parse("2026-03-01T16:00:00Z")
+        val end = Instant.parse("2026-03-02T16:00:00Z")
+        compose.waitUntil(20_000) { countText("日").let { it.isNotBlank() && it != "日视图 · 0 项" } }
+        val read = reads("reads").last { it.instant("start").isBefore(Instant.parse("2026-03-03T00:00:00Z")) }
+        val layerWindow = reads("layerReads").lastOrNull { it.instant("start") == wanted }
+        val found = runCatching { content.performScrollToKey("calendar-day-$id") }.isSuccess
+        val card = hasTestTag("native-calendar-event-$id")
+        val ui = if (found) texts(hasAnyAncestor(card)) else emptyList()
+        observe("beijing-day", "selected" to "2026-03-02", "id" to id, "found" to found,
+            "start" to read.instant("start").toString(), "end" to read.instant("end").toString(),
+            "layerWindow" to (layerWindow != null), "texts" to JSONArray(ui))
+        assertEquals("Beijing day start on $deviceZone, event shown=$found", wanted, read.instant("start"))
+        assertEquals(end, read.instant("end"))
+        assertTrue("Missing occurrence $id in native day: $ui", found && "北京零点读书" in ui)
+        val interval = "03-02 00:30 – 03-02 00:40"
+        assertTrue("Clock labels on $deviceZone: $ui", interval in ui)
+        assertEquals("Layer end on $deviceZone", end, layerWindow?.instant("end"))
+        compose.onNode(card).performSemanticsAction(SemanticsActions.OnClick)
+        val summary = hasTestTag("native-calendar-summary-$id")
+        compose.onNode(summary).assertExists()
+        val detail = texts(hasAnyAncestor(summary))
+        assertTrue(detail.toString(), "北京零点读书" in detail && interval in detail)
+        observe("midnight-summary", "id" to id, "texts" to JSONArray(detail))
+    }
+
+    @Test
+    fun narrowMonthTitlesOpenTheMatchingAllDayOccurrenceAndDatesStillOpenDay() {
+        val fixture = qa("fixture")
+        val occurrences = fixture.getJSONArray("monthOccurrences")
+        assertEquals(2, occurrences.length())
+        assertNotEquals(occurrences.getJSONObject(0).getString("id"), occurrences.getJSONObject(1).getString("id"))
+        pick(LocalDate.parse("2026-09-08"))
+        mode("month")
+        expectText("月视图 · 2 项")
+        val width = content.getUnclippedBoundsInRoot().width.value
+        assertTrue("Device viewport width $width dp", width > 0 && width < 600)
+        for ((date, index) in listOf("2026-09-07" to 0, "2026-09-08" to 0, "2026-09-15" to 1)) {
+            val cell = hasTestTag("native-calendar-date-$date")
+            compose.onNode(cell).performScrollTo()
+            val labels = texts(hasAnyAncestor(cell))
+            val row = occurrences.getJSONObject(index)
+            assertEquals(fixture.getString("monthSeries"), row.getString("master"))
+            val id = row.getString("id")
+            observe("month-cell", "date" to date, "id" to id, "widthDp" to width, "texts" to JSONArray(labels))
+            assertTrue("At $width dp on $date the visible cell labels were $labels", labels.any { it.startsWith("巡检") })
+            val title = compose.onNode(hasAnyAncestor(cell) and hasText("巡检", substring = true), useUnmergedTree = true)
+            title.assertIsDisplayed()
+            val layouts = mutableListOf<TextLayoutResult>()
+            title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertTrue("First two title characters must fit at $width dp",
+                layout.getLineEnd(0, visibleEnd = true) >= 2 && layout.getBoundingBox(1).right <= layout.size.width)
+            title.performClick()
+            val detail = hasTestTag("native-calendar-summary-$id")
+            compose.onNode(detail).assertExists()
+            val interval = if (index == 0) "全天 · 9月7日 – 9月9日" else "全天 · 9月14日 – 9月16日"
+            val values = texts(hasAnyAncestor(detail))
+            assertTrue("Occurrence $id: $values", "巡检交接" in values && interval in values)
+            observe("month-summary", "date" to date, "id" to id, "texts" to JSONArray(values))
+            Espresso.pressBack()
+            compose.onNodeWithText("2026年9月").assertExists()
+        }
+        val cell = hasTestTag("native-calendar-date-2026-09-08")
+        compose.onNode(cell).performScrollTo()
+        compose.onNode(hasAnyAncestor(cell) and hasText("8"), useUnmergedTree = true).performClick()
+        expectText("9月8日 周二")
+        expectText("日视图 · 1 项")
+    }
+}

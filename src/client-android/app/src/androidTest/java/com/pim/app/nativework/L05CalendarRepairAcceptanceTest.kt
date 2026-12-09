@@ -8,8 +8,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,8 +68,7 @@ class L05CalendarRepairAcceptanceTest : L05CalendarDeviceTest() {
     private fun control(layer: String) = compose.onNodeWithTag("native-calendar-layer-$layer")
 
     private fun toggle(layer: String) {
-        content.performScrollToKey("layers")
-        control(layer).performScrollTo().performClick()
+        control(layer).assertIsDisplayed().performClick()
     }
 
     private fun segment(id: String, interval: String, kind: String) {
@@ -115,41 +117,67 @@ class L05CalendarRepairAcceptanceTest : L05CalendarDeviceTest() {
         }
         segment(plan, "03-01 22:00 – 03-03 00:00", "任务安排")
         segment(actual, "03-01 23:00 – 03-02 01:00", "实际执行")
-        // Leave only the actual layer on. Every view must retain these three choices.
+        // With the event layer hidden, both cross-window segments must still have
+        // exactly one selectable row each, even though their display titles match.
         toggle("events")
+        showControls()
+        expectText("列表视图 · 2 项")
+        segment(plan, "03-01 22:00 – 03-03 00:00", "任务安排")
+        segment(actual, "03-01 23:00 – 03-02 01:00", "实际执行")
         toggle("planned")
         showControls()
         expectText("列表视图 · 1 项")
         pick(LocalDate.parse("2026-03-02"))
-        for ((view, label) in listOf("day" to "日", "week" to "周", "month" to "月", "list" to "列表")) {
-            showControls()
-            mode(view)
-            content.performScrollToKey("layers")
-            control("events").assertIsNotSelected()
-            control("planned").assertIsNotSelected()
-            control("actual").assertIsSelected()
-            showControls()
-            expectText("${label}视图 · 1 项")
-            when (view) {
-                "list" -> segment(actual, "03-01 23:00 – 03-02 01:00", "实际执行")
-                "month" -> {
-                    val parent = hasTestTag("native-calendar-date-2026-03-02")
-                    compose.onNode(parent).performScrollTo()
-                    compose.onNode(hasAnyAncestor(parent) and hasText("L05 跨窗计划"), useUnmergedTree = true).assertExists()
-                }
-                else -> compose.onNodeWithTag("native-calendar-segment-$actual").performScrollTo().assertExists()
-            }
-            compose.onNodeWithTag("native-calendar-segment-$plan").assertDoesNotExist()
-            observe("actual-only", "mode" to view, "id" to actual, "count" to 1)
-        }
+        singleLayerAcrossViews("actual", actual, "planned", plan, "03-01 23:00 – 03-02 01:00")
         toggle("actual")
         showControls()
         expectText("列表视图 · 0 项")
         toggle("planned")
-        showControls()
-        expectText("列表视图 · 1 项")
-        segment(plan, "03-01 22:00 – 03-03 00:00", "任务安排")
-        compose.onNodeWithTag("native-calendar-segment-$actual").assertDoesNotExist()
+        singleLayerAcrossViews("planned", plan, "actual", actual, "03-01 22:00 – 03-03 00:00")
+    }
+
+    private fun singleLayerAcrossViews(enabled: String, id: String, disabled: String, hiddenId: String, interval: String) {
+        for ((view, label) in listOf("day" to "日", "week" to "周", "month" to "月", "list" to "列表")) {
+            showControls()
+            mode(view)
+            control("events").assertIsNotSelected()
+            control(disabled).assertIsNotSelected()
+            control(enabled).assertIsSelected()
+            showControls()
+            expectText("${label}视图 · 1 项")
+            val row = hasTestTag("native-calendar-segment-$id")
+            val target = when (view) {
+                "list" -> {
+                    content.performScrollToKey("segment-$id")
+                    row
+                }
+                "day" -> {
+                    content.performScrollToKey("calendar-day-segment-$id")
+                    row
+                }
+                "month" -> {
+                    val parent = hasTestTag("native-calendar-date-2026-03-02")
+                    compose.onNode(parent).performScrollTo()
+                    row and hasAnyAncestor(parent)
+                }
+                else -> {
+                    val narrow = hasTestTag("native-calendar-week-narrow")
+                    val parent = if (compose.onAllNodes(narrow).fetchSemanticsNodes().isNotEmpty()) narrow
+                        else hasTestTag("native-calendar-week-column-2026-03-02")
+                    row and hasAnyAncestor(parent)
+                }
+            }
+            compose.waitUntil(15_000) {
+                compose.onAllNodes(target, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+            }
+            compose.onNode(target, useUnmergedTree = true).performScrollTo().assertIsDisplayed().performClick()
+            val summary = hasTestTag("native-calendar-summary-$id")
+            val detail = texts(hasAnyAncestor(summary))
+            assertTrue("Wrong $view summary for $id: $detail", "L05 跨窗计划" in detail && interval in detail)
+            observe("$enabled-only", "mode" to view, "id" to id, "count" to 1, "texts" to JSONArray(detail))
+            Espresso.pressBack()
+            compose.onNodeWithTag("native-calendar-segment-$hiddenId").assertDoesNotExist()
+        }
     }
 
     @Test
@@ -222,10 +250,11 @@ class L05CalendarRepairAcceptanceTest : L05CalendarDeviceTest() {
             compose.onNodeWithText("2026年9月").assertExists()
         }
         val cell = hasTestTag("native-calendar-date-2026-09-08")
-        compose.onNode(cell).performScrollTo()
-        compose.onNode(hasAnyAncestor(cell) and hasText("8"), useUnmergedTree = true).performClick()
+        val number = compose.onNode(hasAnyAncestor(cell) and hasText("8") and hasClickAction(), useUnmergedTree = true)
+        number.performScrollTo().assertIsDisplayed().performTouchInput { click(center) }
         expectText("9月8日 周二")
         expectText("日视图 · 1 项")
+        observe("month-date", "date" to "2026-09-08", "count" to countText("日"))
     }
 
     @Test

@@ -2,7 +2,6 @@
 
 package com.pim.app.nativework
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -15,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -886,7 +887,6 @@ internal fun NativeTaskStatusFilterRow(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CalendarNativeContent(
     state: NativeWorkbenchUiState,
@@ -921,7 +921,7 @@ fun CalendarNativeContent(
         val index = remember {
             if (reading?.key == null) reading?.index ?: 0 else {
                 val keys = buildList {
-                    addAll(listOf("actions", "layers", "period", "navigation"))
+                    addAll(listOf("actions", "period", "navigation"))
                     for ((date, rows) in itemsByDate) {
                         add("date-$date")
                         rows.forEach { add(it.key) }
@@ -962,12 +962,7 @@ fun CalendarNativeContent(
     var showDatePicker by remember { mutableStateOf(false) }
     val today = LocalDate.now(nativeCalendarZone)
 
-    LazyColumn(
-        modifier.fillMaxSize().testTag("native-calendar-content").nestedScroll(autoScroll),
-        state = scroll,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    val calendarContent: LazyListScope.() -> Unit = {
         item(key = "actions") {
             Row(
                 Modifier.fillMaxWidth(),
@@ -989,30 +984,6 @@ fun CalendarNativeContent(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
-            }
-        }
-        stickyHeader(key = "layers") {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NativeCalendarViewMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = viewState.mode == mode,
-                            onClick = { onSelectMode(mode) },
-                            label = { Text(mode.label) },
-                            modifier = Modifier.testTag("native-calendar-mode-${mode.name.lowercase()}"),
-                        )
-                    }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NativeCalendarLayer.entries.forEach { layer ->
-                        FilterChip(
-                            selected = layer in state.calendarLayers,
-                            onClick = { onToggleLayer(layer) },
-                            label = { Text(layer.label) },
-                            modifier = Modifier.testTag("native-calendar-layer-${layer.tag}"),
-                        )
-                    }
-                }
             }
         }
         item(key = "period") {
@@ -1153,6 +1124,21 @@ fun CalendarNativeContent(
         }
     }
 
+    Column(modifier.fillMaxSize()) {
+        CalendarViewControls(viewState.mode, state.calendarLayers, onSelectMode, onToggleLayer)
+        // Keep reading positions per view, and dispose the previous layout and its
+        // retained cards when switching views or explicitly navigating to a date.
+        key(scroll) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth().testTag("native-calendar-content").nestedScroll(autoScroll),
+                state = scroll,
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = calendarContent,
+            )
+        }
+    }
+
     summary?.let { item ->
         AlertDialog(
             onDismissRequest = { summary = null },
@@ -1179,6 +1165,37 @@ fun CalendarNativeContent(
                 onSelectDate(date)
             },
         )
+    }
+}
+
+@Composable
+private fun CalendarViewControls(
+    selectedMode: NativeCalendarViewMode,
+    layers: Set<NativeCalendarLayer>,
+    onSelectMode: (NativeCalendarViewMode) -> Unit,
+    onToggleLayer: (NativeCalendarLayer) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NativeCalendarViewMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = selectedMode == mode,
+                    onClick = { onSelectMode(mode) },
+                    label = { Text(mode.label) },
+                    modifier = Modifier.testTag("native-calendar-mode-${mode.name.lowercase()}"),
+                )
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NativeCalendarLayer.entries.forEach { layer ->
+                FilterChip(
+                    selected = layer in layers,
+                    onClick = { onToggleLayer(layer) },
+                    label = { Text(layer.label) },
+                    modifier = Modifier.testTag("native-calendar-layer-${layer.tag}"),
+                )
+            }
+        }
     }
 }
 
@@ -1433,15 +1450,15 @@ private fun MonthCalendarGrid(
                             Modifier
                                 .weight(1f)
                                 .padding(2.dp)
-                                .clickable { onOpenDateInDay(date) }
                                 .testTag("native-calendar-date-$date"),
                         ) {
-                            Column(
-                                Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     "${date.dayOfMonth}",
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clickable(onClickLabel = "进入${calendarDateLabel(date)}") { onOpenDateInDay(date) }
+                                        .heightIn(min = 40.dp)
+                                        .padding(horizontal = 4.dp, vertical = 8.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (date == anchorDate || date == today) {
                                         FontWeight.Bold

@@ -6,6 +6,14 @@ import okhttp3.RequestBody
 
 /** Legacy endpoint fixtures must fail if they unexpectedly start any native-note network work. */
 internal interface UnusedNoteOperations : ApiService {
+    override suspend fun getCalendarLayers(
+        start: String,
+        end: String,
+        layers: String?,
+        outlookOnly: Boolean?,
+        timezone: String?,
+    ): CalendarLayerResponseApiResponse = error("Unexpected calendar layer read")
+
     override suspend fun getTasksPaged(
         inbox: Boolean?,
         search: String?,

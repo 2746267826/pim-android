@@ -431,12 +431,15 @@ class ForegroundLocationServiceTest {
             .setNotificationsEnabled(false)
         val store = trackingStore("notification_gate", enabled = true)
         val service = buildService(trackingStore = store)
-        service.onStartCommand(null, 0, 71)
-
-        assertEquals(71, shadowOf(service).stopSelfId)
-        assertTrue(store.read().continuousCollectionEnabled)
-        assertFalse(ForegroundLocationService.runtimeState.value.isRunning)
-        assertEquals("采集必需权限未就绪", ForegroundLocationService.runtimeState.value.lastDroppedReason)
+        try {
+            service.onStartCommand(null, 0, 71)
+            assertEquals(71, shadowOf(service).stopSelfId)
+            assertTrue(store.read().continuousCollectionEnabled)
+            assertFalse(ForegroundLocationService.runtimeState.value.isRunning)
+            assertEquals("采集必需权限未就绪", ForegroundLocationService.runtimeState.value.lastDroppedReason)
+        } finally {
+            service.onDestroy()
+        }
     }
 
     @Test

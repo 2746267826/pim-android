@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.os.Looper
 import androidx.room.Room
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
 import com.pim.app.data.AppDatabase
@@ -18,6 +19,7 @@ import com.pim.app.settings.TrackingSettingsStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -43,6 +45,7 @@ class KeepAliveViewModelRefreshTest {
     private lateinit var context: Application
     private lateinit var database: AppDatabase
     private lateinit var logs: StructuredLogRepository
+    private lateinit var viewModelJob: Job
 
     @Before
     fun setUp() {
@@ -62,9 +65,16 @@ class KeepAliveViewModelRefreshTest {
 
     @After
     fun tearDown() {
-        database.close()
-        File(context.filesDir, "logs").deleteRecursively()
-        Dispatchers.resetMain()
+        try {
+            if (::viewModelJob.isInitialized) {
+                viewModelJob.cancel()
+                await { viewModelJob.isCompleted }
+            }
+            database.close()
+            File(context.filesDir, "logs").deleteRecursively()
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test
@@ -175,7 +185,7 @@ class KeepAliveViewModelRefreshTest {
             permissionChecker = permissionChecker,
             health = health,
             logs = logs,
-        )
+        ).also { viewModelJob = requireNotNull(it.viewModelScope.coroutineContext[Job]) }
     }
 
     private fun await(timeoutMs: Long = 10_000L, condition: () -> Boolean) {

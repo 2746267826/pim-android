@@ -64,6 +64,8 @@ import com.pim.app.mobile.diagnostics.DiagnosticOperations
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.recovery.RunningStateRestorer
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import androidx.lifecycle.viewModelScope
 import okhttp3.RequestBody
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -73,6 +75,7 @@ class SettingsServerMutationTest {
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var context: Context
     private val cacheDirs = mutableListOf<File>()
+    private val viewModelJobs = mutableListOf<Job>()
 
     @Before
     fun setUp() {
@@ -94,9 +97,15 @@ class SettingsServerMutationTest {
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
-        cacheDirs.forEach { it.deleteRecursively() }
-        cacheDirs.clear()
+        try {
+            viewModelJobs.forEach { it.cancel() }
+            await(10_000) { viewModelJobs.all { it.isCompleted } }
+            assertTrue("Settings work must finish before resetting its dispatcher", viewModelJobs.all { it.isCompleted })
+        } finally {
+            Dispatchers.resetMain()
+            cacheDirs.forEach { it.deleteRecursively() }
+            cacheDirs.clear()
+        }
     }
 
     @Test
@@ -1324,6 +1333,7 @@ class SettingsServerMutationTest {
             },
             appContext = context
         )
+        viewModelJobs += requireNotNull(viewModel.viewModelScope.coroutineContext[Job])
         return Fixture(
             viewModel = viewModel,
             serverSettings = serverSettings,

@@ -80,7 +80,9 @@ class PimRootScreenNavTest {
         composeTestRule.onNodeWithTag("today-local-status").assertIsDisplayed()
         composeTestRule.onNodeWithTag("today-pending-total").assertIsDisplayed()
         composeTestRule.onNodeWithText("查看全部日程").assertIsDisplayed()
-        assertEquals("Today must restore its list position", readingPosition, position(), 0.0001f)
+        val restoredPosition = position()
+        android.util.Log.i("P04Acceptance", "Today list position before=$readingPosition restored=$restoredPosition")
+        assertEquals("Today must restore its list position", readingPosition, restoredPosition, 0.0001f)
     }
 
     @Test

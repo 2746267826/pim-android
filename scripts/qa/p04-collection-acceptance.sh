@@ -19,12 +19,20 @@ device=(
 )
 case "$mode" in
   p04-before) ;;
+  p04-recovery-before)
+    jvm=(
+      "$package.ui.settings.SettingsServerMutationTest.resumeShowsThePermissionSnapshotThatActuallyBlockedOrStartedRecovery"
+      "$package.status.NetworkStatusProviderFlowTest.onLost_switchesToMobile"
+    )
+    device=("$package.ui.permissions.CollectionIdentityAcceptanceTest#airplaneModeKeepsTheRecordedHeartbeatAndPermissionReadingsVisible")
+    ;;
   p04-acceptance)
     jvm+=(
       "$package.permissions.PermissionStatusRepositoryTest"
       "$package.mobile.usage.UsageAccessCheckerFailureTest"
       "$package.status.CollectionPermissionStatusTest"
       "$package.status.StatusPermissionNavigatorTest"
+      "$package.status.NetworkStatusProviderFlowTest"
       "$package.ui.settings.SettingsServerMutationTest"
       "$package.location.service.ForegroundLocationServiceTest.restrictedNotificationsBlockStickyServiceRecoveryBeforeForegroundCollection"
       "$package.keepalive.WakeExecutionChainTest.blockedPermissionsSkipAutomaticStartAndFallbackWithoutRaisingAHealthAlert"

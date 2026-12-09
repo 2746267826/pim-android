@@ -205,6 +205,7 @@ class CollectionPermissionSystemReturnTest {
             launch()
             waitForPackage("com.android.settings")
             assertTrue("Expected Settings intent $action", monitor.hits > 0)
+            android.util.Log.i("P04Acceptance", "Settings foreground with expected action=$action")
         } finally {
             instrumentation.removeMonitor(monitor)
         }

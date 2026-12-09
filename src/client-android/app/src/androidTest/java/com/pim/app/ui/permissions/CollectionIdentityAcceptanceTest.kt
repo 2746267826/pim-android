@@ -3,10 +3,11 @@ package com.pim.app.ui.permissions
 import android.net.ConnectivityManager
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -139,8 +140,21 @@ class CollectionIdentityAcceptanceTest {
             compose.waitUntil(15_000) { network.activeNetwork == null }
             assertEquals(expected, localFacts())
             compose.waitUntil(10_000) { (status.liveness.value?.lastHeartbeatAtUtcMillis ?: 0L) >= writtenAt }
-            compose.onNode(hasTestTag("status-network") and hasAnyDescendant(hasText("不可用")))
-                .performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("status-network").performScrollTo().assertIsDisplayed()
+            val networkRow = hasAnyAncestor(hasTestTag("status-network"))
+            var rendered = "未读到"
+            try {
+                compose.waitUntil(10_000) {
+                    rendered = listOf("不可用", "受限", "已验证").firstOrNull { value ->
+                        compose.onAllNodes(networkRow and hasText(value), useUnmergedTree = true)
+                            .fetchSemanticsNodes().isNotEmpty()
+                    } ?: "未读到"
+                    rendered == "不可用"
+                }
+                compose.onNode(networkRow and hasText("不可用"), useUnmergedTree = true).assertIsDisplayed()
+            } finally {
+                Log.i("P04Acceptance", "offline activeNetworkPresent=${network.activeNetwork != null} model=${status.state.value.networkAvailability} row=$rendered")
+            }
             compose.onNodeWithTag("status-liveness-last-heartbeat").performScrollTo()
                 .assertTextContains("距今", substring = true).assertIsDisplayed()
         } finally {

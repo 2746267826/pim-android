@@ -13,6 +13,7 @@ mkdir -p "$qa/calendar-jvm"
 cp "$PIM_ANDROID_UPLOAD_QA_ROOT/fixture.json" "$qa/fixture.json"
 set +e
 ./gradlew :app:testDebugUnitTest --tests "$prefix.NativeCalendar*" \
+  --tests "$prefix.NativeWorkbenchRepositoryTest.calendarRange*" \
   :app:connectedDebugAndroidTest --continue --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=$suite" \
   "-Pandroid.testInstrumentationRunnerArguments.calendarQaApi=$QA_BASE" 2>&1 | tee gradle-connected.log
@@ -20,6 +21,7 @@ gradle_exit=${PIPESTATUS[0]}
 set -e
 shopt -s nullglob
 jvm=(app/build/test-results/testDebugUnitTest/TEST-com.pim.app.nativework.NativeCalendar*.xml)
+jvm+=(app/build/test-results/testDebugUnitTest/TEST-com.pim.app.nativework.NativeWorkbenchRepositoryTest*.xml)
 if (( ${#jvm[@]} )); then cp "${jvm[@]}" "$qa/calendar-jvm/"; fi
 curl -fsS "http://127.0.0.1:$QA_PORT/__qa/summary" > "$qa/calendar-reads.json"
 if [[ "$suite" != *L05CalendarIsolatedAcceptanceTest* ]]; then exit "$gradle_exit"; fi

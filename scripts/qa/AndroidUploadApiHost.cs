@@ -41,12 +41,15 @@ public sealed class TemporaryAndroidUploadHostTests
         await using var app = builder.Build();
         var gate = new object();
         var reads = new List<object>();
+        var completedCases = new List<object>();
+        string? testCase = null;
         string? armed = null;
         TaskCompletionSource<bool>? pending = null;
         int held = 0, released = 0, faults = 0;
         object Summary()
         {
-            lock (gate) return new { database = "EF Core InMemory", reads = reads.ToArray(), held, released, faults };
+            lock (gate) return new { database = "EF Core InMemory", testCase, completedCases = completedCases.ToArray(),
+                reads = reads.ToArray(), held, released, faults };
         }
         app.Run(async context =>
         {
@@ -65,7 +68,13 @@ public sealed class TemporaryAndroidUploadHostTests
                         pending?.TrySetResult(true);
                         pending = null;
                         armed = null;
-                        if (action == "reset") { reads.Clear(); held = released = faults = 0; }
+                        if (action == "reset")
+                        {
+                            if (testCase != null) completedCases.Add(new { testCase, reads = reads.ToArray(), held, released, faults });
+                            testCase = context.Request.Query["case"].ToString();
+                            reads.Clear();
+                            held = released = faults = 0;
+                        }
                     }
                     else context.Response.StatusCode = 400;
                 }
@@ -210,6 +219,7 @@ public sealed class TemporaryAndroidUploadHostTests
         var segments = await Data(await client.GetAsync($"{api}tasks/{taskId}/segments"));
         Assert.Contains(segments.EnumerateArray(), x => x.GetProperty("id").GetGuid() == planId);
         Assert.Contains(segments.EnumerateArray(), x => x.GetProperty("id").GetGuid() == segmentId);
+        var layerWindows = new List<object>();
         foreach (var (from, to) in new[] { (First, Second), (Second, Third) })
         {
             var layers = await Data(await client.GetAsync($"{api}layers?start={from}&end={to}&layers=task-segments"));
@@ -218,8 +228,10 @@ public sealed class TemporaryAndroidUploadHostTests
                 x.GetProperty("layer").GetString() == "task-segments" && x.GetProperty("status").GetString() == "planned");
             Assert.Contains(rows, x => x.GetProperty("objectId").GetGuid() == segmentId &&
                 x.GetProperty("layer").GetString() == "task-segments" && x.GetProperty("status").GetString() == "completed");
+            layerWindows.Add(new { from, to, rows });
         }
-        return new { carry, spanning, next, left, series, occurrences, taskId, planId, segmentId, firstIds, nextIds,
+        return new { carry, spanning, next, left, series, occurrences, taskId, planId, segmentId, firstIds, nextIds, layerWindows,
+            plannedStartFilterCount = planned.GetProperty("totalCount").GetInt32(), perTaskSegmentCount = segments.GetArrayLength(),
             firstPages = 2, firstCount = firstIds.Length, mergedCount = firstIds.Union(nextIds).Count() };
     }
 }

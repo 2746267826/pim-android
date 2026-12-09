@@ -85,6 +85,7 @@ class KeepAliveCoordinatorTest {
         var serviceRunning: Boolean = true,
         var startSucceeds: Boolean = true
     ) : WakeEnvironment {
+        override fun hasRequiredCollectionPermissions() = true
         override suspend fun isPaused(): Boolean = paused
         override suspend fun isManualSessionActive(): Boolean = false
         override fun isForegroundServiceRunning(): Boolean = serviceRunning

@@ -54,7 +54,7 @@ object AlarmOutcomes {
         SKIPPED_PAUSED -> "因暂停未执行"
         SKIPPED_MANUAL_SESSION -> "手动采集会话进行中，已跳过"
         SKIPPED_DISABLED -> "保活已关闭"
-        NOT_EXECUTED -> "未执行（设备关机或未触发）"
+        NOT_EXECUTED -> "未执行"
         STARTED -> "叫醒已开始（结果未落定）"
         else -> "未知结果"
     }

@@ -122,6 +122,11 @@ class WakeExecutionChain internal constructor(
             return AlarmOutcomes.EXECUTED
         }
 
+        if (!environment.hasRequiredCollectionPermissions()) {
+            logs.info("keepalive", "采集必需权限未就绪，本次未启动持续采集")
+            return AlarmOutcomes.NOT_EXECUTED
+        }
+
         // 未运行：拉起接管（精确闹钟不受后台启动前台服务限制，平台依据 §2）。
         val started = environment.startForegroundService()
         if (started) {
@@ -173,6 +178,8 @@ interface WakeEnvironment {
 
     /** 前台采集服务是否在运行。 */
     fun isForegroundServiceRunning(): Boolean
+
+    fun hasRequiredCollectionPermissions(): Boolean
 
     /** 请求一次补传（服务已在运行时的分支）。 */
     suspend fun requestSyncNow(): Boolean

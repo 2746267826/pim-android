@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -72,10 +73,11 @@ class RunningStateRestorerTest {
         startCollection: () -> Unit = {
             val ctx = ApplicationProvider.getApplicationContext<Context>()
             ForegroundLocationController(ctx).start()
-        }
+        },
+        permissionContext: Context = app,
     ): RunningStateRestorer {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val permissionRepo = PermissionStatusRepository(context, UsageAccessChecker(context))
+        val permissionRepo = PermissionStatusRepository(permissionContext, UsageAccessChecker(permissionContext))
         logRepo = StructuredLogRepository(context, store) { 1000000L }
         return RunningStateRestorer(
             trackingSettingsStore = store,
@@ -172,6 +174,27 @@ class RunningStateRestorerTest {
         assertEquals(CollectionState.Blocked, result.collectionState)
         assertTrue("notification must be reported as blocked", result.missingPermissions.contains("notification"))
         assertNull("service must not start when the notification master switch is off", shadowOf(app).nextStartedService)
+    }
+
+    @Test
+    fun failedRequiredCheckPreventsRecoveryUntilAFreshReadSucceeds() = runTest {
+        grantHardPermissions()
+        var failRead = true
+        val system = object : ContextWrapper(app) {
+            override fun getSystemService(name: String): Any? =
+                if (failRead && name == Context.NOTIFICATION_SERVICE) null else super.getSystemService(name)
+        }
+        store.setContinuousCollectionEnabled(true)
+        val restorer = createRestorer(permissionContext = system)
+        val blocked = restorer.ensureRunningState()
+        assertEquals(CollectionState.Blocked, blocked.collectionState)
+        assertEquals(listOf("notification"), blocked.missingPermissions)
+        assertNull(shadowOf(app).nextStartedService)
+        assertTrue(store.read().continuousCollectionEnabled)
+
+        failRead = false
+        assertEquals(CollectionState.StartRequested, restorer.ensureRunningState().collectionState)
+        assertEquals(ForegroundLocationController.ACTION_START_COLLECTION, shadowOf(app).nextStartedService?.action)
     }
 
     @Test

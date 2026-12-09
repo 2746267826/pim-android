@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,10 +40,19 @@ fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
     // 要把用户带到设置页「策略切换历史」板块（不新建二级页面）。
     var scrollToPolicyHistory by rememberSaveable { mutableStateOf(false) }
 
+    val todayState = rememberSaveableStateHolder()
+    var statusSource by rememberSaveable(initialDestination) { mutableStateOf(PimDestination.More) }
+    fun openStatus() {
+        statusSource = selected
+        selected = PimDestination.Status
+    }
+
     PimTheme {
       BoxWithConstraints {
         val wide = maxWidth >= 600.dp
-        if (selected in PimDestination.more) BackHandler { selected = PimDestination.More }
+        if (selected in PimDestination.more) BackHandler {
+          selected = if (selected == PimDestination.Status) statusSource else PimDestination.More
+        }
         if (selected == PimDestination.Notes || selected == PimDestination.More) BackHandler { selected = PimDestination.Today }
         Scaffold(
             bottomBar = {
@@ -59,16 +69,19 @@ fun PimRootScreen(initialDestination: PimDestination = PimDestination.Today) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
             val modifier = Modifier.fillMaxSize()
             when (selected) {
-                PimDestination.Today -> TodayScreen(
-                    modifier = modifier,
-                    onOpenSettings = { selected = PimDestination.Settings },
-                    onOpenWorkbench = { selected = PimDestination.Workbench },
-                )
+                PimDestination.Today -> todayState.SaveableStateProvider(PimDestination.Today.name) {
+                    TodayScreen(
+                        modifier = modifier,
+                        onOpenSettings = { selected = PimDestination.Settings },
+                        onOpenWorkbench = { selected = PimDestination.Workbench },
+                        onOpenStatusCenter = ::openStatus,
+                    )
+                }
                 PimDestination.Notes -> com.pim.app.notes.NotesHomeScreen(modifier)
-                PimDestination.More -> PimMoreScreen { selected = it }
+                PimDestination.More -> PimMoreScreen { if (it == PimDestination.Status) openStatus() else selected = it }
                 PimDestination.Workbench -> NativeWorkbenchScreen(
                     modifier = modifier,
-                    onOpenStatusCenter = { selected = PimDestination.Status },
+                    onOpenStatusCenter = ::openStatus,
                     onOpenSettings = { selected = PimDestination.Settings },
                 )
                 PimDestination.Location -> LocationScreen(

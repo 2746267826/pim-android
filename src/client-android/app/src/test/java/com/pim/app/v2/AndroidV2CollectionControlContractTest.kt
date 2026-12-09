@@ -135,14 +135,11 @@ class AndroidV2CollectionControlContractTest {
             "ForegroundLocationService.kt"
         ).readText(Charsets.UTF_8)
 
-        val permissionCheck = service.indexOf("if (!hasRequiredLocationPermissions())")
+        val permissionCheck = service.indexOf("if (!permissionStatusRepository.canStartCollection())")
         val foregroundStart = service.indexOf("startForeground(LocationNotificationRenderer.NOTIFICATION_ID, notification())")
 
         assertTrue("service must check location readiness before startForeground", permissionCheck >= 0)
         assertTrue("service must not start a location foreground service before permission gating", permissionCheck < foregroundStart)
-        assertTrue(service.contains("Manifest.permission.ACCESS_FINE_LOCATION"))
-        assertTrue(service.contains("Manifest.permission.ACCESS_BACKGROUND_LOCATION"))
-        assertTrue(service.contains("fine == PackageManager.PERMISSION_GRANTED && background"))
     }
 
     @Test

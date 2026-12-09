@@ -37,6 +37,7 @@ class WakeExecutionChainTest {
     /** 记录调用顺序的环境替身。 */
     private class FakeEnvironment(
         var paused: Boolean = false,
+        var requiredPermissionsReady: Boolean = true,
         var manualSession: Boolean = false,
         var serviceRunning: Boolean = false,
         var startSucceeds: Boolean = true,
@@ -44,6 +45,8 @@ class WakeExecutionChainTest {
         var fallbackCaptures: Boolean = true
     ) : WakeEnvironment {
         val calls = mutableListOf<String>()
+
+        override fun hasRequiredCollectionPermissions() = requiredPermissionsReady
 
         override suspend fun isPaused(): Boolean {
             calls += "isPaused"
@@ -92,6 +95,18 @@ class WakeExecutionChainTest {
             current = settings
             return current
         }
+    }
+
+    @Test
+    fun blockedPermissionsSkipAutomaticStartAndFallbackWithoutRaisingAHealthAlert() = runTest {
+        val env = FakeEnvironment(requiredPermissionsReady = false)
+        val (execution, _, store) = chain(env)
+        val result = execution.execute(now)
+        assertEquals(AlarmOutcomes.NOT_EXECUTED, result.outcome)
+        assertNull(result.actualAtUtcMillis)
+        assertFalse("startForegroundService" in env.calls)
+        assertFalse("captureSinglePointFallback" in env.calls)
+        assertEquals(0, store.current.consecutiveWakeFailures)
     }
 
     private val now = 1_700_000_000_000L

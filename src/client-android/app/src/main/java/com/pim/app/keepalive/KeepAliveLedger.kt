@@ -84,20 +84,7 @@ class KeepAliveLedger @Inject constructor(
     suspend fun recentFulfillments(
         limit: Int = requiredRecordsForSuppressionPolicy()
     ): List<AlarmFulfillmentRecord> = try {
-        dao.recentByType(KeepAliveEventTypes.ALARM_FULFILLMENT, limit).mapNotNull { entity ->
-            runCatching {
-                val root = JSONObject(entity.payloadJson)
-                AlarmFulfillmentRecord(
-                    scheduledAtUtcMillis = root.getLong("scheduledAtUtcMillis"),
-                    actualAtUtcMillis = if (root.isNull("actualAtUtcMillis")) {
-                        null
-                    } else {
-                        root.getLong("actualAtUtcMillis")
-                    },
-                    outcome = root.optString("outcome").ifBlank { AlarmOutcomes.NOT_EXECUTED }
-                )
-            }.getOrNull()
-        }
+        dao.recentByType(KeepAliveEventTypes.ALARM_FULFILLMENT, limit).mapNotNull { entity -> runCatching { entity.toFulfillmentRecord() }.getOrNull() }
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
@@ -110,20 +97,7 @@ class KeepAliveLedger @Inject constructor(
         try {
             dao.eventsInRange(fromUtcMillis, toUtcMillis)
                 .filter { it.eventType == KeepAliveEventTypes.ALARM_FULFILLMENT }
-                .mapNotNull { entity ->
-                    runCatching {
-                        val root = JSONObject(entity.payloadJson)
-                        AlarmFulfillmentRecord(
-                            scheduledAtUtcMillis = root.getLong("scheduledAtUtcMillis"),
-                            actualAtUtcMillis = if (root.isNull("actualAtUtcMillis")) {
-                                null
-                            } else {
-                                root.getLong("actualAtUtcMillis")
-                            },
-                            outcome = root.optString("outcome").ifBlank { AlarmOutcomes.NOT_EXECUTED }
-                        )
-                    }.getOrNull()
-                }
+                .mapNotNull { entity -> runCatching { entity.toFulfillmentRecord() }.getOrNull() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -144,8 +118,20 @@ class KeepAliveLedger @Inject constructor(
     }
 
     /** 最近一次叫醒时刻（REQ-19：通知内容更新为最近一次叫醒时间）。 */
-    suspend fun lastFulfillmentAtUtc(): Long? = recentFulfillments(1).firstOrNull()
-        ?.let { it.actualAtUtcMillis ?: it.scheduledAtUtcMillis }
+    suspend fun lastFulfillmentAtUtc(): Long? {
+        val event = dao.recentByType(KeepAliveEventTypes.ALARM_FULFILLMENT, 1).firstOrNull() ?: return null
+        val record = event.toFulfillmentRecord()
+        return record.actualAtUtcMillis ?: record.scheduledAtUtcMillis
+    }
+
+    private fun ForensicEventEntity.toFulfillmentRecord(): AlarmFulfillmentRecord {
+        val root = JSONObject(payloadJson)
+        return AlarmFulfillmentRecord(
+            scheduledAtUtcMillis = root.getLong("scheduledAtUtcMillis"),
+            actualAtUtcMillis = if (root.isNull("actualAtUtcMillis")) null else root.getLong("actualAtUtcMillis"),
+            outcome = root.optString("outcome").ifBlank { AlarmOutcomes.NOT_EXECUTED },
+        )
+    }
 
     private suspend fun record(
         eventType: String,

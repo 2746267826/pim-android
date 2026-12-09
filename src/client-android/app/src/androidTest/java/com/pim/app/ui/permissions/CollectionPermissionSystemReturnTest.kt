@@ -1,8 +1,12 @@
 package com.pim.app.ui.permissions
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.os.ParcelFileDescriptor
 import android.provider.Settings
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
@@ -16,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -45,6 +50,25 @@ class CollectionPermissionSystemReturnTest {
     val rules: RuleChain = RuleChain.outerRule(usagePermission).around(compose)
 
     @Test
+    fun notificationAndRuntimePermissionRowsReachTheirSystemPagesAndReturn() {
+        compose.onNodeWithTag("pim-nav-more").performClick()
+        compose.onNodeWithTag("pim-more-status").performScrollTo().performClick()
+        awaitText("status-permission-usage-access", "未就绪")
+        for ((key, action) in listOf(
+            "notification" to Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+            "precise-location" to Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            "background-location" to Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            "activity-recognition" to Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        )) {
+            val row = compose.onNodeWithTag("status-permission-$key")
+            verifySystemPage(action) { row.performScrollTo().performClick() }
+            shell("input keyevent KEYCODE_BACK")
+            waitForPackage(packageName)
+            row.performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun statusRowOpensSystemSettingsAndRereadsUsageAccessOnReturn() {
         compose.onNodeWithTag("pim-nav-more").performClick()
         compose.onNodeWithTag("pim-more-status").performScrollTo().performClick()
@@ -52,10 +76,56 @@ class CollectionPermissionSystemReturnTest {
         val row = compose.onNodeWithTag(rowTag)
         row.performScrollTo().assertHasClickAction()
         awaitText(rowTag, "未就绪")
-        row.assertTextContains("建议开启").performClick()
+        verifySystemPage(Settings.ACTION_USAGE_ACCESS_SETTINGS) { row.assertTextContains("建议开启").performClick() }
         grantInSystemSettingsAndReturn()
         awaitText(rowTag, "已就绪")
         row.assertTextContains("查看设置").assertIsDisplayed()
+    }
+
+    @Test
+    fun batteryRequestGrantsExemptionAndReadyRowOpensSystemList() {
+        val power = requireNotNull(instrumentation.targetContext.getSystemService(PowerManager::class.java))
+        val initiallyExempt = power.isIgnoringBatteryOptimizations(packageName)
+        val automation = instrumentation.uiAutomation
+        val previousFlags = automation.serviceInfo.flags
+        val tag = "status-permission-battery-optimization"
+        try {
+            shell("cmd deviceidle whitelist -$packageName")
+            compose.waitUntil(10_000) { !power.isIgnoringBatteryOptimizations(packageName) }
+            compose.onNodeWithTag("pim-nav-more").performClick()
+            compose.onNodeWithTag("pim-more-status").performScrollTo().performClick()
+            awaitText(tag, "未就绪")
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = previousFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
+            verifySystemPage(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) {
+                compose.onNodeWithTag(tag).performScrollTo().assertTextContains("去授权").performClick()
+            }
+
+            var allow: AccessibilityNodeInfo? = null
+            compose.waitUntil(10_000) {
+                val root = automation.rootInActiveWindow
+                if (root?.packageName == "com.android.settings") {
+                    allow = root.findAccessibilityNodeInfosByViewId("android:id/button1")
+                        .firstOrNull { it.isEnabled && it.isClickable }
+                }
+                allow != null
+            }
+            assertTrue("System exemption dialog must accept the positive button", requireNotNull(allow).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            compose.waitUntil(10_000) { power.isIgnoringBatteryOptimizations(packageName) && automation.rootInActiveWindow?.packageName == packageName }
+            awaitText(tag, "已就绪")
+            verifySystemPage(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) {
+                compose.onNodeWithTag(tag).performScrollTo().assertTextContains("查看设置").performClick()
+            }
+            shell("input keyevent KEYCODE_BACK")
+            compose.waitUntil(10_000) { automation.rootInActiveWindow?.packageName == packageName }
+            awaitText(tag, "已就绪")
+        } finally {
+            automation.serviceInfo = automation.serviceInfo.apply { flags = previousFlags }
+            if (automation.rootInActiveWindow?.packageName == "com.android.settings") shell("input keyevent KEYCODE_BACK")
+            val restore = if (initiallyExempt) "+" else "-"
+            shell("cmd deviceidle whitelist $restore$packageName")
+        }
     }
 
     @Test
@@ -87,6 +157,26 @@ class CollectionPermissionSystemReturnTest {
             }
         }
         compose.waitUntil(10_000) { automation.rootInActiveWindow?.packageName == packageName }
+    }
+
+    private fun verifySystemPage(action: String, launch: () -> Unit) {
+        val filter = IntentFilter(action).apply {
+            if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS || action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) {
+                addDataScheme("package")
+            }
+        }
+        val monitor = instrumentation.addMonitor(filter, null, false)
+        try {
+            launch()
+            waitForPackage("com.android.settings")
+            assertTrue("Expected Settings intent $action", monitor.hits > 0)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    private fun waitForPackage(expected: String) {
+        compose.waitUntil(10_000) { instrumentation.uiAutomation.rootInActiveWindow?.packageName == expected }
     }
 
     private fun awaitText(tag: String, text: String) {

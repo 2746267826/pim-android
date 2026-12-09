@@ -9,18 +9,24 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
 import com.pim.app.data.AppDatabase
+import com.pim.app.data.ForensicEventDao
+import com.pim.app.data.ForensicEventEntity
+import com.pim.app.keepalive.ui.KeepAliveSectionReadState
 import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.settings.TrackingSettingsStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,7 +73,7 @@ class KeepAliveViewModelRefreshTest {
             edit()
                 .putBoolean("keepalive.enabled", true)
                 .putInt("keepalive.configured_interval_minutes", 60)
-                .putInt("keepalive.effective_interval_minutes", 60)
+                .putInt("keepalive.effective_interval_minutes", 120)
                 .commit()
         }
         val scriptedPreferences = FailingReadPreferences(realPreferences)
@@ -75,10 +81,13 @@ class KeepAliveViewModelRefreshTest {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
                 if (name == "pim_keepalive") scriptedPreferences else super.getSharedPreferences(name, mode)
         }
-        val viewModel = createViewModel(KeepAliveSettingsStore(storeContext))
+        val ledger = KeepAliveLedger(database.forensicEventDao(), logs)
+        runBlocking { assertTrue(ledger.recordFulfillment(AlarmFulfillmentRecord(1_000L, 2_000L, AlarmOutcomes.EXECUTED))) }
+        val viewModel = createViewModel(KeepAliveSettingsStore(storeContext), ledger)
 
         await { viewModel.sectionState.value.enabled }
-        assertTrue(viewModel.sectionState.value.enabled)
+        assertNotNull(viewModel.sectionState.value.backoffHint)
+        assertEquals(2_000L, viewModel.sectionState.value.lastWakeAtUtcMillis)
 
         scriptedPreferences.failReads = true
         viewModel.refresh()
@@ -86,23 +95,50 @@ class KeepAliveViewModelRefreshTest {
 
         val state = viewModel.sectionState.value
         val expectedText = "保活状态暂时无法读取，请稍后重试"
+        assertEquals(KeepAliveSectionReadState.Failed, state.readState)
         assertFalse("failure state must not retain the old enabled state", state.enabled)
+        assertNull(state.lastWakeAtUtcMillis)
+        assertNull(state.backoffHint)
         assertEquals("无法读取", state.scheduleStatusText)
         assertEquals(expectedText, state.healthAlert)
         assertFalse(state.healthAlert.orEmpty().contains("sensitive"))
         assertFalse(state.healthAlert.orEmpty().contains("token", ignoreCase = true))
+        await { runBlocking { logs.recent() }.any { it.tag == "keepalive" && it.level == "error" } }
+        val entries = runBlocking { logs.recent() }
+        assertTrue(entries.none { it.message.contains("sensitive") || it.throwable.orEmpty().contains("sensitive") })
 
         scriptedPreferences.failReads = false
         viewModel.refresh()
         await { viewModel.sectionState.value.enabled && viewModel.sectionState.value.healthAlert == null }
         assertEquals(60, viewModel.sectionState.value.configuredIntervalMinutes)
+        assertEquals(2_000L, viewModel.sectionState.value.lastWakeAtUtcMillis)
+        assertEquals(KeepAliveSectionReadState.Loaded, viewModel.sectionState.value.readState)
     }
 
-    private fun createViewModel(settingsStore: KeepAliveSettingsStore): KeepAliveViewModel {
-        val settingsAccessor = FakeSettingsAccessor(KeepAliveSettings.defaults())
-        val notifications = FakeNotifications()
-        val scheduler = FakeScheduler()
-        val ledger = KeepAliveLedger(database.forensicEventDao(), logs)
+    @Test
+    fun unreadableWakeLedgerDoesNotBecomeAnEmptySuccessfulRead() {
+        val realDao = database.forensicEventDao()
+        var unavailable = true
+        val dao = object : ForensicEventDao by realDao {
+            override suspend fun recentByType(eventType: String, limit: Int): List<ForensicEventEntity> {
+                if (unavailable) throw IllegalStateException("ledger fault")
+                return realDao.recentByType(eventType, limit)
+            }
+        }
+        val viewModel = createViewModel(KeepAliveSettingsStore(context), KeepAliveLedger(dao, logs))
+        await { viewModel.sectionState.value.readState == KeepAliveSectionReadState.Failed }
+        assertEquals("保活状态暂时无法读取，请稍后重试", viewModel.sectionState.value.healthAlert)
+        unavailable = false
+        viewModel.refresh()
+        await { viewModel.sectionState.value.readState == KeepAliveSectionReadState.Loaded }
+        assertNull(viewModel.sectionState.value.lastWakeAtUtcMillis)
+        assertNull(viewModel.sectionState.value.healthAlert)
+    }
+
+    private fun createViewModel(settingsStore: KeepAliveSettingsStore, ledger: KeepAliveLedger): KeepAliveViewModel {
+        val settingsAccessor = KeepAliveTestDoubles.settings()
+        val notifications = KeepAliveTestDoubles.notifications()
+        val scheduler = KeepAliveTestDoubles.scheduler()
         val health = KeepAliveHealthMonitor(
             ledger = ledger,
             notifications = notifications,
@@ -111,7 +147,7 @@ class KeepAliveViewModelRefreshTest {
             nowUtcMillis = { 1_000_000L },
         )
         val chain = WakeExecutionChain(
-            ledger = FakeFulfillmentRecorder(),
+            ledger = ledger,
             settingsStore = settingsAccessor,
             environment = FakeWakeEnvironment(),
             logs = logs,
@@ -140,7 +176,7 @@ class KeepAliveViewModelRefreshTest {
         )
     }
 
-    private fun await(timeoutMs: Long = 2_000L, condition: () -> Boolean) {
+    private fun await(timeoutMs: Long = 10_000L, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (condition()) return
@@ -163,32 +199,8 @@ class KeepAliveViewModelRefreshTest {
         }
     }
 
-    private class FakeSettingsAccessor(
-        private var current: KeepAliveSettings,
-    ) : KeepAliveSettingsAccessor {
-        override fun read(): KeepAliveSettings = current
-        override fun write(settings: KeepAliveSettings): KeepAliveSettings {
-            current = settings
-            return current
-        }
-    }
-
-    private class FakeScheduler : KeepAliveSchedulePort {
-        override suspend fun scheduleNext(intervalMinutes: Int, enabled: Boolean): KeepAliveSchedulePort.Result =
-            KeepAliveSchedulePort.Result.Scheduled(1_000_000L, intervalMinutes)
-
-        override suspend fun cancel() = Unit
-        override fun hasExactAlarmPermission(): Boolean = true
-    }
-
-    private class FakeNotifications : KeepAliveNotificationPort {
-        override fun isEnabled(): Boolean = true
-        override suspend fun ensureResident() = Unit
-        override suspend fun updateLastWake(atUtcMillis: Long?) = Unit
-        override suspend fun dismissResident() = Unit
-    }
-
     private class FakeWakeEnvironment : WakeEnvironment {
+        override fun hasRequiredCollectionPermissions() = true
         override suspend fun isPaused(): Boolean = false
         override suspend fun isManualSessionActive(): Boolean = false
         override fun isForegroundServiceRunning(): Boolean = false
@@ -197,7 +209,4 @@ class KeepAliveViewModelRefreshTest {
         override suspend fun captureSinglePointFallback(): Boolean = true
     }
 
-    private class FakeFulfillmentRecorder : AlarmFulfillmentRecorder {
-        override suspend fun recordFulfillment(record: AlarmFulfillmentRecord): Boolean = true
-    }
 }

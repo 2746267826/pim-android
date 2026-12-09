@@ -32,7 +32,7 @@ class GuidanceDetector @Inject constructor(
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         power?.isIgnoringBatteryOptimizations(context.packageName)
     } catch (ex: Exception) {
-        logs.warn("keepalive", "读取电池优化状态失败：${ex.message ?: ""}")
+        logs.warn("keepalive", "读取电池优化状态失败")
         null
     }
 
@@ -54,7 +54,7 @@ class GuidanceDetector @Inject constructor(
         if (bucket == null || bucket == 0) {
             logs.warn(
                 "keepalive",
-                "读取待机桶未取得有效值：${reading.failureReason ?: "no-value"}",
+                "读取待机桶未取得有效值",
                 mapOf(
                     "source" to reading.source,
                     "rawValue" to bucket
@@ -63,7 +63,7 @@ class GuidanceDetector @Inject constructor(
             null
         } else bucketOf(bucket)
     } catch (ex: Exception) {
-        logs.warn("keepalive", "读取待机桶失败：${ex.message ?: ""}")
+        logs.warn("keepalive", "读取待机桶失败")
         null
     }
 
@@ -104,8 +104,7 @@ class GuidanceDetector @Inject constructor(
         val reading = StandbyBucketProbe.read(context)
         val bucket = reading.rawValue
         if (bucket != null && bucket != 0) return bucketOf(bucket)
-        val reason = reading.failureReason ?: reading.source
-        return "无法读取（${reason.take(120)}）"
+        return "无法读取"
     }
 
     companion object {

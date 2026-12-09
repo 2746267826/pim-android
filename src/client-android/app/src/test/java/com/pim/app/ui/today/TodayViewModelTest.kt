@@ -193,6 +193,7 @@ class TodayViewModelTest {
         val report = TodayPageReport(hasServerData = null, generatedAt = null, error = null)
         for (phase in listOf(SyncPhase.Accepted, SyncPhase.Waiting, SyncPhase.Running)) {
             val state = baseState(pendingTotal = 3, isLoading = false, syncPhase = phase)
+                .copy(networkAvailability = com.pim.app.status.NetworkAvailability.Validated)
             val uiState = TodayStatusMapper.fromStatus(state, report)
             assertEquals("phase=$phase", TodayStatus.PendingUpload, uiState.status)
             when (phase) {

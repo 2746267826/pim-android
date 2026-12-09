@@ -83,6 +83,7 @@ object StatusDisplayText {
         "默认省电档",
         "已暂停",
         "缺少精确或后台定位权限",
+        "采集必需权限未就绪",
         "Google Play Services 不可用",
         "系统定位服务未开启",
         "连续采集未开启",

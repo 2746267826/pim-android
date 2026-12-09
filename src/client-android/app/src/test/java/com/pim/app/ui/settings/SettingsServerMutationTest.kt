@@ -927,7 +927,7 @@ class SettingsServerMutationTest {
 
         nextDecisionFails = false
         fixture.viewModel.onResume()
-        await(5_000) { fixture.viewModel.state.value.collectionStatus == "已恢复持续采集。" }
+        await(5_000) { fixture.viewModel.state.value.collectionStatus == "已请求恢复持续采集。" }
         val restored = fixture.viewModel.state.value.permissions.collectionPermissions().single { it.kind == CollectionPermissionKind.NOTIFICATION }
         assertEquals(CollectionPermissionAccess.GRANTED, restored.access)
         assertEquals(ForegroundLocationController.ACTION_START_COLLECTION, shadowOf(base).nextStartedService?.action)

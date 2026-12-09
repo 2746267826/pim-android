@@ -23,7 +23,6 @@ import com.pim.app.mobile.diagnostics.DiagnosticOperations
 import com.pim.app.recovery.CollectionState
 import com.pim.app.recovery.RunningStateRestorer
 import com.pim.app.schedule.ScheduleCacheStore
-import com.pim.app.status.CollectionPermissionKind
 import com.pim.app.status.CollectionPermissionAccess
 import com.pim.app.status.CollectionPermissionState
 import com.pim.app.status.PermissionStatusSnapshot
@@ -42,6 +41,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -126,6 +126,7 @@ class SettingsViewModel @Inject constructor(
     private val policyTransitionWriteFailureSource: PolicyTransitionWriteFailureSource,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
+    private var resumeRecovery: Job? = null
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
@@ -333,6 +334,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setContinuousCollectionEnabled(enabled: Boolean) {
+        resumeRecovery?.cancel()
         if (!enabled) {
             trackingSettingsStore.setContinuousCollectionEnabled(false)
             foregroundLocationController.stop()
@@ -653,6 +655,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onResume() {
+        resumeRecovery?.cancel()
         val snapshot = permissionStatusRepository.snapshot()
         val collectionIntent = persistedCollectionEnabled()
         val (vn, vc) = appVersionInfo()
@@ -660,6 +663,7 @@ class SettingsViewModel @Inject constructor(
         _state.update {
             it.copy(
                 permissions = snapshot,
+                collectionStatus = null,
                 continuousCollectionEnabled = collectionIntent,
                 appVersion = vn,
                 versionCode = vc,
@@ -668,50 +672,30 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch { checkUpdate() }
 
-        viewModelScope.launch {
-            runCatching {
+        resumeRecovery = viewModelScope.launch {
+            val result = try {
                 runningStateRestorer.ensureRunningState()
-            }.fold(
-                onSuccess = { result ->
-                    when (result.collectionState) {
-                        CollectionState.Disabled -> {
-                            _state.update { it.copy(collectionStatus = null) }
-                        }
-                        CollectionState.Blocked -> {
-                            val missingNames = result.missingPermissions.map { perm ->
-                                toDisplayPermissionName(perm)
-                            }
-                            _state.update {
-                                it.copy(
-                                    collectionStatus = "缺少权限：${missingNames.joinToString("、")}。",
-                                    continuousCollectionEnabled = persistedCollectionEnabled()
-                                )
-                            }
-                        }
-                        CollectionState.AlreadyRunning -> {
-                            _state.update {
-                                it.copy(collectionStatus = "持续采集正在运行。")
-                            }
-                        }
-                        CollectionState.StartRequested -> {
-                            _state.update {
-                                it.copy(collectionStatus = "已恢复持续采集。")
-                            }
-                        }
-                        CollectionState.Failed -> {
-                            _state.update {
-                                it.copy(collectionStatus = "恢复失败，请查看状态页。")
-                            }
-                        }
-                    }
-                },
-                onFailure = { error ->
-                    if (error is CancellationException) throw error
-                    _state.update {
-                        it.copy(collectionStatus = "恢复失败，请查看状态页。")
-                    }
-                }
-            )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(collectionStatus = "恢复失败，请查看状态页。") }
+                return@launch
+            }
+            val decisionPermissions = result.permissionSnapshot ?: snapshot
+            val status = when (result.collectionState) {
+                CollectionState.Disabled -> null
+                CollectionState.Blocked -> blockedCollectionStatus(decisionPermissions.blockingCollectionPermissions())
+                CollectionState.AlreadyRunning -> "持续采集正在运行。"
+                CollectionState.StartRequested -> "已请求恢复持续采集。"
+                CollectionState.Failed -> "恢复失败，请查看状态页。"
+            }
+            _state.update {
+                it.copy(
+                    permissions = decisionPermissions,
+                    continuousCollectionEnabled = persistedCollectionEnabled(),
+                    collectionStatus = status,
+                )
+            }
         }
     }
 
@@ -802,19 +786,10 @@ class SettingsViewModel @Inject constructor(
 
     private fun blockedCollectionStatus(blocked: List<CollectionPermissionState>): String {
         val names = blocked.joinToString("、") { permission ->
-            "${permissionDisplayName(permission.kind)}（${permission.statusText}）"
+            "${toDisplayPermissionName(permission.kind.recoveryCode.orEmpty())}（${permission.statusText}）"
         }
         val prefix = if (blocked.all { it.access == CollectionPermissionAccess.MISSING }) "缺少权限" else "采集必需权限未就绪"
         return "$prefix：$names。"
-    }
-
-    private fun permissionDisplayName(kind: CollectionPermissionKind): String = when (kind) {
-        CollectionPermissionKind.NOTIFICATION -> "通知"
-        CollectionPermissionKind.PRECISE_LOCATION -> "精确定位"
-        CollectionPermissionKind.BACKGROUND_LOCATION -> "后台定位"
-        CollectionPermissionKind.USAGE_ACCESS -> "使用情况"
-        CollectionPermissionKind.ACTIVITY_RECOGNITION -> "运动识别"
-        CollectionPermissionKind.BATTERY_OPTIMIZATION -> "电池优化"
     }
 
     private fun keepCollectionOff(

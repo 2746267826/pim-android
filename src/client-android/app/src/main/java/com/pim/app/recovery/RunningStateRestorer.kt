@@ -6,7 +6,8 @@ import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.mobile.sync.MobileSyncScheduler
 import com.pim.app.permissions.PermissionStatusRepository
 import com.pim.app.settings.TrackingSettingsStore
-import com.pim.app.status.CollectionPermissionKind
+import com.pim.app.status.CollectionPermissionAccess
+import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.blockingCollectionPermissions
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
@@ -16,7 +17,8 @@ data class RunningStateRecoveryResult(
     val syncScheduled: Boolean,
     val collectionState: CollectionState,
     val detail: String? = null,
-    val missingPermissions: List<String> = emptyList()
+    val missingPermissions: List<String> = emptyList(),
+    val permissionSnapshot: PermissionStatusSnapshot? = null,
 )
 
 enum class CollectionState {
@@ -111,26 +113,21 @@ class RunningStateRestorer internal constructor(
             return RunningStateRecoveryResult(syncScheduled, CollectionState.Failed, "permission-read-failed")
         }
 
-        val missingHard = permissions.blockingCollectionPermissions().map { permission ->
-            when (permission.kind) {
-                CollectionPermissionKind.NOTIFICATION -> "notification"
-                CollectionPermissionKind.PRECISE_LOCATION -> "precise_location"
-                CollectionPermissionKind.BACKGROUND_LOCATION -> "background_location"
-                else -> permission.kind.issueCode
-            }
-        }
-
-        if (missingHard.isNotEmpty()) {
+        val blocked = permissions.blockingCollectionPermissions()
+        if (blocked.isNotEmpty()) {
+            val missingHard = blocked.mapNotNull { it.kind.recoveryCode }
+            val reason = if (blocked.all { it.access == CollectionPermissionAccess.MISSING }) "缺少必需权限" else "采集必需权限未就绪"
             structuredLogRepository.warn(
                 "running-state-recovery",
-                "缺少必需权限，无法启动采集",
+                "${reason}，无法启动采集",
                 details = mapOf("missingPermissions" to missingHard)
             )
             return RunningStateRecoveryResult(
                 syncScheduled = syncScheduled,
                 collectionState = CollectionState.Blocked,
                 detail = "missing-hard-permissions",
-                missingPermissions = missingHard
+                missingPermissions = missingHard,
+                permissionSnapshot = permissions,
             )
         }
 
@@ -144,16 +141,16 @@ class RunningStateRestorer internal constructor(
                 "检查服务运行状态失败",
                 e
             )
-            return RunningStateRecoveryResult(syncScheduled, CollectionState.Failed, "service-state-read-failed")
+            return RunningStateRecoveryResult(syncScheduled, CollectionState.Failed, "service-state-read-failed", permissionSnapshot = permissions)
         }
 
         if (isRunning) {
-            return RunningStateRecoveryResult(syncScheduled, CollectionState.AlreadyRunning)
+            return RunningStateRecoveryResult(syncScheduled, CollectionState.AlreadyRunning, permissionSnapshot = permissions)
         }
 
         return try {
             startCollection()
-            RunningStateRecoveryResult(syncScheduled, CollectionState.StartRequested)
+            RunningStateRecoveryResult(syncScheduled, CollectionState.StartRequested, permissionSnapshot = permissions)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -162,7 +159,7 @@ class RunningStateRestorer internal constructor(
                 "启动采集服务失败",
                 e
             )
-            RunningStateRecoveryResult(syncScheduled, CollectionState.Failed, "service-start-failed")
+            RunningStateRecoveryResult(syncScheduled, CollectionState.Failed, "service-start-failed", permissionSnapshot = permissions)
         }
     }
 }

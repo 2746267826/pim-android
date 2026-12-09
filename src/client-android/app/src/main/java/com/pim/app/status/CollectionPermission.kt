@@ -10,44 +10,44 @@ enum class CollectionPermissionKind(
     val issueCode: String,
     val title: String,
     val tagSuffix: String,
-    val required: Boolean,
+    /** Stable key returned by startup recovery for each required permission. */
+    val recoveryCode: String? = null,
 ) {
     NOTIFICATION(
         issueCode = "notification-permission-missing",
         title = "通知权限",
         tagSuffix = "notification",
-        required = true,
+        recoveryCode = "notification",
     ),
     PRECISE_LOCATION(
         issueCode = "foreground-location-missing",
         title = "前台定位",
         tagSuffix = "precise-location",
-        required = true,
+        recoveryCode = "precise_location",
     ),
     BACKGROUND_LOCATION(
         issueCode = "background-location-missing",
         title = "后台定位",
         tagSuffix = "background-location",
-        required = true,
+        recoveryCode = "background_location",
     ),
     USAGE_ACCESS(
         issueCode = "usage-access-missing",
         title = "使用情况",
         tagSuffix = "usage-access",
-        required = false,
     ),
     ACTIVITY_RECOGNITION(
         issueCode = "activity-recognition-missing",
         title = "运动识别",
         tagSuffix = "activity-recognition",
-        required = false,
     ),
     BATTERY_OPTIMIZATION(
         issueCode = "battery-optimization-missing",
         title = "电池优化",
         tagSuffix = "battery-optimization",
-        required = false,
-    ),
+    );
+
+    val required: Boolean get() = recoveryCode != null
 }
 
 enum class CollectionPermissionAccess {

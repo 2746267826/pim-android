@@ -2,6 +2,7 @@ package com.pim.app.ui.permissions
 
 import android.net.ConnectivityManager
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -16,8 +17,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
+import com.pim.app.keepalive.ui.KeepAliveSectionReadState
+import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.mobile.sync.SyncDepsEntryPoint
 import com.pim.app.ui.settings.SettingsViewModel
+import com.pim.app.ui.status.StatusCenterViewModel
 import com.pim.core.settings.PimServerEndpoints
 import dagger.hilt.android.EntryPointAccessors
 import java.util.UUID
@@ -31,6 +35,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +48,8 @@ class CollectionIdentityAcceptanceTest {
     private val compose = createAndroidComposeRule<MainActivity>()
     private val deps by lazy { EntryPointAccessors.fromApplication(context, SyncDepsEntryPoint::class.java) }
     private lateinit var host: PimServerEndpoints
+    private var previousMode = "default"
+    private data class LocalFacts(val today: String, val permissions: Map<String, List<String>>)
 
     // The existing fixed-API harness provides a fresh loopback server and a disposable emulator.
     @get:Rule
@@ -52,6 +59,12 @@ class CollectionIdentityAcceptanceTest {
             assumeNotNull(base)
             host = PimServerEndpoints.from(requireNotNull(base))
             require(host.webOrigin.scheme == "http" && host.webOrigin.host == "127.0.0.1" && host.webOrigin.port != 5858)
+            val mode = shell("cmd appops get ${context.packageName} GET_USAGE_STATS")
+            previousMode = Regex("""(?m)^GET_USAGE_STATS:\s*(\w+)""").find(mode)?.groupValues?.get(1) ?: "default"
+            check(shell("cmd appops set ${context.packageName} GET_USAGE_STATS allow").isBlank())
+        }
+        override fun after() {
+            check(shell("cmd appops set ${context.packageName} GET_USAGE_STATS $previousMode").isBlank())
         }
     }).around(compose)
 
@@ -67,6 +80,7 @@ class CollectionIdentityAcceptanceTest {
         val formValue = credentials.getString("password")
         signOut()
         val expected = localFacts("未登录")
+        assertTrue("A granted permission must survive identity changes", "已就绪" in expected.permissions.getValue("usage-access"))
         val firstId = signIn(originalUser, formValue, host.apiBaseUrl.toString())
         assertEquals(expected, localFacts("已登录"))
 
@@ -111,11 +125,20 @@ class CollectionIdentityAcceptanceTest {
         val expected = localFacts()
         val initialMode = shell("cmd connectivity airplane-mode").trim()
         assertEquals("Dedicated emulator must start online", "disabled", initialMode)
-        runBlocking { deps.wakeHeartbeatRecorder().record() }
+        compose.waitUntil(20_000) { network.activeNetwork != null }
+        val status = compose.runOnIdle { ViewModelProvider(compose.activity)[StatusCenterViewModel::class.java] }
+        // The ledger deduplicates within a second; write a fresh event after the observed one.
+        val nextSecond = System.currentTimeMillis() / 1_000 + 1
+        compose.waitUntil(5_000) { System.currentTimeMillis() / 1_000 >= nextSecond }
+        val writtenAt = System.currentTimeMillis()
+        assertTrue("Persist a local heartbeat before disconnecting", runBlocking {
+            deps.wakeHeartbeatRecorder().record(writtenAt, SystemClock.elapsedRealtime())
+        })
         try {
             shell("cmd connectivity airplane-mode enable")
             compose.waitUntil(15_000) { network.activeNetwork == null }
             assertEquals(expected, localFacts())
+            compose.waitUntil(10_000) { (status.liveness.value?.lastHeartbeatAtUtcMillis ?: 0L) >= writtenAt }
             compose.onNode(hasTestTag("status-network") and hasAnyDescendant(hasText("不可用")))
                 .performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("status-liveness-last-heartbeat").performScrollTo()
@@ -126,11 +149,17 @@ class CollectionIdentityAcceptanceTest {
         }
     }
 
-    private fun localFacts(loginState: String? = null): List<List<String>> {
+    private fun localFacts(loginState: String? = null): LocalFacts {
         compose.onNodeWithTag("pim-nav-today").performClick()
-        compose.onNodeWithTag("today-local-status").assertIsDisplayed().performClick()
+        val keepAlive = compose.runOnIdle { ViewModelProvider(compose.activity)[KeepAliveViewModel::class.java] }
+        compose.waitUntil(15_000) { keepAlive.sectionState.value.readState == KeepAliveSectionReadState.Loaded }
+        val chip = compose.onNodeWithTag("today-local-status").assertIsDisplayed()
+        val checked = hasText("项待处理", substring = true) or hasText("采集已就绪", substring = true)
+        compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag("today-local-status") and checked).fetchSemanticsNodes().isNotEmpty() }
+        val today = chip.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        chip.performClick()
         val facts = listOf("notification", "precise-location", "background-location", "usage-access",
-            "activity-recognition", "battery-optimization").map { suffix ->
+            "activity-recognition", "battery-optimization").associateWith { suffix ->
             val tag = "status-permission-$suffix"
             val ready = hasText("已就绪") or hasText("未就绪") or hasText("受限", substring = true) or hasText("检查失败")
             compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag(tag) and ready).fetchSemanticsNodes().size == 1 }
@@ -140,7 +169,7 @@ class CollectionIdentityAcceptanceTest {
             compose.onNode(hasText(loginState) and hasAnySibling(hasText("登录状态")))
                 .performScrollTo().assertIsDisplayed()
         }
-        return facts
+        return LocalFacts(today, facts)
     }
 
     private fun signIn(user: String, formValue: String, base: String): String {

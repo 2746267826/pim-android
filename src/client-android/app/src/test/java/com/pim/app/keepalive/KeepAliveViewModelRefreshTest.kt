@@ -72,6 +72,7 @@ class KeepAliveViewModelRefreshTest {
         val realPreferences = context.getSharedPreferences("pim_keepalive", Context.MODE_PRIVATE).apply {
             edit()
                 .putBoolean("keepalive.enabled", true)
+                .putStringSet("keepalive.active_health_reasons", setOf(KeepAliveHealthReasons.ALARM_CLEARED))
                 .putInt("keepalive.configured_interval_minutes", 60)
                 .putInt("keepalive.effective_interval_minutes", 120)
                 .commit()
@@ -86,12 +87,13 @@ class KeepAliveViewModelRefreshTest {
         val viewModel = createViewModel(KeepAliveSettingsStore(storeContext), ledger)
 
         await { viewModel.sectionState.value.enabled }
+        assertEquals("系统清空了保活闹钟", viewModel.sectionState.value.healthAlert)
         assertNotNull(viewModel.sectionState.value.backoffHint)
         assertEquals(2_000L, viewModel.sectionState.value.lastWakeAtUtcMillis)
 
         scriptedPreferences.failReads = true
         viewModel.refresh()
-        await { viewModel.sectionState.value.healthAlert != null }
+        await { viewModel.sectionState.value.readState == KeepAliveSectionReadState.Failed }
 
         val state = viewModel.sectionState.value
         val expectedText = "保活状态暂时无法读取，请稍后重试"
@@ -107,6 +109,7 @@ class KeepAliveViewModelRefreshTest {
         val entries = runBlocking { logs.recent() }
         assertTrue(entries.none { it.message.contains("sensitive") || it.throwable.orEmpty().contains("sensitive") })
 
+        realPreferences.edit().remove("keepalive.active_health_reasons").commit()
         scriptedPreferences.failReads = false
         viewModel.refresh()
         await { viewModel.sectionState.value.enabled && viewModel.sectionState.value.healthAlert == null }
@@ -136,25 +139,24 @@ class KeepAliveViewModelRefreshTest {
     }
 
     private fun createViewModel(settingsStore: KeepAliveSettingsStore, ledger: KeepAliveLedger): KeepAliveViewModel {
-        val settingsAccessor = KeepAliveTestDoubles.settings()
         val notifications = KeepAliveTestDoubles.notifications()
         val scheduler = KeepAliveTestDoubles.scheduler()
         val health = KeepAliveHealthMonitor(
             ledger = ledger,
             notifications = notifications,
-            settings = settingsAccessor,
+            settings = settingsStore,
             logs = logs,
             nowUtcMillis = { 1_000_000L },
         )
         val chain = WakeExecutionChain(
             ledger = ledger,
-            settingsStore = settingsAccessor,
+            settingsStore = settingsStore,
             environment = FakeWakeEnvironment(),
             logs = logs,
             nowUtcMillis = { 1_000_000L },
         )
         val coordinator = KeepAliveCoordinator(
-            settingsStore = settingsAccessor,
+            settingsStore = settingsStore,
             scheduler = scheduler,
             executionChain = chain,
             ledger = ledger,

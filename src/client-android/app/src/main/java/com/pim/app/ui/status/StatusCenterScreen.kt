@@ -156,6 +156,8 @@ fun StatusCenterScreen(
         LaunchedEffect(Unit) { keepAliveViewModel.refresh() }
         com.pim.app.keepalive.ui.ColorOsGuidanceScreen(
             state = guidance,
+            readState = keepAlive.readState,
+            onRetry = keepAliveViewModel::refresh,
             onOpenSettings = keepAliveViewModel::openSettingsFor,
             onToggleManual = keepAliveViewModel::setManualCompleted,
             onBack = { showGuidance = false },
@@ -246,7 +248,7 @@ internal fun StatusCenterContent(
     feedback: StatusActionFeedback? = null,
     liveness: LivenessUiSnapshot? = null,
     keepAliveHealthAlert: String? = null,
-    keepAliveReadState: KeepAliveSectionReadState = KeepAliveSectionReadState.Loaded,
+    keepAliveReadState: KeepAliveSectionReadState = KeepAliveSectionReadState.Loading,
     onRetryKeepAlive: () -> Unit = {},
     onOpenDroppedReasons: () -> Unit = {},
     onOpenGuidance: () -> Unit = {},

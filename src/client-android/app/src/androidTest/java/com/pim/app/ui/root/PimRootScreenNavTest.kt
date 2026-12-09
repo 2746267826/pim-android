@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -24,6 +25,7 @@ import androidx.test.espresso.Espresso.pressBack
 import com.pim.app.MainActivity
 import com.pim.app.ui.theme.PimTheme
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -59,8 +61,11 @@ class PimRootScreenNavTest {
 
     @Test
     fun todayCollectionHealthEntryOpensStatusCenterAndBackReturnsToToday() {
-        composeTestRule.onNodeWithTag("today-native-business-content")
-            .performScrollToNode(hasText("查看全部日程"))
+        val content = composeTestRule.onNodeWithTag("today-native-business-content")
+        fun position() = content.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        content.performScrollToNode(hasText("查看全部日程"))
+        val readingPosition = position()
+        assertTrue("The fixture must move away from the top before opening Status Center", readingPosition > 0f)
         composeTestRule.onNodeWithText("查看全部日程").assertIsDisplayed()
         composeTestRule.onNodeWithTag("today-local-status").assertIsDisplayed().performClick()
 
@@ -75,6 +80,7 @@ class PimRootScreenNavTest {
         composeTestRule.onNodeWithTag("today-local-status").assertIsDisplayed()
         composeTestRule.onNodeWithTag("today-pending-total").assertIsDisplayed()
         composeTestRule.onNodeWithText("查看全部日程").assertIsDisplayed()
+        assertEquals("Today must restore its list position", readingPosition, position(), 0.0001f)
     }
 
     @Test

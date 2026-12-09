@@ -171,6 +171,8 @@ fun SettingsScreen(
     if (showGuidance) {
         ColorOsGuidanceScreen(
             state = guidanceState,
+            readState = keepAliveState.readState,
+            onRetry = keepAliveViewModel::refresh,
             onOpenSettings = keepAliveViewModel::openSettingsFor,
             onToggleManual = keepAliveViewModel::setManualCompleted,
             onBack = { showGuidance = false },

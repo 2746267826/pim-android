@@ -1,6 +1,5 @@
 package com.pim.app.status
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -43,10 +42,6 @@ object StatusPermissionNavigator {
     private fun tryOpen(context: Context, intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
     } catch (_: Exception) {
         false
     }

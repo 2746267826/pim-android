@@ -19,6 +19,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
+import com.pim.app.keepalive.KeepAliveHealthReasons
+import com.pim.app.keepalive.KeepAliveSettingsStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,7 +38,7 @@ class CollectionPermissionSystemReturnTest {
 
         override fun before() {
             val previous = shell("cmd appops get $packageName GET_USAGE_STATS")
-            previousMode = Regex("""GET_USAGE_STATS:\s*(\w+)""")
+            previousMode = Regex("""(?m)^GET_USAGE_STATS:\s*(\w+)""")
                 .find(previous)?.groupValues?.get(1) ?: "default"
             setMode("ignore")
         }
@@ -80,6 +82,39 @@ class CollectionPermissionSystemReturnTest {
         grantInSystemSettingsAndReturn()
         awaitText(rowTag, "已就绪")
         row.assertTextContains("查看设置").assertIsDisplayed()
+    }
+
+    @Test
+    fun statusRereadsTheLocalKeepaliveReasonOnReturnFromSystemSettings() {
+        val store = KeepAliveSettingsStore(instrumentation.targetContext)
+        val reason = KeepAliveHealthReasons.ALARM_CLEARED
+        val label = KeepAliveHealthReasons.label(reason)
+        val wasRaised = reason in store.read().activeHealthReasons
+        fun setReason(raised: Boolean) {
+            val settings = store.read()
+            val reasons = if (raised) settings.activeHealthReasons + reason else settings.activeHealthReasons - reason
+            store.write(settings.copy(activeHealthReasons = reasons))
+        }
+        try {
+            setReason(false)
+            compose.onNodeWithTag("pim-nav-more").performClick()
+            compose.onNodeWithTag("pim-more-status").performScrollTo().performClick()
+            val tag = "status-permission-usage-access"
+            awaitText(tag, "未就绪")
+            for (raised in listOf(true, false)) {
+                verifySystemPage(Settings.ACTION_USAGE_ACCESS_SETTINGS) {
+                    compose.onNodeWithTag(tag).performScrollTo().performClick()
+                }
+                setReason(raised)
+                shell("input keyevent KEYCODE_BACK")
+                waitForPackage(packageName)
+                val reasonText = hasTestTag("status-keepalive-health-text") and hasText(label, substring = true)
+                compose.waitUntil(10_000) { compose.onAllNodes(reasonText).fetchSemanticsNodes().isNotEmpty() == raised }
+            }
+        } finally {
+            if (instrumentation.uiAutomation.rootInActiveWindow?.packageName == "com.android.settings") shell("input keyevent KEYCODE_BACK")
+            setReason(wasRaised)
+        }
     }
 
     @Test

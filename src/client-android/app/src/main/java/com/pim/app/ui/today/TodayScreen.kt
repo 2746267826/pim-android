@@ -156,7 +156,7 @@ internal fun TodayStatusBar(
     state: TodayUiState,
     syncFeedback: String?,
     onSyncNow: () -> Unit,
-    localStatus: TodayLocalStatusSummary = TodayLocalStatusSummary(),
+    localStatus: TodayLocalStatusSummary = TodayLocalStatusSummary.from(state, keepAliveAlert = null),
     onOpenStatusCenter: () -> Unit = {},
 ) {
     val dimensions = PimTheme.dimensions

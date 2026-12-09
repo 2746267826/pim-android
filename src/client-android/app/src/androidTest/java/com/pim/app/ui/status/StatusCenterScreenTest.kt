@@ -1033,7 +1033,10 @@ class StatusCenterScreenTest {
             PimTheme {
                 StatusCenterContent(sprintSummary = sprintSummaryForTest(), state = state,
                     keepAliveReadState = readState.value, keepAliveHealthAlert = alert.value,
-                    onRetryKeepAlive = { readState.value = KeepAliveSectionReadState.Loaded })
+                    onRetryKeepAlive = {
+                        alert.value = null
+                        readState.value = KeepAliveSectionReadState.Loaded
+                    })
             }
         }
         fun checkSummary(text: String) {
@@ -1042,7 +1045,10 @@ class StatusCenterScreenTest {
         }
         checkSummary("读取中…")
         composeTestRule.onNodeWithTag("status-keepalive-health-dot").assertDoesNotExist()
-        composeTestRule.runOnIdle { readState.value = KeepAliveSectionReadState.Failed }
+        composeTestRule.runOnIdle {
+            alert.value = "系统清空了保活闹钟"
+            readState.value = KeepAliveSectionReadState.Failed
+        }
         checkSummary("保活状态暂时无法读取，请稍后重试")
         composeTestRule.onNodeWithTag("status-keepalive-health-dot").assertDoesNotExist()
         composeTestRule.onNodeWithText("重试").performScrollTo().performClick()
@@ -1062,6 +1068,7 @@ class StatusCenterScreenTest {
                     sprintSummary = sprintSummaryForTest(),
                     state = normalState(),
                     keepAliveHealthAlert = null,
+                    keepAliveReadState = KeepAliveSectionReadState.Loaded,
                     onOpenGuidance = { guidanceOpened++ },
                 )
             }

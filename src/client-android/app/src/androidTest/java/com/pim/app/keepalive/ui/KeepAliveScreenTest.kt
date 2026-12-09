@@ -303,6 +303,23 @@ class KeepAliveScreenTest {
         jumpFailed = jumpFailed
     )
 
+    @Test
+    fun guidanceReadFailureHidesOldValuesAndRetryRestoresTheGuidance() {
+        val state = androidx.compose.runtime.mutableStateOf(KeepAliveSectionReadState.Failed)
+        composeTestRule.setContent {
+            PimTheme {
+                ColorOsGuidanceScreen(
+                    state = guidanceState(), onOpenSettings = {}, onToggleManual = { _, _ -> }, onBack = {},
+                    readState = state.value, onRetry = { state.value = KeepAliveSectionReadState.Loaded },
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("保活状态暂时无法读取，请稍后重试").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("guidance-status-exact-alarm").assertDoesNotExist()
+        composeTestRule.onNodeWithText("重试").performClick()
+        composeTestRule.onNodeWithTag("guidance-status-exact-alarm").performScrollTo().assertIsDisplayed()
+    }
+
     /** AC-23.1 / AC-23.2 / AC-23.3：引导页呈现可检测项与手动项，并显示各自状态。 */
     @Test
     fun AC_23_1_引导页呈现两类项目() {

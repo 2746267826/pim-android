@@ -152,10 +152,11 @@ class CollectionPermissionStatusTest {
 
     @Test
     fun `restricted notification copy does not repeat the permission suffix`() {
-        val issue = StatusIssue.notificationPermissionMissing(
+        val issue = requireNotNull(CollectionPermissionState(
+            kind = CollectionPermissionKind.NOTIFICATION,
             access = CollectionPermissionAccess.RESTRICTED,
             restrictedReason = "系统通知已关闭",
-        )
+        ).toStatusIssue())
 
         assertTrue(issue.message.contains("调整通知权限"))
         assertFalse(issue.message.contains("通知权限权限"))

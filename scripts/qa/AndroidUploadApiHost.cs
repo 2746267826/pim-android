@@ -196,19 +196,27 @@ public sealed class TemporaryAndroidUploadHostTests
         var task = await Data(await client.PostAsJsonAsync(api + "tasks", new { title = "L05 跨窗计划",
             dtStart = "2026-03-01T14:00:00Z", plannedEnd = "2026-03-02T16:00:00Z", priority = 3 }));
         var taskId = task.GetProperty("id").GetGuid();
+        var plan = await Data(await client.PostAsJsonAsync($"{api}tasks/{taskId}/segments", new {
+            startsAt = "2026-03-01T14:00:00Z", endsAt = "2026-03-02T16:00:00Z", status = "planned", source = "manual" }));
+        var planId = plan.GetProperty("id").GetGuid();
         var segment = await Data(await client.PostAsJsonAsync($"{api}tasks/{taskId}/segments", new {
             startsAt = "2026-03-01T15:00:00Z", endsAt = "2026-03-01T17:00:00Z", status = "completed", source = "manual" }));
         var segmentId = segment.GetProperty("id").GetGuid();
         var planned = await Data(await client.GetAsync($"{api}tasks?plannedFrom={Second}&plannedTo={Third}&page=1&pageSize=100"));
         Assert.Empty(planned.GetProperty("items").EnumerateArray());
         var segments = await Data(await client.GetAsync($"{api}tasks/{taskId}/segments"));
+        Assert.Contains(segments.EnumerateArray(), x => x.GetProperty("id").GetGuid() == planId);
         Assert.Contains(segments.EnumerateArray(), x => x.GetProperty("id").GetGuid() == segmentId);
         foreach (var (from, to) in new[] { (First, Second), (Second, Third) })
         {
             var layers = await Data(await client.GetAsync($"{api}layers?start={from}&end={to}&layers=task-segments"));
-            Assert.Contains(layers.GetProperty("items").EnumerateArray(), x => x.GetProperty("objectId").GetGuid() == segmentId);
+            var rows = layers.GetProperty("items").EnumerateArray().ToArray();
+            Assert.Contains(rows, x => x.GetProperty("objectId").GetGuid() == planId &&
+                x.GetProperty("layer").GetString() == "task-segments" && x.GetProperty("status").GetString() == "planned");
+            Assert.Contains(rows, x => x.GetProperty("objectId").GetGuid() == segmentId &&
+                x.GetProperty("layer").GetString() == "task-segments" && x.GetProperty("status").GetString() == "completed");
         }
-        return new { carry, spanning, next, left, series, occurrences, taskId, segmentId, firstIds, nextIds,
+        return new { carry, spanning, next, left, series, occurrences, taskId, planId, segmentId, firstIds, nextIds,
             firstPages = 2, firstCount = firstIds.Length, mergedCount = firstIds.Union(nextIds).Count() };
     }
 }

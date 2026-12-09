@@ -50,15 +50,14 @@ class NativeCalendarNativeContentTest {
                     NativeCalendarViewMode.Day,
                     LocalDate.of(2026, 3, 8),
                 ),
-                calendarViewEvents = listOf(
+                calendarWindow = NativeCalendarWindow(events = listOf(
                     timedEvent(
                         id = "morning",
                         title = "晨会",
                         start = "2026-03-08T10:00:00Z",
                         end = "2026-03-08T11:00:00Z",
                     ),
-                ),
-                calendarViewEventTotal = 1,
+                )),
             ),
         )
 
@@ -116,15 +115,14 @@ class NativeCalendarNativeContentTest {
                     NativeCalendarViewMode.Week,
                     LocalDate.of(2026, 2, 15),
                 ),
-                calendarViewEvents = listOf(
+                calendarWindow = NativeCalendarWindow(events = listOf(
                     timedEvent(
                         id = "sunday",
                         title = "周日安排",
                         start = "2026-02-15T10:00:00Z",
                         end = "2026-02-15T11:00:00Z",
                     ),
-                ),
-                calendarViewEventTotal = 1,
+                )),
             ),
             weekBreakpoint = 10_000.dp,
         )
@@ -259,7 +257,7 @@ class NativeCalendarNativeContentTest {
                     NativeCalendarViewMode.Day,
                     LocalDate.of(2026, 3, 8),
                 ),
-                calendarViewEvents = listOf(
+                calendarWindow = NativeCalendarWindow(events = listOf(
                     timedEvent(
                         id = "timed",
                         title = "上午日程",
@@ -272,8 +270,7 @@ class NativeCalendarNativeContentTest {
                         start = "2026-03-08T00:00:00+08:00",
                         end = "2026-03-09T00:00:00+08:00",
                     ),
-                ),
-                calendarViewEventTotal = 2,
+                )),
             ),
         )
 
@@ -310,10 +307,10 @@ class NativeCalendarNativeContentTest {
                 section = NativeWorkbenchSection.Calendar,
                 calendars = listOf(calendar),
                 calendarView = NativeCalendarViewState(NativeCalendarViewMode.Day, selected),
-                calendarViewEvents = listOf(
+                calendarWindow = NativeCalendarWindow(events = listOf(
                     allDayEvent("carry", "跨月交接", "2026-01-31T16:00:00Z", "2026-02-03T16:00:00Z")
                         .copy(allDayStartDate = "2026-02-01", allDayEndDateExclusive = "2026-02-04"),
-                ),
+                )),
             ),
         )
         compose.onNodeWithTag("native-calendar-mode-list").performClick()
@@ -332,7 +329,7 @@ class NativeCalendarNativeContentTest {
         setCalendarContent(NativeWorkbenchUiState(
             section = NativeWorkbenchSection.Calendar,
             calendarView = NativeCalendarViewState(NativeCalendarViewMode.Day, LocalDate.of(2026, 2, 1)),
-            calendarViewEvents = listOf(event),
+            calendarWindow = NativeCalendarWindow(events = listOf(event)),
             calendars = listOf(calendar),
         ))
         compose.onNodeWithText("旧全天事项").performScrollTo().assertExists()

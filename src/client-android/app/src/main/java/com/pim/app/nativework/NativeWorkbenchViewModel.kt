@@ -59,8 +59,8 @@ data class NativeWorkbenchUiState(
     val calendarView: NativeCalendarViewState = NativeCalendarViewState(),
     val calendarList: NativeCalendarListState? = null,
     val calendarNavigationId: Long = 0L,
-    val calendarViewEvents: List<EventResponse> = emptyList(),
-    val calendarViewEventTotal: Int = 0,
+    val calendarWindow: NativeCalendarWindow = NativeCalendarWindow(),
+    val calendarLayers: Set<NativeCalendarLayer> = NativeCalendarLayer.all,
     val mobileSummary: MobileUsageSummaryResponse? = null,
     val mobileSummaryError: String? = null,
     val devices: List<DeviceListDto> = emptyList(),
@@ -103,7 +103,10 @@ class NativeWorkbenchViewModel @Inject constructor(
         mode = calendarPreference?.read() ?: NativeCalendarViewMode.Day,
     )
 
-    private val _state = MutableStateFlow(NativeWorkbenchUiState(calendarView = initialCalendarView()))
+    private val _state = MutableStateFlow(NativeWorkbenchUiState(
+        calendarView = initialCalendarView(),
+        calendarLayers = calendarPreference?.readLayers() ?: NativeCalendarLayer.all,
+    ))
     private var calendarReadVersion = 0L
     private enum class CalendarRead { Open, Refresh, Append }
     val state: StateFlow<NativeWorkbenchUiState> = _state.asStateFlow()
@@ -141,16 +144,7 @@ class NativeWorkbenchViewModel @Inject constructor(
             eventTotal = if (section == NativeWorkbenchSection.Today ||
                 section == NativeWorkbenchSection.Calendar
             ) 0 else _state.value.eventTotal,
-            calendarViewEvents = if (section == NativeWorkbenchSection.Calendar) {
-                _state.value.calendarViewEvents
-            } else {
-                emptyList()
-            },
-            calendarViewEventTotal = if (section == NativeWorkbenchSection.Calendar) {
-                _state.value.calendarViewEventTotal
-            } else {
-                0
-            },
+            calendarWindow = if (section == NativeWorkbenchSection.Calendar) _state.value.calendarWindow else NativeCalendarWindow(),
             calendars = if (section == NativeWorkbenchSection.Today ||
                 section == NativeWorkbenchSection.Calendar
             ) emptyList() else _state.value.calendars,
@@ -401,11 +395,19 @@ class NativeWorkbenchViewModel @Inject constructor(
         }
     }
 
+    fun toggleCalendarLayer(layer: NativeCalendarLayer) {
+        val state = _state.value
+        if (state.section != NativeWorkbenchSection.Calendar) return
+        val visible = if (layer in state.calendarLayers) state.calendarLayers - layer else state.calendarLayers + layer
+        calendarPreference?.writeLayers(visible)
+        _state.value = state.copy(calendarLayers = visible)
+    }
+
     fun previousCalendarPage() = changeCalendarView(_state.value.calendarView.shift(-1), resetList = true)
 
     fun nextCalendarPage() = changeCalendarView(_state.value.calendarView.shift(1), resetList = true)
 
-    fun goToCalendarToday() = selectCalendarDate(LocalDate.now())
+    fun goToCalendarToday() = selectCalendarDate(LocalDate.now(nativeCalendarZone))
 
     fun selectCalendarDate(date: LocalDate) =
         changeCalendarView(_state.value.calendarView.goToDate(date), resetList = true)
@@ -418,13 +420,12 @@ class NativeWorkbenchViewModel @Inject constructor(
         if (state.section != NativeWorkbenchSection.Calendar) return
         if (view.mode != state.calendarView.mode) calendarPreference?.write(view.mode)
         val list = state.calendarList.takeUnless { resetList }
-        val cached = if (view.mode == NativeCalendarViewMode.List) list?.events.orEmpty() else emptyList()
+        val cached = list?.window.takeIf { view.mode == NativeCalendarViewMode.List } ?: NativeCalendarWindow()
         _state.value = state.copy(
             calendarView = view,
             calendarList = list,
             calendarNavigationId = if (resetList) state.calendarNavigationId + 1 else state.calendarNavigationId,
-            calendarViewEvents = cached,
-            calendarViewEventTotal = cached.size,
+            calendarWindow = cached,
         )
         loadCalendarView(CalendarRead.Open)
     }
@@ -467,51 +468,44 @@ class NativeWorkbenchViewModel @Inject constructor(
         val version = ++calendarReadVersion
         fun current() = version == calendarReadVersion && _state.value.section == NativeWorkbenchSection.Calendar &&
             _state.value.calendarNavigationId == state.calendarNavigationId && _state.value.calendarView == view
-        val zone = java.time.ZoneId.systemDefault()
         var attempted = initial
         try {
             val needsCalendars = includeCalendars || (read == CalendarRead.Open && state.calendars.isEmpty())
             val calendars = if (needsCalendars) binding.repository.loadCalendars() else null
-            val events: List<EventResponse>
-            val total: Int
+            val window: NativeCalendarWindow
             val nextList: NativeCalendarListState?
             if (list == null) {
-                val page = binding.repository.loadEvents(initial.start, initial.endExclusive, zone)
-                events = page.items
-                total = page.totalCount
+                window = binding.repository.loadCalendarWindow(initial)
                 nextList = null
             } else if (read == CalendarRead.Open && list.loaded) {
-                events = list.events
-                total = events.size
+                window = list.window
                 nextList = list
             } else {
-                val merged = linkedMapOf<String, EventResponse>()
-                var cursor = list.start
-                val end = if (read == CalendarRead.Append) {
-                    for (event in list.events) merged[event.calendarOccurrenceKey()] = event
-                    cursor = list.endExclusive
-                    cursor.plusDays(CALENDAR_LIST_WINDOW_DAYS)
-                } else maxOf(initial.endExclusive, list.endExclusive)
-                // Refresh each previously read window individually. The service caps a
-                // single request at 366 days, while the list can grow past that boundary.
+                val append = read == CalendarRead.Append
+                val previous = if (append) list.window else NativeCalendarWindow()
+                val events = previous.events.associateByTo(linkedMapOf()) { it.calendarOccurrenceKey() }
+                val segments = previous.segments.associateByTo(linkedMapOf()) { it.objectId }
+                var cursor = if (append) list.endExclusive else list.start
+                val end = if (append) cursor.plusDays(CALENDAR_LIST_WINDOW_DAYS) else maxOf(initial.endExclusive, list.endExclusive)
+                // Each request stays below the API's 366-day limit. Keep all partial
+                // reads local until events and segments for every window have arrived.
                 while (cursor < end) {
                     attempted = NativeCalendarDateRange(cursor, minOf(cursor.plusDays(CALENDAR_LIST_WINDOW_DAYS), end))
-                    val page = binding.repository.loadEvents(attempted.start, attempted.endExclusive, zone)
+                    val page = binding.repository.loadCalendarWindow(attempted)
                     currentCoroutineContext().ensureActive()
-                    for (event in page.items) merged[event.calendarOccurrenceKey()] = event
+                    page.events.associateByTo(events) { it.calendarOccurrenceKey() }
+                    page.segments.associateByTo(segments) { it.objectId }
                     cursor = attempted.endExclusive
                 }
-                events = merged.values.toList()
-                total = events.size
-                nextList = list.copy(endExclusive = end, events = events, error = null, retryRefresh = false)
+                window = NativeCalendarWindow(events.values.toList(), segments.values.toList())
+                nextList = list.copy(endExclusive = end, window = window, error = null, retryRefresh = false)
             }
             currentCoroutineContext().ensureActive()
             if (current()) updateIfCurrent(binding) { active ->
                 active.copy(
                     calendars = calendars ?: active.calendars,
                     calendarList = nextList?.copy(readingPosition = active.calendarList?.readingPosition) ?: active.calendarList,
-                    calendarViewEvents = events,
-                    calendarViewEventTotal = total,
+                    calendarWindow = window,
                     loading = false,
                     error = null,
                 )
@@ -1326,6 +1320,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         _state.value = NativeWorkbenchUiState(
             section = _state.value.section,
             calendarView = initialCalendarView(),
+            calendarLayers = _state.value.calendarLayers,
             calendarNavigationId = _state.value.calendarNavigationId + 1,
             search = _state.value.search,
             deviceSort = _state.value.deviceSort,

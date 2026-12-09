@@ -1,5 +1,6 @@
 package com.pim.app.nativework
 
+import com.pim.core.contract.CalendarLayerItem
 import com.pim.core.contract.EventResponse
 import java.time.Duration
 import java.time.Instant
@@ -419,6 +420,32 @@ class NativeCalendarViewStateTest {
         val groups = calendarListGroups(listOf(next, late, carry, ended, early, carry, early), window, ZoneId.of("UTC"))
         assertEquals(listOf(LocalDate.parse("2026-01-31"), LocalDate.parse("2026-02-03")), groups.keys.toList())
         assertEquals(listOf(carry, early, late), groups.values.flatten())
+    }
+
+    @Test
+    fun plannedAndExecutedSegmentsUsePublishedStatusAndTheirOwnIdentityNamespace() {
+        val first = LocalDate.parse("2026-03-02")
+        val range = NativeCalendarDateRange(first, first.plusDays(1))
+        val statuses = listOf("planned", "active", "paused", "completed", "cancelled", "unknown")
+        val segments = statuses.map { status ->
+            CalendarLayerItem(
+                id = "task-segment:$status", objectId = status, objectType = "task-segment", layer = "task-segments",
+                startsAt = "2026-03-01T15:00:00Z", endsAt = "2026-03-01T17:00:00Z", status = status,
+                color = "#22C55E", source = "manual", title = "同名记录", requiresConfirmation = false,
+            )
+        }
+        val event = timedEvent("planned", "2026-03-01T16:30:00Z", "2026-03-01T16:40:00Z")
+        val outside = segments.first().copy(objectId = "outside", endsAt = "2026-03-01T16:00:00Z")
+        val window = NativeCalendarWindow(listOf(event), segments + outside + segments.first())
+        val day = window.page(range, NativeCalendarLayer.all, byStartDate = false)
+        assertEquals(6, day.count)
+        assertEquals(setOf("event-planned", "segment-planned", "segment-active", "segment-paused",
+            "segment-completed", "segment-cancelled"), day.byDate.getValue(first).map { it.key }.toSet())
+        val actual = window.page(range, setOf(NativeCalendarLayer.Actual), byStartDate = true)
+        assertEquals(setOf(first.minusDays(1)), actual.byDate.keys)
+        assertEquals(setOf("active", "paused", "completed", "cancelled"), actual.byDate.values.flatten().map { it.id }.toSet())
+        assertTrue(actual.byDate.values.flatten().all { it.timeLabel == "03-01 23:00 – 03-02 01:00" })
+        assertEquals(0, window.page(range, emptySet(), byStartDate = true).count)
     }
 
     private fun timedEvent(id: String, start: String, end: String) = event(

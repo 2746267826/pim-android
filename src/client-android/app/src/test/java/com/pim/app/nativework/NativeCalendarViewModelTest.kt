@@ -1,6 +1,8 @@
 package com.pim.app.nativework
 
 import com.pim.app.nativework.quicknotes.LegacyQuickNoteRepository
+import com.pim.core.contract.CalendarLayerResponse
+import com.pim.core.contract.CalendarLayerResponseApiResponse
 import com.pim.core.contract.CalendarResponseListApiResponse
 import com.pim.core.contract.EventResponse
 import com.pim.core.contract.EventResponsePagedResult
@@ -50,12 +52,12 @@ class NativeCalendarViewModelTest {
         }
         runCurrent()
         assertEquals(second, model.state.value.calendarList?.endExclusive)
-        assertTrue(model.state.value.calendarViewEvents.isEmpty())
+        assertTrue(model.state.value.calendarWindow.events.isEmpty())
         model.loadMoreCalendar()
         runCurrent()
         val failed = requireNotNull(model.state.value.calendarList)
         assertEquals(second, failed.endExclusive)
-        assertTrue(failed.events.isEmpty())
+        assertTrue(failed.window.events.isEmpty())
         assertTrue(failed.error.orEmpty().contains("2026-03-02"))
         assertTrue(failed.error.orEmpty().contains("读取中断"))
 
@@ -65,7 +67,7 @@ class NativeCalendarViewModelTest {
         val completed = requireNotNull(model.state.value.calendarList)
         assertNull(completed.error)
         assertEquals(LocalDate.parse("2026-03-30"), completed.endExclusive)
-        assertEquals(listOf("carry", "later"), completed.events.map { it.id })
+        assertEquals(listOf("carry", "later"), completed.window.events.map { it.id })
         assertEquals(anchor, model.state.value.calendarView.anchorDate)
     }
 
@@ -89,7 +91,7 @@ class NativeCalendarViewModelTest {
         runCurrent()
         delayed.resumeWith(Result.success(response(1, 1, event("stale"))))
         runCurrent()
-        assertEquals(listOf("read-3"), model.state.value.calendarList?.events?.map { it.id })
+        assertEquals(listOf("read-3"), model.state.value.calendarList?.window?.events?.map { it.id })
         assertEquals(second, model.state.value.calendarList?.endExclusive)
         assertNull(model.state.value.error)
     }
@@ -118,7 +120,7 @@ class NativeCalendarViewModelTest {
         runCurrent()
         assertEquals(before, windows)
         assertEquals(position, model.state.value.calendarList?.readingPosition)
-        assertEquals(14, model.state.value.calendarViewEvents.size)
+        assertEquals(14, model.state.value.calendarWindow.events.size)
     }
 
     private fun calendarTest(block: suspend TestScope.() -> Unit) = runTest {
@@ -128,10 +130,19 @@ class NativeCalendarViewModelTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun openList(read: (NativeCalendarDateRange, Int, Continuation<Any?>) -> Any): NativeWorkbenchViewModel {
-        val zone = ZoneId.systemDefault()
+        val zone = ZoneId.of("Asia/Shanghai")
         val api = Proxy.newProxyInstance(ApiService::class.java.classLoader, arrayOf(ApiService::class.java)) { _, method, args ->
             when (method.name) {
                 "getCalendars" -> CalendarResponseListApiResponse(0, emptyList(), "ok", "now")
+                "getCalendarLayers" -> {
+                    assertEquals("task-segments", args[2])
+                    assertNull(args[3])
+                    assertEquals("Asia/Shanghai", args[4])
+                    CalendarLayerResponseApiResponse(0,
+                        CalendarLayerResponse(end = args[1] as String, start = args[0] as String, items = emptyList()),
+                        "ok", "now",
+                    )
+                }
                 "getEvents" -> {
                     val start = Instant.parse(args[0] as String).atZone(zone).toLocalDate()
                     val end = Instant.parse(args[1] as String).atZone(zone).toLocalDate()

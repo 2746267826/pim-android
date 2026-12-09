@@ -227,4 +227,49 @@ class L05CalendarRepairAcceptanceTest : L05CalendarDeviceTest() {
         expectText("9月8日 周二")
         expectText("日视图 · 1 项")
     }
+
+    @Test
+    fun failedLayerAppendKeepsThePreviousRowsAndDelayedLayerReadCannotReplaceANewDay() {
+        val firstDate = LocalDate.parse("2026-02-04")
+        val fixture = qa("fixture")
+        pick(firstDate)
+        mode("list")
+        expectText("列表视图 · 111 项")
+        qa("window?action=fail-layer")
+        content.performScrollToKey("list-more")
+        click("native-calendar-more")
+        compose.waitUntil(20_000) { qa("summary").getInt("faults") == 1 }
+        expectText("重试加载")
+        showControls()
+        expectText("列表视图 · 111 项")
+        observe("layer-error", "retained" to countText("列表"))
+        segment(fixture.getString("planId"), "03-01 22:00 – 03-03 00:00", "任务安排")
+        content.performScrollToKey("list-more")
+        compose.onNodeWithText("重试加载").performClick()
+        showControls()
+        expectText("列表视图 · 113 项")
+        observe("layer-retry", "retained" to countText("列表"))
+
+        pick(firstDate)
+        expectText("列表视图 · 111 项")
+        qa("window?action=hold-layer")
+        content.performScrollToKey("list-more")
+        click("native-calendar-more")
+        compose.waitUntil(20_000) { qa("summary").getInt("held") == 1 }
+        try {
+            mode("day")
+            pick(LocalDate.parse("2026-09-08"))
+            expectText("9月8日 周二")
+            expectText("日视图 · 1 项")
+        } finally {
+            qa("window?action=release")
+        }
+        compose.waitUntil(20_000) { qa("summary").getInt("released") == 1 }
+        expectText("9月8日 周二")
+        expectText("日视图 · 1 项")
+        val sept = fixture.getJSONArray("monthOccurrences").getJSONObject(0).getString("id")
+        compose.onNodeWithTag("native-calendar-event-$sept").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("native-calendar-segment-${fixture.getString("segmentId")}").assertDoesNotExist()
+        observe("late-layer", "visibleId" to sept, "date" to "2026-09-08")
+    }
 }

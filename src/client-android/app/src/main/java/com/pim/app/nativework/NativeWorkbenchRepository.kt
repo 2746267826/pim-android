@@ -29,6 +29,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class NativeTaskDraft(
     val title: String,
@@ -249,6 +251,20 @@ class NativeWorkbenchRepository @Inject constructor(
     ): NativeEventPage = loadEvents(
         range = nativeWorkbenchRange(startDate, endExclusive, zoneId),
     )
+
+    suspend fun loadCalendarWindow(dates: NativeCalendarDateRange): NativeCalendarWindow {
+        val range = nativeWorkbenchRange(dates.start, dates.endExclusive, nativeCalendarZone)
+        val events = loadEvents(range)
+        currentCoroutineContext().ensureActive()
+        val response = api.getCalendarLayers(
+            start = range.start,
+            end = range.endExclusive,
+            layers = "task-segments",
+            timezone = nativeCalendarZone.id,
+        )
+        val layers = requireSuccess(response.code, response.data, response.message, "读取日历图层")
+        return NativeCalendarWindow(events.items, layers.items)
+    }
 
     private suspend fun loadEvents(range: NativeWorkbenchRange): NativeEventPage {
         val items = linkedMapOf<String, EventResponse>()

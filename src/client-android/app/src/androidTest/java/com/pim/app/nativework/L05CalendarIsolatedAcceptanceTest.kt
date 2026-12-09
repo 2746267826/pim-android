@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Process
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -138,7 +140,7 @@ abstract class L05CalendarDeviceTest {
 
     protected fun assertTodayInDayMode() {
         expectText("上一日")
-        val date = LocalDate.now()
+        val date = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"))
         val title = date.format(DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.ROOT))
         compose.onNodeWithText(title, substring = true).assertExists()
     }
@@ -156,13 +158,21 @@ class L05CalendarColdStartTest : L05CalendarDeviceTest() {
         assertTodayInDayMode()
         mode("month")
         expectText("上一月")
+        val actual = compose.onNodeWithTag("native-calendar-layer-actual")
+        actual.assertIsSelected().performClick()
+        actual.assertIsNotSelected()
         click("native-workbench-tasks")
         click("native-workbench-calendar")
         expectText("上一月")
     }
 
     @Test
-    fun newProcessRestoresMonth() = expectText("上一月")
+    fun newProcessRestoresMonth() {
+        expectText("上一月")
+        compose.onNodeWithTag("native-calendar-layer-actual").assertIsNotSelected()
+        compose.onNodeWithTag("native-calendar-layer-planned").assertIsSelected()
+        compose.onNodeWithTag("native-calendar-layer-events").assertIsSelected()
+    }
 
     @Test
     fun unknownModeFallsBackToDay() = assertTodayInDayMode()
@@ -205,7 +215,7 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
     fun publishedSeriesAndBothPagesAppearOnceAtTheirActualStarts() {
         val fixture = qa("fixture")
         openList()
-        expectText("列表视图 · 109 项")
+        expectText("列表视图 · 111 项")
         val reads = qa("summary").getJSONArray("reads")
         val firstWeekPages = (0 until reads.length()).map(reads::getJSONObject).filter {
             Instant.parse(it.getString("start").replace("+00:00", "Z")) == Instant.parse("2026-02-01T16:00:00Z") &&
@@ -267,7 +277,7 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
         compose.onNodeWithTag("pim-more-workbench").performScrollTo().performClick()
         compose.onNodeWithTag("native-calendar-event-$next").assertIsDisplayed()
         list.performScrollToIndex(0)
-        expectText("列表视图 · 110 项")
+        expectText("列表视图 · 113 项")
     }
 
     @Test
@@ -304,7 +314,7 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
     @Test
     fun lateWindowCannotReplaceTheSelectedDay() {
         openList()
-        expectText("列表视图 · 109 项")
+        expectText("列表视图 · 111 项")
         qa("window?action=hold")
         append()
         waitForCounter("held")
@@ -358,7 +368,9 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
                 compose.onAllNodes(countInCell, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
         }
-        compose.onNodeWithTag("native-calendar-date-2026-02-03").performScrollTo().performClick()
+        val februaryThird = hasTestTag("native-calendar-date-2026-02-03")
+        compose.onNode(februaryThird).performScrollTo()
+        compose.onNode(hasAnyAncestor(februaryThird) and hasText("3"), useUnmergedTree = true).performClick()
         expectText("日视图 · 5 项")
         compose.onNode(hasAnyAncestor(occurrence) and hasText(interval), useUnmergedTree = true).assertExists()
         click("native-calendar-next")

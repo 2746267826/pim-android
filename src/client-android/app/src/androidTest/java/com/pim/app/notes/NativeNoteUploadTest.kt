@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -20,6 +21,7 @@ import androidx.test.rule.GrantPermissionRule
 import androidx.work.WorkManager
 import com.pim.app.MainActivity
 import com.pim.app.recording.*
+import com.pim.app.ui.settings.SettingsViewModel
 import com.pim.core.auth.*
 import com.pim.core.contract.NoteProcessingChainState
 import com.pim.core.contract.NoteProcessingState
@@ -42,6 +44,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -134,23 +140,108 @@ class NativeNoteUploadTest {
     @Test fun accountSwitchPausesOldIntentThenOriginalOwnerCanExplicitlyResumeSameVersion() {
         login("notes-qa-alice")
         val (_, versionId) = prepare(false)
+        val materials = NoteMaterialStore.at(context.noBackupFilesDir)
+        val source = materials.uploadSnapshot(versionId)
         qa("fault?kind=part"); submit(versionId)
         val captured = awaitPhase(versionId, NoteUploadPhase.WaitingForNetwork)
         login("notes-qa-bob")
         val paused = awaitPhase(versionId, NoteUploadPhase.NeedsLogin)
         assertEquals(captured.ownerId, paused.ownerId); assertEquals(captured.serverIdentity, paused.serverIdentity)
         val bob = freshTokens().snapshot(); assertNotEquals(captured.ownerId, bob.ownerId)
+        assertEquals(captured.serverIdentity, bob.serverIdentity)
         try { runBlocking { reader().getNoteMaterialVersion(versionId) }; fail("Another account must not read the version") }
         catch (error: retrofit2.HttpException) { assertEquals(404, error.code()) }
         showLibrary(); showUploadHistory()
-        compose.onNodeWithTag("note-upload-${captured.id}").performScrollTo(); shot("owner-paused")
+        compose.onNodeWithTag("note-upload-history-scope-all").assertIsDisplayed()
+        assertUploadHidden(captured.id)
+        assertEquals(paused, jobs.read(captured.id))
+        assertEquals(source, materials.uploadSnapshot(versionId))
         compose.onNodeWithTag("note-upload-history-close").performClick()
         login("notes-qa-alice"); showLibrary()
         showUploadHistory()
+        assertEquals(NoteUploadPhase.NeedsLogin, jobs.read(captured.id).phase)
         compose.onNodeWithTag("note-upload-resume-${captured.id}").performScrollTo().performClick()
         val complete = awaitPhase(versionId, NoteUploadPhase.Uploaded)
         assertEquals(captured.id, complete.id); assertEquals(captured.ownerId, complete.ownerId)
-        assertEquals("Uploaded", runBlocking { reader().getNoteMaterialVersion(versionId).data!!.upload.phase })
+        val remote = runBlocking { reader().getNoteMaterialVersion(versionId).data!! }
+        assertEquals("Uploaded", remote.upload.phase)
+        assertEquals(source.inputJson, remote.inputJson)
+        assertEquals(source.manifestJson, remote.manifestJson)
+    }
+
+    @Test fun sameAccountOnAnotherServerCannotSeePendingJobInOpenNoteOrAllHistory() {
+        login("notes-qa-alice")
+        val (_, versionId) = prepare(false)
+        val materials = NoteMaterialStore.at(context.noBackupFilesDir)
+        val source = materials.uploadSnapshot(versionId)
+        qa("fault?kind=part&versionId=$versionId&count=0")
+        submit(versionId)
+        val job = awaitPhase(versionId, NoteUploadPhase.WaitingForNetwork)
+        showLibrary()
+        val openHistory = "note-upload-issue-${source.noteId}"
+        compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag(openHistory))
+        compose.onNodeWithTag(openHistory).performClick()
+        compose.onNodeWithTag("note-upload-pause-${job.id}").performScrollTo().performClick()
+        val paused = awaitPhase(versionId, NoteUploadPhase.Paused)
+        compose.onNodeWithTag("note-upload-resume-${job.id}").performScrollTo().assertIsEnabled()
+
+        // Drive the production settings actions without navigating away from the open dialog.
+        val settings = compose.runOnUiThread { ViewModelProvider(compose.activity)[SettingsViewModel::class.java] }
+        val sessions = EntryPointAccessors.fromApplication(context, NotesQaEntryPoint::class.java).tokens()
+        fun signInAt(url: String) {
+            compose.runOnUiThread {
+                settings.updateApiAddress(url)
+                settings.login(job.ownerName, "password123")
+            }
+            val origin = PimServerEndpoints.from(url).trustedOrigin
+            compose.waitUntil(20_000) {
+                val session = sessions.snapshot()
+                session.serverIdentity == origin && session.ownerId == job.ownerId
+            }
+        }
+        // A separate loopback listener authenticates the same synthetic owner UUID.
+        MockWebServer().use { other ->
+            other.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.method != "POST" || request.path != "/api/v1/auth/login") return MockResponse().setResponseCode(404)
+                    val username = Json.parseToJsonElement(request.body.readUtf8()).jsonObject.string("username")
+                    if (username != job.ownerName) return MockResponse().setResponseCode(401)
+                    return MockResponse().setHeader("Content-Type", "application/json").setBody(
+                        """{"code":0,"message":"OK","timestamp":"2026-01-01T00:00:00Z","data":{"accessToken":"qa-b-access","refreshToken":"qa-b-refresh","expiresAt":"2099-01-01T00:00:00Z","user":{"id":"${job.ownerId}","username":"$username","role":"User"}}}""",
+                    )
+                }
+            }
+            other.start()
+            val otherBase = other.url("/api/v1/").toString()
+            assertNotEquals(job.serverIdentity, PimServerEndpoints.from(otherBase).trustedOrigin)
+            signInAt(otherBase)
+            compose.onNodeWithTag("note-upload-history-note-${job.noteId}").assertIsDisplayed()
+            assertUploadHidden(job.id)
+            compose.onNodeWithTag("note-upload-history-all").performClick()
+            compose.onNodeWithTag("note-upload-history-scope-all").assertIsDisplayed()
+            assertUploadHidden(job.id)
+            assertEquals(paused, jobs.read(job.id))
+            assertEquals(source, materials.uploadSnapshot(versionId))
+            signInAt(base)
+        }
+        assertEquals(paused, jobs.read(job.id))
+        qa("fault?kind=none")
+        compose.onNodeWithTag("note-upload-resume-${job.id}").performScrollTo().assertIsEnabled().performClick()
+        val uploaded = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        assertEquals(job.id, uploaded.id)
+        assertEquals(job.ownerId, uploaded.ownerId)
+        assertEquals(job.serverIdentity, uploaded.serverIdentity)
+        val current = readCurrent(job.noteId)
+        assertEquals(versionId, current.upload.currentVersionId)
+        assertEquals(source.inputJson, current.inputJson)
+        assertEquals(source.manifestJson, current.manifestJson)
+    }
+
+    private fun assertUploadHidden(id: String) {
+        compose.onNodeWithTag("note-upload-loading").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-$id").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-resume-$id").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-pause-$id").assertDoesNotExist()
     }
 
     @Test fun recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself() {

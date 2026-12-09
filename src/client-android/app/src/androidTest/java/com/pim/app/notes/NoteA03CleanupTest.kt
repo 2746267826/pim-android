@@ -12,6 +12,7 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.theme.PimTheme
+import com.pim.core.network.BoundUploadSession
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +34,7 @@ class NoteA03CleanupTest {
                     onOpen = {},
                     onExit = null,
                     uploads = NoteUploadsState(loaded = true, jobs = listOf(job)),
+                    currentTarget = NoteUploadTarget(BoundUploadSession(job.serverIdentity, job.ownerId), job.ownerName),
                 )
             }
         }
@@ -267,6 +269,56 @@ class NoteA03CleanupTest {
 
         compose.onNodeWithTag("note-upload-history-all").performClick()
         compose.onNodeWithTag("note-upload-${uploaded.id}").assertExists()
+    }
+
+    @Test fun historyCountRowsAndActionsFollowTheBindingWhileTheDialogIsOpen() {
+        val note = document("归属回归")
+        fun pending() = uploadJob(note.id, NoteUploadPhase.WaitingForNetwork).copy(revision = note.revision)
+        val original = pending()
+        val otherAccount = pending().copy(ownerId = "00000000-0000-0000-0000-0000000000bb")
+        val otherServer = pending().copy(serverIdentity = "https://other.example.test")
+        val jobs = listOf(original, otherAccount, otherServer)
+        fun target(job: NoteUploadJob) = NoteUploadTarget(BoundUploadSession(job.serverIdentity, job.ownerId), job.ownerName)
+        var current by mutableStateOf<NoteUploadTarget?>(target(original))
+        var resumed: String? = null
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = state(note), selectedId = null, recording = RecordingState(), busy = false,
+                    onCreate = {}, onOpen = {}, onExit = null,
+                    uploads = NoteUploadsState(loaded = true, jobs = jobs),
+                    currentTarget = current, onResumeUpload = { resumed = it },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("notes-top-more").performClick()
+        compose.onNodeWithTag("notes-upload-history-open").assertTextContains("上传记录 · 1 个").performClick()
+        fun assertOnly(expected: NoteUploadJob?) {
+            for (job in jobs) {
+                val row = compose.onNodeWithTag("note-upload-${job.id}")
+                val resume = compose.onNodeWithTag("note-upload-resume-${job.id}")
+                if (job == expected) {
+                    row.performScrollTo().assertIsDisplayed()
+                    resume.performScrollTo().assertIsEnabled().performClick()
+                    compose.runOnIdle { assertEquals(job.id, resumed) }
+                } else {
+                    row.assertDoesNotExist()
+                    resume.assertDoesNotExist()
+                    compose.onNodeWithTag("note-upload-pause-${job.id}").assertDoesNotExist()
+                }
+            }
+        }
+        assertOnly(original)
+        compose.runOnIdle { current = target(otherAccount) }
+        assertOnly(otherAccount)
+        compose.runOnIdle { current = target(otherServer) }
+        assertOnly(otherServer)
+        compose.runOnIdle { current = null }
+        assertOnly(null)
+        compose.onNodeWithText("暂无上传记录").assertIsDisplayed()
+        compose.runOnIdle { current = target(original) }
+        assertOnly(original)
     }
 
     @Test fun saveFailureThenReviewThenLocalSavedIsTheOnlyTopStatusPriority() {

@@ -133,9 +133,11 @@ class KeepAliveViewModelRefreshTest {
         val realDao = database.forensicEventDao()
         var unavailable = true
         val dao = object : ForensicEventDao by realDao {
-            override suspend fun recentByType(eventType: String, limit: Int): List<ForensicEventEntity> {
+            override suspend fun recentByType(
+                eventType: String, limit: Int, beforeUtc: Long, beforeId: Long,
+            ): List<ForensicEventEntity> {
                 if (unavailable) throw IllegalStateException("ledger fault")
-                return realDao.recentByType(eventType, limit)
+                return realDao.recentByType(eventType, limit, beforeUtc, beforeId)
             }
         }
         val viewModel = createViewModel(KeepAliveSettingsStore(context), KeepAliveLedger(dao, logs))

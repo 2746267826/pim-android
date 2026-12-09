@@ -84,6 +84,8 @@ class KeepAliveCoordinator internal constructor(
                 KeepAliveScheduleOutcome.PermissionMissing
             }
 
+            KeepAliveSchedulePort.Result.PermissionCheckFailed -> permissionCheckFailed()
+
             is KeepAliveSchedulePort.Result.Failed -> {
                 health.raise(KeepAliveHealthReasons.ALARM_CLEARED, result.message)
                 KeepAliveScheduleOutcome.Failed(result.message)
@@ -99,14 +101,20 @@ class KeepAliveCoordinator internal constructor(
      * 顺序：执行链 → 通知更新 → 续登记。即使执行链失败也要续登记，
      * 否则一次失败会让保活永久停摆。
      */
-    suspend fun onAlarmFired(): AlarmFulfillmentRecord {
+    suspend fun onAlarmFired(deliveredAtUtcMillis: Long = nowUtcMillis()): AlarmFulfillmentRecord {
         val settings = settingsStore.read()
-        val scheduledAt = settings.pendingScheduledAtUtcMillis ?: nowUtcMillis()
+        val scheduledAt = settings.pendingScheduledAtUtcMillis ?: deliveredAtUtcMillis
 
-        val record = executionChain.execute(scheduledAt)
+        val record = executionChain.execute(scheduledAt, deliveredAtUtcMillis)
 
         // REQ-19：常驻通知更新为最近一次叫醒时间（内容滚动更新，仍是一条）。
-        notifications.updateLastWake(record.actualAtUtcMillis ?: record.scheduledAtUtcMillis)
+        try {
+            notifications.updateLastWake(ledger.lastFulfillmentAtUtc())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            logs.warn("keepalive", "暂时无法更新最近一次叫醒时间")
+        }
 
         // REQ-21「连续叫醒调用失败」点亮红点（AC-21.1 四类之一）。
         //
@@ -164,12 +172,16 @@ class KeepAliveCoordinator internal constructor(
             return KeepAliveScheduleOutcome.Disabled
         }
 
-        if (!scheduler.hasExactAlarmPermission()) {
-            health.raise(
-                KeepAliveHealthReasons.PERMISSION_REVOKED,
-                "未获得「闹钟和提醒」权限，保活闹钟无法登记。"
-            )
-            return KeepAliveScheduleOutcome.PermissionMissing
+        when (scheduler.exactAlarmPermission()) {
+            ExactAlarmPermissionState.CHECK_FAILED -> return permissionCheckFailed()
+            ExactAlarmPermissionState.DENIED -> {
+                health.raise(
+                    KeepAliveHealthReasons.PERMISSION_REVOKED,
+                    "未获得「闹钟和提醒」权限，保活闹钟无法登记。"
+                )
+                return KeepAliveScheduleOutcome.PermissionMissing
+            }
+            ExactAlarmPermissionState.GRANTED, ExactAlarmPermissionState.NOT_APPLICABLE -> Unit
         }
 
         // AC-21.1 第四类原因：强停。先点亮（后续登记成功也不会清除它——
@@ -240,7 +252,11 @@ class KeepAliveCoordinator internal constructor(
     internal fun isAlarmResetTrigger(trigger: String): Boolean =
         trigger == "boot-or-update" || trigger == "package-replaced"
 
-    // 刻意不设「宽限余量」常量：见 reconcile 内对 OVERDUE 处理的说明。
+    private suspend fun permissionCheckFailed(): KeepAliveScheduleOutcome.Failed {
+        val message = "无法读取「闹钟和提醒」权限，本次未登记精确闹钟。"
+        logs.warn("keepalive", message)
+        return KeepAliveScheduleOutcome.Failed(message)
+    }
 }
 
 /** 登记结果（供界面与状态展示，AC-22.2「台账与界面均显示已关闭」）。 */

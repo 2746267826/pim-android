@@ -35,9 +35,9 @@ class ExactAlarmReadbackTest {
         val manager = base.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val failure = scheduler.scheduleNext(30)
-        assertTrue(failure is KeepAliveSchedulePort.Result.Failed)
+        assertEquals(KeepAliveSchedulePort.Result.PermissionCheckFailed, failure)
         assertNull(shadowOf(manager).nextScheduledAlarm)
-        assertEquals("missing service is an unknown reading", "CHECK_FAILED", checker.state().name)
+        assertEquals("missing service is an unknown reading", ExactAlarmPermissionState.CHECK_FAILED, checker.state())
         available = true
         assertEquals(ExactAlarmPermissionState.GRANTED, checker.state())
         assertTrue(scheduler.scheduleNext(30) is KeepAliveSchedulePort.Result.Scheduled)
@@ -46,14 +46,13 @@ class ExactAlarmReadbackTest {
 
     @Test fun aThrowingPermissionQueryIsNeitherDenialNorAScheduledAlarm() = runTest {
         val manager = base.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val scheduler = KeepAliveAlarmScheduler(manager, base, logs, { 1_000L },
+        val scheduler = KeepAliveAlarmScheduler(base, logs, { 1_000L },
             { throw SecurityException("private query detail") }, 34)
         val checker = ExactAlarmPermissionChecker(base, scheduler, logs)
-        assertEquals("CHECK_FAILED", checker.state().name)
+        assertEquals(ExactAlarmPermissionState.CHECK_FAILED, checker.state())
         val failure = scheduler.scheduleNext(30)
-        assertTrue("an unknown grant must stop before setExactAndAllowWhileIdle", failure is KeepAliveSchedulePort.Result.Failed)
+        assertEquals("an unknown grant must stop before setExactAndAllowWhileIdle", KeepAliveSchedulePort.Result.PermissionCheckFailed, failure)
         assertNull(shadowOf(manager).nextScheduledAlarm)
-        assertTrue(!(failure as KeepAliveSchedulePort.Result.Failed).message.contains("private"))
     }
 
     @Test fun knownDenialBlocksRegistrationAndRemainsActionable() = runTest {

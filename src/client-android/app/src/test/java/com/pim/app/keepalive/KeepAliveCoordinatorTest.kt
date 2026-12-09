@@ -7,6 +7,7 @@ import com.pim.app.settings.TrackingSettingsStore
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +27,8 @@ class KeepAliveCoordinatorTest {
     private class FakeScheduler(
         var permission: Boolean = true,
         var registered: Boolean = false,
-        var failWith: String? = null
+        var failWith: String? = null,
+        var permissionReadable: Boolean = true,
     ) : KeepAliveSchedulePort {
         val scheduledIntervals = mutableListOf<Int>()
         var cancelCount = 0
@@ -36,6 +38,7 @@ class KeepAliveCoordinatorTest {
                 cancelCount++
                 return KeepAliveSchedulePort.Result.Disabled
             }
+            if (!permissionReadable) return KeepAliveSchedulePort.Result.PermissionCheckFailed
             if (!permission) return KeepAliveSchedulePort.Result.PermissionMissing
             failWith?.let { return KeepAliveSchedulePort.Result.Failed(it) }
             scheduledIntervals += intervalMinutes
@@ -48,7 +51,11 @@ class KeepAliveCoordinatorTest {
             registered = false
         }
 
-        override fun hasExactAlarmPermission(): Boolean = permission
+        override fun exactAlarmPermission() = when {
+            !permissionReadable -> ExactAlarmPermissionState.CHECK_FAILED
+            permission -> ExactAlarmPermissionState.GRANTED
+            else -> ExactAlarmPermissionState.DENIED
+        }
     }
 
     private class FakeNotifications : KeepAliveNotificationPort {
@@ -124,18 +131,18 @@ class KeepAliveCoordinatorTest {
         env: FakeEnvironment = FakeEnvironment()
     ): Fixture {
         val settingsStore = FakeSettings(settings)
-        val recorder = FakeRecorder()
         val notifications = FakeNotifications()
         val logRepo = logs()
+        val ledger = keepAliveLedger(logRepo)
         val health = KeepAliveHealthMonitor(
-            ledger = keepAliveLedger(logRepo),
+            ledger = ledger,
             notifications = notifications,
             settings = settingsStore,
             logs = logRepo,
             nowUtcMillis = { 1_000_000L }
         )
         val chain = WakeExecutionChain(
-            ledger = recorder,
+            ledger = ledger,
             settingsStore = settingsStore,
             environment = env,
             logs = logRepo,
@@ -145,7 +152,7 @@ class KeepAliveCoordinatorTest {
             settingsStore = settingsStore,
             scheduler = scheduler,
             executionChain = chain,
-            ledger = keepAliveLedger(logRepo),
+            ledger = ledger,
             health = health,
             notifications = notifications,
             logs = logRepo,
@@ -168,9 +175,9 @@ class KeepAliveCoordinatorTest {
         health: KeepAliveHealthMonitor
     ): Fixture {
         val logRepo = logs()
-        val recorder = FakeRecorder()
+        val ledger = keepAliveLedger(logRepo)
         val chain = WakeExecutionChain(
-            ledger = recorder,
+            ledger = ledger,
             settingsStore = settings,
             environment = env,
             logs = logRepo,
@@ -180,7 +187,7 @@ class KeepAliveCoordinatorTest {
             settingsStore = settings,
             scheduler = scheduler,
             executionChain = chain,
-            ledger = keepAliveLedger(logRepo),
+            ledger = ledger,
             health = health,
             notifications = notifications,
             logs = logRepo,
@@ -196,6 +203,16 @@ class KeepAliveCoordinatorTest {
             .allowMainThreadQueries()
             .build()
         return KeepAliveLedger(db.forensicEventDao(), logRepo)
+    }
+
+    @Test
+    fun failedAlarmPermissionReadDoesNotCreateARevocationOrAlarmClearedReason() = runTest {
+        val f = fixture(scheduler = FakeScheduler(permissionReadable = false))
+        assertTrue(f.coordinator.reconcile("app-start") is KeepAliveScheduleOutcome.Failed)
+        assertTrue(f.coordinator.scheduleNext("alarm-fired") is KeepAliveScheduleOutcome.Failed)
+        assertTrue(f.health.reasons().isEmpty())
+        assertTrue(f.scheduler.scheduledIntervals.isEmpty())
+        assertNull(f.settings.read().pendingScheduledAtUtcMillis)
     }
 
     /** AC-14.1：已授权时登记成功，并落一条闹钟登记事件。 */

@@ -111,6 +111,27 @@ class WakeExecutionChainTest {
 
     private val now = 1_700_000_000_000L
 
+    @Test
+    fun deliveredTimeAndExecutionStartRemainDistinctAfterTheServiceGate() = runTest {
+        val delivered = now
+        val scheduled = delivered - 20 * 60_000L
+        val executed = delivered + 60_000L
+        val recorder = FakeRecorder()
+        val env = FakeEnvironment(serviceRunning = false)
+        val execution = WakeExecutionChain(recorder, FakeSettings(KeepAliveSettings.defaults()), env, logs()) { executed }
+
+        val result = execution.execute(scheduled, delivered)
+
+        assertEquals(listOf(AlarmOutcomes.STARTED, AlarmOutcomes.SUPPRESSED), recorder.written.map { it.outcome })
+        assertTrue(recorder.written.all { it.deliveredAtUtcMillis == delivered && it.scheduledAtUtcMillis == scheduled })
+        assertNull(recorder.written.first().actualAtUtcMillis)
+        assertEquals(executed, result.actualAtUtcMillis)
+        assertEquals(21 * 60_000L, result.delayMillis)
+        assertEquals(delivered, result.observedWakeAtUtcMillis)
+        assertEquals(1, env.calls.count { it == "startForegroundService" })
+        assertEquals(1, FulfillmentRate.compute(recorder.written).considered)
+    }
+
     private fun chain(
         env: FakeEnvironment,
         settings: KeepAliveSettings = KeepAliveSettings.defaults()

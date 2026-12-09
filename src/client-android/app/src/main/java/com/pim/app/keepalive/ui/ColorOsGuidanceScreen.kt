@@ -152,6 +152,7 @@ private fun GuidanceRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
                 onClick = { onOpenSettings(item.item.key) },
+                enabled = item.applicable,
                 modifier = Modifier.testTag("guidance-open-${item.item.key}")
             ) {
                 Text("打开设置")

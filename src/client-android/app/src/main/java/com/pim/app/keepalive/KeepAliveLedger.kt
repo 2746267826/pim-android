@@ -28,10 +28,13 @@ class KeepAliveLedger @Inject constructor(
     /** 写入一条叫醒兑现记录（REQ-18）。 */
     override suspend fun recordFulfillment(record: AlarmFulfillmentRecord): Boolean = record(
         eventType = KeepAliveEventTypes.ALARM_FULFILLMENT,
-        occurredAtUtcMillis = record.actualAtUtcMillis ?: record.scheduledAtUtcMillis,
+        // Older callers can describe an unexecuted schedule only. Its index timestamp
+        // does not qualify as wake evidence in lastFulfillmentAtUtc().
+        occurredAtUtcMillis = record.observedWakeAtUtcMillis ?: record.scheduledAtUtcMillis,
         clientItemKey = fulfillmentKey(record),
         payloadJson = JSONObject()
             .put("scheduledAtUtcMillis", record.scheduledAtUtcMillis)
+            .put("deliveredAtUtcMillis", record.deliveredAtUtcMillis)
             .put("actualAtUtcMillis", record.actualAtUtcMillis ?: JSONObject.NULL)
             .put("delayMillis", record.delayMillis ?: JSONObject.NULL)
             .put("outcome", record.outcome)
@@ -117,11 +120,19 @@ class KeepAliveLedger @Inject constructor(
         null
     }
 
-    /** 最近一次叫醒时刻（REQ-19：通知内容更新为最近一次叫醒时间）。 */
+    /** 新记录取广播交付证据，旧记录仅取非空的实际执行时间。连续旧空记录可能跨页。 */
     suspend fun lastFulfillmentAtUtc(): Long? {
-        val event = dao.recentByType(KeepAliveEventTypes.ALARM_FULFILLMENT, 1).firstOrNull() ?: return null
-        val record = event.toFulfillmentRecord()
-        return record.actualAtUtcMillis ?: record.scheduledAtUtcMillis
+        var beforeUtc = Long.MAX_VALUE
+        var beforeId = Long.MAX_VALUE
+        while (true) {
+            val rows = dao.recentByType(KeepAliveEventTypes.ALARM_FULFILLMENT, WAKE_PAGE_SIZE, beforeUtc, beforeId)
+            for (row in rows) {
+                row.toFulfillmentRecord().observedWakeAtUtcMillis?.let { return it }
+            }
+            if (rows.size < WAKE_PAGE_SIZE) return null
+            beforeUtc = rows.last().occurredAtUtc
+            beforeId = rows.last().id
+        }
     }
 
     private fun ForensicEventEntity.toFulfillmentRecord(): AlarmFulfillmentRecord {
@@ -129,6 +140,7 @@ class KeepAliveLedger @Inject constructor(
         return AlarmFulfillmentRecord(
             scheduledAtUtcMillis = root.getLong("scheduledAtUtcMillis"),
             actualAtUtcMillis = if (root.isNull("actualAtUtcMillis")) null else root.getLong("actualAtUtcMillis"),
+            deliveredAtUtcMillis = if (root.isNull("deliveredAtUtcMillis")) null else root.getLong("deliveredAtUtcMillis"),
             outcome = root.optString("outcome").ifBlank { AlarmOutcomes.NOT_EXECUTED },
         )
     }
@@ -159,6 +171,8 @@ class KeepAliveLedger @Inject constructor(
         "alarm-fulfillment-${record.scheduledAtUtcMillis}-${record.outcome}"
 
     companion object {
+        private const val WAKE_PAGE_SIZE = 32
+
         /**
          * 降频判定需要读取的记录条数。
          *

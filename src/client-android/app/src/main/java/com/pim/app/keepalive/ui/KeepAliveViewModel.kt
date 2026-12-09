@@ -62,6 +62,11 @@ class KeepAliveViewModel @Inject constructor(
         }
         refreshJob = viewModelScope.launch {
             try {
+                val exactAlarm = permissionChecker.state()
+                if (exactAlarm == ExactAlarmPermissionState.CHECK_FAILED) {
+                    publishReadFailure()
+                    return@launch
+                }
                 val settings = settingsStore.read()
                 val lastWake = ledger.lastFulfillmentAtUtc()
                 val configured = settings.configuredIntervalMinutes
@@ -76,17 +81,17 @@ class KeepAliveViewModel @Inject constructor(
                     } else {
                         null
                     },
-                    exactAlarmGranted = guidanceDetector.exactAlarmGranted(),
+                    exactAlarmGranted = exactAlarm.granted,
                     standbyBucketLabel = guidanceDetector.standbyBucketLabel(),
                     ignoresBatteryOptimizations = guidanceDetector.ignoresBatteryOptimizations(),
                     lastWakeAtUtcMillis = lastWake,
                     healthAlert = health.summaryText(),
-                    scheduleStatusText = scheduleStatusText(settings),
+                    scheduleStatusText = scheduleStatusText(settings, exactAlarm),
                     readState = KeepAliveSectionReadState.Loaded,
                 )
 
                 val guidance = GuidanceScreenState(
-                    detectable = guidanceDetector.detectableStates(settings.completedGuidanceKeys),
+                    detectable = guidanceDetector.detectableStates(settings.completedGuidanceKeys, exactAlarm),
                     manual = guidanceDetector.manualStates(settings.completedGuidanceKeys),
                     jumpFailed = _guidanceState.value.jumpFailed,
                     jumpFailedKey = _guidanceState.value.jumpFailedKey
@@ -97,11 +102,15 @@ class KeepAliveViewModel @Inject constructor(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (_: Exception) {
-                _sectionState.value = failedKeepAliveSectionState()
-                _guidanceState.value = GuidanceScreenState(detectable = emptyList(), manual = emptyList(), jumpFailed = false)
-                logs.error("keepalive", "读取保活状态失败")
+                publishReadFailure()
             }
         }
+    }
+
+    private suspend fun publishReadFailure() {
+        _sectionState.value = failedKeepAliveSectionState()
+        _guidanceState.value = GuidanceScreenState(detectable = emptyList(), manual = emptyList(), jumpFailed = false)
+        logs.error("keepalive", "读取保活状态失败")
     }
 
     /**
@@ -192,12 +201,10 @@ class KeepAliveViewModel @Inject constructor(
      * 会在「有权限但闹钟其实没登记上」时谎报健康（独立 review 指出）。
      * 现在依据持久化的预定时刻判断是否真的登记过；已过期则提示会重建。
      */
-    private fun scheduleStatusText(settings: KeepAliveSettings): String = when {
+    private fun scheduleStatusText(settings: KeepAliveSettings, exactAlarm: ExactAlarmPermissionState): String = when {
         !settings.enabled -> "已关闭"
-        permissionChecker.state() == ExactAlarmPermissionState.DENIED ->
+        exactAlarm == ExactAlarmPermissionState.DENIED ->
             "未登记（缺少「闹钟和提醒」权限）"
-        permissionChecker.state() == ExactAlarmPermissionState.NOT_APPLICABLE ->
-            "本设备不支持精确闹钟"
         settings.pendingScheduledAtUtcMillis == null ->
             "尚未登记（打开后会立即登记）"
         else -> "已登记（下次叫醒 ${formatWakeTime(settings.pendingScheduledAtUtcMillis)}）"

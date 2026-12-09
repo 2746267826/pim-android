@@ -89,14 +89,19 @@ object KeepAliveHealthReasons {
  * 一条叫醒兑现记录（REQ-18）。
  *
  * @param scheduledAtUtcMillis 预定时刻（登记闹钟时确定）
- * @param actualAtUtcMillis 实际时刻；**为 null 表示没有执行**（设备关机等，AC-18.3）
+ * @param actualAtUtcMillis 通过门控、开始执行叫醒动作的时刻；跳过时为空（AC-18.3）。
+ * @param deliveredAtUtcMillis 广播交付给应用的时刻；旧记录可能没有这项证据。
  * @param outcome 取值见 [AlarmOutcomes]
  */
 data class AlarmFulfillmentRecord(
     val scheduledAtUtcMillis: Long,
     val actualAtUtcMillis: Long?,
-    val outcome: String
+    val outcome: String,
+    val deliveredAtUtcMillis: Long? = null,
 ) {
+    /** 旧记录的实际执行也能证明设备当时已被叫醒。 */
+    val observedWakeAtUtcMillis: Long? get() = deliveredAtUtcMillis ?: actualAtUtcMillis
+
     /** 延迟值；没有实际时刻时为 null（AC-18.1：预定、实际、延迟三者算术一致）。 */
     val delayMillis: Long?
         get() = actualAtUtcMillis?.let { it - scheduledAtUtcMillis }

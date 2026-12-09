@@ -1,6 +1,5 @@
 package com.pim.app.keepalive.ui
 
-import android.app.AlarmManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
@@ -54,6 +53,7 @@ class KeepAliveDiagnosticsReadbackTest {
     private var starts = 0
     private var fallbacks = 0
     private var notifiedAt: Long? = null
+    @Volatile private var alarmServiceAvailable = true
     @Volatile private var alarmGrant: () -> Boolean = { true }
 
     @Before fun setUp() {
@@ -66,9 +66,12 @@ class KeepAliveDiagnosticsReadbackTest {
         val logs = StructuredLogRepository(context, TrackingSettingsStore(prefs))
         ledger = KeepAliveLedger(writer.forensicEventDao(), logs)
         readLedger = KeepAliveLedger(reader.forensicEventDao(), logs)
+        val alarmContext = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.ALARM_SERVICE && !alarmServiceAvailable) null else super.getSystemService(name)
+        }
         val scheduler = KeepAliveAlarmScheduler(
-            alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager,
-            appContext = context, logs = logs, nowUtcMillis = { delivery },
+            appContext = alarmContext, logs = logs, nowUtcMillis = { delivery },
             canScheduleExactAlarms = { alarmGrant() }, platformSdkInt = android.os.Build.VERSION.SDK_INT,
         )
         // Keep the coordinator's reschedule from changing the application's real registered alarm.
@@ -134,12 +137,23 @@ class KeepAliveDiagnosticsReadbackTest {
         compose.onNodeWithText("保活状态暂时无法读取，请稍后重试").assertDoesNotExist()
         Log.i("P04Review", "exact alarm same Settings after retry=已授权")
 
+        alarmServiceAvailable = false
+        resumeSettings()
+        compose.waitUntil(10_000) { model.sectionState.value.readState == KeepAliveSectionReadState.Failed }
+        assertEquals("无法读取", displayed(tag))
+        alarmServiceAvailable = true
+        compose.onNodeWithText("重试").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(10_000) { model.sectionState.value.exactAlarmGranted == true }
+        assertEquals("已授权", displayed(tag))
+        Log.i("P04Review", "missing AlarmManager same Settings=无法读取 after retry=已授权")
+
         alarmGrant = { false }
         resumeSettings()
         compose.waitUntil(10_000) { model.sectionState.value.exactAlarmGranted == false }
         assertEquals("未授权", displayed(tag))
         assertTrue(displayed("keepalive-status-schedule").contains("缺少"))
         compose.onNodeWithText("重试").assertDoesNotExist()
+        Log.i("P04Review", "confirmed denial on Settings=未授权")
     }
 
     @Test fun delayedDeliveryBlockedByPermissionsShowsItsObservedWakeWithoutCountingAnExecution() {
@@ -162,8 +176,12 @@ class KeepAliveDiagnosticsReadbackTest {
         val events = runBlocking { reader.forensicEventDao().recentByType(KeepAliveEventTypes.ALARM_FULFILLMENT, 4) }
         val skipped = events.single { JSONObject(it.payloadJson).getString("outcome") == AlarmOutcomes.NOT_EXECUTED }
         assertEquals(ten, JSONObject(skipped.payloadJson).getLong("scheduledAtUtcMillis"))
+        assertEquals(delivery, JSONObject(skipped.payloadJson).getLong("deliveredAtUtcMillis"))
         assertTrue(JSONObject(skipped.payloadJson).isNull("actualAtUtcMillis"))
         assertTrue(JSONObject(skipped.payloadJson).isNull("delayMillis"))
+        val history = runBlocking { readLedger.recentFulfillments() }
+        assertEquals(delivery, history.single { it.outcome == AlarmOutcomes.STARTED }.deliveredAtUtcMillis)
+        assertEquals(1, FulfillmentRate.compute(history).considered)
 
         resumeSettings()
         compose.waitUntil(10_000) { model.sectionState.value.lastWakeAtUtcMillis != nine }
@@ -184,7 +202,9 @@ class KeepAliveDiagnosticsReadbackTest {
         val dao = writer.forensicEventDao()
         runBlocking {
             // Raw pre-repair rows: even a matching occurrence + schedule is not proof of delivery.
-            for ((index, outcome) in listOf(AlarmOutcomes.STARTED, AlarmOutcomes.NOT_EXECUTED).withIndex()) {
+            // Multiple pages with identical timestamps exercise the (time, id) cursor.
+            repeat(40) { index ->
+                val outcome = if (index % 2 == 0) AlarmOutcomes.STARTED else AlarmOutcomes.NOT_EXECUTED
                 val payload = JSONObject().put("scheduledAtUtcMillis", planned).put("actualAtUtcMillis", JSONObject.NULL)
                     .put("delayMillis", JSONObject.NULL).put("outcome", outcome)
                 dao.insertIgnore(ForensicEventEntity(eventType = KeepAliveEventTypes.ALARM_FULFILLMENT,
@@ -194,6 +214,9 @@ class KeepAliveDiagnosticsReadbackTest {
         val unknown = runBlocking { readLedger.lastFulfillmentAtUtc() }
         Log.i("P04Review", "legacy null-only readback=$unknown planned=$planned")
         assertNull("unverifiable legacy schedule", unknown)
+        resumeSettings()
+        compose.waitUntil(10_000) { model.sectionState.value.readState == KeepAliveSectionReadState.Loaded }
+        assertEquals("暂无可确认的叫醒时间", displayed("keepalive-status-last-wake"))
         runBlocking { assertTrue(ledger.recordFulfillment(AlarmFulfillmentRecord(confirmed, confirmed, AlarmOutcomes.EXECUTED))) }
         resumeSettings()
         compose.waitUntil(10_000) { model.sectionState.value.lastWakeAtUtcMillis != null }

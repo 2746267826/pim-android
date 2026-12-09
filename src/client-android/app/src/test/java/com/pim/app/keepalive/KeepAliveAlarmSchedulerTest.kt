@@ -41,7 +41,6 @@ class KeepAliveAlarmSchedulerTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val instance = KeepAliveAlarmScheduler(
-            alarmManager = manager,
             appContext = context,
             logs = logs(),
             nowUtcMillis = { nowMillis },

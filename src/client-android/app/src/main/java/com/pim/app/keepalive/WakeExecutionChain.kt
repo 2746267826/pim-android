@@ -42,62 +42,44 @@ class WakeExecutionChain internal constructor(
      * @param scheduledAtUtcMillis 预定时刻（登记闹钟时确定，用于算延迟）
      * @return 本次执行结果（同时已写入台账）
      */
-    suspend fun execute(scheduledAtUtcMillis: Long): AlarmFulfillmentRecord {
-        val now = nowUtcMillis()
-        val settings = settingsStore.read()
-
-        // 顺序 1：**先写台账**。工单 REQ-16 明确「触发时按序执行：写台账 → 检查前台采集服务 → …」，
-        // 且 AC-16.1 要求「杀死进程后，下一个闹钟周期内被叫醒，台账记录本次动作」。
-        //
-        // 这里先落一条「已开始」的记录，是因为：若在执行链中途（拉起服务、抓点）进程再次退出，
-        // 只在最后写台账会**一条记录都不剩**——而那正是最需要留下证据的场景。
-        ledger.recordFulfillment(
-            AlarmFulfillmentRecord(
-                scheduledAtUtcMillis = scheduledAtUtcMillis,
-                // 为 null：开始标记不进兑现率分母，也不推进任何计数（AC-18.3）。
-                actualAtUtcMillis = null,
-                outcome = AlarmOutcomes.STARTED
-            )
+    suspend fun execute(
+        scheduledAtUtcMillis: Long,
+        deliveredAtUtcMillis: Long = nowUtcMillis(),
+    ): AlarmFulfillmentRecord {
+        // Persist receipt before the first permission or service decision. A receipt alone
+        // does not enter the fulfillment-rate denominator.
+        val arrival = AlarmFulfillmentRecord(
+            scheduledAtUtcMillis = scheduledAtUtcMillis,
+            deliveredAtUtcMillis = deliveredAtUtcMillis,
+            actualAtUtcMillis = null,
+            outcome = AlarmOutcomes.STARTED,
         )
+        ledger.recordFulfillment(arrival)
 
+        val settings = settingsStore.read()
+        var executionStartedAt: Long? = null
         val outcome = try {
-            runChain(settings, now)
+            runChain(settings) { executionStartedAt = nowUtcMillis() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            // REQ-28：失败必须有可见出口，不能静默。
-            logs.error("keepalive", "叫醒执行链失败：${ex.message ?: ex::class.java.simpleName}", ex)
-            AlarmOutcomes.PULL_FAILED
+            logs.error("keepalive", "叫醒执行链失败", ex)
+            if (executionStartedAt == null) AlarmOutcomes.NOT_EXECUTED else AlarmOutcomes.PULL_FAILED
         }
 
-        val record = AlarmFulfillmentRecord(
-            scheduledAtUtcMillis = scheduledAtUtcMillis,
-            // AC-18.3：只有真的执行了才写实际时刻；跳过与未执行保持 null，不进兑现率分母。
-            actualAtUtcMillis = if (outcome == AlarmOutcomes.EXECUTED || outcome == AlarmOutcomes.SUPPRESSED ||
-                outcome == AlarmOutcomes.PULL_FAILED
-            ) {
-                now
-            } else {
-                null
-            },
-            // 延迟是否超阈值在这里**一次判定**：链路真的执行完（EXECUTED）但延迟过大时，
-            // 结果改写为「被压制」（AC-17.1）。这样「被压制」这个结论只有一处产生，
-            // 降频策略与计数推进都读它，不会出现两处各判一次判出不同结果。
-            outcome = if (outcome == AlarmOutcomes.EXECUTED &&
-                AlarmSuppressionPolicy.isSuppressedDelay(now - scheduledAtUtcMillis)
-            ) {
-                AlarmOutcomes.SUPPRESSED
-            } else {
-                outcome
-            }
+        val actual = executionStartedAt
+        val suppressed = outcome == AlarmOutcomes.EXECUTED && actual != null &&
+            AlarmSuppressionPolicy.isSuppressedDelay(actual - scheduledAtUtcMillis)
+        val record = arrival.copy(
+            actualAtUtcMillis = actual,
+            outcome = if (suppressed) AlarmOutcomes.SUPPRESSED else outcome,
         )
-
         ledger.recordFulfillment(record)
         advanceCounters(settings, record)
         return record
     }
 
-    private suspend fun runChain(settings: KeepAliveSettings, now: Long): String {
+    private suspend fun runChain(settings: KeepAliveSettings, onExecutionStarted: () -> Unit): String {
         // 总开关关闭：不执行（AC-22.2），但循环由调度侧负责，这里只如实记账。
         if (!settings.enabled) return AlarmOutcomes.SKIPPED_DISABLED
 
@@ -113,18 +95,20 @@ class WakeExecutionChain internal constructor(
             return AlarmOutcomes.SKIPPED_MANUAL_SESSION
         }
 
-        if (environment.isForegroundServiceRunning()) {
+        val running = environment.isForegroundServiceRunning()
+        if (!running && !environment.hasRequiredCollectionPermissions()) {
+            logs.info("keepalive", "采集必需权限未就绪，本次未启动持续采集")
+            return AlarmOutcomes.NOT_EXECUTED
+        }
+
+        onExecutionStarted()
+        if (running) {
             // 已在运行：触发一次补传（AC-16.1 的「已运行则触发一次补传」分支）。
             val synced = environment.requestSyncNow()
             if (!synced) {
                 logs.warn("keepalive", "叫醒时请求补传失败，将在下个周期重试")
             }
             return AlarmOutcomes.EXECUTED
-        }
-
-        if (!environment.hasRequiredCollectionPermissions()) {
-            logs.info("keepalive", "采集必需权限未就绪，本次未启动持续采集")
-            return AlarmOutcomes.NOT_EXECUTED
         }
 
         // 未运行：拉起接管（精确闹钟不受后台启动前台服务限制，平台依据 §2）。

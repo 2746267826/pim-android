@@ -167,7 +167,7 @@ fun KeepAliveSection(
                 value = state.exactAlarmGranted,
                 grantedText = "已授权",
                 deniedText = "未授权",
-                unknownText = "本设备不适用",
+                unknownText = "本系统无需单独授权",
             ),
             tag = "keepalive-status-permission",
             emphasise = state.readState == KeepAliveSectionReadState.Loaded && state.exactAlarmGranted == false,
@@ -204,7 +204,7 @@ fun KeepAliveSection(
                 KeepAliveSectionReadState.Failed -> "无法读取"
                 KeepAliveSectionReadState.Loaded -> state.lastWakeAtUtcMillis?.let {
                     "距今 ${formatAge(System.currentTimeMillis() - it)}"
-                } ?: "无记录"
+                } ?: "暂无可确认的叫醒时间"
             },
             tag = "keepalive-status-last-wake"
         )

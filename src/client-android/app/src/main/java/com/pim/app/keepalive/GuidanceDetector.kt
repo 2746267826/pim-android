@@ -36,17 +36,6 @@ class GuidanceDetector @Inject constructor(
         null
     }
 
-    /** 精确闹钟权限是否已授予。 */
-    suspend fun exactAlarmGranted(): Boolean? = try {
-        when (exactAlarmChecker.state()) {
-            ExactAlarmPermissionState.GRANTED -> true
-            ExactAlarmPermissionState.DENIED -> false
-            ExactAlarmPermissionState.NOT_APPLICABLE -> null
-        }
-    } catch (ex: Exception) {
-        null
-    }
-
     /** 当前待机桶；读不到返回 null。 */
     suspend fun standbyBucket(): String? = try {
         val reading = StandbyBucketProbe.read(context)
@@ -78,15 +67,23 @@ class GuidanceDetector @Inject constructor(
     }
 
     /** 组装引导页的可检测项状态（AC-23.2）。 */
-    suspend fun detectableStates(completedKeys: Set<String>): List<GuidanceItemState> =
+    suspend fun detectableStates(
+        completedKeys: Set<String>,
+        exactAlarm: ExactAlarmPermissionState = exactAlarmChecker.state(),
+    ): List<GuidanceItemState> =
         ColorOsGuidanceCatalog.detectable.map { item ->
             val detected = when (item.key) {
-                ColorOsGuidanceCatalog.EXACT_ALARM -> exactAlarmGranted()
+                ColorOsGuidanceCatalog.EXACT_ALARM -> exactAlarm.granted
                 ColorOsGuidanceCatalog.BATTERY_OPTIMIZATION -> ignoresBatteryOptimizations()
                 ColorOsGuidanceCatalog.STANDBY_BUCKET -> standbyBucketIsActive()
                 else -> null
             }
-            GuidanceItemState(item = item, detectedOk = detected, manuallyCompleted = false)
+            GuidanceItemState(
+                item = item,
+                detectedOk = detected,
+                manuallyCompleted = false,
+                applicable = item.key != ColorOsGuidanceCatalog.EXACT_ALARM || exactAlarm != ExactAlarmPermissionState.NOT_APPLICABLE,
+            )
         }
 
     /** 组装引导页的手动项状态（AC-23.3：勾选后记住）。 */

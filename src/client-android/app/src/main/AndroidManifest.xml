@@ -134,6 +134,15 @@
             android:foregroundServiceType="microphone"
             android:stopWithTask="false" />
 
+        <!--
+          C05：系统持有的“用户已请求结束录音”持久信号。JobScheduler 的 persisted job
+          及其 extras 由系统保存，进程死亡后仍可由全新 store 读回；这里仅注册其执行入口。
+        -->
+        <service
+            android:name=".recording.RecordingEndSignalJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">

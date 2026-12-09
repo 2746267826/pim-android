@@ -186,8 +186,27 @@ class RecordingEngineTest {
         assertEquals(5L, recovered.samples)
         assertEquals(RecordingPhase.Interrupted, recovered.phase)
         assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
+        assertFalse(recovered.finalSavePending)
+        assertTrue(recovered.materializable)
         assertEquals(10, ByteBuffer.wrap(audio.readBytes(), 40, 4).order(ByteOrder.LITTLE_ENDIAN).int)
         assertFalse(recovered.active)
+    }
+
+    @Test fun ordinaryRecordingCheckpointProcessEndDoesNotBecomeFinalSaveFailure() {
+        val root = File(folder.root, "recordings").apply { mkdirs() }
+        val store = RecordingFileStore(root)
+        val engine = RecordingEngine(store)
+        engine.append(ShortArray(16_000) { 1 }, 16_000)
+        val session = engine.session
+
+        val recovered = store.archives(recover = true).single().session!!
+        assertEquals(session.id, recovered.id)
+        assertEquals(RecordingPhase.Interrupted, recovered.phase)
+        assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
+        assertFalse(recovered.finalSavePending)
+        assertTrue(recovered.materializable)
+        assertEquals(16_000L, recovered.samples)
+        assertFalse(File(File(root, session.id), "final-save-intent").exists())
     }
 
     @Test fun orphanChunkCreatedBeforeManifestCommitIsRecoveredInItsOriginalSegment() {

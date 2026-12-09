@@ -3,6 +3,7 @@ package com.pim.app.recording
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,25 +15,40 @@ class RecordingRepository internal constructor(
 ) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(
-        RecordingFileStore(File(context.noBackupFilesDir, "recordings")),
+        RecordingFileStore(
+            File(context.noBackupFilesDir, "recordings"),
+            AndroidRecordingEndSignalStore(context),
+        ),
     )
 
     private val mutableState = MutableStateFlow(RecordingState())
     val state = mutableState.asStateFlow()
-    private var initialized = false
+    private var scanAttempted = false
+    private var scanComplete = false
     private var engine: RecordingEngine? = null
 
     @Synchronized
     fun initialize() {
-        if (initialized) return
-        val archives = store.archives(recover = true)
+        if (scanAttempted && scanComplete) return
+        val liveSession = engine?.session?.takeIf { it.active }
+        val scan = store.archiveScan(recover = true, protectedSession = liveSession)
+        // A null listing is "unknown", not "empty": pruning then would permanently delete the
+        // system-owned signal for a recording that is merely unreadable for a moment.
+        scan.retainIds?.let { store.retainEndSignals(it) }
+        val archives = scan.archives
+        val current = liveSession ?: archives.firstOrNull()?.session
+        val currentArchive = archives.firstOrNull()
         mutableState.value = RecordingState(
-            session = archives.firstOrNull()?.session,
-            problem = archives.firstOrNull()?.let { if (it.damaged) RecordingProblem.Damaged else it.session?.problem },
+            session = current,
+            problem = if (liveSession != null) liveSession.problem else currentArchive?.let {
+                if (it.damaged) RecordingProblem.Damaged else it.session?.problem
+            },
             archives = archives,
-            initialized = true,
+            initialized = scan.retainIds != null,
+            recoveryPending = !scan.complete,
         )
-        initialized = true
+        scanAttempted = true
+        scanComplete = scan.complete
     }
 
     @Synchronized
@@ -62,6 +78,18 @@ class RecordingRepository internal constructor(
     internal fun resume() { checkNotNull(engine).resume(); publish(emptyList(), autoResumed = false) }
 
     @Synchronized
+    internal fun markEndRequested(sessionId: String): Boolean {
+        val current = engine?.session ?: return false
+        if (!current.active || current.id != sessionId) return false
+        return try {
+            store.markEndRequested(sessionId)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Synchronized
     internal fun continueAfterInterruption(automatic: Boolean = false) {
         val current = checkNotNull(engine)
         if (current.session.phase == RecordingPhase.Interrupted) current.reopenInterrupted()
@@ -73,8 +101,15 @@ class RecordingRepository internal constructor(
     internal fun prepareContinue(sessionId: String, noteId: String? = null) {
         initialize()
         check(engine == null) { "Another recording is already prepared" }
-        val archive = store.archives(recover = true).firstOrNull { it.id == sessionId }
+        val scan = store.archiveScan(recover = true)
+        if (scan.retainIds == null) {
+            throw IOException("Recording state is not currently readable; retry after storage recovers")
+        }
+        val archive = scan.archives.firstOrNull { it.id == sessionId }
             ?: throw IllegalArgumentException("Recording session not found")
+        if (archive.unavailable) {
+            throw IOException("Recording archive is not currently readable; retry after storage recovers")
+        }
         require(!archive.damaged) { "A damaged recording cannot continue" }
         val session = requireNotNull(archive.session) { "A damaged recording cannot continue" }
         require(session.canContinue) { "Only a non-empty interrupted recording can continue" }
@@ -104,7 +139,11 @@ class RecordingRepository internal constructor(
                 runCatching { store.markFinalSaveFailure(failed.id, RecordingProblem.Storage) }
             }
             mutableState.value = state.value.copy(
-                session = engine?.session?.copy(phase = RecordingPhase.Interrupted, problem = RecordingProblem.Storage),
+                session = engine?.session?.copy(
+                    phase = RecordingPhase.Interrupted,
+                    problem = RecordingProblem.Storage,
+                    finalSavePending = true,
+                ),
                 preparing = false,
                 peaks = emptyList(),
                 problem = RecordingProblem.Storage,
@@ -139,7 +178,9 @@ class RecordingRepository internal constructor(
     @Synchronized
     internal fun materialSession(noteId: String, sessionId: String): RecordingSession? {
         initialize()
-        return store.archives(recover = false).mapNotNull { it.session }
+        val unavailableIds = state.value.archives.filter { it.unavailable }.map { it.id }.toSet()
+        return store.archives(recover = false).filterNot { it.unavailable || it.id in unavailableIds }
+            .mapNotNull { it.session }
             .firstOrNull { it.id == sessionId && it.noteId == noteId && it.materializable }
     }
 
@@ -148,12 +189,20 @@ class RecordingRepository internal constructor(
         initialize()
         check(!state.value.preparing) { "Recording is still starting" }
         check(state.value.session?.let { it.noteId == noteId && it.active } != true) { "Recording is still active" }
-        val archives = store.archives(recover = false)
+        val unavailableIds = state.value.archives.filter { it.unavailable }.map { it.id }.toSet()
+        val archives = store.archives(recover = false).map { archive ->
+            if (archive.id in unavailableIds && !archive.unavailable) archive.copy(unavailable = true)
+            else archive
+        }
         val sessions = archives.mapNotNull { it.session }.filter { it.noteId == noteId }
         val ordered = sessions.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
+        val included = ordered.filter { session ->
+            archives.firstOrNull { it.id == session.id }?.unavailable != true && session.materializable
+        }
+        val excluded = ordered.filterNot { it in included }
         return RecordingMaterialPlan(
-            included = ordered.filter { it.materializable },
-            excluded = ordered.filterNot { it.materializable },
+            included = included,
+            excluded = excluded,
             // A manifest can still say Recording/Paused after the final save failed. With no live
             // engine for that session it is stale: keep the raw files, report it as excluded, and
             // never let it block a later supplement or whole-note Finish.

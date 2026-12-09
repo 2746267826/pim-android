@@ -1,7 +1,6 @@
 package com.pim.app.recording
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
 enum class RecordingPhase { Recording, Paused, Completed, Interrupted }
@@ -35,7 +34,8 @@ data class RecordingSession(
     val problem: RecordingProblem? = null,
     val schemaVersion: Int = 1,
     val noteId: String? = null,
-    @Transient val finalSavePending: Boolean = false,
+    val finalSavePending: Boolean = false,
+    val manifestSequence: Long = 0,
 ) {
     val samples: Long get() = chunks.sumOf { it.samples }
     val durationMillis: Long get() = samples * 1000 / RecordingPolicy.SAMPLE_RATE
@@ -59,7 +59,12 @@ data class RecordingPolicy(
     companion object { const val SAMPLE_RATE = 16_000 }
 }
 
-data class RecordingArchive(val id: String, val session: RecordingSession?, val damaged: Boolean = false)
+data class RecordingArchive(
+    val id: String,
+    val session: RecordingSession?,
+    val damaged: Boolean = false,
+    val unavailable: Boolean = false,
+)
 
 data class RecordingMaterialPlan(
     val included: List<RecordingSession>,
@@ -77,6 +82,7 @@ data class RecordingState(
     val archives: List<RecordingArchive> = emptyList(),
     val initialized: Boolean = false,
     val autoResumed: Boolean = false,
+    val recoveryPending: Boolean = false,
 ) {
     val active: Boolean get() = session?.active == true
 }

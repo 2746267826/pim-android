@@ -176,6 +176,9 @@ internal fun rememberUploadTarget(repository: NoteUploadRepository): NoteUploadT
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     var target by remember(repository) { mutableStateOf(repository.target()) }
+    LaunchedEffect(repository) {
+        repository.sessionIdentityChanges.collect { target = repository.target() }
+    }
     DisposableEffect(lifecycle, repository) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {

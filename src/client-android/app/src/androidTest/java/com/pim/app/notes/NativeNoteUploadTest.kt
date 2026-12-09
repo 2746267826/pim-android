@@ -57,6 +57,8 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -167,6 +169,7 @@ class NativeNoteUploadTest {
         assertEquals("Uploaded", remote.upload.phase)
         assertEquals(source.inputJson, remote.inputJson)
         assertEquals(source.manifestJson, remote.manifestJson)
+        assertEquals(source.files.map { it.sha256 }, remote.upload.files.map { it.sha256 })
     }
 
     @Test fun sameAccountOnAnotherServerCannotSeePendingJobInOpenNoteOrAllHistory() {
@@ -235,13 +238,49 @@ class NativeNoteUploadTest {
         assertEquals(versionId, current.upload.currentVersionId)
         assertEquals(source.inputJson, current.inputJson)
         assertEquals(source.manifestJson, current.manifestJson)
+        assertEquals(source.files.map { it.sha256 }, current.upload.files.map { it.sha256 })
     }
 
     private fun assertUploadHidden(id: String) {
         compose.onNodeWithTag("note-upload-loading").assertDoesNotExist()
+        compose.onNodeWithTag("note-upload-reload").assertDoesNotExist()
         compose.onNodeWithTag("note-upload-$id").assertDoesNotExist()
         compose.onNodeWithTag("note-upload-resume-$id").assertDoesNotExist()
         compose.onNodeWithTag("note-upload-pause-$id").assertDoesNotExist()
+    }
+
+    @Test fun uploadHistoryReadFailureKeepsOwnersRowAndReloadsSameFixedMaterialFromTheDialog() {
+        login("notes-qa-alice")
+        val (model, versionId) = prepare(false)
+        val materials = NoteMaterialStore.at(context.noBackupFilesDir)
+        val snapshot = materials.uploadSnapshot(versionId)
+        submit(versionId)
+        val job = awaitPhase(versionId, NoteUploadPhase.Uploaded)
+        showLibrary()
+        runBlocking { model.uploads.reload() }
+        showUploadHistory()
+        val card = "note-upload-${job.id}"
+        fun checkOwnerRow() {
+            compose.onNodeWithTag(card).performScrollTo().assertIsDisplayed()
+            assertTrue(textOf(card).contains("r${job.revision}"))
+            assertTrue(textOf(card).contains("服务器已接收完整材料"))
+        }
+        val directory = File(context.noBackupFilesDir, "note-uploads").toPath()
+        val original = Files.getPosixFilePermissions(directory)
+        try {
+            Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("--x------"))
+            runBlocking { model.uploads.reload() }
+            assertTrue(model.uploads.state.value.loadFailed)
+            checkOwnerRow()
+            compose.onNodeWithTag("note-upload-reload").performScrollTo().assertIsDisplayed()
+        } finally {
+            Files.setPosixFilePermissions(directory, original)
+        }
+        compose.onNodeWithTag("note-upload-reload").performClick()
+        compose.waitUntil(15_000) { !model.uploads.state.value.loadFailed }
+        checkOwnerRow()
+        assertEquals(job, jobs.read(job.id))
+        assertEquals(snapshot, materials.uploadSnapshot(versionId))
     }
 
     @Test fun recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself() {

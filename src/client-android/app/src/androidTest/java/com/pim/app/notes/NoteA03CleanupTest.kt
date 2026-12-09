@@ -280,14 +280,16 @@ class NoteA03CleanupTest {
         val jobs = listOf(original, otherAccount, otherServer)
         fun target(job: NoteUploadJob) = NoteUploadTarget(BoundUploadSession(job.serverIdentity, job.ownerId), job.ownerName)
         var current by mutableStateOf<NoteUploadTarget?>(target(original))
+        var readFailed by mutableStateOf(false)
         var resumed: String? = null
         compose.setContent {
             PimTheme {
                 NoteLibraryScreen(
                     state = state(note), selectedId = null, recording = RecordingState(), busy = false,
                     onCreate = {}, onOpen = {}, onExit = null,
-                    uploads = NoteUploadsState(loaded = true, jobs = jobs),
+                    uploads = NoteUploadsState(loaded = true, jobs = jobs, loadFailed = readFailed),
                     currentTarget = current, onResumeUpload = { resumed = it },
+                    onReloadUploads = { readFailed = false },
                 )
             }
         }
@@ -309,6 +311,11 @@ class NoteA03CleanupTest {
                 }
             }
         }
+        assertOnly(original)
+        compose.runOnIdle { readFailed = true }
+        assertOnly(original)
+        compose.onNodeWithTag("note-upload-reload").performScrollTo().performClick()
+        compose.onNodeWithTag("note-upload-reload").assertDoesNotExist()
         assertOnly(original)
         compose.runOnIdle { current = target(otherAccount) }
         assertOnly(otherAccount)

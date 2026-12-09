@@ -63,6 +63,11 @@ internal fun NoteLibraryScreen(
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
+    val binding = currentTarget?.binding
+    val historyJobs = remember(uploads.jobs, binding) {
+        if (binding == null) emptyList()
+        else uploads.jobs.filter { it.ownerId == binding.ownerId && it.serverIdentity == binding.serverIdentity }
+    }
     var search by rememberSaveable { mutableStateOf("") }
     var showMore by rememberSaveable { mutableStateOf(false) }
     var showTopMore by rememberSaveable { mutableStateOf(false) }
@@ -157,7 +162,7 @@ internal fun NoteLibraryScreen(
                                     Text(
                                         when {
                                             uploads.loadFailed -> "上传记录 · 读取失败"
-                                            uploads.jobs.isNotEmpty() -> "上传记录 · ${uploads.jobs.size} 个"
+                                            historyJobs.isNotEmpty() -> "上传记录 · ${historyJobs.size} 个"
                                             else -> "上传记录"
                                         },
                                     )
@@ -525,7 +530,7 @@ internal fun NoteLibraryScreen(
     }
     if (showUploadHistory) {
         NoteUploadHistoryDialog(
-            state = uploads,
+            state = uploads.copy(jobs = historyJobs),
             target = currentTarget,
             focusNoteId = uploadHistoryNoteId,
             focusTitle = uploadHistoryNoteId?.let { noteDisplayTitle(state, it) },

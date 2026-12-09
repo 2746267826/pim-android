@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Pim.Core.Notes;
+using Pim.Core.Modules;
 using Pim.Infrastructure.Notes;
 using Pim.Infrastructure.Auth;
 using Pim.Infrastructure.Data;
@@ -27,10 +28,12 @@ public sealed class TemporaryAndroidUploadHostTests
     {
         var root = Environment.GetEnvironmentVariable("PIM_ANDROID_UPLOAD_QA_ROOT") ?? throw new InvalidOperationException("Missing isolated QA root");
         Directory.CreateDirectory(root);
+        var eventFault = new OneShotEventFailure();
         await using var factory = AuthRegistrationTestHost.Create(AuthRegistrationTestHost.NewDbName("android-note-upload"))
             .WithWebHostBuilder(b => b.UseEnvironment("Test").UseSetting("DataProtection:KeysPath", Path.Combine(root, "keys"))
                 .UseSetting("Jwt:PrivateKeyPath", Path.Combine(root, "missing-isolated-jwt.pem"))
-                .UseSetting("NativeNotes:StorageRoot", Path.Combine(root, "materials")).UseSetting("ManagedStorage:Root", Path.Combine(root, "binary")));
+                .UseSetting("NativeNotes:StorageRoot", Path.Combine(root, "materials")).UseSetting("ManagedStorage:Root", Path.Combine(root, "binary"))
+                .ConfigureServices(services => services.AddSingleton<ISearchProvider>(eventFault)));
         var users = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
             ["notes-qa-root"] = await AuthRegistrationTestHost.SeedUserAsync(factory, "notes-qa-root", "admin"),
@@ -184,6 +187,9 @@ public sealed class TemporaryAndroidUploadHostTests
                             windowKey = null;
                             window = null;
                             break;
+                        case "fail-event" when !string.IsNullOrWhiteSpace(key):
+                            eventFault.Arm(key);
+                            break;
                         case "fail-second-page":
                             failNextPage = true;
                             break;
@@ -308,6 +314,7 @@ public sealed class TemporaryAndroidUploadHostTests
                 TaskCompletionSource<bool>? pending = null;
                 lock (gate)
                 {
+                    eventFault.Arm(null);
                     nextFault = null; faultCount = 0; faultVersionId = null;
                     window?.TrySetResult(true); window = null; windowKey = null; failNextPage = false;
                     pending = holdGate; holdVersionId = null; holdGate = null;
@@ -557,6 +564,23 @@ public sealed class TemporaryAndroidUploadHostTests
         await app.StopAsync();
     }
 
+    // The actual task, event and note providers stay registered. Only the armed event query fails once.
+    private sealed class OneShotEventFailure : ISearchProvider
+    {
+        private string? query;
+        public string Domain => "event";
+        public void Arm(string? value) => Interlocked.Exchange(ref query, value);
+
+        public Task<SearchProviderResponse> SearchAsync(SearchProviderQuery request, CancellationToken ct)
+        {
+            var armed = Volatile.Read(ref query);
+            if (armed != null && string.Equals(armed, request.RawQuery, StringComparison.Ordinal) &&
+                ReferenceEquals(Interlocked.CompareExchange(ref query, null, armed), armed))
+                throw new IOException("Isolated one-shot event search failure");
+            return Task.FromResult(new SearchProviderResponse(Domain, 0, Array.Empty<SearchResult>()));
+        }
+    }
+
     private static async Task<object> SeedWebContinuationAsync(
         WebApplicationFactory<Program> factory, Guid owner, CancellationToken ct)
     {
@@ -631,7 +655,9 @@ public sealed class TemporaryAndroidUploadHostTests
             Attempts = [new NoteAsrAttempt()]
         }).ToList();
         var state = await asrTasks.CreateAsync(owner,
-            new StartNoteAsrRequest(taskId, owner, versionId, null, "auto"),
+            new StartNoteAsrRequest(taskId, owner, versionId,
+                new Pim.Core.Ai.AiAsrDestinationConsent(Guid.NewGuid(), Guid.NewGuid(),
+                    "https://example.invalid/v1/asr", "synthetic", "1", true), "auto"),
             version, steps, default);
         var logId = Guid.NewGuid();
         using (var scope = factory.Services.CreateScope())

@@ -79,6 +79,19 @@ for host in A B; do
       '{server:$alias,api:$api,currentReads,materialReads,heldReads,releasedReads,completedWindows,simulatedFailures,
         completedSearches:(.searches|length)}' > "app/build/outputs/qa/isolated-server-$host.json"
 done
-adb exec-out run-as com.pim.app cat files/search-acceptance.jsonl   > app/build/outputs/qa/search-acceptance.jsonl || true
+# connectedDebugAndroidTest uninstalls the app. Its per-test logcat is retained by the runner.
+python3 - <<'PYTHON'
+import json
+from pathlib import Path
+
+outputs = Path("app/build/outputs")
+observations = []
+for path in sorted((outputs / "androidTest-results").rglob("logcat-*.txt")):
+    for line in path.read_text(errors="replace").splitlines():
+        if " I PimSearchQA: " in line:
+            record = json.loads(line.split(" I PimSearchQA: ", 1)[1])
+            observations.append(json.dumps(record, ensure_ascii=False))
+(outputs / "qa" / "search-acceptance.jsonl").write_text("".join(row + "\n" for row in observations))
+PYTHON
 
 exit "${GRADLE_EXIT}"

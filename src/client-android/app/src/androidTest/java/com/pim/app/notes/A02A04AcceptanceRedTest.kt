@@ -414,6 +414,77 @@ class A02A04AcceptanceRedTest {
     // --- A04 从列表进入全文搜索输入面 ---------------------------------------------------------
 
     @Test
+    fun globalSearchReturnsAllThreeDomainsAndOpensTheMatchingTaskAndCalendarEvent() {
+        // Domain + object identity must survive even when all providers return the same UUID.
+        val id = syntheticServerNoteId(81)
+        val query = "排练"
+        val domainTitles = mapOf("task" to "排练任务", "event" to "排练日程", "note" to "排练笔记")
+        val stamp = "2026-12-09T08:00:00Z"
+        fun envelope(data: JSONObject) = jsonMock(JSONObject().put("code", 0).put("message", "ok")
+            .put("timestamp", stamp).put("data", data).toString())
+        installSyntheticSearchServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return when (request.requestUrl?.encodedPath) {
+                    "/api/v1/search" -> {
+                        searchRequests.add(request)
+                        val items = JSONArray()
+                        val groups = JSONArray()
+                        for ((domain, title) in domainTitles) {
+                            val hit = JSONObject().put("domain", domain).put("type", domain).put("id", id)
+                                .put("moduleName", if (domain == "note") "notes" else "calendar")
+                                .put("title", title).put("snippet", "排练安排").put("url", "/")
+                                .put("fieldLocations", JSONArray().put(JSONObject().put("field", "title").put("label", "标题")))
+                            if (domain == "event") hit.put("eventOccurrence", JSONObject().put("eventId", id).put("startsAt", stamp))
+                            items.put(hit)
+                            groups.put(JSONObject().put("domain", domain).put("label", title.takeLast(2))
+                                .put("totalCount", 1).put("items", JSONArray().put(hit)))
+                        }
+                        envelope(JSONObject().put("query", query).put("scope", "all").put("match", "all")
+                            .put("sort", "relevance").put("page", 1).put("pageSize", 20)
+                            .put("totalCount", 3).put("totalPages", 1).put("generatedAt", stamp)
+                            .put("items", items).put("groups", groups))
+                    }
+                    "/api/v1/calendar/tasks", "/api/v1/calendar/events" -> {
+                        val item = if (request.requestUrl?.encodedPath?.endsWith("tasks") == true) {
+                            JSONObject().put("id", id).put("uid", id).put("title", "排练任务")
+                                .put("description", "任务详情甲").put("isInbox", true).put("status", "NEEDS-ACTION")
+                                .put("percentComplete", 0).put("priority", 0).put("sortOrder", 0).put("subTasks", JSONArray())
+                        } else {
+                            JSONObject().put("id", id).put("uid", id).put("title", "排练日程")
+                                .put("description", "日程详情乙").put("calendarId", id)
+                                .put("source", "local").put("status", "CONFIRMED")
+                                .put("dtStart", stamp).put("dtEnd", "2026-12-09T09:00:00Z")
+                        }
+                        envelope(JSONObject().put("items", JSONArray().put(item)).put("totalCount", 1)
+                            .put("totalPages", 1).put("page", 1).put("pageSize", 20))
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        })
+        compose.onNodeWithTag("pim-nav-more").performClick()
+        compose.waitForIdle()
+        val entry = hasText("全局搜索") and hasClickAction()
+        assertEquals("更多中的全局搜索应可从正式主界面进入", 1, compose.onAllNodes(entry).fetchSemanticsNodes().size)
+        compose.onNode(entry).performScrollTo().performClick()
+        compose.onNodeWithTag("workspace-search-query").performTextReplacement(query)
+        compose.onNodeWithTag("workspace-search-submit").performClick()
+        compose.waitUntil(20_000) { compose.onAllNodes(hasText("排练任务")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("all", searchRequests.single().requestUrl?.queryParameter("scope"))
+        for (title in domainTitles.values) {
+            compose.onNode(hasText(title) and hasClickAction()).assertExists()
+        }
+        for ((title, detail) in listOf("排练任务" to "任务详情甲", "排练日程" to "日程详情乙")) {
+            compose.onNode(hasText(title) and hasClickAction()).performScrollTo().performClick()
+            compose.waitUntil(15_000) { compose.onAllNodes(hasText(detail)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText(detail)).performScrollTo().assertIsDisplayed()
+            Espresso.pressBack()
+            compose.onNodeWithTag("workspace-search-query").assertTextContains(query)
+            compose.onNode(hasText(title) and hasClickAction()).assertExists()
+        }
+    }
+
+    @Test
     fun libraryOpensFullTextSearchFromTheNoteList() {
         // 正文刻意不含“全文搜索”，避免点到的其实是笔记卡片而不是搜索入口。
         val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")

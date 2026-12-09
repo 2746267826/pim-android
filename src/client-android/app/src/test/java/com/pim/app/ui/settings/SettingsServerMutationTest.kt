@@ -891,6 +891,40 @@ class SettingsServerMutationTest {
     }
 
     @Test
+    fun resumeShowsThePermissionSnapshotThatActuallyBlockedOrStartedRecovery() {
+        val base = ApplicationProvider.getApplicationContext<Application>()
+        var failNotificationRead = false
+        var nextDecisionFails = true
+        val system = object : ContextWrapper(base) {
+            override fun getSystemService(name: String): Any? =
+                if (failNotificationRead && name == Context.NOTIFICATION_SERVICE) null else super.getSystemService(name)
+        }
+        val repo = PermissionStatusRepository(system, UsageAccessChecker(system))
+        val fixture = fixture(
+            permissionStatusRepository = repo,
+            onEnsureRunningState = { failNotificationRead = nextDecisionFails },
+        )
+        fixture.trackingSettings.setContinuousCollectionEnabled(true)
+        drainStartedServices(base)
+        fixture.viewModel.onResume()
+        await(5_000) { fixture.viewModel.state.value.collectionStatus.orEmpty().contains("权限") }
+
+        val blocked = fixture.viewModel.state.value
+        val notification = blocked.permissions.collectionPermissions().single { it.kind == CollectionPermissionKind.NOTIFICATION }
+        assertEquals(CollectionPermissionAccess.CHECK_FAILED, notification.access)
+        assertTrue(blocked.collectionStatus.orEmpty().contains("检查失败"))
+        assertTrue(blocked.continuousCollectionEnabled)
+        assertNull(shadowOf(base).nextStartedService)
+
+        nextDecisionFails = false
+        fixture.viewModel.onResume()
+        await(5_000) { fixture.viewModel.state.value.collectionStatus == "已恢复持续采集。" }
+        val restored = fixture.viewModel.state.value.permissions.collectionPermissions().single { it.kind == CollectionPermissionKind.NOTIFICATION }
+        assertEquals(CollectionPermissionAccess.GRANTED, restored.access)
+        assertEquals(ForegroundLocationController.ACTION_START_COLLECTION, shadowOf(base).nextStartedService?.action)
+    }
+
+    @Test
     fun onResumeRestartsCollectionWhenHardPermissionsRestored() {
         val fixture = fixture()
         val application = ApplicationProvider.getApplicationContext<Application>()

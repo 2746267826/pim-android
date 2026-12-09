@@ -1,71 +1,13 @@
 package com.pim.app.notes
 
-import android.content.Intent
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
-import androidx.test.espresso.Espresso
-import androidx.test.platform.app.InstrumentationRegistry
-import com.pim.app.MainActivity
-import com.pim.core.auth.TokenManager
-import com.pim.core.settings.PimServerEndpoints
-import java.time.Instant
 import java.util.UUID
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.ExternalResource
-import org.junit.rules.RuleChain
 
-/**
- * A04 已发布契约的真实 Test API 取证。
- *
- * 契约（f67666c）没有 noteFields/resultSetRevision，因此这里只保留已发布字段可证明的
- * 真实登录、认证查询、标题/正文位置、同词三序和甲乙隔离；范围筛选、结果集修订与
- * 409 重开由候选契约单独取证。宿主仍使用生产的材料上传链路造数，不启动 MockWebServer。
- */
-class A04SearchIsolatedAcceptanceTest {
-    private val compose = createAndroidComposeRule<MainActivity>()
-
-    @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
-        override fun before() {
-            isolatedServerOnly()
-            qaText("reset")
-        }
-
-        override fun after() {
-            qaText("reset")
-        }
-    }).around(compose)
-
-    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
-    private val context get() = instrumentation.targetContext.applicationContext
-    private val qaClient = OkHttpClient()
-    private lateinit var base: String
-
+class A04SearchIsolatedAcceptanceTest : IsolatedSearchActivityFixture() {
     @Test
     fun realSearchReturnsSameWordIdentityThroughAuthenticatedRequest() {
         val token = "A04发布首链" + UUID.randomUUID().toString().take(8)
@@ -87,7 +29,7 @@ class A04SearchIsolatedAcceptanceTest {
         assertEquals("首链路结果总数", 2, call.optInt("totalCount"))
         assertEquals("首链路必须带回两条真实命中", setOf(titleHit.id, bodyHit.id),
             call.itemIds().toSet())
-        assertPublishedContract(call)
+        assertNoteFirstPage(call)
         assertTrue("标题命中必须带标题位置",
             call.item(titleHit.id)?.locations().orEmpty().any {
                 it.field == "title" && it.label == "标题"
@@ -126,7 +68,7 @@ class A04SearchIsolatedAcceptanceTest {
         assertEquals("首查总数", 3, first.optInt("totalCount"))
         assertEquals("首查结果身份", setOf(titleHit.id, bodyNullClock.id, bodyEdited.id),
             first.itemIds().toSet())
-        assertPublishedContract(first)
+        assertNoteFirstPage(first)
         assertTrue("标题命中必须有标题位置",
             first.item(titleHit.id)?.locations().orEmpty().any {
                 it.field == "title" && it.label == "标题"
@@ -152,7 +94,7 @@ class A04SearchIsolatedAcceptanceTest {
         val creationOrder = listOf(bodyNullClock.id, titleHit.id, bodyEdited.id)
         assertEquals("最近创建排序必须由 API 返回", creationOrder, created.itemIds())
         awaitResults(creationOrder)
-        assertPublishedContract(created)
+        assertNoteFirstPage(created)
 
         changed = searchCalls().size
         click("note-fulltext-sort-RecentEdited")
@@ -164,7 +106,7 @@ class A04SearchIsolatedAcceptanceTest {
         assertEquals("最近编辑排序应按空编辑时钟的创建值比较", editOrder, edited.itemIds())
         assertTrue("回落后的结果仍应返回空编辑时间", checkNotNull(edited.item(bodyNullClock.id)).isNull("updatedAt"))
         awaitResults(editOrder)
-        assertPublishedContract(edited)
+        assertNoteFirstPage(edited)
     }
 
     @Test
@@ -186,7 +128,7 @@ class A04SearchIsolatedAcceptanceTest {
         assertTrue("甲搜索必须经过真实认证", aliceCall.optBoolean("authenticated"))
         assertEquals("甲账号只能收到甲的笔记", listOf(alice.id), aliceCall.itemIds())
         assertFalse("甲账号不得收到乙的笔记", aliceCall.itemIds().contains(bob.id))
-        assertPublishedContract(aliceCall)
+        assertNoteFirstPage(aliceCall)
 
         login("notes-qa-bob")
         compose.waitUntil(20_000) { resultIds().isEmpty() }
@@ -200,197 +142,14 @@ class A04SearchIsolatedAcceptanceTest {
         assertTrue("乙搜索必须经过真实认证", bobCall.optBoolean("authenticated"))
         assertEquals("乙账号只能收到乙的笔记", listOf(bob.id), bobCall.itemIds())
         assertFalse("乙账号不得收到甲的笔记", bobCall.itemIds().contains(alice.id))
-        assertPublishedContract(bobCall)
+        assertNoteFirstPage(bobCall)
     }
 
-    private fun at(value: String): Long = Instant.parse(value).toEpochMilli()
-
-    private data class Seed(val id: String, val versionId: String)
-
-    private fun seed(
-        owner: String,
-        token: String,
-        kind: String,
-        suffix: String,
-        createdAtMillis: Long,
-        updatedAtMillis: Long?,
-    ): Seed {
-        val response = qa(
-            "search-seed",
-            mapOf(
-                "owner" to owner,
-                "token" to token,
-                "kind" to kind,
-                "suffix" to suffix,
-                "createdAtMillis" to createdAtMillis.toString(),
-                "updatedAtMillis" to updatedAtMillis?.toString(),
-            ),
-        )
-        return Seed(response.getString("noteId"), response.getString("versionId"))
+    private fun assertNoteFirstPage(call: JSONObject) {
+        assertEquals("note", call.getString("scope"))
+        assertEquals("1", call.getString("page"))
+        assertTrue("首屏应省略结果版本", call.isNull("requestedRevision"))
+        assertTrue("纯笔记成功页应返回当前已发布的结果版本",
+            !call.isNull("resultSetRevision") && call.getString("resultSetRevision").isNotBlank())
     }
-
-    private fun openSearch() {
-        compose.onNodeWithTag("pim-nav-notes").performClick()
-        compose.waitUntil(30_000) {
-            compose.onAllNodes(hasTestTag("notes-library")).fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodes(hasTestTag("notes-fulltext-open")).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("notes-fulltext-open").performScrollTo().performClick()
-        compose.waitUntil(20_000) {
-            compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
-    private fun submit(query: String) {
-        compose.onNode(hasTestTag("note-fulltext-search-query") and hasSetTextAction())
-            .performScrollTo().performTextReplacement(query)
-        click("note-fulltext-search-submit")
-    }
-
-    private fun click(tag: String) {
-        compose.onNode(hasTestTag(tag) and hasClickAction()).performScrollTo().performClick()
-    }
-
-    private fun awaitResults(expected: Set<String>) {
-        compose.waitUntil(30_000) { resultIds().toSet() == expected }
-    }
-
-    private fun awaitResults(expected: List<String>) {
-        compose.waitUntil(30_000) { resultIds() == expected }
-    }
-
-    private fun resultIds(): List<String> =
-        compose.onAllNodes(SemanticsMatcher("A04 result cards") {
-            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("note-fulltext-result-") == true
-        }).fetchSemanticsNodes().map {
-            it.config[SemanticsProperties.TestTag].removePrefix("note-fulltext-result-")
-        }
-
-    private fun resultTexts(noteId: String): List<String> =
-        compose.onAllNodes(
-            hasAnyAncestor(hasTestTag("note-fulltext-result-$noteId")),
-            useUnmergedTree = true,
-        ).fetchSemanticsNodes().flatMap { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        }
-
-    private fun awaitSearch(
-        previousCount: Int,
-        message: String,
-        predicate: (JSONObject) -> Boolean,
-    ): JSONObject {
-        val deadline = System.currentTimeMillis() + 60_000
-        var calls = emptyList<JSONObject>()
-        while (System.currentTimeMillis() < deadline) {
-            calls = searchCalls().drop(previousCount)
-            calls.lastOrNull(predicate)?.let { return it }
-            Thread.sleep(100)
-        }
-        throw AssertionError("$message；最近搜索摘要=${calls.takeLast(4)}")
-    }
-
-    private fun searchCalls(): List<JSONObject> {
-        val array = summary().optJSONArray("searches") ?: JSONArray()
-        return (0 until array.length()).map { array.getJSONObject(it) }
-    }
-
-    private fun summary(): JSONObject = qa("summary")
-
-    private fun JSONObject.itemIds(): List<String> {
-        val array = optJSONArray("items") ?: JSONArray()
-        return (0 until array.length()).map { array.getJSONObject(it).getString("id") }
-    }
-
-    private fun JSONObject.item(id: String): JSONObject? {
-        val array = optJSONArray("items") ?: return null
-        return (0 until array.length()).map { array.getJSONObject(it) }
-            .firstOrNull { it.getString("id") == id }
-    }
-
-    private fun JSONObject.locations(): List<Location> {
-        val array = optJSONArray("locations") ?: return emptyList()
-        return (0 until array.length()).map { index ->
-            val location = array.getJSONObject(index)
-            Location(
-                field = location.optString("field"),
-                label = location.optString("label"),
-                index = if (location.isNull("index")) null else location.optInt("index"),
-            )
-        }
-    }
-
-    private fun assertPublishedContract(call: JSONObject) {
-        assertTrue("已发布契约不得发送 noteFields", call.optString("noteFields").isEmpty())
-        assertTrue("已发布契约不得发送 resultSetRevision", call.isNull("requestedRevision"))
-        assertTrue("已发布契约不得返回 resultSetRevision", call.isNull("resultSetRevision"))
-    }
-
-    private data class Location(val field: String, val label: String, val index: Int?)
-
-    private fun login(username: String) {
-        showMain()
-        compose.onNodeWithTag("pim-nav-settings").performClick()
-        val logouts = compose.onAllNodesWithText("退出登录").fetchSemanticsNodes()
-        if (logouts.isNotEmpty()) compose.onNodeWithText("退出登录").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction() and hasText("API 地址"))
-            .performScrollTo().performTextReplacement(base)
-        Espresso.closeSoftKeyboard()
-        compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
-        compose.onNode(hasSetTextAction() and hasText("用户名"))
-            .performScrollTo().performTextReplacement(username)
-        compose.onNode(hasSetTextAction() and hasText("密码"))
-            .performScrollTo().performTextReplacement("password123")
-        Espresso.closeSoftKeyboard()
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("登录") and hasClickAction() and isEnabled())
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("登录", useUnmergedTree = true).performScrollTo().performClick()
-        compose.waitUntil(20_000) {
-            TokenManager(context).snapshot().ownerName == username
-        }
-    }
-
-    private fun showMain() {
-        instrumentation.runOnMainSync {
-            context.startActivity(
-                Intent(context, MainActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-                ),
-            )
-        }
-        compose.waitForIdle()
-    }
-
-    private fun isolatedServerOnly() {
-        val supplied = InstrumentationRegistry.getArguments().getString("nativeNotesQaApi")
-        assumeTrue("No isolated A04 search API supplied", supplied != null)
-        base = checkNotNull(supplied)
-        val target = PimServerEndpoints.from(base)
-        require(target.webOrigin.host == "127.0.0.1" && target.webOrigin.port != 5858) {
-            "A04 QA must use its own loopback port"
-        }
-    }
-
-    private fun qa(path: String, params: Map<String, String?> = emptyMap()): JSONObject {
-        val builder: HttpUrl.Builder = "${origin()}/__qa/$path".toHttpUrl().newBuilder()
-        params.forEach { (key, value) -> if (value != null) builder.addQueryParameter(key, value) }
-        val request = Request.Builder().url(builder.build()).get().build()
-        return qaClient.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            check(response.isSuccessful) { "QA $path 失败 HTTP ${response.code}: $body" }
-            JSONObject(body)
-        }
-    }
-
-    private fun qaText(path: String): String {
-        val request = Request.Builder().url("${origin()}/__qa/$path".toHttpUrl()).get().build()
-        return qaClient.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            check(response.isSuccessful) { "QA $path 失败 HTTP ${response.code}: $body" }
-            body
-        }
-    }
-
-    private fun origin(): String = PimServerEndpoints.from(base).trustedOrigin
 }

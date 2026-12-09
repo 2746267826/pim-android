@@ -429,7 +429,9 @@ class A02A04AcceptanceRedTest {
                         searchRequests.add(request)
                         val items = JSONArray()
                         val groups = JSONArray()
-                        for ((domain, title) in domainTitles) {
+                        val scope = request.requestUrl?.queryParameter("scope") ?: "all"
+                        val selected = domainTitles.filterKeys { scope == "all" || it == scope }
+                        for ((domain, title) in selected) {
                             val hit = JSONObject().put("domain", domain).put("type", domain).put("id", id)
                                 .put("moduleName", if (domain == "note") "notes" else "calendar")
                                 .put("title", title).put("snippet", "排练安排").put("url", "/")
@@ -439,9 +441,9 @@ class A02A04AcceptanceRedTest {
                             groups.put(JSONObject().put("domain", domain).put("label", title.takeLast(2))
                                 .put("totalCount", 1).put("items", JSONArray().put(hit)))
                         }
-                        envelope(JSONObject().put("query", query).put("scope", "all").put("match", "all")
+                        envelope(JSONObject().put("query", query).put("scope", scope).put("match", "all")
                             .put("sort", "relevance").put("page", 1).put("pageSize", 20)
-                            .put("totalCount", 3).put("totalPages", 1).put("generatedAt", stamp)
+                            .put("totalCount", selected.size).put("totalPages", 1).put("generatedAt", stamp)
                             .put("items", items).put("groups", groups))
                     }
                     "/api/v1/calendar/tasks", "/api/v1/calendar/events" -> {
@@ -465,12 +467,21 @@ class A02A04AcceptanceRedTest {
         compose.onNodeWithTag("pim-nav-more").performClick()
         compose.waitForIdle()
         val entry = hasText("全局搜索") and hasClickAction()
-        assertEquals("更多中的全局搜索应可从正式主界面进入", 1, compose.onAllNodes(entry).fetchSemanticsNodes().size)
-        compose.onNode(entry).performScrollTo().performClick()
-        compose.onNodeWithTag("workspace-search-query").performTextReplacement(query)
-        compose.onNodeWithTag("workspace-search-submit").performClick()
+        val hasGlobalEntry = compose.onAllNodes(entry).fetchSemanticsNodes().size == 1
+        if (hasGlobalEntry) {
+            compose.onNode(entry).performScrollTo().performClick()
+            compose.onNodeWithTag("workspace-search-query").performTextReplacement(query)
+            compose.onNodeWithTag("workspace-search-submit").performClick()
+        } else {
+            compose.onNodeWithTag("pim-nav-notes").performClick()
+            compose.onNodeWithTag("notes-fulltext-open").performScrollTo().performClick()
+            compose.onNodeWithTag("note-fulltext-search-query").performScrollTo().performTextReplacement(query)
+            compose.onNodeWithTag("note-fulltext-search-submit").performScrollTo().performClick()
+        }
+        compose.waitUntil(20_000) { searchRequests.isNotEmpty() }
+        assertEquals("跨域搜索必须向服务端请求全部三种对象", "all", searchRequests.single().requestUrl?.queryParameter("scope"))
+        assertTrue("全局搜索入口应能从主界面进入", hasGlobalEntry)
         compose.waitUntil(20_000) { compose.onAllNodes(hasText("排练任务")).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals("all", searchRequests.single().requestUrl?.queryParameter("scope"))
         for (title in domainTitles.values) {
             compose.onNode(hasText(title) and hasClickAction()).assertExists()
         }

@@ -372,6 +372,37 @@ class NativeCalendarViewStateTest {
         ))
     }
 
+    @Test
+    fun explicitAllDayDatesWinAcrossMonthAndDstInEveryDisplayZone() {
+        val item = event("explicit", "2026-10-30T16:00:00Z", "2026-11-02T16:00:00Z", true)
+            .copy(allDayStartDate = "2026-10-31", allDayEndDateExclusive = "2026-11-03")
+        val expected = NativeCalendarEventDates(LocalDate.parse("2026-10-31"), LocalDate.parse("2026-11-03"))
+        for (zone in listOf(newYork, ZoneId.of("Asia/Shanghai"))) {
+            assertEquals(expected, item.nativeCalendarDates(zone))
+            assertEquals("全天 · 10月31日 – 11月2日", formatCalendarEventRange(item, zone))
+            assertTrue(eventsForLocalDate(listOf(item), expected.endExclusive, zone).isEmpty())
+        }
+    }
+
+    @Test
+    fun legacyAllDayUtcUsesSourceZoneBeforeTheSerializedOffset() {
+        val item = event("legacy", "2026-01-31T16:00:00Z", "2026-02-01T16:00:00Z", true)
+        val expected = NativeCalendarEventDates(LocalDate.parse("2026-02-01"), LocalDate.parse("2026-02-02"))
+        assertEquals(expected, item.copy(timeZoneId = "Asia/Shanghai").nativeCalendarDates(newYork))
+        assertEquals(expected, item.copy(sourceTimeZoneId = "Asia/Shanghai").nativeCalendarDates(newYork))
+    }
+
+    @Test
+    fun unknownSourceZoneUsesRecordedOffsetAndLongTimedEventKeepsMidnightExclusive() {
+        val item = event("unknown", "2026-02-01T00:00:00+08:00", "2026-02-02T00:00:00+08:00", true)
+            .copy(timeZoneId = "unknown/location")
+        assertEquals("全天 · 2月1日", formatCalendarEventRange(item, newYork))
+        val timed = event("long", "2026-10-31T00:00:00-04:00", "2026-11-02T00:00:00-05:00")
+        assertEquals(NativeCalendarEventDates(LocalDate.parse("2026-10-31"), LocalDate.parse("2026-11-02")),
+            timed.nativeCalendarDates(newYork))
+        assertEquals("10-31 00:00 – 11-02 00:00", formatCalendarEventRange(timed, newYork))
+    }
+
     private fun timedEvent(id: String, start: String, end: String) = event(
         id = id,
         start = start,

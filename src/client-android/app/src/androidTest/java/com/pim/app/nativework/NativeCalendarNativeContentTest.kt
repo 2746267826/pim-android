@@ -302,6 +302,29 @@ class NativeCalendarNativeContentTest {
         compose.onNodeWithText("确定").assertDoesNotExist()
     }
 
+    @Test
+    fun listKeepsThePickedDayAndShowsTheCrossingEventUnderItsTrueStart() {
+        val selected = LocalDate.of(2026, 2, 4)
+        val capture = setCalendarContent(
+            NativeWorkbenchUiState(
+                section = NativeWorkbenchSection.Calendar,
+                calendars = listOf(calendar),
+                calendarView = NativeCalendarViewState(NativeCalendarViewMode.Day, selected),
+                calendarViewEvents = listOf(
+                    allDayEvent("carry", "跨月交接", "2026-01-31T16:00:00Z", "2026-02-03T16:00:00Z")
+                        .copy(allDayStartDate = "2026-02-01", allDayEndDateExclusive = "2026-02-04"),
+                ),
+            ),
+        )
+        compose.onNodeWithTag("native-calendar-mode-list").performClick()
+        compose.onNodeWithText("2月1日 周日").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("跨月交接").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("全天 · 2月1日 – 2月3日").assertExists()
+        assertEquals(selected, capture().calendarView.anchorDate)
+        compose.onNodeWithTag("native-calendar-mode-week").performClick()
+        assertEquals(selected, capture().calendarView.anchorDate)
+    }
+
     private fun setCalendarContent(
         initial: NativeWorkbenchUiState,
         width: Dp = 360.dp,

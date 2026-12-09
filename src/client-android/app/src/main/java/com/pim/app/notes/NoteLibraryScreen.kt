@@ -63,11 +63,7 @@ internal fun NoteLibraryScreen(
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
-    val binding = currentTarget?.binding
-    val historyJobs = remember(uploads.jobs, binding) {
-        if (binding == null) emptyList()
-        else uploads.jobs.filter { it.ownerId == binding.ownerId && it.serverIdentity == binding.serverIdentity }
-    }
+    val historyJobs = rememberUploadJobsForTarget(uploads, currentTarget)
     var search by rememberSaveable { mutableStateOf("") }
     var showMore by rememberSaveable { mutableStateOf(false) }
     var showTopMore by rememberSaveable { mutableStateOf(false) }

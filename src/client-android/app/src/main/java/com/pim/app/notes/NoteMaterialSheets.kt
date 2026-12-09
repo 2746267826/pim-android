@@ -33,6 +33,7 @@ internal fun NoteMaterialsSheet(
 ) {
     val d = PimTheme.dimensions
     val versions = materials.entries.filter { it.noteId == note.id }
+    val targetJobs = rememberUploadJobsForTarget(uploads, target)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
         LazyColumn(Modifier.fillMaxWidth().testTag("material-version-sheet"),
@@ -60,7 +61,8 @@ internal fun NoteMaterialsSheet(
                         Text("${version.recordingCount} 次录音 · ${version.segmentCount} 段 · ${if (version.matches(note, sessions)) "与当前材料相同" else "有未纳入固定版本的修改或补录"}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (version.phase == NoteMaterialPhase.Ready) {
-                            if (uploads.jobs.none { it.versionId == version.id })
+                            val jobs = targetJobs.filter { it.versionId == version.id }
+                            if (jobs.isEmpty())
                                 Text("本机材料已齐备 · 尚未加入服务器上传队列", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${version.fileCount} 个文件 · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, version.sizeBytes)}",
@@ -69,7 +71,6 @@ internal fun NoteMaterialsSheet(
                                 modifier = Modifier.testTag("material-export-${version.id}")) { Text("导出完整材料包（含录音）") }
                             Button(onClick = { onUpload(version.id) }, enabled = !busy,
                                 modifier = Modifier.testTag("material-upload-${version.id}")) { Text("确认上传此版本") }
-                            val jobs = uploads.jobs.filter { it.versionId == version.id }
                             OutlinedButton(
                                 onClick = { onDismiss(); onAsr(version.id) },
                                 enabled = !busy,

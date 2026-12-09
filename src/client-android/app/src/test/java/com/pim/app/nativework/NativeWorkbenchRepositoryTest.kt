@@ -344,6 +344,31 @@ class NativeWorkbenchRepositoryTest {
     }
 
     @Test
+    fun calendarRangeKeepsDistinctOccurrencesAcrossDuplicateAndEmptyPages() = runBlocking {
+        val first = event().copy(id = "occ-1", seriesMasterId = "series", recurrenceId = "2026-02-01T09:00:00Z")
+        val second = first.copy(id = "occ-2", recurrenceId = "2026-02-02T09:00:00Z")
+        val calls = mutableListOf<Int>()
+        val api = fakeApi { method, args ->
+            check(method == "getEvents")
+            val page = args[2] as Int
+            calls += page
+            val items = when (page) {
+                1 -> listOf(first)
+                2 -> emptyList()
+                3 -> listOf(first, second)
+                else -> error("Read beyond advertised pages")
+            }
+            EventResponsePagedResultApiResponse(0, EventResponsePagedResult(items, page, 100, 3, 3), "ok", "now")
+        }
+
+        val result = NativeWorkbenchRepository(api).loadEvents(
+            LocalDate.parse("2026-02-01"), LocalDate.parse("2026-02-04"), ZoneId.of("UTC"),
+        )
+        assertEquals(listOf(1, 2, 3), calls)
+        assertEquals(listOf("occ-1", "occ-2"), result.items.map { it.id })
+    }
+
+    @Test
     fun calendarRangeReadsPastTheFormerTwentyPageBoundary() = runBlocking {
         val requestedPages = mutableListOf<Int>()
         val api = fakeApi { method, args ->

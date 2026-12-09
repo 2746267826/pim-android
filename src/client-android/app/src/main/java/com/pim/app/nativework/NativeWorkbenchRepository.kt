@@ -29,6 +29,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class NativeTaskDraft(
     val title: String,
@@ -250,8 +252,22 @@ class NativeWorkbenchRepository @Inject constructor(
         range = nativeWorkbenchRange(startDate, endExclusive, zoneId),
     )
 
+    suspend fun loadCalendarWindow(dates: NativeCalendarDateRange): NativeCalendarWindow {
+        val range = nativeWorkbenchRange(dates.start, dates.endExclusive, nativeCalendarZone)
+        val events = loadEvents(range)
+        currentCoroutineContext().ensureActive()
+        val response = api.getCalendarLayers(
+            start = range.start,
+            end = range.endExclusive,
+            layers = "task-segments",
+            timezone = nativeCalendarZone.id,
+        )
+        val layers = requireSuccess(response.code, response.data, response.message, "读取日历图层")
+        return NativeCalendarWindow(events.items, layers.items)
+    }
+
     private suspend fun loadEvents(range: NativeWorkbenchRange): NativeEventPage {
-        val items = mutableListOf<EventResponse>()
+        val items = linkedMapOf<String, EventResponse>()
         var pageNumber = 1
         var totalCount = 0
         var totalPages = 0
@@ -265,15 +281,11 @@ class NativeWorkbenchRepository @Inject constructor(
             val page = requireSuccess(result.code, result.data, result.message, "读取日程")
             totalCount = page.totalCount
             totalPages = page.totalPages
-            items += page.items
-            if (page.items.isEmpty() ||
-                pageNumber >= page.totalPages
-            ) {
-                break
-            }
+            for (event in page.items) items[event.calendarOccurrenceKey()] = event
+            if (pageNumber >= page.totalPages) break
             pageNumber++
         }
-        return NativeEventPage(items, totalCount, totalPages)
+        return NativeEventPage(items.values.toList(), totalCount, totalPages)
     }
 
     suspend fun loadTodayUsage(date: LocalDate): MobileUsageSummaryResponse {

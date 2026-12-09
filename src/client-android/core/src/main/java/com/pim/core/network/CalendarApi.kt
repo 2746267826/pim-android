@@ -1,5 +1,6 @@
 package com.pim.core.network
 
+import com.pim.core.contract.CalendarLayerResponseApiResponse
 import com.pim.core.contract.CalendarOperationResultApiResponse
 import com.pim.core.contract.CalendarResponseApiResponse
 import com.pim.core.contract.CalendarResponseListApiResponse
@@ -53,6 +54,15 @@ interface CalendarApi {
         @Query("page") page: Int? = null,
         @Query("pageSize") pageSize: Int? = null
     ): EventResponsePagedResultApiResponse
+
+    @GET("calendar/layers")
+    suspend fun getCalendarLayers(
+        @Query("start") start: String,
+        @Query("end") end: String,
+        @Query("layers") layers: String? = null,
+        @Query("outlookOnly") outlookOnly: Boolean? = null,
+        @Query("timezone") timezone: String? = null,
+    ): CalendarLayerResponseApiResponse
 
     @POST("calendar/events")
     suspend fun createEvent(@Body request: CreateEventRequest): EventResponseApiResponse

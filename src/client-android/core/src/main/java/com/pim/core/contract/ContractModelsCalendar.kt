@@ -6,6 +6,36 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
+data class CalendarLayerItem(
+    val color: String,
+    val endsAt: String,
+    val id: String,
+    val layer: String,
+    val objectId: String,
+    val objectType: String,
+    val requiresConfirmation: Boolean,
+    val source: String,
+    val startsAt: String,
+    val status: String,
+    val title: String,
+)
+
+@Serializable
+data class CalendarLayerResponse(
+    val end: String,
+    val items: List<CalendarLayerItem>,
+    val start: String,
+)
+
+@Serializable
+data class CalendarLayerResponseApiResponse(
+    val code: Int,
+    val data: CalendarLayerResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
 data class CalendarOperationResult(
     val affectedCount: Int,
     val affectedIds: List<String>,

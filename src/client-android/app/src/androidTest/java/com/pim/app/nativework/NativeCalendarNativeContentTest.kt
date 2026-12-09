@@ -50,15 +50,14 @@ class NativeCalendarNativeContentTest {
                     NativeCalendarViewMode.Day,
                     LocalDate.of(2026, 3, 8),
                 ),
-                calendarViewEvents = listOf(
+                calendarWindow = NativeCalendarWindow(events = listOf(
                     timedEvent(
                         id = "morning",
                         title = "晨会",
                         start = "2026-03-08T10:00:00Z",
                         end = "2026-03-08T11:00:00Z",
                     ),
-                ),
-                calendarViewEventTotal = 1,
+                )),
             ),
         )
 
@@ -116,15 +115,14 @@ class NativeCalendarNativeContentTest {
                     NativeCalendarViewMode.Week,
                     LocalDate.of(2026, 2, 15),
                 ),
-                calendarViewEvents = listOf(
+                calendarWindow = NativeCalendarWindow(events = listOf(
                     timedEvent(
                         id = "sunday",
                         title = "周日安排",
                         start = "2026-02-15T10:00:00Z",
                         end = "2026-02-15T11:00:00Z",
                     ),
-                ),
-                calendarViewEventTotal = 1,
+                )),
             ),
             weekBreakpoint = 10_000.dp,
         )
@@ -259,7 +257,7 @@ class NativeCalendarNativeContentTest {
                     NativeCalendarViewMode.Day,
                     LocalDate.of(2026, 3, 8),
                 ),
-                calendarViewEvents = listOf(
+                calendarWindow = NativeCalendarWindow(events = listOf(
                     timedEvent(
                         id = "timed",
                         title = "上午日程",
@@ -272,8 +270,7 @@ class NativeCalendarNativeContentTest {
                         start = "2026-03-08T00:00:00+08:00",
                         end = "2026-03-09T00:00:00+08:00",
                     ),
-                ),
-                calendarViewEventTotal = 2,
+                )),
             ),
         )
 
@@ -300,6 +297,43 @@ class NativeCalendarNativeContentTest {
         compose.onNodeWithText("取消").assertExists()
         compose.onNodeWithText("取消").performClick()
         compose.onNodeWithText("确定").assertDoesNotExist()
+    }
+
+    @Test
+    fun listKeepsThePickedDayAndShowsTheCrossingEventUnderItsTrueStart() {
+        val selected = LocalDate.of(2026, 2, 4)
+        val capture = setCalendarContent(
+            NativeWorkbenchUiState(
+                section = NativeWorkbenchSection.Calendar,
+                calendars = listOf(calendar),
+                calendarView = NativeCalendarViewState(NativeCalendarViewMode.Day, selected),
+                calendarWindow = NativeCalendarWindow(events = listOf(
+                    allDayEvent("carry", "跨月交接", "2026-01-31T16:00:00Z", "2026-02-03T16:00:00Z")
+                        .copy(allDayStartDate = "2026-02-01", allDayEndDateExclusive = "2026-02-04"),
+                )),
+            ),
+        )
+        compose.onNodeWithTag("native-calendar-mode-list").performClick()
+        compose.onNodeWithText("2月1日 周日").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("跨月交接").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("全天 · 2月1日 – 2月3日").assertExists()
+        assertEquals(selected, capture().calendarView.anchorDate)
+        compose.onNodeWithTag("native-calendar-mode-week").performClick()
+        assertEquals(selected, capture().calendarView.anchorDate)
+    }
+
+    @Test
+    fun oldWindowsSourceZonePlacesUtcSixteenAtShanghaiMidnight() {
+        val event = allDayEvent("old", "旧全天事项", "2026-01-31T16:00:00Z", "2026-02-01T16:00:00Z")
+            .copy(timeZoneId = "unrecognized", sourceTimeZoneId = "China Standard Time")
+        setCalendarContent(NativeWorkbenchUiState(
+            section = NativeWorkbenchSection.Calendar,
+            calendarView = NativeCalendarViewState(NativeCalendarViewMode.Day, LocalDate.of(2026, 2, 1)),
+            calendarWindow = NativeCalendarWindow(events = listOf(event)),
+            calendars = listOf(calendar),
+        ))
+        compose.onNodeWithText("旧全天事项").performScrollTo().assertExists()
+        compose.onNodeWithText("全天 · 2月1日").assertExists()
     }
 
     private fun setCalendarContent(

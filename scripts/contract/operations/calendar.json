@@ -51,6 +51,11 @@
       "path": "/api/v1/calendar/import-ics"
     },
     {
+      "apiService": "getCalendarLayers",
+      "method": "GET",
+      "path": "/api/v1/calendar/layers"
+    },
+    {
       "apiService": "syncOutlook",
       "method": "POST",
       "path": "/api/v1/calendar/outlook/sync"

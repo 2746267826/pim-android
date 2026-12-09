@@ -1,5 +1,6 @@
 package com.pim.app.nativework
 
+import com.pim.core.contract.CalendarLayerItem
 import com.pim.core.contract.EventResponse
 import java.time.Duration
 import java.time.Instant
@@ -370,6 +371,81 @@ class NativeCalendarViewStateTest {
             Instant.parse(fall.start),
             Instant.parse(fall.endExclusive),
         ))
+    }
+
+    @Test
+    fun explicitAllDayDatesWinAcrossMonthAndDstInEveryDisplayZone() {
+        val item = event("explicit", "2026-10-30T16:00:00Z", "2026-11-02T16:00:00Z", true)
+            .copy(allDayStartDate = "2026-10-31", allDayEndDateExclusive = "2026-11-03")
+        val expected = NativeCalendarEventDates(LocalDate.parse("2026-10-31"), LocalDate.parse("2026-11-03"))
+        for (zone in listOf(newYork, ZoneId.of("Asia/Shanghai"))) {
+            assertEquals(expected, item.nativeCalendarDates(zone))
+            assertEquals("全天 · 10月31日 – 11月2日", formatCalendarEventRange(item, zone))
+            assertTrue(eventsForLocalDate(listOf(item), expected.endExclusive, zone).isEmpty())
+        }
+    }
+
+    @Test
+    fun legacyAllDayUtcUsesSourceZoneBeforeTheSerializedOffset() {
+        val item = event("legacy", "2026-01-31T16:00:00Z", "2026-02-01T16:00:00Z", true)
+        val expected = NativeCalendarEventDates(LocalDate.parse("2026-02-01"), LocalDate.parse("2026-02-02"))
+        assertEquals(expected, item.copy(timeZoneId = "Asia/Shanghai").nativeCalendarDates(newYork))
+        assertEquals(expected, item.copy(sourceTimeZoneId = "Asia/Shanghai").nativeCalendarDates(newYork))
+    }
+
+    @Test
+    fun unknownSourceZoneUsesRecordedOffsetAndLongTimedEventKeepsMidnightExclusive() {
+        val item = event("unknown", "2026-02-01T00:00:00+08:00", "2026-02-02T00:00:00+08:00", true)
+            .copy(timeZoneId = "unknown/location")
+        assertEquals("全天 · 2月1日", formatCalendarEventRange(item, newYork))
+        assertEquals("全天 · 2月1日 – 2月2日", formatCalendarEventRange(
+            item.copy(dtEnd = "2026-02-02T01:30:00+08:00"), newYork))
+        val timed = event("long", "2026-10-31T00:00:00-04:00", "2026-11-02T00:00:00-05:00")
+        assertEquals(NativeCalendarEventDates(LocalDate.parse("2026-10-31"), LocalDate.parse("2026-11-02")),
+            timed.nativeCalendarDates(newYork))
+        assertEquals("10-31 00:00 – 11-02 00:00", formatCalendarEventRange(timed, newYork))
+    }
+
+    @Test
+    fun listUsesOriginalStartGroupsAndStableOccurrenceOrderAtBothWindowEdges() {
+        val window = NativeCalendarViewState(NativeCalendarViewMode.List, LocalDate.parse("2026-02-04")).dateRange()
+        assertEquals(NativeCalendarDateRange(LocalDate.parse("2026-02-02"), LocalDate.parse("2026-03-02")), window)
+        val carry = timedEvent("carry", "2026-01-31T20:00:00Z", "2026-02-03T00:00:00Z")
+        val ended = carry.copy(id = "ended", dtEnd = "2026-02-02T00:00:00Z")
+        val next = timedEvent("next", "2026-03-02T00:00:00Z", "2026-03-02T01:00:00Z")
+        val early = timedEvent("series", "2026-02-03T09:00:00Z", "2026-02-03T10:00:00Z")
+            .copy(recurrenceId = "2026-02-03T09:00:00Z")
+        val late = early.copy(dtStart = "2026-02-03T11:00:00Z", dtEnd = "2026-02-03T12:00:00Z",
+            recurrenceId = "2026-02-03T11:00:00Z")
+        val groups = calendarListGroups(listOf(next, late, carry, ended, early, carry, early), window, ZoneId.of("UTC"))
+        assertEquals(listOf(LocalDate.parse("2026-01-31"), LocalDate.parse("2026-02-03")), groups.keys.toList())
+        assertEquals(listOf(carry, early, late), groups.values.flatten())
+    }
+
+    @Test
+    fun plannedAndExecutedSegmentsUsePublishedStatusAndTheirOwnIdentityNamespace() {
+        val first = LocalDate.parse("2026-03-02")
+        val range = NativeCalendarDateRange(first, first.plusDays(1))
+        val statuses = listOf("planned", "active", "paused", "completed", "cancelled", "unknown")
+        val segments = statuses.map { status ->
+            CalendarLayerItem(
+                id = "task-segment:$status", objectId = status, objectType = "task-segment", layer = "task-segments",
+                startsAt = "2026-03-01T15:00:00Z", endsAt = "2026-03-01T17:00:00Z", status = status,
+                color = "#22C55E", source = "manual", title = "同名记录", requiresConfirmation = false,
+            )
+        }
+        val event = timedEvent("planned", "2026-03-01T16:30:00Z", "2026-03-01T16:40:00Z")
+        val outside = segments.first().copy(objectId = "outside", endsAt = "2026-03-01T16:00:00Z")
+        val window = NativeCalendarWindow(listOf(event), segments + outside + segments.first())
+        val day = window.page(range, NativeCalendarLayer.all, byStartDate = false)
+        assertEquals(6, day.count)
+        assertEquals(setOf("event-planned", "segment-planned", "segment-active", "segment-paused",
+            "segment-completed", "segment-cancelled"), day.byDate.getValue(first).map { it.key }.toSet())
+        val actual = window.page(range, setOf(NativeCalendarLayer.Actual), byStartDate = true)
+        assertEquals(setOf(first.minusDays(1)), actual.byDate.keys)
+        assertEquals(setOf("active", "paused", "completed", "cancelled"), actual.byDate.values.flatten().map { it.id }.toSet())
+        assertTrue(actual.byDate.values.flatten().all { it.timeLabel == "03-01 23:00 – 03-02 01:00" })
+        assertEquals(0, window.page(range, emptySet(), byStartDate = true).count)
     }
 
     private fun timedEvent(id: String, start: String, end: String) = event(

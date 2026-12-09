@@ -397,6 +397,8 @@ class NativeCalendarViewStateTest {
         val item = event("unknown", "2026-02-01T00:00:00+08:00", "2026-02-02T00:00:00+08:00", true)
             .copy(timeZoneId = "unknown/location")
         assertEquals("全天 · 2月1日", formatCalendarEventRange(item, newYork))
+        assertEquals("全天 · 2月1日 – 2月2日", formatCalendarEventRange(
+            item.copy(dtEnd = "2026-02-02T01:30:00+08:00"), newYork))
         val timed = event("long", "2026-10-31T00:00:00-04:00", "2026-11-02T00:00:00-05:00")
         assertEquals(NativeCalendarEventDates(LocalDate.parse("2026-10-31"), LocalDate.parse("2026-11-02")),
             timed.nativeCalendarDates(newYork))

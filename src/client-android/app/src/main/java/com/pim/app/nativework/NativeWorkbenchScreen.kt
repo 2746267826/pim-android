@@ -1063,7 +1063,10 @@ fun CalendarNativeContent(
         when (viewState.mode) {
             NativeCalendarViewMode.List -> {
                 for ((date, rows) in eventsByDate) {
-                    item(key = "date-$date") { SectionTitle(calendarDateLabel(date), "${rows.size} 项") }
+                    item(key = "date-$date") {
+                        val label = calendarDateLabel(date)
+                        SectionTitle(if (date.year == viewState.anchorDate.year) label else "${date.year}年$label", "${rows.size} 项")
+                    }
                     items(rows, key = { "event-${it.calendarOccurrenceKey()}" }) { event ->
                         OutlinedCard(
                             onClick = { summary = event },

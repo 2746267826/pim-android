@@ -325,6 +325,20 @@ class NativeCalendarNativeContentTest {
         assertEquals(selected, capture().calendarView.anchorDate)
     }
 
+    @Test
+    fun oldWindowsSourceZonePlacesUtcSixteenAtShanghaiMidnight() {
+        val event = allDayEvent("old", "旧全天事项", "2026-01-31T16:00:00Z", "2026-02-01T16:00:00Z")
+            .copy(timeZoneId = "unrecognized", sourceTimeZoneId = "China Standard Time")
+        setCalendarContent(NativeWorkbenchUiState(
+            section = NativeWorkbenchSection.Calendar,
+            calendarView = NativeCalendarViewState(NativeCalendarViewMode.Day, LocalDate.of(2026, 2, 1)),
+            calendarViewEvents = listOf(event),
+            calendars = listOf(calendar),
+        ))
+        compose.onNodeWithText("旧全天事项").performScrollTo().assertExists()
+        compose.onNodeWithText("全天 · 2月1日").assertExists()
+    }
+
     private fun setCalendarContent(
         initial: NativeWorkbenchUiState,
         width: Dp = 360.dp,

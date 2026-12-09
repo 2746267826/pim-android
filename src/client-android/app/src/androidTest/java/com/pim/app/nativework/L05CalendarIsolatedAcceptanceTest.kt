@@ -5,10 +5,12 @@ import android.os.Bundle
 import android.os.Process
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -39,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
+import org.junit.rules.TestName
 
 abstract class L05CalendarDeviceTest {
     protected val compose = createAndroidComposeRule<MainActivity>()
@@ -46,6 +49,9 @@ abstract class L05CalendarDeviceTest {
     private val context get() = instrumentation.targetContext.applicationContext
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
     private lateinit var server: PimServerEndpoints
+
+    @get:Rule
+    val testName = TestName()
 
     @get:Rule
     val calendarRules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
@@ -63,12 +69,12 @@ abstract class L05CalendarDeviceTest {
                 "wrongTypeFallsBackToDay" -> check(prefs.edit().putInt("view", 77).commit())
                 else -> check(prefs.edit().clear().commit())
             }
-            qa("window?action=reset")
         }
     }).around(compose)
 
     @Before
     fun openCalendarFromWorkbench() {
+        qa("window?action=reset&case=${testName.methodName}")
         val login = qa("device-login")
         val username = login.getString("username")
         if (TokenManager(context).snapshot().ownerName != username) {
@@ -81,6 +87,9 @@ abstract class L05CalendarDeviceTest {
             compose.onNode(hasSetTextAction() and hasText("密码")).performScrollTo()
                 .performTextReplacement(login.getString("password"))
             Espresso.closeSoftKeyboard()
+            compose.waitUntil(15_000) {
+                compose.onAllNodes(hasText("登录") and hasClickAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("登录", useUnmergedTree = true).performScrollTo().performClick()
             compose.waitUntil(25_000) { TokenManager(context).snapshot().ownerName == username }
         }
@@ -262,6 +271,27 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
     }
 
     @Test
+    fun isolatedServiceReturnsTheSamePlanAndActualSegmentAcrossBothWindows() {
+        val fixture = qa("fixture")
+        assertEquals(0, fixture.getInt("plannedStartFilterCount"))
+        assertEquals(2, fixture.getInt("perTaskSegmentCount"))
+        val windows = fixture.getJSONArray("layerWindows")
+        val expected = listOf("2026-02-01T16:00:00Z", "2026-03-01T16:00:00Z", "2026-03-29T16:00:00Z")
+        assertEquals(2, windows.length())
+        for (i in 0 until windows.length()) {
+            val window = windows.getJSONObject(i)
+            assertEquals(expected[i], window.getString("from"))
+            assertEquals(expected[i + 1], window.getString("to"))
+            val rows = window.getJSONArray("rows")
+            val statuses = (0 until rows.length()).map(rows::getJSONObject).associate {
+                assertEquals("task-segments", it.getString("layer"))
+                it.getString("objectId") to it.getString("status")
+            }
+            assertEquals(mapOf(fixture.getString("planId") to "planned", fixture.getString("segmentId") to "completed"), statuses)
+        }
+    }
+
+    @Test
     fun emptyFirstWindowCanReachAnEventInTheFollowingWindow() {
         openList(LocalDate.of(2025, 12, 30))
         expectText("本时间段暂无日程")
@@ -299,10 +329,21 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
         mode("week")
         expectText("L05 跨入事项")
         mode("month")
+        // Four daily paging fixtures occupy Feb 2–4. Only Feb 2 and 3 also
+        // contain the all-day occurrence; Feb 4 is its exclusive end.
+        for ((date, count) in listOf("2026-02-02" to 5, "2026-02-03" to 5, "2026-02-04" to 4)) {
+            val cell = hasTestTag("native-calendar-date-$date")
+            compose.onNode(cell).performScrollTo()
+            val countInCell = hasAnyAncestor(cell) and hasText("$count 项")
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(countInCell, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
         compose.onNodeWithTag("native-calendar-date-2026-02-03").performScrollTo().performClick()
         expectText("全天 · 2月1日 – 2月3日")
         click("native-calendar-next")
         expectText("2月4日 周三")
+        expectText("日视图 · 4 项")
         compose.onNodeWithText("L05 跨入事项").assertDoesNotExist()
         mode("list")
         revealEvent(qa("fixture").getString("carry"), "L05 跨入事项")

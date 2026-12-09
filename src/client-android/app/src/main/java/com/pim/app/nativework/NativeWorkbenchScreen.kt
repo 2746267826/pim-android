@@ -2,6 +2,8 @@
 
 package com.pim.app.nativework
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -49,11 +52,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -193,6 +203,8 @@ fun NativeWorkbenchScreen(
                 onToday = viewModel::goToCalendarToday,
                 onSelectDate = viewModel::selectCalendarDate,
                 onOpenDateInDay = viewModel::openCalendarDateInDay,
+                onLoadMore = viewModel::loadMoreCalendar,
+                onRememberPosition = viewModel::rememberCalendarReadingPosition,
                 onNewEvent = {
                     eventEditor = EventEditorTarget(session = viewModel.currentEditorSession())
                 },
@@ -873,6 +885,7 @@ internal fun NativeTaskStatusFilterRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CalendarNativeContent(
     state: NativeWorkbenchUiState,
@@ -889,22 +902,71 @@ fun CalendarNativeContent(
     onDeleteEvent: (EventResponse) -> Unit,
     weekColumnsBreakpoint: Dp = 720.dp,
     monthTitlesBreakpoint: Dp = 600.dp,
+    onLoadMore: () -> Unit = {},
+    onRememberPosition: (Long, NativeCalendarReadingPosition) -> Unit = { _, _ -> },
 ) {
     val viewState = state.calendarView
-    val range = viewState.dateRange()
+    val isList = viewState.mode == NativeCalendarViewMode.List
+    val list = state.calendarList.takeIf { isList }
+    val range = if (list?.loaded == true) NativeCalendarDateRange(list.start, list.endExclusive) else viewState.dateRange()
     val zoneId = ZoneId.systemDefault()
-    val eventsByDate = remember(state.calendarViewEvents, range, zoneId) {
-        calendarEventsByDate(state.calendarViewEvents, range, zoneId)
+    val events = list?.events ?: state.calendarViewEvents
+    val eventsByDate = remember(events, isList, range, zoneId) {
+        if (isList) calendarListGroups(events, range, zoneId) else calendarEventsByDate(events, range, zoneId)
     }
+    val scroll = key(viewState.mode, state.calendarNavigationId) {
+        val reading = list?.readingPosition
+        val index = remember {
+            if (reading?.key == null) reading?.index ?: 0 else {
+                val keys = buildList {
+                    addAll(listOf("actions", "modes", "period", "navigation"))
+                    for ((date, rows) in eventsByDate) {
+                        add("date-$date")
+                        rows.forEach { add("event-${it.calendarOccurrenceKey()}") }
+                    }
+                    if (eventsByDate.isEmpty()) add("empty")
+                    add("list-more")
+                }
+                keys.indexOf(reading.key).takeIf { it >= 0 } ?: reading.index.coerceAtMost(keys.lastIndex)
+            }
+        }
+        rememberLazyListState(index, reading?.offset ?: 0)
+    }
+    DisposableEffect(scroll) {
+        onDispose {
+            if (isList) {
+                val index = scroll.firstVisibleItemIndex
+                val item = scroll.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                if (item != null) onRememberPosition(state.calendarNavigationId,
+                    NativeCalendarReadingPosition(item.key as? String, index, scroll.firstVisibleItemScrollOffset))
+            }
+        }
+    }
+    val allowAutoAppend by rememberUpdatedState(list?.loaded == true && events.isNotEmpty() && !state.loading && list.error == null)
+    val loadMore by rememberUpdatedState(onLoadMore)
+    val autoScroll = remember(scroll) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val layout = scroll.layoutInfo
+                val last = layout.visibleItemsInfo.lastOrNull()?.index ?: return Offset.Zero
+                if (allowAutoAppend && (consumed.y < 0 || available.y < 0) && last >= layout.totalItemsCount - 2) {
+                    loadMore()
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    var summary by remember(viewState.mode, state.calendarNavigationId) { mutableStateOf<EventResponse?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     val today = LocalDate.now()
 
     LazyColumn(
-        modifier.fillMaxSize(),
+        modifier.fillMaxSize().testTag("native-calendar-content").nestedScroll(autoScroll),
+        state = scroll,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item {
+        item(key = "actions") {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -927,8 +989,9 @@ fun CalendarNativeContent(
                 )
             }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        stickyHeader(key = "modes") {
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NativeCalendarViewMode.entries.forEach { mode ->
                     FilterChip(
                         selected = viewState.mode == mode,
@@ -939,7 +1002,7 @@ fun CalendarNativeContent(
                 }
             }
         }
-        item {
+        item(key = "period") {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -948,7 +1011,7 @@ fun CalendarNativeContent(
                     onClick = onPreviousPage,
                     modifier = Modifier.testTag("native-calendar-previous"),
                 ) {
-                    Text("上一${viewState.mode.label}")
+                    Text(if (isList) "上一周" else "上一${viewState.mode.label}")
                 }
                 TextButton(
                     onClick = { showDatePicker = true },
@@ -967,11 +1030,11 @@ fun CalendarNativeContent(
                     onClick = onNextPage,
                     modifier = Modifier.testTag("native-calendar-next"),
                 ) {
-                    Text("下一${viewState.mode.label}")
+                    Text(if (isList) "下一周" else "下一${viewState.mode.label}")
                 }
             }
         }
-        item {
+        item(key = "navigation") {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -990,7 +1053,7 @@ fun CalendarNativeContent(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${viewState.mode.label}视图 · ${state.calendarViewEventTotal} 项",
+                    "${viewState.mode.label}视图 · ${if (isList) eventsByDate.values.sumOf { it.size } else state.calendarViewEventTotal} 项",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -998,6 +1061,38 @@ fun CalendarNativeContent(
         }
 
         when (viewState.mode) {
+            NativeCalendarViewMode.List -> {
+                for ((date, rows) in eventsByDate) {
+                    item(key = "date-$date") { SectionTitle(calendarDateLabel(date), "${rows.size} 项") }
+                    items(rows, key = { "event-${it.calendarOccurrenceKey()}" }) { event ->
+                        OutlinedCard(
+                            onClick = { summary = event },
+                            modifier = Modifier.fillMaxWidth().testTag("native-calendar-event-${event.id}"),
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(event.title, style = MaterialTheme.typography.titleMedium)
+                                Text(formatCalendarEventRange(event, zoneId), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                if (eventsByDate.isEmpty() && !state.loading && list?.error == null) {
+                    item(key = "empty") { EmptyCard("本时间段暂无日程") }
+                }
+                item(key = "list-more") {
+                    Column {
+                        list?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = onLoadMore, enabled = !state.loading,
+                            modifier = Modifier.testTag("native-calendar-more")) {
+                            Text(when {
+                                state.loading -> "正在加载…"
+                                list?.error != null -> "重试加载"
+                                else -> "继续加载"
+                            })
+                        }
+                    }
+                }
+            }
             NativeCalendarViewMode.Day -> {
                 val dayEvents = eventsByDate[viewState.anchorDate].orEmpty()
                 item {
@@ -1006,7 +1101,7 @@ fun CalendarNativeContent(
                 if (dayEvents.isEmpty()) {
                     item { EmptyCard("当日暂无日程") }
                 } else {
-                    items(dayEvents, key = { "calendar-day-${it.id}" }) { event ->
+                    items(dayEvents, key = { "calendar-day-${it.calendarOccurrenceKey()}" }) { event ->
                         EventCard(
                             event = event,
                             modifier = Modifier.testTag("native-calendar-event-${event.id}"),
@@ -1053,6 +1148,20 @@ fun CalendarNativeContent(
         }
     }
 
+    summary?.let { event ->
+        AlertDialog(
+            onDismissRequest = { summary = null },
+            title = { Text("日程摘要") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(event.title)
+                    Text(formatCalendarEventRange(event, zoneId))
+                    event.location?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { summary = null }) { Text("关闭") } },
+        )
+    }
     if (showDatePicker) {
         NativeCalendarDatePickerDialog(
             initialDate = viewState.anchorDate,

@@ -403,6 +403,22 @@ class NativeCalendarViewStateTest {
         assertEquals("10-31 00:00 – 11-02 00:00", formatCalendarEventRange(timed, newYork))
     }
 
+    @Test
+    fun listUsesOriginalStartGroupsAndStableOccurrenceOrderAtBothWindowEdges() {
+        val window = NativeCalendarViewState(NativeCalendarViewMode.List, LocalDate.parse("2026-02-04")).dateRange()
+        assertEquals(NativeCalendarDateRange(LocalDate.parse("2026-02-02"), LocalDate.parse("2026-03-02")), window)
+        val carry = timedEvent("carry", "2026-01-31T20:00:00Z", "2026-02-03T00:00:00Z")
+        val ended = carry.copy(id = "ended", dtEnd = "2026-02-02T00:00:00Z")
+        val next = timedEvent("next", "2026-03-02T00:00:00Z", "2026-03-02T01:00:00Z")
+        val early = timedEvent("series", "2026-02-03T09:00:00Z", "2026-02-03T10:00:00Z")
+            .copy(recurrenceId = "2026-02-03T09:00:00Z")
+        val late = early.copy(dtStart = "2026-02-03T11:00:00Z", dtEnd = "2026-02-03T12:00:00Z",
+            recurrenceId = "2026-02-03T11:00:00Z")
+        val groups = calendarListGroups(listOf(next, late, carry, ended, early, carry, early), window, ZoneId.of("UTC"))
+        assertEquals(listOf(LocalDate.parse("2026-01-31"), LocalDate.parse("2026-02-03")), groups.keys.toList())
+        assertEquals(listOf(carry, early, late), groups.values.flatten())
+    }
+
     private fun timedEvent(id: String, start: String, end: String) = event(
         id = id,
         start = start,

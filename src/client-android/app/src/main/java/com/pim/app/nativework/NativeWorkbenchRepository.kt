@@ -251,7 +251,7 @@ class NativeWorkbenchRepository @Inject constructor(
     )
 
     private suspend fun loadEvents(range: NativeWorkbenchRange): NativeEventPage {
-        val items = mutableListOf<EventResponse>()
+        val items = linkedMapOf<String, EventResponse>()
         var pageNumber = 1
         var totalCount = 0
         var totalPages = 0
@@ -265,15 +265,11 @@ class NativeWorkbenchRepository @Inject constructor(
             val page = requireSuccess(result.code, result.data, result.message, "读取日程")
             totalCount = page.totalCount
             totalPages = page.totalPages
-            items += page.items
-            if (page.items.isEmpty() ||
-                pageNumber >= page.totalPages
-            ) {
-                break
-            }
+            for (event in page.items) items[event.calendarOccurrenceKey()] = event
+            if (pageNumber >= page.totalPages) break
             pageNumber++
         }
-        return NativeEventPage(items, totalCount, totalPages)
+        return NativeEventPage(items.values.toList(), totalCount, totalPages)
     }
 
     suspend fun loadTodayUsage(date: LocalDate): MobileUsageSummaryResponse {

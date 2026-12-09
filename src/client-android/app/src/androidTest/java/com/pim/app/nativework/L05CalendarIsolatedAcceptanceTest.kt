@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
@@ -169,9 +171,10 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
         mode("list")
     }
 
-    private fun revealEvent(id: String, title: String) {
+    private fun revealEvent(id: String, title: String, recurrence: Instant? = null) {
+        val key = if (recurrence == null) id else "$id@$recurrence"
         compose.waitUntil(15_000) {
-            runCatching { list.performScrollToKey("event-$id") }.isSuccess
+            runCatching { list.performScrollToKey("event-$key") }.isSuccess
         }
         val card = hasTestTag("native-calendar-event-$id")
         compose.onNode(card).assertIsDisplayed()
@@ -211,20 +214,24 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
             val occurrence = occurrences.getJSONObject(i)
             val day = 10 + i
             assertEquals(fixture.getString("series"), occurrence.getString("master"))
-            assertEquals(Instant.parse("2026-02-${day}T01:00:00Z"),
+            val scheduled = Instant.parse("2026-02-${day}T01:00:00Z")
+            assertEquals(scheduled,
                 java.time.OffsetDateTime.parse(occurrence.getString("recurrence")).toInstant())
-            revealEvent(occurrence.getString("id"), "L05 三次组会")
+            revealEvent(occurrence.getString("id"), "L05 三次组会", scheduled)
             expectText("02-$day 09:00 – 02-$day 10:00")
         }
         // Loading fails after the real second-window read. Retry the same window in place.
         qa("window?action=fail")
-        append()
-        waitForCounter("faults")
-        expectText("重试加载")
         val spanning = fixture.getString("spanning")
         revealEvent(spanning, "L05 跨窗计时")
+        list.performTouchInput { swipeUp() }
+        waitForCounter("faults")
+        reachFooter()
+        expectText("重试加载")
+        revealEvent(spanning, "L05 跨窗计时")
         expectText("03-01 22:00 – 03-03 00:00")
-        append()
+        reachFooter()
+        compose.onNodeWithText("重试加载").performClick()
         val next = fixture.getString("next")
         compose.waitUntil(20_000) {
             val rows = qa("summary").getJSONArray("reads")
@@ -236,12 +243,19 @@ class L05CalendarIsolatedAcceptanceTest : L05CalendarDeviceTest() {
         }
         revealEvent(next, "L05 相邻窗口")
         expectText("03-02 00:00 – 03-02 01:00")
+        click("native-calendar-event-$next")
+        expectText("日程摘要")
+        Espresso.pressBack()
+        compose.onNodeWithTag("native-calendar-event-$next").assertIsDisplayed()
         // The mode selector remains reachable while reading far beyond the initial segment.
         mode("month")
         mode("list")
         compose.onNodeWithTag("native-calendar-event-$next").assertIsDisplayed()
         click("native-workbench-tasks")
         click("native-workbench-calendar")
+        compose.onNodeWithTag("native-calendar-event-$next").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithTag("pim-more-workbench").performScrollTo().performClick()
         compose.onNodeWithTag("native-calendar-event-$next").assertIsDisplayed()
         list.performScrollToIndex(0)
         expectText("列表视图 · 110 项")

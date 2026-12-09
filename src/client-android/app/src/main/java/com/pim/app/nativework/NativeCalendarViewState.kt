@@ -19,6 +19,22 @@ enum class NativeCalendarViewMode(val label: String) {
     Day("日"),
     Week("周"),
     Month("月"),
+    List("列表"),
+}
+
+internal const val CALENDAR_LIST_WINDOW_DAYS = 28L
+
+data class NativeCalendarReadingPosition(val key: String?, val index: Int, val offset: Int)
+
+data class NativeCalendarListState(
+    val start: LocalDate,
+    val endExclusive: LocalDate = start,
+    val events: List<EventResponse> = emptyList(),
+    val error: String? = null,
+    val retryRefresh: Boolean = false,
+    val readingPosition: NativeCalendarReadingPosition? = null,
+) {
+    val loaded: Boolean get() = endExclusive > start
 }
 
 data class NativeCalendarViewState(
@@ -53,7 +69,7 @@ fun NativeCalendarViewState.shift(delta: Int): NativeCalendarViewState {
     return copy(
         anchorDate = when (mode) {
             NativeCalendarViewMode.Day -> anchorDate.plusDays(delta.toLong())
-            NativeCalendarViewMode.Week -> anchorDate.plusWeeks(delta.toLong())
+            NativeCalendarViewMode.Week, NativeCalendarViewMode.List -> anchorDate.plusWeeks(delta.toLong())
             NativeCalendarViewMode.Month -> anchorDate.plusMonths(delta.toLong())
         }
     )
@@ -81,9 +97,10 @@ fun NativeCalendarViewState.dateRange(): NativeCalendarDateRange = when (mode) {
         start = anchorDate,
         endExclusive = anchorDate.plusDays(1),
     )
-    NativeCalendarViewMode.Week -> {
+    NativeCalendarViewMode.Week, NativeCalendarViewMode.List -> {
         val start = anchorDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        NativeCalendarDateRange(start = start, endExclusive = start.plusDays(7))
+        val days = if (mode == NativeCalendarViewMode.List) CALENDAR_LIST_WINDOW_DAYS else 7L
+        NativeCalendarDateRange(start = start, endExclusive = start.plusDays(days))
     }
     NativeCalendarViewMode.Month -> {
         val month = YearMonth.from(anchorDate)
@@ -113,13 +130,19 @@ fun NativeCalendarViewState.periodTitle(): String {
                 "${endInclusive.year}年${endInclusive.monthValue}月${endInclusive.dayOfMonth}日"
         }
         NativeCalendarViewMode.Month -> "${anchorDate.year}年${anchorDate.monthValue}月"
+        NativeCalendarViewMode.List -> "${range.start.year}年${range.start.monthValue}月${range.start.dayOfMonth}日起"
     }
 }
 
 fun EventResponse.nativeCalendarDates(zoneId: ZoneId): NativeCalendarEventDates? {
     if (isAllDay == true) {
-        val start = allDayLocalDate(dtStart) ?: return null
-        val parsedEnd = allDayLocalDate(dtEnd)
+        val explicitStart = parseCalendarDate(allDayStartDate)
+        val explicitEnd = parseCalendarDate(allDayEndDateExclusive)
+        val sourceZone = if (explicitStart == null || explicitEnd == null) {
+            calendarSourceZone(timeZoneId) ?: calendarSourceZone(sourceTimeZoneId)
+        } else null
+        val start = explicitStart ?: allDayLocalDate(dtStart, sourceZone) ?: return null
+        val parsedEnd = explicitEnd ?: allDayLocalDate(dtEnd, sourceZone)
         val endExclusive = if (parsedEnd == null || !parsedEnd.isAfter(start)) {
             start.plusDays(1)
         } else {
@@ -145,16 +168,25 @@ fun EventResponse.nativeCalendarDates(zoneId: ZoneId): NativeCalendarEventDates?
     )
 }
 
-/**
- * All-day events are date-only values. Their serialized date must not be
- * converted through the display timezone: a UTC-midnight all-day event would
- * otherwise move to the previous day in negative offsets, and a DST fold must
- * not duplicate or shift the date.
- */
-private fun allDayLocalDate(raw: String): LocalDate? {
+private fun parseCalendarDate(raw: String?): LocalDate? =
+    raw?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+
+private fun calendarSourceZone(raw: String?): ZoneId? {
+    val id = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return runCatching { ZoneId.of(id) }.getOrNull() ?: runCatching {
+        android.icu.util.TimeZone.getIDForWindowsID(id, null)?.let(ZoneId::of)
+    }.getOrNull()
+}
+
+// Legacy timestamps describe midnight at the source. If its zone is unknown, the
+// recorded offset is still meaningful even on a device in another time zone.
+private fun allDayLocalDate(raw: String, sourceZone: ZoneId?): LocalDate? {
     val value = raw.trim()
     if (value.isEmpty()) return null
-    return runCatching { OffsetDateTime.parse(value).toLocalDate() }
+    return runCatching {
+        val time = OffsetDateTime.parse(value)
+        sourceZone?.let { time.atZoneSameInstant(it).toLocalDate() } ?: time.toLocalDate()
+    }
         .recoverCatching { LocalDateTime.parse(value).toLocalDate() }
         .recoverCatching { LocalDate.parse(value) }
         .getOrNull()
@@ -191,8 +223,28 @@ fun eventsForLocalDate(
     } == true
 }.sortedWith(nativeCalendarEventComparator)
 
+// The published id identifies the expanded occurrence. Legacy responses may reuse
+// an event id for several original recurrence instants.
+internal fun EventResponse.calendarOccurrenceKey(): String =
+    recurrenceId?.takeIf { it.isNotBlank() }?.let { "$id@${parseCalendarInstant(it) ?: it}" } ?: id
+
+internal fun calendarListGroups(
+    events: List<EventResponse>,
+    range: NativeCalendarDateRange,
+    zoneId: ZoneId,
+): Map<LocalDate, List<EventResponse>> {
+    val groups = sortedMapOf<LocalDate, MutableList<EventResponse>>()
+    for (event in events.distinctBy { it.calendarOccurrenceKey() }) {
+        val dates = event.nativeCalendarDates(zoneId) ?: continue
+        if (dates.start < range.endExclusive && dates.endExclusive > range.start) {
+            groups.getOrPut(dates.start) { mutableListOf() }.add(event)
+        }
+    }
+    return groups.mapValues { (_, rows) -> rows.sortedWith(nativeCalendarEventComparator) }
+}
+
 private val nativeCalendarEventComparator = Comparator<EventResponse> { left, right ->
-    if (left.isAllDay != right.isAllDay) {
+    if ((left.isAllDay == true) != (right.isAllDay == true)) {
         return@Comparator if (left.isAllDay == true) -1 else 1
     }
     val leftStart = eventStartInstant(left)

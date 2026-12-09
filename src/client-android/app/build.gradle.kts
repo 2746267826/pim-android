@@ -201,3 +201,16 @@ dependencies {
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.5.4")
 }
+
+// Diagnostic ref only. Record test ordering and Throwable stack locations from the failing worker.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    testLogging {
+        events("started", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+    addTestOutputListener { _, event ->
+        if (event.message.startsWith("P04_TRACE ")) logger.lifecycle(event.message.trimEnd())
+    }
+}

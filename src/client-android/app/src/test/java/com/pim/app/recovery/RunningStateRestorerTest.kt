@@ -36,6 +36,21 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class RunningStateRestorerTest {
+    @get:org.junit.Rule
+    val uncaughtTrace = object : org.junit.rules.TestWatcher() {
+        override fun failed(error: Throwable, description: org.junit.runner.Description) {
+            val visited = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+            fun dump(problem: Throwable, relation: String) {
+                if (!visited.add(problem)) return
+                System.err.println("P04_TRACE $relation ${problem.javaClass.name}")
+                problem.stackTrace.take(70).forEach { System.err.println("P04_TRACE $relation $it") }
+                problem.suppressed.forEachIndexed { n, child -> dump(child, "$relation/suppressed-$n") }
+                problem.cause?.let { dump(it, "$relation/cause") }
+            }
+            dump(error, description.methodName)
+        }
+    }
+
 
     private lateinit var app: Application
     private lateinit var prefs: android.content.SharedPreferences

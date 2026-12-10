@@ -77,6 +77,7 @@ data class NativeWorkbenchUiState(
     val search: String = "",
     val taskBooksError: String? = null,
     val reminders: List<NativeReminderAction>? = null,
+    val reminderOffline: Boolean = false,
     val reminderReadError: String? = null,
     val reminderSnoozeId: String? = null,
     val habits: List<NativeHabit> = emptyList(),
@@ -240,6 +241,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         if (previouslyLoaded != null && previouslyLoaded != binding.session) {
             clearAccountScopedData()
         }
+        if (_state.value.section == NativeWorkbenchSection.Reminders && _state.value.reminderOffline) return
         _state.value = _state.value.copy(loading = true, error = null)
         val requestedSection = _state.value.section
         val computerUsageVersion = if (requestedSection == NativeWorkbenchSection.ComputerUsage) {
@@ -874,11 +876,15 @@ class NativeWorkbenchViewModel @Inject constructor(
     }
 
     private suspend fun readReminders(binding: BoundWorkbench) {
+        if (_state.value.reminderOffline) {
+            updateIfCurrent(binding) { it.copy(loading = false) }
+            return
+        }
         try {
             val rows = binding.repository.loadReminders()
             currentCoroutineContext().ensureActive()
             updateIfCurrent(binding) { state ->
-                if (state.section != NativeWorkbenchSection.Reminders) return@updateIfCurrent state
+                if (state.section != NativeWorkbenchSection.Reminders || state.reminderOffline) return@updateIfCurrent state
                 val editing = state.reminderSnoozeId
                 val editorChanged = editing != null && state.reminders?.find { it.id == editing } != rows.find { it.id == editing }
                 state.copy(
@@ -905,11 +911,25 @@ class NativeWorkbenchViewModel @Inject constructor(
     suspend fun reminderNoteNames(ids: Set<String>, session: NativeWorkbenchSession): Map<String, String> {
         val notes = reminderNotes?.get() ?: return emptyMap()
         if (!isCurrentEditorSession(session)) return emptyMap()
-        notes.initialize()
+        try {
+            notes.initialize()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An unreadable local library leaves the link unavailable; the reminder still works.
+            return emptyMap()
+        }
         if (!isCurrentEditorSession(session)) return emptyMap()
         return notes.state.value.entries
             .filter { it.id in ids && !it.damaged }
             .associate { it.id to it.title }
+    }
+
+    fun setReminderOffline(offline: Boolean) {
+        val state = _state.value
+        if (state.section != NativeWorkbenchSection.Reminders || state.reminderOffline == offline) return
+        if (offline) refreshJob?.cancel()
+        _state.value = state.copy(reminderOffline = offline, loading = !offline && state.loading)
     }
 
     private fun canChangeReminder(row: NativeReminderAction, session: NativeWorkbenchSession?): Boolean {
@@ -919,7 +939,7 @@ class NativeWorkbenchViewModel @Inject constructor(
             refresh()
             return false
         }
-        return !state.loading && state.reminderReadError == null &&
+        return !state.reminderOffline && !state.loading && state.reminderReadError == null &&
             row.reminderStatus.actionable && state.reminders?.contains(row) == true
     }
 
@@ -1406,6 +1426,7 @@ class NativeWorkbenchViewModel @Inject constructor(
     private fun clearAccountScopedData(error: String? = null) {
         _state.value = NativeWorkbenchUiState(
             section = _state.value.section,
+            reminderOffline = _state.value.reminderOffline,
             calendarView = initialCalendarView(),
             calendarLayers = _state.value.calendarLayers,
             calendarNavigationId = _state.value.calendarNavigationId + 1,

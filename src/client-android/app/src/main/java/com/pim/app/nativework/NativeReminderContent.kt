@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.pim.app.nativework
 
 import androidx.compose.foundation.horizontalScroll
@@ -102,17 +104,19 @@ internal fun RemindersNativeContent(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var offline by remember { mutableStateOf(false) }
+    val offline = state.reminderOffline
     LaunchedEffect(viewModel, lifecycle, context) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // Selecting the section already starts a read. Re-entering the same workbench
             // or returning from the background must also see changes made on another device.
-            if (!viewModel.state.value.loading && viewModel.state.value.busyAction == null) viewModel.refresh()
+            var first = true
             NetworkStatusProvider(context.applicationContext).availability.collect { availability ->
                 val disconnected = availability == NetworkAvailability.Unavailable
-                val reconnected = offline && !disconnected
-                offline = disconnected
-                if (reconnected) {
+                val current = viewModel.state.value
+                val needsRead = !disconnected && (current.reminderOffline || (first && !current.loading))
+                first = false
+                viewModel.setReminderOffline(disconnected)
+                if (needsRead) {
                     viewModel.state.first { it.busyAction == null }
                     if (viewModel.state.value.section == NativeWorkbenchSection.Reminders) viewModel.refresh()
                 }
@@ -178,7 +182,7 @@ internal fun RemindersNativeContent(
             }
             state.reminderReadError?.let { reason ->
                 Text("列表读取失败：$reason", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = viewModel::refresh, enabled = !state.loading && state.busyAction == null) { Text("重试读取") }
+                TextButton(onClick = viewModel::refresh, enabled = !offline && !state.loading && state.busyAction == null) { Text("重试读取") }
             }
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -261,6 +265,7 @@ internal fun RemindersNativeContent(
             ReminderSnoozeDialog(
                 row, zone, canWrite, state.busyAction != null,
                 state.error ?: state.reminderReadError ?: if (offline) "当前离线，联网后可提交。" else null,
+                onRetryRead = if (state.reminderReadError != null && !offline && !state.loading) viewModel::refresh else null,
                 onDismiss = viewModel::closeReminderSnooze,
                 onSave = { viewModel.snoozeReminder(row, session, it.toString()) },
             )
@@ -286,6 +291,7 @@ private fun ReminderSnoozeDialog(
     canWrite: Boolean,
     busy: Boolean,
     error: String?,
+    onRetryRead: (() -> Unit)?,
     onDismiss: () -> Unit,
     onSave: (Instant) -> Unit,
 ) {
@@ -335,6 +341,7 @@ private fun ReminderSnoozeDialog(
                 } else Text("请输入 1 至 10080 之间的整数。")
                 if (expired) Text("预览时间已过，请重新选择延后时间。")
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+                if (onRetryRead != null) TextButton(onClick = onRetryRead) { Text("重试读取") }
             }
         },
         confirmButton = {

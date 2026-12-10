@@ -125,6 +125,7 @@ class AppearancePreferenceTest {
     @Test
     fun failedSaveKeepsTheVisibleChoiceAndClearsTheErrorOnTheNextSuccessfulSave() {
         val preference = newPreference()
+        val persist = preference.persistMode
         preference.persistMode = { false }
 
         assertFalse(preference.select(AppearanceMode.Dark))
@@ -134,7 +135,7 @@ class AppearancePreferenceTest {
             preference.saveError.value,
         )
 
-        preference.persistMode = { true }
+        preference.persistMode = persist
         assertTrue(preference.select(AppearanceMode.Light))
         assertNull(preference.saveError.value)
         assertEquals(AppearanceMode.Light, preference.mode.value)
@@ -145,6 +146,7 @@ class AppearancePreferenceTest {
         preferences().edit().putString("mode", "Light").commit()
         val preference = newPreference()
         assertEquals(AppearanceMode.Light, preference.mode.value)
+        val persist = preference.persistMode
         preference.persistMode = { false }
 
         assertFalse(preference.select(AppearanceMode.Dark))
@@ -153,7 +155,7 @@ class AppearancePreferenceTest {
         assertEquals(AppearanceMode.Dark, preference.mode.value)
         assertNotNull(preference.saveError.value)
 
-        preference.persistMode = { true }
+        preference.persistMode = persist
         assertTrue(preference.select(AppearanceMode.Dark))
         assertEquals("Dark", preferences().getString("mode", null))
         assertNull(preference.saveError.value)

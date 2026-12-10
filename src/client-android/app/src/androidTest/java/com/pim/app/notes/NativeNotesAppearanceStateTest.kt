@@ -421,7 +421,15 @@ class NativeNotesAppearanceStateTest {
             val y = ((yDp / 240f) * pixels.height).toInt().coerceIn(0, pixels.height - 1)
             return pixels[x, y].toArgb()
         }
-        listOf(20f to 20f, 300f to 20f, 20f to 220f, 300f to 220f).forEach { (x, y) ->
+        // The bottom-right corner holds the resize handle, so sample the two unobstructed
+        // corners plus the right and bottom edges outside every stroke and the handle.
+        listOf(
+            20f to 20f,
+            300f to 20f,
+            20f to 220f,
+            300f to 120f,
+            160f to 220f,
+        ).forEach { (x, y) ->
             assertEquals(
                 "handwritten paper at ${x}dp,${y}dp must stay #FFFFFFFF",
                 0xFFFFFFFF.toInt(),

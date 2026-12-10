@@ -1,6 +1,8 @@
 package com.pim.app.nativework
 
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -38,6 +40,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -114,6 +117,29 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
     private fun deviceTime(at: Instant, pattern: String = "yyyy-MM-dd HH:mm") =
         DateTimeFormatter.ofPattern(pattern, Locale.ROOT).withZone(deviceZone).format(at)
 
+    private val connectivity get() = requireNotNull(
+        instrumentation.targetContext.getSystemService(ConnectivityManager::class.java),
+    )
+
+    private fun capabilities(network: Network): NetworkCapabilities? =
+        connectivity.getNetworkCapabilities(network)
+
+    private fun waitForCapability(network: Network, capability: Int, expected: Boolean, timeoutMs: Long = 30_000) {
+        compose.waitUntil(timeoutMs) {
+            capabilities(network)?.hasCapability(capability) == expected
+        }
+    }
+
+    private fun shell(command: String): String {
+        val fd = instrumentation.uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use { it.readText() }
+    }
+
+    private fun setWanBlocked(blocked: Boolean) {
+        val result = qa("l06?action=${if (blocked) "wan-off" else "wan-on"}")
+        check(result.optInt("rc") == 0) { "WAN toggle failed: $result" }
+    }
+
     // Locate the action immediately following the selected row's title. This also runs on the
     // pre-change cards, which have keyed rows but no card tags or localized status labels.
     private fun rowAction(id: String, title: String, action: String) {
@@ -128,6 +154,17 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
     }
 
     private val confirm get() = compose.onNode(hasText("确认") and hasClickAction() and hasAnyAncestor(isDialog()))
+
+    private fun confirmPendingOrNormal() {
+        val normal = compose.onAllNodes(hasText("确认") and hasClickAction() and hasAnyAncestor(isDialog()))
+        if (normal.fetchSemanticsNodes().isNotEmpty()) {
+            normal[0].performClick()
+            return
+        }
+        val retry = compose.onAllNodes(hasText("核对并重试") and hasClickAction() and hasAnyAncestor(isDialog()))
+        check(retry.fetchSemanticsNodes().isNotEmpty()) { "No confirmation action in the snooze dialog" }
+        retry[0].performClick()
+    }
 
     private fun appReadAfterWrite(id: String, status: String): JSONObject {
         compose.waitUntil(20_000) { appReads(id, status).isNotEmpty() }
@@ -287,15 +324,19 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         qa("l06?action=fail-write")
         confirm.performClick()
         compose.waitUntil(20_000) { writes(id).any { it.getInt("http") == 503 && !it.getBoolean("forwarded") } }
+        val failed = writes(id).single()
+        assertFalse("The pre-forward failure must not be treated as forwarded", failed.getBoolean("forwarded"))
+        assertEquals(503, failed.getInt("http"))
         assertEquals(before, stateAndTime(readRows()))
         compose.onNode(hasSetTextAction()).assertTextContains("37")
         compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("503", substring = true) and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("HTTP 503", substring = true) and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
         }
         val target = preview()
         confirm.performClick()
         assertEquals(target, instant(appReadAfterWrite(id, "Snoozed")))
         assertEquals(listOf(503, 200), writes(id).map { it.getInt("http") })
+        assertEquals(listOf(false, true), writes(id).map { it.getBoolean("forwarded") })
         assertEquals(before - id, stateAndTime(readRows()) - id)
         observe("write-retry", "id" to id, "utc" to target.toString())
     }
@@ -353,6 +394,153 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         compose.onNodeWithText("历史").performClick()
         assertCardText(id, "已忽略")
         assertTrue(writes(id).isEmpty())
+    }
+
+    @Test
+    fun committedSnoozeWithLostReceiptIsReconciledBeforeAnyRetryWrite() {
+        val title = "回执丢失延后"
+        val id = create(title, 21)
+        openReminders(id, title)
+        rowAction(id, title, "延后")
+        compose.onNodeWithText("30 分钟").performClick()
+        val target = preview()
+        qa("l06?action=drop-write-response")
+        confirm.performClick()
+        compose.waitUntil(20_000) { writes(id).any { it.optBoolean("dropped") } }
+        assertEquals(1, writes(id).size)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(
+                (hasText("无法连接服务器", substring = true) or hasText("结果未知", substring = true)) and
+                    hasAnyAncestor(isDialog()),
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        val committed = readRows().getValue(id)
+        assertEquals("Snoozed", committed.getString("status"))
+        assertEquals(target, instant(committed))
+        // The response was lost after the server commit. The next confirmation must
+        // read the same row first and end the draft instead of posting again.
+        confirmPendingOrNormal()
+        compose.waitUntil(20_000) { appReads(id, "Snoozed").isNotEmpty() }
+        assertEquals(1, writes(id).size)
+        assertEquals(target, instant(readRows().getValue(id)))
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("延后提醒") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isEmpty()
+        }
+        assertCardText(id, "已延后")
+        observe("lost-receipt-committed", "id" to id, "utc" to target.toString(),
+            "writes" to writes(id).size, "reads" to appReads(id, "Snoozed").size)
+    }
+
+    @Test
+    fun lostReceiptThenPeerDismissShowsLatestStateWithoutRestoringTheOldDraft() {
+        val title = "回执丢失后忽略"
+        val id = create(title, 22)
+        val original = instant(readRows().getValue(id))
+        openReminders(id, title)
+        rowAction(id, title, "延后")
+        compose.onNodeWithText("30 分钟").performClick()
+        val snoozeTarget = preview()
+        qa("l06?action=drop-write-response")
+        confirm.performClick()
+        compose.waitUntil(20_000) { writes(id).any { it.optBoolean("dropped") } }
+        assertEquals(1, writes(id).size)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(
+                (hasText("无法连接服务器", substring = true) or hasText("结果未知", substring = true)) and
+                    hasAnyAncestor(isDialog()),
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        request("calendar/reminders/$id/dismiss", JSONObject())
+        val peer = readRows().getValue(id)
+        assertEquals("Dismissed", peer.getString("status"))
+        assertEquals(snoozeTarget, instant(peer))
+        // A retry must GET first. The peer's Dismissed state wins; the old Snoozed
+        // draft must not be posted over it.
+        confirmPendingOrNormal()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasText("延后提醒") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(1, writes(id).size)
+        val latest = readRows().getValue(id)
+        assertEquals("Dismissed", latest.getString("status"))
+        assertEquals(snoozeTarget, instant(latest))
+        compose.waitUntil(10_000) { position(id) == -1 }
+        compose.onNodeWithText("历史").performClick()
+        assertCardText(id, "已忽略")
+        observe("lost-receipt-peer-dismissed", "id" to id, "originalUtc" to original.toString(),
+            "snoozeTargetUtc" to snoozeTarget.toString(), "peerStatus" to latest.getString("status"),
+            "writes" to writes(id).size)
+    }
+
+    @Test
+    fun sameDefaultNetworkCapabilityRecoveryReadsPeerChangeWithoutAnyWrite() {
+        val title = "同网能力恢复"
+        val peerTitle = "同网恢复对照"
+        val id = create(title, 23)
+        val peerId = create(peerTitle, 24)
+        openReminders(id, title)
+        assertEquals("disabled", airplaneMode("").trim())
+        compose.waitUntil(20_000) { connectivity.activeNetwork != null }
+        val network = requireNotNull(connectivity.activeNetwork)
+        compose.waitUntil(30_000) {
+            capabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        }
+        val before = requireNotNull(capabilities(network))
+        assertTrue("The same-network case requires a Wi-Fi default", before.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))
+        var blocked = false
+        try {
+            qa("l06?action=offline")
+            setWanBlocked(true)
+            blocked = true
+            shell("cmd connectivity reevaluate")
+            waitForCapability(network, NetworkCapabilities.NET_CAPABILITY_VALIDATED, false)
+            assertEquals("The WAN cut must not replace the default network", network, connectivity.activeNetwork)
+            compose.onNodeWithContentDescription("刷新").performClick()
+            compose.waitUntil(20_000) {
+                events().any { event -> event.getString("method") == "GET" && event.getInt("http") == 503 }
+            }
+            compose.onNode(hasText("列表读取失败", substring = true)).assertExists()
+            // The fixed API is on loopback. It must stay usable while Android has
+            // no internet validation on this same Wi-Fi network.
+            qa("l06?action=online")
+            request("calendar/reminders/$id/dismiss", JSONObject())
+            assertEquals("Dismissed", readRows().getValue(id).getString("status"))
+            assertFalse("The WAN cut must clear internet validation",
+                requireNotNull(capabilities(network)).hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+            compose.onNodeWithText("重试读取").performClick()
+            compose.waitUntil(20_000) { appReads(id, "Dismissed").isNotEmpty() }
+            // This peer update lands after the manual local read, so only the
+            // capability recovery can make the app perform the next GET.
+            request("calendar/reminders/$peerId/dismiss", JSONObject())
+            assertEquals("Dismissed", readRows().getValue(peerId).getString("status"))
+            val peerReadsBeforeRecovery = appReads(peerId, "Dismissed").size
+            assertEquals(0, peerReadsBeforeRecovery)
+            setWanBlocked(false)
+            blocked = false
+            val deadline = android.os.SystemClock.elapsedRealtime() + 30_000
+            while (capabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true &&
+                android.os.SystemClock.elapsedRealtime() < deadline
+            ) {
+                shell("cmd connectivity reevaluate")
+                Thread.sleep(500)
+            }
+            assertTrue("The same Network object must regain validation",
+                capabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+            assertEquals("The default Network object must stay the same", network, connectivity.activeNetwork)
+            assertTrue("The Wi-Fi association must stay the same",
+                requireNotNull(capabilities(network)).hasTransport(NetworkCapabilities.TRANSPORT_WIFI))
+            compose.waitUntil(20_000) { appReads(peerId, "Dismissed").size > peerReadsBeforeRecovery }
+            assertTrue("The recovery must not write the app's old rows", writes(id).isEmpty())
+            assertTrue("The recovery must not write the peer row", writes(peerId).isEmpty())
+            compose.waitUntil(10_000) { position(peerId) == -1 }
+            compose.onNodeWithText("历史").performClick()
+            assertCardText(peerId, "已忽略")
+            observe("same-network-recovery", "network" to network.toString(), "peerId" to peerId,
+                "peerReads" to appReads(peerId, "Dismissed").size, "appWrites" to 0)
+        } finally {
+            qa("l06?action=online")
+            if (blocked) setWanBlocked(false)
+        }
     }
 
     private fun airplaneMode(command: String): String {

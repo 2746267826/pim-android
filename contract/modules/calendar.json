@@ -1524,6 +1524,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "isMissed": {
+            "type": "boolean"
+          },
           "relatedObjectId": {
             "format": "uuid",
             "type": "string"
@@ -1552,6 +1555,7 @@
           "body",
           "channels",
           "id",
+          "isMissed",
           "relatedObjectId",
           "relatedObjectType",
           "riskLevel",

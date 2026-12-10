@@ -3,7 +3,6 @@ package com.pim.app.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -54,21 +53,28 @@ fun PimSystemBars() {
     val view = LocalView.current
     val activity = view.context.findActivity()
     val background = MaterialTheme.colorScheme.background
-    val backgroundDark = background.luminance() < 0.5f
-    DisposableEffect(view, background, backgroundDark) {
-        if (activity != null) {
-            val color = background.toArgb()
-            activity.window.statusBarColor = color
-            activity.window.navigationBarColor = color
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                activity.window.isNavigationBarContrastEnforced = false
-            }
-            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
-                isAppearanceLightStatusBars = !backgroundDark
-                isAppearanceLightNavigationBars = !backgroundDark
-            }
-        }
+    val lightIcons = background.luminance() >= 0.5f
+    DisposableEffect(view, background, lightIcons) {
+        if (activity != null) applySystemBars(activity, background.toArgb(), lightIcons)
         onDispose { }
+    }
+}
+
+/**
+ * The window theme already carries the same colors for the configuration it was created with.
+ * Writing only when a value differs keeps follow-system startup free of window/insets traffic
+ * and limits runtime writes to a real manual appearance change.
+ */
+private fun applySystemBars(activity: Activity, color: Int, lightIcons: Boolean) {
+    val window = activity.window
+    if (window.statusBarColor != color) window.statusBarColor = color
+    if (window.navigationBarColor != color) window.navigationBarColor = color
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    if (controller.isAppearanceLightStatusBars != lightIcons) {
+        controller.isAppearanceLightStatusBars = lightIcons
+    }
+    if (controller.isAppearanceLightNavigationBars != lightIcons) {
+        controller.isAppearanceLightNavigationBars = lightIcons
     }
 }
 

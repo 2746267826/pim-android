@@ -64,7 +64,20 @@ data class NativeReminderAction(
     val riskLevel: String,
     val relatedObjectType: String,
     val relatedObjectId: String,
-)
+    val triggerReason: String = "",
+) {
+    internal val scheduledInstant: Instant? = runCatching { Instant.parse(scheduledAt) }.getOrNull()
+    internal val reminderStatus = when (status.lowercase(java.util.Locale.ROOT)) {
+        "open", "pending" -> NativeReminderStatus.Open
+        "snoozed" -> NativeReminderStatus.Snoozed
+        "dismissed" -> NativeReminderStatus.Dismissed
+        else -> NativeReminderStatus.Unknown
+    }
+}
+
+internal enum class NativeReminderStatus(val label: String, val actionable: Boolean) {
+    Open("待处理", true), Snoozed("已延后", true), Dismissed("已忽略", false), Unknown("其他状态", false),
+}
 
 data class NativeTaskPage(
     val items: List<TaskResponse>,
@@ -613,4 +626,5 @@ fun nativeReminderAction(reminder: ReminderResponse): NativeReminderAction =
         riskLevel = reminder.riskLevel,
         relatedObjectType = reminder.relatedObjectType,
         relatedObjectId = reminder.relatedObjectId,
+        triggerReason = reminder.triggerReason,
     )

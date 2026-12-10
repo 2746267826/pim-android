@@ -128,9 +128,19 @@ fun NativeWorkbenchScreen(
     var contextEditor by remember { mutableStateOf<AppKnowledgeAppDto?>(null) }
     var showQuickNoteCreate by remember { mutableStateOf(false) }
     var showQuickNoteDetail by remember { mutableStateOf(false) }
-    var reminderToSnooze by remember { mutableStateOf<NativeReminderAction?>(null) }
+    var reminderConfirmation by remember { mutableStateOf<Pair<NativeWorkbenchSession, String>?>(null) }
     var confirmationToReject by remember { mutableStateOf<NativeOperationConfirmation?>(null) }
     var habitToArchive by remember { mutableStateOf<NativeHabit?>(null) }
+
+    LaunchedEffect(reminderConfirmation, state.section, state.loading) {
+        val (session, id) = reminderConfirmation ?: return@LaunchedEffect
+        if (state.section != NativeWorkbenchSection.Confirmations || !viewModel.isCurrentEditorSession(session)) {
+            reminderConfirmation = null
+        } else if (!state.loading) {
+            reminderConfirmation = null
+            viewModel.openConfirmation(id)
+        }
+    }
 
     LaunchedEffect(state.feedback, taskSavePending) {
         if (taskSavePending && state.feedback in setOf("任务已创建", "任务已保存")) {
@@ -216,11 +226,32 @@ fun NativeWorkbenchScreen(
                 },
                 onDeleteEvent = { eventToDelete = it },
             )
-            NativeWorkbenchSection.Reminders -> RemindersNativeContent(
-                state = state,
-                onDismiss = viewModel::dismissReminder,
-                onSnooze = { reminderToSnooze = it },
-            )
+            NativeWorkbenchSection.Reminders -> RemindersNativeContent(state, viewModel) { row ->
+                val id = row.relatedObjectId
+                when (row.relatedObjectType.lowercase(Locale.ROOT)) {
+                    "task" -> state.tasks.find { it.id == id }?.let { task ->
+                        NativeReminderLink(task.title) {
+                            taskEditor = TaskEditorTarget(viewModel.currentEditorSession(), task)
+                        }
+                    }
+                    "event" -> (state.events.find { it.id == id } ?: state.calendarWindow.events.find { it.id == id })?.let { event ->
+                        NativeReminderLink(event.title) {
+                            eventEditor = EventEditorTarget(viewModel.currentEditorSession(), event)
+                        }
+                    }
+                    "quicknote", "quick-note" -> NativeReminderLink(null) {
+                        showQuickNoteDetail = true
+                        viewModel.openQuickNote(id)
+                    }
+                    "confirmation" -> NativeReminderLink(state.confirmations.find { it.id == id }?.actionLabel) {
+                        viewModel.currentEditorSession()?.let { session ->
+                            reminderConfirmation = session to id
+                            viewModel.selectSection(NativeWorkbenchSection.Confirmations)
+                        }
+                    }
+                    else -> null
+                }
+            }
             NativeWorkbenchSection.Confirmations -> ConfirmationsNativeContent(
                 state = state,
                 onOpen = viewModel::openConfirmation,
@@ -463,16 +494,6 @@ fun NativeWorkbenchScreen(
                 }
             )
         }
-    }
-    reminderToSnooze?.let { reminder ->
-        ReminderSnoozeDialog(
-            reminder = reminder,
-            onDismiss = { reminderToSnooze = null },
-            onSave = { scheduledAt ->
-                reminderToSnooze = null
-                viewModel.snoozeReminder(reminder, scheduledAt)
-            },
-        )
     }
     confirmationToReject?.let { confirmation ->
         AlertDialog(
@@ -1603,45 +1624,6 @@ private fun DevicesNativeContent(
                             Icon(Icons.Filled.Delete, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("删除（先看影响）", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RemindersNativeContent(
-    state: NativeWorkbenchUiState,
-    onDismiss: (NativeReminderAction) -> Unit,
-    onSnooze: (NativeReminderAction) -> Unit,
-) {
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item { SectionTitle("服务端提醒", "${state.reminders.size} 条") }
-        if (state.reminders.isEmpty()) item { EmptyCard("暂无提醒") }
-        items(state.reminders, key = { it.id }) { reminder ->
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(reminder.title, style = MaterialTheme.typography.titleMedium)
-                    Text(reminder.body, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        "${reminder.status} · ${reminder.riskLevel} · ${reminder.scheduledAt}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "关联 ${reminder.relatedObjectType} · ${reminder.relatedObjectId}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { onSnooze(reminder) }) { Text("延后") }
-                        TextButton(onClick = { onDismiss(reminder) }) {
-                            Text("忽略", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -2812,51 +2794,6 @@ private fun QuickNoteEditorDialog(
                 TextButton(onClick = { requestClose() }) { Text("关闭") }
             }
         }
-    )
-}
-
-@Composable
-private fun ReminderSnoozeDialog(
-    reminder: NativeReminderAction,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var minutes by remember(reminder.id) { mutableStateOf("10") }
-    val parsed = minutes.toIntOrNull()
-    val valid = parsed != null && parsed in 1..10_080
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("延后提醒") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(reminder.title, style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(10, 30, 60).forEach { preset ->
-                        FilterChip(
-                            selected = minutes == preset.toString(),
-                            onClick = { minutes = preset.toString() },
-                            label = { Text("$preset 分钟") },
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    minutes,
-                    { minutes = it.filter(Char::isDigit).take(5) },
-                    label = { Text("自定义分钟数（1-10080）") },
-                    singleLine = true,
-                    isError = !valid,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSave(Instant.now().plusSeconds((parsed ?: 0).toLong() * 60L).toString())
-                },
-                enabled = valid,
-            ) { Text("确认") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
 

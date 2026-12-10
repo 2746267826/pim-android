@@ -75,6 +75,18 @@ data class NativeReminderAction(
     }
 }
 
+/**
+ * A write whose receipt was lost. The baseline lets a later GET distinguish
+ * "the server applied this exact request" from "another session changed the
+ * row" and "the request never took effect".
+ */
+data class NativeReminderPendingWrite(
+    val id: String,
+    val baselineStatus: String,
+    val baselineScheduledAt: String,
+    val requestedScheduledAt: String?,
+)
+
 internal enum class NativeReminderStatus(val label: String, val actionable: Boolean) {
     Open("待处理", true), Snoozed("已延后", true), Dismissed("已忽略", false), Unknown("其他状态", false),
 }

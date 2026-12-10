@@ -5,6 +5,7 @@ package com.pim.app.nativework
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.horizontalScroll
@@ -102,26 +103,62 @@ private fun NativeReminderAction.scheduledLabel(zone: ZoneId): String {
     return if (reminderStatus == NativeReminderStatus.Dismissed) "原定提醒时间：$time" else "下一次提醒时间：$time"
 }
 
-private fun reminderNetworks(context: Context) = callbackFlow<Network?> {
+private const val REMINDER_NET_INTERNET = 1
+private const val REMINDER_NET_VALIDATED = 2
+private const val REMINDER_NET_NOT_SUSPENDED = 4
+private const val REMINDER_NET_CAPTIVE_PORTAL = 8
+
+private data class ReminderNetworkSample(val network: Network?, val reachability: Int)
+
+private fun NetworkCapabilities?.reminderReachability(): Int {
+    if (this == null) return 0
+    var mask = 0
+    if (hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) mask = mask or REMINDER_NET_INTERNET
+    if (hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) mask = mask or REMINDER_NET_VALIDATED
+    if (hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)) mask = mask or REMINDER_NET_NOT_SUSPENDED
+    if (hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) mask = mask or REMINDER_NET_CAPTIVE_PORTAL
+    return mask
+}
+
+private fun Int.reminderMoreReachableThan(previous: Int): Boolean {
+    if (this == 0 || previous == 0) return false
+    val gainedInternet = (this and REMINDER_NET_INTERNET) != 0 && (previous and REMINDER_NET_INTERNET) == 0
+    val gainedValidation = (this and REMINDER_NET_VALIDATED) != 0 && (previous and REMINDER_NET_VALIDATED) == 0
+    val resumed = (this and REMINDER_NET_NOT_SUSPENDED) != 0 && (previous and REMINDER_NET_NOT_SUSPENDED) == 0
+    val leftCaptivePortal = (this and REMINDER_NET_CAPTIVE_PORTAL) == 0 &&
+        (previous and REMINDER_NET_CAPTIVE_PORTAL) != 0
+    return gainedInternet || gainedValidation || resumed || leftCaptivePortal
+}
+
+private fun reminderNetworks(context: Context) = callbackFlow<ReminderNetworkSample> {
     val manager = context.getSystemService(ConnectivityManager::class.java)
     if (manager == null) {
-        trySend(null)
+        trySend(ReminderNetworkSample(null, 0))
         close()
         return@callbackFlow
     }
     // The initial sample and callbacks run on the main thread. Android can still
     // return the departed network from activeNetwork inside onLost.
     var current: Network? = null
+    fun sample(network: Network?): ReminderNetworkSample =
+        ReminderNetworkSample(network, network?.let(manager::getNetworkCapabilities)?.reminderReachability())
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             current = network
-            trySend(network)
+            trySend(sample(network))
         }
 
         override fun onLost(network: Network) {
             if (current == network) {
                 current = null
-                trySend(null)
+                trySend(ReminderNetworkSample(null, 0))
+            }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            if (current == network) {
+                val reachability = networkCapabilities.reminderReachability()
+                trySend(ReminderNetworkSample(network, reachability))
             }
         }
     }
@@ -130,10 +167,10 @@ private fun reminderNetworks(context: Context) = callbackFlow<Network?> {
         manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
         registered = true
         current = manager.activeNetwork
-        trySend(current)
+        trySend(sample(current))
         awaitClose()
     } catch (_: SecurityException) {
-        trySend(null)
+        trySend(ReminderNetworkSample(null, 0))
         close()
     } finally {
         if (registered) manager.unregisterNetworkCallback(callback)
@@ -154,10 +191,21 @@ internal fun RemindersNativeContent(
             // Selecting the section already starts a read. Re-entering the same workbench
             // or returning from the background must also see changes made on another device.
             var first = true
-            reminderNetworks(context.applicationContext).collectLatest { network ->
-                val disconnected = network == null
+            var previous: ReminderNetworkSample? = null
+            reminderNetworks(context.applicationContext).collectLatest { sample ->
+                val disconnected = sample.network == null
                 val current = viewModel.state.value
-                val needsRead = !disconnected && (!first || current.reminderOffline || !current.loading)
+                val recoveredNetwork = previous?.network == null && sample.network != null
+                val switchedNetwork = previous?.network != null && sample.network != null &&
+                    previous?.network != sample.network
+                val sameNetwork = previous?.network != null && previous?.network == sample.network
+                val reachabilityImproved = sameNetwork &&
+                    sample.reachability.reminderMoreReachableThan(previous?.reachability ?: 0)
+                val needsRead = !disconnected && (
+                    first || current.reminderOffline || !current.loading ||
+                        recoveredNetwork || switchedNetwork || reachabilityImproved
+                    )
+                previous = sample
                 first = false
                 viewModel.setReminderOffline(disconnected)
                 if (needsRead) {
@@ -227,6 +275,18 @@ internal fun RemindersNativeContent(
             state.reminderReadError?.let { reason ->
                 Text("列表读取失败：$reason", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = viewModel::refresh, enabled = !offline && !state.loading && state.busyAction == null) { Text("重试读取") }
+            }
+            val pending = state.reminderPendingWrite
+            if (pending != null && state.reminderSnoozeId != pending.id) {
+                Text(
+                    "上次写请求结果未知，尚未重复提交。",
+                    Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.error,
+                )
+                TextButton(
+                    onClick = { viewModel.retryPendingReminder(session) },
+                    enabled = !offline && !state.loading && state.busyAction == null && session != null,
+                ) { Text("核对并重试") }
             }
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -308,6 +368,7 @@ internal fun RemindersNativeContent(
         rows.find { it.id == state.reminderSnoozeId }?.let { row ->
             ReminderSnoozeDialog(
                 row, zone, canWrite, state.busyAction != null,
+                state.reminderPendingWrite?.id == row.id,
                 state.error ?: state.reminderReadError ?: if (offline) "当前离线，联网后可提交。" else null,
                 onRetryRead = if (state.reminderReadError != null && !offline && !state.loading) viewModel::refresh else null,
                 onDismiss = viewModel::closeReminderSnooze,
@@ -334,6 +395,7 @@ private fun ReminderSnoozeDialog(
     zone: ZoneId,
     canWrite: Boolean,
     busy: Boolean,
+    pendingRetry: Boolean,
     error: String?,
     onRetryRead: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -384,6 +446,7 @@ private fun ReminderSnoozeDialog(
                     Text("服务端时间（UTC）：$target")
                 } else Text("请输入 1 至 10080 之间的整数。")
                 if (expired) Text("预览时间已过，请重新选择延后时间。")
+                if (pendingRetry) Text("上次请求结果未知；确认时会先读取同一条提醒核对。")
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
                 if (onRetryRead != null) TextButton(onClick = onRetryRead) { Text("重试读取") }
             }
@@ -394,7 +457,7 @@ private fun ReminderSnoozeDialog(
                 onClick = {
                     if (target != null && target.isAfter(Instant.now())) onSave(target) else expired = true
                 },
-            ) { Text("确认") }
+            ) { Text(if (pendingRetry) "核对并重试" else "确认") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") } },
     )

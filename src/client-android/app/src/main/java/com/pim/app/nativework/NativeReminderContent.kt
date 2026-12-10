@@ -2,6 +2,11 @@
 
 package com.pim.app.nativework
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,8 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.pim.app.notes.NativeNotesActivity
-import com.pim.app.status.NetworkAvailability
-import com.pim.app.status.NetworkStatusProvider
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -48,7 +51,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 
 internal class NativeReminderLink(val name: String?, val open: () -> Unit)
@@ -96,6 +102,44 @@ private fun NativeReminderAction.scheduledLabel(zone: ZoneId): String {
     return if (reminderStatus == NativeReminderStatus.Dismissed) "原定提醒时间：$time" else "下一次提醒时间：$time"
 }
 
+private fun reminderNetworks(context: Context) = callbackFlow<Network?> {
+    val manager = context.getSystemService(ConnectivityManager::class.java)
+    if (manager == null) {
+        trySend(null)
+        close()
+        return@callbackFlow
+    }
+    // The initial sample and callbacks run on the main thread. Android can still
+    // return the departed network from activeNetwork inside onLost.
+    var current: Network? = null
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            current = network
+            trySend(network)
+        }
+
+        override fun onLost(network: Network) {
+            if (current == network) {
+                current = null
+                trySend(null)
+            }
+        }
+    }
+    var registered = false
+    try {
+        manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
+        registered = true
+        current = manager.activeNetwork
+        trySend(current)
+        awaitClose()
+    } catch (_: SecurityException) {
+        trySend(null)
+        close()
+    } finally {
+        if (registered) manager.unregisterNetworkCallback(callback)
+    }
+}.distinctUntilChanged()
+
 @Composable
 internal fun RemindersNativeContent(
     state: NativeWorkbenchUiState,
@@ -110,10 +154,10 @@ internal fun RemindersNativeContent(
             // Selecting the section already starts a read. Re-entering the same workbench
             // or returning from the background must also see changes made on another device.
             var first = true
-            NetworkStatusProvider(context.applicationContext).availability.collect { availability ->
-                val disconnected = availability == NetworkAvailability.Unavailable
+            reminderNetworks(context.applicationContext).collectLatest { network ->
+                val disconnected = network == null
                 val current = viewModel.state.value
-                val needsRead = !disconnected && (current.reminderOffline || (first && !current.loading))
+                val needsRead = !disconnected && (!first || current.reminderOffline || !current.loading)
                 first = false
                 viewModel.setReminderOffline(disconnected)
                 if (needsRead) {

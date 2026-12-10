@@ -140,8 +140,10 @@ private fun reminderNetworks(context: Context) = callbackFlow<ReminderNetworkSam
     // The initial sample and callbacks run on the main thread. Android can still
     // return the departed network from activeNetwork inside onLost.
     var current: Network? = null
-    fun sample(network: Network?): ReminderNetworkSample =
-        ReminderNetworkSample(network, network?.let(manager::getNetworkCapabilities)?.reminderReachability())
+    fun sample(network: Network?): ReminderNetworkSample {
+        val capabilities = network?.let(manager::getNetworkCapabilities)
+        return ReminderNetworkSample(network, capabilities.reminderReachability())
+    }
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             current = network

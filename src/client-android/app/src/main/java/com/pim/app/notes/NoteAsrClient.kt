@@ -3,8 +3,9 @@ package com.pim.app.notes
 import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
-import com.pim.core.contract.NoteAsrSourcesDtoApiResponse
 import com.pim.core.contract.NoteAsrSourceDto
+import com.pim.core.contract.NoteAsrSourcesSnapshotDto
+import com.pim.core.contract.NoteAsrSourcesSnapshotDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrTaskDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDtoIReadOnlyListApiResponse
@@ -36,9 +37,13 @@ class NoteAsrClient(
         val result = mutableListOf<NoteAsrSourceDto>()
         var offset = 0
         var total: Int? = null
+        var snapshotId: String? = null
         while (true) {
             val page = data(api.getNoteAsrSources(offset, 50))
             require(page.offset == offset && page.total >= 0 && page.items.size <= 50)
+            require(page.snapshotId.isNotBlank()) { "服务器返回的源快照标识为空" }
+            require(snapshotId == null || snapshotId == page.snapshotId) { "服务器源分页快照发生变化" }
+            snapshotId = page.snapshotId
             require(total == null || total == page.total) { "服务器源分页总数发生变化" }
             total = page.total
             result += page.items
@@ -328,7 +333,7 @@ class NoteAsrClient(
         return response.data ?: throw IOException("服务器未返回逐段结果")
     }
 
-    private fun data(response: NoteAsrSourcesDtoApiResponse): com.pim.core.contract.NoteAsrSourcesDto {
+    private fun data(response: NoteAsrSourcesSnapshotDtoApiResponse): NoteAsrSourcesSnapshotDto {
         if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
         return response.data ?: throw IOException("服务器未返回固定材料源")
     }

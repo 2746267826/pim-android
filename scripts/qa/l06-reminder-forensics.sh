@@ -5,6 +5,17 @@ suite=$1
 prefix=com.pim.app.nativework
 qa=app/build/outputs/qa
 mkdir -p "$qa/reminder-jvm"
+# The L06 same-network case needs to cut only the emulator's WAN path while the
+# loopback API stays reachable. The google_apis image is userdebug, so restart
+# adbd as root and restore the reverse mapping that adbd restart drops.
+adb root >/dev/null 2>&1 || true
+adb wait-for-device
+adb reverse "tcp:$QA_PORT" "tcp:$QA_PORT"
+# Keep Wi-Fi as the default transport when validation is forced down.
+adb shell svc data disable >/dev/null 2>&1 || true
+adb shell settings put global mobile_data 0 >/dev/null 2>&1 || true
+adb shell cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 || true
+adb shell dumpsys connectivity > "$qa/connectivity-before.txt" || true
 port_file="$PIM_ANDROID_UPLOAD_QA_ROOT/reminder-port"
 python3 "$GITHUB_WORKSPACE/qa-harness/scripts/qa/l06-reminder-traffic.py" \
   "$QA_PORT" "$port_file" "$qa/reminder-http.jsonl" &

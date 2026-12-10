@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import socket
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,22 +26,25 @@ class Traffic:
 
     def control(self, mode):
         with self.lock:
-            if mode in ("fail-write", "fail-read", "offline", "online"):
+            if mode in ("fail-write", "fail-read", "drop-write-response", "offline", "online"):
                 self.fault = None if mode == "online" else mode
             elif mode != "summary":
                 raise ValueError("Unknown reminder fixture action")
             return {"case": self.case, "events": self.events.copy()}
 
-    def intercept(self, method, reader):
+    def take_fault(self, method, reader):
         with self.lock:
             if reader:
-                return False
+                return None
             if self.fault == "offline":
-                return True
+                return "offline"
             if self.fault == {"GET": "fail-read", "POST": "fail-write"}[method]:
                 self.fault = None
-                return True
-            return False
+                return "fail"
+            if self.fault == "drop-write-response" and method == "POST":
+                self.fault = None
+                return "drop-write-response"
+            return None
 
     def record(self, event):
         with self.lock:
@@ -93,10 +97,13 @@ class ReminderHandler(BaseHTTPRequestHandler):
             event = {"client": "reader" if reader else "app", "method": self.command,
                      "path": url.path, "target": query.get("scheduledAt", [None])[0],
                      "authenticated": bool(self.headers.get("Authorization"))}
-            if traffic.intercept(self.command, reader):
+            fault = traffic.take_fault(self.command, reader)
+            if fault in ("offline", "fail"):
                 traffic.record({**event, "http": 503, "forwarded": False})
                 self.respond(503, b'{"code":50301,"message":"L06 fixture unavailable"}', "application/json")
                 return
+        else:
+            fault = None
 
         if "Transfer-Encoding" in self.headers:
             self.send_error(411)
@@ -116,7 +123,15 @@ class ReminderHandler(BaseHTTPRequestHandler):
                     for row in result if isinstance(result, list) else [result]:
                         if isinstance(row, dict):
                             rows.append({k: row.get(k) for k in ("id", "status", "scheduledAt")})
-                traffic.record({**event, "http": response.status, "forwarded": True, "rows": rows})
+                traffic.record({**event, "http": response.status, "forwarded": True,
+                                "dropped": fault == "drop-write-response", "rows": rows})
+            if fault == "drop-write-response":
+                # The upstream write is already durable. Close the client socket
+                # without writing a response so the app sees an ambiguous outcome.
+                self.close_connection = True
+                self.connection.shutdown(socket.SHUT_RDWR)
+                self.connection.close()
+                return
             self.respond(response.status, data, response.getheader("Content-Type", "application/json"))
         finally:
             upstream.close()

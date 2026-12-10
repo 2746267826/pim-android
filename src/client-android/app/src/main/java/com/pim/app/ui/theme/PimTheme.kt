@@ -2,6 +2,7 @@ package com.pim.app.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -20,13 +21,12 @@ object PimTheme {
 
 @Composable
 fun PimTheme(
-    darkTheme: Boolean = false,
+    darkTheme: Boolean = isSystemInDarkTheme(),
     colorScheme: ColorScheme = if (darkTheme) PimDarkColorScheme else PimLightColorScheme,
     statusColors: PimStatusColors = if (darkTheme) PimDarkStatusColors else PimLightStatusColors,
     dimensions: PimDimensions = PimDefaultDimensions,
     content: @Composable () -> Unit
 ) {
-    // Keep the existing light default; a system-wide dark-mode setting is a separate change.
     CompositionLocalProvider(
         LocalPimDimensions provides dimensions,
         LocalPimStatusColors provides statusColors

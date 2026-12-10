@@ -47,6 +47,7 @@ class PimApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        com.pim.app.ui.theme.AppearancePreference.applyAtStartup(this)
         try {
             crashForensics.install()
         } catch (ex: Exception) {

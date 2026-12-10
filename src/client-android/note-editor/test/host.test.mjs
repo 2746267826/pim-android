@@ -17,6 +17,13 @@ test('host keeps exact initial source, ignores delayed echoes, separates native 
   const config = { session: 'one', epoch: 0, sequence: 0, text: '原文  \n第二行\n', enabled: true, frozen: false, theme: {} }
   window.PimEditor.configure(config)
   const snapshot = (freeze = false) => JSON.parse(window.PimEditor.snapshot(true, freeze))
+  const beforeThemeSwitch = snapshot().text
+  window.PimEditor.configure({ ...config, text: beforeThemeSwitch, theme: { 'color-scheme': 'dark', text: '#ffffff' } })
+  assert.equal(document.documentElement.style.colorScheme, 'dark')
+  assert.equal(snapshot().text, beforeThemeSwitch, 'theme-only reconfigure must not replace editor content')
+  window.PimEditor.configure({ ...config, text: beforeThemeSwitch, theme: { 'color-scheme': 'light', text: '#111111' } })
+  assert.equal(document.documentElement.style.colorScheme, 'light')
+  assert.equal(snapshot().text, beforeThemeSwitch, 'returning to light must keep the same editor content')
   assert.equal(snapshot().text, config.text)
   assert.equal(messages.filter(item => item.type === 'snapshot').length, 0)
   document.querySelector('.tiptap').innerHTML = '<p>快速输入一</p>'

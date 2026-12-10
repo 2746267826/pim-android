@@ -1,17 +1,35 @@
 package com.pim.app.nativework
 
+import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.core.settings.PimServerEndpoints
 import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import java.util.UUID
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -33,6 +51,7 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         }
     }
     private lateinit var readerToken: String
+    private val deviceZone = ZoneId.systemDefault()
     private val list get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
         SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey))
 
@@ -45,7 +64,7 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
     }
 
     private fun request(path: String, post: JSONObject? = null, authenticated: Boolean = true): JSONObject {
-        val builder = Request.Builder().url(requireNotNull(api.resolve(path)))
+        val builder = Request.Builder().url(requireNotNull(api.resolve(path))).header("X-L06-Reader", "1")
         if (authenticated) builder.header("Authorization", "Bearer $readerToken")
         if (post != null) builder.post(post.toString().toRequestBody("application/json".toMediaType()))
         return http.newCall(builder.build()).execute().use {
@@ -69,6 +88,76 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
 
     private fun position(id: String): Int =
         list.fetchSemanticsNode().config[SemanticsProperties.IndexForKey](id)
+
+    private fun events(): List<JSONObject> {
+        val rows = qa("l06").getJSONArray("events")
+        return (0 until rows.length()).map(rows::getJSONObject).filter { it.getString("client") == "app" }
+    }
+
+    private fun writes(id: String) = events().filter {
+        it.getString("method") == "POST" && it.getString("path").startsWith("/api/v1/calendar/reminders/$id/")
+    }
+
+    private fun appReads(id: String, status: String): List<JSONObject> = events().filter {
+        it.getString("method") == "GET" && it.getInt("http") == 200 && it.getBoolean("authenticated")
+    }.flatMap { event ->
+        val rows = event.getJSONArray("rows")
+        (0 until rows.length()).map(rows::getJSONObject)
+    }.filter { it.getString("id") == id && it.getString("status") == status }
+
+    private fun stateAndTime(rows: Map<String, JSONObject>) = rows.mapValues { (_, row) ->
+        row.getString("status") to instant(row)
+    }
+
+    private fun instant(row: JSONObject) = OffsetDateTime.parse(row.getString("scheduledAt")).toInstant()
+
+    private fun deviceTime(at: Instant, pattern: String = "yyyy-MM-dd HH:mm") =
+        DateTimeFormatter.ofPattern(pattern, Locale.ROOT).withZone(deviceZone).format(at)
+
+    // Locate the action immediately following the selected row's title. This also runs on the
+    // pre-change cards, which have keyed rows but no card tags or localized status labels.
+    private fun rowAction(id: String, title: String, action: String) {
+        list.performScrollToKey(id)
+        val top = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.top
+        val actions = compose.onAllNodes(hasText(action) and hasClickAction())
+        val nodes = actions.fetchSemanticsNodes()
+        val index = nodes.indices.filter { nodes[it].boundsInRoot.top >= top && nodes[it].boundsInRoot.height > 0 }
+            .minByOrNull { nodes[it].boundsInRoot.top }
+        checkNotNull(index) { "Missing $action beneath visible title $title" }
+        actions[index].performScrollTo().performClick()
+    }
+
+    private val confirm get() = compose.onNode(hasText("确认") and hasClickAction() and hasAnyAncestor(isDialog()))
+
+    private fun appReadAfterWrite(id: String, status: String): JSONObject {
+        compose.waitUntil(20_000) { appReads(id, status).isNotEmpty() }
+        val result = readRows().getValue(id)
+        assertEquals(status, result.getString("status"))
+        assertEquals(instant(result), instant(appReads(id, status).last()))
+        assertEquals(1, writes(id).count { it.getInt("http") == 200 })
+        val requests = events()
+        val committed = requests.indexOfFirst {
+            it.getString("method") == "POST" && it.getString("path").contains("/$id/") && it.getInt("http") == 200
+        }
+        assertTrue("The device must GET after changing this row", committed >= 0 && requests.drop(committed + 1).any {
+            it.getString("method") == "GET" && it.getInt("http") == 200
+        })
+        return result
+    }
+
+    private fun assertCardText(id: String, value: String) {
+        list.performScrollToKey(id)
+        compose.onNode(hasText(value, substring = true) and hasAnyAncestor(hasTestTag("native-reminder-$id")),
+            useUnmergedTree = true).assertExists()
+    }
+
+    private fun preview(): Instant {
+        val utc = compose.onNode(hasText("服务端时间（UTC）：", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        val at = Instant.parse(utc.substringAfter("："))
+        compose.onNodeWithText("设备时间（$deviceZone）：${deviceTime(at, "yyyy-MM-dd HH:mm:ss")}").assertExists()
+        return at
+    }
 
     private fun observe(label: String, vararg values: Pair<String, Any>) {
         val observation = JSONObject().put("label", label)
@@ -102,6 +191,9 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         assertTrue("Expected Open by time, then Snoozed. Positions: $indices",
             position(early) in 0 until position(late) && position(late) < position(snoozed))
         compose.onNode(hasText("查阅资料 触发原因", substring = true)).assertExists()
+        assertCardText(early, "待处理")
+        assertCardText(early, deviceTime(instant(snapshot.getValue(early))))
+        assertCardText(snoozed, "已延后")
         list.performScrollToIndex(0)
         compose.onNodeWithText("按时间").performClick()
         assertTrue("Expected cross-state time order",
@@ -111,5 +203,160 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         list.performScrollToKey(historical)
         compose.onNodeWithText("归档清点").assertIsDisplayed()
         assertEquals(-1, position(early))
+        assertCardText(historical, "已忽略")
+    }
+
+    @Test
+    fun presetSnoozeWritesAndReopensTheSameServerRow() {
+        val title = "预设延后检查"
+        val id = create(title, 1)
+        val before = stateAndTime(readRows())
+        openReminders(id, title)
+        rowAction(id, title, "延后")
+        val start = Instant.now()
+        compose.onNodeWithText("30 分钟").performClick()
+        confirm.performClick()
+        val changed = appReadAfterWrite(id, "Snoozed")
+        val at = instant(changed)
+        assertTrue("Expected the 30 minute preset: $at", !at.isBefore(start.plusSeconds(1798)) &&
+            !at.isAfter(Instant.now().plusSeconds(1802)))
+        assertEquals(at, Instant.parse(writes(id).single().getString("target")))
+        val reads = appReads(id, "Snoozed").size
+        click("native-workbench-tasks")
+        openReminders(id, title)
+        compose.waitUntil(20_000) { appReads(id, "Snoozed").size > reads }
+        assertEquals(at, instant(appReads(id, "Snoozed").last()))
+        assertEquals(before - id, stateAndTime(readRows()) - id)
+        observe("preset-reopened", "id" to id, "utc" to at.toString(), "reads" to appReads(id, "Snoozed").size)
+    }
+
+    @Test
+    fun customDelayMatchesBothPreviewClocksAndRejectsPastInput() {
+        val title = "自定义延后检查"
+        val id = create(title, 2)
+        openReminders(id, title)
+        rowAction(id, title, "延后")
+        val input = compose.onNode(hasSetTextAction())
+        input.performTextReplacement("-5")
+        confirm.assertIsNotEnabled()
+        assertTrue(writes(id).isEmpty())
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithText("明天").performClick()
+        val tomorrow = preview()
+        assertEquals(Instant.now().atZone(deviceZone).toLocalDate().plusDays(1), tomorrow.atZone(deviceZone).toLocalDate())
+        val before = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        input.performTextReplacement("47")
+        Espresso.closeSoftKeyboard()
+        val target = preview()
+        assertTrue("Custom 47 minute target $target", !target.isBefore(before.plusSeconds(47 * 60L)) &&
+            !target.isAfter(Instant.now().plusSeconds(47 * 60L)))
+        confirm.performClick()
+        val changed = appReadAfterWrite(id, "Snoozed")
+        assertEquals(target, instant(changed))
+        assertCardText(id, deviceTime(target))
+        observe("custom-preview", "id" to id, "previewUtc" to target.toString(),
+            "deviceTime" to deviceTime(target), "readUtc" to instant(changed).toString())
+    }
+
+    @Test
+    fun dismissMovesOnlyTheSelectedRowToHistoryForBothReaders() {
+        val id = create("待忽略检查", 4)
+        create("保留对照", 5)
+        val before = stateAndTime(readRows())
+        openReminders(id, "待忽略检查")
+        rowAction(id, "待忽略检查", "忽略")
+        val changed = appReadAfterWrite(id, "Dismissed")
+        assertEquals(before.getValue(id).second, instant(changed))
+        assertEquals(before - id, stateAndTime(readRows()) - id)
+        expectText("提醒已忽略")
+        assertEquals("Dismissed ID remains on active screen", -1, position(id))
+        list.performScrollToIndex(0)
+        compose.onNodeWithText("历史").performClick()
+        assertCardText(id, "已忽略")
+        observe("dismissed-history", "id" to id, "peerStatus" to changed.getString("status"))
+    }
+
+    @Test
+    fun failedWritePreservesCustomInputAndAllowsOneSuccessfulRetry() {
+        val id = create("延后重试检查", 7)
+        val before = stateAndTime(readRows())
+        openReminders(id, "延后重试检查")
+        rowAction(id, "延后重试检查", "延后")
+        compose.onNode(hasSetTextAction()).performTextReplacement("37")
+        Espresso.closeSoftKeyboard()
+        qa("l06?action=fail-write")
+        confirm.performClick()
+        compose.waitUntil(20_000) { writes(id).any { it.getInt("http") == 503 && !it.getBoolean("forwarded") } }
+        assertEquals(before, stateAndTime(readRows()))
+        compose.onNode(hasSetTextAction()).assertTextContains("37")
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("503", substring = true) and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty()
+        }
+        val target = preview()
+        confirm.performClick()
+        assertEquals(target, instant(appReadAfterWrite(id, "Snoozed")))
+        assertEquals(listOf(503, 200), writes(id).map { it.getInt("http") })
+        assertEquals(before - id, stateAndTime(readRows()) - id)
+        observe("write-retry", "id" to id, "utc" to target.toString())
+    }
+
+    @Test
+    fun committedDismissWithFailedGetKeepsLastListAndRetryDoesNotWriteAgain() {
+        val id = create("回读故障检查", 11)
+        openReminders(id, "回读故障检查")
+        qa("l06?action=fail-read")
+        rowAction(id, "回读故障检查", "忽略")
+        compose.waitUntil(20_000) { events().any { it.getString("method") == "GET" && it.getInt("http") == 503 } }
+        assertEquals("Dismissed", readRows().getValue(id).getString("status"))
+        list.performScrollToKey(id)
+        compose.onNodeWithText("回读故障检查").assertIsDisplayed()
+        observe("committed-read-failed", "id" to id, "uiIndex" to position(id), "peerStatus" to "Dismissed")
+        compose.onNode(hasText("列表读取失败", substring = true)).assertExists()
+        compose.onNodeWithText("重试读取").performClick()
+        appReadAfterWrite(id, "Dismissed")
+        compose.waitUntil(10_000) { position(id) == -1 }
+        assertEquals(1, writes(id).size)
+        compose.onNodeWithText("历史").performClick()
+        assertCardText(id, "已忽略")
+    }
+
+    @Test
+    fun offlineKeepsLastReadAndReconnectRefreshesTheOtherReadersChange() {
+        val title = "重新联网检查"
+        val id = create(title, 13)
+        openReminders(id, title)
+        val network = requireNotNull(instrumentation.targetContext.getSystemService(ConnectivityManager::class.java))
+        assertEquals("disabled", airplaneMode("").trim())
+        compose.waitUntil(20_000) { network.activeNetwork != null }
+        val initial = instant(readRows().getValue(id))
+        try {
+            qa("l06?action=offline")
+            airplaneMode("enable")
+            compose.waitUntil(15_000) { network.activeNetwork == null }
+            // Only the observer can reach the fixed API while the device is disconnected.
+            request("calendar/reminders/$id/dismiss", JSONObject())
+            assertEquals("Dismissed", readRows().getValue(id).getString("status"))
+            compose.onNodeWithContentDescription("刷新").performClick()
+            list.performScrollToKey(id)
+            compose.onNodeWithText(title).assertIsDisplayed()
+            assertTrue(appReads(id, "Dismissed").isEmpty())
+            observe("offline-before-reconnect", "activeNetwork" to false, "id" to id, "lastReadUtc" to initial.toString())
+        } finally {
+            qa("l06?action=online")
+            airplaneMode("disable")
+            compose.waitUntil(30_000) { network.activeNetwork != null }
+        }
+        val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+        compose.waitUntil(20_000) { appReads(id, "Dismissed").isNotEmpty() || android.os.SystemClock.elapsedRealtime() >= deadline }
+        assertTrue("No refreshed GET for dismissed row $id after the emulator reconnected", appReads(id, "Dismissed").isNotEmpty())
+        compose.waitUntil(10_000) { position(id) == -1 }
+        compose.onNodeWithText("历史").performClick()
+        assertCardText(id, "已忽略")
+        assertTrue(writes(id).isEmpty())
+    }
+
+    private fun airplaneMode(command: String): String {
+        val fd = instrumentation.uiAutomation.executeShellCommand("cmd connectivity airplane-mode $command")
+        return ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use { it.readText() }
     }
 }

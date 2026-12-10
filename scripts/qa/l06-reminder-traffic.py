@@ -1,0 +1,133 @@
+"""Record reminder operations and inject selected failures before a real loopback Test API."""
+
+import http.client
+import json
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+
+class Traffic:
+    def __init__(self, output):
+        self.output = output
+        self.lock = threading.Lock()
+        self.case = None
+        self.fault = None
+        self.events = []
+
+    def reset(self, case):
+        with self.lock:
+            self.case = case
+            self.events.clear()
+            self.fault = None
+
+    def control(self, mode):
+        with self.lock:
+            if mode in ("fail-write", "fail-read", "offline", "online"):
+                self.fault = None if mode == "online" else mode
+            elif mode != "summary":
+                raise ValueError("Unknown reminder fixture action")
+            return {"case": self.case, "events": self.events.copy()}
+
+    def intercept(self, method, reader):
+        with self.lock:
+            if reader:
+                return False
+            if self.fault == "offline":
+                return True
+            if self.fault == {"GET": "fail-read", "POST": "fail-write"}[method]:
+                self.fault = None
+                return True
+            return False
+
+    def record(self, event):
+        with self.lock:
+            event["case"] = self.case
+            self.events.append(event)
+            self.output.write(json.dumps(event, ensure_ascii=False) + "\n")
+            self.output.flush()
+
+
+class ReminderHandler(BaseHTTPRequestHandler):
+    # In particular, never log the login exchange or the request headers.
+    def log_message(self, format, *args):
+        pass
+
+    def do_GET(self):
+        self.forward()
+
+    def do_POST(self):
+        self.forward()
+
+    def respond(self, status, body, media_type):
+        self.send_response(status)
+        self.send_header("Content-Type", media_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def forward(self):
+        url = urlsplit(self.path)
+        if url.scheme or url.netloc or not url.path.startswith("/"):
+            self.send_error(400)
+            return
+        query = parse_qs(url.query)
+        traffic = self.server.traffic
+        if url.path == "/__qa/l06":
+            try:
+                result = traffic.control(query.get("action", ["summary"])[0])
+            except ValueError:
+                self.send_error(400)
+                return
+            self.respond(200, json.dumps(result).encode(), "application/json")
+            return
+        if url.path == "/__qa/window" and query.get("action") == ["reset"]:
+            traffic.reset(query["case"][0])
+
+        reader = self.headers.get("X-L06-Reader") == "1"
+        reminders = "/api/v1/calendar/reminders"
+        tracked = url.path == reminders or url.path.startswith(reminders + "/")
+        if tracked:
+            event = {"client": "reader" if reader else "app", "method": self.command,
+                     "path": url.path, "target": query.get("scheduledAt", [None])[0],
+                     "authenticated": bool(self.headers.get("Authorization"))}
+            if traffic.intercept(self.command, reader):
+                traffic.record({**event, "http": 503, "forwarded": False})
+                self.respond(503, b'{"code":50301,"message":"L06 fixture unavailable"}', "application/json")
+                return
+
+        if "Transfer-Encoding" in self.headers:
+            self.send_error(411)
+            return
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        headers = {k: v for k, v in self.headers.items()
+                   if k.lower() not in ("host", "connection", "accept-encoding", "x-l06-reader")}
+        upstream = http.client.HTTPConnection("127.0.0.1", self.server.upstream_port, timeout=30)
+        try:
+            upstream.request(self.command, self.path, body, headers)
+            response = upstream.getresponse()
+            data = response.read()
+            if tracked:
+                rows = []
+                if response.status == 200:
+                    result = json.loads(data).get("data")
+                    for row in result if isinstance(result, list) else [result]:
+                        if isinstance(row, dict):
+                            rows.append({k: row.get(k) for k in ("id", "status", "scheduledAt")})
+                traffic.record({**event, "http": response.status, "forwarded": True, "rows": rows})
+            self.respond(response.status, data, response.getheader("Content-Type", "application/json"))
+        finally:
+            upstream.close()
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1])
+    if not 1024 <= port <= 65535 or port == 5858:
+        raise ValueError("Expected the ephemeral test host port")
+    with Path(sys.argv[3]).open("w") as output, ThreadingHTTPServer(("127.0.0.1", 0), ReminderHandler) as server:
+        server.traffic = Traffic(output)
+        server.upstream_port = port
+        Path(sys.argv[2]).write_text(str(server.server_port))
+        server.serve_forever()

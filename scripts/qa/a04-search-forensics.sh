@@ -20,6 +20,9 @@ set_zone() {
 set_zone Asia/Shanghai
 prefix=com.pim.app.nativework
 suite="${A04_TEST_CLASSES:-$prefix.NativeCalendarNativeContentTest,$prefix.L05CalendarIsolatedAcceptanceTest,$prefix.L05CalendarRepairAcceptanceTest}"
+if [[ "$suite" == *L06ReminderAcceptanceTest* ]]; then
+  exec bash "$GITHUB_WORKSPACE/qa-harness/scripts/qa/l06-reminder-forensics.sh" "$suite"
+fi
 qa=app/build/outputs/qa
 mkdir -p "$qa/calendar-jvm"
 cp "$PIM_ANDROID_UPLOAD_QA_ROOT/fixture.json" "$qa/fixture.json"

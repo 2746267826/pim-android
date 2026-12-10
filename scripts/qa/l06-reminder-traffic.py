@@ -3,6 +3,7 @@
 import http.client
 import json
 import socket
+import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 class Traffic:
     def __init__(self, output):
         self.output = output
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.case = None
         self.fault = None
         self.events = []
@@ -26,6 +27,24 @@ class Traffic:
 
     def control(self, mode):
         with self.lock:
+            if mode in ("wan-off", "wan-on"):
+                blocked = mode == "wan-off"
+                return_code, output = set_wan_blocked(blocked)
+                self.record({
+                    "client": "fixture",
+                    "method": "CONTROL",
+                    "path": mode,
+                    "http": 0,
+                    "forwarded": False,
+                    "rc": return_code,
+                    "output": output,
+                })
+                return {
+                    "case": self.case,
+                    "wanBlocked": blocked,
+                    "rc": return_code,
+                    "output": output,
+                }
             if mode in ("fail-write", "fail-read", "drop-write-response", "offline", "online"):
                 self.fault = None if mode == "online" else mode
             elif mode != "summary":
@@ -52,6 +71,31 @@ class Traffic:
             self.events.append(event)
             self.output.write(json.dumps(event, ensure_ascii=False) + "\n")
             self.output.flush()
+
+
+def adb_shell(arguments):
+    try:
+        result = subprocess.run(
+            ["adb", "shell", *arguments],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 127, str(exc)
+    return result.returncode, (result.stdout + result.stderr).strip()
+
+
+def set_wan_blocked(blocked):
+    """Cut only the emulator WAN path; loopback and the adb reverse stay up."""
+    operation = "-I" if blocked else "-D"
+    command = ["iptables", "-w", operation, "OUTPUT", "!", "-o", "lo", "-j", "DROP"]
+    return_code, output = adb_shell(command)
+    if return_code != 0:
+        return_code, output = adb_shell(["su", "0", *command])
+    # IPv6 is best-effort; validation and the local API use the IPv4 loopback.
+    adb_shell(["ip6tables", "-w", operation, "OUTPUT", "!", "-o", "lo", "-j", "DROP"])
+    return return_code, output
 
 
 class ReminderHandler(BaseHTTPRequestHandler):

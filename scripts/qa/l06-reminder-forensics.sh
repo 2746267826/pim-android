@@ -15,6 +15,15 @@ adb reverse "tcp:$QA_PORT" "tcp:$QA_PORT"
 adb shell svc data disable >/dev/null 2>&1 || true
 adb shell settings put global mobile_data 0 >/dev/null 2>&1 || true
 adb shell cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 || true
+{
+  echo "adb-id=$(adb shell id 2>&1)"
+  echo "su-id=$(adb shell su 0 id 2>&1 || true)"
+  echo "iptables=$(adb shell which iptables 2>&1 || true)"
+} > "$qa/adb-root.txt"
+for _ in $(seq 1 30); do
+  adb shell dumpsys connectivity | grep -q 'Active default network: none' || break
+  sleep 2
+done
 adb shell dumpsys connectivity > "$qa/connectivity-before.txt" || true
 port_file="$PIM_ANDROID_UPLOAD_QA_ROOT/reminder-port"
 python3 "$GITHUB_WORKSPACE/qa-harness/scripts/qa/l06-reminder-traffic.py" \

@@ -2,6 +2,7 @@ package com.pim.app.ui.settings
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
@@ -16,6 +17,9 @@ import com.pim.app.schedule.ScheduleCacheStore
 import com.pim.app.schedule.ScheduleCacheWindow
 import com.pim.app.schedule.ScheduleCacheDocument
 import com.pim.app.status.PermissionStatusSnapshot
+import com.pim.app.status.CollectionPermissionAccess
+import com.pim.app.status.CollectionPermissionKind
+import com.pim.app.status.collectionPermissions
 import com.pim.app.mobile.sync.MobileSyncScheduler
 import com.pim.app.mobile.usage.UsageAccessChecker
 import com.pim.app.permissions.PermissionStatusRepository
@@ -60,6 +64,8 @@ import com.pim.app.mobile.diagnostics.DiagnosticOperations
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.recovery.RunningStateRestorer
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import androidx.lifecycle.viewModelScope
 import okhttp3.RequestBody
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,6 +75,7 @@ class SettingsServerMutationTest {
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var context: Context
     private val cacheDirs = mutableListOf<File>()
+    private val viewModelJobs = mutableListOf<Job>()
 
     @Before
     fun setUp() {
@@ -90,9 +97,15 @@ class SettingsServerMutationTest {
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
-        cacheDirs.forEach { it.deleteRecursively() }
-        cacheDirs.clear()
+        try {
+            viewModelJobs.forEach { it.cancel() }
+            await(10_000) { viewModelJobs.all { it.isCompleted } }
+            assertTrue("Settings work must finish before resetting its dispatcher", viewModelJobs.all { it.isCompleted })
+        } finally {
+            Dispatchers.resetMain()
+            cacheDirs.forEach { it.deleteRecursively() }
+            cacheDirs.clear()
+        }
     }
 
     @Test
@@ -802,6 +815,73 @@ class SettingsServerMutationTest {
     }
 
     @Test
+    fun notificationMasterSwitchOffBlocksContinuousCollectionStart() {
+        val fixture = fixture()
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        fixture.viewModel.setContinuousCollectionEnabled(false)
+        shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager =
+            application.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        shadowOf(notificationManager).setNotificationsEnabled(false)
+        drainStartedServices(application)
+
+        fixture.viewModel.setContinuousCollectionEnabled(true)
+
+        val state = fixture.viewModel.state.value
+        val notification = state.permissions.collectionPermissions()
+            .single { it.kind == CollectionPermissionKind.NOTIFICATION }
+        assertEquals(CollectionPermissionAccess.RESTRICTED, notification.access)
+        assertTrue(state.collectionStatus.orEmpty().contains("通知"))
+        assertTrue(state.collectionStatus.orEmpty().contains("受限"))
+        assertNull("notification master off must block service start", shadowOf(application).nextStartedService)
+    }
+
+    @Test
+    fun notificationMasterSwitchOffBlocksPresetReloadOfRunningCollection() {
+        val fixture = fixture()
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val notificationManager =
+            application.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        shadowOf(notificationManager).setNotificationsEnabled(false)
+        drainStartedServices(application)
+
+        fixture.viewModel.applyTrackingPreset("standard")
+
+        val state = fixture.viewModel.state.value
+        val notification = state.permissions.collectionPermissions()
+            .single { it.kind == CollectionPermissionKind.NOTIFICATION }
+        assertEquals(CollectionPermissionAccess.RESTRICTED, notification.access)
+        assertTrue(state.collectionStatus.orEmpty().contains("受限"))
+        assertNull("preset reload must not bypass notification restriction", shadowOf(application).nextStartedService)
+    }
+
+    @Test
+    fun notificationCheckFailureBlocksContinuousCollectionStart() {
+        val base = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(base).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val failingContext = object : ContextWrapper(base) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.NOTIFICATION_SERVICE) null else super.getSystemService(name)
+        }
+        val permissionRepository = PermissionStatusRepository(
+            failingContext,
+            UsageAccessChecker(failingContext),
+        )
+        val fixture = fixture(permissionStatusRepository = permissionRepository)
+        fixture.viewModel.setContinuousCollectionEnabled(false)
+        drainStartedServices(base)
+
+        fixture.viewModel.setContinuousCollectionEnabled(true)
+
+        val state = fixture.viewModel.state.value
+        val notification = state.permissions.collectionPermissions()
+            .single { it.kind == CollectionPermissionKind.NOTIFICATION }
+        assertEquals(CollectionPermissionAccess.CHECK_FAILED, notification.access)
+        assertTrue(state.collectionStatus.orEmpty().contains("检查失败"))
+        assertNull("check failure must block service start", shadowOf(base).nextStartedService)
+    }
+
+    @Test
     fun missingRecommendedPermissionDoesNotBlockCollection() {
         val fixture = fixture()
         val application = ApplicationProvider.getApplicationContext<Application>()
@@ -817,6 +897,40 @@ class SettingsServerMutationTest {
         val intent = shadowOf(application).nextStartedService
         assertNotNull("service must start when only recommended permission is missing", intent)
         assertEquals(ForegroundLocationController.ACTION_START_COLLECTION, intent?.action)
+    }
+
+    @Test
+    fun resumeShowsThePermissionSnapshotThatActuallyBlockedOrStartedRecovery() {
+        val base = ApplicationProvider.getApplicationContext<Application>()
+        var failNotificationRead = false
+        var nextDecisionFails = true
+        val system = object : ContextWrapper(base) {
+            override fun getSystemService(name: String): Any? =
+                if (failNotificationRead && name == Context.NOTIFICATION_SERVICE) null else super.getSystemService(name)
+        }
+        val repo = PermissionStatusRepository(system, UsageAccessChecker(system))
+        val fixture = fixture(
+            permissionStatusRepository = repo,
+            onEnsureRunningState = { failNotificationRead = nextDecisionFails },
+        )
+        fixture.trackingSettings.setContinuousCollectionEnabled(true)
+        drainStartedServices(base)
+        fixture.viewModel.onResume()
+        await(5_000) { fixture.viewModel.state.value.collectionStatus.orEmpty().contains("权限") }
+
+        val blocked = fixture.viewModel.state.value
+        val notification = blocked.permissions.collectionPermissions().single { it.kind == CollectionPermissionKind.NOTIFICATION }
+        assertEquals(CollectionPermissionAccess.CHECK_FAILED, notification.access)
+        assertTrue(blocked.collectionStatus.orEmpty().contains("检查失败"))
+        assertTrue(blocked.continuousCollectionEnabled)
+        assertNull(shadowOf(base).nextStartedService)
+
+        nextDecisionFails = false
+        fixture.viewModel.onResume()
+        await(5_000) { fixture.viewModel.state.value.collectionStatus == "已请求恢复持续采集。" }
+        val restored = fixture.viewModel.state.value.permissions.collectionPermissions().single { it.kind == CollectionPermissionKind.NOTIFICATION }
+        assertEquals(CollectionPermissionAccess.GRANTED, restored.access)
+        assertEquals(ForegroundLocationController.ACTION_START_COLLECTION, shadowOf(base).nextStartedService?.action)
     }
 
     @Test
@@ -1077,7 +1191,8 @@ class SettingsServerMutationTest {
         onEnsureRunningState: () -> Unit = {},
         isServiceRunning: () -> Boolean = { ForegroundLocationService.isRunning() },
         cleanerThrows: Boolean = false,
-        loginTransport: ServerBoundLoginTransport? = null
+        loginTransport: ServerBoundLoginTransport? = null,
+        permissionStatusRepository: PermissionStatusRepository? = null,
     ): Fixture {
         val cacheDir = File(context.filesDir, "settings-cache-test-" + System.nanoTime())
         cacheDir.mkdirs()
@@ -1125,7 +1240,7 @@ class SettingsServerMutationTest {
             monotonicNanos = { 0L }
         )
         val mobileSyncScheduler = MobileSyncScheduler(context, trackingSettings)
-        val permissionStatusRepository = PermissionStatusRepository(
+        val permissionRepository = permissionStatusRepository ?: PermissionStatusRepository(
             context,
             UsageAccessChecker(context)
         )
@@ -1139,7 +1254,7 @@ class SettingsServerMutationTest {
         ) { System.currentTimeMillis() }
         val runningStateRestorer = RunningStateRestorer(
             trackingSettingsStore = trackingSettings,
-            permissionStatusRepository = permissionStatusRepository,
+            permissionStatusRepository = permissionRepository,
             structuredLogRepository = structuredLogRepository,
             cancelLegacySyncWork = {},
             ensurePeriodicSync = {
@@ -1197,7 +1312,7 @@ class SettingsServerMutationTest {
             serverBoundLoginCoordinator = coordinator,
             trackingSettingsStore = trackingSettings,
             foregroundLocationController = foregroundLocationController,
-            permissionStatusRepository = permissionStatusRepository,
+            permissionStatusRepository = permissionRepository,
             connectionProbeService = probeService,
             connectionProbeStore = probeStore,
             mobileSyncScheduler = mobileSyncScheduler,
@@ -1218,6 +1333,7 @@ class SettingsServerMutationTest {
             },
             appContext = context
         )
+        viewModelJobs += requireNotNull(viewModel.viewModelScope.coroutineContext[Job])
         return Fixture(
             viewModel = viewModel,
             serverSettings = serverSettings,
@@ -1225,7 +1341,7 @@ class SettingsServerMutationTest {
             trackingSettings = trackingSettings,
             serverPreferences = serverPreferences,
             mobileSyncScheduler = mobileSyncScheduler,
-            permissionStatusRepository = permissionStatusRepository,
+            permissionStatusRepository = permissionRepository,
             probeStore = probeStore,
             diagnosticOperations = diagnosticOperations,
             webViewSiteDataCleaner = siteDataCleaner,

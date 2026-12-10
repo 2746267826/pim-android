@@ -336,6 +336,12 @@ class NetworkStatusProviderFlowTest {
             listOf(NetworkAvailability.Validated, NetworkAvailability.Restricted),
             events
         )
+        // ConnectivityManager can still return the lost default while delivering its callback.
+        assertEquals(mobileNet, cm.activeNetwork)
+        callback.onLost(mobileNet)
+        testScheduler.advanceUntilIdle()
+        assertEquals("The last network was lost; its old capabilities cannot keep it online",
+            NetworkAvailability.Unavailable, events.last())
         job.cancel()
     }
 

@@ -160,9 +160,9 @@ class ColorOsGuidanceCatalogTest {
 
         // 读得到（非 null）即说明走到了真实系统 API；具体真假由设备状态决定。
         assertNotNull(detector.ignoresBatteryOptimizations())
-        assertNotNull(detector.exactAlarmGranted())
 
         val states = detector.detectableStates(emptySet())
+        assertNotNull(states.single { it.item.key == ColorOsGuidanceCatalog.EXACT_ALARM }.detectedOk)
         assertEquals("可检测项应为三项", 3, states.size)
         assertTrue(states.all { it.item.detectability == GuidanceDetectability.DETECTABLE })
     }

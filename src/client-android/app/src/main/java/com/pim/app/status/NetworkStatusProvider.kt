@@ -27,45 +27,54 @@ class NetworkStatusProvider @Inject constructor(
             return@callbackFlow
         }
 
+        fun currentAvailability(lost: Network? = null): NetworkAvailability = safeNetworkRead {
+            val active = connectivityManager.activeNetwork
+            if (active == null || active == lost) {
+                NetworkAvailability.Unavailable
+            } else {
+                availabilityFor(hasNetwork = true, capabilities = connectivityManager.getNetworkCapabilities(active))
+            }
+        }
+
+        // A callback can race registration. Never overwrite it with an older initial sample.
+        val initialReadLock = Any()
+        var receivedCallback = false
+        fun publishCallback(value: NetworkAvailability) {
+            synchronized(initialReadLock) {
+                receivedCallback = true
+                trySend(value)
+            }
+        }
+
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                trySend(safeNetworkRead {
+                publishCallback(safeNetworkRead {
                     val caps = connectivityManager.getNetworkCapabilities(network)
                     availabilityFor(hasNetwork = true, capabilities = caps)
                 })
             }
 
             override fun onLost(network: Network) {
-                trySend(safeNetworkRead {
-                    val active = connectivityManager.activeNetwork
-                    availabilityFor(
-                        hasNetwork = active != null,
-                        capabilities = connectivityManager.getNetworkCapabilities(active)
-                    )
-                })
+                // Use a replacement default when available, never the just-lost network.
+                publishCallback(currentAvailability(lost = network))
             }
 
             override fun onCapabilitiesChanged(
                 network: Network,
                 capabilities: NetworkCapabilities
             ) {
-                trySend(availabilityFor(hasNetwork = true, capabilities = capabilities))
+                publishCallback(availabilityFor(hasNetwork = true, capabilities = capabilities))
             }
         }
-
-        val initial = safeNetworkRead {
-            val activeNetwork = connectivityManager.activeNetwork
-            availabilityFor(
-                hasNetwork = activeNetwork != null,
-                capabilities = connectivityManager.getNetworkCapabilities(activeNetwork)
-            )
-        }
-        trySend(initial)
 
         var registered = false
         try {
             connectivityManager.registerDefaultNetworkCallback(callback)
             registered = true
+            val initial = currentAvailability()
+            synchronized<Unit>(initialReadLock) {
+                if (!receivedCallback) trySend(initial)
+            }
         } catch (_: SecurityException) {
             trySend(NetworkAvailability.Unavailable)
         }

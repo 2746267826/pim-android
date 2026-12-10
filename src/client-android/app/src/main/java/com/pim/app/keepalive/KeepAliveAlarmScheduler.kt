@@ -9,6 +9,7 @@ import com.pim.app.mobile.logs.StructuredLogRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 
 /**
  * 精确闹钟的登记与取消（REQ-15）。
@@ -25,11 +26,10 @@ import javax.inject.Singleton
  */
 @Singleton
 class KeepAliveAlarmScheduler internal constructor(
-    private val alarmManager: AlarmManager?,
     private val appContext: Context,
     private val logs: StructuredLogRepository,
     private val nowUtcMillis: () -> Long,
-    private val canScheduleExactAlarms: () -> Boolean,
+    private val canScheduleExactAlarms: (AlarmManager) -> Boolean,
     private val platformSdkInt: Int
 ) : KeepAliveSchedulePort {
     @Inject
@@ -37,11 +37,10 @@ class KeepAliveAlarmScheduler internal constructor(
         @ApplicationContext context: Context,
         logs: StructuredLogRepository
     ) : this(
-        alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager,
-        appContext = context.applicationContext,
+        appContext = context,
         logs = logs,
         nowUtcMillis = System::currentTimeMillis,
-        canScheduleExactAlarms = { defaultCanScheduleExactAlarms(context) },
+        canScheduleExactAlarms = { it.canScheduleExactAlarms() },
         platformSdkInt = Build.VERSION.SDK_INT
     )
 
@@ -57,13 +56,16 @@ class KeepAliveAlarmScheduler internal constructor(
             return KeepAliveSchedulePort.Result.Disabled
         }
 
-        val manager = alarmManager ?: return KeepAliveSchedulePort.Result.Failed("系统未提供闹钟服务")
-
-        if (!canScheduleExactAlarms()) {
-            // AC-14.4：未授权必须可见，由调用方点亮红点并给引导入口。
-            logs.warn("keepalive", "无法登记精确闹钟：未获得「闹钟和提醒」权限")
-            return KeepAliveSchedulePort.Result.PermissionMissing
+        val manager = alarmService()
+        when (permissionFor(manager)) {
+            ExactAlarmPermissionState.CHECK_FAILED -> return KeepAliveSchedulePort.Result.PermissionCheckFailed
+            ExactAlarmPermissionState.DENIED -> {
+                logs.warn("keepalive", "无法登记精确闹钟：未获得「闹钟和提醒」权限")
+                return KeepAliveSchedulePort.Result.PermissionMissing
+            }
+            ExactAlarmPermissionState.GRANTED, ExactAlarmPermissionState.NOT_APPLICABLE -> Unit
         }
+        if (manager == null) return KeepAliveSchedulePort.Result.Failed("系统未提供闹钟服务")
 
         val interval = AlarmSuppressionPolicy.clampConfiguredMinutes(intervalMinutes)
         val triggerAt = nowUtcMillis() + interval * 60_000L
@@ -73,13 +75,15 @@ class KeepAliveAlarmScheduler internal constructor(
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
             logs.info("keepalive", "已登记精确闹钟：$interval 分钟后（$triggerAt）")
             KeepAliveSchedulePort.Result.Scheduled(triggerAt, interval)
-        } catch (ex: SecurityException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SecurityException) {
             // 权限在读取与登记之间被撤销时会走到这里（AC-14.3）。
-            logs.warn("keepalive", "登记精确闹钟被系统拒绝：${ex.message ?: ""}")
+            logs.warn("keepalive", "登记精确闹钟被系统拒绝")
             KeepAliveSchedulePort.Result.PermissionMissing
-        } catch (ex: Exception) {
-            logs.error("keepalive", "登记精确闹钟失败：${ex.message ?: ex::class.java.simpleName}", ex)
-            KeepAliveSchedulePort.Result.Failed(ex.message ?: ex::class.java.simpleName)
+        } catch (_: Exception) {
+            logs.error("keepalive", "登记精确闹钟失败")
+            KeepAliveSchedulePort.Result.Failed("登记精确闹钟失败")
         }
     }
 
@@ -87,9 +91,11 @@ class KeepAliveAlarmScheduler internal constructor(
     override suspend fun cancel() {
         try {
             val pendingIntent = buildPendingIntent(appContext) ?: return
-            alarmManager?.cancel(pendingIntent)
-        } catch (ex: Exception) {
-            logs.warn("keepalive", "取消精确闹钟失败：${ex.message ?: ""}")
+            alarmService()?.cancel(pendingIntent)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            logs.warn("keepalive", "取消精确闹钟失败")
         }
     }
 
@@ -100,13 +106,28 @@ class KeepAliveAlarmScheduler internal constructor(
     // 「闹钟在」，恰好掩盖 AC-21.1 要检测的「闹钟被清空」。
     // 正确做法是基于**截止时刻**判断（见 KeepAliveCoordinator.reconcile）。
 
-    /** 当前是否具备精确闹钟授权（引导页与状态区据此显示）。 */
-    override fun hasExactAlarmPermission(): Boolean = try {
-        canScheduleExactAlarms()
+    /** 每次刷新都重新取得系统服务，以便服务暂时不可用后原位重试。 */
+    private fun alarmService(): AlarmManager? = try {
+        appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+    } catch (e: CancellationException) {
+        throw e
     } catch (_: Exception) {
-        false
+        null
     }
 
+    override fun exactAlarmPermission(): ExactAlarmPermissionState = permissionFor(alarmService())
+
+    private fun permissionFor(manager: AlarmManager?): ExactAlarmPermissionState {
+        if (platformSdkInt < Build.VERSION_CODES.S) return ExactAlarmPermissionState.NOT_APPLICABLE
+        if (manager == null) return ExactAlarmPermissionState.CHECK_FAILED
+        return try {
+            if (canScheduleExactAlarms(manager)) ExactAlarmPermissionState.GRANTED else ExactAlarmPermissionState.DENIED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ExactAlarmPermissionState.CHECK_FAILED
+        }
+    }
     /** 系统是否支持精确闹钟（API 19+ 恒为真；保留判断以便引导页对不可检测项降级）。 */
     fun isExactAlarmCapable(): Boolean = platformSdkInt >= Build.VERSION_CODES.KITKAT
 
@@ -135,14 +156,5 @@ class KeepAliveAlarmScheduler internal constructor(
                 flags or PendingIntent.FLAG_IMMUTABLE
             )
         }
-
-        /** API 31+ 用系统查询结果；更低版本无需该权限。 */
-        internal fun defaultCanScheduleExactAlarms(context: Context): Boolean =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                (context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)
-                    ?.canScheduleExactAlarms() ?: false
-            } else {
-                true
-            }
     }
 }

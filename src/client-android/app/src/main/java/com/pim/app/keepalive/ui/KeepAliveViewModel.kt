@@ -10,14 +10,14 @@ import com.pim.app.keepalive.GuidanceDetector
 import com.pim.app.keepalive.KeepAliveCoordinator
 import com.pim.app.keepalive.KeepAliveHealthMonitor
 import com.pim.app.keepalive.KeepAliveLedger
-import com.pim.app.keepalive.KeepAliveScheduleOutcome
 import com.pim.app.keepalive.KeepAliveSettings
-import com.pim.app.keepalive.KeepAliveSettingsAccessor
 import com.pim.app.keepalive.KeepAliveSettingsStore
 import com.pim.app.mobile.logs.StructuredLogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,9 +43,7 @@ class KeepAliveViewModel @Inject constructor(
     private val _sectionState = MutableStateFlow(emptyKeepAliveSectionState())
     val sectionState: StateFlow<KeepAliveSectionState> = _sectionState.asStateFlow()
 
-    /** 红点文案（null = 不点亮）；状态页顶部与设置页共用同一来源。 */
-    private val _healthAlert = MutableStateFlow<String?>(null)
-    val healthAlert: StateFlow<String?> = _healthAlert.asStateFlow()
+    private var refreshJob: Job? = null
 
     private val _guidanceState = MutableStateFlow(
         GuidanceScreenState(detectable = emptyList(), manual = emptyList(), jumpFailed = false)
@@ -58,16 +56,23 @@ class KeepAliveViewModel @Inject constructor(
 
     /** 重新读取全部状态（进入页面 / 返回前台时调用）。 */
     fun refresh() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        if (_sectionState.value.readState == KeepAliveSectionReadState.Failed) {
+            _sectionState.value = emptyKeepAliveSectionState()
+        }
+        refreshJob = viewModelScope.launch {
             try {
+                val exactAlarm = permissionChecker.state()
+                if (exactAlarm == ExactAlarmPermissionState.CHECK_FAILED) {
+                    publishReadFailure()
+                    return@launch
+                }
                 val settings = settingsStore.read()
                 val lastWake = ledger.lastFulfillmentAtUtc()
                 val configured = settings.configuredIntervalMinutes
                 val effective = settings.effectiveIntervalMinutes
 
-                _healthAlert.value = health.summaryText()
-
-                _sectionState.value = KeepAliveSectionState(
+                val section = KeepAliveSectionState(
                     enabled = settings.enabled,
                     configuredIntervalMinutes = configured,
                     effectiveIntervalMinutes = effective,
@@ -76,30 +81,36 @@ class KeepAliveViewModel @Inject constructor(
                     } else {
                         null
                     },
-                    exactAlarmGranted = guidanceDetector.exactAlarmGranted(),
+                    exactAlarmGranted = exactAlarm.granted,
                     standbyBucketLabel = guidanceDetector.standbyBucketLabel(),
                     ignoresBatteryOptimizations = guidanceDetector.ignoresBatteryOptimizations(),
                     lastWakeAtUtcMillis = lastWake,
                     healthAlert = health.summaryText(),
-                    scheduleStatusText = scheduleStatusText(settings)
+                    scheduleStatusText = scheduleStatusText(settings, exactAlarm),
+                    readState = KeepAliveSectionReadState.Loaded,
                 )
 
-                _guidanceState.value = GuidanceScreenState(
-                    detectable = guidanceDetector.detectableStates(settings.completedGuidanceKeys),
+                val guidance = GuidanceScreenState(
+                    detectable = guidanceDetector.detectableStates(settings.completedGuidanceKeys, exactAlarm),
                     manual = guidanceDetector.manualStates(settings.completedGuidanceKeys),
                     jumpFailed = _guidanceState.value.jumpFailed,
                     jumpFailedKey = _guidanceState.value.jumpFailedKey
                 )
+                ensureActive()
+                _guidanceState.value = guidance
+                _sectionState.value = section
             } catch (ex: CancellationException) {
                 throw ex
-            } catch (ex: Exception) {
-                // REQ-28：取数失败必须有可见出口。
-                logs.error("keepalive", "读取保活设置失败：${ex.message ?: ""}", ex)
-                _sectionState.value = _sectionState.value.copy(
-                    healthAlert = "读取保活设置失败：${ex.message ?: "未知错误"}"
-                )
+            } catch (_: Exception) {
+                publishReadFailure()
             }
         }
+    }
+
+    private suspend fun publishReadFailure() {
+        _sectionState.value = failedKeepAliveSectionState()
+        _guidanceState.value = GuidanceScreenState(detectable = emptyList(), manual = emptyList(), jumpFailed = false)
+        logs.error("keepalive", "读取保活状态失败")
     }
 
     /**
@@ -120,7 +131,7 @@ class KeepAliveViewModel @Inject constructor(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                logs.error("keepalive", "切换保活总开关失败：${ex.message ?: ""}", ex)
+                logs.error("keepalive", "切换保活总开关失败")
                 refresh()
             }
         }
@@ -136,7 +147,7 @@ class KeepAliveViewModel @Inject constructor(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                logs.error("keepalive", "调整保活节奏失败：${ex.message ?: ""}", ex)
+                logs.error("keepalive", "调整保活节奏失败")
                 refresh()
             }
         }
@@ -154,7 +165,7 @@ class KeepAliveViewModel @Inject constructor(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                logs.warn("keepalive", "打开引导项设置失败（$key）：${ex.message ?: ""}")
+                logs.warn("keepalive", "打开引导项设置失败")
                 false
             }
 
@@ -178,7 +189,7 @@ class KeepAliveViewModel @Inject constructor(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                logs.error("keepalive", "记录引导完成状态失败：${ex.message ?: ""}", ex)
+                logs.error("keepalive", "记录引导完成状态失败")
             }
         }
     }
@@ -190,12 +201,10 @@ class KeepAliveViewModel @Inject constructor(
      * 会在「有权限但闹钟其实没登记上」时谎报健康（独立 review 指出）。
      * 现在依据持久化的预定时刻判断是否真的登记过；已过期则提示会重建。
      */
-    private fun scheduleStatusText(settings: KeepAliveSettings): String = when {
+    private fun scheduleStatusText(settings: KeepAliveSettings, exactAlarm: ExactAlarmPermissionState): String = when {
         !settings.enabled -> "已关闭"
-        permissionChecker.state() == ExactAlarmPermissionState.DENIED ->
+        exactAlarm == ExactAlarmPermissionState.DENIED ->
             "未登记（缺少「闹钟和提醒」权限）"
-        permissionChecker.state() == ExactAlarmPermissionState.NOT_APPLICABLE ->
-            "本设备不支持精确闹钟"
         settings.pendingScheduledAtUtcMillis == null ->
             "尚未登记（打开后会立即登记）"
         else -> "已登记（下次叫醒 ${formatWakeTime(settings.pendingScheduledAtUtcMillis)}）"
@@ -219,5 +228,16 @@ private fun emptyKeepAliveSectionState(): KeepAliveSectionState = KeepAliveSecti
     ignoresBatteryOptimizations = null,
     lastWakeAtUtcMillis = null,
     healthAlert = null,
-    scheduleStatusText = "读取中…"
+    scheduleStatusText = "读取中…",
+    readState = KeepAliveSectionReadState.Loading,
 )
+
+private fun failedKeepAliveSectionState(): KeepAliveSectionState = emptyKeepAliveSectionState().copy(
+    standbyBucketLabel = "无法读取",
+    healthAlert = keepAliveReadFailureText(),
+    scheduleStatusText = "无法读取",
+    readState = KeepAliveSectionReadState.Failed,
+)
+
+/** 保活取数失败的用户可见文案；不拼接异常信息，避免泄露路径或内部字段。 */
+internal fun keepAliveReadFailureText(): String = "保活状态暂时无法读取，请稍后重试"

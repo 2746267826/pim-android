@@ -8,19 +8,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso.pressBack
 import com.pim.app.MainActivity
 import com.pim.app.ui.theme.PimTheme
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -52,6 +57,43 @@ class PimRootScreenNavTest {
         for (tag in listOf("location", "tracks", "schedule", "status")) composeTestRule.onNodeWithTag("pim-more-$tag").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("pim-more-location").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("location-status-section").assertIsDisplayed()
+    }
+
+    @Test
+    fun todayCollectionHealthEntryOpensStatusCenterAndBackReturnsToToday() {
+        val content = composeTestRule.onNodeWithTag("today-native-business-content")
+        fun position() = content.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        content.performScrollToNode(hasText("查看全部日程"))
+        val readingPosition = position()
+        assertTrue("The fixture must move away from the top before opening Status Center", readingPosition > 0f)
+        composeTestRule.onNodeWithText("查看全部日程").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("today-local-status").assertIsDisplayed().performClick()
+
+        composeTestRule.onNodeWithText("状态中心").assertIsDisplayed()
+        composeTestRule.onNodeWithText("采集健康").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("status-permission-notification")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        pressBack()
+
+        composeTestRule.onNodeWithTag("today-local-status").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("today-pending-total").assertIsDisplayed()
+        composeTestRule.onNodeWithText("查看全部日程").assertIsDisplayed()
+        val restoredPosition = position()
+        android.util.Log.i("P04Acceptance", "Today list position before=$readingPosition restored=$restoredPosition")
+        assertEquals("Today must restore its list position", readingPosition, restoredPosition, 0.0001f)
+    }
+
+    @Test
+    fun statusOpenedFromMoreReturnsToMore() {
+        composeTestRule.onNodeWithTag("pim-nav-more").performClick()
+        composeTestRule.onNodeWithTag("pim-more-status").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("状态中心").assertIsDisplayed()
+
+        pressBack()
+
+        composeTestRule.onNodeWithTag("pim-more-status").assertIsDisplayed()
     }
 }
 

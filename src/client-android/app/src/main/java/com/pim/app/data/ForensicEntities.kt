@@ -125,11 +125,15 @@ interface ForensicEventDao {
         """
         SELECT * FROM mobile_forensic_events
         WHERE event_type = :eventType
-        ORDER BY occurred_at_utc DESC
+          AND (occurred_at_utc < :beforeUtc OR (occurred_at_utc = :beforeUtc AND id < :beforeId))
+        ORDER BY occurred_at_utc DESC, id DESC
         LIMIT :limit
         """
     )
-    suspend fun recentByType(eventType: String, limit: Int): List<ForensicEventEntity>
+    suspend fun recentByType(
+        eventType: String, limit: Int,
+        beforeUtc: Long = Long.MAX_VALUE, beforeId: Long = Long.MAX_VALUE,
+    ): List<ForensicEventEntity>
 
     /**
      * 时间清理（AC-6.2）：超过 30 天的条目**不论是否已上传**都移除。

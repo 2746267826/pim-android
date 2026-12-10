@@ -125,14 +125,16 @@ data class GuidanceItemState(
     /** 可检测项的自动读数；手动项为 null。 */
     val detectedOk: Boolean?,
     /** 手动项是否已被用户勾选「我已完成」。 */
-    val manuallyCompleted: Boolean
+    val manuallyCompleted: Boolean,
+    val applicable: Boolean = true,
 ) {
     /** 是否已就绪（可检测项按读数、手动项按勾选）。 */
     val satisfied: Boolean
-        get() = detectedOk ?: manuallyCompleted
+        get() = !applicable || (detectedOk ?: manuallyCompleted)
 
     /** 状态文案（AC-26.1 简体中文）。 */
     fun statusText(): String = when {
+        !applicable -> "本系统无需单独授权"
         detectedOk == true -> "已就绪"
         detectedOk == false -> "需要处理"
         manuallyCompleted -> "已标记完成"

@@ -23,7 +23,8 @@ object KeepAliveTestDoubles {
 
         override suspend fun cancel() = Unit
 
-        override fun hasExactAlarmPermission(): Boolean = permission
+        override fun exactAlarmPermission() =
+            if (permission) ExactAlarmPermissionState.GRANTED else ExactAlarmPermissionState.DENIED
     }
 
     /** 通知端口替身（不碰通知栏）。 */

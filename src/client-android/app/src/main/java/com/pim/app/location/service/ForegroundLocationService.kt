@@ -1,16 +1,13 @@
 package com.pim.app.location.service
 
-import android.Manifest
 import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.Priority
@@ -47,6 +44,7 @@ import com.pim.app.schedule.ScheduleWindowSelector
 import com.pim.app.settings.TrackingSettings
 import com.pim.app.settings.TrackingSettingsStore
 import com.pim.app.settings.toTrackingPolicy
+import com.pim.app.permissions.PermissionStatusRepository
 import com.pim.app.status.QueueStatusRepository
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.Instant
@@ -74,6 +72,7 @@ import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class ForegroundLocationService : Service() {
+    @Inject lateinit var permissionStatusRepository: PermissionStatusRepository
     @Inject lateinit var trackingSettingsStore: TrackingSettingsStore
     @Inject lateinit var motionSignalRepository: MotionSignalRepository
     @Inject lateinit var scheduleWindowRepository: ScheduleWindowRepository
@@ -288,14 +287,14 @@ class ForegroundLocationService : Service() {
         if (enableCollection && persistCollectionIntentBeforePrerequisites) {
             trackingSettingsStore.setContinuousCollectionEnabled(true)
         }
-        if (!hasRequiredLocationPermissions()) {
-            lastDroppedReason = "缺少精确或后台定位权限"
+        if (!permissionStatusRepository.canStartCollection()) {
+            lastDroppedReason = "采集必需权限未就绪"
             applyDecision(
                 currentDecision.copy(
                     mode = LocationPolicyMode.Off,
                     requestIntervalMillis = 0L,
                     nextExpectedLocationAtMillis = Long.MAX_VALUE,
-                    reason = "缺少精确或后台定位权限",
+                    reason = "采集必需权限未就绪",
                     scheduleLowFrequency = false
                 ),
                 isRunning = false
@@ -463,7 +462,7 @@ class ForegroundLocationService : Service() {
         val settings = trackingSettingsStore.read()
         if (settings.continuousCollectionEnabled &&
             automaticLoopJob?.isActive != true &&
-            hasRequiredLocationPermissions()
+            permissionStatusRepository.canStartCollection()
         ) {
             initializeAutomaticRuntime(settings)
             startAutomaticLoop()
@@ -978,19 +977,6 @@ class ForegroundLocationService : Service() {
             } ?: 0L,
             highSpeedSinceElapsedRealtimeMillis = highSpeedSince
         )
-    }
-
-    private fun hasRequiredLocationPermissions(): Boolean {
-        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-        val background = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_BACKGROUND_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-        return fine == PackageManager.PERMISSION_GRANTED && background
     }
 
     private fun nextExpectedLocationText(decision: PolicyDecision): String {

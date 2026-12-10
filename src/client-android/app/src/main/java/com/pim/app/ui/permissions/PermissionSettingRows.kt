@@ -1,6 +1,9 @@
 package com.pim.app.ui.permissions
 
+import com.pim.app.status.CollectionPermissionKind
+import com.pim.app.status.CollectionPermissionState
 import com.pim.app.status.PermissionStatusSnapshot
+import com.pim.app.status.collectionPermissions
 
 /**
  * 工单 04：勿扰访问权限的 issue code。
@@ -14,51 +17,25 @@ data class PermissionSettingRow(
     val issueCode: String,
     val title: String,
     val granted: Boolean,
-    val isHardBlock: Boolean
+    val isHardBlock: Boolean,
+    val collectionState: CollectionPermissionState? = null,
 )
 
-fun permissionSettingRows(snapshot: PermissionStatusSnapshot): List<PermissionSettingRow> = listOf(
-    PermissionSettingRow(
-        issueCode = "notification-permission-missing",
-        title = "通知权限",
-        granted = snapshot.notificationGranted,
-        isHardBlock = true
-    ),
-    PermissionSettingRow(
-        issueCode = "foreground-location-missing",
-        title = "精确定位权限",
-        granted = snapshot.preciseLocationGranted,
-        isHardBlock = true
-    ),
-    PermissionSettingRow(
-        issueCode = "background-location-missing",
-        title = "后台定位权限",
-        granted = snapshot.backgroundLocationGranted,
-        isHardBlock = true
-    ),
-    PermissionSettingRow(
-        issueCode = "usage-access-missing",
-        title = "使用情况权限",
-        granted = snapshot.usageAccessGranted,
-        isHardBlock = false
-    ),
-    PermissionSettingRow(
-        issueCode = "activity-recognition-missing",
-        title = "运动识别权限",
-        granted = snapshot.activityRecognitionGranted,
-        isHardBlock = false
-    ),
-    PermissionSettingRow(
-        issueCode = DND_ACCESS_ISSUE_CODE,
-        title = "勿扰访问权限",
-        granted = snapshot.doNotDisturbAccessGranted,
-        // 非采集必需：不授权只是日程静音不可用（工单 04 E3.3），不阻塞采集
-        isHardBlock = false
-    ),
-    PermissionSettingRow(
-        issueCode = "battery-optimization-missing",
-        title = "电池优化豁免",
-        granted = snapshot.batteryOptimizationGranted,
-        isHardBlock = false
-    )
-)
+fun permissionSettingRows(snapshot: PermissionStatusSnapshot): List<PermissionSettingRow> = buildList {
+    snapshot.collectionPermissions().forEach { permission ->
+        val kind = permission.kind
+        if (kind == CollectionPermissionKind.BATTERY_OPTIMIZATION) {
+            // Keep the independent schedule-mute permission in its existing Settings position.
+            add(PermissionSettingRow(DND_ACCESS_ISSUE_CODE, "勿扰访问权限", snapshot.doNotDisturbAccessGranted, false))
+        }
+        val title = when (kind) {
+            CollectionPermissionKind.NOTIFICATION -> "通知权限"
+            CollectionPermissionKind.PRECISE_LOCATION -> "精确定位权限"
+            CollectionPermissionKind.BACKGROUND_LOCATION -> "后台定位权限"
+            CollectionPermissionKind.USAGE_ACCESS -> "使用情况权限"
+            CollectionPermissionKind.ACTIVITY_RECOGNITION -> "运动识别权限"
+            CollectionPermissionKind.BATTERY_OPTIMIZATION -> "电池优化豁免"
+        }
+        add(PermissionSettingRow(kind.issueCode, title, permission.isReady, kind.required, permission))
+    }
+}

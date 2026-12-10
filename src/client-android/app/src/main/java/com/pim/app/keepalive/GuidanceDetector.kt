@@ -32,18 +32,7 @@ class GuidanceDetector @Inject constructor(
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         power?.isIgnoringBatteryOptimizations(context.packageName)
     } catch (ex: Exception) {
-        logs.warn("keepalive", "读取电池优化状态失败：${ex.message ?: ""}")
-        null
-    }
-
-    /** 精确闹钟权限是否已授予。 */
-    suspend fun exactAlarmGranted(): Boolean? = try {
-        when (exactAlarmChecker.state()) {
-            ExactAlarmPermissionState.GRANTED -> true
-            ExactAlarmPermissionState.DENIED -> false
-            ExactAlarmPermissionState.NOT_APPLICABLE -> null
-        }
-    } catch (ex: Exception) {
+        logs.warn("keepalive", "读取电池优化状态失败")
         null
     }
 
@@ -54,7 +43,7 @@ class GuidanceDetector @Inject constructor(
         if (bucket == null || bucket == 0) {
             logs.warn(
                 "keepalive",
-                "读取待机桶未取得有效值：${reading.failureReason ?: "no-value"}",
+                "读取待机桶未取得有效值",
                 mapOf(
                     "source" to reading.source,
                     "rawValue" to bucket
@@ -63,7 +52,7 @@ class GuidanceDetector @Inject constructor(
             null
         } else bucketOf(bucket)
     } catch (ex: Exception) {
-        logs.warn("keepalive", "读取待机桶失败：${ex.message ?: ""}")
+        logs.warn("keepalive", "读取待机桶失败")
         null
     }
 
@@ -78,15 +67,23 @@ class GuidanceDetector @Inject constructor(
     }
 
     /** 组装引导页的可检测项状态（AC-23.2）。 */
-    suspend fun detectableStates(completedKeys: Set<String>): List<GuidanceItemState> =
+    suspend fun detectableStates(
+        completedKeys: Set<String>,
+        exactAlarm: ExactAlarmPermissionState = exactAlarmChecker.state(),
+    ): List<GuidanceItemState> =
         ColorOsGuidanceCatalog.detectable.map { item ->
             val detected = when (item.key) {
-                ColorOsGuidanceCatalog.EXACT_ALARM -> exactAlarmGranted()
+                ColorOsGuidanceCatalog.EXACT_ALARM -> exactAlarm.granted
                 ColorOsGuidanceCatalog.BATTERY_OPTIMIZATION -> ignoresBatteryOptimizations()
                 ColorOsGuidanceCatalog.STANDBY_BUCKET -> standbyBucketIsActive()
                 else -> null
             }
-            GuidanceItemState(item = item, detectedOk = detected, manuallyCompleted = false)
+            GuidanceItemState(
+                item = item,
+                detectedOk = detected,
+                manuallyCompleted = false,
+                applicable = item.key != ColorOsGuidanceCatalog.EXACT_ALARM || exactAlarm != ExactAlarmPermissionState.NOT_APPLICABLE,
+            )
         }
 
     /** 组装引导页的手动项状态（AC-23.3：勾选后记住）。 */
@@ -104,8 +101,7 @@ class GuidanceDetector @Inject constructor(
         val reading = StandbyBucketProbe.read(context)
         val bucket = reading.rawValue
         if (bucket != null && bucket != 0) return bucketOf(bucket)
-        val reason = reading.failureReason ?: reading.source
-        return "无法读取（${reason.take(120)}）"
+        return "无法读取"
     }
 
     companion object {

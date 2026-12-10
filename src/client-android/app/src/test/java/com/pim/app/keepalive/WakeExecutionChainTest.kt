@@ -37,6 +37,7 @@ class WakeExecutionChainTest {
     /** 记录调用顺序的环境替身。 */
     private class FakeEnvironment(
         var paused: Boolean = false,
+        var requiredPermissionsReady: Boolean = true,
         var manualSession: Boolean = false,
         var serviceRunning: Boolean = false,
         var startSucceeds: Boolean = true,
@@ -44,6 +45,8 @@ class WakeExecutionChainTest {
         var fallbackCaptures: Boolean = true
     ) : WakeEnvironment {
         val calls = mutableListOf<String>()
+
+        override fun hasRequiredCollectionPermissions() = requiredPermissionsReady
 
         override suspend fun isPaused(): Boolean {
             calls += "isPaused"
@@ -94,7 +97,40 @@ class WakeExecutionChainTest {
         }
     }
 
+    @Test
+    fun blockedPermissionsSkipAutomaticStartAndFallbackWithoutRaisingAHealthAlert() = runTest {
+        val env = FakeEnvironment(requiredPermissionsReady = false)
+        val (execution, _, store) = chain(env)
+        val result = execution.execute(now)
+        assertEquals(AlarmOutcomes.NOT_EXECUTED, result.outcome)
+        assertNull(result.actualAtUtcMillis)
+        assertFalse("startForegroundService" in env.calls)
+        assertFalse("captureSinglePointFallback" in env.calls)
+        assertEquals(0, store.current.consecutiveWakeFailures)
+    }
+
     private val now = 1_700_000_000_000L
+
+    @Test
+    fun deliveredTimeAndExecutionStartRemainDistinctAfterTheServiceGate() = runTest {
+        val delivered = now
+        val scheduled = delivered - 20 * 60_000L
+        val executed = delivered + 60_000L
+        val recorder = FakeRecorder()
+        val env = FakeEnvironment(serviceRunning = false)
+        val execution = WakeExecutionChain(recorder, FakeSettings(KeepAliveSettings.defaults()), env, logs()) { executed }
+
+        val result = execution.execute(scheduled, delivered)
+
+        assertEquals(listOf(AlarmOutcomes.STARTED, AlarmOutcomes.SUPPRESSED), recorder.written.map { it.outcome })
+        assertTrue(recorder.written.all { it.deliveredAtUtcMillis == delivered && it.scheduledAtUtcMillis == scheduled })
+        assertNull(recorder.written.first().actualAtUtcMillis)
+        assertEquals(executed, result.actualAtUtcMillis)
+        assertEquals(21 * 60_000L, result.delayMillis)
+        assertEquals(delivered, result.observedWakeAtUtcMillis)
+        assertEquals(1, env.calls.count { it == "startForegroundService" })
+        assertEquals(1, FulfillmentRate.compute(recorder.written).considered)
+    }
 
     private fun chain(
         env: FakeEnvironment,

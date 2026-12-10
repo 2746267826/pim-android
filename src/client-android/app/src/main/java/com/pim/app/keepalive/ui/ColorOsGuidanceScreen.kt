@@ -49,7 +49,9 @@ fun ColorOsGuidanceScreen(
     onOpenSettings: (String) -> Unit,
     onToggleManual: (String, Boolean) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    readState: KeepAliveSectionReadState = KeepAliveSectionReadState.Loaded,
+    onRetry: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -66,26 +68,35 @@ fun ColorOsGuidanceScreen(
             style = MaterialTheme.typography.bodyMedium
         )
 
-        // AC-23.4：跳转失败不崩溃，明确告知并给出文字路径。
-        if (state.jumpFailed) {
-            Text(
-                text = "无法自动打开该设置页，请按下面的文字路径手动前往。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("guidance-jump-failed")
-            )
-        }
+        when (readState) {
+            KeepAliveSectionReadState.Loading -> Text("读取中…")
+            KeepAliveSectionReadState.Failed -> {
+                Text(keepAliveReadFailureText(), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onRetry) { Text("重试") }
+            }
+            KeepAliveSectionReadState.Loaded -> {
+                // AC-23.4：跳转失败不崩溃，明确告知并给出文字路径。
+                if (state.jumpFailed) {
+                    Text(
+                        text = "无法自动打开该设置页，请按下面的文字路径手动前往。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("guidance-jump-failed")
+                    )
+                }
 
-        Text("可自动检测", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        state.detectable.forEach { item ->
-            GuidanceRow(item = item, onToggleManual = null, onOpenSettings = onOpenSettings)
-            Divider()
-        }
+                Text("可自动检测", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                state.detectable.forEach { item ->
+                    GuidanceRow(item = item, onToggleManual = null, onOpenSettings = onOpenSettings)
+                    Divider()
+                }
 
-        Text("需要手动确认", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        state.manual.forEach { item ->
-            GuidanceRow(item = item, onToggleManual = onToggleManual, onOpenSettings = onOpenSettings)
-            Divider()
+                Text("需要手动确认", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                state.manual.forEach { item ->
+                    GuidanceRow(item = item, onToggleManual = onToggleManual, onOpenSettings = onOpenSettings)
+                    Divider()
+                }
+            }
         }
 
         TextButton(onClick = onBack, modifier = Modifier.testTag("guidance-back")) {
@@ -141,6 +152,7 @@ private fun GuidanceRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
                 onClick = { onOpenSettings(item.item.key) },
+                enabled = item.applicable,
                 modifier = Modifier.testTag("guidance-open-${item.item.key}")
             ) {
                 Text("打开设置")

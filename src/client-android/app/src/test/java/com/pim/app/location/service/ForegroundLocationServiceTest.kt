@@ -13,6 +13,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.android.gms.location.Priority
 import com.pim.app.TestPimApp
+import com.pim.app.mobile.usage.UsageAccessChecker
+import com.pim.app.permissions.PermissionStatusRepository
 import com.pim.app.data.AppDatabase
 import com.pim.app.location.LocationSnapshot
 import com.pim.app.location.PolicyTransitionRecorder
@@ -134,6 +136,7 @@ class ForegroundLocationServiceTest {
     ): ForegroundLocationService {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val service = Robolectric.buildService(ForegroundLocationService::class.java).get()
+        service.permissionStatusRepository = PermissionStatusRepository(context, UsageAccessChecker(context))
         service.endpointHeartbeatReporter = endpointHeartbeat
         service.locationAcquisitionCoordinator = harness.coordinator
         service.queueStatusRepository = queueStatusRepository
@@ -330,6 +333,7 @@ class ForegroundLocationServiceTest {
 
     private fun grantCollectionPrerequisites(context: Application = ApplicationProvider.getApplicationContext()) {
         shadowOf(context).grantPermissions(
+            Manifest.permission.POST_NOTIFICATIONS,
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_BACKGROUND_LOCATION,
@@ -417,6 +421,25 @@ class ForegroundLocationServiceTest {
         service.onStartCommand(null, 0, 1)
 
         assertTrue(store.read().continuousCollectionEnabled)
+    }
+
+    @Test
+    fun restrictedNotificationsBlockStickyServiceRecoveryBeforeForegroundCollection() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        grantCollectionPrerequisites(context)
+        shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .setNotificationsEnabled(false)
+        val store = trackingStore("notification_gate", enabled = true)
+        val service = buildService(trackingStore = store)
+        try {
+            service.onStartCommand(null, 0, 71)
+            assertEquals(71, shadowOf(service).stopSelfId)
+            assertTrue(store.read().continuousCollectionEnabled)
+            assertFalse(ForegroundLocationService.runtimeState.value.isRunning)
+            assertEquals("采集必需权限未就绪", ForegroundLocationService.runtimeState.value.lastDroppedReason)
+        } finally {
+            service.onDestroy()
+        }
     }
 
     @Test
@@ -3422,6 +3445,7 @@ class ForegroundLocationServiceTest {
 
         fun createService(): ForegroundLocationService {
             val service = Robolectric.buildService(ForegroundLocationService::class.java).get()
+            service.permissionStatusRepository = PermissionStatusRepository(context, UsageAccessChecker(context))
             val harness = newHarness()
             service.locationAcquisitionCoordinator = harness.coordinator
             service.queueStatusRepository = emptyQueueStatusRepo()

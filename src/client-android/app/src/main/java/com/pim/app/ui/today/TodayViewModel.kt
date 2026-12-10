@@ -9,9 +9,11 @@ import com.pim.app.status.StatusAcceptedSignal
 import com.pim.app.status.StatusActionRoute
 import com.pim.app.status.StatusCenterRepository
 import com.pim.app.status.StatusCenterState
+import com.pim.app.status.NetworkAvailability
 import com.pim.app.status.LegacyOutboxClaimPromptController
 import com.pim.app.status.StatusSyncActionRunner
 import com.pim.app.status.SyncPhase
+import com.pim.app.status.unreadyCollectionPermissionCount
 import com.pim.app.ui.shell.AndroidWebMessageBridge
 import com.pim.core.auth.AuthSessionStore
 import com.pim.core.auth.AuthTokens
@@ -132,6 +134,10 @@ data class TodayUiState(
     val nextAttemptAt: String? = null,
     val generatedAt: String? = null,
     val embedSupported: Boolean? = null,
+    val missingLocalPermissionCount: Int = 0,
+    val collectionServiceStopped: Boolean = false,
+    // 首帧尚未拿到权限快照时必须显示“检查中”，不能把空快照误报成已就绪。
+    val localPermissionsChecking: Boolean = true,
     val isSyncing: Boolean = false,
     val isSyncButtonDisabled: Boolean = false,
     val syncButtonLabel: String = "立即同步",
@@ -245,7 +251,10 @@ object TodayStatusMapper {
         return TodayUiState(
             status = status,
             statusTitle = title,
-            statusDescription = desc,
+            statusDescription = if (status == TodayStatus.PendingUpload && pendingTotal > 0 &&
+                state.networkAvailability == NetworkAvailability.Unavailable &&
+                state.syncPhase !in setOf(SyncPhase.Accepted, SyncPhase.Running, SyncPhase.CatchingUp)
+            ) "网络不可用，等待恢复后上传" else desc,
             pendingCount = pendingTotal,
             pendingLocationPoints = state.snapshot.queues.pendingLocationPoints,
             confirmedCount = state.acceptedCount,
@@ -255,6 +264,13 @@ object TodayStatusMapper {
             nextAttemptAt = nextAttemptStr,
             generatedAt = pageReport.generatedAt,
             embedSupported = embedSupported,
+            missingLocalPermissionCount = if (state.isLoading) {
+                0
+            } else {
+                state.snapshot.permissions.unreadyCollectionPermissionCount()
+            },
+            localPermissionsChecking = state.isLoading,
+            collectionServiceStopped = !state.isLoading && snapshot.service.continuousCollectionEnabled && !snapshot.service.serviceRunning,
             isSyncing = isSyncing,
             isSyncButtonDisabled = isSyncButtonDisabled(
                 isSyncActionInProgress = isSyncActionInProgress,
@@ -474,6 +490,10 @@ class TodayViewModel @Inject constructor(
     )
 
     val syncFeedback: StateFlow<String?> = syncFeedbackFlow.asStateFlow()
+
+    fun refreshOnResume() {
+        statusCenterRepository.requestRefresh()
+    }
 
     fun syncNow() {
         if (latestStatusState.value.syncPhase in setOf(

@@ -16,13 +16,14 @@ interface KeepAliveSchedulePort {
     sealed interface Result {
         data class Scheduled(val triggerAtUtcMillis: Long, val intervalMinutes: Int) : Result
         data object PermissionMissing : Result
+        data object PermissionCheckFailed : Result
         data class Failed(val message: String) : Result
         data object Disabled : Result
     }
 
     suspend fun scheduleNext(intervalMinutes: Int, enabled: Boolean = true): Result
     suspend fun cancel()
-    fun hasExactAlarmPermission(): Boolean
+    fun exactAlarmPermission(): ExactAlarmPermissionState
 }
 
 /** 叫醒通知的接口（REQ-19）。 */

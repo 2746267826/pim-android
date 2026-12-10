@@ -3,6 +3,7 @@ package com.pim.app.keepalive
 import android.content.Context
 import com.pim.app.location.acquisition.LocationAcquisitionCoordinator
 import com.pim.app.location.acquisition.TriggerType
+import com.pim.app.permissions.PermissionStatusRepository
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.location.policy.LocationPolicyMode
 import com.pim.app.location.service.ForegroundLocationRuntimeState
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class AndroidWakeEnvironment @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val permissionStatusRepository: PermissionStatusRepository,
     private val trackingSettingsStore: TrackingSettingsStore,
     private val controller: ForegroundLocationController,
     private val syncScheduler: Provider<MobileSyncScheduler>,
@@ -68,6 +70,8 @@ class AndroidWakeEnvironment @Inject constructor(
     } catch (ex: Exception) {
         false
     }
+
+    override fun hasRequiredCollectionPermissions() = permissionStatusRepository.canStartCollection()
 
     override suspend fun requestSyncNow(): Boolean = try {
         syncScheduler.get().enqueueNow()
@@ -124,7 +128,7 @@ class AndroidWakeEnvironment @Inject constructor(
     override suspend fun captureSinglePointFallback(): Boolean = try {
         // 兜底：请求协调器做一次单点采集（不依赖前台服务是否成功起来）。
         // Started 才算真的抓到了；Busy/Rejected 都视为兜底失败（如实记账，不假成功）。
-        acquisitionCoordinator.get().startManualSession() is
+        hasRequiredCollectionPermissions() && acquisitionCoordinator.get().startManualSession() is
             com.pim.app.location.acquisition.SessionStartResult.Started
     } catch (ex: CancellationException) {
         throw ex

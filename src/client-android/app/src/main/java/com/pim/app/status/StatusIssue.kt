@@ -342,6 +342,31 @@ data class StatusIssue(
     }
 }
 
+internal fun CollectionPermissionState.toStatusIssue(): StatusIssue? {
+    if (isReady) return null
+    val missing = when (kind) {
+        CollectionPermissionKind.NOTIFICATION -> StatusIssue.notificationPermissionMissing()
+        CollectionPermissionKind.PRECISE_LOCATION -> StatusIssue.foregroundLocationMissing()
+        CollectionPermissionKind.BACKGROUND_LOCATION -> StatusIssue.backgroundLocationMissing()
+        CollectionPermissionKind.USAGE_ACCESS -> StatusIssue.usageAccessMissing()
+        CollectionPermissionKind.ACTIVITY_RECOGNITION -> StatusIssue.activityRecognitionMissing()
+        CollectionPermissionKind.BATTERY_OPTIMIZATION -> StatusIssue.batteryOptimizationMissing()
+    }
+    if (access == CollectionPermissionAccess.CHECK_FAILED) {
+        return missing.copy(
+            title = "${kind.title}检查失败",
+            message = "暂时无法读取${kind.title}状态，请前往系统设置确认。",
+            actionLabel = "去设置",
+        )
+    }
+    if (access == CollectionPermissionAccess.RESTRICTED) {
+        val reason = restrictedReason?.takeIf(String::isNotBlank) ?: "系统权限受限"
+        val name = kind.title.removeSuffix("权限")
+        return missing.copy(title = "${kind.title}受限", message = "$reason。请前往系统设置调整${name}权限。")
+    }
+    return missing
+}
+
 internal fun actionableStatusIssues(issues: List<StatusIssue>): List<StatusIssue> = issues
     .filter { it.severity != StatusSeverity.Info }
     .sortedBy { if (it.severity == StatusSeverity.Critical) 0 else 1 }
@@ -357,7 +382,11 @@ data class PermissionStatusSnapshot(
     val activityRecognitionGranted: Boolean,
     val batteryOptimizationGranted: Boolean,
     /** 工单 04：勿扰访问权限（日程静音用）。默认 false 保持既有构造点不变。 */
-    val doNotDisturbAccessGranted: Boolean = false
+    val doNotDisturbAccessGranted: Boolean = false,
+    /** P04：权限存在但被系统限制时的用户可读原因，例如仅允许大致位置。 */
+    val restrictedPermissions: Map<CollectionPermissionKind, String> = emptyMap(),
+    /** P04：系统权限查询本身失败；不能把它伪装成“未授权”。 */
+    val failedPermissionChecks: Set<CollectionPermissionKind> = emptySet()
 )
 
 data class ApiConnectionSnapshot(
@@ -525,24 +554,7 @@ object StatusIssuePlanner {
             issues += StatusIssue.loginExpired()
         }
 
-        if (!snapshot.permissions.notificationGranted) {
-            issues += StatusIssue.notificationPermissionMissing()
-        }
-        if (!snapshot.permissions.preciseLocationGranted) {
-            issues += StatusIssue.foregroundLocationMissing()
-        }
-        if (!snapshot.permissions.backgroundLocationGranted) {
-            issues += StatusIssue.backgroundLocationMissing()
-        }
-        if (!snapshot.permissions.usageAccessGranted) {
-            issues += StatusIssue.usageAccessMissing()
-        }
-        if (!snapshot.permissions.activityRecognitionGranted) {
-            issues += StatusIssue.activityRecognitionMissing()
-        }
-        if (!snapshot.permissions.batteryOptimizationGranted) {
-            issues += StatusIssue.batteryOptimizationMissing()
-        }
+        snapshot.permissions.collectionPermissions().mapNotNullTo(issues) { it.toStatusIssue() }
 
         if (snapshot.service.continuousCollectionEnabled && !snapshot.service.serviceRunning) {
             issues += StatusIssue.foregroundServiceNotRunning()

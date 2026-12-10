@@ -7,6 +7,8 @@ import com.pim.app.location.acquisition.LocationAcquisitionCoordinator
 import com.pim.app.location.liveupdate.LocationLiveUpdateNotificationRenderer
 import com.pim.app.location.liveupdate.LocationLiveUpdatePublisher
 import com.pim.app.location.service.ForegroundLocationController
+import com.pim.app.permissions.PermissionStatusRepository
+import com.pim.app.settings.TrackingSettingsStore
 import com.pim.app.ui.shell.PimShellActivity
 import com.pim.core.network.ApiClientProvider
 import dagger.hilt.android.AndroidEntryPoint
@@ -18,6 +20,8 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class NotificationActionReceiver : BroadcastReceiver() {
     @Inject lateinit var apiClientProvider: ApiClientProvider
+    @Inject lateinit var permissionStatusRepository: PermissionStatusRepository
+    @Inject lateinit var trackingSettingsStore: TrackingSettingsStore
     @Inject lateinit var foregroundLocationController: ForegroundLocationController
     @Inject lateinit var coordinator: LocationAcquisitionCoordinator
     @Inject lateinit var liveUpdatePublisher: LocationLiveUpdatePublisher
@@ -29,7 +33,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 return
             }
             ForegroundLocationController.ACTION_RESUME_COLLECTION -> {
-                foregroundLocationController.start()
+                trackingSettingsStore.setContinuousCollectionEnabled(true)
+                if (permissionStatusRepository.canStartCollection()) foregroundLocationController.start()
                 return
             }
             ForegroundLocationController.ACTION_SYNC_NOW -> {

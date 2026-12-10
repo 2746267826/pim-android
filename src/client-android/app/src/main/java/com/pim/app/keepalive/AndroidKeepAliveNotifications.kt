@@ -103,7 +103,7 @@ class AndroidKeepAliveNotifications @Inject constructor(
         )
 
         val content = lastWakeAtUtcMillis?.let { "最近一次叫醒：${formatTime(it)}" }
-            ?: "保活已开启，等待第一次叫醒。"
+            ?: "保活已开启，暂无可确认的叫醒时间。"
 
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_recent_history)

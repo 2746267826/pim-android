@@ -39,12 +39,13 @@ class KeepAliveAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != KeepAliveAlarmScheduler.ACTION_KEEPALIVE_ALARM) return
 
+        val deliveredAtUtcMillis = System.currentTimeMillis()
         val pendingResult = goAsync()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch {
             try {
                 try {
-                    coordinator.onAlarmFired()
+                    coordinator.onAlarmFired(deliveredAtUtcMillis)
                 } catch (ex: Exception) {
                     // REQ-28：叫醒链路的失败必须留下可见出口，不能静默。
                     logs.error("keepalive", "处理叫醒广播失败：${ex.message ?: ex::class.java.simpleName}", ex)

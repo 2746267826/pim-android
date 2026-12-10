@@ -10,15 +10,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** 精确闹钟权限的当前状态（REQ-14 / REQ-23 可检测项）。 */
-enum class ExactAlarmPermissionState {
-    /** 已授权。 */
-    GRANTED,
-
-    /** 未授权，需要用户去「闹钟和提醒」打开。 */
-    DENIED,
-
-    /** 系统不提供该能力（理论上不会出现；保留以对不可检测项降级）。 */
-    NOT_APPLICABLE
+enum class ExactAlarmPermissionState(val granted: Boolean?) {
+    GRANTED(true),
+    DENIED(false),
+    /** Android 12 之前登记精确闹钟无需单独授权。 */
+    NOT_APPLICABLE(null),
+    CHECK_FAILED(null),
 }
 
 /**
@@ -36,11 +33,7 @@ class ExactAlarmPermissionChecker @Inject constructor(
     private val scheduler: KeepAliveSchedulePort,
     private val logs: StructuredLogRepository
 ) {
-    fun state(): ExactAlarmPermissionState = when {
-        !isSupported() -> ExactAlarmPermissionState.NOT_APPLICABLE
-        scheduler.hasExactAlarmPermission() -> ExactAlarmPermissionState.GRANTED
-        else -> ExactAlarmPermissionState.DENIED
-    }
+    fun state(): ExactAlarmPermissionState = scheduler.exactAlarmPermission()
 
     /** 本设备是否具备该权限机制（API 31+）。 */
     fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

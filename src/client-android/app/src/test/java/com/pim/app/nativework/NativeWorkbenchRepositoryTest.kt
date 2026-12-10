@@ -638,6 +638,7 @@ class NativeWorkbenchRepositoryTest {
         body = "该开始工作了",
         channels = listOf("in_app"),
         id = "reminder-1",
+        isMissed = false,
         relatedObjectId = "task-1",
         relatedObjectType = "task",
         riskLevel = "medium",

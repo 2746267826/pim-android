@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -23,6 +25,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,15 +56,14 @@ class L11InkPngExportAcceptanceTest {
         Intents.release()
     }
 
-    @Test
-    fun formalInkActionExportsExactlyOnePngWithWhitePaperAndTwoStrokeColors() {
+    /** Creates and saves one note holding a two-stroke ink block; returns the ink block id. */
+    private fun createSavedInkNote(): String {
         compose.waitUntil(15_000) {
             model.notes.state.value.loaded && model.materials.state.value.loaded
         }
         compose.onNodeWithTag("notes-create").performClick()
         compose.waitUntil(5_000) { model.selectedId.value != null }
         val noteId = model.selectedId.value!!
-        val inkId = newNoteId()
         val ink = InkData(
             width = 320f,
             height = 240f,
@@ -90,6 +92,12 @@ class L11InkPngExportAcceptanceTest {
             }
         }
         saved()
+        return blockId
+    }
+
+    @Test
+    fun formalInkActionExportsExactlyOnePngWithWhitePaperAndTwoStrokeColors() {
+        val blockId = createSavedInkNote()
 
         val exportDir = File(context.filesDir, "l11-export-test").apply {
             deleteRecursively()
@@ -160,6 +168,94 @@ class L11InkPngExportAcceptanceTest {
         evidenceFile.parentFile?.mkdirs()
         evidenceFile.writeText(evidence.toString(2))
         Log.i("PimL11Evidence", "exported ink evidence=${evidenceFile.absolutePath} $evidence")
+    }
+
+    /**
+     * Delayed-picker regression: the stubbed picker result is only produced after the notes
+     * Activity has been recreated, so delivery lands on the new Activity instance. The export
+     * must still write the original saved ink block to the URI the picker created.
+     */
+    @Test
+    fun delayedPickerResultAfterActivityRecreateStillExportsOriginalInkPng() {
+        val blockId = createSavedInkNote()
+
+        val exportDir = File(context.filesDir, "l11-export-test").apply {
+            deleteRecursively()
+            check(mkdirs())
+        }
+        val target = File(exportDir, "PIM-ink-$blockId.png")
+        val output = Uri.parse("content://${context.packageName}.l11-export/${target.name}")
+        lateinit var activityAtLaunch: NativeNotesActivity
+        Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWithFunction {
+            activityAtLaunch = compose.activity
+            Handler(Looper.getMainLooper()).post { activityAtLaunch.recreate() }
+            Instrumentation.ActivityResult(
+                Activity.RESULT_OK,
+                Intent().apply {
+                    data = output
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                },
+            )
+        }
+
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("ink-card-$blockId"))
+        compose.onNodeWithTag("ink-export-$blockId").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(20_000) {
+            target.isFile && target.length() > 0 && !model.busy.value
+        }
+        assertTrue(
+            "export must complete on the recreated Activity instance",
+            compose.activity !== activityAtLaunch,
+        )
+        val files = checkNotNull(exportDir.listFiles()).filter { it.isFile }
+        assertEquals("export action must create exactly one file", 1, files.size)
+        assertEquals(target.name, files.single().name)
+        val bytes = target.readBytes()
+        assertArrayEquals(
+            byteArrayOf(
+                0x89.toByte(), 0x50.toByte(), 0x4E.toByte(), 0x47.toByte(),
+                0x0D.toByte(), 0x0A.toByte(), 0x1A.toByte(), 0x0A.toByte(),
+            ),
+            bytes.copyOfRange(0, 8),
+        )
+        val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        try {
+            assertEquals(320, bitmap.width)
+            assertEquals(240, bitmap.height)
+            listOf(1 to 1, 318 to 1, 1 to 238, 318 to 238).forEach { (x, y) ->
+                assertEquals("paper at $x,$y", Color.WHITE, bitmap.getPixel(x, y))
+            }
+            assertEquals(Color.parseColor(INK_COLOR_RED), bitmap.getPixel(160, 60))
+            assertEquals(Color.parseColor(INK_COLOR_BLUE), bitmap.getPixel(160, 180))
+        } finally {
+            bitmap.recycle()
+        }
+
+        val createIntents = Intents.getIntents().filter { it.action == Intent.ACTION_CREATE_DOCUMENT }
+        assertEquals("one formal launcher invocation", 1, createIntents.size)
+        assertEquals("image/png", createIntents.single().type)
+        assertEquals(target.name, createIntents.single().getStringExtra(Intent.EXTRA_TITLE))
+
+        val evidence = JSONObject()
+            .put("producer", "delivery to recreated NativeNotesActivity after delayed picker result")
+            .put("recreatedBeforeDelivery", true)
+            .put("fileName", target.name)
+            .put("exportedFileCount", files.size)
+            .put("bytes", bytes.size)
+            .put("sha256", sha256(bytes))
+            .put("pngSignature", "89504E470D0A1A0A")
+            .put("width", 320)
+            .put("height", 240)
+            .put("paperCorners", "1,1=#FFFFFFFF;318,1=#FFFFFFFF;1,238=#FFFFFFFF;318,238=#FFFFFFFF")
+            .put("redStroke", "#%08X".format(Color.parseColor(INK_COLOR_RED)))
+            .put("blueStroke", "#%08X".format(Color.parseColor(INK_COLOR_BLUE)))
+            .put("intentType", createIntents.single().type)
+            .put("intentTitle", createIntents.single().getStringExtra(Intent.EXTRA_TITLE))
+            .put("message", model.message.value)
+        val evidenceFile = File(context.filesDir, "l11-acceptance/ink-export-recreate-evidence.json")
+        evidenceFile.parentFile?.mkdirs()
+        evidenceFile.writeText(evidence.toString(2))
+        Log.i("PimL11Evidence", "recreated ink evidence=${evidenceFile.absolutePath} $evidence")
     }
 
     private fun sha256(value: ByteArray) =

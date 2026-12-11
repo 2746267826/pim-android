@@ -52,8 +52,10 @@ pull_tree() {
   if adb exec-out run-as com.pim.app tar -C files -cf - "$remote" > "$archive" 2>/dev/null && [ -s "$archive" ]; then
     mkdir -p "$EVIDENCE/$name"
     if tar -xf "$archive" -C "$EVIDENCE/$name" 2>/dev/null; then
+      rm -f "$archive"
       return 0
     fi
+    return 1
   fi
   rm -f "$archive"
   return 1
@@ -201,6 +203,20 @@ if [ -d "$EVIDENCE/ink-export-files/l11-export-test" ]; then
   INK_COUNT=$(find "$EVIDENCE/ink-export-files/l11-export-test" -maxdepth 1 -type f | wc -l | tr -d ' ')
   record "ink exported file count=$INK_COUNT"
   [ "$INK_COUNT" = "1" ] || FAIL=1
+fi
+
+adb shell pm clear com.pim.app >/dev/null 2>&1 || true
+run_instrument ink-png-recreate \
+  'com.pim.app.notes.L11InkPngExportAcceptanceTest#delayedPickerResultAfterActivityRecreateStillExportsOriginalInkPng'
+pull_json files/l11-acceptance/ink-export-recreate-evidence.json "$EVIDENCE/ink-export-recreate-evidence.json" || {
+  record "ink recreate export evidence missing"
+  FAIL=1
+}
+pull_tree l11-export-test ink-recreate-files || { record "ink recreate export files missing"; FAIL=1; }
+if [ -d "$EVIDENCE/ink-recreate-files/l11-export-test" ]; then
+  INK_RECREATE_COUNT=$(find "$EVIDENCE/ink-recreate-files/l11-export-test" -maxdepth 1 -type f | wc -l | tr -d ' ')
+  record "ink recreate exported file count=$INK_RECREATE_COUNT"
+  [ "$INK_RECREATE_COUNT" = "1" ] || FAIL=1
 fi
 
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true

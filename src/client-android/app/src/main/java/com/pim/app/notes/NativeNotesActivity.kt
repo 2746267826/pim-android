@@ -13,23 +13,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.pim.app.recording.*
 import com.pim.app.status.NetworkAvailability
-import com.pim.app.ui.theme.PimTheme
+import com.pim.app.ui.theme.AppearancePreference
+import com.pim.app.ui.theme.PimAppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
+import javax.inject.Inject
 import java.util.UUID
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
@@ -39,6 +37,10 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class NativeNotesActivity : ComponentActivity() {
     internal val model: NotesViewModel by viewModels()
+
+    @Inject
+    lateinit var appearancePreference: AppearancePreference
+
     private val recordingRequests = RecordingRequestGate()
     private var restoredPermissionWait = false
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
@@ -124,6 +126,7 @@ class NativeNotesActivity : ComponentActivity() {
             val artifactContentViews by model.artifactContentViews.collectAsStateWithLifecycle()
             val taskSuggestions by model.taskSuggestions.state.collectAsStateWithLifecycle()
             val legacyMigration by model.legacyQuickNoteMigrationState.collectAsStateWithLifecycle()
+            val appearance by appearancePreference.mode.collectAsStateWithLifecycle()
             val legacyMigrationActions = remember(model) {
                 legacyQuickNoteMigrationActions(model, model::open)
             }
@@ -153,16 +156,7 @@ class NativeNotesActivity : ComponentActivity() {
                     delay(50)
                 }
             }
-            PimTheme {
-                val barColor = (if (selected == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface).toArgb()
-                SideEffect {
-                    window.statusBarColor = barColor
-                    window.navigationBarColor = barColor
-                    WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = true
-                        isAppearanceLightNavigationBars = true
-                    }
-                }
+            PimAppTheme(appearance = appearance) {
                 NativeNotesScreen(notes, selected, recording, playback, busy, message, recordingPermissions, materials,
                     onCreate = { model.create() }, onOpen = { id ->
                         if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false)) finish() else model.open(id)

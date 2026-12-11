@@ -115,6 +115,59 @@ class NoteFileStoreTest {
         assertEquals(setOf("note.json", "document.md", NoteFileStore.photoPath(photoBlock), NoteFileStore.inkPath(ink)), files.keys)
     }
 
+    @Test fun l11DocumentPackagePngKeepsWhitePaperAndSavedStrokeColors() {
+        val colors = listOf(INK_COLOR_INK, INK_COLOR_RED, INK_COLOR_BLUE, INK_COLOR_GREEN)
+        val ink = InkData(
+            width = 320f,
+            height = 240f,
+            strokes = colors.mapIndexed { index, color ->
+                InkStroke(
+                    points = listOf(
+                        InkPoint(40f, 40f + index * 50f),
+                        InkPoint(280f, 40f + index * 50f),
+                    ),
+                    width = INK_WIDTH_COARSE,
+                    color = color,
+                    id = newNoteId(),
+                )
+            },
+        )
+        val inkJson = withInk(inkBlock(320f), ink)
+        val note = NoteDocument.create()
+            .withBlocks(listOf(markdownBlock("L11 PNG 导出读回"), inkJson))
+            .nextRevision()
+
+        store.save(note)
+        val packageBytes = ByteArrayOutputStream().also { store.exportDocument(note, it) }.toByteArray()
+        val files = unzip(packageBytes)
+        val exported = NoteDocument.decode(files.getValue("note.json").toString(Charsets.UTF_8))
+        val exportedInk = inkOf(exported.blocks.single { it.string("kind") == "ink" })
+        assertEquals(colors, exportedInk.strokes.map { it.color })
+
+        val png = files.getValue(NoteFileStore.inkPath(inkJson))
+        val bitmap = checkNotNull(BitmapFactory.decodeByteArray(png, 0, png.size))
+        try {
+            assertEquals(320, bitmap.width)
+            assertEquals(240, bitmap.height)
+            listOf(1 to 1, 318 to 1, 1 to 238, 318 to 238).forEach { (x, y) ->
+                assertEquals(
+                    "exported PNG paper at $x,$y must stay white",
+                    android.graphics.Color.WHITE,
+                    bitmap.getPixel(x, y),
+                )
+            }
+            colors.forEachIndexed { index, color ->
+                assertEquals(
+                    "exported PNG stroke $index",
+                    android.graphics.Color.parseColor(color),
+                    bitmap.getPixel(160, 40 + index * 50),
+                )
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     @Test fun exportedPackagePreservesWebD04IdentityStylesAndUnknownFieldsAfterEdit() {
         val original = NoteDocument.decode(resource("notes/ink-web-d04-v1.json"))
         val block = original.blocks.single()

@@ -1167,7 +1167,8 @@ class NativeWorkbenchViewModel @Inject constructor(
     }
 
     private fun Exception.isAmbiguousReminderWrite(): Boolean {
-        if (this is NativeWorkbenchRequestException || this is retrofit2.HttpException) return false
+        if (this is NativeWorkbenchRequestException) return false
+        if (this is retrofit2.HttpException) return code() == 504
         if (this is java.io.IOException) {
             return when (this) {
                 is java.net.ConnectException -> false

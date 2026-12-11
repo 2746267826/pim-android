@@ -15,6 +15,8 @@ import com.pim.core.auth.TokenManager
 import com.pim.core.network.applyPimApiTimeouts
 import com.pim.app.ui.settings.RealWebViewSiteDataCleaner
 import com.pim.app.ui.settings.WebViewSiteDataCleaner
+import com.pim.app.ui.theme.AppearanceFailureSink
+import com.pim.app.ui.theme.StructuredAppearanceFailureSink
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -45,6 +47,11 @@ abstract class AppModuleBinds {
     abstract fun bindWebViewSiteDataCleaner(
         impl: RealWebViewSiteDataCleaner
     ): WebViewSiteDataCleaner
+
+    @Binds
+    abstract fun bindAppearanceFailureSink(
+        impl: StructuredAppearanceFailureSink
+    ): AppearanceFailureSink
 }
 
 @Module

@@ -94,7 +94,7 @@ class UpdateCheckRealResponseTest {
         val c = coordinator()
         c.checkNow(this)
         val s = c.state.value
-        // 带实际值的断言：CI 日志折叠单行栈时至少能从消息看到真实状态。
+        System.err.println("L12DIAG status=${s.status} latest=${s.latestVersion} url=${s.updateUrl} checkedAt=${s.lastTrustedCheckedAt} error=${s.error} hasUpdate=${s.hasUpdate}")
         assertTrue("status was ${s.status} (error=${s.error})", s.status == UpdateStatus.UpdateAvailable)
         assertEquals("2026.12.1201", s.latestVersion)
         assertEquals("https://example.invalid/pim-1201.apk", s.updateUrl)

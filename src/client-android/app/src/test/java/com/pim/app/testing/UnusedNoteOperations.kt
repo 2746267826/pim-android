@@ -74,6 +74,7 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun restoreQuickNote(id: String, request: RestoreQuickNoteRequest): QuickNoteDetailDtoApiResponse = error("Unexpected quick-note restore")
     override suspend fun getReminders(): ReminderResponseIReadOnlyListApiResponse = error("Unexpected reminder list")
     override suspend fun dismissReminder(id: String): ReminderResponseApiResponse = error("Unexpected reminder dismiss")
+    override suspend fun restoreReminder(id: String): ReminderResponseApiResponse = error("Unexpected reminder restore")
     override suspend fun snoozeReminder(id: String, scheduledAt: String): ReminderResponseApiResponse = error("Unexpected reminder snooze")
     override suspend fun getHabits(): HabitRoutineDtoIReadOnlyListApiResponse = error("Unexpected habit list")
     override suspend fun archiveHabit(id: String): HabitRoutineDtoApiResponse = error("Unexpected habit archive")

@@ -926,7 +926,11 @@ class NativeWorkbenchViewModel @Inject constructor(
         _state.value = state.copy(reminderOffline = offline, loading = !offline && state.loading)
     }
 
-    private fun canChangeReminder(row: NativeReminderAction, session: NativeWorkbenchSession?): Boolean {
+    private fun canChangeReminder(
+        row: NativeReminderAction,
+        session: NativeWorkbenchSession?,
+        allowDismissed: Boolean = false,
+    ): Boolean {
         val state = _state.value
         if (state.section != NativeWorkbenchSection.Reminders || state.busyAction != null) return false
         val pending = state.reminderPendingWrite
@@ -937,7 +941,9 @@ class NativeWorkbenchViewModel @Inject constructor(
         }
         return !state.reminderOffline && !state.loading &&
             (state.reminderReadError == null || pending?.id == row.id) &&
-            row.reminderStatus.actionable && state.reminders?.contains(row) == true
+            (row.reminderStatus.actionable ||
+                (allowDismissed && row.reminderStatus == NativeReminderStatus.Dismissed)) &&
+            state.reminders?.contains(row) == true
     }
 
     fun openReminderSnooze(row: NativeReminderAction, session: NativeWorkbenchSession?) {
@@ -951,21 +957,36 @@ class NativeWorkbenchViewModel @Inject constructor(
     }
 
     fun dismissReminder(row: NativeReminderAction, session: NativeWorkbenchSession?) =
-        changeReminder(row, session, scheduledAt = null)
+        changeReminder(row, session, scheduledAt = null, restore = false)
+
+    fun restoreReminder(row: NativeReminderAction, session: NativeWorkbenchSession?) {
+        if (row.reminderStatus != NativeReminderStatus.Dismissed) return
+        if (!canChangeReminder(row, session, allowDismissed = true)) return
+        changeReminder(row, session, scheduledAt = null, restore = true)
+    }
 
     fun snoozeReminder(row: NativeReminderAction, session: NativeWorkbenchSession?, scheduledAt: String) {
-        if (_state.value.reminderSnoozeId == row.id) changeReminder(row, session, scheduledAt)
+        if (_state.value.reminderSnoozeId == row.id) changeReminder(row, session, scheduledAt, restore = false)
     }
 
     fun retryPendingReminder(session: NativeWorkbenchSession?) {
         val pending = _state.value.reminderPendingWrite ?: return
         val row = _state.value.reminders?.find { it.id == pending.id } ?: return
-        changeReminder(row, session, pending.requestedScheduledAt)
+        changeReminder(row, session, pending.requestedScheduledAt, pending.restore)
     }
 
-    private fun changeReminder(row: NativeReminderAction, session: NativeWorkbenchSession?, scheduledAt: String?) {
-        if (!canChangeReminder(row, session)) return
-        val action = if (scheduledAt == null) "忽略提醒" else "延后提醒"
+    private fun changeReminder(
+        row: NativeReminderAction,
+        session: NativeWorkbenchSession?,
+        scheduledAt: String?,
+        restore: Boolean,
+    ) {
+        if (!canChangeReminder(row, session, allowDismissed = restore)) return
+        val action = when {
+            restore -> "恢复提醒"
+            scheduledAt == null -> "忽略提醒"
+            else -> "延后提醒"
+        }
         mutate(action, session) { binding ->
             val pending = _state.value.reminderPendingWrite?.takeIf { it.id == row.id }
             if (pending != null) {
@@ -988,7 +1009,11 @@ class NativeWorkbenchViewModel @Inject constructor(
                 currentCoroutineContext().ensureActive()
                 when (pending.outcome(rows)) {
                     ReminderPendingOutcome.Applied -> {
-                        val feedback = if (pending.requestedScheduledAt == null) "提醒已忽略" else "提醒已延后"
+                        val feedback = when {
+                            pending.restore -> "提醒已恢复"
+                            pending.requestedScheduledAt == null -> "提醒已忽略"
+                            else -> "提醒已延后"
+                        }
                         updateIfCurrent(binding) {
                             it.copy(
                                 reminders = rows,
@@ -1049,10 +1074,14 @@ class NativeWorkbenchViewModel @Inject constructor(
                 baselineStatus = baseline.status,
                 baselineScheduledAt = baseline.scheduledAt,
                 requestedScheduledAt = scheduledAt,
+                restore = restore,
             )
             try {
-                if (scheduledAt == null) binding.repository.dismissReminder(row.id)
-                else binding.repository.snoozeReminder(row.id, scheduledAt)
+                when {
+                    restore -> binding.repository.restoreReminder(row.id)
+                    scheduledAt == null -> binding.repository.dismissReminder(row.id)
+                    else -> binding.repository.snoozeReminder(row.id, scheduledAt)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1069,7 +1098,11 @@ class NativeWorkbenchViewModel @Inject constructor(
             // Only a successful GET can replace the displayed rows or enable another write.
             updateIfCurrent(binding) { it.copy(reminderSnoozeId = null, reminderPendingWrite = null) }
             readReminders(binding)
-            if (scheduledAt == null) "提醒已忽略" else "提醒已延后"
+            when {
+                restore -> "提醒已恢复"
+                scheduledAt == null -> "提醒已忽略"
+                else -> "提醒已延后"
+            }
         }
     }
 
@@ -1087,7 +1120,11 @@ class NativeWorkbenchViewModel @Inject constructor(
                     reminderReadError = null,
                     loading = false,
                     error = null,
-                    feedback = if (pending.requestedScheduledAt == null) "提醒已忽略" else "提醒已延后",
+                    feedback = when {
+                        pending.restore -> "提醒已恢复"
+                        pending.requestedScheduledAt == null -> "提醒已忽略"
+                        else -> "提醒已延后"
+                    },
                 )
                 ReminderPendingOutcome.ChangedElsewhere -> state.copy(
                     reminders = rows,
@@ -1148,7 +1185,9 @@ class NativeWorkbenchViewModel @Inject constructor(
         val row = rows.find { it.id == id } ?: return ReminderPendingOutcome.Missing
         val status = row.status.lowercase(java.util.Locale.ROOT)
         val requested = requestedScheduledAt
-        if (requested == null) {
+        if (restore) {
+            if (status == "open") return ReminderPendingOutcome.Applied
+        } else if (requested == null) {
             if (status == "dismissed") return ReminderPendingOutcome.Applied
         } else if (status == "snoozed" && sameReminderInstant(row.scheduledAt, requested)) {
             return ReminderPendingOutcome.Applied

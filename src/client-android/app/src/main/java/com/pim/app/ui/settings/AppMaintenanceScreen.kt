@@ -48,7 +48,7 @@ fun AppMaintenanceContent(
     appVersion: String,
     onCheckUpdate: () -> Unit,
     onBack: () -> Unit,
-    onOpenDownloadUrl: (String) -> Unit,
+    onOpenDownloadUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(

@@ -25,7 +25,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
@@ -47,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -125,12 +123,16 @@ fun SettingsScreen(
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
+    // WO-L12-DEVICE-UPDATE：设置列表进入「应用维护」二级页（与外观同款页面模式）；
+    // 检查任务挂在 ViewModel 上，离开维护页后继续，返回恢复同一结果。
+    var showMaintenance by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scrollState = rememberScrollState()
     val policyHistoryRequester = remember { BringIntoViewRequester() }
 
     BackHandler(enabled = showAppearance) { showAppearance = false }
+    BackHandler(enabled = showMaintenance) { showMaintenance = false }
 
     // REQ-3（D-10）：从状态页告警的动作按钮进来时，把「策略切换历史」板块滚进视野。
     LaunchedEffect(scrollToPolicyTransitionHistory) {
@@ -160,7 +162,8 @@ fun SettingsScreen(
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Timber.w(e, "update poll failed")
-                6 * 60 * 60 * 1000L
+                // 兜底：检查本身异常时按协调器的失败重试间隔再试，不再固定六小时。
+                UpdateCoordinator.AUTO_RETRY_DELAY_MS
             }
             kotlinx.coroutines.delay(delayMs)
         }
@@ -196,6 +199,15 @@ fun SettingsScreen(
             saveError = appearanceSaveError,
             onSelect = onAppearanceChange,
             onBack = { showAppearance = false },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (showMaintenance) {
+        AppMaintenanceScreen(
+            viewModel = viewModel,
+            onBack = { showMaintenance = false },
             modifier = modifier,
         )
         return
@@ -677,11 +689,38 @@ fun SettingsScreen(
                     }
                 }
             }
-            OutlinedButton(
-                onClick = { viewModel.checkUpdateAsync() },
-                modifier = Modifier.fillMaxWidth().testTag("settings-check-update")
+            // WO-L12-DEVICE-UPDATE：检查更新收敛到「应用维护」页（保留当前版本与上次
+            // 可信结果、可合并重复请求）；这里只放入口并显示紧凑终态，失败不打断当前操作。
+            val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showMaintenance = true }
+                    .testTag("settings-app-maintenance")
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("检查更新")
+                Column(Modifier.weight(1f)) {
+                    Text("应用维护")
+                    Text(
+                        text = when (updateState.status) {
+                            UpdateStatus.Checking -> "正在检查更新…"
+                            UpdateStatus.UpToDate -> "已是最新版本"
+                            UpdateStatus.UpdateAvailable -> "发现新版 v${updateState.latestVersion}"
+                            UpdateStatus.NoApplicableRelease -> "暂未获取到适用版本"
+                            UpdateStatus.Failed -> "检查失败，可进入查看上次可信结果"
+                            UpdateStatus.NotChecked -> "查看版本与检查更新"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("settings-maintenance-subtitle"),
+                    )
+                }
+                Icon(
+                    Icons.Default.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             state.latestVersion?.let {
                 Text(
@@ -704,7 +743,8 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.error
                 )
             }
-            if (!state.hasUpdate && state.latestVersion != null && state.updateError == null) {
+            // 终态文案只认显式状态：无适用发布（latestVersion 为空）不得显示成「已是最新」。
+            if (updateState.status == UpdateStatus.UpToDate) {
                 Text(
                     text = "已是最新版本",
                     style = MaterialTheme.typography.bodySmall,
@@ -713,20 +753,9 @@ fun SettingsScreen(
             }
         }
 
-        if (state.hasUpdate) {
-            Snackbar(
-                action = {
-                    Button(onClick = {
-                        val url = state.updateUrl
-                        if (!url.isNullOrBlank()) {
-                            try {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            } catch (_: Exception) {}
-                        }
-                    }) { Text("去下载") }
-                }
-            ) { Text("发现新版 v${state.latestVersion}") }
-        }
+        // 原「发现新版」Snackbar 下载入口已收敛到应用维护页：下载动作只在维护页
+        // 显式点击后发起，避免设置页后台自动检查结果直接跳浏览器；失败/检查中同样
+        // 不打断设置页的其他操作（自动检查失败不打断当前操作）。
     }
 }
 

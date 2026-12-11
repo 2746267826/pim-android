@@ -1,7 +1,6 @@
 package com.pim.app.ui.settings
 
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.lifecycle.ViewModel
@@ -29,7 +28,6 @@ import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.PolicyTransitionHistorySource
 import com.pim.app.status.PolicyTransitionSnapshot
 import com.pim.app.status.blockingCollectionPermissions
-import com.pim.core.contract.ClientShellLatestResponse
 import com.pim.core.network.ApiService
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerUrlValidator
@@ -47,7 +45,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import timber.log.Timber
 
 enum class DiagnosticClearFeedback {
     Cleared,
@@ -130,9 +127,43 @@ class SettingsViewModel @Inject constructor(
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
+    /**
+     * WO-L12-DEVICE-UPDATE：检查更新状态机（手动检查去重、服务器切换丢弃迟到结果、
+     * 失败保留上次可信结果、无适用发布与已是最新版区分，见 [UpdateCoordinator]）。
+     * 服务器绑定代次取 `ServerSettingsStore.getServerBinding()`：旧的「无绑定」回退为
+     * baseUrl 本身，切换服务器后必然变化，迟到结果据此被丢弃；
+     * [reloadPersistedServerState] 检测到代次变化时亦调用 `resetForServerChange`。
+     */
+    private val updateCoordinator = UpdateCoordinator(
+        inputs = UpdateCheckerInputs(
+            currentVersionProvider = { appVersionName() },
+            serverGenerationProvider = {
+                serverSettingsStore.getServerBinding()?.generation
+                    ?: serverSettingsStore.getBaseUrl().hashCode().toLong()
+            },
+            fetchLatest = {
+                val latest = api.getClientLatest()
+                UpdateLatestSnapshot(
+                    androidVersion = latest.androidVersion,
+                    androidUrl = latest.androidUrl,
+                    checkedAt = latest.checkedAt,
+                    error = latest.error,
+                )
+            },
+        )
+    )
+
+    /** 检查更新状态（维护页与设置页「关于 PIM」共用同一份可信结果）。 */
+    val updateState: StateFlow<UpdateUiState> = updateCoordinator.state
+
+    private var lastKnownServerGeneration: Long? = null
+
     init {
         refresh(runProbe = false)
-        viewModelScope.launch { checkUpdate() }
+        // 启动自动检查走 24 小时窗口（首次无成功记录时到期）；手动按钮仍可随时强制检查。
+        viewModelScope.launch {
+            if (updateCoordinator.isAutoCheckDue()) checkUpdate()
+        }
         observePolicyTransitionHistory()
     }
 
@@ -543,66 +574,66 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun isNewer(current: String?, remote: String?): Boolean {
-        if (remote.isNullOrBlank()) return false
-        if (current.isNullOrBlank()) return true
-        fun parseN(v: String): Int? {
-            val t = v.trim().trimStart('v', 'V')
-            if (t.isEmpty()) return null
-            val core = t.split("+", "-").firstOrNull()?.trim() ?: return null
-            if (core.isEmpty()) return null
-            return core.split(".").lastOrNull()?.toIntOrNull()
-        }
-        val rn = parseN(remote)
-        val cn = parseN(current)
-        if (rn != null && cn != null) return rn > cn
-        return remote.trim() > current.trim()
+        // 比较口径统一在 UpdateCoordinator（去掉 v 前缀与 +/- 后比较最后一段 N）。
+        return UpdateCoordinator.isNewer(current, remote)
     }
 
+    /**
+     * 检查更新（合并重复请求）：委托 [UpdateCoordinator]，手动按钮、页面恢复、
+     * 自动轮询撞上同一在飞请求时只等待同一结果，不发出第二次请求；
+     * 完成后仅在结果仍属当前服务器时回写 [SettingsUiState] 的兼容字段。
+     */
     suspend fun checkUpdate() {
-        try {
-            val latest = api.getClientLatest()
-            if (latest.error != null) {
-                Timber.w("update check failed ${latest.error}")
-                _state.update { it.copy(updateError = latest.error, updateCheckedAt = latest.checkedAt) }
-                return
-            }
-            val current = appVersionName()
-            val checkedAt = latest.checkedAt
-            if (isNewer(current, latest.androidVersion)) {
-                _state.update {
-                    it.copy(
-                        hasUpdate = true,
-                        latestVersion = latest.androidVersion,
-                        updateUrl = latest.androidUrl,
-                        updateCheckedAt = checkedAt,
-                        updateError = null
-                    )
-                }
-            } else {
-                _state.update {
-                    it.copy(
-                        hasUpdate = false,
-                        latestVersion = latest.androidVersion,
-                        updateUrl = latest.androidUrl,
-                        updateCheckedAt = checkedAt,
-                        updateError = null
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Timber.w(e, "update check exception")
-            _state.update { it.copy(updateError = e.message) }
-        }
+        updateCoordinator.checkNow(viewModelScope)
+        syncLegacyUpdateFields()
     }
 
     fun checkUpdateAsync() {
         viewModelScope.launch { checkUpdate() }
     }
 
+    /**
+     * 页面可见时的自动检查节奏：成功后 24 小时窗口内不再自动检查（手动检查不受限）；
+     * 窗口外或从未成功时检查一次，并返回距下一次自动检查的等待时长（失败后短重试，
+     * 不打断当前操作）。与手动按钮共用同一在飞请求去重。
+     */
     suspend fun refreshUpdateForVisibleScreen(): Long {
-        checkUpdate()
-        return 6 * 60 * 60 * 1000L
+        if (updateCoordinator.isAutoCheckDue()) {
+            checkUpdate()
+        }
+        return updateCoordinator.nextPollDelayMillis().coerceAtLeast(0L)
+    }
+
+    /**
+     * 把 [UpdateCoordinator] 的可信结果同步到设置页兼容字段：
+     * `checkedAt` 只在成功核实时前进，失败保留上次可信值；无适用发布时清空旧入口，
+     * 但状态本身由维护页的独立状态字段展示，不再把「无发布」误报为「已是最新」。
+     */
+    private fun syncLegacyUpdateFields() {
+        val trusted = updateCoordinator.state.value
+        _state.update {
+            it.copy(
+                hasUpdate = trusted.hasUpdate,
+                latestVersion = trusted.latestVersion,
+                updateUrl = trusted.updateUrl,
+                updateError = trusted.error,
+                updateCheckedAt = trusted.lastTrustedCheckedAt,
+            )
+        }
+    }
+
+    /** 服务器切换后调用：使在飞结果作废并清空旧服务器可信结果，兼容字段同步清零。 */
+    private fun resetUpdateCheckForServerChange() {
+        updateCoordinator.resetForServerChange()
+        lastKnownServerGeneration = serverSettingsStore.getServerBinding()?.generation
+        _state.update {
+            it.copy(
+                hasUpdate = false,
+                latestVersion = null,
+                updateUrl = null,
+                updateCheckedAt = null,
+            )
+        }
     }
 
     private fun appVersionName(): String {
@@ -670,7 +701,10 @@ class SettingsViewModel @Inject constructor(
                 gitSha = sha
             )
         }
-        viewModelScope.launch { checkUpdate() }
+        // 页面恢复走自动检查窗口（24 小时内不重复）；手动按钮仍可随时强制检查。
+        viewModelScope.launch {
+            if (updateCoordinator.isAutoCheckDue()) checkUpdate()
+        }
 
         resumeRecovery = viewModelScope.launch {
             val result = try {
@@ -946,6 +980,14 @@ class SettingsViewModel @Inject constructor(
     ) {
         val address = serverSettingsStore.getBaseUrl()
         val validation = ServerUrlValidator.validate(address)
+        // 服务器已切换（含保存/测试连接/登录前保存等入口）：作废在飞的更新结果，
+        // 清空旧服务器可信结果，避免迟到响应或旧版本号留在已切换的页面上。
+        val currentGeneration = serverSettingsStore.getServerBinding()?.generation
+        if (lastKnownServerGeneration != null && currentGeneration != lastKnownServerGeneration) {
+            resetUpdateCheckForServerChange()
+        } else {
+            lastKnownServerGeneration = currentGeneration
+        }
         _state.update {
             it.copy(
                 apiAddress = address,

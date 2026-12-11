@@ -45,6 +45,8 @@ class NativeNotesActivity : ComponentActivity() {
     private var restoredPermissionWait = false
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
     private var exportSnapshot: NoteDocument? = null
+    private var inkExportSnapshot: NoteDocument? = null
+    private var inkExportBlockId: String? = null
     private var cameraUri: Uri? = null
     private val recordingPlayback = RecordingPlaybackController(
         transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
@@ -79,6 +81,19 @@ class NativeNotesActivity : ComponentActivity() {
         exportSnapshot = null
         if (uri != null && snapshot != null) model.export(snapshot) { contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write export") }
         else if (uri != null) model.tell("页面已重建，导出未开始；请重新导出（不会替换为另一份文档）")
+    }
+    private val exportInk = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val snapshot = inkExportSnapshot
+        val blockId = inkExportBlockId
+        inkExportSnapshot = null
+        inkExportBlockId = null
+        if (uri != null && snapshot != null && blockId != null) {
+            model.exportInkPng(snapshot, blockId) {
+                contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write hand-written PNG")
+            }
+        } else if (uri != null) {
+            model.tell("页面已重建，手写 PNG 导出未开始；请重新导出")
+        }
     }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val id = model.consumeMaterialExport()
@@ -211,6 +226,15 @@ class NativeNotesActivity : ComponentActivity() {
                     onExport = { note ->
                         exportSnapshot = note
                         try { export.launch("PIM-document.zip") } catch (_: Exception) { exportSnapshot = null; model.tell("没有可用的文档导出位置") }
+                    },
+                    onExportInk = { note, blockId ->
+                        inkExportSnapshot = note
+                        inkExportBlockId = blockId
+                        try { exportInk.launch("PIM-ink-$blockId.png") } catch (_: Exception) {
+                            inkExportSnapshot = null
+                            inkExportBlockId = null
+                            model.tell("没有可用的手写 PNG 导出位置")
+                        }
                     },
                     onImport = {
                         try { importPackage.launch(arrayOf("application/zip", "application/octet-stream")) }

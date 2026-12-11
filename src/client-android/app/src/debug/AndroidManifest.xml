@@ -2,5 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity android:name=".recording.RecordingProbeActivity" android:exported="false" />
+        <provider
+            android:name=".notes.L11ExportTestProvider"
+            android:authorities="${applicationId}.l11-export"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

@@ -1087,6 +1087,22 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun exportInkPng(note: NoteDocument, blockId: String, open: () -> java.io.OutputStream) {
+        mutableBusy.value = true
+        viewModelScope.launch {
+            try {
+                notes.exportInkPng(note, blockId, open)
+                tell("手写 PNG 已导出：PIM-ink-$blockId.png")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                tell("手写 PNG 导出失败；原材料和本机笔记保持不变。请重试")
+            } finally {
+                mutableBusy.value = false
+            }
+        }
+    }
+
     fun importDocument(open: () -> java.io.InputStream, onImported: (String) -> Unit = {}) {
         if (busy.value) return
         mutableBusy.value = true

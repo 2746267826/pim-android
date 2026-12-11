@@ -590,6 +590,11 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         open().use { store.exportDocument(note, it) }
     }
 
+    suspend fun exportInkPng(note: NoteDocument, blockId: String, open: () -> OutputStream) =
+        withContext(Dispatchers.IO) {
+            open().use { store.exportInkPng(note, blockId, it) }
+        }
+
     suspend fun importDocument(open: () -> InputStream): NoteDocument = withContext(Dispatchers.IO) {
         initialize()
         try {

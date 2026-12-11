@@ -71,6 +71,11 @@
       "path": "/api/v1/calendar/reminders/{id}/dismiss"
     },
     {
+      "apiService": "restoreReminder",
+      "method": "POST",
+      "path": "/api/v1/calendar/reminders/{id}/restore"
+    },
+    {
       "apiService": "snoozeReminder",
       "method": "POST",
       "path": "/api/v1/calendar/reminders/{id}/snooze"

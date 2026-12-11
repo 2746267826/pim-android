@@ -157,6 +157,9 @@ interface CalendarApi {
     @POST("calendar/reminders/{id}/dismiss")
     suspend fun dismissReminder(@Path("id") id: String): ReminderResponseApiResponse
 
+    @POST("calendar/reminders/{id}/restore")
+    suspend fun restoreReminder(@Path("id") id: String): ReminderResponseApiResponse
+
     @POST("calendar/reminders/{id}/snooze")
     suspend fun snoozeReminder(
         @Path("id") id: String,

@@ -76,7 +76,11 @@ data class NativeWorkbenchUiState(
     val quickNoteDetail: QuickNoteDetailDto? = null,
     val search: String = "",
     val taskBooksError: String? = null,
-    val reminders: List<NativeReminderAction> = emptyList(),
+    val reminders: List<NativeReminderAction>? = null,
+    val reminderOffline: Boolean = false,
+    val reminderReadError: String? = null,
+    val reminderSnoozeId: String? = null,
+    val reminderPendingWrite: NativeReminderPendingWrite? = null,
     val habits: List<NativeHabit> = emptyList(),
     val confirmations: List<NativeOperationConfirmation> = emptyList(),
     val selectedConfirmationId: String? = null,
@@ -98,6 +102,7 @@ class NativeWorkbenchViewModel @Inject constructor(
     private val legacyQuickNotes: LegacyQuickNoteRepository,
     private val transport: NativeWorkbenchTransport,
     private val calendarPreference: NativeCalendarViewPreference? = null,
+    private val reminderNotes: dagger.Lazy<com.pim.app.notes.NoteRepository>? = null,
 ) : ViewModel() {
     private fun initialCalendarView() = NativeCalendarViewState(
         mode = calendarPreference?.read() ?: NativeCalendarViewMode.Day,
@@ -109,6 +114,7 @@ class NativeWorkbenchViewModel @Inject constructor(
     ))
     private var calendarReadVersion = 0L
     private enum class CalendarRead { Open, Refresh, Append }
+    private enum class ReminderPendingOutcome { Applied, ChangedElsewhere, Unchanged, Missing }
     val state: StateFlow<NativeWorkbenchUiState> = _state.asStateFlow()
     private val sessionGuard = NativeWorkbenchSessionGuard(transport)
     private var refreshJob: Job? = null
@@ -129,6 +135,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         if (_state.value.section == section) return
         _state.value = _state.value.copy(
             section = section,
+            reminderSnoozeId = null,
             computerUsagePage = if (section == NativeWorkbenchSection.ComputerUsage) 1 else _state.value.computerUsagePage,
             error = null,
             feedback = null,
@@ -221,6 +228,8 @@ class NativeWorkbenchViewModel @Inject constructor(
     fun refresh() = refresh(enteringSection = false)
 
     private fun refresh(enteringSection: Boolean) {
+        // A reminder write owns its following GET. A manual refresh must not race it.
+        if (_state.value.section == NativeWorkbenchSection.Reminders && _state.value.busyAction != null) return
         refreshJob?.cancel()
         val previouslyLoaded = sessionGuard.loadedSessionOrNull()
         val binding = try {
@@ -234,6 +243,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         if (previouslyLoaded != null && previouslyLoaded != binding.session) {
             clearAccountScopedData()
         }
+        if (_state.value.section == NativeWorkbenchSection.Reminders && _state.value.reminderOffline) return
         _state.value = _state.value.copy(loading = true, error = null)
         val requestedSection = _state.value.section
         val computerUsageVersion = if (requestedSection == NativeWorkbenchSection.ComputerUsage) {
@@ -325,8 +335,8 @@ class NativeWorkbenchViewModel @Inject constructor(
                         }
                     }
                     NativeWorkbenchSection.Reminders -> {
-                        val reminders = binding.repository.loadReminders()
-                        updateIfCurrent(binding) { it.copy(reminders = reminders) }
+                        readReminders(binding)
+                        return@launch
                     }
                     NativeWorkbenchSection.Confirmations -> {
                         val confirmations = binding.repository.loadPendingConfirmations()
@@ -867,20 +877,342 @@ class NativeWorkbenchViewModel @Inject constructor(
         "快速记录已删除"
     }
 
-    fun dismissReminder(reminder: NativeReminderAction) = mutate("忽略提醒") { binding ->
-        binding.repository.dismissReminder(reminder.id)
-        val reminders = binding.repository.loadReminders()
-        updateIfCurrent(binding) { it.copy(reminders = reminders) }
-        "提醒已忽略"
+    private suspend fun readReminders(binding: BoundWorkbench) {
+        if (_state.value.reminderOffline) {
+            updateIfCurrent(binding) { it.copy(loading = false) }
+            return
+        }
+        try {
+            val rows = binding.repository.loadReminders()
+            currentCoroutineContext().ensureActive()
+            updateIfCurrent(binding) { state ->
+                if (state.section != NativeWorkbenchSection.Reminders || state.reminderOffline) return@updateIfCurrent state
+                reconcileReminderRows(state, rows)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            updateIfCurrent(binding) { state ->
+                if (state.section == NativeWorkbenchSection.Reminders) {
+                    state.copy(loading = false, reminderReadError = reminderFailure("read", e))
+                } else state
+            }
+        }
+        if (sessionGuard.isLoadedSession(binding.session) && !sessionGuard.canApply(binding.session)) clearStaleSession()
     }
 
-    fun snoozeReminder(reminder: NativeReminderAction, scheduledAt: String) =
-        mutate("延后提醒") { binding ->
-            binding.repository.snoozeReminder(reminder.id, scheduledAt)
-            val reminders = binding.repository.loadReminders()
-            updateIfCurrent(binding) { it.copy(reminders = reminders) }
-            "提醒已延后"
+    suspend fun reminderNoteNames(ids: Set<String>, session: NativeWorkbenchSession): Map<String, String> {
+        val notes = reminderNotes?.get() ?: return emptyMap()
+        if (!isCurrentEditorSession(session)) return emptyMap()
+        try {
+            notes.initialize()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An unreadable local library leaves the link unavailable; the reminder still works.
+            return emptyMap()
         }
+        if (!isCurrentEditorSession(session)) return emptyMap()
+        return notes.state.value.entries
+            .filter { it.id in ids && !it.damaged }
+            .associate { it.id to it.title }
+    }
+
+    fun setReminderOffline(offline: Boolean) {
+        val state = _state.value
+        if (state.section != NativeWorkbenchSection.Reminders || state.reminderOffline == offline) return
+        if (offline) refreshJob?.cancel()
+        _state.value = state.copy(reminderOffline = offline, loading = !offline && state.loading)
+    }
+
+    private fun canChangeReminder(
+        row: NativeReminderAction,
+        session: NativeWorkbenchSession?,
+        allowDismissed: Boolean = false,
+    ): Boolean {
+        val state = _state.value
+        if (state.section != NativeWorkbenchSection.Reminders || state.busyAction != null) return false
+        val pending = state.reminderPendingWrite
+        if (pending != null && pending.id != row.id) return false
+        if (session == null || !isCurrentEditorSession(session)) {
+            refresh()
+            return false
+        }
+        return !state.reminderOffline && !state.loading &&
+            (state.reminderReadError == null || pending?.id == row.id) &&
+            (row.reminderStatus.actionable ||
+                (allowDismissed && row.reminderStatus == NativeReminderStatus.Dismissed)) &&
+            state.reminders?.contains(row) == true
+    }
+
+    fun openReminderSnooze(row: NativeReminderAction, session: NativeWorkbenchSession?) {
+        if (canChangeReminder(row, session)) {
+            _state.value = _state.value.copy(reminderSnoozeId = row.id, error = null, feedback = null)
+        }
+    }
+
+    fun closeReminderSnooze() {
+        if (_state.value.busyAction == null) _state.value = _state.value.copy(reminderSnoozeId = null, error = null)
+    }
+
+    fun dismissReminder(row: NativeReminderAction, session: NativeWorkbenchSession?) =
+        changeReminder(row, session, scheduledAt = null, restore = false)
+
+    fun restoreReminder(row: NativeReminderAction, session: NativeWorkbenchSession?) {
+        if (row.reminderStatus != NativeReminderStatus.Dismissed) return
+        if (!canChangeReminder(row, session, allowDismissed = true)) return
+        changeReminder(row, session, scheduledAt = null, restore = true)
+    }
+
+    fun snoozeReminder(row: NativeReminderAction, session: NativeWorkbenchSession?, scheduledAt: String) {
+        if (_state.value.reminderSnoozeId == row.id) changeReminder(row, session, scheduledAt, restore = false)
+    }
+
+    fun retryPendingReminder(session: NativeWorkbenchSession?) {
+        val pending = _state.value.reminderPendingWrite ?: return
+        val row = _state.value.reminders?.find { it.id == pending.id } ?: return
+        changeReminder(row, session, pending.requestedScheduledAt, pending.restore)
+    }
+
+    private fun changeReminder(
+        row: NativeReminderAction,
+        session: NativeWorkbenchSession?,
+        scheduledAt: String?,
+        restore: Boolean,
+    ) {
+        if (!canChangeReminder(row, session, allowDismissed = restore)) return
+        val action = when {
+            restore -> "恢复提醒"
+            scheduledAt == null -> "忽略提醒"
+            else -> "延后提醒"
+        }
+        mutate(action, session) { binding ->
+            val pending = _state.value.reminderPendingWrite?.takeIf { it.id == row.id }
+            if (pending != null) {
+                val rows = try {
+                    binding.repository.loadReminders()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    updateIfCurrent(binding) { state ->
+                        if (state.section == NativeWorkbenchSection.Reminders) {
+                            state.copy(loading = false, reminderReadError = reminderFailure("read", e))
+                        } else state
+                    }
+                    throw NativeWorkbenchRequestException(
+                        "上次写请求结果未知，未重复提交。读取服务端失败，请重试读取；恢复网络后会自动核对。",
+                        e,
+                    )
+                }
+                currentCoroutineContext().ensureActive()
+                when (pending.outcome(rows)) {
+                    ReminderPendingOutcome.Applied -> {
+                        val feedback = when {
+                            pending.restore -> "提醒已恢复"
+                            pending.requestedScheduledAt == null -> "提醒已忽略"
+                            else -> "提醒已延后"
+                        }
+                        updateIfCurrent(binding) {
+                            it.copy(
+                                reminders = rows,
+                                reminderPendingWrite = null,
+                                reminderSnoozeId = null,
+                                reminderReadError = null,
+                                loading = false,
+                                error = null,
+                            )
+                        }
+                        return@mutate feedback
+                    }
+                    ReminderPendingOutcome.ChangedElsewhere -> {
+                        updateIfCurrent(binding) {
+                            it.copy(
+                                reminders = rows,
+                                reminderPendingWrite = null,
+                                reminderSnoozeId = null,
+                                reminderReadError = null,
+                                loading = false,
+                                error = "这条提醒已由其他会话更新，已显示服务端最新状态。",
+                            )
+                        }
+                        return@mutate null
+                    }
+                    ReminderPendingOutcome.Missing -> {
+                        updateIfCurrent(binding) {
+                            it.copy(
+                                reminders = rows,
+                                reminderPendingWrite = null,
+                                reminderSnoozeId = null,
+                                reminderReadError = null,
+                                loading = false,
+                                error = "这条提醒已不在服务端列表中，请核对后重试。",
+                            )
+                        }
+                        return@mutate null
+                    }
+                    ReminderPendingOutcome.Unchanged -> {
+                        // The GET proved the previous write did not take effect. The
+                        // user is still confirming the same draft, so one new POST is
+                        // now allowed.
+                        updateIfCurrent(binding) {
+                            it.copy(
+                                reminders = rows,
+                                reminderPendingWrite = null,
+                                reminderReadError = null,
+                                loading = false,
+                                error = null,
+                            )
+                        }
+                    }
+                }
+            }
+            val baseline = _state.value.reminders?.find { it.id == row.id } ?: row
+            val draft = NativeReminderPendingWrite(
+                id = baseline.id,
+                baselineStatus = baseline.status,
+                baselineScheduledAt = baseline.scheduledAt,
+                requestedScheduledAt = scheduledAt,
+                restore = restore,
+            )
+            try {
+                when {
+                    restore -> binding.repository.restoreReminder(row.id)
+                    scheduledAt == null -> binding.repository.dismissReminder(row.id)
+                    else -> binding.repository.snoozeReminder(row.id, scheduledAt)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e.isAmbiguousReminderWrite()) {
+                    updateIfCurrent(binding) { it.copy(reminderPendingWrite = draft) }
+                    throw NativeWorkbenchRequestException(
+                        "写请求结果未知，未重复提交。再次确认会先读取同一条提醒核对；恢复网络后也会自动核对。",
+                        e,
+                    )
+                }
+                throw NativeWorkbenchRequestException(reminderFailure("write", e))
+            }
+            // A confirmed POST closes its editor even when the subsequent read fails.
+            // Only a successful GET can replace the displayed rows or enable another write.
+            updateIfCurrent(binding) { it.copy(reminderSnoozeId = null, reminderPendingWrite = null) }
+            readReminders(binding)
+            when {
+                restore -> "提醒已恢复"
+                scheduledAt == null -> "提醒已忽略"
+                else -> "提醒已延后"
+            }
+        }
+    }
+
+    private fun reconcileReminderRows(
+        state: NativeWorkbenchUiState,
+        rows: List<NativeReminderAction>,
+    ): NativeWorkbenchUiState {
+        val pending = state.reminderPendingWrite
+        if (pending != null) {
+            return when (pending.outcome(rows)) {
+                ReminderPendingOutcome.Applied -> state.copy(
+                    reminders = rows,
+                    reminderPendingWrite = null,
+                    reminderSnoozeId = null,
+                    reminderReadError = null,
+                    loading = false,
+                    error = null,
+                    feedback = when {
+                        pending.restore -> "提醒已恢复"
+                        pending.requestedScheduledAt == null -> "提醒已忽略"
+                        else -> "提醒已延后"
+                    },
+                )
+                ReminderPendingOutcome.ChangedElsewhere -> state.copy(
+                    reminders = rows,
+                    reminderPendingWrite = null,
+                    reminderSnoozeId = null,
+                    reminderReadError = null,
+                    loading = false,
+                    error = "这条提醒已由其他会话更新，已显示服务端最新状态。",
+                    feedback = null,
+                )
+                ReminderPendingOutcome.Missing -> state.copy(
+                    reminders = rows,
+                    reminderPendingWrite = null,
+                    reminderSnoozeId = null,
+                    reminderReadError = null,
+                    loading = false,
+                    error = "这条提醒已不在服务端列表中，请核对后重试。",
+                    feedback = null,
+                )
+                ReminderPendingOutcome.Unchanged -> state.copy(
+                    reminders = rows,
+                    reminderPendingWrite = null,
+                    reminderReadError = null,
+                    loading = false,
+                    error = "已核对服务端：上次写请求未生效，可再次确认。",
+                    feedback = null,
+                )
+            }
+        }
+        val editing = state.reminderSnoozeId
+        val editorChanged = editing != null &&
+            state.reminders?.find { it.id == editing } != rows.find { it.id == editing }
+        return state.copy(
+            reminders = rows,
+            reminderReadError = null,
+            reminderSnoozeId = if (editorChanged) null else editing,
+            loading = false,
+            error = if (editorChanged) "这条提醒已更新，请核对后再操作。" else null,
+        )
+    }
+
+    private fun Exception.isAmbiguousReminderWrite(): Boolean {
+        if (this is NativeWorkbenchRequestException) return false
+        if (this is retrofit2.HttpException) return code() == 504
+        if (this is java.io.IOException) {
+            return when (this) {
+                is java.net.ConnectException -> false
+                is java.net.UnknownHostException -> false
+                is java.net.NoRouteToHostException -> false
+                is javax.net.ssl.SSLHandshakeException -> false
+                else -> true
+            }
+        }
+        return true
+    }
+
+    private fun NativeReminderPendingWrite.outcome(rows: List<NativeReminderAction>): ReminderPendingOutcome {
+        val row = rows.find { it.id == id } ?: return ReminderPendingOutcome.Missing
+        val status = row.status.lowercase(java.util.Locale.ROOT)
+        val requested = requestedScheduledAt
+        if (restore) {
+            if (status == "open") return ReminderPendingOutcome.Applied
+        } else if (requested == null) {
+            if (status == "dismissed") return ReminderPendingOutcome.Applied
+        } else if (status == "snoozed" && sameReminderInstant(row.scheduledAt, requested)) {
+            return ReminderPendingOutcome.Applied
+        }
+        val unchanged = row.status.equals(baselineStatus, ignoreCase = true) &&
+            sameReminderInstant(row.scheduledAt, baselineScheduledAt)
+        return if (unchanged) ReminderPendingOutcome.Unchanged else ReminderPendingOutcome.ChangedElsewhere
+    }
+
+    private fun sameReminderInstant(left: String, right: String): Boolean {
+        val leftInstant = runCatching { java.time.Instant.parse(left) }.getOrNull()
+        val rightInstant = runCatching { java.time.Instant.parse(right) }.getOrNull()
+        return if (leftInstant != null && rightInstant != null) leftInstant == rightInstant else left == right
+    }
+
+    private fun reminderFailure(operation: String, error: Exception): String {
+        val http = (error as? retrofit2.HttpException)?.code()
+        timber.log.Timber.w("Reminder %s failed: %s", operation, http ?: error.javaClass.simpleName)
+        return when {
+            http != null -> "服务器返回 HTTP $http。"
+            error is NativeWorkbenchRequestException -> error.message ?: "服务端未能完成请求。"
+            error is java.io.IOException -> "无法连接服务器，请检查网络后重试。"
+            else -> "提醒请求失败，请重试。"
+        }
+    }
 
     fun openConfirmation(id: String) {
         val binding = requireLoadedBindingOrShowError() ?: return
@@ -1172,10 +1504,8 @@ class NativeWorkbenchViewModel @Inject constructor(
                     }
                 }
                 NativeWorkbenchSection.Reminders -> {
-                    val reminders = binding.repository.loadReminders()
-                    updateIfCurrent(binding) {
-                        it.copy(reminders = reminders, loading = false)
-                    }
+                    readReminders(binding)
+                    return
                 }
                 NativeWorkbenchSection.Confirmations -> {
                     val confirmations = binding.repository.loadPendingConfirmations()
@@ -1319,6 +1649,7 @@ class NativeWorkbenchViewModel @Inject constructor(
     private fun clearAccountScopedData(error: String? = null) {
         _state.value = NativeWorkbenchUiState(
             section = _state.value.section,
+            reminderOffline = _state.value.reminderOffline,
             calendarView = initialCalendarView(),
             calendarLayers = _state.value.calendarLayers,
             calendarNavigationId = _state.value.calendarNavigationId + 1,

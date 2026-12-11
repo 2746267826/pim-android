@@ -38,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeWorkbenchRepositoryTest {
@@ -512,6 +513,7 @@ class NativeWorkbenchRepositoryTest {
         assertEquals(reminder.id, result.id)
         assertEquals(reminder.title, result.title)
         assertEquals(reminder.scheduledAt, result.scheduledAt)
+        assertEquals(reminder.isMissed, result.isMissed)
         assertEquals(reminder.riskLevel, result.riskLevel)
         assertEquals(reminder.relatedObjectType, result.relatedObjectType)
         assertEquals(reminder.relatedObjectId, result.relatedObjectId)
@@ -523,7 +525,7 @@ class NativeWorkbenchRepositoryTest {
         val api = fakeApi { method, args ->
             calls += mutableListOf<Any?>(method).apply { addAll(args.dropLast(1)) }
             when (method) {
-                "dismissReminder", "snoozeReminder" ->
+                "dismissReminder", "restoreReminder", "snoozeReminder" ->
                     ReminderResponseApiResponse(0, reminder(), "ok", "now")
                 else -> error("Unexpected $method")
             }
@@ -532,15 +534,41 @@ class NativeWorkbenchRepositoryTest {
         val future = Instant.now().plusSeconds(3_600).toString()
 
         repository.dismissReminder("reminder-1")
+        repository.restoreReminder("reminder-1")
         repository.snoozeReminder("reminder-1", future)
 
         assertEquals(
             listOf(
                 listOf("dismissReminder", "reminder-1"),
+                listOf("restoreReminder", "reminder-1"),
                 listOf("snoozeReminder", "reminder-1", future),
             ),
             calls,
         )
+    }
+
+    @Test
+    fun reminderRestoreReturnsTheSameOpenRowWithoutRescheduling() = runBlocking {
+        val original = reminder()
+        val restored = original.copy(status = "Open", isMissed = true)
+        var requested: String? = null
+        val api = fakeApi { method, args ->
+            when (method) {
+                "restoreReminder" -> {
+                    requested = args[0] as String
+                    ReminderResponseApiResponse(0, restored, "ok", "now")
+                }
+                else -> error("Unexpected $method")
+            }
+        }
+
+        val result = NativeWorkbenchRepository(api).restoreReminder(original.id)
+
+        assertEquals(original.id, requested)
+        assertEquals(original.id, result.id)
+        assertEquals(original.scheduledAt, result.scheduledAt)
+        assertEquals("Open", result.status)
+        assertTrue(result.isMissed)
     }
 
     @Test

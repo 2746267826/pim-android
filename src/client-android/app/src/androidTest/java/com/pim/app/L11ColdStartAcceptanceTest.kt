@@ -91,9 +91,13 @@ class L11ColdStartAcceptanceTest {
                 .put("appearanceDarkSelected", true)
                 .put("appearanceCorners", JSONArray(surfaceCorners("appearance-root")))
                 .put("capturedAtMillis", System.currentTimeMillis())
-            writeEvidence("cold-start-seed.json", evidence)
             saveTag("appearance-root", "appearance-dark-seed.png")
+            // The marker is the host's signal that the seed is complete. Write it last, then
+            // keep this process alive until the host's `am force-stop` ends it.
+            writeEvidence("cold-start-seed.json", evidence)
             Log.i("PimL11Evidence", "cold-start seed pid=$seedPid stored=$stored corners=${surfaceCorners("appearance-root")}")
+            Log.i("PimL11Evidence", "cold-start seed holding pid=$seedPid until host force-stop")
+            Thread.sleep(180_000)
         }
     }
 

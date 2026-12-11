@@ -62,6 +62,16 @@ run_instrument() {
   return 1
 }
 
+start_seed_instrument() {
+  local class="$1"
+  local phase="$2"
+  local output="$EVIDENCE/cold-start-seed-instrument.txt"
+  record "=== cold-start-seed / $class / phase=$phase (background until host force-stop) ==="
+  adb shell am instrument -w -r -e class "$class" -e l11ColdStartPhase "$phase" \
+    com.pim.app.test/androidx.test.runner.AndroidJUnitRunner > "$output" 2>&1 &
+  SEED_INSTRUMENT_PID=$!
+}
+
 {
   echo "head=$(git -C "$ROOT" rev-parse HEAD)"
   echo "branch=$(git -C "$ROOT" branch --show-current)"
@@ -84,11 +94,11 @@ if [ "$INSTALL_EXIT" -ne 0 ]; then
 fi
 
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true
-run_instrument cold-start-seed \
+start_seed_instrument \
   'com.pim.app.L11ColdStartAcceptanceTest#seedDarkThroughTheFormalSettingsEntry' seed
 
 SEED_MARKER="$EVIDENCE/cold-start-seed.json"
-for _ in $(seq 1 60); do
+for _ in $(seq 1 120); do
   pull_file files/l11-acceptance/cold-start-seed.json "$SEED_MARKER" && break
   sleep 1
 done
@@ -107,6 +117,13 @@ record "pid-before-force-stop=${PID_BEFORE:-<empty>}"
 } > "$EVIDENCE/process-before-force-stop.txt"
 
 adb shell am force-stop com.pim.app
+for _ in $(seq 1 30); do
+  kill -0 "$SEED_INSTRUMENT_PID" 2>/dev/null || break
+  sleep 1
+done
+kill "$SEED_INSTRUMENT_PID" 2>/dev/null || true
+wait "$SEED_INSTRUMENT_PID" 2>/dev/null || true
+cat "$EVIDENCE/cold-start-seed-instrument.txt" >> "$EVIDENCE/run.log" 2>/dev/null || true
 PID_AFTER=$(adb shell pidof com.pim.app 2>/dev/null | tr -d '\r' | awk '{print $1}')
 for _ in $(seq 1 15); do
   [ -z "$PID_AFTER" ] && break

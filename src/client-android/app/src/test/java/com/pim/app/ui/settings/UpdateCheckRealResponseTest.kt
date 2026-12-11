@@ -93,11 +93,15 @@ class UpdateCheckRealResponseTest {
         val c = coordinator()
         c.checkNow(this)
         val s = c.state.value
-        // 生产装配以 /api/v1/ 为 baseUrl，锁定接口注解为全路径 /api/client/shell/latest：
-        // Retrofit 把绝对路径拼到 host 根，实际路径末尾必为该段（不要写死恰好相等）。
-        val requestedPath = server.takeRequest().path.orEmpty()
+        // 生产装配以 /api/v1/ 为 baseUrl，锁定接口注解为全路径 /api/client/shell/latest。
+        // 本用例跑在 UnconfinedTestDispatcher 的虚拟时钟下：请求线程（OkHttp）是真实线程，
+        // 到达 MockWebServer 的时机在测试线程之后。takeRequest 必须带真实时间的上限等待，
+        // 不能用无参（无限）版本——同仓 EndpointHeartbeatReporterTest 亦用带超时的 takeRequest。
+        val requested = server.takeRequest(15, java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue("expected a recorded request from the isolated server", requested != null)
+        val requestedPath = requested.path.orEmpty()
         assertTrue(
-            "expected path ending with /api/client/shell/latest but was $requestedPath",
+            "expected path ending with /api/client/shell/latest but was path=$requestedPath status=${s.status} latest=${s.latestVersion} checkedAt=${s.lastTrustedCheckedAt} error=${s.error}",
             requestedPath.endsWith("/api/client/shell/latest"),
         )
         assertEquals(UpdateStatus.UpdateAvailable, s.status)

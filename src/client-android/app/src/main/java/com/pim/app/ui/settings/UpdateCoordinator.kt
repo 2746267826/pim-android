@@ -37,7 +37,7 @@ import timber.log.Timber
  * 线程模型：所有状态写入走 [MutableStateFlow] 的原子 `update`，且以请求代次
  * （generation）守卫迟到结果，调用方可在任意协程上调用。
  */
-internal enum class UpdateStatus {
+enum class UpdateStatus {
     /** 从未成功检查过。 */
     NotChecked,
 
@@ -57,7 +57,7 @@ internal enum class UpdateStatus {
     Failed,
 }
 
-internal data class UpdateUiState(
+data class UpdateUiState(
     val status: UpdateStatus = UpdateStatus.NotChecked,
     val checking: Boolean = false,
     /** 服务端返回的最新 Android 版本号（可信结果，失败时保持不变）。 */
@@ -76,7 +76,7 @@ internal data class UpdateUiState(
 }
 
 /** 检查一次更新所需的外界输入，由 `SettingsViewModel` 注入，便于单测替换。 */
-internal class UpdateCheckerInputs(
+class UpdateCheckerInputs(
     /** 当前应用版本名，如 `2026.12.1200`；与既有 `SettingsViewModel.isNewer` 同口径比较。 */
     val currentVersionProvider: () -> String,
     /** 当前服务器绑定代次；服务器切换后代次变化，用于丢弃迟到结果。 */
@@ -85,14 +85,14 @@ internal class UpdateCheckerInputs(
     val fetchLatest: suspend () -> UpdateLatestSnapshot,
 )
 
-internal data class UpdateLatestSnapshot(
+data class UpdateLatestSnapshot(
     val androidVersion: String?,
     val androidUrl: String?,
     val checkedAt: String?,
     val error: String?,
 )
 
-internal class UpdateCoordinator(
+class UpdateCoordinator(
     private val inputs: UpdateCheckerInputs,
 ) {
     private val _state = MutableStateFlow(UpdateUiState())

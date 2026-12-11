@@ -144,20 +144,43 @@ class AppearancePreferenceTest {
     @Test
     fun failedSaveDoesNotOverwriteThePreviouslyStoredChoice() {
         preferences().edit().putString("mode", "Light").commit()
-        val preference = newPreference()
+        val flaky = CommitFailurePreferences(preferences(), failedCommits = 1)
+        val preference = newPreference(flakyContext(flaky))
         assertEquals(AppearanceMode.Light, preference.mode.value)
-        val persist = preference.persistMode
-        preference.persistMode = { false }
 
         assertFalse(preference.select(AppearanceMode.Dark))
 
         assertEquals("Light", preferences().getString("mode", null))
         assertEquals(AppearanceMode.Dark, preference.mode.value)
         assertNotNull(preference.saveError.value)
+        assertEquals(AppearanceMode.Light, newPreference(flakyContext(flaky)).mode.value)
 
-        preference.persistMode = persist
         assertTrue(preference.select(AppearanceMode.Dark))
         assertEquals("Dark", preferences().getString("mode", null))
+        assertEquals(AppearanceMode.Dark, newPreference(flakyContext(flaky)).mode.value)
+        assertNull(preference.saveError.value)
+    }
+
+    @Test
+    fun failedCommitThatUpdatedTheInProcessCacheRestoresTheStoredModeEvenWhenTheRepairFails() {
+        preferences().edit().putString("mode", "Light").commit()
+        // Android 14 applies commit()'s value to the process cache before the disk result is
+        // known. Both the choice and its compensating write report a failed disk write here.
+        val flaky = CommitFailurePreferences(preferences(), failedCommits = 2)
+        val preference = newPreference(flakyContext(flaky))
+        assertEquals(AppearanceMode.Light, preference.mode.value)
+
+        assertFalse(preference.select(AppearanceMode.Dark))
+
+        assertEquals(AppearanceMode.Dark, preference.mode.value)
+        assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
+        assertEquals("Light", preferences().getString("mode", null))
+        assertEquals(AppearanceMode.Light, newPreference(flakyContext(flaky)).mode.value)
+        assertNotNull(preference.saveError.value)
+
+        assertTrue(preference.select(AppearanceMode.Dark))
+        assertEquals("Dark", preferences().getString("mode", null))
+        assertEquals(AppearanceMode.Dark, newPreference(flakyContext(flaky)).mode.value)
         assertNull(preference.saveError.value)
     }
 
@@ -194,4 +217,46 @@ class AppearancePreferenceTest {
 
     private fun newPreference(context: Context = this.context) =
         AppearancePreference(context, AppearanceFailureSink { _, _ -> })
+
+    private fun flakyContext(flaky: SharedPreferences): Context = object : ContextWrapper(context) {
+        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+            if (name == "pim_appearance") flaky else super.getSharedPreferences(name, mode)
+    }
+
+    /**
+     * Mirrors Android 14's failing commit: the editor still applies its value to the same
+     * in-process store, then the disk result is reported as false.
+     */
+    private class CommitFailurePreferences(
+        private val delegate: SharedPreferences,
+        private var failedCommits: Int,
+    ) : SharedPreferences by delegate {
+        override fun edit(): SharedPreferences.Editor = CommitFailureEditor(delegate.edit(), this)
+
+        fun consumeFailure(): Boolean {
+            if (failedCommits <= 0) return false
+            failedCommits -= 1
+            return true
+        }
+    }
+
+    private class CommitFailureEditor(
+        private val delegate: SharedPreferences.Editor,
+        private val owner: CommitFailurePreferences,
+    ) : SharedPreferences.Editor by delegate {
+        override fun putString(key: String?, value: String?): SharedPreferences.Editor =
+            also { delegate.putString(key, value) }
+
+        override fun remove(key: String?): SharedPreferences.Editor =
+            also { delegate.remove(key) }
+
+        override fun clear(): SharedPreferences.Editor =
+            also { delegate.clear() }
+
+        override fun commit(): Boolean {
+            val persisted = delegate.commit()
+            check(persisted) { "the simulated commit must reach the in-memory store" }
+            return if (owner.consumeFailure()) false else persisted
+        }
+    }
 }

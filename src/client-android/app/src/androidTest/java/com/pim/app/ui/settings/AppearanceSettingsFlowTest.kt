@@ -20,7 +20,9 @@ import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
+import com.pim.app.ui.theme.AppearanceFailureSink
 import com.pim.app.ui.theme.AppearanceMode
+import com.pim.app.ui.theme.AppearancePreference
 import com.pim.app.ui.theme.AppearanceQaEntryPoint
 import com.pim.app.ui.theme.PimLightColorScheme
 import dagger.hilt.android.EntryPointAccessors
@@ -195,18 +197,29 @@ class AppearanceSettingsFlowTest {
     @Test
     fun formalSettingsEntryShowsStorageFailureLogsAndRetries() {
         setSystemNightMode("no")
-        openAppearance()
         val preference = appearancePreference()
+        assertTrue(preference.select(AppearanceMode.Light))
+        openAppearance()
+        compose.onNodeWithTag("appearance-light").assertIsSelected()
         val logs = structuredLogs()
         assertTrue("could not clear the production diagnostic log", runBlocking { logs.clear() })
         val originalPersist = preference.persistMode
         try {
-            preference.persistMode = { false }
+            // Android 14 commit() applies the value to the in-process cache, then reports the
+            // disk failure. The injected write must therefore land before it returns false.
+            preference.persistMode = { mode ->
+                preferences().edit().putString("mode", mode.name).commit()
+                false
+            }
             compose.onNodeWithTag("appearance-dark").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("appearance-dark").assertIsSelected()
             compose.onNodeWithTag("appearance-save-error").assertIsDisplayed()
-            assertNull(preferences().getString("mode", null))
+            assertEquals("Light", preferences().getString("mode", null))
+            assertEquals(
+                AppearanceMode.Light,
+                AppearancePreference(context, AppearanceFailureSink { _, _ -> }).mode.value,
+            )
             compose.waitUntil(10_000) {
                 runBlocking {
                     logs.recent(20).any { entry ->
@@ -223,6 +236,10 @@ class AppearanceSettingsFlowTest {
             compose.waitForIdle()
             compose.onNodeWithTag("appearance-dark").assertIsSelected()
             assertEquals("Dark", preferences().getString("mode", null))
+            assertEquals(
+                AppearanceMode.Dark,
+                AppearancePreference(context, AppearanceFailureSink { _, _ -> }).mode.value,
+            )
             assertEquals(
                 0,
                 compose.onAllNodesWithTag("appearance-save-error").fetchSemanticsNodes().size,

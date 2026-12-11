@@ -1,10 +1,18 @@
 package com.pim.app.ui.settings
 
-import com.pim.core.network.DevicesApi
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.test.core.app.ApplicationProvider
+import com.pim.app.TestPimApp
+import com.pim.core.auth.SecurePreferencesFactory
+import com.pim.core.auth.TokenManager
+import com.pim.core.network.ApiClientProvider
+import com.pim.core.settings.ServerSettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -17,35 +25,40 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import okhttp3.MediaType.Companion.toMediaType
 
 /**
  * WO-L12-DEVICE-UPDATE：同版本隔离服务（MockWebServer）真实响应断言。
  *
- * 经既有锁定接口 `DevicesApi.getClientLatest()`（`GET /api/client/shell/latest`，
+ * 经生产装配 `ApiClientProvider.apiService()` 的锁定接口 `getClientLatest()`（`GET /api/client/shell/latest`，
  * devices 模块）打入隔离 MockWebServer，断言序列化后的真实 HTTP JSON 被正确解析为
  * [UpdateCoordinator] 输入，并驱动终态（发现新版 / 已是最新 / 无适用发布 / 失败保信）。
  * 不指向产品默认服务器，不触碰 `pim_prod`；脱网、慢响应与重复请求合并亦在此断言。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = TestPimApp::class)
 class UpdateCheckRealResponseTest {
     private lateinit var server: MockWebServer
-    private lateinit var api: DevicesApi
+    private lateinit var api: com.pim.core.network.ApiService
 
     @Before
     fun setUp() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        // 与 EndpointHeartbeatReporterTest 同款：走生产 ApiClientProvider 装配，
+        // 不直接引入仅在 core 实现类路径上可见的 Retrofit 转换器。
+        val prefs: SharedPreferences = context.getSharedPreferences(
+            "update-check-real-response-" + System.nanoTime(), Context.MODE_PRIVATE
+        ).also { it.edit().clear().commit() }
+        val tokenManager = TokenManager(UpdateCheckTestPreferencesFactory(prefs))
+        val settingsStore = ServerSettingsStore(context, tokenManager)
         server = MockWebServer()
         server.start()
-        val json = Json { ignoreUnknownKeys = true }
-        api = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(DevicesApi::class.java)
+        settingsStore.setBaseUrl(server.url("/api/v1/").toString())
+        api = ApiClientProvider(
+            okHttpClient = OkHttpClient(),
+            json = Json { ignoreUnknownKeys = true },
+            settingsStore = settingsStore
+        ).apiService()
     }
 
     @After
@@ -143,4 +156,10 @@ class UpdateCheckRealResponseTest {
 
     private fun body(json: String) =
         MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(json)
+}
+
+private class UpdateCheckTestPreferencesFactory(
+    private val preferences: SharedPreferences
+) : SecurePreferencesFactory {
+    override fun open(): SharedPreferences = preferences
 }

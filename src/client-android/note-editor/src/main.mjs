@@ -55,6 +55,7 @@ window.PimEditor = {
     session = config.session
     if (config.epoch < epoch) return
     for (const [key, value] of Object.entries(config.theme)) document.documentElement.style.setProperty(`--${key}`, value)
+    document.documentElement.style.colorScheme = config.theme['color-scheme'] || 'light'
     enabled = config.enabled
     frozen = config.frozen
     nativeToolbar = config.nativeToolbar

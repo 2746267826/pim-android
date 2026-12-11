@@ -48,32 +48,32 @@ internal val PimLightColorScheme = lightColorScheme(
 internal val PimDarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = Color(0xFF0B2149),
-    primaryContainer = Color(0xFF273B54),
+    primaryContainer = Color(0xFF000000),
     onPrimaryContainer = Color(0xFFDCE8FF),
     inversePrimary = LightPrimary,
     secondary = Color(0xFFB6C9E4),
     onSecondary = Color(0xFF203248),
-    secondaryContainer = Color(0xFF364A63),
+    secondaryContainer = Color(0xFF000000),
     onSecondaryContainer = Color(0xFFE0EAF8),
     tertiary = Color(0xFFA6CEDF),
     onTertiary = Color(0xFF123341),
-    tertiaryContainer = Color(0xFF2E4D5B),
+    tertiaryContainer = Color(0xFF000000),
     onTertiaryContainer = Color(0xFFD5EAF4),
-    background = Color(0xFF121A29),
+    background = Color(0xFF000000),
     onBackground = DarkText,
-    surface = Color(0xFF1C2738),
+    surface = Color(0xFF000000),
     onSurface = DarkText,
-    surfaceVariant = Color(0xFF2A374B),
+    surfaceVariant = Color(0xFF000000),
     onSurfaceVariant = Color(0xFFB4C0D2),
-    surfaceTint = DarkPrimary,
-    inverseSurface = Color(0xFFE8EEF6),
-    inverseOnSurface = LightText,
+    surfaceTint = Color(0xFF000000),
+    inverseSurface = Color(0xFF000000),
+    inverseOnSurface = DarkText,
     error = Color(0xFFFFADB4),
     onError = Color(0xFF600F20),
-    errorContainer = Color(0xFF402A32),
+    errorContainer = Color(0xFF000000),
     onErrorContainer = Color(0xFFFFDADF),
     outline = Color(0xFF91A1B8),
-    outlineVariant = Color(0xFF354256),
+    outlineVariant = Color(0xFF2C2C2C),
     scrim = Color(0xFF000000)
 )
 
@@ -93,8 +93,8 @@ internal val PimLightStatusColors = PimStatusColors(
 )
 
 internal val PimDarkStatusColors = PimStatusColors(
-    successContainer = Color(0xFF203D33),
+    successContainer = Color(0xFF000000),
     onSuccessContainer = Color(0xFF8BD3B0),
-    warningContainer = Color(0xFF3C3023),
+    warningContainer = Color(0xFF000000),
     onWarningContainer = Color(0xFFF2C37F)
 )

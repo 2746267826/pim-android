@@ -10,10 +10,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.ui.theme.AppearanceMode
@@ -93,8 +95,9 @@ class L11PhotoThemePixelAcceptanceTest {
         saved()
         val photoId = note().blocks.single { it.string("kind") == "photo" }.string("id")
         val activityBefore = compose.activity
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("note-photo-$photoId"))
         compose.waitUntil(15_000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("note-photo-$photoId"))
+            compose.onAllNodes(hasTestTag("note-photo-$photoId"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("note-photo-$photoId").performScrollTo().assertIsDisplayed()
@@ -193,6 +196,7 @@ class L11PhotoThemePixelAcceptanceTest {
     }
 
     private fun readPhoto(photoId: String): PhotoReadback {
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("note-photo-$photoId"))
         val pixels = compose.onNodeWithTag("note-photo-$photoId").captureToImage().toPixelMap()
         val expected = setOf(
             0xFFFF00FF.toInt(),

@@ -79,15 +79,17 @@ class L11ColdStartAcceptanceTest {
             }
             val stored = preferences().getString("mode", null)
             assertEquals("Dark", stored)
+            var activityNight = Configuration.UI_MODE_NIGHT_NO
             scenario.onActivity { activity ->
                 assertEquals(BLACK, activity.window.statusBarColor)
                 assertEquals(BLACK, activity.window.navigationBarColor)
+                activityNight = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             }
             val evidence = JSONObject()
                 .put("phase", "seed")
                 .put("pid", seedPid)
                 .put("storedMode", stored)
-                .put("systemNight", systemNight())
+                .put("activityNight", activityNight)
                 .put("appearanceDarkSelected", true)
                 .put("appearanceCorners", JSONArray(surfaceCorners("appearance-root")))
                 .put("capturedAtMillis", System.currentTimeMillis())
@@ -122,7 +124,6 @@ class L11ColdStartAcceptanceTest {
             val stored = preferences().getString("mode", null)
             assertEquals("Dark", stored)
             assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
-            assertEquals(Configuration.UI_MODE_NIGHT_YES, systemNight())
 
             val mainCorners = surfaceCorners("pim-root")
             assertTrue("main surface corners must be #000000: $mainCorners", mainCorners.all { it == BLACK })
@@ -130,13 +131,16 @@ class L11ColdStartAcceptanceTest {
             var navigationBar = 0
             var lightStatus = true
             var lightNavigation = true
+            var activityNight = Configuration.UI_MODE_NIGHT_NO
             scenario.onActivity { activity ->
                 statusBar = activity.window.statusBarColor
                 navigationBar = activity.window.navigationBarColor
                 val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
                 lightStatus = controller.isAppearanceLightStatusBars
                 lightNavigation = controller.isAppearanceLightNavigationBars
+                activityNight = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             }
+            assertEquals(Configuration.UI_MODE_NIGHT_YES, activityNight)
             assertEquals(BLACK, statusBar)
             assertEquals(BLACK, navigationBar)
             assertFalse("dark bars require light icons", lightStatus)
@@ -155,7 +159,7 @@ class L11ColdStartAcceptanceTest {
                 .put("recoveryPid", recoveryPid)
                 .put("processDiscontinuous", seedPid != recoveryPid)
                 .put("storedMode", stored)
-                .put("systemNight", systemNight())
+                .put("activityNight", activityNight)
                 .put("appearanceDarkSelected", true)
                 .put("mainCorners", JSONArray(mainCorners))
                 .put("appearanceCorners", JSONArray(appearanceCorners))
@@ -220,9 +224,6 @@ class L11ColdStartAcceptanceTest {
 
     private fun preferences() =
         context.getSharedPreferences("pim_appearance", Context.MODE_PRIVATE)
-
-    private fun systemNight(): Int =
-        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
     private fun shell(command: String): String {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation

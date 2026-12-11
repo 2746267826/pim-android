@@ -19,7 +19,22 @@ record() {
 pull_file() {
   local remote="$1"
   local local_path="$2"
+  if ! adb shell run-as com.pim.app ls "$remote" >/dev/null 2>&1; then
+    rm -f "$local_path"
+    return 1
+  fi
   if adb exec-out run-as com.pim.app cat "$remote" > "$local_path" 2>/dev/null && [ -s "$local_path" ]; then
+    return 0
+  fi
+  rm -f "$local_path"
+  return 1
+}
+
+pull_json() {
+  local remote="$1"
+  local local_path="$2"
+  pull_file "$remote" "$local_path" || return 1
+  if python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$local_path" >/dev/null 2>&1; then
     return 0
   fi
   rm -f "$local_path"
@@ -30,10 +45,15 @@ pull_tree() {
   local remote="$1"
   local name="$2"
   local archive="$EVIDENCE/$name.tar"
+  if ! adb shell run-as com.pim.app ls "$remote" >/dev/null 2>&1; then
+    rm -f "$archive"
+    return 1
+  fi
   if adb exec-out run-as com.pim.app tar -C files -cf - "$remote" > "$archive" 2>/dev/null && [ -s "$archive" ]; then
     mkdir -p "$EVIDENCE/$name"
-    tar -xf "$archive" -C "$EVIDENCE/$name"
-    return 0
+    if tar -xf "$archive" -C "$EVIDENCE/$name" 2>/dev/null; then
+      return 0
+    fi
   fi
   rm -f "$archive"
   return 1
@@ -99,7 +119,7 @@ start_seed_instrument \
 
 SEED_MARKER="$EVIDENCE/cold-start-seed.json"
 for _ in $(seq 1 120); do
-  pull_file files/l11-acceptance/cold-start-seed.json "$SEED_MARKER" && break
+  pull_json files/l11-acceptance/cold-start-seed.json "$SEED_MARKER" && break
   sleep 1
 done
 if [ ! -s "$SEED_MARKER" ]; then
@@ -143,7 +163,7 @@ fi
 run_instrument cold-start-recover \
   'com.pim.app.L11ColdStartAcceptanceTest#darkChoiceAndPureBlackSurfaceSurviveTheRealProcessStop' recover
 RECOVERY_MARKER="$EVIDENCE/cold-start-recovery.json"
-pull_file files/l11-acceptance/cold-start-recovery.json "$RECOVERY_MARKER" || true
+pull_json files/l11-acceptance/cold-start-recovery.json "$RECOVERY_MARKER" || true
 if [ ! -s "$RECOVERY_MARKER" ]; then
   record "cold-start recovery marker missing"
   FAIL=1
@@ -161,7 +181,7 @@ pull_tree l11-acceptance cold-start-evidence || { record "cold-start evidence tr
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true
 run_instrument ink-png-export \
   'com.pim.app.notes.L11InkPngExportAcceptanceTest#formalInkActionExportsExactlyOnePngWithWhitePaperAndTwoStrokeColors'
-pull_file files/l11-acceptance/ink-export-evidence.json "$EVIDENCE/ink-export-evidence.json" || {
+pull_json files/l11-acceptance/ink-export-evidence.json "$EVIDENCE/ink-export-evidence.json" || {
   record "ink export evidence missing"
   FAIL=1
 }
@@ -175,7 +195,7 @@ fi
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true
 run_instrument photo-theme-pixels \
   'com.pim.app.notes.L11PhotoThemePixelAcceptanceTest#photoPixelsStayExactWhenFollowSystemLightAndDarkSurroundingsChange'
-pull_file files/l11-acceptance/photo-theme-evidence.json "$EVIDENCE/photo-theme-evidence.json" || {
+pull_json files/l11-acceptance/photo-theme-evidence.json "$EVIDENCE/photo-theme-evidence.json" || {
   record "photo theme evidence missing"
   FAIL=1
 }

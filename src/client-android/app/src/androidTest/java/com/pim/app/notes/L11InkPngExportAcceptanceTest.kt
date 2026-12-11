@@ -8,10 +8,12 @@ import android.graphics.Color
 import android.net.Uri
 import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.platform.app.InstrumentationRegistry
@@ -105,7 +107,7 @@ class L11InkPngExportAcceptanceTest {
             ),
         )
 
-        compose.onNodeWithTag("ink-card-$blockId").performScrollTo()
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("ink-card-$blockId"))
         compose.onNodeWithTag("ink-export-$blockId").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(20_000) {
             target.isFile && target.length() > 0 && !model.busy.value

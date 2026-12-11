@@ -43,13 +43,40 @@ class AppearancePreference @Inject constructor(
         mutableSaveError.value = null
         mutableMode.value = mode
         AppCompatDelegate.setDefaultNightMode(mode.toNightMode())
+        val previous = runCatching { prefs.all[KEY_MODE] }.getOrNull()
         val persisted = runCatching { persistMode(mode) }
         if (persisted.getOrDefault(false)) return true
+        restoreStoredMode(previous)
         // Keep the visible choice for this session, but say plainly that it was not saved.
         mutableMode.value = mode
         runCatching { failureSink.record(mode, persisted.exceptionOrNull()) }
         mutableSaveError.value = "外观偏好无法写入本机设置。当前显示已保留，请重试。"
         return false
+    }
+
+    /**
+     * Android 14 may apply a failed commit() to the in-process map before reporting the disk
+     * failure. Put the last readable value back so this process and a recreated preference keep
+     * the previously saved choice; a second disk failure is harmless because the map already
+     * holds the old value.
+     */
+    private fun restoreStoredMode(previous: Any?) {
+        runCatching {
+            val editor = prefs.edit()
+            when (previous) {
+                null -> editor.remove(KEY_MODE)
+                is String -> editor.putString(KEY_MODE, previous)
+                is Int -> editor.putInt(KEY_MODE, previous)
+                is Long -> editor.putLong(KEY_MODE, previous)
+                is Float -> editor.putFloat(KEY_MODE, previous)
+                is Boolean -> editor.putBoolean(KEY_MODE, previous)
+                is Set<*> -> {
+                    @Suppress("UNCHECKED_CAST")
+                    editor.putStringSet(KEY_MODE, previous as Set<String>)
+                }
+                else -> editor.remove(KEY_MODE)
+            }.commit()
+        }
     }
 
     private fun read(): AppearanceMode = readStoredMode(context)

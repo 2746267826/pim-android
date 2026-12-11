@@ -84,9 +84,31 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         return request("calendar/reminders", row).getJSONObject("data").getString("id")
     }
 
+    private fun createAt(title: String, scheduledAt: Instant): String {
+        val row = JSONObject().put("title", title).put("body", "$title 正文")
+            .put("triggerReason", "$title 触发原因").put("riskLevel", "L1LowRiskAction")
+            .put("relatedObjectType", "task").put("relatedObjectId", UUID.randomUUID().toString())
+            .put("scheduledAt", scheduledAt.toString())
+        return request("calendar/reminders", row).getJSONObject("data").getString("id")
+    }
+
     private fun readRows(): Map<String, JSONObject> {
         val rows = request("calendar/reminders").getJSONArray("data")
         return (0 until rows.length()).map(rows::getJSONObject).associateBy { it.getString("id") }
+    }
+
+    private fun rawRows(): List<JSONObject> {
+        val rows = request("calendar/reminders").getJSONArray("data")
+        return (0 until rows.length()).map(rows::getJSONObject)
+    }
+
+    private fun restoreAsReader(id: String): JSONObject =
+        request("calendar/reminders/$id/restore", JSONObject()).getJSONObject("data")
+
+    private fun deliveries(id: String): List<JSONObject> {
+        val rows = request("calendar/reminders/delivery-log").getJSONArray("data")
+        return (0 until rows.length()).map(rows::getJSONObject)
+            .filter { it.getString("reminderId") == id }
     }
 
     private fun position(id: String): Int =
@@ -182,10 +204,26 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         return result
     }
 
+    private fun appReadAfterChange(id: String, status: String): JSONObject {
+        compose.waitUntil(20_000) { appReads(id, status).isNotEmpty() }
+        val result = readRows().getValue(id)
+        assertEquals(status, result.getString("status"))
+        assertEquals(instant(result), instant(appReads(id, status).last()))
+        return result
+    }
+
     private fun assertCardText(id: String, value: String) {
         list.performScrollToKey(id)
         compose.onNode(hasText(value, substring = true) and hasAnyAncestor(hasTestTag("native-reminder-$id")),
             useUnmergedTree = true).assertExists()
+    }
+
+    private fun assertCardTextAbsent(id: String, value: String) {
+        list.performScrollToKey(id)
+        assertTrue("Unexpected '$value' in reminder card $id",
+            compose.onAllNodes(hasText(value, substring = true) and
+                hasAnyAncestor(hasTestTag("native-reminder-$id")), useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty())
     }
 
     private fun preview(): Instant {
@@ -207,6 +245,22 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
         compose.waitUntil(20_000) { position(id) >= 0 }
         list.performScrollToKey(id)
         compose.onNodeWithText(title).assertIsDisplayed()
+    }
+
+    private fun openHistoryReminders(id: String, title: String) {
+        click("native-workbench-reminders")
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasText("历史") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("历史").performClick()
+        compose.waitUntil(20_000) { position(id) >= 0 }
+        list.performScrollToKey(id)
+        compose.onNodeWithText(title).assertIsDisplayed()
+    }
+
+    private fun showCurrent() {
+        list.performScrollToIndex(0)
+        compose.onNodeWithText("当前").performClick()
     }
 
     @Test
@@ -541,6 +595,182 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
             qa("l06?action=online")
             if (blocked) setWanBlocked(false)
         }
+    }
+
+    @Test
+    fun restoringExpiredHistoryKeepsTheSameOpenMissedRowWithoutDelivery() {
+        val title = "过期恢复检查"
+        val original = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(3, ChronoUnit.HOURS)
+        val id = createAt(title, original)
+        request("calendar/reminders/$id/dismiss", JSONObject())
+        assertEquals("Dismissed", readRows().getValue(id).getString("status"))
+
+        openHistoryReminders(id, title)
+        rowAction(id, title, "恢复")
+        val restored = appReadAfterWrite(id, "Open")
+
+        assertEquals(id, restored.getString("id"))
+        assertEquals(original, instant(restored))
+        assertTrue("The expired restore must return isMissed=true", restored.getBoolean("isMissed"))
+        assertEquals(1, rawRows().count { it.getString("id") == id })
+        assertTrue("Expired restore must not create a delivery record", deliveries(id).isEmpty())
+
+        showCurrent()
+        compose.waitUntil(20_000) { position(id) >= 0 }
+        assertCardText(id, "已错过")
+
+        val secondSession = readRows().getValue(id)
+        assertEquals("Open", secondSession.getString("status"))
+        assertEquals(original, instant(secondSession))
+        assertTrue(secondSession.getBoolean("isMissed"))
+
+        val repeated = restoreAsReader(id)
+        assertEquals(id, repeated.getString("id"))
+        assertEquals("Open", repeated.getString("status"))
+        assertEquals(original, instant(repeated))
+        assertTrue(repeated.getBoolean("isMissed"))
+        assertEquals(1, rawRows().count { it.getString("id") == id })
+        assertEquals("Restore must never schedule a replacement row", 1, writes(id).count { it.getInt("http") == 200 })
+        assertTrue("Repeated restore must not queue delivery", deliveries(id).isEmpty())
+        observe("restore-expired", "id" to id, "utc" to original.toString(),
+            "writes" to writes(id).size, "deliveries" to deliveries(id).size)
+    }
+
+    @Test
+    fun peerRestoredExpiredReminderRendersMissedOnTheActiveList() {
+        val title = "已错过展示检查"
+        val original = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(3, ChronoUnit.HOURS)
+        val id = createAt(title, original)
+        request("calendar/reminders/$id/dismiss", JSONObject())
+        val restored = restoreAsReader(id)
+        assertEquals("Open", restored.getString("status"))
+        assertEquals(original, instant(restored))
+        assertTrue(restored.getBoolean("isMissed"))
+
+        openReminders(id, title)
+        assertCardText(id, "已错过")
+        assertTrue(deliveries(id).isEmpty())
+        observe("restore-missed-display", "id" to id, "utc" to original.toString())
+    }
+
+    @Test
+    fun reschedulingRestoredExpiredReminderKeepsTheIdAndClearsMissed() {
+        val title = "恢复后改期检查"
+        val original = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(3, ChronoUnit.HOURS)
+        val id = createAt(title, original)
+        request("calendar/reminders/$id/dismiss", JSONObject())
+
+        openHistoryReminders(id, title)
+        rowAction(id, title, "恢复")
+        assertTrue(appReadAfterWrite(id, "Open").getBoolean("isMissed"))
+
+        showCurrent()
+        compose.waitUntil(20_000) { position(id) >= 0 }
+        rowAction(id, title, "延后")
+        compose.onNodeWithText("30 分钟").performClick()
+        val before = Instant.now()
+        confirm.performClick()
+        val changed = appReadAfterChange(id, "Snoozed")
+
+        assertEquals(id, changed.getString("id"))
+        assertFalse("A future reschedule must clear isMissed", changed.getBoolean("isMissed"))
+        assertTrue("Expected a future time", instant(changed).isAfter(before.plusSeconds(29 * 60L)))
+        assertEquals(1, rawRows().count { it.getString("id") == id })
+        assertCardText(id, "已延后")
+        assertCardTextAbsent(id, "已错过")
+        assertTrue("Not due yet, so nothing may be queued", deliveries(id).isEmpty())
+        observe("restore-rescheduled", "id" to id, "originalUtc" to original.toString(),
+            "newUtc" to instant(changed).toString())
+    }
+
+    @Test
+    fun restoringFutureOriginalKeepsTheTimeAndDoesNotQueueEarly() {
+        val title = "未来恢复检查"
+        val original = Instant.now().truncatedTo(ChronoUnit.SECONDS).plus(3, ChronoUnit.HOURS)
+        val id = createAt(title, original)
+        request("calendar/reminders/$id/dismiss", JSONObject())
+        assertEquals("Dismissed", readRows().getValue(id).getString("status"))
+
+        openHistoryReminders(id, title)
+        rowAction(id, title, "恢复")
+        val restored = appReadAfterWrite(id, "Open")
+
+        assertEquals(id, restored.getString("id"))
+        assertEquals("Restore must not reschedule the original time", original, instant(restored))
+        assertFalse(restored.getBoolean("isMissed"))
+        assertEquals(1, rawRows().count { it.getString("id") == id })
+        assertTrue("A future original time must not be delivered early", deliveries(id).isEmpty())
+
+        showCurrent()
+        compose.waitUntil(20_000) { position(id) >= 0 }
+        assertCardText(id, "待处理")
+        assertCardTextAbsent(id, "已错过")
+        observe("restore-future", "id" to id, "utc" to original.toString(),
+            "writes" to writes(id).size, "deliveries" to deliveries(id).size)
+    }
+
+    @Test
+    fun lostRestoreReceiptReconcilesByGetBeforeAnyRetryPost() {
+        val title = "恢复回执丢失检查"
+        val original = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(3, ChronoUnit.HOURS)
+        val id = createAt(title, original)
+        request("calendar/reminders/$id/dismiss", JSONObject())
+
+        openHistoryReminders(id, title)
+        qa("l06?action=drop-write-response")
+        rowAction(id, title, "恢复")
+        compose.waitUntil(20_000) { writes(id).any { it.optBoolean("dropped") } }
+        assertEquals(1, writes(id).size)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasText("上次写请求结果未知，尚未重复提交。")).fetchSemanticsNodes().isNotEmpty()
+        }
+        val committed = readRows().getValue(id)
+        assertEquals("Open", committed.getString("status"))
+        assertEquals(original, instant(committed))
+        assertTrue(committed.getBoolean("isMissed"))
+
+        compose.onNodeWithText("核对并重试").performClick()
+        compose.waitUntil(20_000) { appReads(id, "Open").isNotEmpty() }
+        assertEquals("The retry must reconcile, not POST again", 1, writes(id).size)
+        assertEquals(1, rawRows().count { it.getString("id") == id })
+        showCurrent()
+        compose.waitUntil(20_000) { position(id) >= 0 }
+        assertCardText(id, "已错过")
+        assertTrue(deliveries(id).isEmpty())
+        observe("restore-lost-receipt", "id" to id, "utc" to original.toString(),
+            "writes" to writes(id).size, "reads" to appReads(id, "Open").size)
+    }
+
+    @Test
+    fun restoreWithFailedGetStaysInHistoryUntilTheRetryRead() {
+        val title = "恢复回读失败检查"
+        val original = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(3, ChronoUnit.HOURS)
+        val id = createAt(title, original)
+        request("calendar/reminders/$id/dismiss", JSONObject())
+
+        openHistoryReminders(id, title)
+        qa("l06?action=fail-read")
+        rowAction(id, title, "恢复")
+        compose.waitUntil(20_000) {
+            events().any { it.getString("method") == "GET" && it.getInt("http") == 503 }
+        }
+        assertEquals("Open", readRows().getValue(id).getString("status"))
+        assertEquals(1, writes(id).size)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("列表读取失败", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue("The old Dismissed row must stay visible until a GET succeeds", position(id) >= 0)
+
+        compose.onNodeWithText("重试读取").performClick()
+        compose.waitUntil(20_000) { appReads(id, "Open").isNotEmpty() }
+        showCurrent()
+        compose.waitUntil(20_000) { position(id) >= 0 }
+        assertCardText(id, "已错过")
+        assertEquals(1, writes(id).size)
+        assertEquals(1, rawRows().count { it.getString("id") == id })
+        assertTrue(deliveries(id).isEmpty())
+        observe("restore-read-failed", "id" to id, "utc" to original.toString(),
+            "writes" to writes(id).size, "reads" to appReads(id, "Open").size)
     }
 
     private fun airplaneMode(command: String): String {

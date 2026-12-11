@@ -214,8 +214,10 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
 
     private fun assertCardText(id: String, value: String) {
         list.performScrollToKey(id)
-        compose.onNode(hasText(value, substring = true) and hasAnyAncestor(hasTestTag("native-reminder-$id")),
-            useUnmergedTree = true).assertExists()
+        assertTrue("Missing '$value' in reminder card $id",
+            compose.onAllNodes(hasText(value, substring = true) and
+                hasAnyAncestor(hasTestTag("native-reminder-$id")), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty())
     }
 
     private fun assertCardTextAbsent(id: String, value: String) {
@@ -638,7 +640,7 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
 
     @Test
     fun peerRestoredExpiredReminderRendersMissedOnTheActiveList() {
-        val title = "已错过展示检查"
+        val title = "过期展示检查"
         val original = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(3, ChronoUnit.HOURS)
         val id = createAt(title, original)
         request("calendar/reminders/$id/dismiss", JSONObject())

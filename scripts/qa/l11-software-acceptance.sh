@@ -7,7 +7,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT/src/client-android"
 
-EVIDENCE="app/build/outputs/l11-acceptance"
+EVIDENCE="app/build/outputs/androidTest-results/l11-acceptance"
 rm -rf "$EVIDENCE"
 mkdir -p "$EVIDENCE"
 FAIL=0
@@ -104,14 +104,25 @@ start_seed_instrument() {
 } > "$EVIDENCE/head.txt"
 
 record "installing debug app and androidTest APKs"
-./gradlew :app:installDebug :app:installDebugAndroidTest --no-daemon \
-  > "$EVIDENCE/gradle-install.log" 2>&1
-INSTALL_EXIT=$?
-tail -80 "$EVIDENCE/gradle-install.log" | tee -a "$EVIDENCE/run.log"
-if [ "$INSTALL_EXIT" -ne 0 ]; then
-  record "install FAIL (exit=$INSTALL_EXIT)"
+APP_APK="app/build/outputs/apk/debug/app-debug.apk"
+TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+for apk in "$APP_APK" "$TEST_APK"; do
+  if [ ! -f "$apk" ]; then
+    record "missing APK $apk"
+    exit 1
+  fi
+done
+adb install -r -t "$APP_APK" > "$EVIDENCE/adb-install.txt" 2>&1 || {
+  cat "$EVIDENCE/adb-install.txt" | tee -a "$EVIDENCE/run.log"
+  record "install app FAIL"
   exit 1
-fi
+}
+adb install -r -t "$TEST_APK" >> "$EVIDENCE/adb-install.txt" 2>&1 || {
+  cat "$EVIDENCE/adb-install.txt" | tee -a "$EVIDENCE/run.log"
+  record "install androidTest FAIL"
+  exit 1
+}
+cat "$EVIDENCE/adb-install.txt" | tee -a "$EVIDENCE/run.log"
 
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true
 start_seed_instrument \

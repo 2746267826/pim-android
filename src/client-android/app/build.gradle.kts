@@ -202,3 +202,19 @@ dependencies {
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.5.4")
 }
+
+// L11 acceptance needs a real `am force-stop` between the seed and recovery instrumentation
+// runs. The existing connected job already owns the emulator, so extend that task instead of
+// adding a workflow. The hook is CI-only and leaves local connected runs untouched.
+val l11AcceptanceScript = rootProject.projectDir.parentFile.parentFile
+    .resolve("scripts/qa/l11-software-acceptance.sh")
+val l11HostAcceptance = tasks.register<Exec>("l11HostAcceptance") {
+    group = "verification"
+    description = "Run L11 software acceptance against the CI-connected emulator."
+    onlyIf { System.getenv("GITHUB_ACTIONS") == "true" }
+    workingDir = rootProject.projectDir
+    commandLine("bash", l11AcceptanceScript.absolutePath)
+}
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    finalizedBy(l11HostAcceptance)
+}

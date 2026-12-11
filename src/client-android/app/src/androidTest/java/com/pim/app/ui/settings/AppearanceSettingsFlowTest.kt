@@ -29,6 +29,8 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -244,6 +246,42 @@ class AppearanceSettingsFlowTest {
                 0,
                 compose.onAllNodesWithTag("appearance-save-error").fetchSemanticsNodes().size,
             )
+        } finally {
+            preference.persistMode = originalPersist
+        }
+    }
+
+    @Test
+    fun failedCommitThatUpdatedTheInProcessCacheKeepsVisibleDarkAndStoredLight() {
+        setSystemNightMode("no")
+        preferences().edit().putString("mode", "Light").commit()
+        val preference = appearancePreference()
+        assertTrue(preference.select(AppearanceMode.Light))
+        val originalPersist = preference.persistMode
+        try {
+            // Android 14 commit() applies the value to the in-process cache, then reports the
+            // disk failure. The visible choice stays Dark while readable storage stays Light.
+            preference.persistMode = { mode ->
+                preferences().edit().putString("mode", mode.name).commit()
+                false
+            }
+            assertFalse(preference.select(AppearanceMode.Dark))
+            assertEquals(AppearanceMode.Dark, preference.mode.value)
+            assertEquals("Light", preferences().getString("mode", null))
+            assertEquals(
+                AppearanceMode.Light,
+                AppearancePreference(context, AppearanceFailureSink { _, _ -> }).mode.value,
+            )
+            assertNotNull(preference.saveError.value)
+
+            preference.persistMode = originalPersist
+            assertTrue(preference.select(AppearanceMode.Dark))
+            assertEquals("Dark", preferences().getString("mode", null))
+            assertEquals(
+                AppearanceMode.Dark,
+                AppearancePreference(context, AppearanceFailureSink { _, _ -> }).mode.value,
+            )
+            assertNull(preference.saveError.value)
         } finally {
             preference.persistMode = originalPersist
         }

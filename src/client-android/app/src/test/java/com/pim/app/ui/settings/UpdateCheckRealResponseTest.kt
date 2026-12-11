@@ -93,7 +93,13 @@ class UpdateCheckRealResponseTest {
         val c = coordinator()
         c.checkNow(this)
         val s = c.state.value
-        assertEquals("/api/client/shell/latest", server.takeRequest().path)
+        // 生产装配以 /api/v1/ 为 baseUrl，锁定接口注解为全路径 /api/client/shell/latest：
+        // Retrofit 把绝对路径拼到 host 根，实际路径末尾必为该段（不要写死恰好相等）。
+        val requestedPath = server.takeRequest().path.orEmpty()
+        assertTrue(
+            "expected path ending with /api/client/shell/latest but was $requestedPath",
+            requestedPath.endsWith("/api/client/shell/latest"),
+        )
         assertEquals(UpdateStatus.UpdateAvailable, s.status)
         assertEquals("2026.12.1201", s.latestVersion)
         assertEquals("https://example.invalid/pim-1201.apk", s.updateUrl)

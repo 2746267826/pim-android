@@ -9,6 +9,7 @@ import com.pim.core.auth.TokenManager
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.settings.ServerSettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -77,7 +78,8 @@ class UpdateCheckRealResponseTest {
     )
 
     @Test
-    fun `real response with newer android version yields update available`() = runTest {
+    fun `real response with newer android version yields update available`() {
+        runBlocking {
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
@@ -106,6 +108,7 @@ class UpdateCheckRealResponseTest {
             "expected path ending with /api/client/shell/latest",
             requested!!.path.orEmpty().endsWith("/api/client/shell/latest"),
         )
+        }
     }
 
     @Test

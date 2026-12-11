@@ -99,7 +99,7 @@ class UpdateCheckRealResponseTest {
         // 不能用无参（无限）版本——同仓 EndpointHeartbeatReporterTest 亦用带超时的 takeRequest。
         val requested = server.takeRequest(15, java.util.concurrent.TimeUnit.SECONDS)
         assertTrue("expected a recorded request from the isolated server", requested != null)
-        val requestedPath = requested.path.orEmpty()
+        val requestedPath = requested!!.path.orEmpty()
         assertTrue(
             "expected path ending with /api/client/shell/latest but was path=$requestedPath status=${s.status} latest=${s.latestVersion} checkedAt=${s.lastTrustedCheckedAt} error=${s.error}",
             requestedPath.endsWith("/api/client/shell/latest"),

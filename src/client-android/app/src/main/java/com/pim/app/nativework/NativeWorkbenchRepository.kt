@@ -61,6 +61,7 @@ data class NativeReminderAction(
     val body: String,
     val scheduledAt: String,
     val status: String,
+    val isMissed: Boolean = false,
     val riskLevel: String,
     val relatedObjectType: String,
     val relatedObjectId: String,
@@ -85,6 +86,7 @@ data class NativeReminderPendingWrite(
     val baselineStatus: String,
     val baselineScheduledAt: String,
     val requestedScheduledAt: String?,
+    val restore: Boolean = false,
 )
 
 internal enum class NativeReminderStatus(val label: String, val actionable: Boolean) {
@@ -537,6 +539,11 @@ class NativeWorkbenchRepository @Inject constructor(
         return requireSuccess(result.code, result.data, result.message, "忽略提醒")
     }
 
+    suspend fun restoreReminder(id: String): ReminderResponse {
+        val result = api.restoreReminder(id)
+        return requireSuccess(result.code, result.data, result.message, "恢复提醒")
+    }
+
     suspend fun snoozeReminder(id: String, scheduledAt: String): ReminderResponse {
         val scheduled = runCatching { Instant.parse(scheduledAt) }.getOrNull()
             ?: throw NativeWorkbenchRequestException("提醒延后时间格式无效。")
@@ -635,6 +642,7 @@ fun nativeReminderAction(reminder: ReminderResponse): NativeReminderAction =
         body = reminder.body,
         scheduledAt = reminder.scheduledAt,
         status = reminder.status,
+        isMissed = reminder.isMissed,
         riskLevel = reminder.riskLevel,
         relatedObjectType = reminder.relatedObjectType,
         relatedObjectId = reminder.relatedObjectId,

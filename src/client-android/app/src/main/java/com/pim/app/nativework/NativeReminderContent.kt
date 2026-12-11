@@ -100,7 +100,11 @@ private val NativeReminderAction.objectLabel: String
 
 private fun NativeReminderAction.scheduledLabel(zone: ZoneId): String {
     val time = scheduledInstant?.atZone(zone)?.format(localMinute) ?: "时间未知"
-    return if (reminderStatus == NativeReminderStatus.Dismissed) "原定提醒时间：$time" else "下一次提醒时间：$time"
+    return when {
+        reminderStatus == NativeReminderStatus.Dismissed -> "原定提醒时间：$time"
+        isMissed -> "原定提醒时间（已错过）：$time"
+        else -> "下一次提醒时间：$time"
+    }
 }
 
 private const val REMINDER_NET_INTERNET = 1
@@ -258,6 +262,10 @@ internal fun RemindersNativeContent(
             detailId = null
             viewModel.dismissReminder(row, session)
         }
+        val restore: (NativeReminderAction) -> Unit = { row ->
+            detailId = null
+            viewModel.restoreReminder(row, session)
+        }
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -316,12 +324,19 @@ internal fun RemindersNativeContent(
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(row.title, style = MaterialTheme.typography.titleMedium)
                                 if (row.body.isNotBlank()) Text(row.body)
-                                Text("${row.reminderStatus.label} · ${row.risk.label}")
+                                Text(
+                                    "${row.reminderStatus.label}" +
+                                        (if (row.isMissed) " · 已错过" else "") +
+                                        " · ${row.risk.label}",
+                                )
                                 Text(row.scheduledLabel(zone))
                                 if (row.triggerReason.isNotBlank()) Text("触发原因：${row.triggerReason}")
                                 Text("关联${row.objectLabel}" + (link?.name?.let { "：$it" } ?: ""))
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(onClick = { detailId = row.id }) { Text("详情") }
+                                    if (row.reminderStatus == NativeReminderStatus.Dismissed) {
+                                        TextButton(onClick = { restore(row) }, enabled = canWrite) { Text("恢复") }
+                                    }
                                     if (row.reminderStatus.actionable && !row.risk.detailsFirst) {
                                         ReminderActions(row, canWrite, snooze, dismiss)
                                     }
@@ -341,7 +356,10 @@ internal fun RemindersNativeContent(
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (row.body.isNotBlank()) Text(row.body)
                         Text(row.scheduledLabel(zone))
-                        Text("状态：${row.reminderStatus.label}（${row.status}）")
+                        Text(
+                            "状态：${row.reminderStatus.label}（${row.status}）" +
+                                (if (row.isMissed) " · 已错过" else ""),
+                        )
                         Text("风险：${row.risk.label}（${row.riskLevel}）")
                         if (row.risk.detailsFirst && row.reminderStatus.actionable) Text("延后或忽略只更改本条提醒。")
                         if (row.triggerReason.isNotBlank()) Text("触发原因：${row.triggerReason}")
@@ -361,6 +379,9 @@ internal fun RemindersNativeContent(
                         }
                         if (row.reminderStatus.actionable && row.risk.detailsFirst) {
                             Row { ReminderActions(row, canWrite, snooze, dismiss) }
+                        }
+                        if (row.reminderStatus == NativeReminderStatus.Dismissed) {
+                            TextButton(onClick = { restore(row) }, enabled = canWrite) { Text("恢复") }
                         }
                     }
                 },

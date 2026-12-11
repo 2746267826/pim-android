@@ -9,7 +9,6 @@ import com.pim.core.auth.TokenManager
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.settings.ServerSettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -78,7 +77,7 @@ class UpdateCheckRealResponseTest {
     )
 
     @Test
-    fun `real response with newer android version yields update available`() = runTest(UnconfinedTestDispatcher()) {
+    fun `real response with newer android version yields update available`() = runTest {
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
@@ -93,26 +92,23 @@ class UpdateCheckRealResponseTest {
         val c = coordinator()
         c.checkNow(this)
         val s = c.state.value
-        // 生产装配以 /api/v1/ 为 baseUrl，锁定接口注解为全路径 /api/client/shell/latest。
-        // 本用例跑在 UnconfinedTestDispatcher 的虚拟时钟下：请求线程（OkHttp）是真实线程，
-        // 到达 MockWebServer 的时机在测试线程之后。takeRequest 必须带真实时间的上限等待，
-        // 不能用无参（无限）版本——同仓 EndpointHeartbeatReporterTest 亦用带超时的 takeRequest。
-        val requested = server.takeRequest(15, java.util.concurrent.TimeUnit.SECONDS)
-        assertTrue("expected a recorded request from the isolated server", requested != null)
-        val requestedPath = requested!!.path.orEmpty()
-        assertTrue(
-            "expected path ending with /api/client/shell/latest but was path=$requestedPath status=${s.status} latest=${s.latestVersion} checkedAt=${s.lastTrustedCheckedAt} error=${s.error}",
-            requestedPath.endsWith("/api/client/shell/latest"),
-        )
         assertEquals(UpdateStatus.UpdateAvailable, s.status)
         assertEquals("2026.12.1201", s.latestVersion)
         assertEquals("https://example.invalid/pim-1201.apk", s.updateUrl)
         assertEquals("2026-12-12T00:00:00Z", s.lastTrustedCheckedAt)
         assertTrue(s.hasUpdate)
+        // 请求断言放在实质断言之后（同 EndpointHeartbeatReporterTest 的顺序）；
+        // 生产装配以 /api/v1/ 为 baseUrl，锁定接口注解为全路径 /api/client/shell/latest。
+        val requested = server.takeRequest(15, java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue("expected a recorded request from the isolated server", requested != null)
+        assertTrue(
+            "expected path ending with /api/client/shell/latest",
+            requested!!.path.orEmpty().endsWith("/api/client/shell/latest"),
+        )
     }
 
     @Test
-    fun `real response with same version yields up to date`() = runTest(UnconfinedTestDispatcher()) {
+    fun `real response with same version yields up to date`() = runTest {
         server.enqueue(body("""{"androidVersion":"2026.12.1200","androidUrl":"https://example.invalid/pim-1200.apk","checkedAt":"2026-12-12T00:00:00Z","error":null}"""))
         val c = coordinator()
         c.checkNow(this)
@@ -121,7 +117,7 @@ class UpdateCheckRealResponseTest {
     }
 
     @Test
-    fun `real response without android version yields no applicable release`() = runTest(UnconfinedTestDispatcher()) {
+    fun `real response without android version yields no applicable release`() = runTest {
         server.enqueue(body("""{"androidVersion":null,"androidUrl":null,"checkedAt":"2026-12-12T00:00:00Z","error":null}"""))
         val c = coordinator()
         c.checkNow(this)
@@ -132,7 +128,7 @@ class UpdateCheckRealResponseTest {
     }
 
     @Test
-    fun `repeated checks against real server issue one request while in flight`() = runTest(UnconfinedTestDispatcher()) {
+    fun `repeated checks against real server issue one request while in flight`() = runTest {
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)

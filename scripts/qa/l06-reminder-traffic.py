@@ -45,7 +45,7 @@ class Traffic:
                     "rc": return_code,
                     "output": output,
                 }
-            if mode in ("fail-write", "fail-read", "drop-write-response", "offline", "online"):
+            if mode in ("fail-write", "fail-read", "drop-write-response", "gateway-504", "offline", "online"):
                 self.fault = None if mode == "online" else mode
             elif mode != "summary":
                 raise ValueError("Unknown reminder fixture action")
@@ -63,6 +63,9 @@ class Traffic:
             if self.fault == "drop-write-response" and method == "POST":
                 self.fault = None
                 return "drop-write-response"
+            if self.fault == "gateway-504" and method == "POST":
+                self.fault = None
+                return "gateway-504"
             return None
 
     def record(self, event):
@@ -167,14 +170,21 @@ class ReminderHandler(BaseHTTPRequestHandler):
                     for row in result if isinstance(result, list) else [result]:
                         if isinstance(row, dict):
                             rows.append({k: row.get(k) for k in ("id", "status", "scheduledAt")})
-                traffic.record({**event, "http": response.status, "forwarded": True,
-                                "dropped": fault == "drop-write-response", "rows": rows})
+                traffic.record({**event, "http": 504 if fault == "gateway-504" else response.status,
+                                "upstreamHttp": response.status, "forwarded": True,
+                                "dropped": fault == "drop-write-response",
+                                "gateway504": fault == "gateway-504", "rows": rows})
             if fault == "drop-write-response":
                 # The upstream write is already durable. Close the client socket
                 # without writing a response so the app sees an ambiguous outcome.
                 self.close_connection = True
                 self.connection.shutdown(socket.SHUT_RDWR)
                 self.connection.close()
+                return
+            if fault == "gateway-504":
+                # The upstream write is already durable. The gateway timed out
+                # waiting for that upstream response, so the client sees 504.
+                self.respond(504, b'{"code":50401,"message":"L06 gateway timeout"}', "application/json")
                 return
             self.respond(response.status, data, response.getheader("Content-Type", "application/json"))
         finally:

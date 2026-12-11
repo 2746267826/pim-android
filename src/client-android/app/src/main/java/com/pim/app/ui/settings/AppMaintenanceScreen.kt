@@ -43,7 +43,7 @@ import timber.log.Timber
  * - 检查失败：保留上次可信结果（版本号、下载入口、上次可信时间）并单列本次原因。
  */
 @Composable
-fun AppMaintenanceScreen(
+fun AppMaintenanceContent(
     state: UpdateUiState,
     appVersion: String,
     onCheckUpdate: () -> Unit,
@@ -170,7 +170,7 @@ fun AppMaintenanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modif
     val context = LocalContext.current
     var downloadError by remember { mutableStateOf<String?>(null) }
     Column(modifier = modifier.fillMaxSize()) {
-        AppMaintenanceScreen(
+        AppMaintenanceContent(
             state = updateState,
             appVersion = settingsState.appVersion,
             onCheckUpdate = viewModel::checkUpdateAsync,

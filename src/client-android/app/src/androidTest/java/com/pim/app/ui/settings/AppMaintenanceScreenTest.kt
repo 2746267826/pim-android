@@ -30,7 +30,7 @@ class AppMaintenanceScreenTest {
         var backClicked = false
         composeRule.setContent {
             PimAppTheme(appearance = AppearanceMode.FollowSystem) {
-                AppMaintenanceScreen(
+                AppMaintenanceContent(
                     state = UpdateUiState(),
                     appVersion = "2026.12.1200",
                     onCheckUpdate = {},
@@ -51,7 +51,7 @@ class AppMaintenanceScreenTest {
     fun checkingDisablesButtonAndKeepsTrustedResultVisible() {
         composeRule.setContent {
             PimAppTheme(appearance = AppearanceMode.FollowSystem) {
-                AppMaintenanceScreen(
+                AppMaintenanceContent(
                     state = UpdateUiState(
                         status = UpdateStatus.Checking,
                         checking = true,
@@ -76,7 +76,7 @@ class AppMaintenanceScreenTest {
     fun upToDateIsShownAsLatestVersion() {
         composeRule.setContent {
             PimAppTheme(appearance = AppearanceMode.FollowSystem) {
-                AppMaintenanceScreen(
+                AppMaintenanceContent(
                     state = UpdateUiState(
                         status = UpdateStatus.UpToDate,
                         latestVersion = "2026.12.1200",
@@ -96,7 +96,7 @@ class AppMaintenanceScreenTest {
     fun noApplicableReleaseShowsRetryHintInsteadOfUpToDate() {
         composeRule.setContent {
             PimAppTheme(appearance = AppearanceMode.FollowSystem) {
-                AppMaintenanceScreen(
+                AppMaintenanceContent(
                     state = UpdateUiState(
                         status = UpdateStatus.NoApplicableRelease,
                         lastTrustedCheckedAt = "2026-12-12T00:00:00Z",
@@ -115,7 +115,7 @@ class AppMaintenanceScreenTest {
     fun failureKeepsTrustedResultAndShowsReason() {
         composeRule.setContent {
             PimAppTheme(appearance = AppearanceMode.FollowSystem) {
-                AppMaintenanceScreen(
+                AppMaintenanceContent(
                     state = UpdateUiState(
                         status = UpdateStatus.Failed,
                         latestVersion = "2026.12.1201",

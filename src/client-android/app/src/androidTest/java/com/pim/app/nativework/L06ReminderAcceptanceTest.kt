@@ -473,6 +473,59 @@ class L06ReminderAcceptanceTest : L05CalendarDeviceTest() {
     }
 
     @Test
+    fun gateway504AfterCommittedSnoozeIsReconciledBeforeAnyRetryWrite() {
+        val title = "网关 504 延后"
+        val id = create(title, 25)
+        openReminders(id, title)
+        rowAction(id, title, "延后")
+        compose.onNodeWithText("30 分钟").performClick()
+        val target = preview()
+        qa("l06?action=gateway-504")
+        confirm.performClick()
+        compose.waitUntil(20_000) {
+            writes(id).any { it.getInt("http") == 504 && it.getBoolean("forwarded") }
+        }
+        assertEquals(1, writes(id).size)
+        val first = writes(id).single()
+        assertEquals(504, first.getInt("http"))
+        assertEquals(200, first.getInt("upstreamHttp"))
+        assertTrue(first.getBoolean("forwarded"))
+        assertTrue(first.getBoolean("gateway504"))
+        val committed = readRows().getValue(id)
+        assertEquals("Snoozed", committed.getString("status"))
+        assertEquals(target, instant(committed))
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(
+                (hasText("结果未知", substring = true) or hasText("HTTP 504", substring = true)) and
+                    hasAnyAncestor(isDialog()),
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        val unknownShown = compose.onAllNodes(
+            hasText("结果未知", substring = true) and hasAnyAncestor(isDialog()),
+        ).fetchSemanticsNodes().isNotEmpty()
+        val definiteFailureShown = compose.onAllNodes(
+            hasText("服务器返回 HTTP 504", substring = true) and hasAnyAncestor(isDialog()),
+        ).fetchSemanticsNodes().isNotEmpty()
+        observe("gateway-504-result", "id" to id, "utc" to target.toString(),
+            "writes" to writes(id).size, "unknownShown" to unknownShown,
+            "definiteFailureShown" to definiteFailureShown)
+        // A 504 can arrive after the upstream commit. The next confirmation must
+        // GET this row and end the draft instead of posting the old target again.
+        confirmPendingOrNormal()
+        compose.waitUntil(20_000) { appReads(id, "Snoozed").isNotEmpty() }
+        assertEquals(1, writes(id).size)
+        assertTrue("HTTP 504 must be shown as an unknown result", unknownShown)
+        assertFalse("HTTP 504 must not be shown as a definite write failure", definiteFailureShown)
+        assertEquals(target, instant(readRows().getValue(id)))
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("延后提醒") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isEmpty()
+        }
+        assertCardText(id, "已延后")
+        observe("gateway-504-reconciled", "id" to id, "utc" to target.toString(),
+            "writes" to writes(id).size, "reads" to appReads(id, "Snoozed").size)
+    }
+
+    @Test
     fun sameDefaultNetworkCapabilityRecoveryReadsPeerChangeWithoutAnyWrite() {
         val title = "同网能力恢复"
         val peerTitle = "同网恢复对照"

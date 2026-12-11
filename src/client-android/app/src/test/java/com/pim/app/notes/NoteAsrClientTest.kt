@@ -10,8 +10,8 @@ import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrSegmentsDto
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourceDto
-import com.pim.core.contract.NoteAsrSourcesDto
-import com.pim.core.contract.NoteAsrSourcesDtoApiResponse
+import com.pim.core.contract.NoteAsrSourcesSnapshotDto
+import com.pim.core.contract.NoteAsrSourcesSnapshotDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrTaskDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDtoIReadOnlyListApiResponse
@@ -25,6 +25,7 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -264,6 +265,59 @@ class NoteAsrClientTest {
         assertEquals(55, sources.map { it.versionId }.distinct().size)
     }
 
+    @Test fun sourceSnapshotResponseDecodesSnapshotIdAndFeedsTheClient() = runBlocking {
+        val payload = """
+            {
+              "code": 0,
+              "data": {
+                "items": [
+                  {
+                    "createdAt": "2026-12-09T00:00:00Z",
+                    "hasConflict": false,
+                    "isCurrent": true,
+                    "noteId": "33333333-3333-4333-8333-333333333333",
+                    "phase": "Uploaded",
+                    "recordings": 1,
+                    "sampleRate": 16000,
+                    "title": "snapshot source",
+                    "totalSamples": 16000,
+                    "versionId": "44444444-4444-4444-8444-444444444444"
+                  }
+                ],
+                "offset": 0,
+                "snapshotId": "snapshot-2026-12-09",
+                "total": 1
+              },
+              "message": "ok",
+              "timestamp": "2026-12-09T00:00:00Z"
+            }
+        """.trimIndent()
+        val decoded = NoteJson.decodeFromString<NoteAsrSourcesSnapshotDtoApiResponse>(payload)
+        assertEquals("snapshot-2026-12-09", decoded.data?.snapshotId)
+        val server = Server(newNoteId()).apply { sourceResponse = decoded }
+
+        val (sources, total) = client(server).sources()
+
+        assertEquals(1, total)
+        assertEquals("snapshot source", sources.single().title)
+        assertEquals(1, server.sourceCalls)
+    }
+
+    @Test fun sourcePaginationRejectsAChangedSnapshotId() = runBlocking {
+        val server = Server(newNoteId()).apply {
+            sourceCount = 55
+            sourceSnapshotIdForCall = { call -> if (call == 1) "snapshot-a" else "snapshot-b" }
+        }
+
+        try {
+            client(server).sources()
+            fail("A source page from a different snapshot must not be merged")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message!!.contains("快照"))
+        }
+        assertEquals(2, server.sourceCalls)
+    }
+
     @Test fun destinationDirectoryUsesOnlyTheGeneratedOwnerScopedDto() = runBlocking {
         val server = Server(newNoteId()).apply {
             destinations = listOf(
@@ -317,6 +371,8 @@ class NoteAsrClientTest {
         var localRoute = false
         var sourceCount = 0
         var sourceCalls = 0
+        var sourceResponse: NoteAsrSourcesSnapshotDtoApiResponse? = null
+        var sourceSnapshotIdForCall: ((Int) -> String)? = null
         var segmentCalls = 0
         var destinations = listOf(
             NoteAsrDestinationDto(
@@ -404,18 +460,29 @@ class NoteAsrClientTest {
                 )
                 "getNoteAsrSources" -> {
                     sourceCalls++
-                    val offset = args!![0] as Int
-                    val limit = args[1] as Int
-                    val items = (offset until minOf(offset + limit, sourceCount)).map { index ->
-                        source.copy(
-                            versionId = java.util.UUID.nameUUIDFromBytes("source-$index".toByteArray()).toString(),
-                            title = "source $index",
+                    val fixed = sourceResponse
+                    if (fixed != null) {
+                        fixed
+                    } else {
+                        val offset = args!![0] as Int
+                        val limit = args[1] as Int
+                        val items = (offset until minOf(offset + limit, sourceCount)).map { index ->
+                            source.copy(
+                                versionId = java.util.UUID.nameUUIDFromBytes("source-$index".toByteArray()).toString(),
+                                title = "source $index",
+                            )
+                        }
+                        NoteAsrSourcesSnapshotDtoApiResponse(
+                            0,
+                            NoteAsrSourcesSnapshotDto(
+                                items = items,
+                                offset = offset,
+                                snapshotId = sourceSnapshotIdForCall?.invoke(sourceCalls) ?: "snapshot-$sourceCount",
+                                total = sourceCount,
+                            ),
+                            "ok", "2026-10-29T00:00:00Z",
                         )
                     }
-                    NoteAsrSourcesDtoApiResponse(
-                        0, NoteAsrSourcesDto(items = items, offset = offset, total = sourceCount),
-                        "ok", "2026-10-29T00:00:00Z",
-                    )
                 }
                 "getNoteAsrSegments" -> {
                     segmentCalls++

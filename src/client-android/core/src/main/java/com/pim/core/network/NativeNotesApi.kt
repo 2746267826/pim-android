@@ -8,6 +8,7 @@ import com.pim.core.contract.NativeNotePageDtoApiResponse
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourcesDtoApiResponse
+import com.pim.core.contract.NoteAsrSourcesSnapshotDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDtoIReadOnlyListApiResponse
 import com.pim.core.contract.NoteDerivedArtifactDtoApiResponse
@@ -100,7 +101,7 @@ interface NativeNotesApi {
     suspend fun getNoteAsrSources(
         @Query("offset") offset: Int = 0,
         @Query("limit") limit: Int = 20
-    ): NoteAsrSourcesDtoApiResponse
+    ): NoteAsrSourcesSnapshotDtoApiResponse
 
     @GET("native-notes/asr-tasks/destinations")
     suspend fun getNoteAsrDestinations(): NoteAsrDestinationsDtoApiResponse

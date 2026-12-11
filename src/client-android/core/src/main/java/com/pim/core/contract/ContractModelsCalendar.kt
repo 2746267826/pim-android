@@ -429,6 +429,7 @@ data class ReminderResponse(
     val doNotDisturbEnd: String? = null,
     val doNotDisturbStart: String? = null,
     val id: String,
+    val isMissed: Boolean,
     val relatedObjectId: String,
     val relatedObjectType: String,
     val riskLevel: String,

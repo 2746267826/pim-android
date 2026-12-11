@@ -87,18 +87,24 @@ class L11PhotoThemePixelAcceptanceTest {
 
         val anchorId = note().blocks.single().string("id")
         val photoBytes = quadrantPng()
+        compose.waitUntil(5_000) { !model.busy.value }
         compose.runOnUiThread {
             model.prepareMaterial(noteId, NoteInsertion(anchorId, anchorText.length))
             model.importPhoto({ ByteArrayInputStream(photoBytes) })
         }
-        compose.waitUntil(15_000) { !model.busy.value && note().blocks.size == 2 }
+        compose.waitUntil(15_000) {
+            !model.busy.value && note().blocks.count { it.string("kind") == "photo" } == 1
+        }
         saved()
         val photoId = note().blocks.single { it.string("kind") == "photo" }.string("id")
         val activityBefore = compose.activity
-        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("note-photo-$photoId"))
-        compose.waitUntil(15_000) {
-            compose.onAllNodes(hasTestTag("note-photo-$photoId"))
-                .fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(20_000) {
+            runCatching {
+                compose.onNodeWithTag("note-document")
+                    .performScrollToNode(hasTestTag("note-photo-$photoId"))
+                compose.onAllNodes(hasTestTag("note-photo-$photoId"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
         }
         compose.onNodeWithTag("note-photo-$photoId").performScrollTo().assertIsDisplayed()
         compose.waitUntil(15_000) {

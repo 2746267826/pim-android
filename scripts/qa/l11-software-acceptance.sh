@@ -45,7 +45,7 @@ pull_tree() {
   local remote="$1"
   local name="$2"
   local archive="$EVIDENCE/$name.tar"
-  if ! adb shell run-as com.pim.app ls "$remote" >/dev/null 2>&1; then
+  if ! adb shell run-as com.pim.app ls "files/$remote" >/dev/null 2>&1; then
     rm -f "$archive"
     return 1
   fi

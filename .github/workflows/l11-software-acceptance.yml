@@ -5,6 +5,9 @@ name: L11 Software Acceptance
 # cannot do that without killing its own runner.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - codex-linux/l11-software-acceptance-684b7645
 
 permissions:
   contents: read

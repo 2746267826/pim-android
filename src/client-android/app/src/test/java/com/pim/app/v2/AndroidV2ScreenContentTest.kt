@@ -17,9 +17,6 @@ class AndroidV2ScreenContentTest {
             "上下文",
             "打开本机状态与诊断导出",
             "打开本机设置",
-            "服务端提醒",
-            "延后",
-            "忽略",
             "保存正文",
             "全部状态",
         )) {
@@ -27,6 +24,13 @@ class AndroidV2ScreenContentTest {
         }
         assertFalse("Native workbench must not use a WebView as its action implementation",
             src.contains("PimWebViewScreen"))
+        assertTrue("Reminders must be reachable from the native workbench",
+            src.contains("NativeWorkbenchSection.Reminders -> RemindersNativeContent"))
+        val reminders = readSource("nativework", "NativeReminderContent.kt")
+        for (marker in listOf("服务端提醒", "延后", "忽略")) {
+            assertTrue("Native reminders missing action surface: $marker", reminders.contains(marker))
+        }
+        assertFalse("Reminder actions must be native", reminders.contains("PimWebViewScreen"))
         val root = readSource("ui", "root", "PimRootScreen.kt")
         assertTrue("Native workbench route is not wired into root navigation",
             root.contains("PimDestination.Workbench -> NativeWorkbenchScreen"))

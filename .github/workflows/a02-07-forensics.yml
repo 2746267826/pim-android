@@ -39,6 +39,18 @@ jobs:
     name: Isolated forensics (API 34 + fixed host)
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: src/client-android
@@ -47,6 +59,8 @@ jobs:
       PIM_API_SHA: ${{ inputs.api_sha || '20edae19b56d86711a135655faf4f89dcfe9ed13' }}
       ANDROID_QA_SHA: ${{ inputs.android_sha || github.sha }}
       PIM_ANDROID_UPLOAD_QA_ROOT: ${{ github.workspace }}/qa-root
+      PIM_TEST_CONN: Host=127.0.0.1;Port=5432;Username=postgres;Password=postgres;Database=postgres
+      PIM_L06_EVIDENCE: ${{ github.workspace }}/qa-root/api-restore-e2e.jsonl
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,6 +145,17 @@ jobs:
               '  <ItemGroup>\n    <Compile Remove="Search/NoteSearchSourcesTests.cs" />\n  </ItemGroup>\n', 1))
           PY
 
+      - name: Run API restore delivery E2E on the disposable database
+        working-directory: ${{ github.workspace }}
+        run: |
+          dotnet test pim-api/tests/Pim.UnitTests/Pim.UnitTests.csproj \
+            --filter 'FullyQualifiedName~ReminderRestoreE2ETests' -m:1 \
+            --logger "trx;LogFileName=$GITHUB_WORKSPACE/qa-root/api-restore-e2e.trx" \
+            > qa-root/api-restore-e2e.log 2>&1
+          rc=$?
+          tail -80 qa-root/api-restore-e2e.log
+          exit $rc
+
       - name: Start isolated loopback Test API
         working-directory: ${{ github.workspace }}
         run: |
@@ -204,6 +229,8 @@ jobs:
           tail -80 qa-root/host.log || true
           mkdir -p src/client-android/app/build/outputs/qa
           cp qa-root/checkout.json qa-root/summary-http.json qa-root/summary.json qa-root/host.log src/client-android/app/build/outputs/qa/ 2>/dev/null || true
+          cp qa-root/api-restore-e2e.log qa-root/api-restore-e2e.trx qa-root/api-restore-e2e.jsonl \
+            src/client-android/app/build/outputs/qa/ 2>/dev/null || true
 
       - name: Parse instrumented result
         if: always()
@@ -229,5 +256,6 @@ jobs:
             src/client-android/app/build/outputs/androidTest-results/
             src/client-android/app/build/outputs/qa/
             src/client-android/gradle-connected.log
+            qa-root/api-restore-e2e.*
           retention-days: 14
           if-no-files-found: warn

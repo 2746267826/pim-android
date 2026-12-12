@@ -36,7 +36,6 @@ internal enum class BoundUploadRoute {
             val path = request.url.encodedPath
             path == "/api/v1/status" ||
                 path == "/api/v1/mobile/summary" ||
-                (request.method == "GET" && path == "/api/v1/mobile/timeline") ||
                 path.startsWith("/api/v1/calendar/") ||
                 path.startsWith("/api/v1/mobile/devices/") ||
                 (request.method == "GET" && path == "/api/v1/mobile/location/analytics/tracks") ||

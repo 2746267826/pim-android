@@ -717,7 +717,7 @@ class SettingsServerMutationTest {
         val finalState = fixture.viewModel.updateState.value
         assertEquals(UpdateStatus.UpToDate, finalState.status)
         assertEquals("2026.12.1200", finalState.latestVersion)
-        assertNull(fixture.viewModel.updateState.value.updateUrl)
+        assertEquals("https://example.invalid/b.apk", finalState.updateUrl)
     }
 
     @Test

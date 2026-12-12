@@ -221,12 +221,12 @@ class AppMaintenanceDualServerTest {
             },
             tokenManager
         )
+        serverSettings.setBaseUrl(server.url("/api/v1/").toString())
         apiService = ApiClientProvider(
             okHttpClient = OkHttpClient(),
             json = Json { ignoreUnknownKeys = true },
             settingsStore = serverSettings
         ).apiService()
-        serverSettings.setBaseUrl(server.url("/api/v1/").toString())
         check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, SERVER_A_ORIGIN))
 
         val tracking = TrackingSettingsStore(prefsTracking)

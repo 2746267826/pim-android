@@ -200,7 +200,7 @@ class AppMaintenanceDualServerTest {
         // 真实输入框（无 testTag）：以可编辑语义精确定位（标签文本会与区段标题重复匹配两个节点，
         // 故用 hasSetTextAction + 可编辑文本筛选唯一输入框）→ 清空后输入新地址 → 点「保存」。
         val field = compose.onNode(
-            hasSetTextAction() and hasAnyAncestor(compose.onNodeWithTag("settings-root").asMatcher())
+            hasSetTextAction() and hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settings-root"))
         ).performScrollTo()
         field.performClick()
         field.performTextInput("")

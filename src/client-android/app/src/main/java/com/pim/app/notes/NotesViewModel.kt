@@ -1128,14 +1128,17 @@ class NotesViewModel @Inject constructor(
         saved.remove<Long>("exportInkRevision")
     }
 
-    fun exportInkPngPrepared(open: () -> java.io.OutputStream?, fallback: NoteDocument?, deleteCreated: () -> Unit) {
+    fun exportInkPngPrepared(open: () -> java.io.OutputStream?, fallback: NoteDocument?, deleteCreated: () -> Boolean) {
         val noteId = saved.get<String>("exportInkNoteId")
         val blockId = saved.get<String>("exportInkBlockId")
         val revision = saved.get<Long>("exportInkRevision")
         clearPreparedInkExport()
         if (noteId == null || blockId == null || revision == null) {
-            runCatching { deleteCreated() }
-            tell("手写 PNG 导出失败：已无法确认要导出的手写块，未生成文件；原笔记保持不变。请重新导出")
+            if (runCatching { deleteCreated() }.getOrDefault(false)) {
+                tell("手写 PNG 导出失败：已无法确认要导出的手写块，本次新建的空文件已删除；原笔记保持不变。请重新导出")
+            } else {
+                tell("手写 PNG 导出失败：已无法确认要导出的手写块，本次新建的空文件未能删除，可能留下一个空文件，请手动删除；原笔记保持不变")
+            }
             return
         }
         mutableBusy.value = true
@@ -1157,8 +1160,11 @@ class NotesViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                runCatching { deleteCreated() }
-                tell("手写 PNG 导出失败；原材料和本机笔记保持不变。请重试")
+                if (runCatching { deleteCreated() }.getOrDefault(false)) {
+                    tell("手写 PNG 导出失败，本次新建的空文件已删除；原材料和本机笔记保持不变。请重试")
+                } else {
+                    tell("手写 PNG 导出失败，本次新建的空文件未能删除，可能留下一个空的或不完整的文件，请手动删除；原材料和本机笔记保持不变")
+                }
             } finally {
                 mutableBusy.value = false
             }

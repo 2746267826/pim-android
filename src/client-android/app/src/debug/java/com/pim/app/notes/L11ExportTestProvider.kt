@@ -3,35 +3,53 @@ package com.pim.app.notes
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Debug-only endpoint for the L11 launcher acceptance. It lets the real
- * CreateDocument(image/png) result write to an isolated app-private file without
- * depending on the interactive system picker.
+ * Debug-only endpoint for the L11 launcher acceptance. It behaves like a real
+ * DocumentsProvider over an isolated app-private directory so the formal
+ * CreateDocument(image/png) flow can create, list and delete documents through
+ * DocumentsContract without depending on the interactive system picker.
  */
 class L11ExportTestProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+    private fun directory(): File {
+        val dir = File(requireNotNull(context).filesDir, "l11-export-test")
+        check(dir.isDirectory || dir.mkdirs()) { "Cannot create L11 export directory" }
+        return dir
+    }
+
+    private fun fileOf(uri: Uri): File {
         val name = uri.lastPathSegment ?: throw FileNotFoundException("Missing export file name")
         require(
             name == File(name).name &&
                 name !in setOf(".", "..") &&
                 name == name.substringAfterLast('/'),
         ) { "Invalid export file name" }
-        val directory = File(requireNotNull(context).filesDir, "l11-export-test")
-        check(directory.isDirectory || directory.mkdirs()) { "Cannot create L11 export directory" }
-        val file = File(directory, name)
-        return ParcelFileDescriptor.open(
-            file,
+        return File(directory(), name)
+    }
+
+    private fun documentIdOf(uri: Uri): String? {
+        val id = DocumentsContract.getDocumentId(uri)
+        return id.takeIf { it.isNotBlank() && it != ROOT_ID }
+    }
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val file = fileOf(uri)
+        val flags = if ("w" in mode) {
             ParcelFileDescriptor.MODE_CREATE or
                 ParcelFileDescriptor.MODE_WRITE_ONLY or
-                ParcelFileDescriptor.MODE_TRUNCATE,
-        )
+                ParcelFileDescriptor.MODE_TRUNCATE
+        } else {
+            ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_ONLY
+        }
+        return ParcelFileDescriptor.open(file, flags)
     }
 
     override fun query(
@@ -40,17 +58,38 @@ class L11ExportTestProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
         sortOrder: String?,
-    ): Cursor? = null
+    ): Cursor? {
+        val columns = projection ?: DocumentsContract.Document.COLUMN_DOCUMENT_ID_ARRAY
+        val cursor = MatrixCursor(columns)
+        val documentId = documentIdOf(uri)
+        val files = if (documentId == null) {
+            directory().listFiles()?.filter { it.isFile } ?: emptyList()
+        } else {
+            listOfNotNull(File(directory(), documentId).takeIf { it.isFile })
+        }
+        for (file in files) {
+            val row = cursor.newRow()
+            for (column in columns) {
+                when (column) {
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID -> row.add(file.name)
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME -> row.add(file.name)
+                    DocumentsContract.Document.COLUMN_MIME_TYPE -> row.add("image/png")
+                    DocumentsContract.Document.COLUMN_SIZE -> row.add(file.length())
+                    DocumentsContract.Document.COLUMN_FLAGS -> row.add(0)
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED -> row.add(file.lastModified())
+                    else -> row.add(null)
+                }
+            }
+        }
+        return cursor
+    }
 
     override fun getType(uri: Uri): String = "image/png"
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
-        val name = uri.lastPathSegment ?: return 0
-        if (name != File(name).name || name in setOf(".", "..")) return 0
-        val directory = File(requireNotNull(context).filesDir, "l11-export-test")
-        val file = File(directory, name)
+        val file = fileOf(uri)
         return if (file.isFile && file.delete()) 1 else 0
     }
 
@@ -60,4 +99,19 @@ class L11ExportTestProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
     ): Int = 0
+
+    override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
+        if (method == DocumentsContract.Method.DELETE_DOCUMENT) {
+            val documentUri = extras?.getParcelable<Uri>(
+                DocumentsContract.EXTRA_DOCUMENT_URI,
+            ) ?: return super.call(method, arg, extras)
+            val deleted = runCatching { fileOf(documentUri).delete() }.getOrDefault(false)
+            return android.os.Bundle().apply { putBoolean(DocumentsContract.EXTRA_DOCUMENT_DELETED, deleted) }
+        }
+        return super.call(method, arg, extras)
+    }
+
+    companion object {
+        const val ROOT_ID = "root"
+    }
 }

@@ -6,7 +6,9 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -239,7 +241,7 @@ class L11InkPngExportAcceptanceTest {
 
         val evidence = JSONObject()
             .put("producer", "delivery to recreated NativeNotesActivity after delayed picker result")
-            .put("recreatedBeforeDelivery", true)
+            .put("recreatedBeforeDelivery", compose.activity !== activityAtLaunch)
             .put("fileName", target.name)
             .put("exportedFileCount", files.size)
             .put("bytes", bytes.size)
@@ -257,6 +259,96 @@ class L11InkPngExportAcceptanceTest {
         evidenceFile.parentFile?.mkdirs()
         evidenceFile.writeText(evidence.toString(2))
         Log.i("PimL11Evidence", "recreated ink evidence=${evidenceFile.absolutePath} $evidence")
+    }
+
+    /**
+     * Write-failure cleanup regression (review 6310576747): the picker-created
+     * document already exists in the (DocumentsProvider) parent directory before
+     * the export runs. When the output stream fails, the app must delete that
+     * just-created empty document via DocumentsContract.deleteDocument and must
+     * not touch the original note or any sibling file.
+     */
+    @Test
+    fun formalInkExportWriteFailureDeletesPickerCreatedEmptyDocumentViaDocumentsContract() {
+        val blockId = createSavedInkNote()
+        val noteId = model.selectedId.value!!
+        val original = note().source.toString()
+        val exportDir = File(context.filesDir, "l11-export-test").apply {
+            deleteRecursively()
+            check(mkdirs())
+        }
+        // Sibling that must survive the cleanup untouched.
+        val sibling = File(exportDir, "sibling-keep.txt").apply { writeText("keep-me") }
+        val target = File(exportDir, "PIM-ink-$blockId.png")
+        // The picker has already created the (empty) target document.
+        check(target.createNewFile()) { "picker-created target must start empty" }
+        assertEquals(0L, target.length())
+        val originalRevision = note().revision
+        val modelBefore = model
+        val resolver = context.contentResolver
+        val output = Uri.parse("content://${context.packageName}.l11-export/${target.name}")
+        // The URI is a document URI in this provider's documents tree.
+        val documentUri = DocumentsContract.buildChildDocumentUri(
+            Uri.parse("content://${context.packageName}.l11-export/root"), target.name,
+        )
+
+        // Read back the picker-created empty document through the provider.
+        val rowsBefore = mutableListOf<String>()
+        resolver.query(documentUri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
+            ?.use { cursor -> while (cursor.moveToNext()) rowsBefore.add(cursor.getString(0)) }
+        assertEquals(listOf(target.name), rowsBefore)
+
+        Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
+            Instrumentation.ActivityResult(
+                Activity.RESULT_OK,
+                Intent().apply {
+                    data = documentUri
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                },
+            ),
+        )
+
+        // Make the very next write to this document fail at the parcel layer.
+        val failureParcel = ParcelFileDescriptor.open(
+            File(context.filesDir, "l11-export-test/.write-failure-${blockId}"),
+            ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_WRITE,
+        )
+        failureParcel.closeWithError("L11 simulated provider write failure")
+
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("ink-card-$blockId"))
+        compose.onNodeWithTag("ink-export-$blockId").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(20_000) {
+            !modelBefore.busy.value && modelBefore.message.value != null &&
+                modelBefore.message.value!!.contains("导出失败")
+        }
+
+        // Empty picker-created target must be gone from the parent directory.
+        assertTrue("empty target must be deleted after write failure", !target.exists())
+        val rowsAfter = mutableListOf<String>()
+        resolver.query(
+            Uri.parse("content://${context.packageName}.l11-export/root"),
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
+        )?.use { cursor -> while (cursor.moveToNext()) rowsAfter.add(cursor.getString(0)) }
+        assertTrue("deleted document must not be listed: $rowsAfter", target.name !in rowsAfter)
+        // Sibling and original note are untouched.
+        assertEquals("keep-me", sibling.readText())
+        val after = note()
+        assertEquals(original, after.source.toString())
+        assertEquals(originalRevision, after.revision)
+
+        val evidence = JSONObject()
+            .put("producer", "formal NativeNotesActivity ink material action (write failure)")
+            .put("fileName", target.name)
+            .put("pickerCreatedEmptyReadBack", rowsBefore)
+            .put("emptyDocumentDeleted", !target.exists() && target.name !in rowsAfter)
+            .put("parentDocumentsAfter", rowsAfter)
+            .put("siblingKeptIntact", sibling.readText() == "keep-me")
+            .put("originalNoteUnchanged", after.source.toString() == original && after.revision == originalRevision)
+            .put("message", modelBefore.message.value)
+        val evidenceFile = File(context.filesDir, "l11-acceptance/ink-export-write-failure-evidence.json")
+        evidenceFile.parentFile?.mkdirs()
+        evidenceFile.writeText(evidence.toString(2))
+        Log.i("PimL11Evidence", "write-failure ink evidence=${evidenceFile.absolutePath} $evidence")
     }
 
     private fun sha256(value: ByteArray) =

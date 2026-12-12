@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -96,11 +97,25 @@ class NativeNotesActivity : ComponentActivity() {
             model.exportInkPngPrepared(
                 open = { contentResolver.openOutputStream(uri, "wt") },
                 fallback = snapshot,
-                deleteCreated = { runCatching { contentResolver.delete(uri, null, null) } },
+                deleteCreated = { deleteCreatedDocument(uri) },
             )
         } else {
             model.clearPreparedInkExport()
         }
+    }
+
+    /**
+     * Deletes a just-created picker document. Plain ContentResolver.delete is backed by the
+     * provider's delete(), which system DocumentsProviders reject (final on Android 14), so
+     * results go through DocumentsContract.deleteDocument and the result is checked. Returns
+     * true only when the created document is confirmed gone.
+     */
+    private fun deleteCreatedDocument(uri: Uri): Boolean {
+        val documentUri = runCatching {
+            DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getDocumentId(uri))
+        }.getOrElse { uri }
+        return runCatching { DocumentsContract.deleteDocument(contentResolver, documentUri) }
+            .getOrDefault(false)
     }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val id = model.consumeMaterialExport()

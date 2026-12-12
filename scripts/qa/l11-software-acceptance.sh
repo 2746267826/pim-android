@@ -220,6 +220,20 @@ if [ -d "$EVIDENCE/ink-recreate-files/l11-export-test" ]; then
 fi
 
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true
+run_instrument ink-png-write-failure \
+  'com.pim.app.notes.L11InkPngExportAcceptanceTest#formalInkExportWriteFailureDeletesPickerCreatedEmptyDocumentViaDocumentsContract'
+pull_json files/l11-acceptance/ink-export-write-failure-evidence.json "$EVIDENCE/ink-export-write-failure-evidence.json" || {
+  record "ink write-failure cleanup evidence missing"
+  FAIL=1
+}
+pull_tree l11-export-test ink-write-failure-files || { record "ink write-failure files missing"; FAIL=1; }
+if [ -d "$EVIDENCE/ink-write-failure-files/l11-export-test" ]; then
+  INK_FAILURE_COUNT=$(find "$EVIDENCE/ink-write-failure-files/l11-export-test" -maxdepth 1 -type f | wc -l | tr -d ' ')
+  record "ink write-failure remaining file count=$INK_FAILURE_COUNT (expected 1 sibling only)"
+  [ "$INK_FAILURE_COUNT" = "1" ] || FAIL=1
+fi
+
+adb shell pm clear com.pim.app >/dev/null 2>&1 || true
 run_instrument photo-theme-pixels \
   'com.pim.app.notes.L11PhotoThemePixelAcceptanceTest#photoPixelsStayExactWhenFollowSystemLightAndDarkSurroundingsChange'
 pull_json files/l11-acceptance/photo-theme-evidence.json "$EVIDENCE/photo-theme-evidence.json" || {

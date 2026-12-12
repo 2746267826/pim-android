@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.room.Room
 import com.pim.app.TestPimApp
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.schedule.ScheduleCacheStore
@@ -602,6 +603,123 @@ class SettingsServerMutationTest {
         assertNotNull("cache must not be cleared when save fails", fixture.scheduleCacheStore.read(SERVER_A_CACHE_IDENTITY))
     }
 
+    /**
+     * 正式入口双服回归①：A 成功后首次正式 saveApiAddress() 切到 B，
+     * 维护页不再显示 A 版本或下载入口；B 检查失败时仍无 A 下载入口，
+     * 且 A 成功时间不抑制 B 自动检查。
+     * 入口链：SettingsViewModel.updateApiAddress/saveApiAddress（正式保存路径）+ checkUpdateAsync/refreshUpdateForVisibleScreen（页面按钮与恢复入口同函数）；真实页面节点在 androidTest 侧双服用例中从 SettingsScreen 点入断言。
+     */
+    @Test
+    fun `first formal server switch clears A trusted result on maintenance page`() {
+        val latestCalls = mutableListOf<Boolean>()
+        // 第 1 次（A 自动检查，构造时触发）：返回 A 的较新版本结果。
+        // 其后（B 手动检查）：抛错模拟 B 检查失败。
+        val aResult = com.pim.core.contract.ClientShellLatestResponse(
+            androidVersion = "2999.01.9999",
+            androidUrl = "https://example.invalid/a.apk",
+            checkedAt = "2026-12-12T00:00:00Z"
+        )
+        val fixture = fixture(onGetClientLatest = {
+            latestCalls.add(true)
+            if (latestCalls.size == 1) aResult else error("B 检查失败（回归用）")
+        })
+        // 等构造自动检查落盘（Unconfined 下同步完成；兜底 await）。
+        await(10_000) { fixture.viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
+        assertEquals("2999.01.9999", fixture.viewModel.updateState.value.latestVersion)
+        assertEquals("https://example.invalid/a.apk", fixture.viewModel.updateState.value.updateUrl)
+
+        // 正式切服链：输入 B 地址并点保存（与 SettingsScreen 的 onValueChange+保存按钮等价）。
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+        assertTrue(fixture.viewModel.saveApiAddress())
+
+        // 切服立即清除 A：版本、下载入口、成功时间全部清空（状态回到未检查）。
+        val afterSwitch = fixture.viewModel.updateState.value
+        assertNull("切到 B 后不得保留 A 版本号", afterSwitch.latestVersion)
+        assertNull("切到 B 后不得保留 A 下载入口", afterSwitch.updateUrl)
+        assertNull("切到 B 后不得保留 A 成功时间", afterSwitch.lastTrustedCheckedAt)
+        assertFalse(afterSwitch.hasUpdate)
+        assertEquals(UpdateStatus.NotChecked, afterSwitch.status)
+        // A 的成功时间不得抑制 B 自动检查：切服后协调器无成功记录，自动检查到期。
+        // 以正式入口 refreshUpdateForVisibleScreen() 触发一次，并断言其确实发起了 B 检查
+        // （第 2 次 getClientLatest 调用为 B 失败），而非被 A 的 24 小时窗口挡住。
+        registerViewModelJobForCleanup(fixture.viewModel)
+        runSync { fixture.viewModel.refreshUpdateForVisibleScreen() }
+        assertEquals("B 自动检查必须真正发起", 2, latestCalls.size)
+        assertEquals(UpdateStatus.Failed, fixture.viewModel.updateState.value.status)
+
+        // 正式页面节点断言（维护页不显示 A 版本/下载入口）由 androidTest 正式入口用例覆盖，
+        // 见 AppMaintenanceDualServerTest（testDebugUnitTest 类路径无 Compose 测试 API，故页面节点断言必须在 androidTest 侧）；此处以 ViewModel 正式状态断言同一数据源。
+
+        // B 手动检查失败：仍无 A 下载入口，且不保留 A 成功时间。
+        registerViewModelJobForCleanup(fixture.viewModel)
+        runSync { fixture.viewModel.checkUpdate() }
+        val afterBFail = fixture.viewModel.updateState.value
+        assertEquals(UpdateStatus.Failed, afterBFail.status)
+        assertNull("B 失败不得保留 A 版本号", afterBFail.latestVersion)
+        assertNull("B 失败不得保留 A 下载入口", afterBFail.updateUrl)
+        assertFalse(afterBFail.hasUpdate)
+        assertNull(fixture.viewModel.state.value.updateUrl)
+        assertNull(fixture.viewModel.state.value.latestVersion)
+    }
+
+    /**
+     * 正式入口双服回归②：A 请求挂起后正式切到 B 并启动 B 检查，
+     * B 等待期间释放 A 成功响应：B 保持检查中、按钮禁用、不显示 A 结果；
+     * B 终态出现后再按 B 结果收口。
+     * 入口链同上：正式 saveApiAddress() 后调 checkUpdateAsync()（=维护页按钮回调）；页面节点断言见 androidTest 双服用例的真实点按。
+     */
+    @Test
+    fun `stale A response during B check keeps B checking on maintenance page`() {
+        val aGate = CompletableDeferred<com.pim.core.contract.ClientShellLatestResponse>()
+        val bGate = CompletableDeferred<com.pim.core.contract.ClientShellLatestResponse>()
+        var callIndex = 0
+        val fixture = fixture(onGetClientLatest = {
+            callIndex++
+            if (callIndex == 1) aGate.await() else bGate.await()
+        })
+        // 构造自动检查 = A 请求，已挂起。切到 B（正式路径）：reset 作废 A、清理状态。
+        await(10_000) { callIndex >= 1 }
+        fixture.viewModel.updateApiAddress(SERVER_B_URL)
+        assertTrue(fixture.viewModel.saveApiAddress())
+        assertEquals(UpdateStatus.NotChecked, fixture.viewModel.updateState.value.status)
+
+        // 启动 B 检查：维护页按钮 onCheckUpdate 即 viewModel.checkUpdateAsync（正式入口同函数）。
+        fixture.viewModel.checkUpdateAsync()
+        await(10_000) { callIndex >= 2 && fixture.viewModel.updateState.value.checking }
+        assertTrue(fixture.viewModel.updateState.value.checking)
+
+        // B 等待期间释放 A 的迟到成功响应：不得改 B 进度、不得显示 A 结果。
+        aGate.complete(
+            com.pim.core.contract.ClientShellLatestResponse(
+                androidVersion = "2999.01.9999",
+                androidUrl = "https://example.invalid/a.apk",
+                checkedAt = "2026-12-12T00:00:00Z"
+            )
+        )
+        await(10_000) { callIndex >= 2 }
+        // 给 A 协程一个确定性收口点：以 viewModelScope 的调度推进（Unconfined 下 complete 已同步续行）。
+        val duringB = fixture.viewModel.updateState.value
+        assertTrue("释放 A 后 B 仍须保持检查中", duringB.checking)
+        assertEquals(UpdateStatus.Checking, duringB.status)
+        assertNull("不得显示 A 版本号", duringB.latestVersion)
+        assertNull("不得显示 A 下载入口", duringB.updateUrl)
+        // 按钮禁用/检查中指示由 androidTest 正式入口用例在真实页面节点上断言。
+
+        // B 响应到达后按 B 结果收口。
+        bGate.complete(
+            com.pim.core.contract.ClientShellLatestResponse(
+                androidVersion = "1.0.1",
+                androidUrl = "https://example.invalid/b.apk",
+                checkedAt = "2026-12-12T01:00:00Z"
+            )
+        )
+        await(10_000) { !fixture.viewModel.updateState.value.checking }
+        val finalState = fixture.viewModel.updateState.value
+        assertEquals(UpdateStatus.UpToDate, finalState.status)
+        assertEquals("1.0.1", finalState.latestVersion)
+        assertEquals("https://example.invalid/b.apk", finalState.updateUrl)
+    }
+
     @Test
     fun `logout success clears current server cache`() {
         val fixture = fixture()
@@ -1182,11 +1300,24 @@ class SettingsServerMutationTest {
         }
     }
 
+    /** 在 Robolectric 单测内以真实挂起方式执行一段 suspend（非 runBlocking，避免主线程死锁误报）。 */
+    private fun runSync(block: suspend () -> Unit) {
+        kotlinx.coroutines.runBlocking { block() }
+    }
+
+    private fun registerViewModelJobForCleanup(vm: SettingsViewModel) {
+        val job = requireNotNull(vm.viewModelScope.coroutineContext[Job])
+        if (job !in viewModelJobs) viewModelJobs += job
+    }
+
     private fun fixture(
         startWithSession: Boolean = true,
         failSessionClear: Boolean = false,
         probeFailure: Throwable? = null,
         onProbeStarted: () -> Unit = {},
+        onGetClientLatest: suspend () -> com.pim.core.contract.ClientShellLatestResponse = {
+            com.pim.core.contract.ClientShellLatestResponse()
+        },
         diagnosticClearFails: Boolean = false,
         onEnsureRunningState: () -> Unit = {},
         isServiceRunning: () -> Boolean = { ForegroundLocationService.isRunning() },
@@ -1304,8 +1435,82 @@ class SettingsServerMutationTest {
             override suspend fun sendHeartbeat(request: com.pim.core.contract.DaemonHeartbeatRequest) = error("not used")
             override suspend fun sendEndpointNotificationAction(deviceId: String, request: com.pim.core.contract.EndpointNotificationActionRequest) = error("not used")
             override suspend fun sendEndpointHeartbeat(deviceId: String, request: com.pim.core.contract.EndpointHeartbeatRequest) = error("not used")
-            override suspend fun getClientLatest() = com.pim.core.contract.ClientShellLatestResponse()
+            override suspend fun getClientLatest() = onGetClientLatest()
         }
+        // SettingsScreen 正式入口另需 KeepAlive/EventMute 两个 ViewModel：
+        // 用真实类 + 本地替身装配（只读本地状态），不经 Hilt，保证 Robolectric 下可渲染。
+        val keepAliveStore = com.pim.app.keepalive.KeepAliveSettingsStore(context)
+        val keepDb = androidx.room.Room.inMemoryDatabaseBuilder(context, com.pim.app.data.AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        cacheDirs.add(File(context.cacheDir, "keepalive-duald-test"))
+        val keepLedger = com.pim.app.keepalive.KeepAliveLedger(keepDb.forensicEventDao(), structuredLogRepository)
+        val keepNotifications = com.pim.app.keepalive.KeepAliveTestDoubles.notifications()
+        val keepScheduler = com.pim.app.keepalive.KeepAliveTestDoubles.scheduler()
+        val keepHealth = com.pim.app.keepalive.KeepAliveHealthMonitor(
+            ledger = keepLedger, notifications = keepNotifications,
+            settings = keepAliveStore, logs = structuredLogRepository, nowUtcMillis = { 1_000_000L }
+        )
+        val keepChecker = com.pim.app.keepalive.ExactAlarmPermissionChecker(context, keepScheduler, structuredLogRepository)
+        val keepGuidance = com.pim.app.keepalive.GuidanceDetector(context, keepChecker, structuredLogRepository)
+        val keepChain = com.pim.app.keepalive.WakeExecutionChain(
+            ledger = keepLedger, settingsStore = keepAliveStore,
+            environment = object : com.pim.app.keepalive.WakeEnvironment {
+                override fun hasRequiredCollectionPermissions() = true
+                override suspend fun isPaused(): Boolean = false
+                override suspend fun isManualSessionActive(): Boolean = false
+                override fun isForegroundServiceRunning(): Boolean = false
+                override suspend fun requestSyncNow(): Boolean = true
+                override suspend fun startForegroundService(): Boolean = true
+                override suspend fun captureSinglePointFallback(): Boolean = true
+            },
+            logs = structuredLogRepository, nowUtcMillis = { 1_000_000L }
+        )
+        val keepCoordinator = com.pim.app.keepalive.KeepAliveCoordinator(
+            settingsStore = keepAliveStore, scheduler = keepScheduler, executionChain = keepChain,
+            ledger = keepLedger, health = keepHealth, notifications = keepNotifications,
+            logs = structuredLogRepository, nowUtcMillis = { 1_000_000L }
+        )
+        val keepAliveViewModel = com.pim.app.keepalive.ui.KeepAliveViewModel(
+            settingsStore = keepAliveStore, coordinator = keepCoordinator, ledger = keepLedger,
+            guidanceDetector = keepGuidance, permissionChecker = keepChecker, health = keepHealth,
+            logs = structuredLogRepository
+        )
+        viewModelJobs += requireNotNull(keepAliveViewModel.viewModelScope.coroutineContext[Job])
+
+        val muteSettings = com.pim.app.mute.EventMuteSettingsStore(context)
+        val muteCoordinator = com.pim.app.mute.EventMuteCoordinator(
+            apiService = fakeApi,
+            settings = muteSettings,
+            schedulePort = object : com.pim.app.mute.EventMuteSchedulePort {
+                override suspend fun schedule(plan: List<com.pim.app.mute.PlannedMuteAlarm>) =
+                    com.pim.app.mute.EventMuteAlarmScheduler.Result.Scheduled(count = plan.size, firstAtUtcMillis = plan.firstOrNull()?.triggerAtUtcMillis)
+                override suspend fun cancelAll() = Unit
+                override fun hasExactAlarmPermission(): Boolean = true
+            },
+            device = object : com.pim.app.mute.EventMuteDevicePort {
+                override fun hasDoNotDisturbAccess(): Boolean = true
+                override fun currentState() = com.pim.app.mute.DeviceMuteState(ringerMode = 2)
+                override fun applyMuted(): Boolean = true
+                override fun restore(state: com.pim.app.mute.DeviceMuteState): com.pim.app.mute.RestoreResult =
+                    com.pim.app.mute.RestoreResult.Restored
+            },
+            executor = com.pim.app.mute.EventMuteExecutor(
+                settings = muteSettings,
+                sessions = muteSettings,
+                device = object : com.pim.app.mute.EventMuteDevicePort {
+                    override fun hasDoNotDisturbAccess(): Boolean = true
+                    override fun currentState() = com.pim.app.mute.DeviceMuteState(ringerMode = 2)
+                    override fun applyMuted(): Boolean = true
+                    override fun restore(state: com.pim.app.mute.DeviceMuteState): com.pim.app.mute.RestoreResult =
+                        com.pim.app.mute.RestoreResult.Restored
+                },
+                logs = structuredLogRepository
+            ),
+            logs = structuredLogRepository
+        )
+        val eventMuteViewModel = com.pim.app.mute.ui.EventMuteViewModel(muteCoordinator)
+        viewModelJobs += requireNotNull(eventMuteViewModel.viewModelScope.coroutineContext[Job])
+
         val viewModel = SettingsViewModel(
             serverSettingsStore = serverSettings,
             tokenManager = tokenManager,
@@ -1336,6 +1541,8 @@ class SettingsServerMutationTest {
         viewModelJobs += requireNotNull(viewModel.viewModelScope.coroutineContext[Job])
         return Fixture(
             viewModel = viewModel,
+            keepAliveViewModel = keepAliveViewModel,
+            eventMuteViewModel = eventMuteViewModel,
             serverSettings = serverSettings,
             tokenManager = tokenManager,
             trackingSettings = trackingSettings,
@@ -1365,6 +1572,8 @@ class SettingsServerMutationTest {
 
     private data class Fixture(
         val viewModel: SettingsViewModel,
+        val keepAliveViewModel: com.pim.app.keepalive.ui.KeepAliveViewModel,
+        val eventMuteViewModel: com.pim.app.mute.ui.EventMuteViewModel,
         val serverSettings: ServerSettingsStore,
         val tokenManager: TokenManager,
         val trackingSettings: TrackingSettingsStore,

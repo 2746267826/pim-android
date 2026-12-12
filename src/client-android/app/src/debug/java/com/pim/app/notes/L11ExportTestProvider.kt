@@ -106,7 +106,10 @@ class L11ExportTestProvider : ContentProvider() {
         if (documentId.isNullOrBlank() || documentId == ROOT_ID) return false
         LAST_DELETE_ID = documentId
         val name = documentId.substringAfterLast('/')
-        return runCatching { File(directory(), name).delete() }.getOrDefault(false)
+        val target = File(directory(), name)
+        val deleted = runCatching { target.delete() }.getOrDefault(false)
+        android.util.Log.i("PimL11Delete", "provider delete name=$name deleted=$deleted existsAfter=${target.exists()} dir=${target.absolutePath}")
+        return deleted
     }
 
     private fun documentIdFromExtras(extras: android.os.Bundle?): String? {

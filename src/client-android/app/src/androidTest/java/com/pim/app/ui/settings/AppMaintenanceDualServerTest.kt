@@ -67,11 +67,15 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * WO-L12-DEVICE-UPDATE 返修（review 6309262957 Important 1/2）正式入口双服回归。
+ * WO-L12-DEVICE-UPDATE 返修正式入口双服回归（review 6309262957 Important 1/2 +
+ * 6313022914 Important 1 夹具有效性）。
  *
  * 与 KeepAliveDiagnosticsReadbackTest 同款：真实 MainActivity 组合根 + 真实 SettingsScreen，
  * 由底部导航进入设置、滚动到「应用维护」点入真实维护页，不以直连维护组件或协调器直调代替。
- * 服务器 A/B 经本机已确认 baseUrl+代次区分；latest 响应由路径分发 Dispatcher + 门闩控制时序。
+ * A、B 为两个相互独立的隔离 MockWebServer（不同端口/完整地址）：页面初始化绑定 A 完整地址，
+ * 正式设置表单保存后改为 B 完整地址；客户端注入生产同款 dynamicApiService()，按当前已确认
+ * baseUrl 实时路由，故 B 检查必达 B 服务。两案结束前分别读回 A/B 各自实收的
+ * /api/client/shell/latest 请求数/路径作为证据。latest 时序由各服务门闩控制。
  * 不指向产品服务器、不碰 pim_prod；非 @RequiresDevice，stable 通道必绿要求同既有维护页用例。
  */
 class AppMaintenanceDualServerTest {
@@ -83,45 +87,56 @@ class AppMaintenanceDualServerTest {
     private lateinit var viewModel: SettingsViewModel
     private lateinit var keepAliveViewModel: KeepAliveViewModel
     private lateinit var eventMuteViewModel: EventMuteViewModel
-    private lateinit var server: MockWebServer
+    private lateinit var serverA: MockWebServer
+    private lateinit var serverB: MockWebServer
     private lateinit var apiService: ApiService
-    private val latestAttempts = AtomicInteger(0)
-    private val latestArrived = CountDownLatch(1)
+    private val aLatestCount = AtomicInteger(0)
+    private val bLatestCount = AtomicInteger(0)
+    private val aLatestArrived = CountDownLatch(1)
     private val bLatestArrived = CountDownLatch(1)
     private val aRelease = CountDownLatch(1)
     private val bRelease = CountDownLatch(1)
+    private val aHandled = CountDownLatch(1)
     @Volatile private var bShouldFail: Boolean = false
     @Volatile private var bVersion: String = "1.0.1"
 
     @Before fun setUp() {
         db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
-        server = MockWebServer()
-        // 路径分发而非 enqueue 队列：同一隔离服务上的连接探针（/api/version 等）不得抢占
-        // 检查更新的脚本响应。用例①只短路 latest 并按尝试序返回 A 新版 / B 500；
-        // 用例②用门闩把 A/B 两次 latest 分别挂起，确定性复现「B 等待期间释放 A」。
-        server.dispatcher = object : Dispatcher() {
+        // 两台相互独立的隔离服务：各自端口、各自完整地址、各自按路径分发与计数。
+        // 连接探针（/api/version 等非 latest 路径）两台都回显 404，不影响检查脚本。
+        serverA = MockWebServer()
+        serverA.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                val path = request.path.orEmpty()
-                if (!path.endsWith("/api/client/shell/latest")) {
+                if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
                     return MockResponse().setResponseCode(404).setBody("{}")
                 }
-                val attempt = latestAttempts.incrementAndGet()
-                latestArrived.countDown()
-                if (attempt >= 2) bLatestArrived.countDown()
-                return if (attempt == 1) {
-                    // A：挂起等待测试释放（用例①会立即释放；用例②在切服后才释放）。
-                    aRelease.await(120, TimeUnit.SECONDS)
-                    jsonResponse(newerBody())
-                } else if (bShouldFail) {
+                aLatestCount.incrementAndGet()
+                aLatestArrived.countDown()
+                // A：挂起等待测试释放（用例①建立可信结果后即释放；用例②切服后才释放迟到响应）。
+                aRelease.await(120, TimeUnit.SECONDS)
+                aHandled.countDown()
+                return jsonResponse(newerBody())
+            }
+        }
+        serverA.start()
+        serverB = MockWebServer()
+        serverB.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
+                    return MockResponse().setResponseCode(404).setBody("{}")
+                }
+                bLatestCount.incrementAndGet()
+                bLatestArrived.countDown()
+                return if (bShouldFail) {
                     MockResponse().setResponseCode(500).setBody("{\"error\":\"boom\"}")
                 } else {
-                    // B：挂起等待测试在 A 释放后核对 B 检查中，再释放收口。
+                    // B：挂起等待测试确认 B 已实收后，再释放收口。
                     bRelease.await(120, TimeUnit.SECONDS)
                     jsonResponse(bBody())
                 }
             }
         }
-        server.start()
+        serverB.start()
     }
 
     @After fun tearDown() {
@@ -131,7 +146,8 @@ class AppMaintenanceDualServerTest {
         aRelease.countDown()
         bRelease.countDown()
         db.close()
-        runCatching { server.shutdown() }
+        runCatching { serverA.shutdown() }
+        runCatching { serverB.shutdown() }
         context.deleteDatabase(fixtureTag)
         context.deleteSharedPreferences(prefsName("server"))
         context.deleteSharedPreferences(prefsName("auth"))
@@ -142,11 +158,10 @@ class AppMaintenanceDualServerTest {
 
     /** ① A 成功后整机首次正式切服：维护页不再显示 A 版本或下载入口；B 失败仍无 A 入口。 */
     @Test fun firstFormalServerSwitchClearsServerATrustedResultOnMaintenancePage() {
-        // 首次正式切服基线：构造时自动检查即第 1 次 latest（A 新版），请求挂在门闩上，
-        // 等测试线程确认请求真实发出后再释放，避免与导航/点按的调度竞态。
+        // 首次正式切服基线：构造自动检查打向 A 服务（第 1 次 latest），挂门闩等实收确认后释放。
         bShouldFail = true
         installFixture(compose.activity)
-        assertTrue("A 检查请求必须真实发出", latestArrived.await(30, TimeUnit.SECONDS))
+        assertTrue("A 服务必须实收检查请求", aLatestArrived.await(30, TimeUnit.SECONDS))
         aRelease.countDown()
 
         // 先等 A 终态落盘（状态轮询，不依赖按钮是否合并到同一在飞请求），
@@ -157,12 +172,10 @@ class AppMaintenanceDualServerTest {
         compose.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
         compose.onNodeWithTag("maintenance-open-download").assertIsDisplayed()
 
-        // 返回设置页正式改地址并保存（真实输入框路径）。
-        // 注意：同址保存仍会递增服务器代次（ServerSettingsStore.setBaseUrl 每次 +1），
-        // 与真实「切到另一台服务器」同效——这是 Important 1 的基线场景。
+        // 返回设置页正式改地址并保存（真实输入框路径）：A 完整地址 → B 完整地址（不同端口）。
         compose.onNodeWithTag("maintenance-back").performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
-        switchServerViaSettingsForm(server.url("/api/v1/").toString())
+        switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
         // 保存后必须已重置：页面状态回到未检查，A 可信结果不得残留。
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
         assertHolds("切服后无残留", checking = null, status = UpdateStatus.NotChecked,
@@ -173,45 +186,53 @@ class AppMaintenanceDualServerTest {
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
 
         // B 自动检查到期（A 成功时间不抑制）：切服后 lastSuccess 已清理由 refresh 正式入口
-        // 触发第 2 次 latest 并失败收口（attempt>=2 且 bShouldFail 直接 500，不经门闩）。
+        // 触发并必须打到 B 服务（bShouldFail 直接 500，不经门闩）。
         runBlocking { viewModel.refreshUpdateForVisibleScreen() }
         awaitUpdateStatus(UpdateStatus.Failed, "B 检查终态")
-        assertTrue("B 检查必须真实发出第 2 次 latest", latestAttempts.get() >= 2)
         assertHolds("B 失败不复活 A 结果", checking = false, status = UpdateStatus.Failed,
             version = null, url = null, trustedAt = null, hasUpdate = false)
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
         compose.onNodeWithTag("maintenance-status-failed").assertIsDisplayed()
+
+        // 实收证据：A 恰好收到建立可信结果的那 1 次、B 收到失败检查至少 1 次，
+        // 且两台都是真实的 /api/client/shell/latest（计数在各自 Dispatcher 内累加）。
+        assertEquals("A 服务实收 latest 次数", 1, aLatestCount.get())
+        assertTrue("B 服务必须实收自动检查", bLatestCount.get() >= 1)
+        assertEquals("A 实收路径", "/api/client/shell/latest", takeLatestPath(serverA))
+        assertTrue("B 实收路径", takeLatestPath(serverB).endsWith("/api/client/shell/latest"))
     }
 
     /** ② A 挂起 → 切 B 并在维护页点检查 → 释放 A：B 保持检查中、按钮禁用；B 终态按 B 收口。 */
     @Test fun staleServerAResponseDuringServerBCheckKeepsBCheckingOnMaintenancePage() {
-        // A 请求（第 1 次 latest）挂在门闩上；B 请求（第 2 次）同样挂在门闩上，
-        // 两次释放的先后完全由测试线程决定，不依赖墙钟延迟或页面调度时机。
+        // A 服务实收第 1 次 latest 并挂门闩；B 服务同样挂门闩。两次释放先后由测试线程决定，
+        // 不依赖墙钟延迟或页面调度时机。先确认 B 已实收，再释放 A。
         installFixture(compose.activity)
-        assertTrue("A 检查请求必须真实发出并挂起", latestArrived.await(30, TimeUnit.SECONDS))
+        assertTrue("A 服务必须实收检查请求并挂起", aLatestArrived.await(30, TimeUnit.SECONDS))
         assertHolds("A 挂起中", checking = true, status = UpdateStatus.Checking,
             version = null, url = null, trustedAt = null, hasUpdate = false)
 
-        // 正式切服（真实输入框 + 保存）：保存后重置必须先到（NotChecked），A 仍挂起未释放。
+        // 正式切服（真实输入框 + 保存）：A 完整地址 → B 完整地址（不同端口）。
+        // 保存后重置必须先到（NotChecked），A 仍挂起未释放。
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-back").performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
-        switchServerViaSettingsForm(server.url("/api/v1/").toString())
+        switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
 
-        // 进入维护页点检查启动 B（正式按钮路径）。等 B 请求真实到达并挂起后，
+        // 进入维护页点检查启动 B（正式按钮路径）。先等 B 服务实收并挂起，
         // 再释放 A 的迟到成功响应——B 必须仍保持检查中、按钮禁用、不显示 A 结果。
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        assertTrue("B 检查请求必须真实发出", bLatestArrived.await(30, TimeUnit.SECONDS))
+        assertTrue("B 服务必须实收检查请求", bLatestArrived.await(30, TimeUnit.SECONDS))
         assertHolds("B 等待中（A 未释放）", checking = true, status = UpdateStatus.Checking,
             version = null, url = null, trustedAt = null, hasUpdate = false)
 
         aRelease.countDown()
-        // A 迟到响应到达协调器后只应被丢弃：给完成路径一个确定的收口观察窗，
-        // 期间 B 的六字段状态不得有任何一项被 A 改动。
-        Thread.sleep(2_000)
+        // 等 A 迟到响应处理可观测完成（A 服务已写回响应，客户端协程续行丢弃），
+        // 再核对 B 六字段零改动：观察窗取处理完成门闩 + 600ms 余量覆盖协程收口。
+        assertTrue("A 迟到响应必须已被服务写回", aHandled.await(30, TimeUnit.SECONDS))
+        Thread.sleep(600)
         assertHolds("释放 A 后 B 仍检查中", checking = true, status = UpdateStatus.Checking,
             version = null, url = null, trustedAt = null, hasUpdate = false)
         compose.onNodeWithTag("maintenance-check-update").assertIsNotEnabled()
@@ -229,6 +250,12 @@ class AppMaintenanceDualServerTest {
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+
+        // 实收证据：A 恰好 1 次、B 至少 1 次，路径均为真实的 /api/client/shell/latest。
+        assertEquals("A 服务实收 latest 次数", 1, aLatestCount.get())
+        assertTrue("B 服务必须实收检查", bLatestCount.get() >= 1)
+        assertEquals("A 实收路径", "/api/client/shell/latest", takeLatestPath(serverA))
+        assertTrue("B 实收路径", takeLatestPath(serverB).endsWith("/api/client/shell/latest"))
     }
 
     // ---- 状态等待/断言（失败信息带出实际六字段，便于复审定位） ----------------
@@ -242,7 +269,7 @@ class AppMaintenanceDualServerTest {
         val actual = viewModel.updateState.value
         assertEquals("$label：状态（checking=${actual.checking} version=${actual.latestVersion} " +
             "url=${actual.updateUrl} trustedAt=${actual.lastTrustedCheckedAt} hasUpdate=${actual.hasUpdate} " +
-            "error=${actual.error} attempts=${latestAttempts.get()}）", status, actual.status)
+            "error=${actual.error} aLatest=${aLatestCount.get()} bLatest=${bLatestCount.get()}）", status, actual.status)
     }
 
     private fun awaitTerminalB(currentVersion: String) {
@@ -261,7 +288,7 @@ class AppMaintenanceDualServerTest {
         val actual = viewModel.updateState.value
         assertEquals("B 终态：状态（checking=${actual.checking} version=${actual.latestVersion} " +
             "url=${actual.updateUrl} trustedAt=${actual.lastTrustedCheckedAt} hasUpdate=${actual.hasUpdate} " +
-            "error=${actual.error} attempts=${latestAttempts.get()} current=$currentVersion）",
+            "error=${actual.error} aLatest=${aLatestCount.get()} bLatest=${bLatestCount.get()} current=$currentVersion）",
             UpdateStatus.UpToDate, actual.status)
     }
 
@@ -300,13 +327,14 @@ class AppMaintenanceDualServerTest {
         // 真实输入框（无 testTag）：以可编辑语义精确定位（标签文本会与区段标题重复匹配两个节点，
         // 故用 hasSetTextAction + 可编辑文本筛选唯一输入框）→ 清空后输入新地址 → 点「保存」。
         // 地址框当前值即已确认基址（隔离服务 URL），以该值唯一辨识；同页其它框值各异。
+        // 保存前地址框显示的仍是 A 的完整地址（初始化绑定 A），以该值唯一辨识输入框。
         val field = compose.onNode(
             hasSetTextAction() and
-                androidx.compose.ui.test.hasText(server.url("/api/v1/").toString()) and
+                androidx.compose.ui.test.hasText(serverA.url("/api/v1/").toString()) and
                 hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settings-root"))
         ).performScrollTo()
         // 不走 performClick+逐字输入：点击会唤起软键盘并遮住下方「保存」按钮，
-        // 后续坐标点击落到键盘上，地址始终未保存（实测 attempts 停在 1、状态无重置）。
+        // 后续坐标点击落到键盘上，地址始终未保存（实测状态无重置）。
         // 与同仓登录用例同款：文本替换写值 → 收起键盘 → 再点保存。
         field.performTextReplacement(newUrl)
         closeSoftKeyboard()
@@ -336,13 +364,18 @@ class AppMaintenanceDualServerTest {
             },
             tokenManager
         )
-        serverSettings.setBaseUrl(server.url("/api/v1/").toString())
-        apiService = ApiClientProvider(
+        // 初始化绑定 A 的完整地址（独立端口）；保存切服时表单改为 B 的完整地址。
+        serverSettings.setBaseUrl(serverA.url("/api/v1/").toString())
+        // 生产同款装配：Hilt 提供的 ApiService 即 dynamicApiService() 代理，每次调用按当前
+        // 已确认 baseUrl 实时路由，故切到 B 后检查必达 B 服务——不得用固定单地址 apiService() 冒充双服。
+        val apiProvider = ApiClientProvider(
             okHttpClient = OkHttpClient(),
             json = Json { ignoreUnknownKeys = true },
             settingsStore = serverSettings
-        ).apiService()
-        check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, SERVER_A_ORIGIN))
+        )
+        apiService = apiProvider.dynamicApiService()
+        // 会话绑定到 A 的真实 origin（保存切 B 时按生产路径自动清理旧会话）。
+        check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, serverA.url("/").toString().trimEnd('/')))
 
         val tracking = TrackingSettingsStore(prefsTracking)
         tracking.setContinuousCollectionEnabled(true)
@@ -491,12 +524,16 @@ class AppMaintenanceDualServerTest {
     private fun bBody() =
         "{\"androidVersion\":\"$bVersion\",\"androidUrl\":\"https://example.invalid/b.apk\",\"checkedAt\":\"2026-12-12T01:00:00Z\",\"error\":null}"
 
+    /** 从指定服务回读队列取下一条请求并核对其路径（实收证据；两台各读各的队列）。 */
+    private fun takeLatestPath(target: MockWebServer): String {
+        val recorded = target.takeRequest(10, TimeUnit.SECONDS)
+        assertTrue("服务必须实收至少一条请求", recorded != null)
+        return recorded!!.path.orEmpty()
+    }
+
     private fun jsonResponse(body: String): MockResponse =
         MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)
 
     private companion object {
-        const val SERVER_A_URL = "https://server-a.example/api/v1/"
-        const val SERVER_B_URL = "https://server-b.example/api/v1/"
-        const val SERVER_A_ORIGIN = "https://server-a.example"
     }
 }

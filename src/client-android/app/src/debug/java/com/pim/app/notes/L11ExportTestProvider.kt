@@ -98,6 +98,25 @@ class L11ExportTestProvider : ContentProvider() {
         return if (file.isFile && file.delete()) 1 else 0
     }
 
+    private fun deleteByDocumentId(documentId: String?): Boolean {
+        if (documentId.isNullOrBlank() || documentId == ROOT_ID) return false
+        val name = documentId.substringAfterLast('/')
+        return runCatching { File(directory(), name).delete() }.getOrDefault(false)
+    }
+
+    private fun documentIdFromExtras(extras: android.os.Bundle?): String? {
+        if (extras == null) return null
+        extras.getString("documentId")?.let { return it }
+        for (key in listOf("documentUri", "document", "uri", "tree_document_uri")) {
+            (extras.getParcelable<Uri>(key))?.lastPathSegment?.let { return it }
+        }
+        for (value in extras.keySet()) {
+            (extras.getParcelable<Uri>(value))?.lastPathSegment?.let { return it }
+            extras.getString(value)?.let { if (it.contains('/')) return it.substringAfterLast('/') }
+        }
+        return null
+    }
+
     override fun update(
         uri: Uri,
         values: ContentValues?,
@@ -109,16 +128,7 @@ class L11ExportTestProvider : ContentProvider() {
         // DocumentsContract.deleteDocument calls METHOD_DELETE_DOCUMENT ("deleteDocument")
         // with the document URI in extras[EXTRA_DOCUMENT_URI] on the documents authority URI.
         if (method == "deleteDocument") {
-            val documentId = extras?.let { bundle ->
-                bundle.getString("documentId")
-                    ?: (bundle.getParcelable<Uri>("documentUri")?.lastPathSegment)
-                    ?: (bundle.getParcelable<Uri>("document")?.lastPathSegment)
-            } ?: arg
-            val deleted = if (documentId.isNullOrBlank() || documentId == ROOT_ID) {
-                false
-            } else {
-                runCatching { File(directory(), documentId).delete() }.getOrDefault(false)
-            }
+            val deleted = deleteByDocumentId(documentIdFromExtras(extras) ?: arg)
             return android.os.Bundle().apply { putBoolean("deleted", deleted) }
         }
         return super.call(method, arg, extras)

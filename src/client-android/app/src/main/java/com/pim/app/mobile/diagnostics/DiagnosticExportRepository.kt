@@ -994,19 +994,20 @@ class DiagnosticExportRepository internal constructor(
         for (line in lines) {
             val parsed = runCatching { JSONObject(line) }.getOrNull()
             if (parsed == null) {
-                behindCount++
+                unverifiedCount++
                 records.put(
                     JSONObject()
                         .put("recordFormatVersion", JSONObject.NULL)
                         .put("occurredAtUtc", JSONObject.NULL)
                         .put("appVersionName", JSONObject.NULL)
                         .put("appVersionCode", JSONObject.NULL)
-                        .put("versionStatus", "behind")
+                        .put("versionStatus", "unknown")
                         .put("versionReason", "record-unreadable")
                 )
                 continue
             }
 
+            val recordFormatVersion = (parsed.opt("version") as? Number)?.toInt()
             val recordedName = parsed.optString("appVersionName", "")
                 .takeIf { it.isNotBlank() }
             val recordedCode = parsed.optLong("appVersionCode", 0L).takeIf { it > 0L }
@@ -1026,10 +1027,7 @@ class DiagnosticExportRepository internal constructor(
                     )
 
             val record = JSONObject()
-                .put(
-                    "recordFormatVersion",
-                    parsed.opt("version").takeIf { it is Number } ?: JSONObject.NULL
-                )
+                .put("recordFormatVersion", recordFormatVersion ?: JSONObject.NULL)
                 .put(
                     "occurredAtUtc",
                     parsed.opt("occurredAtUtc").takeIf { it is Number } ?: JSONObject.NULL
@@ -1037,15 +1035,27 @@ class DiagnosticExportRepository internal constructor(
                 .put("appVersionName", recordedName ?: JSONObject.NULL)
                 .put("appVersionCode", recordedCode ?: JSONObject.NULL)
             when {
+                recordFormatVersion == null -> {
+                    unverifiedCount++
+                    record.put("versionStatus", "unknown")
+                        .put("versionReason", "record-format-unknown")
+                }
+
                 !hasRecordedVersion -> {
-                    behindCount++
-                    record.put("versionStatus", "behind")
-                        .put("versionReason", "app-version-not-recorded")
+                    if (recordFormatVersion >= 2) {
+                        unverifiedCount++
+                        record.put("versionStatus", "unknown")
+                            .put("versionReason", "app-version-unavailable")
+                    } else {
+                        behindCount++
+                        record.put("versionStatus", "behind")
+                            .put("versionReason", "app-version-not-recorded")
+                    }
                 }
 
                 !currentVersionComparable -> {
                     unverifiedCount++
-                    record.put("versionStatus", "recorded")
+                    record.put("versionStatus", "unknown")
                         .put("versionReason", "exporting-version-unavailable")
                 }
 
@@ -1067,7 +1077,7 @@ class DiagnosticExportRepository internal constructor(
             lines.isEmpty() -> "none"
             behindCount == lines.size -> "behind"
             currentCount == lines.size -> "current"
-            unverifiedCount == lines.size -> "recorded"
+            unverifiedCount == lines.size -> "unknown"
             else -> "mixed"
         }
         return JSONObject()

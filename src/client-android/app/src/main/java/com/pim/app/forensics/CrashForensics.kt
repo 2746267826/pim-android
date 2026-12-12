@@ -1,6 +1,7 @@
 package com.pim.app.forensics
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.pim.app.mobile.diagnostics.DiagnosticRedactor
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -79,12 +80,29 @@ class CrashForensics internal constructor(
     }
 }
 
+internal data class CrashTraceAppVersion(
+    val versionName: String?,
+    val versionCode: Long?
+)
+
 @Singleton
 class CrashTraceStore internal constructor(
     private val redactor: DiagnosticRedactor,
     private val traceFile: File,
-    private val nowMillis: () -> Long = System::currentTimeMillis
+    private val nowMillis: () -> Long,
+    private val appVersionProvider: () -> CrashTraceAppVersion?
 ) {
+    internal constructor(
+        redactor: DiagnosticRedactor,
+        traceFile: File,
+        nowMillis: () -> Long = System::currentTimeMillis
+    ) : this(
+        redactor = redactor,
+        traceFile = traceFile,
+        nowMillis = nowMillis,
+        appVersionProvider = { null }
+    )
+
     private val lock = Any()
 
     @Inject
@@ -94,15 +112,17 @@ class CrashTraceStore internal constructor(
     ) : this(
         redactor = redactor,
         traceFile = File(context.filesDir, "forensics/crash-traces.jsonl"),
-        nowMillis = System::currentTimeMillis
+        nowMillis = System::currentTimeMillis,
+        appVersionProvider = { readInstalledAppVersion(context) }
     )
 
     fun record(thread: Thread, throwable: Throwable): Boolean = synchronized(lock) {
         val file = traceFile
         val now = nowMillis()
         val stack = renderCauses(throwable)
+        val appVersion = appVersionProvider()
         val record = JSONObject()
-            .put("version", 1)
+            .put("version", 2)
             .put("occurredAtUtc", now)
             .put("threadName", redactor.redactText(thread.name).take(MAX_THREAD_CHARS))
             .put("threadId", thread.id)
@@ -116,6 +136,15 @@ class CrashTraceStore internal constructor(
             )
             .put("stackTrace", stack.value)
             .put("stackTraceTruncated", stack.truncated)
+        appVersion?.versionName?.takeIf { it.isNotBlank() }?.let { versionName ->
+            record.put(
+                "appVersionName",
+                redactor.redactText(versionName).take(MAX_VERSION_NAME_CHARS)
+            )
+        }
+        appVersion?.versionCode?.takeIf { it > 0L }?.let { versionCode ->
+            record.put("appVersionCode", versionCode)
+        }
         val line = record.toString()
         require(redactor.findCredentialLeaks(line).isEmpty()) {
             "Credential leak in crash trace"
@@ -239,5 +268,22 @@ class CrashTraceStore internal constructor(
         private const val MAX_MESSAGE_CHARS = 500
         private const val MAX_TYPE_CHARS = 160
         private const val MAX_THREAD_CHARS = 160
+        private const val MAX_VERSION_NAME_CHARS = 120
     }
+}
+
+private fun readInstalledAppVersion(context: Context): CrashTraceAppVersion? {
+    val packageInfo = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0)
+    }.getOrNull() ?: return null
+    val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        packageInfo.longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        packageInfo.versionCode.toLong()
+    }
+    return CrashTraceAppVersion(
+        versionName = packageInfo.versionName,
+        versionCode = versionCode.takeIf { it > 0L }
+    )
 }

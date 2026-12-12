@@ -470,6 +470,44 @@ class DiagnosticExportRepositoryTest {
     }
 
     @Test
+    fun q05_v2RecordWithoutAppVersionStaysUnknown() = runTest {
+        val crashFile = File(context.cacheDir, "q05-missing-version-crash.jsonl")
+        crashFile.delete()
+        crashFile.writeText(
+            JSONObject()
+                .put("version", 2)
+                .put("occurredAtUtc", baseNow - 1_000L)
+                .put("exceptionType", "com.pim.app.q05.Q05VersionUnavailableCrash")
+                .put("message", "version unavailable")
+                .toString() + "\n",
+            Charsets.UTF_8
+        )
+        val crashStore = CrashTraceStore(redactor, crashFile) { baseNow }
+
+        try {
+            val repo = createRepo(crashTraceStore = crashStore)
+            val result = repo.export(includeRecentLocations = false)
+
+            ZipFile(result.file).use { zip ->
+                val crashTraces = JSONObject(zip.readEntry("manifest.json")!!)
+                    .getJSONObject("crashTraces")
+                assertEquals(1, crashTraces.getInt("count"))
+                assertEquals(0, crashTraces.getInt("versionBehindCount"))
+                assertEquals(0, crashTraces.getInt("versionCurrentCount"))
+                assertEquals(1, crashTraces.getInt("versionUnverifiedCount"))
+                assertEquals("unknown", crashTraces.getString("versionStatus"))
+
+                val record = crashTraces.getJSONArray("records").getJSONObject(0)
+                assertEquals(2, record.getInt("recordFormatVersion"))
+                assertEquals("unknown", record.getString("versionStatus"))
+                assertEquals("app-version-unavailable", record.getString("versionReason"))
+            }
+        } finally {
+            crashFile.delete()
+        }
+    }
+
+    @Test
     fun q05_syntheticCredentialErrorIsRedactedInZipTextAndJson() = runTest {
         val crashFile = File(context.cacheDir, "q05-synthetic-credential-crash.jsonl")
         crashFile.delete()

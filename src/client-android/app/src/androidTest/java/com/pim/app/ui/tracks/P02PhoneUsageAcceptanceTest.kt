@@ -218,6 +218,30 @@ class P02PhoneUsageAcceptanceTest {
     }
 
     @Test
+    fun zeroSummaryWithEventsShowsCumulativeAndFullDayTruncationWarning() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    eventSeconds = 60,
+                    eventSessionCount = 1,
+                    truncated = true,
+                    reportedTotalSeconds = 0,
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("Phone A · 累计 1分0秒").assertIsDisplayed()
+        composeTestRule.onNodeWithText("事件会话 1 个", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Phone A · 暂无使用记录").assertDoesNotExist()
+        composeTestRule.onNodeWithText("记录超过客户端单日上限，累计可能不完整。").assertIsDisplayed()
+    }
+
+    @Test
     fun summaryCumulativeStaysVisibleWhenTimelineDetailFails() {
         val day = MobileUsageHistoryDay(
             date = LocalDate.parse("2026-11-01"),

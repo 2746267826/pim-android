@@ -272,6 +272,10 @@ class MobileUsageHistoryTest {
         assertNull(day.timeline)
         assertEquals(60L, day.deviceTotals.first { it.deviceId == "device-a" }.eventSeconds)
         assertEquals(0L, day.deviceTotals.first { it.deviceId == "device-a" }.fallbackSeconds)
+        val deviceATotal = day.deviceTotals.first { it.deviceId == "device-a" }
+        assertEquals(60L, deviceATotal.totalSeconds)
+        assertTrue(deviceATotal.hasUsage)
+        assertFalse(deviceATotal.hasReferencedSummary)
         assertEquals(180L, day.deviceTotals.first { it.deviceId == "device-b" }.fallbackSeconds)
         assertTrue(day.deviceTotals.first { it.deviceId == "device-b" }.fallbackOnly)
         val timelineDeviceFilters = calls

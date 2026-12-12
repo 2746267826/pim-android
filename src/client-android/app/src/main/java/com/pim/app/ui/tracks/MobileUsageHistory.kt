@@ -49,6 +49,7 @@ data class MobileUsageDeviceTotal(
 ) {
     val totalSeconds: Long get() = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds)
     val hasUsage: Boolean get() = totalSeconds > 0
+    val hasReferencedSummary: Boolean get() = (reportedTotalSeconds ?: 0L) > 0L
     val fallbackOnly: Boolean
         get() = detailError == null &&
             eventSessionCount == 0 &&

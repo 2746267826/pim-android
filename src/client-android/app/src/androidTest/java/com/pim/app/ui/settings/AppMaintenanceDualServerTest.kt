@@ -376,24 +376,11 @@ class AppMaintenanceDualServerTest {
         private val onLatest: suspend (call: Int) -> ClientShellLatestResponse
     ) {
         @Volatile var latestCalls: Int = 0
-            private set
 
-        val api: ApiService = java.lang.reflect.Proxy.newProxyInstance(
-            ApiService::class.java.classLoader,
-            arrayOf(ApiService::class.java)
-        ) { _, method, args ->
-            when (method.name) {
-                "getClientLatest" -> {
-                    latestCalls++
-                    // Retrofit suspend 接口的代理需在协程内执行：以 runBlocking 桥接脚本门闩。
-                    kotlinx.coroutines.runBlocking { onLatest(latestCalls) }
-                }
-                else -> {
-                    // suspend 方法返回 COROUTINE_SUSPENDED 需协程上下文；非桥接即视为未用而失败。
-                    error("ScriptedApi method not mocked: ${method.name}")
-                }
-            }
-        } as ApiService
+        val api: ApiService = scriptedProxy { call ->
+            latestCalls = call
+            onLatest(call)
+        }
     }
 
     private companion object {
@@ -401,4 +388,40 @@ class AppMaintenanceDualServerTest {
         const val SERVER_B_URL = "https://server-b.example/api/v1/"
         const val SERVER_A_ORIGIN = "https://server-a.example"
     }
+}
+
+/**
+ * ApiService 动态代理：仅 getClientLatest 被双服用例驱动，其余方法诚实报错（不静默假成功）。
+ * suspend 桥接用 startCoroutine 在调用方协程内续行脚本门闩（await），不占线程、不经 runBlocking，
+ * 避免上轮 runBlocking 桥接死锁主线程/键分发超时的复发。
+ */
+private fun scriptedProxy(onLatest: suspend (call: Int) -> ClientShellLatestResponse): ApiService {
+    var callCount = 0
+    return java.lang.reflect.Proxy.newProxyInstance(
+        ApiService::class.java.classLoader,
+        arrayOf(ApiService::class.java)
+    ) { _, method, _ ->
+        when (method.name) {
+            "getClientLatest" -> {
+                callCount++
+                val call = callCount
+                // 在调用方协程上下文内挂起执行脚本；完成后以 Result 续行（非阻塞）。
+                kotlinx.coroutines.suspendCancellableCoroutine<ClientShellLatestResponse> { cont ->
+                    cont.invokeOnCancellation { }
+                    // 直接在当前协程启动脚本：以 launch 于同一上下文不可得，故用 startCoroutine 续行。
+                    val completion = object : kotlin.coroutines.Continuation<ClientShellLatestResponse> {
+                        override val context = cont.context
+                        override fun resumeWith(result: Result<ClientShellLatestResponse>) {
+                            if (cont.isActive) cont.resumeWith(result)
+                        }
+                    }
+                    kotlinx.coroutines.CoroutineScope(cont.context).launch {
+                        val r = runCatching { onLatest(call) }
+                        completion.resumeWith(r)
+                    }
+                }
+            }
+            else -> error("ScriptedApi method not mocked: ${method.name}")
+        }
+    } as ApiService
 }

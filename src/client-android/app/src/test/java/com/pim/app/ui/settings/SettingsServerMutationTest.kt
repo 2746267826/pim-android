@@ -1483,7 +1483,7 @@ class SettingsServerMutationTest {
             settings = muteSettings,
             schedulePort = object : com.pim.app.mute.EventMuteSchedulePort {
                 override suspend fun schedule(plan: List<com.pim.app.mute.PlannedMuteAlarm>) =
-                    com.pim.app.mute.EventMuteAlarmScheduler.Result.Scheduled(count = plan.size, firstAtUtcMillis = plan.firstOrNull()?.startUtcMillis)
+                    com.pim.app.mute.EventMuteAlarmScheduler.Result.Scheduled(count = plan.size, firstAtUtcMillis = plan.firstOrNull()?.triggerAtUtcMillis)
                 override suspend fun cancelAll() = Unit
                 override fun hasExactAlarmPermission(): Boolean = true
             },

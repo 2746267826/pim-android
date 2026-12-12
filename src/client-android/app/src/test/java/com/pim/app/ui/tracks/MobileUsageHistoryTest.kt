@@ -255,7 +255,7 @@ class MobileUsageHistoryTest {
                                 eventDurationSeconds = 0,
                                 fallbackDurationSeconds = 180,
                                 sessionOnFirstPage = false,
-                            )
+                            ).copy(sessionTotalCount = 0)
                         },
                         "ok",
                         "now",

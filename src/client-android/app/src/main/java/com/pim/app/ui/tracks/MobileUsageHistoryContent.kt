@@ -114,7 +114,7 @@ internal fun MobileUsageHistoryContent(
     onDeviceChange: (String?) -> Unit,
     onSearch: () -> Unit,
     onLoadMore: (java.time.LocalDate) -> Unit,
-    onRetryDevice: (java.time.LocalDate, String) -> Unit = { date, _ -> onLoadMore(date) },
+    onRetryDevice: (java.time.LocalDate, String) -> Unit,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,6 +247,9 @@ private fun AllDevicesDay(
             val detail = buildList {
                 if (total.fallbackOnly) add("仅有时长汇总")
                 if (total.eventSessionCount > 0) add("事件会话 ${total.eventSessionCount} 个")
+                else if (total.timelineSessionTotalCount > 0) {
+                    add("服务端确认事件 ${total.timelineSessionTotalCount} 个")
+                }
                 if (total.fallbackSeconds > 0) add("时长汇总 ${formatUsageDuration(total.fallbackSeconds)}")
             }.joinToString(" · ")
             if (detail.isNotEmpty()) {
@@ -254,7 +257,11 @@ private fun AllDevicesDay(
             }
             if (total.truncated) {
                 Text(
-                    "记录超过客户端单日上限，累计可能不完整。",
+                    if (total.reportedTotalSeconds != null) {
+                        "时间线明细超过客户端单日上限，事件明细可能不完整。"
+                    } else {
+                        "记录超过客户端单日上限，累计可能不完整。"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -264,19 +271,19 @@ private fun AllDevicesDay(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                TextButton(
-                    onClick = { onRetryDevice(day.date, total.deviceId) },
-                    enabled = !day.loadingMore,
-                    modifier = Modifier.testTag("mobile-usage-device-retry-${total.deviceId}"),
-                ) {
-                    Text(
-                        if (day.loadingMore) "正在重试…" else "重试此设备",
-                    )
-                }
+                DeviceRetryButton(day, total.deviceId, onRetryDevice)
+            }
+            total.detailError?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                DeviceRetryButton(day, total.deviceId, onRetryDevice)
             }
         }
     }
-    if (day.error == null && day.deviceTotals.any { it.error != null }) {
+    if (day.error == null && day.deviceTotals.any { it.error != null || it.detailError != null }) {
         TextButton(
             onClick = { onLoadMore(day.date) },
             enabled = !day.loadingMore,
@@ -290,6 +297,21 @@ private fun AllDevicesDay(
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.testTag("mobile-usage-all-device-hint"),
     )
+}
+
+@Composable
+private fun DeviceRetryButton(
+    day: MobileUsageHistoryDay,
+    deviceId: String,
+    onRetryDevice: (java.time.LocalDate, String) -> Unit,
+) {
+    TextButton(
+        onClick = { onRetryDevice(day.date, deviceId) },
+        enabled = !day.loadingMore,
+        modifier = Modifier.testTag("mobile-usage-device-retry-$deviceId"),
+    ) {
+        Text(if (day.loadingMore) "正在重试…" else "重试此设备")
+    }
 }
 
 @Composable

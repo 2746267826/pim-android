@@ -49,7 +49,11 @@ data class MobileUsageDeviceTotal(
 ) {
     val totalSeconds: Long get() = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds)
     val hasUsage: Boolean get() = totalSeconds > 0
-    val fallbackOnly: Boolean get() = eventSessionCount == 0 && fallbackSeconds > 0L
+    val fallbackOnly: Boolean
+        get() = detailError == null &&
+            eventSessionCount == 0 &&
+            timelineSessionTotalCount <= 0 &&
+            fallbackSeconds > 0L
 }
 
 data class MobileUsageHistoryDay(
@@ -127,10 +131,17 @@ class MobileUsageHistoryRepository(
         page: Int = 1,
         existingSummary: MobileUsageSummaryResponse? = null,
     ): MobileUsageHistoryDay {
-        require(page in 1..MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY) {
-            "单日手机使用详情最多读取 $MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY 页。"
-        }
-        val summary = existingSummary ?: withSession(session) { api ->
+        val summary = existingSummary ?: loadSummary(session, date, deviceId)
+        val timeline = loadTimelinePage(session, date, deviceId, page)
+        return MobileUsageHistoryDay(date, summary, timeline)
+    }
+
+    suspend fun loadSummary(
+        session: NativeWorkbenchSession,
+        date: LocalDate,
+        deviceId: String?,
+    ): MobileUsageSummaryResponse =
+        withSession(session) { api ->
             val response = api.getMobileSummary(date = date.toString(), deviceId = deviceId)
             val summary = requireData(response.code, response.data, "读取手机使用摘要")
             requireResponseDate(summary.date, date, "手机使用摘要")
@@ -139,7 +150,17 @@ class MobileUsageHistoryRepository(
             }
             summary
         }
-        val timeline = withSession(session) { api ->
+
+    suspend fun loadTimelinePage(
+        session: NativeWorkbenchSession,
+        date: LocalDate,
+        deviceId: String?,
+        page: Int,
+    ): MobileTimelineResponse {
+        require(page in 1..MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY) {
+            "单日手机使用详情最多读取 $MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY 页。"
+        }
+        return withSession(session) { api ->
             val response = api.getMobileTimeline(
                 date = date.toString(),
                 deviceId = deviceId,
@@ -162,7 +183,6 @@ class MobileUsageHistoryRepository(
                 truncated = timeline.hasMore == true || timeline.truncated == true,
             )
         }
-        return MobileUsageHistoryDay(date, summary, timeline)
     }
 
     suspend fun loadAllDeviceDay(
@@ -182,17 +202,23 @@ class MobileUsageHistoryRepository(
         var eventSeconds = 0L
         var fallbackFromItems = 0L
         var sessionCount = 0
+        var timelineSessionTotalCount = 0
         var fallbackSeconds = 0L
         var page = 1
         var truncated = false
         var reportedTotalSeconds: Long? = null
+        var summaryLoaded = false
         return try {
-            val first = loadDay(session, date, device.deviceId)
-            val summary = checkNotNull(first.summary)
+            val summary = loadSummary(session, date, device.deviceId)
+            summaryLoaded = true
             fallbackSeconds = summary.fallbackForegroundSeconds
-            reportedTotalSeconds = summary.totalForegroundSeconds.takeIf { it > 0L }
-            var timeline = checkNotNull(first.timeline)
+            reportedTotalSeconds = summary.totalForegroundSeconds
             while (true) {
+                val timeline = loadTimelinePage(session, date, device.deviceId, page)
+                timelineSessionTotalCount = maxOf(
+                    timelineSessionTotalCount,
+                    timeline.sessionTotalCount ?: 0,
+                )
                 val pageItems = timeline.items.ifEmpty { timeline.sessions }
                 eventSeconds += pageItems
                     .asSequence()
@@ -211,15 +237,6 @@ class MobileUsageHistoryRepository(
                     break
                 }
                 page += 1
-                timeline = checkNotNull(
-                    loadDay(
-                        session = session,
-                        date = date,
-                        deviceId = device.deviceId,
-                        page = page,
-                        existingSummary = summary,
-                    ).timeline,
-                )
             }
             if (fallbackSeconds <= 0) fallbackSeconds = fallbackFromItems
             MobileUsageDeviceTotal(
@@ -230,14 +247,16 @@ class MobileUsageHistoryRepository(
                 eventSeconds = eventSeconds,
                 fallbackSeconds = fallbackSeconds,
                 eventSessionCount = sessionCount,
+                timelineSessionTotalCount = timelineSessionTotalCount,
                 truncated = truncated,
-                reportedTotalSeconds = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds).takeIf { it > 0L },
+                reportedTotalSeconds = reportedTotalSeconds,
             )
         } catch (error: CancellationException) {
             throw error
         } catch (error: UploadSessionChangedException) {
             throw error
         } catch (error: Exception) {
+            val reason = mobileUsageFailureReason(error)
             MobileUsageDeviceTotal(
                 deviceId = device.deviceId,
                 displayName = device.displayName.ifBlank {
@@ -246,9 +265,16 @@ class MobileUsageHistoryRepository(
                 eventSeconds = eventSeconds,
                 fallbackSeconds = fallbackSeconds,
                 eventSessionCount = sessionCount,
+                timelineSessionTotalCount = timelineSessionTotalCount,
                 truncated = truncated,
-                reportedTotalSeconds = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds).takeIf { it > 0L },
-                error = mobileUsageFailureReason(error),
+                reportedTotalSeconds = reportedTotalSeconds,
+                error = if (summaryLoaded) null else reason,
+                detailError = if (summaryLoaded) {
+                    if (page == 1) "读取时间线明细失败：$reason"
+                    else "读取第 $page 页时间线失败：$reason"
+                } else {
+                    null
+                },
             )
         }
     }
@@ -492,7 +518,80 @@ class MobileUsageHistoryViewModel @Inject constructor(
     }
 
     fun retryDevice(date: LocalDate, deviceId: String) {
-        retryDay(date)
+        val current = mutableState.value
+        val session = transport.currentSession()
+        if (session == null || loadedSession != session) {
+            queryJob?.cancel()
+            requestGeneration++
+            clearAccountData(current)
+            mutableState.value = mutableState.value.copy(
+                message = "账号、服务器或登录会话已变化；旧手机使用数据已清除，请重新查询。",
+            )
+            return
+        }
+        if (current.selectedDeviceId != null) return
+        val day = current.days.firstOrNull { it.date == date } ?: return
+        val device = current.devices.firstOrNull { it.deviceId == deviceId } ?: return
+        if (current.days.any { it.loadingMore } && !day.loadingMore) return
+        val generation = ++requestGeneration
+        queryJob?.cancel()
+        mutableState.value = current.copy(
+            loading = false,
+            days = current.days.map {
+                if (it.date == date) {
+                    it.copy(loadingMore = true, error = null, retry = null)
+                } else {
+                    it.copy(loadingMore = false)
+                }
+            },
+            error = null,
+            message = null,
+        )
+        queryJob = viewModelScope.launch {
+            try {
+                val reloaded = repository.loadDeviceTotal(session, date, device)
+                if (!isCurrent(generation, session)) {
+                    clearForSessionChange(generation, session)
+                    return@launch
+                }
+                val merged = day.copy(
+                    deviceTotals = day.deviceTotals.map { existing ->
+                        when {
+                            existing.deviceId != deviceId -> existing
+                            reloaded.error != null || reloaded.detailError != null ->
+                                mergeFailedDeviceTotal(existing, reloaded)
+                            else -> reloaded
+                        }
+                    },
+                    loadingMore = false,
+                    error = null,
+                    retry = null,
+                )
+                mutableState.value = mutableState.value.copy(
+                    loading = false,
+                    days = mutableState.value.days.map { if (it.date == date) merged else it },
+                    error = null,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (generation != requestGeneration) return@launch
+                if (!transport.isCurrent(session)) {
+                    clearForSessionChange(generation, session)
+                } else {
+                    mutableState.value = mutableState.value.copy(
+                        loading = false,
+                        days = mutableState.value.days.map {
+                            if (it.date != date) it else day.copy(
+                                loadingMore = false,
+                                error = "读取设备手机使用记录失败：${mobileUsageFailureReason(error)}",
+                                retry = MobileUsageDayRetry.DAY,
+                            )
+                        },
+                    )
+                }
+            }
+        }
     }
 
     private fun retryDay(date: LocalDate) {
@@ -578,7 +677,7 @@ class MobileUsageHistoryViewModel @Inject constructor(
 
     private fun MobileUsageHistoryDay.isEmpty(): Boolean =
         if (isAllDevices) {
-            deviceTotals.all { !it.hasUsage && it.error == null }
+            deviceTotals.all { !it.hasUsage && it.error == null && it.detailError == null }
         } else {
             (summary?.totalForegroundSeconds ?: 0L) <= 0L && timeline?.items.isNullOrEmpty()
         }
@@ -627,7 +726,11 @@ internal fun mergeAllDeviceDay(
         .associateBy { it.deviceId }
     return loaded.copy(
         deviceTotals = loaded.deviceTotals.map { total ->
-            if (total.error == null) total else mergeFailedDeviceTotal(previousTotals[total.deviceId], total)
+            if (total.error == null && total.detailError == null) {
+                total
+            } else {
+                mergeFailedDeviceTotal(previousTotals[total.deviceId], total)
+            }
         },
     )
 }
@@ -637,8 +740,24 @@ internal fun mergeFailedDeviceTotal(
     failed: MobileUsageDeviceTotal,
 ): MobileUsageDeviceTotal {
     if (previous == null) return failed
-    return previous.copy(
-        error = failed.error,
+    val useLoadedEvents = failed.eventSessionCount > previous.eventSessionCount
+    return MobileUsageDeviceTotal(
+        deviceId = failed.deviceId,
+        displayName = failed.displayName,
+        eventSeconds = if (useLoadedEvents) failed.eventSeconds else previous.eventSeconds,
+        fallbackSeconds = if (failed.reportedTotalSeconds != null) {
+            failed.fallbackSeconds
+        } else {
+            previous.fallbackSeconds
+        },
+        eventSessionCount = if (useLoadedEvents) failed.eventSessionCount else previous.eventSessionCount,
+        timelineSessionTotalCount = maxOf(
+            previous.timelineSessionTotalCount,
+            failed.timelineSessionTotalCount,
+        ),
         truncated = previous.truncated || failed.truncated,
+        error = failed.error,
+        detailError = failed.detailError,
+        reportedTotalSeconds = failed.reportedTotalSeconds ?: previous.reportedTotalSeconds,
     )
 }

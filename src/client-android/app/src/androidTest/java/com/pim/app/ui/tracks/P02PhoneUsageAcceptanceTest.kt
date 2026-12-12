@@ -195,7 +195,71 @@ class P02PhoneUsageAcceptanceTest {
         composeTestRule.onNodeWithText("仅有时长汇总").assertDoesNotExist()
     }
 
-    private fun render(state: MobileUsageHistoryUiState, onLoadMore: (LocalDate) -> Unit = {}) {
+    @Test
+    fun allDevicesUsesSummaryCumulativeAndShowsPageCapTruncation() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    eventSeconds = 500,
+                    eventSessionCount = 500,
+                    truncated = true,
+                    reportedTotalSeconds = 501,
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("Phone A · 累计 8分21秒").assertIsDisplayed()
+        composeTestRule.onNodeWithText("记录超过客户端单日上限，累计可能不完整。").assertIsDisplayed()
+    }
+
+    @Test
+    fun failedDeviceCardOffersRetryInThatCard() {
+        var retriedDate: LocalDate? = null
+        var retriedDeviceId: String? = null
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    eventSeconds = 60,
+                    eventSessionCount = 1,
+                    error = "summary timeout",
+                ),
+                MobileUsageDeviceTotal(
+                    deviceId = "device-b",
+                    displayName = "Phone B",
+                    eventSeconds = 90,
+                    eventSessionCount = 1,
+                ),
+            ),
+        )
+
+        render(
+            state(day, selectedDeviceId = null),
+            onRetryDevice = { date, deviceId ->
+                retriedDate = date
+                retriedDeviceId = deviceId
+            },
+        )
+
+        composeTestRule.onNodeWithText("读取失败：summary timeout").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mobile-usage-device-retry-device-a").performClick()
+        assertEquals(LocalDate.parse("2026-11-01"), retriedDate)
+        assertEquals("device-a", retriedDeviceId)
+        composeTestRule.onNodeWithText("Phone B · 累计 1分30秒").assertIsDisplayed()
+    }
+
+    private fun render(
+        state: MobileUsageHistoryUiState,
+        onLoadMore: (LocalDate) -> Unit = {},
+        onRetryDevice: (LocalDate, String) -> Unit = { _, _ -> },
+    ) {
         composeTestRule.setContent {
             PimTheme {
                 MobileUsageHistoryContent(
@@ -206,6 +270,7 @@ class P02PhoneUsageAcceptanceTest {
                     onDeviceChange = {},
                     onSearch = {},
                     onLoadMore = onLoadMore,
+                    onRetryDevice = onRetryDevice,
                 )
             }
         }

@@ -43,8 +43,9 @@ data class MobileUsageDeviceTotal(
     val eventSessionCount: Int = 0,
     val truncated: Boolean = false,
     val error: String? = null,
+    val reportedTotalSeconds: Long? = null,
 ) {
-    val totalSeconds: Long get() = eventSeconds + fallbackSeconds
+    val totalSeconds: Long get() = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds)
     val hasUsage: Boolean get() = totalSeconds > 0
     val fallbackOnly: Boolean get() = eventSessionCount == 0 && fallbackSeconds > 0L
 }
@@ -171,7 +172,7 @@ class MobileUsageHistoryRepository(
         return MobileUsageHistoryDay(date = date, deviceTotals = totals)
     }
 
-    private suspend fun loadDeviceTotal(
+    internal suspend fun loadDeviceTotal(
         session: NativeWorkbenchSession,
         date: LocalDate,
         device: DeviceListDto,
@@ -182,10 +183,12 @@ class MobileUsageHistoryRepository(
         var fallbackSeconds = 0L
         var page = 1
         var truncated = false
+        var reportedTotalSeconds: Long? = null
         return try {
             val first = loadDay(session, date, device.deviceId)
             val summary = checkNotNull(first.summary)
             fallbackSeconds = summary.fallbackForegroundSeconds
+            reportedTotalSeconds = summary.totalForegroundSeconds.takeIf { it > 0L }
             var timeline = checkNotNull(first.timeline)
             while (true) {
                 val pageItems = timeline.items.ifEmpty { timeline.sessions }
@@ -226,6 +229,7 @@ class MobileUsageHistoryRepository(
                 fallbackSeconds = fallbackSeconds,
                 eventSessionCount = sessionCount,
                 truncated = truncated,
+                reportedTotalSeconds = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds).takeIf { it > 0L },
             )
         } catch (error: CancellationException) {
             throw error
@@ -241,6 +245,7 @@ class MobileUsageHistoryRepository(
                 fallbackSeconds = fallbackSeconds,
                 eventSessionCount = sessionCount,
                 truncated = truncated,
+                reportedTotalSeconds = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds).takeIf { it > 0L },
                 error = mobileUsageFailureReason(error),
             )
         }
@@ -315,8 +320,13 @@ class MobileUsageHistoryViewModel @Inject constructor(
             return
         }
         loadedSession = session
-        val previousDays = current.days
-        mutableState.value = current.copy(loading = true, error = null, message = null)
+        val previousDays = current.days.map { it.copy(loadingMore = false) }
+        mutableState.value = current.copy(
+            loading = true,
+            error = null,
+            message = null,
+            days = previousDays,
+        )
         queryJob = viewModelScope.launch {
             try {
                 val devices = repository.devices(session)
@@ -337,7 +347,11 @@ class MobileUsageHistoryViewModel @Inject constructor(
                         } else {
                             repository.loadDay(session, date, query.deviceId)
                         }
-                        days += day
+                        days += if (query.deviceId == null) {
+                            mergeAllDeviceDay(previous, day)
+                        } else {
+                            day
+                        }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {
@@ -409,8 +423,13 @@ class MobileUsageHistoryViewModel @Inject constructor(
         val generation = ++requestGeneration
         queryJob?.cancel()
         mutableState.value = current.copy(
+            loading = false,
             days = current.days.map {
-                if (it.date == date) it.copy(loadingMore = true, error = null, retry = null) else it
+                if (it.date == date) {
+                    it.copy(loadingMore = true, error = null, retry = null)
+                } else {
+                    it.copy(loadingMore = false)
+                }
             },
             error = null,
             message = null,
@@ -430,6 +449,7 @@ class MobileUsageHistoryViewModel @Inject constructor(
                 }
                 val nextTimeline = next.timeline ?: error("手机使用时间线未返回数据。")
                 mutableState.value = mutableState.value.copy(
+                    loading = false,
                     days = mutableState.value.days.map { existing ->
                         if (existing.date != date) existing else existing.copy(
                             timeline = nextTimeline.copy(
@@ -455,6 +475,7 @@ class MobileUsageHistoryViewModel @Inject constructor(
                     clearForSessionChange(generation, session)
                 } else {
                     mutableState.value = mutableState.value.copy(
+                        loading = false,
                         days = mutableState.value.days.map {
                             if (it.date != date) it else it.copy(
                                 loadingMore = false,
@@ -485,9 +506,15 @@ class MobileUsageHistoryViewModel @Inject constructor(
         val generation = ++requestGeneration
         queryJob?.cancel()
         mutableState.value = current.copy(
+            loading = false,
             days = current.days.map {
-                if (it.date == date) it.copy(loadingMore = true, error = null, retry = null) else it
+                if (it.date == date) {
+                    it.copy(loadingMore = true, error = null, retry = null)
+                } else {
+                    it.copy(loadingMore = false)
+                }
             },
+            error = null,
         )
         queryJob = viewModelScope.launch {
             try {
@@ -500,8 +527,14 @@ class MobileUsageHistoryViewModel @Inject constructor(
                     clearForSessionChange(generation, session)
                     return@launch
                 }
+                val merged = if (current.selectedDeviceId == null) {
+                    mergeAllDeviceDay(day, reloaded)
+                } else {
+                    reloaded
+                }
                 mutableState.value = mutableState.value.copy(
-                    days = mutableState.value.days.map { if (it.date == date) reloaded else it },
+                    loading = false,
+                    days = mutableState.value.days.map { if (it.date == date) merged else it },
                     error = null,
                 )
             } catch (error: CancellationException) {
@@ -512,6 +545,7 @@ class MobileUsageHistoryViewModel @Inject constructor(
                     clearForSessionChange(generation, session)
                 } else {
                     mutableState.value = mutableState.value.copy(
+                        loading = false,
                         days = mutableState.value.days.map {
                             if (it.date != date) it else day.copy(
                                 loadingMore = false,
@@ -573,4 +607,32 @@ class MobileUsageHistoryViewModel @Inject constructor(
             message = "账号、服务器或登录会话已变化；旧手机使用数据已清除，请重新查询。",
         )
     }
+}
+
+internal fun mergeAllDeviceDay(
+    previous: MobileUsageHistoryDay?,
+    loaded: MobileUsageHistoryDay,
+): MobileUsageHistoryDay {
+    if (!loaded.isAllDevices) return loaded
+    val previousTotals = previous
+        ?.takeIf { it.isAllDevices }
+        ?.deviceTotals
+        .orEmpty()
+        .associateBy { it.deviceId }
+    return loaded.copy(
+        deviceTotals = loaded.deviceTotals.map { total ->
+            if (total.error == null) total else mergeFailedDeviceTotal(previousTotals[total.deviceId], total)
+        },
+    )
+}
+
+internal fun mergeFailedDeviceTotal(
+    previous: MobileUsageDeviceTotal?,
+    failed: MobileUsageDeviceTotal,
+): MobileUsageDeviceTotal {
+    if (previous == null) return failed
+    return previous.copy(
+        error = failed.error,
+        truncated = previous.truncated || failed.truncated,
+    )
 }

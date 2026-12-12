@@ -62,9 +62,7 @@ internal fun mobileUsageDaySections(
         .filter { it.kind == "fallback" }
         .ifEmpty { timeline.fallbackSummaries }
     val summaryApps = summary.appRanking.filter { it.foregroundSeconds > 0 }
-    val fallbackSummaryApps = summaryApps
-        .filter { it.isFallbackSource() }
-        .ifEmpty { if (summary.fallbackForegroundSeconds > 0) summaryApps else emptyList() }
+    val fallbackSummaryApps = summaryApps.filter { it.isFallbackSource() }
     val fallbackApps = if (fallbackSummaryApps.isNotEmpty()) {
         fallbackSummaryApps.map {
             MobileFallbackApp(
@@ -94,11 +92,15 @@ internal fun mobileUsageDaySections(
     val hasFallback = summary.fallbackForegroundSeconds > 0 ||
         fallbackItems.isNotEmpty() ||
         fallbackApps.isNotEmpty()
+    val hasKnownEvents = eventSessions.isNotEmpty() ||
+        timeline.sessions.any { it.kind == "session" }
     return MobileUsageDaySections(
         eventSessions = eventSessions,
         fallbackApps = fallbackApps,
         fallbackSeconds = fallbackSeconds,
-        fallbackOnly = eventSessions.isEmpty() && hasFallback,
+        fallbackOnly = !hasKnownEvents &&
+            (timeline.sessionTotalCount ?: 0) <= 0 &&
+            hasFallback,
         hasFallback = hasFallback,
     )
 }
@@ -112,6 +114,7 @@ internal fun MobileUsageHistoryContent(
     onDeviceChange: (String?) -> Unit,
     onSearch: () -> Unit,
     onLoadMore: (java.time.LocalDate) -> Unit,
+    onRetryDevice: (java.time.LocalDate, String) -> Unit = { date, _ -> onLoadMore(date) },
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,6 +182,7 @@ internal fun MobileUsageHistoryContent(
                     allDevices = state.selectedDeviceId == null,
                     devices = state.devices,
                     onLoadMore = onLoadMore,
+                    onRetryDevice = onRetryDevice,
                 )
             }
         }
@@ -191,6 +195,7 @@ private fun MobileUsageDayCard(
     allDevices: Boolean,
     devices: List<DeviceListDto>,
     onLoadMore: (java.time.LocalDate) -> Unit,
+    onRetryDevice: (java.time.LocalDate, String) -> Unit,
 ) {
     Card(Modifier.fillMaxWidth().testTag("mobile-usage-day-${day.date}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -204,7 +209,7 @@ private fun MobileUsageDayCard(
                 )
             }
             if (allDevices) {
-                AllDevicesDay(day, onLoadMore)
+                AllDevicesDay(day, onLoadMore, onRetryDevice)
             } else {
                 SingleDeviceDay(day, devices, onLoadMore)
             }
@@ -216,6 +221,7 @@ private fun MobileUsageDayCard(
 private fun AllDevicesDay(
     day: MobileUsageHistoryDay,
     onLoadMore: (java.time.LocalDate) -> Unit,
+    onRetryDevice: (java.time.LocalDate, String) -> Unit,
 ) {
     Text(
         "全部设备 · 各设备分别累计",
@@ -258,6 +264,15 @@ private fun AllDevicesDay(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
+                TextButton(
+                    onClick = { onRetryDevice(day.date, total.deviceId) },
+                    enabled = !day.loadingMore,
+                    modifier = Modifier.testTag("mobile-usage-device-retry-${total.deviceId}"),
+                ) {
+                    Text(
+                        if (day.loadingMore) "正在重试…" else "重试此设备",
+                    )
+                }
             }
         }
     }
@@ -332,7 +347,11 @@ private fun SingleDeviceDay(
         }
     } else if (sections.hasFallback) {
         Text(
-            "没有可确认的具体使用时段。",
+            if ((timeline.sessionTotalCount ?: 0) > 0) {
+                "当前页没有真实事件时段，可读取更多记录。"
+            } else {
+                "没有可确认的具体使用时段。"
+            },
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("mobile-usage-session-empty"),
         )

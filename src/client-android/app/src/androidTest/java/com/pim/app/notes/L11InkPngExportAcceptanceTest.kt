@@ -187,7 +187,7 @@ class L11InkPngExportAcceptanceTest {
         val output = Uri.parse("content://${context.packageName}.l11-export/${target.name}")
         lateinit var activityAtLaunch: NativeNotesActivity
         // Observed at delivery entry (see NativeNotesActivity callback marker below).
-        NativeNotesCallbackMarker.receivingActivity = null
+        NativeNotesCallbackMarker.clear()
         Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWithFunction {
             activityAtLaunch = compose.activity
             // Synchronous recreate() inside the stub: the ActivityManager transaction is queued
@@ -208,7 +208,7 @@ class L11InkPngExportAcceptanceTest {
         compose.waitUntil(20_000) {
             target.isFile && target.length() > 0 && !model.busy.value
         }
-        val receiving = NativeNotesCallbackMarker.receivingActivity
+        val receiving = NativeNotesCallbackMarker.receivingActivityOrNull()
         assertTrue(
             "export must complete on the recreated Activity instance",
             compose.activity !== activityAtLaunch && receiving != null && receiving !== activityAtLaunch,
@@ -262,6 +262,76 @@ class L11InkPngExportAcceptanceTest {
         evidenceFile.parentFile?.mkdirs()
         evidenceFile.writeText(evidence.toString(2))
         Log.i("PimL11Evidence", "recreated ink evidence=${evidenceFile.absolutePath} $evidence")
+    }
+
+    /**
+     * Marker lifetime regression (review 6313930205): the production ink-export callback records
+     * the receiving Activity through a WeakReference and clears it when that Activity is
+     * destroyed. After a real export result has been delivered, destroying the Activity must
+     * leave no reachable instance behind the production static entry.
+     */
+    @Test
+    fun destroyedNotesActivityIsNotReachableFromProductionCallbackMarkerAfterExportDelivery() {
+        NativeNotesCallbackMarker.clear()
+        val blockId = createSavedInkNote()
+        val exportDir = File(context.filesDir, "l11-export-test").apply {
+            deleteRecursively()
+            check(mkdirs())
+        }
+        val target = File(exportDir, "PIM-ink-$blockId.png")
+        val output = Uri.parse("content://${context.packageName}.l11-export/${target.name}")
+        Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
+            Instrumentation.ActivityResult(
+                Activity.RESULT_OK,
+                Intent().apply {
+                    data = output
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                },
+            ),
+        )
+
+        val activity = compose.activity
+        val notesModel = model
+        compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("ink-card-$blockId"))
+        compose.onNodeWithTag("ink-export-$blockId").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(20_000) {
+            target.isFile && target.length() > 0 && !notesModel.busy.value
+        }
+
+        // The callback entry must still expose the actual receiving instance to the test.
+        val receiving = NativeNotesCallbackMarker.receivingActivityOrNull()
+        assertTrue(
+            "callback entry must record the actual receiving Activity (receiving=$receiving activity=$activity)",
+            receiving === activity,
+        )
+        val files = checkNotNull(exportDir.listFiles()).filter { it.isFile }
+        assertEquals("export action must create exactly one file", 1, files.size)
+        assertEquals(target.name, files.single().name)
+        val messageBeforeDestroy = notesModel.message.value
+
+        // Destroy the Activity for real; onDestroy must clear the production static entry.
+        compose.activityRule.scenario.close()
+        val afterDestroy = NativeNotesCallbackMarker.receivingActivityOrNull()
+        assertTrue(
+            "destroyed Activity must not be reachable through the production static entry (after=$afterDestroy)",
+            afterDestroy == null,
+        )
+
+        val evidence = JSONObject()
+            .put("producer", "formal NativeNotesActivity ink material action (Activity destruction)")
+            .put("callbackReceiverIdentity", System.identityHashCode(receiving))
+            .put("destroyedActivityIdentity", System.identityHashCode(activity))
+            .put("callbackReceiverWasActivity", receiving === activity)
+            .put("markerNonEmptyBeforeDestroy", receiving != null)
+            .put("markerEmptyAfterDestroy", afterDestroy == null)
+            .put("destroyedInstanceReachable", afterDestroy != null)
+            .put("fileName", target.name)
+            .put("exportedFileCount", files.size)
+            .put("message", messageBeforeDestroy)
+        val evidenceFile = File(context.filesDir, "l11-acceptance/ink-export-marker-destroy-evidence.json")
+        evidenceFile.parentFile?.mkdirs()
+        evidenceFile.writeText(evidence.toString(2))
+        Log.i("PimL11Evidence", "marker destroy evidence=${evidenceFile.absolutePath} $evidence")
     }
 
     /**

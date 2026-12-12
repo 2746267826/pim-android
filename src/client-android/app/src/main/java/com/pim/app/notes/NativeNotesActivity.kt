@@ -28,6 +28,7 @@ import com.pim.app.ui.theme.AppearancePreference
 import com.pim.app.ui.theme.PimAppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
+import java.lang.ref.WeakReference
 import javax.inject.Inject
 import java.util.UUID
 import kotlinx.coroutines.flow.combine
@@ -87,7 +88,7 @@ class NativeNotesActivity : ComponentActivity() {
         else if (uri != null) model.tell("页面已重建，导出未开始；请重新导出（不会替换为另一份文档）")
     }
     private val exportInk = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        NativeNotesCallbackMarker.receivingActivity = this
+        NativeNotesCallbackMarker.noteReceiving(this)
         val snapshot = inkExportSnapshot
         inkExportSnapshot = null
         inkExportBlockId = null
@@ -343,6 +344,7 @@ class NativeNotesActivity : ComponentActivity() {
     override fun onDestroy() {
         if (isFinishing) recordingRequests.cancel()
         recordingPlayback.stop()
+        NativeNotesCallbackMarker.clearIf(this)
         super.onDestroy()
     }
     private fun openFromIntent(intent: Intent) {
@@ -577,4 +579,26 @@ class NativeNotesActivity : ComponentActivity() {
 }
 
 
-object NativeNotesCallbackMarker { @Volatile var receivingActivity: android.app.Activity? = null }
+/**
+ * Test-observable record of the Activity instance that received the ink-export result.
+ * The production process only keeps a WeakReference, and onDestroy clears the record for the
+ * destroyed instance, so a finished Activity is never reachable through this entry.
+ */
+object NativeNotesCallbackMarker {
+    @Volatile
+    private var receiver: WeakReference<Activity>? = null
+
+    fun noteReceiving(activity: Activity) {
+        receiver = WeakReference(activity)
+    }
+
+    fun clearIf(activity: Activity) {
+        if (receiver?.get() === activity) receiver = null
+    }
+
+    fun receivingActivityOrNull(): Activity? = receiver?.get()
+
+    fun clear() {
+        receiver = null
+    }
+}

@@ -43,13 +43,14 @@ import com.pim.core.network.ApiService
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
 import java.util.UUID
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import com.pim.core.network.ApiClientProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -75,11 +76,13 @@ class AppMaintenanceDualServerTest {
     private lateinit var viewModel: SettingsViewModel
     private lateinit var keepAliveViewModel: KeepAliveViewModel
     private lateinit var eventMuteViewModel: EventMuteViewModel
-    private lateinit var scripted: ScriptedApi
+    private lateinit var server: MockWebServer
+    private lateinit var apiService: ApiService
 
     @Before fun setUp() {
         db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
-        // 不在此装配页面：脚本需在用例内先定，再 installFixture（避免页面先于脚本）。
+        server = MockWebServer()
+        server.start()
     }
 
     @After fun tearDown() {
@@ -87,6 +90,7 @@ class AppMaintenanceDualServerTest {
         if (::keepAliveViewModel.isInitialized) runBlocking { keepAliveViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         if (::eventMuteViewModel.isInitialized) runBlocking { eventMuteViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         db.close()
+        runCatching { server.shutdown() }
         context.deleteDatabase(fixtureTag)
         context.deleteSharedPreferences(prefsName("server"))
         context.deleteSharedPreferences(prefsName("auth"))
@@ -97,13 +101,8 @@ class AppMaintenanceDualServerTest {
 
     /** ① A 成功后整机首次正式切服：维护页不再显示 A 版本或下载入口；B 失败仍无 A 入口。 */
     @Test fun firstFormalServerSwitchClearsServerATrustedResultOnMaintenancePage() {
-        scripted = ScriptedApi { call ->
-            if (call == 1) ClientShellLatestResponse(
-                androidVersion = "2999.01.9999",
-                androidUrl = "https://example.invalid/a.apk",
-                checkedAt = "2026-12-12T00:00:00Z"
-            ) else error("B 检查失败（回归用）")
-        }
+        enqueueLatest(newerBody())
+        server.enqueue(MockResponse().setResponseCode(500).setBody("{\"error\":\"boom\"}"))
         installFixture(compose.activity)
 
         // A 自动检查落盘后，维护页可见 A 版本与下载入口（先证明 A 状态真实存在）。
@@ -116,7 +115,7 @@ class AppMaintenanceDualServerTest {
         // 返回设置页正式改地址并保存（真实输入框路径）。
         compose.onNodeWithTag("maintenance-back").performClick()
         compose.waitForIdle()
-        switchServerViaSettingsForm(SERVER_B_URL)
+        switchServerViaSettingsForm(server.url("/api/v1/").toString())
         compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.NotChecked }
 
         openMaintenancePage()
@@ -128,7 +127,7 @@ class AppMaintenanceDualServerTest {
 
         // B 自动检查到期（A 成功时间不抑制）：正式入口触发后应真正发起第 2 次调用并失败收口。
         runBlocking { viewModel.refreshUpdateForVisibleScreen() }
-        assertEquals("B 自动检查必须真正发起", 2, scripted.latestCalls)
+        assertEquals("B 自动检查必须真正发起", 2, server.requestCount)
         assertEquals(UpdateStatus.Failed, viewModel.updateState.value.status)
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
@@ -138,27 +137,26 @@ class AppMaintenanceDualServerTest {
 
     /** ② A 挂起 → 切 B 并在维护页点检查 → 释放 A：B 保持检查中、按钮禁用；B 终态按 B 收口。 */
     @Test fun staleServerAResponseDuringServerBCheckKeepsBCheckingOnMaintenancePage() {
-        val aGate = CompletableDeferred<ClientShellLatestResponse>()
-        val bGate = CompletableDeferred<ClientShellLatestResponse>()
-        scripted = ScriptedApi { call -> if (call == 1) aGate.await() else bGate.await() }
+        // A 响应延迟 30 秒（挂起），B 正常同版本：enqueue 顺序即请求顺序。
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBodyDelay(30, java.util.concurrent.TimeUnit.SECONDS)
+                .setBody(newerBody())
+        )
+        server.enqueue(jsonResponse(upToDateBody()))
         installFixture(compose.activity)
 
-        compose.waitUntil(10_000) { scripted.latestCalls >= 1 }
+        compose.waitUntil(10_000) { server.requestCount >= 1 }
         // 正式切服（真实输入框 + 保存）。
-        switchServerViaSettingsForm(SERVER_B_URL)
+        switchServerViaSettingsForm(server.url("/api/v1/").toString())
         compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.NotChecked }
 
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        compose.waitUntil(10_000) { scripted.latestCalls >= 2 && viewModel.updateState.value.checking }
+        compose.waitUntil(10_000) { server.requestCount >= 2 && viewModel.updateState.value.checking }
         assertTrue(viewModel.updateState.value.checking)
 
-        aGate.complete(
-            ClientShellLatestResponse(
-                androidVersion = "2999.01.9999",
-                androidUrl = "https://example.invalid/a.apk",
-                checkedAt = "2026-12-12T00:00:00Z"
-            )
         )
         compose.waitForIdle()
         val duringB = viewModel.updateState.value
@@ -171,12 +169,6 @@ class AppMaintenanceDualServerTest {
         compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
 
-        bGate.complete(
-            ClientShellLatestResponse(
-                androidVersion = "2026.12.1200",
-                androidUrl = "https://example.invalid/b.apk",
-                checkedAt = "2026-12-12T01:00:00Z"
-            )
         )
         compose.waitUntil(10_000) { !viewModel.updateState.value.checking }
         assertEquals(UpdateStatus.UpToDate, viewModel.updateState.value.status)
@@ -231,7 +223,12 @@ class AppMaintenanceDualServerTest {
             },
             tokenManager
         )
-        serverSettings.setBaseUrl(SERVER_A_URL)
+        apiService = ApiClientProvider(
+            okHttpClient = OkHttpClient(),
+            json = Json { ignoreUnknownKeys = true },
+            settingsStore = serverSettings
+        ).apiService()
+        serverSettings.setBaseUrl(server.url("/api/v1/").toString())
         check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, SERVER_A_ORIGIN))
 
         val tracking = TrackingSettingsStore(prefsTracking)
@@ -308,7 +305,7 @@ class AppMaintenanceDualServerTest {
                 com.pim.app.mute.RestoreResult.Restored
         }
         val muteCoordinator = EventMuteCoordinator(
-            apiService = scripted.api,
+            apiService = apiService,
             settings = muteSettings,
             schedulePort = object : com.pim.app.mute.EventMuteSchedulePort {
                 override suspend fun schedule(plan: List<com.pim.app.mute.PlannedMuteAlarm>) =
@@ -344,7 +341,7 @@ class AppMaintenanceDualServerTest {
                 override fun clearOrigin(origin: String) {}
             },
             scheduleCacheStore = scheduleCache,
-            api = scripted.api,
+            api = apiService,
             policyTransitionHistorySource = object : com.pim.app.status.PolicyTransitionHistorySource {
                 override fun observeLatest() =
                     kotlinx.coroutines.flow.flowOf(null as com.pim.app.status.PolicyTransitionSnapshot?)
@@ -371,57 +368,22 @@ class AppMaintenanceDualServerTest {
 
     private fun prefsName(suffix: String) = "dual-maint-$suffix"
 
-    /** 脚本化 ApiService：完整实现以动态代理保证未用方法诚实报错（不静默假成功）。 */
-    private class ScriptedApi(
-        private val onLatest: suspend (call: Int) -> ClientShellLatestResponse
-    ) {
-        @Volatile var latestCalls: Int = 0
+    private fun newerBody() =
+        "{\"androidVersion\":\"2999.01.9999\",\"androidUrl\":\"https://example.invalid/a.apk\",\"checkedAt\":\"2026-12-12T00:00:00Z\",\"error\":null}"
 
-        val api: ApiService = scriptedProxy { call ->
-            latestCalls = call
-            onLatest(call)
-        }
+    private fun upToDateBody() =
+        "{\"androidVersion\":\"2026.12.1200\",\"androidUrl\":\"https://example.invalid/b.apk\",\"checkedAt\":\"2026-12-12T01:00:00Z\",\"error\":null}"
+
+    private fun enqueueLatest(body: String) {
+        server.enqueue(jsonResponse(body))
     }
+
+    private fun jsonResponse(body: String): MockResponse =
+        MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)
 
     private companion object {
         const val SERVER_A_URL = "https://server-a.example/api/v1/"
         const val SERVER_B_URL = "https://server-b.example/api/v1/"
         const val SERVER_A_ORIGIN = "https://server-a.example"
     }
-}
-
-/**
- * ApiService 动态代理：仅 getClientLatest 被双服用例驱动，其余方法诚实报错（不静默假成功）。
- * suspend 桥接用 startCoroutine 在调用方协程内续行脚本门闩（await），不占线程、不经 runBlocking，
- * 避免上轮 runBlocking 桥接死锁主线程/键分发超时的复发。
- */
-private fun scriptedProxy(onLatest: suspend (call: Int) -> ClientShellLatestResponse): ApiService {
-    var callCount = 0
-    return java.lang.reflect.Proxy.newProxyInstance(
-        ApiService::class.java.classLoader,
-        arrayOf(ApiService::class.java)
-    ) { _, method, _ ->
-        when (method.name) {
-            "getClientLatest" -> {
-                callCount++
-                val call = callCount
-                // 在调用方协程上下文内挂起执行脚本；完成后以 Result 续行（非阻塞）。
-                kotlinx.coroutines.suspendCancellableCoroutine<ClientShellLatestResponse> { cont ->
-                    cont.invokeOnCancellation { }
-                    // 直接在当前协程启动脚本：以 launch 于同一上下文不可得，故用 startCoroutine 续行。
-                    val completion = object : kotlin.coroutines.Continuation<ClientShellLatestResponse> {
-                        override val context = cont.context
-                        override fun resumeWith(result: Result<ClientShellLatestResponse>) {
-                            if (cont.isActive) cont.resumeWith(result)
-                        }
-                    }
-                    kotlinx.coroutines.CoroutineScope(cont.context).launch {
-                        val r = runCatching { onLatest(call) }
-                        completion.resumeWith(r)
-                    }
-                }
-            }
-            else -> error("ScriptedApi method not mocked: ${method.name}")
-        }
-    } as ApiService
 }

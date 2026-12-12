@@ -1,6 +1,7 @@
 package com.pim.app.mobile.diagnostics
 
 import android.content.Context
+import android.os.Build
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.data.AppDatabase
@@ -156,6 +157,17 @@ class DiagnosticExportRepositoryTest {
             crashTraceStore = crashTraceStore,
             appVersionSnapshot = { appVersion }
         )
+    }
+
+    private fun installedAppVersion(): DiagnosticAppVersion {
+        val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
+        }
+        return DiagnosticAppVersion(packageInfo.versionName ?: "unknown", versionCode)
     }
 
     private fun defaultScheduleSnapshot() = ScheduleCacheSnapshot(
@@ -348,50 +360,109 @@ class DiagnosticExportRepositoryTest {
     }
 
     @Test
-    fun q05_recordedVersionMatchingExportingAppIsNotMarkedBehind() = runTest {
-        val crashFile = File(context.cacheDir, "q05-versioned-crash.jsonl")
+    fun q05_productionCaptureIsCurrentWhileLegacyRecordStaysBehind() = runTest {
+        val exportNow = System.currentTimeMillis()
+        val crashFile = File(context.filesDir, "forensics/crash-traces.jsonl")
+        crashFile.parentFile?.mkdirs()
         crashFile.delete()
+        val legacyOccurredAt = exportNow - 2L * 24L * 3600_000L
         crashFile.writeText(
-            listOf(
-                JSONObject()
-                    .put("version", 1)
-                    .put("occurredAtUtc", baseNow - 86_400_000L)
-                    .put("exceptionType", "com.pim.app.q05.Q05LegacyCrash")
-                    .put("message", "legacy")
-                    .toString(),
-                JSONObject()
-                    .put("version", 2)
-                    .put("occurredAtUtc", baseNow - 3_600_000L)
-                    .put("exceptionType", "com.pim.app.q05.Q05CurrentCrash")
-                    .put("appVersionName", "2.5.0")
-                    .put("appVersionCode", 25L)
-                    .put("message", "current")
-                    .toString()
-            ).joinToString("\n", postfix = "\n"),
+            JSONObject()
+                .put("version", 1)
+                .put("occurredAtUtc", legacyOccurredAt)
+                .put("exceptionType", "com.pim.app.q05.Q05LegacyCrash")
+                .put("message", "legacy")
+                .toString() + "\n",
             Charsets.UTF_8
         )
-        val crashStore = CrashTraceStore(redactor, crashFile) { baseNow }
+        val crashStore = CrashTraceStore(context, redactor)
 
         try {
+            val currentCrash = IllegalStateException("q05-current-capture").apply {
+                stackTrace = arrayOf(
+                    StackTraceElement(
+                        "com.pim.app.q05.Q05CurrentCrash",
+                        "explode",
+                        "Q05CurrentCrash.kt",
+                        42
+                    )
+                )
+            }
+            assertTrue(crashStore.record(Thread.currentThread(), currentCrash))
+
+            val appVersion = installedAppVersion()
             val repo = createRepo(
+                nowMillis = exportNow,
                 crashTraceStore = crashStore,
-                appVersion = DiagnosticAppVersion("2.5.0", 25L)
+                appVersion = appVersion
             )
             val result = repo.export(includeRecentLocations = false)
 
             ZipFile(result.file).use { zip ->
                 val crashTraces = JSONObject(zip.readEntry("manifest.json")!!)
                     .getJSONObject("crashTraces")
+                assertEquals(2, crashTraces.getInt("count"))
                 assertEquals("mixed", crashTraces.getString("versionStatus"))
                 assertEquals(1, crashTraces.getInt("versionBehindCount"))
                 assertEquals(1, crashTraces.getInt("versionCurrentCount"))
+                assertEquals(0, crashTraces.getInt("versionUnverifiedCount"))
                 val records = crashTraces.getJSONArray("records")
-                assertEquals("behind", records.getJSONObject(0).getString("versionStatus"))
+                val legacy = records.getJSONObject(0)
+                assertEquals("behind", legacy.getString("versionStatus"))
+                assertEquals("app-version-not-recorded", legacy.getString("versionReason"))
+                assertTrue(legacy.isNull("appVersionName"))
+                assertTrue(legacy.isNull("appVersionCode"))
                 val current = records.getJSONObject(1)
                 assertEquals("current", current.getString("versionStatus"))
-                assertEquals("2.5.0", current.getString("appVersionName"))
-                assertEquals(25L, current.getLong("appVersionCode"))
+                assertEquals("matches-exporting-app", current.getString("versionReason"))
                 assertEquals(2, current.getInt("recordFormatVersion"))
+                assertEquals(appVersion.versionName, current.getString("appVersionName"))
+                assertEquals(appVersion.versionCode, current.getLong("appVersionCode"))
+
+                val storedRecords = zip.readEntry("crash-traces.jsonl")!!
+                    .lineSequence()
+                    .filter { it.isNotBlank() }
+                    .map { JSONObject(it) }
+                    .toList()
+                assertEquals(2, storedRecords.size)
+                assertEquals(2, storedRecords[1].getInt("version"))
+                assertEquals(appVersion.versionName, storedRecords[1].getString("appVersionName"))
+                assertEquals(appVersion.versionCode, storedRecords[1].getLong("appVersionCode"))
+                assertTrue(
+                    storedRecords[1].getString("exceptionType")
+                        .contains("IllegalStateException")
+                )
+            }
+        } finally {
+            crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_unreadableCrashRecordStaysUnknown() = runTest {
+        val crashFile = File(context.cacheDir, "q05-unreadable-crash.jsonl")
+        crashFile.delete()
+        crashFile.writeText("{not-a-json-record}\n", Charsets.UTF_8)
+        val crashStore = CrashTraceStore(redactor, crashFile) { baseNow }
+
+        try {
+            val repo = createRepo(crashTraceStore = crashStore)
+            val result = repo.export(includeRecentLocations = false)
+
+            ZipFile(result.file).use { zip ->
+                val crashTraces = JSONObject(zip.readEntry("manifest.json")!!)
+                    .getJSONObject("crashTraces")
+                assertEquals(1, crashTraces.getInt("count"))
+                assertEquals(0, crashTraces.getInt("versionBehindCount"))
+                assertEquals(0, crashTraces.getInt("versionCurrentCount"))
+                assertEquals(1, crashTraces.getInt("versionUnverifiedCount"))
+                assertEquals("unknown", crashTraces.getString("versionStatus"))
+
+                val record = crashTraces.getJSONArray("records").getJSONObject(0)
+                assertEquals("unknown", record.getString("versionStatus"))
+                assertEquals("record-unreadable", record.getString("versionReason"))
+                assertTrue(record.isNull("appVersionName"))
+                assertTrue(record.isNull("appVersionCode"))
             }
         } finally {
             crashFile.delete()

@@ -2,6 +2,7 @@ package com.pim.app.mobile.diagnostics
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +98,20 @@ class Q05DiagnosticExportAcceptanceTest {
                     .toString() + "\n",
                 Charsets.UTF_8
             )
+            val productionCrash = IllegalStateException(
+                "q05-current-build Authorization: Bearer $BEARER_MARKER"
+            ).apply {
+                stackTrace = arrayOf(
+                    StackTraceElement(
+                        "com.pim.app.q05.Q05CurrentCapture",
+                        "explode",
+                        "Q05CurrentCapture.kt",
+                        7
+                    )
+                )
+            }
+            assertTrue(crashStore.record(Thread.currentThread(), productionCrash))
+            val appVersion = installedAppVersion()
             logs.info(
                 "q05-synthetic",
                 "Authorization: Bearer $BEARER_MARKER Cookie: session=$COOKIE_MARKER " +
@@ -108,6 +123,7 @@ class Q05DiagnosticExportAcceptanceTest {
                 logs = logs,
                 redactor = redactor,
                 crashStore = crashStore,
+                appVersion = appVersion,
                 runtimeState = ForegroundLocationRuntimeState(
                     currentPolicyReason = "Authorization: Bearer $AUTHORIZATION_MARKER"
                 )
@@ -122,17 +138,27 @@ class Q05DiagnosticExportAcceptanceTest {
 
                 val manifest = JSONObject(zip.readEntry("manifest.json")!!)
                 val crashTraces = manifest.getJSONObject("crashTraces")
-                assertEquals(1, crashTraces.getInt("count"))
+                assertEquals(2, crashTraces.getInt("count"))
                 assertTrue(crashTraces.getBoolean("versionBehind"))
-                assertEquals("behind", crashTraces.getString("versionStatus"))
+                assertEquals("mixed", crashTraces.getString("versionStatus"))
                 assertEquals(1, crashTraces.getInt("versionBehindCount"))
-                val record = crashTraces.getJSONArray("records").getJSONObject(0)
-                assertEquals(1, record.getInt("recordFormatVersion"))
-                assertEquals(legacyOccurredAt, record.getLong("occurredAtUtc"))
-                assertEquals("app-version-not-recorded", record.getString("versionReason"))
-                assertTrue(record.isNull("appVersionName"))
-                assertTrue(record.isNull("appVersionCode"))
-                assertEquals(1, manifest.getJSONObject("coreExport").getInt("crashTraceCount"))
+                assertEquals(1, crashTraces.getInt("versionCurrentCount"))
+                assertEquals(0, crashTraces.getInt("versionUnverifiedCount"))
+                val records = crashTraces.getJSONArray("records")
+                val legacy = records.getJSONObject(0)
+                assertEquals(1, legacy.getInt("recordFormatVersion"))
+                assertEquals(legacyOccurredAt, legacy.getLong("occurredAtUtc"))
+                assertEquals("behind", legacy.getString("versionStatus"))
+                assertEquals("app-version-not-recorded", legacy.getString("versionReason"))
+                assertTrue(legacy.isNull("appVersionName"))
+                assertTrue(legacy.isNull("appVersionCode"))
+                val current = records.getJSONObject(1)
+                assertEquals(2, current.getInt("recordFormatVersion"))
+                assertEquals("current", current.getString("versionStatus"))
+                assertEquals("matches-exporting-app", current.getString("versionReason"))
+                assertEquals(appVersion.versionName, current.getString("appVersionName"))
+                assertEquals(appVersion.versionCode, current.getLong("appVersionCode"))
+                assertEquals(2, manifest.getJSONObject("coreExport").getInt("crashTraceCount"))
 
                 var crashRedacted = false
                 var statusRedacted = false
@@ -143,6 +169,8 @@ class Q05DiagnosticExportAcceptanceTest {
                     }
                     if (name == "crash-traces.jsonl") {
                         assertTrue(content.contains("Q05SyntheticCredentialException"))
+                        assertTrue(content.contains("q05-current-build"))
+                        assertTrue(content.contains("\"appVersionName\""))
                         crashRedacted = content.contains("[REDACTED]")
                     }
                     if (name == "status.json") {
@@ -291,6 +319,7 @@ class Q05DiagnosticExportAcceptanceTest {
         logs: StructuredLogRepository,
         redactor: DiagnosticRedactor,
         crashStore: CrashTraceStore? = null,
+        appVersion: DiagnosticAppVersion = DiagnosticAppVersion("9.9.9-q05", 909L),
         runtimeState: ForegroundLocationRuntimeState = ForegroundLocationRuntimeState(),
         nowMillis: Long = EXPORT_NOW
     ): DiagnosticExportRepository {
@@ -326,8 +355,19 @@ class Q05DiagnosticExportAcceptanceTest {
             availableBytes = { Long.MAX_VALUE / 4 },
             runtimeSnapshot = { runtimeState },
             crashTraceStore = crashStore,
-            appVersionSnapshot = { DiagnosticAppVersion("9.9.9-q05", 909L) }
+            appVersionSnapshot = { appVersion }
         )
+    }
+
+    private fun installedAppVersion(): DiagnosticAppVersion {
+        val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
+        }
+        return DiagnosticAppVersion(packageInfo.versionName ?: "unknown", versionCode)
     }
 
     private fun newTrackingStore(context: Context, name: String): TrackingSettingsStore {

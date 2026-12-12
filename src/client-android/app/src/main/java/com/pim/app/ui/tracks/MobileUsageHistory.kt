@@ -41,8 +41,10 @@ data class MobileUsageDeviceTotal(
     val eventSeconds: Long = 0,
     val fallbackSeconds: Long = 0,
     val eventSessionCount: Int = 0,
+    val timelineSessionTotalCount: Int = 0,
     val truncated: Boolean = false,
     val error: String? = null,
+    val detailError: String? = null,
     val reportedTotalSeconds: Long? = null,
 ) {
     val totalSeconds: Long get() = reportedTotalSeconds ?: (eventSeconds + fallbackSeconds)
@@ -487,6 +489,10 @@ class MobileUsageHistoryViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun retryDevice(date: LocalDate, deviceId: String) {
+        retryDay(date)
     }
 
     private fun retryDay(date: LocalDate) {

@@ -214,7 +214,75 @@ class P02PhoneUsageAcceptanceTest {
         render(state(day, selectedDeviceId = null))
 
         composeTestRule.onNodeWithText("Phone A · 累计 8分21秒").assertIsDisplayed()
-        composeTestRule.onNodeWithText("记录超过客户端单日上限，累计可能不完整。").assertIsDisplayed()
+        composeTestRule.onNodeWithText("时间线明细超过客户端单日上限，事件明细可能不完整。").assertIsDisplayed()
+    }
+
+    @Test
+    fun summaryCumulativeStaysVisibleWhenTimelineDetailFails() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    reportedTotalSeconds = 300,
+                    detailError = "读取时间线明细失败：timeline timeout",
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("Phone A · 累计 5分0秒").assertIsDisplayed()
+        composeTestRule.onNodeWithText("读取时间线明细失败：timeline timeout").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mobile-usage-device-retry-device-a").assertIsDisplayed()
+    }
+
+    @Test
+    fun laterPageFailureKeepsEventSourceAndPageError() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    eventSeconds = 60,
+                    fallbackSeconds = 30,
+                    eventSessionCount = 1,
+                    timelineSessionTotalCount = 2,
+                    reportedTotalSeconds = 90,
+                    detailError = "读取第 2 页时间线失败：page two timeout",
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("事件会话 1 个", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("仅有时长汇总").assertDoesNotExist()
+        composeTestRule.onNodeWithText("读取第 2 页时间线失败：page two timeout").assertIsDisplayed()
+    }
+
+    @Test
+    fun knownServerEventsBypassFallbackOnlyNoticeOnDeviceCard() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    fallbackSeconds = 30,
+                    timelineSessionTotalCount = 1,
+                    reportedTotalSeconds = 30,
+                    detailError = "读取第 2 页时间线失败：page two timeout",
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("仅有时长汇总").assertDoesNotExist()
+        composeTestRule.onNodeWithText("服务端确认事件 1 个", substring = true).assertIsDisplayed()
     }
 
     @Test

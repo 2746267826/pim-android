@@ -29,24 +29,30 @@ import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import java.lang.reflect.Proxy
 import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -664,6 +670,128 @@ class MobileUsageHistoryTest {
     }
 
     @Test
+    fun summaryCumulativeSurvivesTimelineFirstPageFailure() = runTest {
+        val date = "2026-11-01"
+        val api = apiProxy { method, args ->
+            when (method.name) {
+                "getMobileSummary" -> MobileUsageSummaryResponseApiResponse(
+                    0,
+                    summary(date, totalSeconds = 300, fallbackSeconds = 0),
+                    "ok",
+                    "now",
+                )
+                "getMobileTimeline" -> throw IllegalStateException("timeline first page timeout")
+                else -> error("Unexpected API call ${method.name}")
+            }
+        }
+
+        val day = MobileUsageHistoryRepository(FakeTransport(session(ownerA, 1), api)).loadAllDeviceDay(
+            session(ownerA, 1),
+            LocalDate.parse(date),
+            listOf(device("device-a", "Phone A")),
+        )
+
+        val total = day.deviceTotals.single()
+        assertEquals(300L, total.totalSeconds)
+        assertTrue(total.hasUsage)
+        assertNull(total.error)
+        assertTrue(total.detailError.orEmpty().contains("timeline first page timeout"))
+    }
+
+    @Test
+    fun laterPageFailureKeepsKnownServerEventsOutOfFallbackOnly() = runTest {
+        val date = "2026-11-01"
+        val api = apiProxy { method, args ->
+            when (method.name) {
+                "getMobileSummary" -> MobileUsageSummaryResponseApiResponse(
+                    0,
+                    summary(date, totalSeconds = 30, fallbackSeconds = 30),
+                    "ok",
+                    "now",
+                )
+                "getMobileTimeline" -> {
+                    val page = args[2] as Int
+                    if (page == 2) throw IllegalStateException("device a page two timeout")
+                    MobileTimelineResponseApiResponse(
+                        0,
+                        timeline(
+                            date,
+                            page,
+                            hasMore = true,
+                            eventDurationSeconds = 0,
+                            fallbackDurationSeconds = 30,
+                            sessionOnFirstPage = false,
+                        ).copy(sessionTotalCount = 1),
+                        "ok",
+                        "now",
+                    )
+                }
+                else -> error("Unexpected API call ${method.name}")
+            }
+        }
+
+        val day = MobileUsageHistoryRepository(FakeTransport(session(ownerA, 1), api)).loadAllDeviceDay(
+            session(ownerA, 1),
+            LocalDate.parse(date),
+            listOf(device("device-a", "Phone A")),
+        )
+
+        val total = day.deviceTotals.single()
+        assertEquals(30L, total.totalSeconds)
+        assertEquals(30L, total.fallbackSeconds)
+        assertEquals(0, total.eventSessionCount)
+        assertEquals(1, total.timelineSessionTotalCount)
+        assertFalse(total.fallbackOnly)
+        assertTrue(total.detailError.orEmpty().contains("device a page two timeout"))
+    }
+
+    @Test
+    fun firstPageEventsSurviveLaterTimelinePageFailure() = runTest {
+        val date = "2026-11-01"
+        val api = apiProxy { method, args ->
+            when (method.name) {
+                "getMobileSummary" -> MobileUsageSummaryResponseApiResponse(
+                    0,
+                    summary(date, totalSeconds = 60, fallbackSeconds = 0),
+                    "ok",
+                    "now",
+                )
+                "getMobileTimeline" -> {
+                    val page = args[2] as Int
+                    if (page == 2) throw IllegalStateException("device a page two timeout")
+                    MobileTimelineResponseApiResponse(
+                        0,
+                        timeline(
+                            date,
+                            page,
+                            hasMore = true,
+                            eventDurationSeconds = 60,
+                            fallbackDurationSeconds = 0,
+                        ).copy(sessionTotalCount = 2),
+                        "ok",
+                        "now",
+                    )
+                }
+                else -> error("Unexpected API call ${method.name}")
+            }
+        }
+
+        val day = MobileUsageHistoryRepository(FakeTransport(session(ownerA, 1), api)).loadAllDeviceDay(
+            session(ownerA, 1),
+            LocalDate.parse(date),
+            listOf(device("device-a", "Phone A")),
+        )
+
+        val total = day.deviceTotals.single()
+        assertEquals(60L, total.totalSeconds)
+        assertEquals(60L, total.eventSeconds)
+        assertEquals(1, total.eventSessionCount)
+        assertEquals(2, total.timelineSessionTotalCount)
+        assertFalse(total.fallbackOnly)
+        assertTrue(total.detailError.orEmpty().contains("device a page two timeout"))
+    }
+
+    @Test
     fun mixedSourceSameAppKeepsNinetySecondEventRowOutOfFallbackSection() {
         val session = item("session-1", "session", durationSeconds = 60)
         val fallback = item("fallback-1", "fallback", durationSeconds = 30)
@@ -968,7 +1096,8 @@ class MobileUsageHistoryTest {
             val failed = viewModel.state.value.days.single()
             val deviceA = failed.deviceTotals.first { it.deviceId == "device-a" }
             assertEquals(60L, deviceA.totalSeconds)
-            assertTrue(deviceA.error.orEmpty().contains("device a page two timeout"))
+            assertNull(deviceA.error)
+            assertTrue(deviceA.detailError.orEmpty().contains("device a page two timeout"))
             assertEquals(90L, failed.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
             assertFalse(viewModel.state.value.loading)
         } finally {
@@ -977,7 +1106,7 @@ class MobileUsageHistoryTest {
     }
 
     @Test
-    fun allDeviceCardRetryRecoversFailedDeviceWithoutClearingOtherDevices() = runTest {
+    fun deviceCardRetryRequestsOnlyThatDeviceAndLeavesOtherDevicesUntouched() = runTest {
         val main = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(main)
         try {
@@ -986,11 +1115,13 @@ class MobileUsageHistoryTest {
             var failDeviceA = false
             var deviceATotal = 60L
             var deviceBTotal = 90L
+            val requests = mutableListOf<String>()
             val api = apiProxy { method, args ->
                 when (method.name) {
                     "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
                     "getMobileSummary" -> {
                         val deviceId = args[1] as String
+                        requests += "summary:$deviceId"
                         if (deviceId == "device-a" && failDeviceA) {
                             throw IllegalStateException("device a summary timeout")
                         }
@@ -1004,6 +1135,7 @@ class MobileUsageHistoryTest {
                     }
                     "getMobileTimeline" -> {
                         val deviceId = args[1] as String
+                        requests += "timeline:$deviceId"
                         val total = if (deviceId == "device-a") deviceATotal else deviceBTotal
                         MobileTimelineResponseApiResponse(
                             0,
@@ -1037,14 +1169,16 @@ class MobileUsageHistoryTest {
             failDeviceA = false
             deviceATotal = 75L
             deviceBTotal = 150L
-            viewModel.loadMore(LocalDate.parse(date))
+            requests.clear()
+            viewModel.retryDevice(LocalDate.parse(date), "device-a")
             runCurrent()
 
             val recovered = viewModel.state.value.days.single()
             val deviceA = recovered.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(listOf("summary:device-a", "timeline:device-a"), requests)
             assertNull(deviceA.error)
             assertEquals(75L, deviceA.totalSeconds)
-            assertEquals(150L, recovered.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertEquals(90L, recovered.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
             assertFalse(viewModel.state.value.loading)
         } finally {
             Dispatchers.resetMain()
@@ -1448,6 +1582,10 @@ class MobileUsageHistoryProductionTransportTest {
     private lateinit var authInterceptor: AuthInterceptor
 
     private val ownerId = "11111111-1111-4111-8111-111111111111"
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     @Before
     fun setUp() {
@@ -1571,6 +1709,100 @@ class MobileUsageHistoryProductionTransportTest {
         assertEquals(1, server.requestCount)
     }
 
+    @Test
+    fun boundTransportDeviceRetryRequestsOnlyTheFailedDevice() = runBlocking {
+        val date = "2026-11-01"
+        var failDeviceASummary = true
+        val requests = CopyOnWriteArrayList<RecordedRequest>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests += request
+                val url = request.requestUrl ?: return MockResponse().setResponseCode(400)
+                val deviceId = url.queryParameter("deviceId")
+                val body = when (url.encodedPath) {
+                    "/api/v1/mobile/devices/manage" -> json.encodeToString(
+                        DeviceListDtoIReadOnlyListApiResponse(
+                            0,
+                            listOf(device("device-a", "Phone A"), device("device-b", "Phone B")),
+                            "ok",
+                            "now",
+                        ),
+                    )
+                    "/api/v1/mobile/summary" -> {
+                        if (deviceId == "device-a" && failDeviceASummary) {
+                            return MockResponse().setResponseCode(500)
+                        }
+                        json.encodeToString(
+                            MobileUsageSummaryResponseApiResponse(
+                                0,
+                                summaryResponse(date, checkNotNull(deviceId)),
+                                "ok",
+                                "now",
+                            ),
+                        )
+                    }
+                    "/api/v1/mobile/timeline" -> json.encodeToString(
+                        MobileTimelineResponseApiResponse(
+                            0,
+                            timelineResponse(date, checkNotNull(deviceId)),
+                            "ok",
+                            "now",
+                        ),
+                    )
+                    else -> return MockResponse().setResponseCode(404)
+                }
+                return MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(body)
+            }
+        }
+
+        Dispatchers.setMain(Dispatchers.Default)
+        try {
+            val viewModel = MobileUsageHistoryViewModel(transport)
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            val initial = withTimeout(20_000) {
+                viewModel.state.first { state ->
+                    !state.loading && state.days.singleOrNull()?.deviceTotals?.size == 2
+                }
+            }
+            val failed = initial.days.single().deviceTotals.first { it.deviceId == "device-a" }
+            assertTrue(failed.error.orEmpty().contains("HTTP 500"))
+            assertEquals(
+                90L,
+                initial.days.single().deviceTotals.first { it.deviceId == "device-b" }.totalSeconds,
+            )
+
+            failDeviceASummary = false
+            requests.clear()
+            viewModel.retryDevice(LocalDate.parse(date), "device-a")
+            val recovered = withTimeout(20_000) {
+                viewModel.state.first { state ->
+                    val day = state.days.singleOrNull()
+                    val deviceA = day?.deviceTotals?.firstOrNull { it.deviceId == "device-a" }
+                    !state.loading && day?.loadingMore == false && deviceA != null &&
+                        deviceA.error == null && deviceA.detailError == null &&
+                        deviceA.totalSeconds == 60L
+                }
+            }
+
+            assertEquals(
+                listOf("/api/v1/mobile/summary", "/api/v1/mobile/timeline"),
+                requests.map { it.requestUrl!!.encodedPath },
+            )
+            assertTrue(requests.all { it.requestUrl!!.queryParameter("deviceId") == "device-a" })
+            assertEquals(
+                90L,
+                recovered.days.single().deviceTotals.first { it.deviceId == "device-b" }.totalSeconds,
+            )
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun nativeWorkbenchTagInterceptor(): Interceptor {
         val routeClass = Class.forName("com.pim.core.network.BoundUploadRoute")
         val nativeWorkbench = routeClass.enumConstants
@@ -1580,6 +1812,87 @@ class MobileUsageHistoryProductionTransportTest {
         constructor.isAccessible = true
         return constructor.newInstance(binding, nativeWorkbench) as Interceptor
     }
+
+    private fun summaryResponse(date: String, deviceId: String): MobileUsageSummaryResponse {
+        val totalSeconds = if (deviceId == "device-a") 60L else 90L
+        return MobileUsageSummaryResponse(
+            appRanking = listOf(
+                MobileAppUsageSummaryDto(
+                    categoryName = null,
+                    displayName = "Synthetic app",
+                    foregroundSeconds = totalSeconds,
+                    lastUsedAt = null,
+                    launchCount = 1,
+                    packageName = "synthetic.app",
+                    sessionCount = 1,
+                    share = 1.0,
+                    source = "events",
+                ),
+            ),
+            appSwitchCount = 0,
+            appsUsed = 1,
+            completeness = 1.0,
+            date = date,
+            deviceId = deviceId,
+            fallbackForegroundSeconds = 0,
+            generatedAt = "2026-11-02T00:00:00Z",
+            qualityIssueCount = 0,
+            syncBatches = emptyList(),
+            totalForegroundSeconds = totalSeconds,
+        )
+    }
+
+    private fun timelineResponse(date: String, deviceId: String): MobileTimelineResponse {
+        val totalSeconds = if (deviceId == "device-a") 60L else 90L
+        val session = MobileTimelineItemDto(
+            confidence = 1.0,
+            deviceId = deviceId,
+            displayName = "Synthetic app",
+            durationSeconds = totalSeconds,
+            end = "2026-11-01T10:01:00Z",
+            id = "session-$deviceId",
+            kind = "session",
+            packageName = "synthetic.app",
+            reason = "synthetic",
+            source = "events",
+            start = "2026-11-01T10:00:00Z",
+        )
+        return MobileTimelineResponse(
+            date = date,
+            deviceId = deviceId,
+            fallbackSummaries = emptyList(),
+            fallbackTotalCount = 0,
+            generatedAt = "2026-11-02T00:00:00Z",
+            hasMore = false,
+            items = listOf(session),
+            page = 1,
+            pageSize = MOBILE_USAGE_HISTORY_PAGE_SIZE,
+            sessionTotalCount = 1,
+            sessions = listOf(session),
+            totalCount = 1,
+            truncated = false,
+        )
+    }
+
+    private fun device(deviceId: String, displayName: String) = DeviceListDto(
+        appVersion = "26.12.1",
+        brand = "Synthetic",
+        dataQuality = "ok",
+        deviceId = deviceId,
+        displayName = displayName,
+        eventCount = 0,
+        isOnline = true,
+        lastSeenAtUtc = "2026-11-02T00:00:00Z",
+        locationCount = 0,
+        model = displayName,
+        osVersion = "Android 14",
+        registeredAtUtc = "2026-11-01T00:00:00Z",
+        sessionCount = 0,
+        storageEstimateKb = 0,
+        storagePressure = "low",
+        summaryCount = 0,
+        syncStatus = "ok",
+    )
 }
 
 private class TestPreferencesFactory(

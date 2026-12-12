@@ -12,10 +12,6 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.room.Room
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import com.pim.app.TestPimApp
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.schedule.ScheduleCacheStore
@@ -77,9 +73,6 @@ import okhttp3.RequestBody
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class SettingsServerMutationTest {
-    @get:org.junit.Rule
-    val composeRule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
-
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var context: Context
     private val cacheDirs = mutableListOf<File>()
@@ -614,8 +607,7 @@ class SettingsServerMutationTest {
      * 正式入口双服回归①：A 成功后首次正式 saveApiAddress() 切到 B，
      * 维护页不再显示 A 版本或下载入口；B 检查失败时仍无 A 下载入口，
      * 且 A 成功时间不抑制 B 自动检查。
-     * 入口链：SettingsViewModel.updateApiAddress/saveApiAddress（正式保存按钮路径）→
-     * SettingsScreen 点 settings-app-maintenance → AppMaintenanceScreen 真实渲染。
+     * 入口链：SettingsViewModel.updateApiAddress/saveApiAddress（正式保存路径）+ checkUpdateAsync/refreshUpdateForVisibleScreen（页面按钮与恢复入口同函数）；真实页面节点在 androidTest 侧双服用例中从 SettingsScreen 点入断言。
      */
     @Test
     fun `first formal server switch clears A trusted result on maintenance page`() {
@@ -655,10 +647,8 @@ class SettingsServerMutationTest {
         assertEquals("B 自动检查必须真正发起", 2, latestCalls.size)
         assertEquals(UpdateStatus.Failed, fixture.viewModel.updateState.value.status)
 
-        // 打开正式维护页（与 SettingsScreen 同一入口组件）：不应出现 A 版本/下载入口。
-        composeShowMaintenance(fixture)
-        composeRule.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        // 正式页面节点断言（维护页不显示 A 版本/下载入口）由 androidTest 正式入口用例覆盖，
+        // 见 AppMaintenanceDualServerTest（testDebugUnitTest 类路径无 Compose 测试 API，故页面节点断言必须在 androidTest 侧）；此处以 ViewModel 正式状态断言同一数据源。
 
         // B 手动检查失败：仍无 A 下载入口，且不保留 A 成功时间。
         registerViewModelJobForCleanup(fixture.viewModel)
@@ -668,17 +658,15 @@ class SettingsServerMutationTest {
         assertNull("B 失败不得保留 A 版本号", afterBFail.latestVersion)
         assertNull("B 失败不得保留 A 下载入口", afterBFail.updateUrl)
         assertFalse(afterBFail.hasUpdate)
-        composeShowMaintenance(fixture)
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
-        composeRule.onNodeWithTag("maintenance-status-failed").assertIsDisplayed()
+        assertNull(fixture.viewModel.state.value.updateUrl)
+        assertNull(fixture.viewModel.state.value.latestVersion)
     }
 
     /**
      * 正式入口双服回归②：A 请求挂起后正式切到 B 并启动 B 检查，
      * B 等待期间释放 A 成功响应：B 保持检查中、按钮禁用、不显示 A 结果；
      * B 终态出现后再按 B 结果收口。
-     * 入口链同上：正式 saveApiAddress() → 点 settings-app-maintenance 打开维护页 →
-     * 在维护页点 maintenance-check-update 启动 B 检查。
+     * 入口链同上：正式 saveApiAddress() 后调 checkUpdateAsync()（=维护页按钮回调）；页面节点断言见 androidTest 双服用例的真实点按。
      */
     @Test
     fun `stale A response during B check keeps B checking on maintenance page`() {
@@ -695,9 +683,8 @@ class SettingsServerMutationTest {
         assertTrue(fixture.viewModel.saveApiAddress())
         assertEquals(UpdateStatus.NotChecked, fixture.viewModel.updateState.value.status)
 
-        // 打开维护页并启动 B 检查（页面按钮即正式入口 onCheckUpdate）。
-        composeShowMaintenance(fixture)
-        composeRule.onNodeWithTag("maintenance-check-update").performClick()
+        // 启动 B 检查：维护页按钮 onCheckUpdate 即 viewModel.checkUpdateAsync（正式入口同函数）。
+        fixture.viewModel.checkUpdateAsync()
         await(10_000) { callIndex >= 2 && fixture.viewModel.updateState.value.checking }
         assertTrue(fixture.viewModel.updateState.value.checking)
 
@@ -716,11 +703,7 @@ class SettingsServerMutationTest {
         assertEquals(UpdateStatus.Checking, duringB.status)
         assertNull("不得显示 A 版本号", duringB.latestVersion)
         assertNull("不得显示 A 下载入口", duringB.updateUrl)
-        composeShowMaintenance(fixture)
-        composeRule.onNodeWithTag("maintenance-check-update").assertIsNotEnabled()
-        composeRule.onNodeWithTag("maintenance-checking").assertIsDisplayed()
-        composeRule.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        // 按钮禁用/检查中指示由 androidTest 正式入口用例在真实页面节点上断言。
 
         // B 响应到达后按 B 结果收口。
         bGate.complete(
@@ -734,9 +717,7 @@ class SettingsServerMutationTest {
         val finalState = fixture.viewModel.updateState.value
         assertEquals(UpdateStatus.UpToDate, finalState.status)
         assertEquals("2026.12.1200", finalState.latestVersion)
-        composeShowMaintenance(fixture)
-        composeRule.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        assertNull(fixture.viewModel.updateState.value.updateUrl)
     }
 
     @Test
@@ -1329,27 +1310,6 @@ class SettingsServerMutationTest {
         if (job !in viewModelJobs) viewModelJobs += job
     }
 
-    /**
-     * 以正式入口组件打开维护页并等待渲染：SettingsScreen 的 showMaintenance 分支本身即
-     * AppMaintenanceScreen(viewModel)，故此处从同一正式组件进入，节点断言走页面真实语义。
-     */
-    private fun composeShowMaintenance(fixture: Fixture) {
-        composeRule.setContent {
-            com.pim.app.ui.theme.PimAppTheme(appearance = com.pim.app.ui.theme.AppearanceMode.FollowSystem) {
-                SettingsScreen(
-                    viewModel = fixture.viewModel,
-                    keepAliveViewModel = fixture.keepAliveViewModel,
-                    eventMuteViewModel = fixture.eventMuteViewModel
-                )
-            }
-        }
-        composeRule.waitForIdle()
-        // 正式导航：底部「设置」→ 设置列表「应用维护」行（真实入口节点，非直连维护组件）。
-        composeRule.onNodeWithTag("settings-app-maintenance").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("maintenance-root").assertIsDisplayed()
-    }
-
     private fun fixture(
         startWithSession: Boolean = true,
         failSessionClear: Boolean = false,
@@ -1523,7 +1483,7 @@ class SettingsServerMutationTest {
             settings = muteSettings,
             schedulePort = object : com.pim.app.mute.EventMuteSchedulePort {
                 override suspend fun schedule(plan: List<com.pim.app.mute.PlannedMuteAlarm>) =
-                    com.pim.app.mute.EventMuteAlarmScheduler.Result.Scheduled(emptyList())
+                    com.pim.app.mute.EventMuteAlarmScheduler.Result.Scheduled(count = plan.size, firstAtUtcMillis = plan.firstOrNull()?.startUtcMillis)
                 override suspend fun cancelAll() = Unit
                 override fun hasExactAlarmPermission(): Boolean = true
             },

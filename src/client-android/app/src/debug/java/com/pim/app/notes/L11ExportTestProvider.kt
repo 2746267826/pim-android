@@ -46,7 +46,13 @@ class L11ExportTestProvider : ContentProvider() {
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+        val name = uri.lastPathSegment ?: return 0
+        if (name != File(name).name || name in setOf(".", "..")) return 0
+        val directory = File(requireNotNull(context).filesDir, "l11-export-test")
+        val file = File(directory, name)
+        return if (file.isFile && file.delete()) 1 else 0
+    }
 
     override fun update(
         uri: Uri,

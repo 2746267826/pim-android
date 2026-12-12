@@ -595,6 +595,16 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
             open().use { store.exportInkPng(note, blockId, it) }
         }
 
+    /**
+     * Reads one locally stored note directly from disk for the recreate-safe ink export. Used
+     * only after Activity recreation, when the in-memory snapshot is gone; the caller pins the
+     * expected revision and block id, so a concurrently edited document fails closed.
+     */
+    suspend fun readStoredNote(id: String): NoteDocument = withContext(Dispatchers.IO) {
+        initialize()
+        state.value.documents[id] ?: store.read(id)
+    }
+
     suspend fun importDocument(open: () -> InputStream): NoteDocument = withContext(Dispatchers.IO) {
         initialize()
         try {

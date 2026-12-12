@@ -47,6 +47,9 @@ class NativeNotesActivity : ComponentActivity() {
     private var exportSnapshot: NoteDocument? = null
     private var inkExportSnapshot: NoteDocument? = null
     private var inkExportBlockId: String? = null
+    private var inkExportPersistedNoteId: String? = null
+    private var inkExportPersistedBlockId: String? = null
+    private var inkExportPersistedRevision: Long? = null
     private var cameraUri: Uri? = null
     private val recordingPlayback = RecordingPlaybackController(
         transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
@@ -84,15 +87,19 @@ class NativeNotesActivity : ComponentActivity() {
     }
     private val exportInk = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         val snapshot = inkExportSnapshot
-        val blockId = inkExportBlockId
         inkExportSnapshot = null
         inkExportBlockId = null
-        if (uri != null && snapshot != null && blockId != null) {
-            model.exportInkPng(snapshot, blockId) {
-                contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write hand-written PNG")
-            }
-        } else if (uri != null) {
-            model.tell("页面已重建，手写 PNG 导出未开始；请重新导出")
+        inkExportPersistedNoteId = null
+        inkExportPersistedBlockId = null
+        inkExportPersistedRevision = null
+        if (uri != null) {
+            model.exportInkPngPrepared(
+                open = { contentResolver.openOutputStream(uri, "wt") },
+                fallback = snapshot,
+                deleteCreated = { runCatching { contentResolver.delete(uri, null, null) } },
+            )
+        } else {
+            model.clearPreparedInkExport()
         }
     }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -110,6 +117,7 @@ class NativeNotesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restorePreparedInkExport(savedInstanceState)
         restorePendingRecordingRequest(savedInstanceState)
         refreshRecordingPermissions()
         observeNotesForPendingRecording()
@@ -230,9 +238,17 @@ class NativeNotesActivity : ComponentActivity() {
                     onExportInk = { note, blockId ->
                         inkExportSnapshot = note
                         inkExportBlockId = blockId
+                        inkExportPersistedNoteId = note.id
+                        inkExportPersistedBlockId = blockId
+                        inkExportPersistedRevision = note.revision
+                        model.prepareInkExport(note, blockId)
                         try { exportInk.launch("PIM-ink-$blockId.png") } catch (_: Exception) {
                             inkExportSnapshot = null
                             inkExportBlockId = null
+                            inkExportPersistedNoteId = null
+                            inkExportPersistedBlockId = null
+                            inkExportPersistedRevision = null
+                            model.clearPreparedInkExport()
                             model.tell("没有可用的手写 PNG 导出位置")
                         }
                     },
@@ -302,6 +318,9 @@ class NativeNotesActivity : ComponentActivity() {
         outState.putString(PENDING_PERMISSION_NOTE, pending?.noteId)
         outState.putString(PENDING_PERMISSION_PHASE, pending?.phase?.name)
         outState.putString(PENDING_PERMISSION_SESSION, pending?.sessionId)
+        inkExportPersistedNoteId?.let { outState.putString(EXPORT_INK_NOTE, it) }
+        inkExportPersistedBlockId?.let { outState.putString(EXPORT_INK_BLOCK, it) }
+        inkExportPersistedRevision?.let { outState.putLong(EXPORT_INK_REVISION, it) }
         super.onSaveInstanceState(outState)
     }
     override fun onStop() { stopPlayback(); super.onStop() }
@@ -487,6 +506,17 @@ class NativeNotesActivity : ComponentActivity() {
         catch (_: Exception) { model.tell("没有可用的系统设置页面；请从系统设置打开 PIM 的权限和通知") }
     }
 
+    private fun restorePreparedInkExport(savedInstanceState: Bundle?) {
+        val noteId = savedInstanceState?.getString(EXPORT_INK_NOTE)?.takeIf { it.isNotBlank() } ?: return
+        val blockId = savedInstanceState.getString(EXPORT_INK_BLOCK)?.takeIf { it.isNotBlank() } ?: return
+        inkExportPersistedNoteId = noteId
+        inkExportPersistedBlockId = blockId
+        inkExportPersistedRevision = if (savedInstanceState.containsKey(EXPORT_INK_REVISION)) {
+            savedInstanceState.getLong(EXPORT_INK_REVISION).takeIf { it >= 0 }
+        } else null
+        model.prepareInkExportIdentity(noteId, blockId, inkExportPersistedRevision)
+    }
+
     private fun interruptedSession(sessionId: String, noteId: String): RecordingSession? {
         val current = model.recordings.state.value
         return (listOfNotNull(current.session) + current.archives.mapNotNull { it.session })
@@ -507,6 +537,9 @@ class NativeNotesActivity : ComponentActivity() {
         private const val SEARCH_QUERY = "native_note_search_query"
         private const val SEARCH_FIELD = "native_note_search_field"
         private const val SEARCH_INDEX = "native_note_search_index"
+        private const val EXPORT_INK_NOTE = "native_note_export_ink_note"
+        private const val EXPORT_INK_BLOCK = "native_note_export_ink_block"
+        private const val EXPORT_INK_REVISION = "native_note_export_ink_revision"
         private fun validSessionId(id: String) = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
         fun intent(
             context: Context,

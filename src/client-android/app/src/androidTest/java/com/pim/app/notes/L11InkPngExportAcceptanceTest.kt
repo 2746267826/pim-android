@@ -318,6 +318,7 @@ class L11InkPngExportAcceptanceTest {
                 modelBefore.message.value!!.contains("导出失败")
         }
 
+        compose.waitUntil(20_000) { !target.exists() }
         // Empty picker-created target must be gone from the parent directory.
         assertTrue("empty target must be deleted after write failure", !target.exists())
         val rowsAfter = mutableListOf<String>()

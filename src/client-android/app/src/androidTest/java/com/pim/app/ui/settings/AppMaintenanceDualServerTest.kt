@@ -113,10 +113,13 @@ class AppMaintenanceDualServerTest {
         // 经真实页面按钮触发（构造自动检查的调度时机不保证在导航前完成）。
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        // 按钮回调即 checkUpdateAsync→checkUpdate()；以同一挂起入口等待当前在飞请求收口，
-        // 避免设备侧 viewModelScope 启动时机竞态（去重保证不重复发请求）。
-        runBlocking { viewModel.checkUpdate() }
-        compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
+        // 按钮回调（checkUpdateAsync）与构造自动检查合并为同一在飞请求；
+        // 以状态轮询等待终态（设备侧不依赖测试线程注入协程调度），超时后以真实终态断言给出实际值。
+        compose.waitUntil(30_000) {
+            val st = viewModel.updateState.value.status
+            st == UpdateStatus.UpdateAvailable || st == UpdateStatus.Failed || st == UpdateStatus.UpToDate
+        }
+        assertEquals(UpdateStatus.UpdateAvailable, viewModel.updateState.value.status)
         compose.onNodeWithTag("maintenance-latest-version").assertIsDisplayed()
         compose.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
         compose.onNodeWithTag("maintenance-open-download").assertIsDisplayed()
@@ -166,9 +169,7 @@ class AppMaintenanceDualServerTest {
 
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        compose.waitUntil(10_000) { viewModel.updateState.value.checking || server.requestCount >= 2 }
-        // 按钮已触发同一请求；挂起入口与之合并，等待 B 进入检查中（第二次按钮点击后）。
-        runBlocking { withTimeoutOrNull(5_000) { while (!viewModel.updateState.value.checking) delay(50) } }
+        compose.waitUntil(30_000) { viewModel.updateState.value.checking || server.requestCount >= 2 }
         assertTrue(viewModel.updateState.value.checking)
 
         compose.waitForIdle()

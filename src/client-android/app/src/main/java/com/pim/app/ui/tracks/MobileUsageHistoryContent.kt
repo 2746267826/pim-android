@@ -483,7 +483,7 @@ private fun formatUsageTimeRange(start: String, end: String?): String {
     val startText = formatUsageTimestamp(start)
     val endText = end?.let(::formatUsageTimestamp) ?: return "$startText–进行中"
     return if (startText.length > 5 && endText.length > 5 && startText.take(5) == endText.take(5)) {
-        "$startText–${endText.substring(5)}"
+        "$startText–${endText.substring(5).trimStart()}"
     } else {
         "$startText–$endText"
     }

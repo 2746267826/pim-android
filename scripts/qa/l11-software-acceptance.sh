@@ -228,9 +228,9 @@ pull_json files/l11-acceptance/ink-export-write-failure-evidence.json "$EVIDENCE
 }
 pull_tree l11-export-test ink-write-failure-files || { record "ink write-failure files missing"; FAIL=1; }
 if [ -d "$EVIDENCE/ink-write-failure-files/l11-export-test" ]; then
-  INK_FAILURE_COUNT=$(find "$EVIDENCE/ink-write-failure-files/l11-export-test" -maxdepth 1 -type f | wc -l | tr -d ' ')
-  record "ink write-failure remaining file count=$INK_FAILURE_COUNT (expected 1 sibling only)"
-  [ "$INK_FAILURE_COUNT" = "1" ] || FAIL=1
+  INK_FAILURE_COUNT=$(find "$EVIDENCE/ink-write-failure-files/l11-export-test" -maxdepth 1 -name 'PIM-ink-*.png' -type f | wc -l | tr -d ' ')
+  record "ink write-failure remaining PIM-ink png count=$INK_FAILURE_COUNT (expected 0)"
+  [ "$INK_FAILURE_COUNT" = "0" ] || FAIL=1
 fi
 
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true

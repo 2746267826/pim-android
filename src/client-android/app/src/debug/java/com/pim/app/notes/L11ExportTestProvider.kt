@@ -138,7 +138,7 @@ class L11ExportTestProvider : ContentProvider() {
         android.util.Log.i("PimL11Delete", "provider call() method=$method arg=$arg extrasKeys=${extras?.keySet()?.joinToString(",")}")
         // DocumentsContract.deleteDocument calls METHOD_DELETE_DOCUMENT ("deleteDocument")
         // with the document URI in extras[EXTRA_DOCUMENT_URI] on the documents authority URI.
-        if (method == "deleteDocument") {
+        if (method == "android:deleteDocument" || method == "deleteDocument") {
             val deleted = deleteByDocumentId(documentIdFromExtras(extras) ?: arg)
             return android.os.Bundle().apply { putBoolean("deleted", deleted) }
         }

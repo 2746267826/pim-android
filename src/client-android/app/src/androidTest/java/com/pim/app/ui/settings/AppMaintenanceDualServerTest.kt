@@ -222,7 +222,7 @@ class AppMaintenanceDualServerTest {
         bRelease.countDown()
         awaitUpdateStatus(UpdateStatus.UpToDate, "B 终态")
         assertHolds("B 收口", checking = false, status = UpdateStatus.UpToDate,
-            version = "2026.12.1200", url = "https://example.invalid/b.apk",
+            version = "1.0.1", url = "https://example.invalid/b.apk",
             trustedAt = "2026-12-12T01:00:00Z", hasUpdate = false)
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
@@ -462,8 +462,10 @@ class AppMaintenanceDualServerTest {
     private fun newerBody() =
         "{\"androidVersion\":\"2999.01.9999\",\"androidUrl\":\"https://example.invalid/a.apk\",\"checkedAt\":\"2026-12-12T00:00:00Z\",\"error\":null}"
 
+    // B 版本刻意取数字序号最小的旧版：生产比较只看最后一段数字是否更大，
+    // 这样无论本机构建版本为何都落 UpToDate，且明确区别于 A 的新版响应。
     private fun upToDateBody() =
-        "{\"androidVersion\":\"2026.12.1200\",\"androidUrl\":\"https://example.invalid/b.apk\",\"checkedAt\":\"2026-12-12T01:00:00Z\",\"error\":null}"
+        "{\"androidVersion\":\"1.0.1\",\"androidUrl\":\"https://example.invalid/b.apk\",\"checkedAt\":\"2026-12-12T01:00:00Z\",\"error\":null}"
 
     private fun jsonResponse(body: String): MockResponse =
         MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)

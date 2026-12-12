@@ -708,7 +708,7 @@ class SettingsServerMutationTest {
         // B 响应到达后按 B 结果收口。
         bGate.complete(
             com.pim.core.contract.ClientShellLatestResponse(
-                androidVersion = "2026.12.1200",
+                androidVersion = "1.0.1",
                 androidUrl = "https://example.invalid/b.apk",
                 checkedAt = "2026-12-12T01:00:00Z"
             )
@@ -716,7 +716,7 @@ class SettingsServerMutationTest {
         await(10_000) { !fixture.viewModel.updateState.value.checking }
         val finalState = fixture.viewModel.updateState.value
         assertEquals(UpdateStatus.UpToDate, finalState.status)
-        assertEquals("2026.12.1200", finalState.latestVersion)
+        assertEquals("1.0.1", finalState.latestVersion)
         assertEquals("https://example.invalid/b.apk", finalState.updateUrl)
     }
 

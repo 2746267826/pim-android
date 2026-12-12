@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +46,11 @@ class NativeNotesActivity : ComponentActivity() {
     private var restoredPermissionWait = false
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
     private var exportSnapshot: NoteDocument? = null
+    private var inkExportSnapshot: NoteDocument? = null
+    private var inkExportBlockId: String? = null
+    private var inkExportPersistedNoteId: String? = null
+    private var inkExportPersistedBlockId: String? = null
+    private var inkExportPersistedRevision: Long? = null
     private var cameraUri: Uri? = null
     private val recordingPlayback = RecordingPlaybackController(
         transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
@@ -80,6 +86,36 @@ class NativeNotesActivity : ComponentActivity() {
         if (uri != null && snapshot != null) model.export(snapshot) { contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write export") }
         else if (uri != null) model.tell("页面已重建，导出未开始；请重新导出（不会替换为另一份文档）")
     }
+    private val exportInk = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val snapshot = inkExportSnapshot
+        inkExportSnapshot = null
+        inkExportBlockId = null
+        inkExportPersistedNoteId = null
+        inkExportPersistedBlockId = null
+        inkExportPersistedRevision = null
+        if (uri != null) {
+            model.exportInkPngPrepared(
+                open = { contentResolver.openOutputStream(uri, "wt") },
+                fallback = snapshot,
+                deleteCreated = { deleteCreatedDocument(uri) },
+            )
+        } else {
+            model.clearPreparedInkExport()
+        }
+    }
+
+    /**
+     * Deletes a just-created picker document. Plain ContentResolver.delete is backed by the
+     * provider's delete(), which system DocumentsProviders reject (final on Android 14), so
+     * results go through DocumentsContract.deleteDocument and the result is checked. Returns
+     * true only when the created document is confirmed gone.
+     */
+    private fun deleteCreatedDocument(uri: Uri): Boolean {
+        val result = runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+            .onFailure { android.util.Log.e("PimL11Delete", "deleteDocument failed", it) }
+        android.util.Log.i("PimL11Delete", "deleteDocument uri=$uri result=${result.getOrNull()}")
+        return result.getOrDefault(false)
+    }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val id = model.consumeMaterialExport()
         if (uri != null && id != null) model.exportMaterial(id) { contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write material export") }
@@ -95,6 +131,7 @@ class NativeNotesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restorePreparedInkExport(savedInstanceState)
         restorePendingRecordingRequest(savedInstanceState)
         refreshRecordingPermissions()
         observeNotesForPendingRecording()
@@ -212,6 +249,23 @@ class NativeNotesActivity : ComponentActivity() {
                         exportSnapshot = note
                         try { export.launch("PIM-document.zip") } catch (_: Exception) { exportSnapshot = null; model.tell("没有可用的文档导出位置") }
                     },
+                    onExportInk = { note, blockId ->
+                        inkExportSnapshot = note
+                        inkExportBlockId = blockId
+                        inkExportPersistedNoteId = note.id
+                        inkExportPersistedBlockId = blockId
+                        inkExportPersistedRevision = note.revision
+                        model.prepareInkExport(note, blockId)
+                        try { exportInk.launch("PIM-ink-$blockId.png") } catch (_: Exception) {
+                            inkExportSnapshot = null
+                            inkExportBlockId = null
+                            inkExportPersistedNoteId = null
+                            inkExportPersistedBlockId = null
+                            inkExportPersistedRevision = null
+                            model.clearPreparedInkExport()
+                            model.tell("没有可用的手写 PNG 导出位置")
+                        }
+                    },
                     onImport = {
                         try { importPackage.launch(arrayOf("application/zip", "application/octet-stream")) }
                         catch (_: Exception) { model.tell("没有可用的文档包选择器") }
@@ -278,6 +332,9 @@ class NativeNotesActivity : ComponentActivity() {
         outState.putString(PENDING_PERMISSION_NOTE, pending?.noteId)
         outState.putString(PENDING_PERMISSION_PHASE, pending?.phase?.name)
         outState.putString(PENDING_PERMISSION_SESSION, pending?.sessionId)
+        inkExportPersistedNoteId?.let { outState.putString(EXPORT_INK_NOTE, it) }
+        inkExportPersistedBlockId?.let { outState.putString(EXPORT_INK_BLOCK, it) }
+        inkExportPersistedRevision?.let { outState.putLong(EXPORT_INK_REVISION, it) }
         super.onSaveInstanceState(outState)
     }
     override fun onStop() { stopPlayback(); super.onStop() }
@@ -463,6 +520,17 @@ class NativeNotesActivity : ComponentActivity() {
         catch (_: Exception) { model.tell("没有可用的系统设置页面；请从系统设置打开 PIM 的权限和通知") }
     }
 
+    private fun restorePreparedInkExport(savedInstanceState: Bundle?) {
+        val noteId = savedInstanceState?.getString(EXPORT_INK_NOTE)?.takeIf { it.isNotBlank() } ?: return
+        val blockId = savedInstanceState.getString(EXPORT_INK_BLOCK)?.takeIf { it.isNotBlank() } ?: return
+        inkExportPersistedNoteId = noteId
+        inkExportPersistedBlockId = blockId
+        inkExportPersistedRevision = if (savedInstanceState.containsKey(EXPORT_INK_REVISION)) {
+            savedInstanceState.getLong(EXPORT_INK_REVISION).takeIf { it >= 0 }
+        } else null
+        model.prepareInkExportIdentity(noteId, blockId, inkExportPersistedRevision)
+    }
+
     private fun interruptedSession(sessionId: String, noteId: String): RecordingSession? {
         val current = model.recordings.state.value
         return (listOfNotNull(current.session) + current.archives.mapNotNull { it.session })
@@ -483,6 +551,9 @@ class NativeNotesActivity : ComponentActivity() {
         private const val SEARCH_QUERY = "native_note_search_query"
         private const val SEARCH_FIELD = "native_note_search_field"
         private const val SEARCH_INDEX = "native_note_search_index"
+        private const val EXPORT_INK_NOTE = "native_note_export_ink_note"
+        private const val EXPORT_INK_BLOCK = "native_note_export_ink_block"
+        private const val EXPORT_INK_REVISION = "native_note_export_ink_revision"
         private fun validSessionId(id: String) = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
         fun intent(
             context: Context,

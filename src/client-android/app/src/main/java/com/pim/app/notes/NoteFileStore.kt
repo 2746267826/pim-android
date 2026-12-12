@@ -288,6 +288,25 @@ class NoteFileStore(private val root: File) {
         }
     }
 
+    /**
+     * Writes exactly one regenerated hand-written PNG to the caller-selected stream. The stable
+     * note snapshot is the source, so a later edit cannot change the file selected for export.
+     */
+    @Synchronized fun exportInkPng(note: NoteDocument, blockId: String, output: OutputStream) {
+        note.validate()
+        val block = note.blocks.firstOrNull {
+            it.string("id") == blockId && it.string("kind") == "ink"
+        } ?: throw IllegalArgumentException("The selected hand-written block no longer exists")
+        val bitmap = InkRendering.bitmap(inkOf(block))
+        try {
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "Hand-written PNG could not be encoded"
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     fun importDocument(input: InputStream): NoteDocument = synchronized(importLock) {
         importDocumentLocked(input)
     }

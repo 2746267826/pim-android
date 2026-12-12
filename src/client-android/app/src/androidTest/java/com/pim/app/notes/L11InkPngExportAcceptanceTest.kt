@@ -288,8 +288,8 @@ class L11InkPngExportAcceptanceTest {
         val resolver = context.contentResolver
         val output = Uri.parse("content://${context.packageName}.l11-export/${target.name}")
         // The URI is a document URI in this provider's documents tree.
-        val documentUri = DocumentsContract.buildChildDocumentUri(
-            Uri.parse("content://${context.packageName}.l11-export/root"), target.name,
+        val documentUri = DocumentsContract.buildDocumentUri(
+            "${context.packageName}.l11-export", target.name,
         )
 
         // Read back the picker-created empty document through the provider.

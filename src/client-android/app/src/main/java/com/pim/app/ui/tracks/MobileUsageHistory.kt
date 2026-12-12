@@ -131,6 +131,9 @@ class MobileUsageHistoryRepository(
         page: Int = 1,
         existingSummary: MobileUsageSummaryResponse? = null,
     ): MobileUsageHistoryDay {
+        require(page in 1..MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY) {
+            "单日手机使用详情最多读取 $MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY 页。"
+        }
         val summary = existingSummary ?: loadSummary(session, date, deviceId)
         val timeline = loadTimelinePage(session, date, deviceId, page)
         return MobileUsageHistoryDay(date, summary, timeline)

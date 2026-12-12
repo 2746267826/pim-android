@@ -195,8 +195,12 @@ class AppMaintenanceDualServerTest {
             compose.onNodeWithTag("maintenance-back").performClick()
             compose.waitForIdle()
         }
-        // 真实输入框（无 testTag，以标签文本「API 地址」定位其编辑区）→ 清空后输入新地址 → 点「保存」。
-        val field = compose.onNodeWithText("API 地址").performScrollTo()
+        // 真实输入框（无 testTag）：以可编辑语义精确定位（标签文本会与区段标题重复匹配两个节点，
+        // 故用 hasSetTextAction + 可编辑文本筛选唯一输入框）→ 清空后输入新地址 → 点「保存」。
+        val field = compose.onNode(
+            androidx.compose.ui.test.hasSetTextAction() and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.onNodeWithTag("settings-root").asMatcher())
+        ).performScrollTo()
         field.performClick()
         field.performTextInput("")
         field.performTextInput(newUrl)

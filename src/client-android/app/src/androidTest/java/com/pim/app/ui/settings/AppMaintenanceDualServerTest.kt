@@ -153,14 +153,15 @@ class AppMaintenanceDualServerTest {
 
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        compose.waitUntil(10_000) { viewModel.updateState.value.checking }
+        // 构造自动检查与按钮检查合并为同一在飞请求：等待其进入挂起态（请求数>=1）即已确立 A 在飞。
+        compose.waitUntil(10_000) { server.requestCount >= 1 || viewModel.updateState.value.checking }
         // 正式切服（真实输入框 + 保存）。
         switchServerViaSettingsForm(server.url("/api/v1/").toString())
         compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.NotChecked }
 
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        compose.waitUntil(10_000) { viewModel.updateState.value.checking }
+        compose.waitUntil(10_000) { viewModel.updateState.value.checking || server.requestCount >= 2 }
         assertTrue(viewModel.updateState.value.checking)
 
         compose.waitForIdle()

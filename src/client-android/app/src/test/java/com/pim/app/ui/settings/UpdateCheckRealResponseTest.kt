@@ -94,8 +94,9 @@ class UpdateCheckRealResponseTest {
         val c = coordinator()
         c.checkNow(this)
         val s = c.state.value
-        System.err.println("L12DIAG status=${s.status} latest=${s.latestVersion} url=${s.updateUrl} checkedAt=${s.lastTrustedCheckedAt} error=${s.error} hasUpdate=${s.hasUpdate}")
-        assertTrue("status was ${s.status} (error=${s.error})", s.status == UpdateStatus.UpdateAvailable)
+        if (s.status != UpdateStatus.UpdateAvailable) {
+            throw AssertionError("L12DIAG status=${s.status} latest=${s.latestVersion} url=${s.updateUrl} checkedAt=${s.lastTrustedCheckedAt} error=${s.error} hasUpdate=${s.hasUpdate}")
+        }
         assertEquals("2026.12.1201", s.latestVersion)
         assertEquals("https://example.invalid/pim-1201.apk", s.updateUrl)
         assertEquals("2026-12-12T00:00:00Z", s.lastTrustedCheckedAt)

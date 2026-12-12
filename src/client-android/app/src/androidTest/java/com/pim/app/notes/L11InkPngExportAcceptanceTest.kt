@@ -6,8 +6,6 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -188,7 +186,10 @@ class L11InkPngExportAcceptanceTest {
         lateinit var activityAtLaunch: NativeNotesActivity
         Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWithFunction {
             activityAtLaunch = compose.activity
-            Handler(Looper.getMainLooper()).post { activityAtLaunch.recreate() }
+            // Synchronous recreate() inside the stub: the ActivityManager transaction is queued
+            // before this function returns, so the stubbed result is delivered afterwards to the
+            // recreated instance. Posting an extra hop would let the old instance win the race.
+            activityAtLaunch.recreate()
             Instrumentation.ActivityResult(
                 Activity.RESULT_OK,
                 Intent().apply {

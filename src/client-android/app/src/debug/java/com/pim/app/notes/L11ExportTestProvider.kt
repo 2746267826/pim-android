@@ -36,7 +36,9 @@ class L11ExportTestProvider : ContentProvider() {
     }
 
     private fun documentIdOf(uri: Uri): String? {
-        val id = DocumentsContract.getDocumentId(uri)
+        val segments = uri.pathSegments
+        val index = segments.indexOf("document")
+        val id = if (index >= 0 && index + 1 < segments.size) segments[index + 1] else null
         return id.takeIf { it.isNotBlank() && it != ROOT_ID }
     }
 

@@ -320,7 +320,7 @@ class L11InkPngExportAcceptanceTest {
 
         val rowsAfter = mutableListOf<String>()
         resolver.query(
-            Uri.parse("content://${context.packageName}.l11-export/root"),
+            DocumentsContract.buildChildDocumentsUri("${context.packageName}.l11-export", "root"),
             arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
         )?.use { cursor -> while (cursor.moveToNext()) rowsAfter.add(cursor.getString(0)) }
         // Empty picker-created target must be gone from the parent directory listing.

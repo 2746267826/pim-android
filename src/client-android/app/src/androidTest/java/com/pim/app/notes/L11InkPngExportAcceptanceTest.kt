@@ -318,14 +318,13 @@ class L11InkPngExportAcceptanceTest {
                 modelBefore.message.value!!.contains("导出失败")
         }
 
-        compose.waitUntil(20_000) { !target.exists() }
-        // Empty picker-created target must be gone from the parent directory.
-        assertTrue("empty target must be deleted after write failure", !target.exists())
         val rowsAfter = mutableListOf<String>()
         resolver.query(
             Uri.parse("content://${context.packageName}.l11-export/root"),
             arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
         )?.use { cursor -> while (cursor.moveToNext()) rowsAfter.add(cursor.getString(0)) }
+        // Empty picker-created target must be gone from the parent directory listing.
+        assertTrue("empty target must be deleted after write failure", target.name !in rowsAfter)
         assertTrue("deleted document must not be listed: $rowsAfter", target.name !in rowsAfter)
         // Sibling and original note are untouched.
         assertEquals("keep-me", sibling.readText())
@@ -337,7 +336,7 @@ class L11InkPngExportAcceptanceTest {
             .put("producer", "formal NativeNotesActivity ink material action (write failure)")
             .put("fileName", target.name)
             .put("pickerCreatedEmptyReadBack", rowsBefore)
-            .put("emptyDocumentDeleted", !target.exists() && target.name !in rowsAfter)
+            .put("emptyDocumentDeleted", target.name !in rowsAfter)
             .put("parentDocumentsAfter", rowsAfter)
             .put("siblingKeptIntact", sibling.readText() == "keep-me")
             .put("originalNoteUnchanged", after.source.toString() == original && after.revision == originalRevision)

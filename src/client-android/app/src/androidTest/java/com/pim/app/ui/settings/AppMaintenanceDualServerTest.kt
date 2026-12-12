@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -198,8 +200,7 @@ class AppMaintenanceDualServerTest {
         // 真实输入框（无 testTag）：以可编辑语义精确定位（标签文本会与区段标题重复匹配两个节点，
         // 故用 hasSetTextAction + 可编辑文本筛选唯一输入框）→ 清空后输入新地址 → 点「保存」。
         val field = compose.onNode(
-            androidx.compose.ui.test.hasSetTextAction() and
-                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.onNodeWithTag("settings-root").asMatcher())
+            hasSetTextAction() and hasAnyAncestor(onNodeWithTag("settings-root").asMatcher())
         ).performScrollTo()
         field.performClick()
         field.performTextInput("")

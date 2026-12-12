@@ -98,7 +98,9 @@ class L11ExportTestProvider : ContentProvider() {
 
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
         val file = fileOf(uri)
-        return if (file.isFile && file.delete()) 1 else 0
+        val deleted = file.isFile && file.delete()
+        android.util.Log.i("PimL11Delete", "provider delete() uri=$uri deleted=$deleted exists=${file.exists()} path=${file.absolutePath}")
+        return if (deleted) 1 else 0
     }
 
     private fun deleteByDocumentId(documentId: String?): Boolean {
@@ -133,6 +135,7 @@ class L11ExportTestProvider : ContentProvider() {
     ): Int = 0
 
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
+        android.util.Log.i("PimL11Delete", "provider call() method=$method arg=$arg extrasKeys=${extras?.keySet()?.joinToString(",")}")
         // DocumentsContract.deleteDocument calls METHOD_DELETE_DOCUMENT ("deleteDocument")
         // with the document URI in extras[EXTRA_DOCUMENT_URI] on the documents authority URI.
         if (method == "deleteDocument") {

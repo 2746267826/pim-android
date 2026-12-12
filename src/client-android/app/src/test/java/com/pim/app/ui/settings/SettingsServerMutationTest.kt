@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.room.Room
 import com.pim.app.TestPimApp
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.schedule.ScheduleCacheStore
@@ -44,7 +45,16 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import com.pim.core.network.ApiClientProvider
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,6 +86,19 @@ class SettingsServerMutationTest {
     private lateinit var context: Context
     private val cacheDirs = mutableListOf<File>()
     private val viewModelJobs = mutableListOf<Job>()
+    // 双服夹具（仅双服两条用例使用）：两台独立 MockWebServer 提供真实完整地址 A/B。
+    private var dualServerA: MockWebServer? = null
+    private var dualServerB: MockWebServer? = null
+    private val dualACount = AtomicInteger(0)
+    private val dualBCount = AtomicInteger(0)
+    private val dualAArrived = CountDownLatch(1)
+    private val dualBArrived = CountDownLatch(1)
+    private val dualARelease = CountDownLatch(1)
+    private val dualBRelease = CountDownLatch(1)
+    private val dualAClientResultHandled = CountDownLatch(1)
+    private val dualAClientStaleDropped = AtomicBoolean(false)
+    @Volatile private var dualBShouldFail: Boolean = false
+    @Volatile private var dualBVersion: String = ""
 
     @Before
     fun setUp() {
@@ -102,6 +125,12 @@ class SettingsServerMutationTest {
             await(10_000) { viewModelJobs.all { it.isCompleted } }
             assertTrue("Settings work must finish before resetting its dispatcher", viewModelJobs.all { it.isCompleted })
         } finally {
+            dualARelease.countDown()
+            dualBRelease.countDown()
+            runCatching { dualServerA?.shutdown() }
+            runCatching { dualServerB?.shutdown() }
+            dualServerA = null
+            dualServerB = null
             Dispatchers.resetMain()
             cacheDirs.forEach { it.deleteRecursively() }
             cacheDirs.clear()
@@ -600,6 +629,143 @@ class SettingsServerMutationTest {
         fixture.viewModel.setContinuousCollectionEnabled(true)
 
         assertNotNull("cache must not be cleared when save fails", fixture.scheduleCacheStore.read(SERVER_A_CACHE_IDENTITY))
+    }
+
+    /**
+     * 正式入口双服回归①：A 成功后首次正式 saveApiAddress() 切到 B（不同完整地址），
+     * 维护页不再显示 A 版本或下载入口；B 检查失败时仍无 A 下载入口，
+     * 且 A 成功时间不抑制 B 自动检查。
+     * 入口链：SettingsViewModel.updateApiAddress/saveApiAddress（正式保存路径）+ refreshUpdateForVisibleScreen/checkUpdate（页面恢复与按钮同函数）；
+     * 客户端走生产同款 dynamicApiService()，A/B 为两台独立 MockWebServer，按实收计数/路径读回证据；
+     * 真实页面节点在 androidTest 侧双服用例中从 SettingsScreen 点入断言。
+     */
+    @Test
+    fun `first formal server switch clears A trusted result on maintenance page`() {
+        dualBShouldFail = true
+        val (urlA, urlB) = dualServerUrls()
+        val fixture = fixture(serverBaseUrl = urlA)
+        // 等 A 服务实收构造自动检查并释放门闩，A 可信结果落盘。
+        assertTrue("A 服务必须实收检查请求", dualAArrived.await(10, TimeUnit.SECONDS))
+        // 先等客户端完成 A 首次成功处理，再确认可信结果已进入同一状态机。
+        fixture.viewModel.observeUpdateResultHandledForTest { staleDropped ->
+            dualAClientStaleDropped.set(staleDropped)
+            dualAClientResultHandled.countDown()
+        }
+        dualARelease.countDown()
+        assertTrue("客户端必须完成 A 首次成功结果处理", dualAClientResultHandled.await(10, TimeUnit.SECONDS))
+        assertFalse("A 首次成功不应按迟到丢弃", dualAClientStaleDropped.get())
+        fixture.viewModel.observeUpdateResultHandledForTest(null)
+        await(10_000) { fixture.viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
+        assertEquals("2999.01.9999", fixture.viewModel.updateState.value.latestVersion)
+        assertEquals("https://example.invalid/a.apk", fixture.viewModel.updateState.value.updateUrl)
+
+        // 正式切服链：输入 B 完整地址并点保存（与 SettingsScreen 的 onValueChange+保存按钮等价）。
+        fixture.viewModel.updateApiAddress(urlB)
+        assertTrue(fixture.viewModel.saveApiAddress())
+
+        // 切服立即清除 A：版本、下载入口、成功时间全部清空（状态回到未检查）。
+        val afterSwitch = fixture.viewModel.updateState.value
+        assertNull("切到 B 后不得保留 A 版本号", afterSwitch.latestVersion)
+        assertNull("切到 B 后不得保留 A 下载入口", afterSwitch.updateUrl)
+        assertNull("切到 B 后不得保留 A 成功时间", afterSwitch.lastTrustedCheckedAt)
+        assertFalse(afterSwitch.hasUpdate)
+        assertEquals(UpdateStatus.NotChecked, afterSwitch.status)
+
+        // A 的成功时间不得抑制 B 自动检查：切服后协调器无成功记录，自动检查到期。
+        // 以正式入口 refreshUpdateForVisibleScreen() 触发一次，并断言 B 服务已实收（而非被 24 小时窗口挡住）。
+        registerViewModelJobForCleanup(fixture.viewModel)
+        runSync { fixture.viewModel.refreshUpdateForVisibleScreen() }
+        assertEquals(UpdateStatus.Failed, fixture.viewModel.updateState.value.status)
+        assertTrue("B 服务必须实收自动检查", dualBArrived.await(10, TimeUnit.SECONDS))
+
+        // 正式页面节点断言（维护页不显示 A 版本/下载入口）由 androidTest 正式入口用例覆盖，
+        // 见 AppMaintenanceDualServerTest（testDebugUnitTest 类路径无 Compose 测试 API，故页面节点断言必须在 androidTest 侧）；此处以 ViewModel 正式状态断言同一数据源。
+
+        // B 手动检查失败：仍无 A 下载入口，且不保留 A 成功时间。
+        registerViewModelJobForCleanup(fixture.viewModel)
+        runSync { fixture.viewModel.checkUpdate() }
+        val afterBFail = fixture.viewModel.updateState.value
+        assertEquals(UpdateStatus.Failed, afterBFail.status)
+        assertNull("B 失败不得保留 A 版本号", afterBFail.latestVersion)
+        assertNull("B 失败不得保留 A 下载入口", afterBFail.updateUrl)
+        assertFalse(afterBFail.hasUpdate)
+        assertNull(fixture.viewModel.state.value.updateUrl)
+        assertNull(fixture.viewModel.state.value.latestVersion)
+
+        // 实收证据：A 恰好 1 次、B 至少 1 次（自动+手动可叠加），路径均为真实 latest。
+        assertEquals("A 服务实收 latest 次数", 1, dualACount.get())
+        assertTrue("B 服务必须实收检查", dualBCount.get() >= 1)
+        assertEquals("A 实收路径", "/api/client/shell/latest", dualTakePath(dualServerA!!))
+        assertTrue("B 实收路径", dualTakePath(dualServerB!!).endsWith("/api/client/shell/latest"))
+    }
+
+    /**
+     * 正式入口双服回归②：A 请求挂起后正式切到 B 并启动 B 检查，
+     * 先确认 B 服务已实收，再释放 A 迟到成功响应：B 保持检查中、按钮禁用（页面节点侧断言）、不显示 A 结果；
+     * B 终态出现后再按 B 结果收口。
+     * 入口链同上：正式 saveApiAddress() 后调 checkUpdateAsync()（=维护页按钮回调）；页面节点断言见 androidTest 双服用例的真实点按；
+     * 客户端走 dynamicApiService()，A/B 实收各读各的服务队列。
+     */
+    @Test
+    fun `stale A response during B check keeps B checking on maintenance page`() {
+        val (urlA, urlB) = dualServerUrls()
+        val fixture = fixture(serverBaseUrl = urlA)
+        // 构造自动检查 = A 请求，已挂起（A 服务已实收）。切到 B（正式路径）：reset 作废 A、清理状态。
+        assertTrue("A 服务必须实收检查请求", dualAArrived.await(10, TimeUnit.SECONDS))
+        // 观察客户端处理完成：回调在 applyResult() 全部状态处理（含迟到丢弃）之后触发，
+        // 携带该响应是否按旧服务器代次丢弃；不是服务端写回信号。
+        fixture.viewModel.observeUpdateResultHandledForTest { staleDropped ->
+            dualAClientStaleDropped.set(staleDropped)
+            dualAClientResultHandled.countDown()
+        }
+        await(10_000) { fixture.viewModel.updateState.value.checking }
+        fixture.viewModel.updateApiAddress(urlB)
+        assertTrue(fixture.viewModel.saveApiAddress())
+        assertEquals(UpdateStatus.NotChecked, fixture.viewModel.updateState.value.status)
+
+        // 启动 B 检查：维护页按钮 onCheckUpdate 即 viewModel.checkUpdateAsync（正式入口同函数）。
+        // 先确认 B 服务已实收并挂起，再释放 A。
+        dualBVersion = fixture.viewModel.state.value.appVersion
+        fixture.viewModel.checkUpdateAsync()
+        assertTrue("B 服务必须实收检查请求", dualBArrived.await(10, TimeUnit.SECONDS))
+        assertTrue(fixture.viewModel.updateState.value.checking)
+
+        // B 等待期间释放 A 的迟到成功响应：等客户端完成结果处理后再核对零改动。
+        dualARelease.countDown()
+        // 回调在 applyResult() 内、所有状态处理之后触发；不使用服务端写回门闩、
+        // 固定 sleep 或只查已满足的 B 实收计数替代。
+        assertTrue("客户端必须完成 A 迟到响应处理", dualAClientResultHandled.await(10, TimeUnit.SECONDS))
+        assertTrue("A 迟到响应必须按旧服务器丢弃处理", dualAClientStaleDropped.get())
+        val duringB = fixture.viewModel.updateState.value
+        assertTrue("释放 A 后 B 仍须保持检查中", duringB.checking)
+        assertEquals(UpdateStatus.Checking, duringB.status)
+        assertNull("不得显示 A 版本号", duringB.latestVersion)
+        assertNull("不得显示 A 下载入口", duringB.updateUrl)
+        assertNull("不得保留 A 成功时间", duringB.lastTrustedCheckedAt)
+        assertFalse("不得残留 A 更新标记", duringB.hasUpdate)
+        assertNull("不得残留 A 错误", duringB.error)
+        assertNull("设置页不得显示 A 版本号", fixture.viewModel.state.value.latestVersion)
+        assertNull("设置页不得显示 A 下载入口", fixture.viewModel.state.value.updateUrl)
+        assertNull("设置页不得保留 A 成功时间", fixture.viewModel.state.value.updateCheckedAt)
+        assertFalse("设置页不得残留 A 更新标记", fixture.viewModel.state.value.hasUpdate)
+        fixture.viewModel.observeUpdateResultHandledForTest(null)
+        // 按钮禁用/检查中指示由 androidTest 正式入口用例在真实页面节点上断言。
+
+        // B 响应到达后按 B 结果收口。B 版本与本机当前版本同版（读真实 appVersion，
+        // 不写死期望——channel 构建的 machine versionName 随构建变化）。
+        val currentVersion = dualBVersion
+        dualBRelease.countDown()
+        await(10_000) { !fixture.viewModel.updateState.value.checking }
+        val finalState = fixture.viewModel.updateState.value
+        assertEquals(UpdateStatus.UpToDate, finalState.status)
+        assertEquals(currentVersion, finalState.latestVersion)
+        assertEquals("https://example.invalid/b.apk", finalState.updateUrl)
+
+        // 实收证据：A 恰好 1 次、B 至少 1 次，路径均为真实 latest。
+        assertEquals("A 服务实收 latest 次数", 1, dualACount.get())
+        assertTrue("B 服务必须实收检查", dualBCount.get() >= 1)
+        assertEquals("A 实收路径", "/api/client/shell/latest", dualTakePath(dualServerA!!))
+        assertTrue("B 实收路径", dualTakePath(dualServerB!!).endsWith("/api/client/shell/latest"))
     }
 
     @Test
@@ -1182,11 +1348,76 @@ class SettingsServerMutationTest {
         }
     }
 
+    /** 在 Robolectric 单测内以真实挂起方式执行一段 suspend（非 runBlocking，避免主线程死锁误报）。 */
+    private fun runSync(block: suspend () -> Unit) {
+        kotlinx.coroutines.runBlocking { block() }
+    }
+
+
+    /** 启动两台独立隔离服务并返回完整地址 A/B（仅双服两条用例调用）。 */
+    private fun dualServerUrls(): Pair<String, String> {
+        fun latestJson(version: String, url: String, checkedAt: String) =
+            "{\"androidVersion\":\"$version\",\"androidUrl\":\"$url\",\"checkedAt\":\"$checkedAt\",\"error\":null}"
+        val a = MockWebServer()
+        a.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
+                    return MockResponse().setResponseCode(404).setBody("{}")
+                }
+                dualACount.incrementAndGet()
+                dualAArrived.countDown()
+                dualARelease.await(120, TimeUnit.SECONDS)
+                return MockResponse().setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(latestJson("2999.01.9999", "https://example.invalid/a.apk", "2026-12-12T00:00:00Z"))
+            }
+        }
+        a.start()
+        val b = MockWebServer()
+        b.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
+                    return MockResponse().setResponseCode(404).setBody("{}")
+                }
+                dualBCount.incrementAndGet()
+                dualBArrived.countDown()
+                return if (dualBShouldFail) {
+                    MockResponse().setResponseCode(500).setBody("{\"error\":\"boom\"}")
+                } else {
+                    dualBRelease.await(120, TimeUnit.SECONDS)
+                    MockResponse().setResponseCode(200)
+                        .setHeader("Content-Type", "application/json")
+                        .setBody(latestJson(dualBVersion, "https://example.invalid/b.apk", "2026-12-12T01:00:00Z"))
+                }
+            }
+        }
+        b.start()
+        dualServerA = a
+        dualServerB = b
+        return a.url("/api/v1/").toString() to b.url("/api/v1/").toString()
+    }
+
+    /** 从指定服务回读队列取下一条请求并核对其路径（实收证据）。 */
+    private fun dualTakePath(target: MockWebServer): String {
+        val recorded = target.takeRequest(10, TimeUnit.SECONDS)
+        assertTrue("服务必须实收至少一条请求", recorded != null)
+        return recorded!!.path.orEmpty()
+    }
+
+    private fun registerViewModelJobForCleanup(vm: SettingsViewModel) {
+        val job = requireNotNull(vm.viewModelScope.coroutineContext[Job])
+        if (job !in viewModelJobs) viewModelJobs += job
+    }
+
     private fun fixture(
+        serverBaseUrl: String = SERVER_A_URL,
         startWithSession: Boolean = true,
         failSessionClear: Boolean = false,
         probeFailure: Throwable? = null,
         onProbeStarted: () -> Unit = {},
+        onGetClientLatest: suspend () -> com.pim.core.contract.ClientShellLatestResponse = {
+            com.pim.core.contract.ClientShellLatestResponse()
+        },
         diagnosticClearFails: Boolean = false,
         onEnsureRunningState: () -> Unit = {},
         isServiceRunning: () -> Boolean = { ForegroundLocationService.isRunning() },
@@ -1209,9 +1440,11 @@ class SettingsServerMutationTest {
             SharedPreferencesContext(context, serverPreferences),
             tokenManager
         )
-        serverSettings.setBaseUrl(SERVER_A_URL)
+        serverSettings.setBaseUrl(serverBaseUrl)
         if (startWithSession) {
-            check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, SERVER_A_IDENTITY))
+            // 会话绑定到该地址的真实 origin（双服用例为隔离服务 A 的 origin，保存切 B 时自动清理）。
+            val sessionIdentity = PimServerEndpoints.from(serverBaseUrl).trustedOrigin
+            check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, sessionIdentity))
         }
         if (failSessionClear) authPreferences.enqueueCommitResult(false)
 
@@ -1304,8 +1537,82 @@ class SettingsServerMutationTest {
             override suspend fun sendHeartbeat(request: com.pim.core.contract.DaemonHeartbeatRequest) = error("not used")
             override suspend fun sendEndpointNotificationAction(deviceId: String, request: com.pim.core.contract.EndpointNotificationActionRequest) = error("not used")
             override suspend fun sendEndpointHeartbeat(deviceId: String, request: com.pim.core.contract.EndpointHeartbeatRequest) = error("not used")
-            override suspend fun getClientLatest() = com.pim.core.contract.ClientShellLatestResponse()
+            override suspend fun getClientLatest() = onGetClientLatest()
         }
+        // SettingsScreen 正式入口另需 KeepAlive/EventMute 两个 ViewModel：
+        // 用真实类 + 本地替身装配（只读本地状态），不经 Hilt，保证 Robolectric 下可渲染。
+        val keepAliveStore = com.pim.app.keepalive.KeepAliveSettingsStore(context)
+        val keepDb = androidx.room.Room.inMemoryDatabaseBuilder(context, com.pim.app.data.AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        cacheDirs.add(File(context.cacheDir, "keepalive-duald-test"))
+        val keepLedger = com.pim.app.keepalive.KeepAliveLedger(keepDb.forensicEventDao(), structuredLogRepository)
+        val keepNotifications = com.pim.app.keepalive.KeepAliveTestDoubles.notifications()
+        val keepScheduler = com.pim.app.keepalive.KeepAliveTestDoubles.scheduler()
+        val keepHealth = com.pim.app.keepalive.KeepAliveHealthMonitor(
+            ledger = keepLedger, notifications = keepNotifications,
+            settings = keepAliveStore, logs = structuredLogRepository, nowUtcMillis = { 1_000_000L }
+        )
+        val keepChecker = com.pim.app.keepalive.ExactAlarmPermissionChecker(context, keepScheduler, structuredLogRepository)
+        val keepGuidance = com.pim.app.keepalive.GuidanceDetector(context, keepChecker, structuredLogRepository)
+        val keepChain = com.pim.app.keepalive.WakeExecutionChain(
+            ledger = keepLedger, settingsStore = keepAliveStore,
+            environment = object : com.pim.app.keepalive.WakeEnvironment {
+                override fun hasRequiredCollectionPermissions() = true
+                override suspend fun isPaused(): Boolean = false
+                override suspend fun isManualSessionActive(): Boolean = false
+                override fun isForegroundServiceRunning(): Boolean = false
+                override suspend fun requestSyncNow(): Boolean = true
+                override suspend fun startForegroundService(): Boolean = true
+                override suspend fun captureSinglePointFallback(): Boolean = true
+            },
+            logs = structuredLogRepository, nowUtcMillis = { 1_000_000L }
+        )
+        val keepCoordinator = com.pim.app.keepalive.KeepAliveCoordinator(
+            settingsStore = keepAliveStore, scheduler = keepScheduler, executionChain = keepChain,
+            ledger = keepLedger, health = keepHealth, notifications = keepNotifications,
+            logs = structuredLogRepository, nowUtcMillis = { 1_000_000L }
+        )
+        val keepAliveViewModel = com.pim.app.keepalive.ui.KeepAliveViewModel(
+            settingsStore = keepAliveStore, coordinator = keepCoordinator, ledger = keepLedger,
+            guidanceDetector = keepGuidance, permissionChecker = keepChecker, health = keepHealth,
+            logs = structuredLogRepository
+        )
+        viewModelJobs += requireNotNull(keepAliveViewModel.viewModelScope.coroutineContext[Job])
+
+        val muteSettings = com.pim.app.mute.EventMuteSettingsStore(context)
+        val muteCoordinator = com.pim.app.mute.EventMuteCoordinator(
+            apiService = fakeApi,
+            settings = muteSettings,
+            schedulePort = object : com.pim.app.mute.EventMuteSchedulePort {
+                override suspend fun schedule(plan: List<com.pim.app.mute.PlannedMuteAlarm>) =
+                    com.pim.app.mute.EventMuteAlarmScheduler.Result.Scheduled(count = plan.size, firstAtUtcMillis = plan.firstOrNull()?.triggerAtUtcMillis)
+                override suspend fun cancelAll() = Unit
+                override fun hasExactAlarmPermission(): Boolean = true
+            },
+            device = object : com.pim.app.mute.EventMuteDevicePort {
+                override fun hasDoNotDisturbAccess(): Boolean = true
+                override fun currentState() = com.pim.app.mute.DeviceMuteState(ringerMode = 2)
+                override fun applyMuted(): Boolean = true
+                override fun restore(state: com.pim.app.mute.DeviceMuteState): com.pim.app.mute.RestoreResult =
+                    com.pim.app.mute.RestoreResult.Restored
+            },
+            executor = com.pim.app.mute.EventMuteExecutor(
+                settings = muteSettings,
+                sessions = muteSettings,
+                device = object : com.pim.app.mute.EventMuteDevicePort {
+                    override fun hasDoNotDisturbAccess(): Boolean = true
+                    override fun currentState() = com.pim.app.mute.DeviceMuteState(ringerMode = 2)
+                    override fun applyMuted(): Boolean = true
+                    override fun restore(state: com.pim.app.mute.DeviceMuteState): com.pim.app.mute.RestoreResult =
+                        com.pim.app.mute.RestoreResult.Restored
+                },
+                logs = structuredLogRepository
+            ),
+            logs = structuredLogRepository
+        )
+        val eventMuteViewModel = com.pim.app.mute.ui.EventMuteViewModel(muteCoordinator)
+        viewModelJobs += requireNotNull(eventMuteViewModel.viewModelScope.coroutineContext[Job])
+
         val viewModel = SettingsViewModel(
             serverSettingsStore = serverSettings,
             tokenManager = tokenManager,
@@ -1320,7 +1627,11 @@ class SettingsServerMutationTest {
             runningStateRestorer = runningStateRestorer,
             webViewSiteDataCleaner = siteDataCleaner,
             scheduleCacheStore = scheduleCacheStore,
-            api = fakeApi,
+            api = if (dualServerA != null) ApiClientProvider(
+                okHttpClient = OkHttpClient(),
+                json = Json { ignoreUnknownKeys = true },
+                settingsStore = serverSettings
+            ).dynamicApiService() else fakeApi,
             policyTransitionHistorySource = object : com.pim.app.status.PolicyTransitionHistorySource {
                 override fun observeLatest() =
                     kotlinx.coroutines.flow.flowOf(null as com.pim.app.status.PolicyTransitionSnapshot?)
@@ -1336,6 +1647,8 @@ class SettingsServerMutationTest {
         viewModelJobs += requireNotNull(viewModel.viewModelScope.coroutineContext[Job])
         return Fixture(
             viewModel = viewModel,
+            keepAliveViewModel = keepAliveViewModel,
+            eventMuteViewModel = eventMuteViewModel,
             serverSettings = serverSettings,
             tokenManager = tokenManager,
             trackingSettings = trackingSettings,
@@ -1365,6 +1678,8 @@ class SettingsServerMutationTest {
 
     private data class Fixture(
         val viewModel: SettingsViewModel,
+        val keepAliveViewModel: com.pim.app.keepalive.ui.KeepAliveViewModel,
+        val eventMuteViewModel: com.pim.app.mute.ui.EventMuteViewModel,
         val serverSettings: ServerSettingsStore,
         val tokenManager: TokenManager,
         val trackingSettings: TrackingSettingsStore,

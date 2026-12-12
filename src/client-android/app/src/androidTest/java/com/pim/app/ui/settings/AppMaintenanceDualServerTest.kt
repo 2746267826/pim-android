@@ -81,11 +81,16 @@ class AppMaintenanceDualServerTest {
     private lateinit var keepAliveViewModel: KeepAliveViewModel
     private lateinit var eventMuteViewModel: EventMuteViewModel
     private lateinit var server: MockWebServer
+    private lateinit var serverCert: okhttp3.tls.HeldCertificate
     private lateinit var apiService: ApiService
 
     @Before fun setUp() {
         db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
         server = MockWebServer()
+        serverCert = okhttp3.tls.HeldCertificate.Builder()
+            .addSubjectAlternativeName("127.0.0.1")
+            .build()
+        server.useHttps(serverCert.sslContext(), false)
         server.start()
     }
 
@@ -243,8 +248,15 @@ class AppMaintenanceDualServerTest {
             tokenManager
         )
         serverSettings.setBaseUrl(server.url("/api/v1/").toString())
+        val tlsClient = OkHttpClient.Builder()
+            .sslSocketFactory(
+                javax.net.ssl.SSLContext.getDefault().socketFactory,
+                okhttp3.tls.HandshakeCertificates.Builder()
+                    .addTrustedCertificate(serverCert.certificate())
+                    .build().trustManager
+            ).hostnameVerifier { _, _ -> true }.build()
         apiService = ApiClientProvider(
-            okHttpClient = OkHttpClient(),
+            okHttpClient = tlsClient,
             json = Json { ignoreUnknownKeys = true },
             settingsStore = serverSettings
         ).apiService()

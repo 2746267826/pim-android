@@ -257,7 +257,7 @@ private fun AllDevicesDay(
             }
             if (total.truncated) {
                 Text(
-                    if (total.reportedTotalSeconds != null) {
+                    if (total.hasReferencedSummary) {
                         "时间线明细超过客户端单日上限，事件明细可能不完整。"
                     } else {
                         "记录超过客户端单日上限，累计可能不完整。"

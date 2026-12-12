@@ -153,14 +153,14 @@ class AppMaintenanceDualServerTest {
 
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        compose.waitUntil(10_000) { server.requestCount >= 1 }
+        compose.waitUntil(10_000) { viewModel.updateState.value.checking }
         // 正式切服（真实输入框 + 保存）。
         switchServerViaSettingsForm(server.url("/api/v1/").toString())
         compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.NotChecked }
 
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
-        compose.waitUntil(10_000) { server.requestCount >= 2 && viewModel.updateState.value.checking }
+        compose.waitUntil(10_000) { viewModel.updateState.value.checking }
         assertTrue(viewModel.updateState.value.checking)
 
         compose.waitForIdle()

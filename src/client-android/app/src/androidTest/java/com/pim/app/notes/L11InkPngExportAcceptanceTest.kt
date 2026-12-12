@@ -187,7 +187,7 @@ class L11InkPngExportAcceptanceTest {
         val output = Uri.parse("content://${context.packageName}.l11-export/${target.name}")
         lateinit var activityAtLaunch: NativeNotesActivity
         // Observed at delivery entry (see NativeNotesActivity callback marker below).
-        L11ExportTestProvider.RECEIVING_ACTIVITY = null
+        NativeNotesCallbackMarker.receivingActivity = null
         Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWithFunction {
             activityAtLaunch = compose.activity
             // Synchronous recreate() inside the stub: the ActivityManager transaction is queued
@@ -208,7 +208,7 @@ class L11InkPngExportAcceptanceTest {
         compose.waitUntil(20_000) {
             target.isFile && target.length() > 0 && !model.busy.value
         }
-        val receiving = L11ExportTestProvider.RECEIVING_ACTIVITY
+        val receiving = NativeNotesCallbackMarker.receivingActivity
         assertTrue(
             "export must complete on the recreated Activity instance",
             compose.activity !== activityAtLaunch && receiving != null && receiving !== activityAtLaunch,

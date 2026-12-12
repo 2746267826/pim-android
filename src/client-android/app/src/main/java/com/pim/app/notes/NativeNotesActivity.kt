@@ -87,7 +87,7 @@ class NativeNotesActivity : ComponentActivity() {
         else if (uri != null) model.tell("页面已重建，导出未开始；请重新导出（不会替换为另一份文档）")
     }
     private val exportInk = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        L11ExportTestProvider.RECEIVING_ACTIVITY = this
+        NativeNotesCallbackMarker.receivingActivity = this
         val snapshot = inkExportSnapshot
         inkExportSnapshot = null
         inkExportBlockId = null
@@ -575,3 +575,6 @@ class NativeNotesActivity : ComponentActivity() {
         }
     }
 }
+
+
+object NativeNotesCallbackMarker { @Volatile var receivingActivity: android.app.Activity? = null }

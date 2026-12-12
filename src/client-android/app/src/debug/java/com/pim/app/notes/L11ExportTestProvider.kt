@@ -146,7 +146,6 @@ class L11ExportTestProvider : ContentProvider() {
 
     companion object {
         const val ROOT_ID = "root"
-        @Volatile var RECEIVING_ACTIVITY: android.app.Activity? = null
         @Volatile var DELETE_CALLS = 0
         @Volatile var LAST_DELETE_ID: String? = null
         val DELETE_DOCUMENT_IDS: MutableList<String?> = java.util.Collections.synchronizedList(mutableListOf())

@@ -111,7 +111,10 @@ class NativeNotesActivity : ComponentActivity() {
      * true only when the created document is confirmed gone.
      */
     private fun deleteCreatedDocument(uri: Uri): Boolean {
-        return DocumentsContract.deleteDocument(contentResolver, uri)
+        val result = runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+            .onFailure { android.util.Log.e("PimL11Delete", "deleteDocument failed", it) }
+        android.util.Log.i("PimL11Delete", "deleteDocument uri=$uri result=${result.getOrNull()}")
+        return result.getOrDefault(false)
     }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val id = model.consumeMaterialExport()

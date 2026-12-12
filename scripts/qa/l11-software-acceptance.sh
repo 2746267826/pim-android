@@ -234,6 +234,22 @@ if [ -d "$EVIDENCE/ink-write-failure-files/l11-export-test" ]; then
 fi
 
 adb shell pm clear com.pim.app >/dev/null 2>&1 || true
+run_instrument ink-png-marker-destroy \
+  'com.pim.app.notes.L11InkPngExportAcceptanceTest#destroyedNotesActivityIsNotReachableFromProductionCallbackMarkerAfterExportDelivery'
+pull_json files/l11-acceptance/ink-export-marker-destroy-evidence.json "$EVIDENCE/ink-export-marker-destroy-evidence.json" || {
+  record "ink marker destroy evidence missing"
+  FAIL=1
+}
+if [ -s "$EVIDENCE/ink-export-marker-destroy-evidence.json" ]; then
+  if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d["callbackReceiverWasActivity"] and d["markerEmptyAfterDestroy"] and not d["destroyedInstanceReachable"] else 1)' "$EVIDENCE/ink-export-marker-destroy-evidence.json"; then
+    record "ink marker destroy: receiver=activity, entry empty after destroy"
+  else
+    record "ink marker destroy evidence assertions failed"
+    FAIL=1
+  fi
+fi
+
+adb shell pm clear com.pim.app >/dev/null 2>&1 || true
 run_instrument photo-theme-pixels \
   'com.pim.app.notes.L11PhotoThemePixelAcceptanceTest#photoPixelsStayExactWhenFollowSystemLightAndDarkSurroundingsChange'
 pull_json files/l11-acceptance/photo-theme-evidence.json "$EVIDENCE/photo-theme-evidence.json" || {

@@ -136,6 +136,65 @@ class P02PhoneUsageAcceptanceTest {
         composeTestRule.onNodeWithTag("mobile-usage-session-session-1").assertIsDisplayed()
     }
 
+    @Test
+    fun mixedSourceDayKeepsEventAppOutOfFallbackRows() {
+        val session = item("session-1", "session", durationSeconds = 60)
+        val fallback = item("fallback-1", "fallback", durationSeconds = 30)
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            summary = summary(totalSeconds = 90, fallbackSeconds = 30).copy(
+                appRanking = listOf(
+                    MobileAppUsageSummaryDto(
+                        categoryName = null,
+                        displayName = "Synthetic app",
+                        foregroundSeconds = 90,
+                        lastUsedAt = null,
+                        launchCount = 1,
+                        packageName = "synthetic.app",
+                        sessionCount = 1,
+                        share = 1.0,
+                        source = "events",
+                    ),
+                ),
+            ),
+            timeline = timeline(
+                items = listOf(session, fallback),
+                sessions = listOf(session),
+                fallbackSummaries = listOf(fallback),
+            ),
+        )
+
+        render(state(day))
+
+        composeTestRule.onNodeWithTag("mobile-usage-fallback-notice")
+            .assertTextContains("含时长汇总", substring = true)
+        composeTestRule.onNodeWithTag("mobile-usage-fallback-total")
+            .assertTextContains("30秒", substring = true)
+        composeTestRule.onNodeWithText("约1分30秒", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("mobile-usage-session-time-session-1")
+            .assertTextContains("11-01 10:00–10:01", substring = true)
+    }
+
+    @Test
+    fun fallbackFirstPageWithServerSessionsIsNotLabelledFallbackOnly() {
+        val fallback = item("fallback-1", "fallback", durationSeconds = 30)
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            summary = summary(totalSeconds = 30, fallbackSeconds = 30),
+            timeline = timeline(
+                items = listOf(fallback),
+                sessions = emptyList(),
+                fallbackSummaries = listOf(fallback),
+            ).copy(hasMore = true, sessionTotalCount = 1),
+        )
+
+        render(state(day))
+
+        composeTestRule.onNodeWithTag("mobile-usage-fallback-notice")
+            .assertTextContains("含时长汇总", substring = true)
+        composeTestRule.onNodeWithText("仅有时长汇总").assertDoesNotExist()
+    }
+
     private fun render(state: MobileUsageHistoryUiState, onLoadMore: (LocalDate) -> Unit = {}) {
         composeTestRule.setContent {
             PimTheme {

@@ -16,6 +16,7 @@ import java.lang.reflect.Proxy
 import java.time.LocalDate
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -572,6 +573,701 @@ class MobileUsageHistoryTest {
             assertEquals(2, firstDayState.timeline!!.page)
             assertEquals(3, firstDayState.timeline!!.items.size)
             assertFalse(viewModel.state.value.days.any { it.loadingMore })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun allDeviceCumulativeUsesSummaryTotalInsteadOfThePagedTimelineCap() = runTest {
+        val date = "2026-11-01"
+        val api = apiProxy { method, args ->
+            when (method.name) {
+                "getMobileSummary" -> MobileUsageSummaryResponseApiResponse(
+                    0,
+                    summary(date, totalSeconds = 501, fallbackSeconds = 0),
+                    "ok",
+                    "now",
+                )
+                "getMobileTimeline" -> {
+                    val page = args[2] as Int
+                    val items = (1..MOBILE_USAGE_HISTORY_PAGE_SIZE).map { index ->
+                        item("page-$page-$index", "session", durationSeconds = 1)
+                    }
+                    MobileTimelineResponseApiResponse(
+                        0,
+                        MobileTimelineResponse(
+                            date = date,
+                            deviceId = "device-a",
+                            fallbackSummaries = emptyList(),
+                            fallbackTotalCount = 0,
+                            generatedAt = "2026-11-02T00:00:00Z",
+                            hasMore = true,
+                            items = items,
+                            page = page,
+                            pageSize = MOBILE_USAGE_HISTORY_PAGE_SIZE,
+                            sessionTotalCount = 501,
+                            sessions = items,
+                            totalCount = 501,
+                            truncated = true,
+                        ),
+                        "ok",
+                        "now",
+                    )
+                }
+                else -> error("Unexpected API call ${method.name}")
+            }
+        }
+
+        val day = MobileUsageHistoryRepository(FakeTransport(session(ownerA, 1), api)).loadAllDeviceDay(
+            session(ownerA, 1),
+            LocalDate.parse(date),
+            listOf(device("device-a", "Phone A")),
+        )
+
+        val total = day.deviceTotals.single()
+        assertEquals(501L, total.totalSeconds)
+        assertEquals(500L, total.eventSeconds)
+        assertTrue(total.truncated)
+        assertNull(total.error)
+    }
+
+    @Test
+    fun mixedSourceSameAppKeepsNinetySecondEventRowOutOfFallbackSection() {
+        val session = item("session-1", "session", durationSeconds = 60)
+        val fallback = item("fallback-1", "fallback", durationSeconds = 30)
+        val mixedSummary = summary("2026-11-01", totalSeconds = 90, fallbackSeconds = 30).copy(
+            appRanking = listOf(
+                MobileAppUsageSummaryDto(
+                    categoryName = null,
+                    displayName = "Synthetic app",
+                    foregroundSeconds = 90,
+                    lastUsedAt = null,
+                    launchCount = 1,
+                    packageName = "synthetic.app",
+                    sessionCount = 1,
+                    share = 1.0,
+                    source = "events",
+                ),
+            ),
+        )
+
+        val sections = mobileUsageDaySections(
+            mixedSummary,
+            timeline("2026-11-01", 1, hasMore = false).copy(
+                items = listOf(session, fallback),
+                fallbackSummaries = listOf(fallback),
+                sessions = listOf(session),
+                totalCount = 2,
+                sessionTotalCount = 1,
+                fallbackTotalCount = 1,
+            ),
+        )
+
+        assertEquals("events", mixedSummary.appRanking.single().source)
+        assertEquals(90L, mixedSummary.appRanking.single().foregroundSeconds)
+        assertEquals(30L, sections.fallbackSeconds)
+        assertTrue(sections.fallbackApps.isEmpty())
+        assertEquals(60L, sections.eventSessions.single().durationSeconds)
+        assertFalse(sections.fallbackOnly)
+    }
+
+    @Test
+    fun pureEventDayKeepsNoFallbackSection() {
+        val session = item("session-1", "session", durationSeconds = 60)
+        val sections = mobileUsageDaySections(
+            summary("2026-11-01", totalSeconds = 60, fallbackSeconds = 0),
+            timeline(
+                "2026-11-01",
+                1,
+                hasMore = false,
+                fallbackDurationSeconds = 0,
+            ).copy(
+                items = listOf(session),
+                fallbackSummaries = emptyList(),
+                sessions = listOf(session),
+                totalCount = 1,
+                sessionTotalCount = 1,
+                fallbackTotalCount = 0,
+            ),
+        )
+
+        assertFalse(sections.hasFallback)
+        assertTrue(sections.fallbackApps.isEmpty())
+        assertEquals(0L, sections.fallbackSeconds)
+        assertEquals(1, sections.eventSessions.size)
+        assertEquals("events", sections.eventSessions.single().source)
+    }
+
+    @Test
+    fun laterPageEventsPreventFallbackOnlyNoticeOnFirstPage() {
+        val fallback = item("fallback-1", "fallback", durationSeconds = 30)
+        val sections = mobileUsageDaySections(
+            summary("2026-11-01", totalSeconds = 30, fallbackSeconds = 30),
+            timeline(
+                "2026-11-01",
+                1,
+                hasMore = true,
+                eventDurationSeconds = 0,
+                fallbackDurationSeconds = 30,
+                sessionOnFirstPage = false,
+            ).copy(
+                items = listOf(fallback),
+                fallbackSummaries = listOf(fallback),
+                sessions = emptyList(),
+                totalCount = 31,
+                sessionTotalCount = 1,
+                fallbackTotalCount = 1,
+            ),
+        )
+
+        assertFalse(sections.fallbackOnly)
+        assertEquals(30L, sections.fallbackSeconds)
+        assertEquals(listOf("synthetic.app"), sections.fallbackApps.map { it.packageName })
+        assertEquals(30L, sections.fallbackApps.single().seconds)
+    }
+
+    @Test
+    fun allDeviceFirstFailureShowsReasonOnThatDeviceAndStillLoadsOthers() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        if (deviceId == "device-a") throw IllegalStateException("device a summary failed")
+                        MobileUsageSummaryResponseApiResponse(
+                            0,
+                            summary(date, totalSeconds = 90, fallbackSeconds = 0, deviceId = deviceId),
+                            "ok",
+                            "now",
+                        )
+                    }
+                    "getMobileTimeline" -> MobileTimelineResponseApiResponse(
+                        0,
+                        timeline(
+                            date,
+                            1,
+                            hasMore = false,
+                            deviceId = args[1] as String,
+                            eventDurationSeconds = 90,
+                            fallbackDurationSeconds = 0,
+                        ),
+                        "ok",
+                        "now",
+                    )
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            val day = viewModel.state.value.days.single()
+            val failed = day.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(0L, failed.totalSeconds)
+            assertTrue(failed.error.orEmpty().contains("device a summary failed"))
+            assertEquals(90L, day.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun allDeviceRefreshFailurePreservesThatDeviceAndUpdatesSuccessfulDevice() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var deviceATotal = 60L
+            var deviceBTotal = 90L
+            var failDeviceA = false
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        if (deviceId == "device-a" && failDeviceA) {
+                            throw IllegalStateException("device a summary timeout")
+                        }
+                        val total = if (deviceId == "device-a") deviceATotal else deviceBTotal
+                        MobileUsageSummaryResponseApiResponse(
+                            0,
+                            summary(date, totalSeconds = total, fallbackSeconds = 0, deviceId = deviceId),
+                            "ok",
+                            "now",
+                        )
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        val total = if (deviceId == "device-a") deviceATotal else deviceBTotal
+                        MobileTimelineResponseApiResponse(
+                            0,
+                            timeline(
+                                date,
+                                1,
+                                hasMore = false,
+                                deviceId = deviceId,
+                                eventDurationSeconds = total,
+                                fallbackDurationSeconds = 0,
+                            ),
+                            "ok",
+                            "now",
+                        )
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            val initial = viewModel.state.value.days.single()
+            assertEquals(60L, initial.deviceTotals.first { it.deviceId == "device-a" }.totalSeconds)
+            assertEquals(90L, initial.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+
+            failDeviceA = true
+            deviceBTotal = 120L
+            viewModel.refresh()
+            runCurrent()
+
+            val failed = viewModel.state.value.days.single()
+            val deviceA = failed.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(60L, deviceA.totalSeconds)
+            assertEquals(60L, deviceA.eventSeconds)
+            assertTrue(deviceA.error.orEmpty().contains("device a summary timeout"))
+            assertEquals(120L, failed.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun allDeviceLaterPageFailureKeepsPreviousDeviceCumulative() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var failSecondPage = false
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        val total = if (deviceId == "device-a") 60L else 90L
+                        MobileUsageSummaryResponseApiResponse(
+                            0,
+                            summary(date, totalSeconds = total, fallbackSeconds = 0, deviceId = deviceId),
+                            "ok",
+                            "now",
+                        )
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        if (deviceId == "device-b") {
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                timeline(
+                                    date,
+                                    1,
+                                    hasMore = false,
+                                    deviceId = deviceId,
+                                    eventDurationSeconds = 90,
+                                    fallbackDurationSeconds = 0,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        } else {
+                            val page = args[2] as Int
+                            if (page == 2 && failSecondPage) throw IllegalStateException("device a page two timeout")
+                            val count = if (page == 1) 50 else 10
+                            val items = (1..count).map { index ->
+                                item("device-a-$page-$index", "session", durationSeconds = 1)
+                            }
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                MobileTimelineResponse(
+                                    date = date,
+                                    deviceId = "device-a",
+                                    fallbackSummaries = emptyList(),
+                                    fallbackTotalCount = 0,
+                                    generatedAt = "2026-11-02T00:00:00Z",
+                                    hasMore = page == 1,
+                                    items = items,
+                                    page = page,
+                                    pageSize = MOBILE_USAGE_HISTORY_PAGE_SIZE,
+                                    sessionTotalCount = 60,
+                                    sessions = items,
+                                    totalCount = 60,
+                                    truncated = page == 1,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(60L, viewModel.state.value.days.single().deviceTotals
+                .first { it.deviceId == "device-a" }.totalSeconds)
+
+            failSecondPage = true
+            viewModel.refresh()
+            runCurrent()
+
+            val failed = viewModel.state.value.days.single()
+            val deviceA = failed.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(60L, deviceA.totalSeconds)
+            assertTrue(deviceA.error.orEmpty().contains("device a page two timeout"))
+            assertEquals(90L, failed.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun allDeviceCardRetryRecoversFailedDeviceWithoutClearingOtherDevices() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var failDeviceA = false
+            var deviceATotal = 60L
+            var deviceBTotal = 90L
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        if (deviceId == "device-a" && failDeviceA) {
+                            throw IllegalStateException("device a summary timeout")
+                        }
+                        val total = if (deviceId == "device-a") deviceATotal else deviceBTotal
+                        MobileUsageSummaryResponseApiResponse(
+                            0,
+                            summary(date, totalSeconds = total, fallbackSeconds = 0, deviceId = deviceId),
+                            "ok",
+                            "now",
+                        )
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        val total = if (deviceId == "device-a") deviceATotal else deviceBTotal
+                        MobileTimelineResponseApiResponse(
+                            0,
+                            timeline(
+                                date,
+                                1,
+                                hasMore = false,
+                                deviceId = deviceId,
+                                eventDurationSeconds = total,
+                                fallbackDurationSeconds = 0,
+                            ),
+                            "ok",
+                            "now",
+                        )
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            failDeviceA = true
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(60L, viewModel.state.value.days.single().deviceTotals
+                .first { it.deviceId == "device-a" }.totalSeconds)
+
+            failDeviceA = false
+            deviceATotal = 75L
+            deviceBTotal = 150L
+            viewModel.loadMore(LocalDate.parse(date))
+            runCurrent()
+
+            val recovered = viewModel.state.value.days.single()
+            val deviceA = recovered.deviceTotals.first { it.deviceId == "device-a" }
+            assertNull(deviceA.error)
+            assertEquals(75L, deviceA.totalSeconds)
+            assertEquals(150L, recovered.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadMoreDuringRefreshCancelsRefreshAndEndsPageLoadingOnSuccess() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            var summaryMode = "ok"
+            var pendingRefreshSummary: Continuation<Any?>? = null
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(
+                        0,
+                        listOf(device("device-a", "Phone A")),
+                        "ok",
+                        "now",
+                    )
+                    "getMobileSummary" -> {
+                        if (summaryMode == "suspend") {
+                            summaryMode = "ok"
+                            pendingRefreshSummary = args.last() as Continuation<Any?>
+                            COROUTINE_SUSPENDED
+                        } else {
+                            MobileUsageSummaryResponseApiResponse(0, summary(date), "ok", "now")
+                        }
+                    }
+                    "getMobileTimeline" -> {
+                        val page = args[2] as Int
+                        MobileTimelineResponseApiResponse(0, timeline(date, page), "ok", "now")
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setDevice("device-a")
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(1, viewModel.state.value.days.single().timeline!!.page)
+
+            summaryMode = "suspend"
+            viewModel.refresh()
+            runCurrent()
+            assertTrue(pendingRefreshSummary != null)
+            assertTrue(viewModel.state.value.loading)
+
+            viewModel.loadMore(LocalDate.parse(date))
+            runCurrent()
+
+            val loaded = viewModel.state.value.days.single().timeline!!
+            assertEquals(2, loaded.page)
+            assertEquals(3, loaded.items.size)
+            assertFalse(viewModel.state.value.loading)
+            assertFalse(viewModel.state.value.days.single().loadingMore)
+            assertNull(viewModel.state.value.days.single().error)
+            pendingRefreshSummary?.resumeWith(Result.failure(CancellationException("superseded")))
+            runCurrent()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadMoreDuringRefreshCancelsRefreshAndKeepsContentWhenPageFails() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            var summaryMode = "ok"
+            var pendingRefreshSummary: Continuation<Any?>? = null
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(
+                        0,
+                        listOf(device("device-a", "Phone A")),
+                        "ok",
+                        "now",
+                    )
+                    "getMobileSummary" -> {
+                        if (summaryMode == "suspend") {
+                            summaryMode = "ok"
+                            pendingRefreshSummary = args.last() as Continuation<Any?>
+                            COROUTINE_SUSPENDED
+                        } else {
+                            MobileUsageSummaryResponseApiResponse(0, summary(date), "ok", "now")
+                        }
+                    }
+                    "getMobileTimeline" -> {
+                        val page = args[2] as Int
+                        if (page == 2) throw IllegalStateException("page two timeout")
+                        MobileTimelineResponseApiResponse(0, timeline(date, page), "ok", "now")
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setDevice("device-a")
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            summaryMode = "suspend"
+            viewModel.refresh()
+            runCurrent()
+            assertTrue(pendingRefreshSummary != null)
+
+            viewModel.loadMore(LocalDate.parse(date))
+            runCurrent()
+
+            val day = viewModel.state.value.days.single()
+            assertEquals(listOf("synthetic-1", "synthetic-2"), day.timeline!!.items.map { it.id })
+            assertTrue(day.error.orEmpty().contains("page two timeout"))
+            assertEquals(MobileUsageDayRetry.MORE, day.retry)
+            assertFalse(viewModel.state.value.loading)
+            assertFalse(day.loadingMore)
+            pendingRefreshSummary?.resumeWith(Result.failure(CancellationException("superseded")))
+            runCurrent()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun dayRetryDuringRefreshCancelsRefreshAndEndsLoadingOnSuccess() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            var summaryMode = "fail"
+            var pendingRefreshSummary: Continuation<Any?>? = null
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(
+                        0,
+                        listOf(device("device-a", "Phone A")),
+                        "ok",
+                        "now",
+                    )
+                    "getMobileSummary" -> {
+                        when (summaryMode) {
+                            "fail" -> throw IllegalStateException("first summary timeout")
+                            "suspend" -> {
+                                summaryMode = "ok"
+                                pendingRefreshSummary = args.last() as Continuation<Any?>
+                                COROUTINE_SUSPENDED
+                            }
+                            else -> MobileUsageSummaryResponseApiResponse(0, summary(date), "ok", "now")
+                        }
+                    }
+                    "getMobileTimeline" -> MobileTimelineResponseApiResponse(
+                        0,
+                        timeline(date, 1, hasMore = false),
+                        "ok",
+                        "now",
+                    )
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setDevice("device-a")
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(MobileUsageDayRetry.DAY, viewModel.state.value.days.single().retry)
+
+            summaryMode = "suspend"
+            viewModel.refresh()
+            runCurrent()
+            assertTrue(pendingRefreshSummary != null)
+
+            viewModel.loadMore(LocalDate.parse(date))
+            runCurrent()
+
+            val day = viewModel.state.value.days.single()
+            assertNull(day.error)
+            assertNull(day.retry)
+            assertEquals("2026-11-01", day.summary!!.date)
+            assertFalse(viewModel.state.value.loading)
+            assertFalse(day.loadingMore)
+            pendingRefreshSummary?.resumeWith(Result.failure(CancellationException("superseded")))
+            runCurrent()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun dayRetryDuringRefreshCancelsRefreshAndEndsLoadingWhenRetryFails() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            var summaryMode = "fail"
+            var pendingRefreshSummary: Continuation<Any?>? = null
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(
+                        0,
+                        listOf(device("device-a", "Phone A")),
+                        "ok",
+                        "now",
+                    )
+                    "getMobileSummary" -> {
+                        when (summaryMode) {
+                            "fail" -> throw IllegalStateException("first summary timeout")
+                            "suspend" -> {
+                                summaryMode = "retry-fail"
+                                pendingRefreshSummary = args.last() as Continuation<Any?>
+                                COROUTINE_SUSPENDED
+                            }
+                            "retry-fail" -> throw IllegalStateException("retry summary timeout")
+                            else -> MobileUsageSummaryResponseApiResponse(0, summary(date), "ok", "now")
+                        }
+                    }
+                    "getMobileTimeline" -> MobileTimelineResponseApiResponse(
+                        0,
+                        timeline(date, 1, hasMore = false),
+                        "ok",
+                        "now",
+                    )
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setDevice("device-a")
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(MobileUsageDayRetry.DAY, viewModel.state.value.days.single().retry)
+
+            summaryMode = "suspend"
+            viewModel.refresh()
+            runCurrent()
+            assertTrue(pendingRefreshSummary != null)
+
+            viewModel.loadMore(LocalDate.parse(date))
+            runCurrent()
+
+            val day = viewModel.state.value.days.single()
+            assertTrue(day.error.orEmpty().contains("retry summary timeout"))
+            assertEquals(MobileUsageDayRetry.DAY, day.retry)
+            assertFalse(viewModel.state.value.loading)
+            assertFalse(day.loadingMore)
+            pendingRefreshSummary?.resumeWith(Result.failure(CancellationException("superseded")))
+            runCurrent()
         } finally {
             Dispatchers.resetMain()
         }

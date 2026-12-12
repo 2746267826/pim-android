@@ -1,5 +1,6 @@
 package com.pim.core.network
 
+import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.pim.core.auth.AuthRefreshOperation
 import com.pim.core.auth.AuthRefreshResult
 import com.pim.core.auth.AuthSessionSnapshot
@@ -7,6 +8,9 @@ import com.pim.core.auth.AuthSessionStore
 import com.pim.core.auth.AuthTokens
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSessionCommitResult
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -19,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import retrofit2.Retrofit
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -350,6 +355,7 @@ class BoundUploadSessionTest {
         listOf(
             "/api/v1/status",
             "/api/v1/mobile/summary?date=2026-11-01",
+            "/api/v1/mobile/timeline?date=2026-11-01&deviceId=device-a&page=1&pageSize=50",
             "/api/v1/calendar/tasks?page=1",
             "/api/v1/calendar/task-books",
             "/api/v1/calendar/reminders",
@@ -404,6 +410,86 @@ class BoundUploadSessionTest {
                 request("/api/v1/mobile/location/analytics/segments/segment-1")
             )
         )
+        assertFalse(
+            BoundUploadRoute.NativeWorkbench.permits(
+                request("/api/v1/mobile/timeline", method = "POST")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeWorkbench.permits(
+                request("/api/v1/mobile/timeline/")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeWorkbench.permits(
+                request("/api/v1/mobile/timeline/extra")
+            )
+        )
+    }
+
+    @Test
+    fun nativeWorkbenchTransportAllowsOnlyGetMobileTimelineThroughBoundAccount() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    {
+                      "code": 0,
+                      "message": "ok",
+                      "timestamp": "2026-11-01T00:00:00Z",
+                      "data": {
+                        "date": "2026-11-01",
+                        "fallbackSummaries": [],
+                        "generatedAt": "2026-11-01T00:00:00Z",
+                        "items": [],
+                        "sessions": []
+                      }
+                    }
+                    """.trimIndent()
+                )
+        )
+        val client = boundClient(BoundUploadRoute.NativeWorkbench, gate)
+        val api = Retrofit.Builder()
+            .baseUrl(PimServerEndpoints.apiBaseUrlForTrustedOrigin(serverIdentity).toString())
+            .client(client)
+            .addConverterFactory(
+                Json { ignoreUnknownKeys = true }
+                    .asConverterFactory("application/json".toMediaType())
+            )
+            .build()
+            .create(ApiService::class.java)
+
+        val response = api.getMobileTimeline(
+            date = "2026-11-01",
+            deviceId = "device-a",
+            page = 1,
+            pageSize = 50,
+        )
+
+        assertEquals(0, response.code)
+        assertEquals("2026-11-01", response.data?.date)
+        val recorded = server.takeRequest()
+        assertEquals("GET", recorded.method)
+        assertEquals("/api/v1/mobile/timeline", recorded.requestUrl!!.encodedPath)
+        assertEquals("2026-11-01", recorded.requestUrl!!.queryParameter("date"))
+        assertEquals("device-a", recorded.requestUrl!!.queryParameter("deviceId"))
+        assertEquals("1", recorded.requestUrl!!.queryParameter("page"))
+        assertEquals("50", recorded.requestUrl!!.queryParameter("pageSize"))
+        assertEquals("Bearer access-a", recorded.getHeader("Authorization"))
+
+        val samePathPost = Request.Builder()
+            .url(server.url("/api/v1/mobile/timeline?date=2026-11-01"))
+            .post("{}".toRequestBody())
+            .build()
+        try {
+            client.newCall(samePathPost).execute().close()
+            fail("POST on the mobile timeline path must be rejected before network")
+        } catch (_: UploadSessionChangedException) {
+        }
+        assertEquals(1, server.requestCount)
+        assertFalse(BoundUploadRoute.NativeWorkbench.permits(samePathPost))
     }
 
     private fun uploadRequest(): Request = Request.Builder()

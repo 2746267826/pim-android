@@ -1,7 +1,16 @@
 package com.pim.app.ui.tracks
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.test.core.app.ApplicationProvider
+import com.pim.app.TestPimApp
 import com.pim.app.nativework.NativeWorkbenchSession
 import com.pim.app.nativework.NativeWorkbenchTransport
+import com.pim.app.nativework.BoundNativeWorkbenchTransport
+import com.pim.core.auth.AuthRefreshOperation
+import com.pim.core.auth.AuthRefreshResult
+import com.pim.core.auth.SecurePreferencesFactory
+import com.pim.core.auth.TokenManager
 import com.pim.core.contract.DeviceListDto
 import com.pim.core.contract.DeviceListDtoIReadOnlyListApiResponse
 import com.pim.core.contract.MobileAppUsageSummaryDto
@@ -11,23 +20,45 @@ import com.pim.core.contract.MobileTimelineResponseApiResponse
 import com.pim.core.contract.MobileUsageSummaryResponse
 import com.pim.core.contract.MobileUsageSummaryResponseApiResponse
 import com.pim.core.network.ApiService
+import com.pim.core.network.ApiClientProvider
+import com.pim.core.network.AuthInterceptor
+import com.pim.core.network.AuthRefreshCoordinator
 import com.pim.core.network.BoundUploadSession
+import com.pim.core.network.UploadSessionChangedException
+import com.pim.core.settings.PimServerEndpoints
+import com.pim.core.settings.ServerSettingsStore
 import java.lang.reflect.Proxy
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 class MobileUsageHistoryTest {
     private val ownerA = "11111111-1111-4111-8111-111111111111"
@@ -667,7 +698,7 @@ class MobileUsageHistoryTest {
         assertEquals("events", mixedSummary.appRanking.single().source)
         assertEquals(90L, mixedSummary.appRanking.single().foregroundSeconds)
         assertEquals(30L, sections.fallbackSeconds)
-        assertTrue(sections.fallbackApps.isEmpty())
+        assertEquals(listOf(30L), sections.fallbackApps.map { it.seconds })
         assertEquals(60L, sections.eventSessions.single().durationSeconds)
         assertFalse(sections.fallbackOnly)
     }
@@ -1406,4 +1437,153 @@ class MobileUsageHistoryTest {
         source = if (kind == "fallback") "fallback" else "events",
         start = "2026-11-01T10:00:00Z",
     )
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = TestPimApp::class)
+class MobileUsageHistoryProductionTransportTest {
+    private lateinit var server: MockWebServer
+    private lateinit var transport: BoundNativeWorkbenchTransport
+    private lateinit var binding: BoundUploadSession
+    private lateinit var authInterceptor: AuthInterceptor
+
+    private val ownerId = "11111111-1111-4111-8111-111111111111"
+
+    @Before
+    fun setUp() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        server = MockWebServer()
+        server.start()
+        val preferences: SharedPreferences = context.getSharedPreferences(
+            "p02-mobile-timeline-transport-" + System.nanoTime(),
+            Context.MODE_PRIVATE,
+        )
+        val tokenManager = TokenManager(TestPreferencesFactory(preferences))
+        val settingsStore = ServerSettingsStore(context, tokenManager)
+        settingsStore.setBaseUrl(server.url("/api/v1/").toString())
+        val serverIdentity = PimServerEndpoints.from(settingsStore.getBaseUrl()).trustedOrigin
+        assertTrue(
+            tokenManager.saveOwned(
+                accessToken = "bound-access-token",
+                refreshToken = "bound-refresh-token",
+                expiresAtUtcMillis = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(1),
+                serverIdentity = serverIdentity,
+                ownerId = ownerId,
+                ownerName = "P02 owner",
+            ),
+        )
+        binding = BoundUploadSession(serverIdentity, ownerId)
+        authInterceptor = AuthInterceptor(
+            tokenManager,
+            AuthRefreshCoordinator(
+                tokenManager,
+                AuthRefreshOperation { _, _ -> AuthRefreshResult.Rejected },
+            ),
+            settingsStore,
+        )
+        transport = BoundNativeWorkbenchTransport(
+            tokenManager,
+            ApiClientProvider(
+                okHttpClient = OkHttpClient.Builder().addInterceptor(authInterceptor).build(),
+                json = Json { ignoreUnknownKeys = true },
+                settingsStore = settingsStore,
+            ),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    @Test
+    fun nativeWorkbenchTransportSendsTimelineGetWithBoundTokenAndRejectsOtherShapes() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """
+                    {
+                      "code": 0,
+                      "message": "ok",
+                      "timestamp": "2026-11-01T00:00:00Z",
+                      "data": {
+                        "date": "2026-11-01",
+                        "deviceId": "device-a",
+                        "fallbackSummaries": [],
+                        "fallbackTotalCount": 0,
+                        "generatedAt": "2026-11-01T00:00:00Z",
+                        "hasMore": false,
+                        "items": [],
+                        "page": 1,
+                        "pageSize": 50,
+                        "sessionTotalCount": 0,
+                        "sessions": [],
+                        "totalCount": 0,
+                        "truncated": false
+                      }
+                    }
+                    """.trimIndent(),
+                ),
+        )
+        val api = transport.apiFor(checkNotNull(transport.currentSession()))
+
+        val response = api.getMobileTimeline(
+            date = "2026-11-01",
+            deviceId = "device-a",
+            page = 1,
+            pageSize = MOBILE_USAGE_HISTORY_PAGE_SIZE,
+        )
+
+        assertEquals(0, response.code)
+        assertEquals("2026-11-01", response.data?.date)
+        val recorded = server.takeRequest(15, TimeUnit.SECONDS)
+        assertNotNull(recorded)
+        assertEquals("GET", recorded!!.method)
+        assertEquals("/api/v1/mobile/timeline", recorded.requestUrl!!.encodedPath)
+        assertEquals("2026-11-01", recorded.requestUrl!!.queryParameter("date"))
+        assertEquals("device-a", recorded.requestUrl!!.queryParameter("deviceId"))
+        assertEquals("1", recorded.requestUrl!!.queryParameter("page"))
+        assertEquals("50", recorded.requestUrl!!.queryParameter("pageSize"))
+        assertEquals("Bearer bound-access-token", recorded.getHeader("Authorization"))
+        assertEquals(1, server.requestCount)
+
+        val guardedClient = OkHttpClient.Builder()
+            .addInterceptor(nativeWorkbenchTagInterceptor())
+            .addInterceptor(authInterceptor)
+            .build()
+        val rejectedRequests = listOf(
+            Request.Builder()
+                .url(server.url("/api/v1/mobile/timeline?date=2026-11-01"))
+                .post("{}".toRequestBody())
+                .build(),
+            Request.Builder().url(server.url("/api/v1/mobile/timeline/")).build(),
+            Request.Builder().url(server.url("/api/v1/mobile/timeline/extra")).build(),
+        )
+        rejectedRequests.forEach { request ->
+            try {
+                guardedClient.newCall(request).execute().close()
+                fail("${request.method} ${request.url.encodedPath} must be rejected before network")
+            } catch (_: UploadSessionChangedException) {
+            }
+        }
+        assertEquals(1, server.requestCount)
+    }
+
+    private fun nativeWorkbenchTagInterceptor(): Interceptor {
+        val routeClass = Class.forName("com.pim.core.network.BoundUploadRoute")
+        val nativeWorkbench = routeClass.enumConstants
+            .first { (it as Enum<*>).name == "NativeWorkbench" }
+        val interceptorClass = Class.forName("com.pim.core.network.BoundUploadTagInterceptor")
+        val constructor = interceptorClass.getDeclaredConstructor(BoundUploadSession::class.java, routeClass)
+        constructor.isAccessible = true
+        return constructor.newInstance(binding, nativeWorkbench) as Interceptor
+    }
+}
+
+private class TestPreferencesFactory(
+    private val preferences: SharedPreferences,
+) : SecurePreferencesFactory {
+    override fun open(): SharedPreferences = preferences
 }

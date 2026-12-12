@@ -111,8 +111,7 @@ class NativeNotesActivity : ComponentActivity() {
      * true only when the created document is confirmed gone.
      */
     private fun deleteCreatedDocument(uri: Uri): Boolean {
-        return runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
-            .getOrDefault(false)
+        return DocumentsContract.deleteDocument(contentResolver, uri)
     }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val id = model.consumeMaterialExport()

@@ -1134,7 +1134,7 @@ class NotesViewModel @Inject constructor(
         val revision = saved.get<Long>("exportInkRevision")
         clearPreparedInkExport()
         if (noteId == null || blockId == null || revision == null) {
-            if (runCatching { deleteCreated() }.getOrDefault(false)) {
+            if (runCatching { deleteCreated() }.onFailure { tell("删除调试:$it") }.getOrDefault(false)) {
                 tell("手写 PNG 导出失败：已无法确认要导出的手写块，本次新建的空文件已删除；原笔记保持不变。请重新导出")
             } else {
                 tell("手写 PNG 导出失败：已无法确认要导出的手写块，本次新建的空文件未能删除，可能留下一个空文件，请手动删除；原笔记保持不变")
@@ -1160,7 +1160,7 @@ class NotesViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                if (runCatching { deleteCreated() }.getOrDefault(false)) {
+                if (runCatching { deleteCreated() }.onFailure { tell("删除调试:$it") }.getOrDefault(false)) {
                     tell("手写 PNG 导出失败，本次新建的空文件已删除；原材料和本机笔记保持不变。请重试")
                 } else {
                     tell("手写 PNG 导出失败，本次新建的空文件未能删除，可能留下一个空的或不完整的文件，请手动删除；原材料和本机笔记保持不变")

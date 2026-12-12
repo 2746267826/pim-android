@@ -99,7 +99,9 @@ class L11ExportTestProvider : ContentProvider() {
     }
 
     private fun deleteByDocumentId(documentId: String?): Boolean {
+        DELETE_CALLS++
         if (documentId.isNullOrBlank() || documentId == ROOT_ID) return false
+        LAST_DELETE_ID = documentId
         val name = documentId.substringAfterLast('/')
         return runCatching { File(directory(), name).delete() }.getOrDefault(false)
     }
@@ -136,5 +138,7 @@ class L11ExportTestProvider : ContentProvider() {
 
     companion object {
         const val ROOT_ID = "root"
+        @Volatile var DELETE_CALLS = 0
+        @Volatile var LAST_DELETE_ID: String? = null
     }
 }

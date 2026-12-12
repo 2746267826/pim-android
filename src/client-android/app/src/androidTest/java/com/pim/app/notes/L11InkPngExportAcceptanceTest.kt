@@ -318,6 +318,8 @@ class L11InkPngExportAcceptanceTest {
                 modelBefore.message.value!!.contains("导出失败")
         }
 
+        assertEquals("provider must see a deleteDocument call", true, L11ExportTestProvider.DELETE_CALLS > 0)
+        assertEquals(target.name, L11ExportTestProvider.LAST_DELETE_ID?.substringAfterLast('/'))
         // Empty picker-created target must be gone from the parent directory.
         assertTrue("empty target must be deleted after write failure", !target.exists())
         val rowsAfter = mutableListOf<String>()

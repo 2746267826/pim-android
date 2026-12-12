@@ -1087,6 +1087,90 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun exportInkPng(note: NoteDocument, blockId: String, open: () -> java.io.OutputStream) {
+        mutableBusy.value = true
+        viewModelScope.launch {
+            try {
+                notes.exportInkPng(note, blockId, open)
+                tell("手写 PNG 已导出：PIM-ink-$blockId.png")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                tell("手写 PNG 导出失败；原材料和本机笔记保持不变。请重试")
+            } finally {
+                mutableBusy.value = false
+            }
+        }
+    }
+
+    /**
+     * Recreate-safe ink export: the pending identity lives in [saved] (SavedStateHandle), so it
+     * survives Activity recreation while the picker is open. On delivery, an in-memory document
+     * is preferred; otherwise the exact saved note/block is re-read from local storage. Any
+     * failure clears the identity and deletes the document the picker already created, so no
+     * empty target is left behind and nothing is written to another note.
+     */
+    fun prepareInkExport(note: NoteDocument, blockId: String) {
+        saved["exportInkNoteId"] = note.id
+        saved["exportInkBlockId"] = blockId
+        saved["exportInkRevision"] = note.revision
+    }
+
+    fun prepareInkExportIdentity(noteId: String, blockId: String, revision: Long?) {
+        saved["exportInkNoteId"] = noteId
+        saved["exportInkBlockId"] = blockId
+        if (revision != null) saved["exportInkRevision"] = revision
+    }
+
+    fun clearPreparedInkExport() {
+        saved.remove<String>("exportInkNoteId")
+        saved.remove<String>("exportInkBlockId")
+        saved.remove<Long>("exportInkRevision")
+    }
+
+    fun exportInkPngPrepared(open: () -> java.io.OutputStream?, fallback: NoteDocument?, deleteCreated: () -> Boolean) {
+        val noteId = saved.get<String>("exportInkNoteId")
+        val blockId = saved.get<String>("exportInkBlockId")
+        val revision = saved.get<Long>("exportInkRevision")
+        clearPreparedInkExport()
+        if (noteId == null || blockId == null || revision == null) {
+            if (runCatching { deleteCreated() }.getOrDefault(false)) {
+                tell("手写 PNG 导出失败：已无法确认要导出的手写块，本次新建的空文件已删除；原笔记保持不变。请重新导出")
+            } else {
+                tell("手写 PNG 导出失败：已无法确认要导出的手写块，本次新建的空文件未能删除，可能留下一个空文件，请手动删除；原笔记保持不变")
+            }
+            return
+        }
+        mutableBusy.value = true
+        viewModelScope.launch {
+            try {
+                val source = if (fallback != null && fallback.id == noteId && fallback.revision == revision) {
+                    fallback
+                } else {
+                    notes.readStoredNote(noteId).takeIf { it.revision == revision }
+                        ?: throw IllegalArgumentException("Saved note revision no longer exists")
+                }
+                val block = source.blocks.firstOrNull {
+                    it.string("id") == blockId && it.string("kind") == "ink"
+                } ?: throw IllegalArgumentException("The selected hand-written block no longer exists")
+                notes.exportInkPng(source, blockId) {
+                    checkNotNull(open()) { "Cannot write hand-written PNG" }
+                }
+                tell("手写 PNG 已导出：PIM-ink-$blockId.png")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (runCatching { deleteCreated() }.getOrDefault(false)) {
+                    tell("手写 PNG 导出失败，本次新建的空文件已删除；原材料和本机笔记保持不变。请重试")
+                } else {
+                    tell("手写 PNG 导出失败，本次新建的空文件未能删除，可能留下一个空的或不完整的文件，请手动删除；原材料和本机笔记保持不变")
+                }
+            } finally {
+                mutableBusy.value = false
+            }
+        }
+    }
+
     fun importDocument(open: () -> java.io.InputStream, onImported: (String) -> Unit = {}) {
         if (busy.value) return
         mutableBusy.value = true

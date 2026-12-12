@@ -62,6 +62,7 @@ fun PimRootScreen(
         }
         if (selected == PimDestination.Notes || selected == PimDestination.More) BackHandler { selected = PimDestination.Today }
         Scaffold(
+            modifier = Modifier.fillMaxSize().testTag("pim-root"),
             bottomBar = {
               if (!wide) {
                 PimBottomNavigation(

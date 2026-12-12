@@ -48,6 +48,7 @@ fun NativeNotesScreen(
     onPauseResume: () -> Unit, onFinish: (String) -> Unit,
     onPlaybackToggle: (RecordingSession) -> Unit, onPlaybackSeek: (RecordingSession, Long) -> Unit,
     onPlaybackRate: (Float) -> Unit, onExport: (NoteDocument) -> Unit,
+    onExportInk: (NoteDocument, String) -> Unit = { _, _ -> },
     onRetryMaterial: (String) -> Unit, onExportMaterial: (String) -> Unit,
     onImport: () -> Unit = {},
     onUndo: (String) -> Unit = {}, onRedo: (String) -> Unit = {},
@@ -367,8 +368,18 @@ fun NativeNotesScreen(
                                                 }
                                                 if (kotlin.math.abs(distance) > 1f) list.scrollBy(distance)
                                             } })
-                                        "photo" -> PhotoBlockView(photoFile(note.id, block.string("assetId")))
-                                        "ink" -> InkCard(block.string("id"), inkOf(block), preview || busy || committing) { ink ->
+                                        "photo" -> PhotoBlockView(
+                                            photoFile(note.id, block.string("assetId")),
+                                            testTag = "note-photo-$blockId",
+                                        )
+                                        "ink" -> InkCard(
+                                            blockId,
+                                            inkOf(block),
+                                            preview || busy || committing,
+                                            onExport = if (busy || committing) null else {
+                                                { afterInput { current -> onExportInk(current, blockId) } }
+                                            },
+                                        ) { ink ->
                                             onChange(note.id) { doc -> doc.replaceBlock(block.string("id")) { withInk(it, ink) } }
                                         }
                                         "legacyQuickNote" -> LegacyQuickNoteSourceBlock(block)

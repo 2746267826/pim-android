@@ -106,10 +106,15 @@ class L11ExportTestProvider : ContentProvider() {
     ): Int = 0
 
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
-        // DocumentsContract.deleteDocument routes here as "deleteDocument".
+        // DocumentsContract.deleteDocument calls METHOD_DELETE_DOCUMENT ("deleteDocument")
+        // with the document URI in extras[EXTRA_DOCUMENT_URI] on the documents authority URI.
         if (method == "deleteDocument") {
-            val documentId = arg ?: extras?.getString("documentId")
-            val deleted = if (documentId.isNullOrBlank()) {
+            val documentId = extras?.let { bundle ->
+                bundle.getString("documentId")
+                    ?: (bundle.getParcelable<Uri>("documentUri")?.lastPathSegment)
+                    ?: (bundle.getParcelable<Uri>("document")?.lastPathSegment)
+            } ?: arg
+            val deleted = if (documentId.isNullOrBlank() || documentId == ROOT_ID) {
                 false
             } else {
                 runCatching { File(directory(), documentId).delete() }.getOrDefault(false)

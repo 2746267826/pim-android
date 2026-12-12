@@ -9,7 +9,6 @@ import com.pim.core.auth.TokenManager
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.settings.ServerSettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -78,25 +77,12 @@ class UpdateCheckRealResponseTest {
     )
 
     @Test
-    fun `real response with newer android version yields update available`() {
-        runBlocking {
-        server.enqueue(
-            MockResponse()
-                .setResponseCode(200)
-                .setHeader("Content-Type", "application/json")
-                .setBody(
-                    """{"androidVersion":"2026.12.1201","androidUrl":"https://example.invalid/pim-1201.apk""" +
-                        """","windowsVersion":"2026.12.1201","windowsUrl":"https://example.invalid/pim.zip""" +
-                        """","shellAndroidVersion":null,"shellAndroidUrl":null,"shellWindowsVersion":null""" +
-                        """","shellWindowsUrl":null,"checkedAt":"2026-12-12T00:00:00Z","error":null}"""
-                )
-        )
+    fun `real response with newer android version yields update available`() = runTest {
+        server.enqueue(body("""{"androidVersion":"2026.12.1201","androidUrl":"https://example.invalid/pim-1201.apk","checkedAt":"2026-12-12T00:00:00Z","error":null}"""))
         val c = coordinator()
         c.checkNow(this)
         val s = c.state.value
-        if (s.status != UpdateStatus.UpdateAvailable) {
-            throw AssertionError("L12DIAG status=${s.status} latest=${s.latestVersion} url=${s.updateUrl} checkedAt=${s.lastTrustedCheckedAt} error=${s.error} hasUpdate=${s.hasUpdate}")
-        }
+        assertEquals(UpdateStatus.UpdateAvailable, s.status)
         assertEquals("2026.12.1201", s.latestVersion)
         assertEquals("https://example.invalid/pim-1201.apk", s.updateUrl)
         assertEquals("2026-12-12T00:00:00Z", s.lastTrustedCheckedAt)
@@ -109,7 +95,6 @@ class UpdateCheckRealResponseTest {
             "expected path ending with /api/client/shell/latest",
             requested!!.path.orEmpty().endsWith("/api/client/shell/latest"),
         )
-        }
     }
 
     @Test

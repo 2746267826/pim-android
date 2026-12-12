@@ -81,16 +81,25 @@ class AppMaintenanceDualServerTest {
     private lateinit var keepAliveViewModel: KeepAliveViewModel
     private lateinit var eventMuteViewModel: EventMuteViewModel
     private lateinit var server: MockWebServer
-    private lateinit var serverCert: okhttp3.tls.HeldCertificate
+    private lateinit var serverKeyPair: java.security.KeyPair
+    private lateinit var serverCert: java.security.cert.X509Certificate
     private lateinit var apiService: ApiService
 
     @Before fun setUp() {
         db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
         server = MockWebServer()
-        serverCert = okhttp3.tls.HeldCertificate.Builder()
-            .addSubjectAlternativeName("127.0.0.1")
-            .build()
-        server.useHttps(serverCert.sslContext(), false)
+        val kpg = java.security.KeyPairGenerator.getInstance("RSA")
+        kpg.initialize(2048)
+        serverKeyPair = kpg.generateKeyPair()
+        serverCert = selfSignedCertificate(serverKeyPair, "127.0.0.1")
+        val ks = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+        ks.load(null, null)
+        ks.setKeyEntry("server", serverKeyPair.private, null, arrayOf(serverCert))
+        val kmf = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm())
+        kmf.init(ks, null)
+        val sslCtx = javax.net.ssl.SSLContext.getInstance("TLS")
+        sslCtx.init(kmf.keyManagers, null, null)
+        server.useHttps(sslCtx, false)
         server.start()
     }
 
@@ -248,13 +257,17 @@ class AppMaintenanceDualServerTest {
             tokenManager
         )
         serverSettings.setBaseUrl(server.url("/api/v1/").toString())
+        val trustKs = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+        trustKs.load(null, null)
+        trustKs.setCertificateEntry("server", serverCert)
+        val tmf = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm())
+        tmf.init(trustKs)
+        val trustManager = tmf.trustManagers.filterIsInstance<javax.net.ssl.X509TrustManager>().first()
+        val tlsCtx = javax.net.ssl.SSLContext.getInstance("TLS")
+        tlsCtx.init(null, arrayOf(trustManager), null)
         val tlsClient = OkHttpClient.Builder()
-            .sslSocketFactory(
-                javax.net.ssl.SSLContext.getDefault().socketFactory,
-                okhttp3.tls.HandshakeCertificates.Builder()
-                    .addTrustedCertificate(serverCert.certificate())
-                    .build().trustManager
-            ).hostnameVerifier { _, _ -> true }.build()
+            .sslSocketFactory(tlsCtx.socketFactory, trustManager)
+            .hostnameVerifier { _, _ -> true }.build()
         apiService = ApiClientProvider(
             okHttpClient = tlsClient,
             json = Json { ignoreUnknownKeys = true },
@@ -398,6 +411,38 @@ class AppMaintenanceDualServerTest {
     }
 
     private fun prefsName(suffix: String) = "dual-maint-$suffix"
+
+    /** JCA 自签服务端证书（仅隔离测试用，CN 与 SAN 均指向 127.0.0.1）。 */
+    private fun selfSignedCertificate(keyPair: java.security.KeyPair, ip: String): java.security.cert.X509Certificate {
+        val alg = sun.security.x509.AlgorithmId.get("SHA256withRSA")
+        val name = sun.security.x509.X500Name("CN=$ip")
+        val serial = java.math.BigInteger.valueOf(System.nanoTime())
+        val notBefore = java.util.Date()
+        val notAfter = java.util.Date(notBefore.time + 365L * 24 * 3600 * 1000)
+        val validity = sun.security.x509.CertificateValidity(notBefore, notAfter)
+        val certInfo = sun.security.x509.X509CertInfo()
+        certInfo.set(sun.security.x509.X509CertInfo.VERSION, sun.security.x509.Version(sun.security.x509.Version.V3))
+        certInfo.set(sun.security.x509.X509CertInfo.SERIAL_NUMBER, sun.security.x509.CertificateSerialNumber(serial))
+        certInfo.set(sun.security.x509.X509CertInfo.SUBJECT, name)
+        certInfo.set(sun.security.x509.X509CertInfo.ISSUER, name)
+        certInfo.set(sun.security.x509.X509CertInfo.KEY, sun.security.x509.CertificateX509Key(keyPair.public))
+        certInfo.set(sun.security.x509.X509CertInfo.VALIDITY, validity)
+        certInfo.set(sun.security.x509.X509CertInfo.ALGORITHM_ID, sun.security.x509.CertificateAlgorithmId(alg))
+        // 以官方内部 API 组装扩展（含 SAN IP 与 BasicConstraints CA=false）。
+        val san = sun.security.x509.GeneralNames()
+        san.add(sun.security.x509.GeneralName(sun.security.x509.IPAddressName(ip)))
+        val extensions = sun.security.x509.Extensions()
+        extensions.add(sun.security.x509.SubjectAlternativeNameExtension(false, san))
+        extensions.add(sun.security.x509.BasicConstraintsExtension(false, -1))
+        val kuBits = sun.security.x509.KeyUsageExtension()
+        kuBits.set(sun.security.x509.KeyUsageExtension.DIGITAL_SIGNATURE, true)
+        kuBits.set(sun.security.x509.KeyUsageExtension.KEY_ENCIPHERMENT, true)
+        extensions.add(kuBits)
+        certInfo.set(sun.security.x509.X509CertInfo.EXTENSIONS, extensions)
+        val cert = sun.security.x509.X509CertImpl(certInfo)
+        cert.sign(keyPair.private, "SHA256withRSA")
+        return cert
+    }
 
     private fun newerBody() =
         "{\"androidVersion\":\"2999.01.9999\",\"androidUrl\":\"https://example.invalid/a.apk\",\"checkedAt\":\"2026-12-12T00:00:00Z\",\"error\":null}"

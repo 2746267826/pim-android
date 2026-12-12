@@ -69,6 +69,15 @@ class DiagnosticExportRepositoryTest {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val baseNow = 10_000_000L
+    private val q05Markers = listOf(
+        "Q05SYNTHETICBEARER7f3e",
+        "Q05SYNTHETICCOOKIE52d1",
+        "Q05SYNTHETICAPIKEY31c9",
+        "Q05SYNTHETICJWT9b2d",
+        "Q05SYNTHETICAUTH8e4a",
+        "Q05SYNTHETICTOKEN6c1f",
+        "Q05SYNTHETICPASSWORD4a7d"
+    )
     private val logNamePattern = Regex("""^logs/mobile-\d{4}-\d{2}-\d{2}\.jsonl$""")
     private val coreEntries = setOf(
         "manifest.json", "status.json", "settings.json",
@@ -118,7 +127,8 @@ class DiagnosticExportRepositoryTest {
             PolicyTransitionWriteFailure.None
         },
         usageTerminalLifecycleRepository: UsageTerminalLifecycleRepository? = null,
-        crashTraceStore: CrashTraceStore? = null
+        crashTraceStore: CrashTraceStore? = null,
+        appVersion: DiagnosticAppVersion = DiagnosticAppVersion("9.9.9-test", 909L)
     ): DiagnosticExportRepository {
         val actualPublish: (File, File) -> Unit = if (publish != null) publish else { tmp, final ->
             Files.move(tmp.toPath(), final.toPath())
@@ -143,7 +153,8 @@ class DiagnosticExportRepositoryTest {
             runtimeSnapshot = runtimeSnapshot,
             policyTransitionWriteFailure = policyTransitionWriteFailure,
             usageTerminalLifecycleRepository = usageTerminalLifecycleRepository,
-            crashTraceStore = crashTraceStore
+            crashTraceStore = crashTraceStore,
+            appVersionSnapshot = { appVersion }
         )
     }
 
@@ -282,6 +293,247 @@ class DiagnosticExportRepositoryTest {
         } finally {
             ledgerFile.delete()
             crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_legacyCrashTraceIsMarkedVersionBehindWithoutInventingVersion() = runTest {
+        val crashFile = File(context.cacheDir, "q05-legacy-crash.jsonl")
+        crashFile.delete()
+        val legacyOccurredAt = baseNow - 2L * 24L * 3600_000L
+        crashFile.writeText(
+            JSONObject()
+                .put("version", 1)
+                .put("occurredAtUtc", legacyOccurredAt)
+                .put("threadName", "main")
+                .put("threadId", 1)
+                .put("exceptionType", "com.pim.app.q05.Q05SyntheticCrash")
+                .put("message", "legacy synthetic crash")
+                .put("stackTrace", "com.pim.app.q05.Q05SyntheticCrash: legacy synthetic crash")
+                .put("stackTraceTruncated", false)
+                .toString() + "\n",
+            Charsets.UTF_8
+        )
+        val crashStore = CrashTraceStore(redactor, crashFile) { baseNow }
+
+        try {
+            val repo = createRepo(crashTraceStore = crashStore)
+            val result = repo.export(includeRecentLocations = false)
+
+            ZipFile(result.file).use { zip ->
+                val manifest = JSONObject(zip.readEntry("manifest.json")!!)
+                val crashTraces = manifest.getJSONObject("crashTraces")
+                assertEquals(1, crashTraces.getInt("count"))
+                assertTrue(crashTraces.getBoolean("versionBehind"))
+                assertEquals("behind", crashTraces.getString("versionStatus"))
+                assertEquals(1, crashTraces.getInt("versionBehindCount"))
+
+                val record = crashTraces.getJSONArray("records").getJSONObject(0)
+                assertEquals(1, record.getInt("recordFormatVersion"))
+                assertEquals(legacyOccurredAt, record.getLong("occurredAtUtc"))
+                assertEquals("behind", record.getString("versionStatus"))
+                assertEquals("app-version-not-recorded", record.getString("versionReason"))
+                assertTrue(record.isNull("appVersionName"))
+                assertTrue(record.isNull("appVersionCode"))
+                assertFalse(record.has("appVersion"))
+                assertEquals(1, manifest.getJSONObject("coreExport").getInt("crashTraceCount"))
+
+                val crashContent = zip.readEntry("crash-traces.jsonl")!!
+                assertTrue(crashContent.contains("com.pim.app.q05.Q05SyntheticCrash"))
+                assertFalse(crashContent.contains("\"appVersionName\""))
+            }
+        } finally {
+            crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_recordedVersionMatchingExportingAppIsNotMarkedBehind() = runTest {
+        val crashFile = File(context.cacheDir, "q05-versioned-crash.jsonl")
+        crashFile.delete()
+        crashFile.writeText(
+            listOf(
+                JSONObject()
+                    .put("version", 1)
+                    .put("occurredAtUtc", baseNow - 86_400_000L)
+                    .put("exceptionType", "com.pim.app.q05.Q05LegacyCrash")
+                    .put("message", "legacy")
+                    .toString(),
+                JSONObject()
+                    .put("version", 2)
+                    .put("occurredAtUtc", baseNow - 3_600_000L)
+                    .put("exceptionType", "com.pim.app.q05.Q05CurrentCrash")
+                    .put("appVersionName", "2.5.0")
+                    .put("appVersionCode", 25L)
+                    .put("message", "current")
+                    .toString()
+            ).joinToString("\n", postfix = "\n"),
+            Charsets.UTF_8
+        )
+        val crashStore = CrashTraceStore(redactor, crashFile) { baseNow }
+
+        try {
+            val repo = createRepo(
+                crashTraceStore = crashStore,
+                appVersion = DiagnosticAppVersion("2.5.0", 25L)
+            )
+            val result = repo.export(includeRecentLocations = false)
+
+            ZipFile(result.file).use { zip ->
+                val crashTraces = JSONObject(zip.readEntry("manifest.json")!!)
+                    .getJSONObject("crashTraces")
+                assertEquals("mixed", crashTraces.getString("versionStatus"))
+                assertEquals(1, crashTraces.getInt("versionBehindCount"))
+                assertEquals(1, crashTraces.getInt("versionCurrentCount"))
+                val records = crashTraces.getJSONArray("records")
+                assertEquals("behind", records.getJSONObject(0).getString("versionStatus"))
+                val current = records.getJSONObject(1)
+                assertEquals("current", current.getString("versionStatus"))
+                assertEquals("2.5.0", current.getString("appVersionName"))
+                assertEquals(25L, current.getLong("appVersionCode"))
+                assertEquals(2, current.getInt("recordFormatVersion"))
+            }
+        } finally {
+            crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_syntheticCredentialErrorIsRedactedInZipTextAndJson() = runTest {
+        val crashFile = File(context.cacheDir, "q05-synthetic-credential-crash.jsonl")
+        crashFile.delete()
+        crashFile.writeText(
+            JSONObject()
+                .put("version", 1)
+                .put("occurredAtUtc", baseNow - 1_000L)
+                .put("threadName", "main")
+                .put("threadId", 1)
+                .put(
+                    "exceptionType",
+                    "com.pim.app.q05.Q05SyntheticCredentialException"
+                )
+                .put(
+                    "message",
+                    "Authorization: Bearer Q05SYNTHETICBEARER7f3e; " +
+                        "Cookie: session=Q05SYNTHETICCOOKIE52d1; " +
+                        "X-Api-Key: Q05SYNTHETICAPIKEY31c9"
+                )
+                .put(
+                    "stackTrace",
+                    "Caused by: java.io.IOException: password=Q05SYNTHETICPASSWORD4a7d\n" +
+                        "\tat com.pim.app.q05.Q05SyntheticCredentialException.access\n" +
+                        "\tat access_token=Q05SYNTHETICTOKEN6c1f"
+                )
+                .put("authorization", "Bearer Q05SYNTHETICAUTH8e4a")
+                .put("jwt", "eyJhbGciOiJIUzI1NiJ9.Q05SYNTHETICJWT9b2d.c2lnbmF0dXJl")
+                .toString() + "\n",
+            Charsets.UTF_8
+        )
+        val crashStore = CrashTraceStore(redactor, crashFile) { baseNow }
+
+        try {
+            structuredLogRepo.info(
+                "q05-json",
+                "Authorization: Bearer Q05SYNTHETICBEARER7f3e " +
+                    "Cookie: session=Q05SYNTHETICCOOKIE52d1 " +
+                    "api_key=Q05SYNTHETICAPIKEY31c9"
+            )
+            structuredLogRepo.info(
+                "q05-credential-json",
+                "access_token=Q05SYNTHETICTOKEN6c1f " +
+                    "password=Q05SYNTHETICPASSWORD4a7d"
+            )
+            val repo = createRepo(
+                crashTraceStore = crashStore,
+                runtimeSnapshot = {
+                    ForegroundLocationRuntimeState(
+                        currentPolicyReason = "Authorization: Bearer Q05SYNTHETICAUTH8e4a"
+                    )
+                }
+            )
+            val result = repo.export(includeRecentLocations = false)
+
+            ZipFile(result.file).use { zip ->
+                var crashRedacted = false
+                var statusRedacted = false
+                for (name in zip.entryNames()) {
+                    val content = zip.readEntry(name)!!
+                    for (marker in q05Markers) {
+                        assertFalse("synthetic credential leaked in $name", content.contains(marker))
+                    }
+                    if (name == "crash-traces.jsonl") {
+                        assertTrue(content.contains("Q05SyntheticCredentialException"))
+                        crashRedacted = content.contains("[REDACTED]")
+                    }
+                    if (name == "status.json") {
+                        val reason = JSONObject(content).getString("currentPolicyReason")
+                        statusRedacted = reason.contains("[REDACTED]") &&
+                            !reason.contains("Q05SYNTHETICAUTH8e4a")
+                    }
+                }
+                assertTrue("crash trace must be redacted, not dropped", crashRedacted)
+                assertTrue("status JSON must be redacted", statusRedacted)
+                assertFalse(zip.entryNames().contains("locations.jsonl"))
+            }
+        } finally {
+            crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_unconfirmedLocationExportOmitsRawLocations() = runTest {
+        dao.insertLocationPoint(
+            MobileLocationPointEntity(
+                latitude = 31.2304, longitude = 121.4737,
+                recordedAtUtc = baseNow - 3600_000L,
+                source = "q05-test", collectedAtUtc = baseNow, rawJson = "{}"
+            )
+        )
+
+        val result = createRepo().export(includeRecentLocations = false)
+
+        ZipFile(result.file).use { zip ->
+            assertFalse(zip.entryNames().contains("locations.jsonl"))
+            val manifest = JSONObject(zip.readEntry("manifest.json")!!)
+            assertFalse(manifest.getBoolean("includeRecentLocations"))
+            assertEquals(0, manifest.getInt("coordinateCount"))
+            assertTrue(manifest.isNull("coordinateRangeStartUtc"))
+            assertTrue(manifest.isNull("coordinateRangeEndUtc"))
+        }
+    }
+
+    @Test
+    fun q05_confirmedLocationExportIncludesOnlyRecent24h() = runTest {
+        dao.insertLocationPoint(
+            MobileLocationPointEntity(
+                latitude = 31.2304, longitude = 121.4737,
+                recordedAtUtc = baseNow - 3600_000L,
+                source = "q05-recent", collectedAtUtc = baseNow, rawJson = "{}"
+            )
+        )
+        dao.insertLocationPoint(
+            MobileLocationPointEntity(
+                latitude = 39.9042, longitude = 116.4074,
+                recordedAtUtc = baseNow - 25L * 3600_000L,
+                source = "q05-old", collectedAtUtc = baseNow, rawJson = "{}"
+            )
+        )
+
+        val result = createRepo().export(includeRecentLocations = true)
+
+        ZipFile(result.file).use { zip ->
+            val locations = zip.readEntry("locations.jsonl")!!
+                .lineSequence()
+                .filter { it.isNotBlank() }
+                .map { JSONObject(it) }
+                .toList()
+            assertEquals(1, locations.size)
+            assertEquals("q05-recent", locations[0].getString("source"))
+            val manifest = JSONObject(zip.readEntry("manifest.json")!!)
+            assertTrue(manifest.getBoolean("includeRecentLocations"))
+            assertEquals(1, manifest.getInt("coordinateCount"))
+            assertEquals(baseNow - 24L * 3600_000L, manifest.getLong("coordinateRangeStartUtc"))
+            assertEquals(baseNow, manifest.getLong("coordinateRangeEndUtc"))
         }
     }
 

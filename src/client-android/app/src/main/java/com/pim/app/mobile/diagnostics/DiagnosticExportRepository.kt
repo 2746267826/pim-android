@@ -64,6 +64,11 @@ data class DiagnosticExportResult(
     val summary: String = ""
 )
 
+internal data class DiagnosticAppVersion(
+    val versionName: String,
+    val versionCode: Long
+)
+
 class DiagnosticExportException(
     val code: String,
     override val message: String,
@@ -218,6 +223,25 @@ class DiagnosticExportRepository internal constructor(
     },
     private val usageTerminalLifecycleRepository: UsageTerminalLifecycleRepository? = null,
     private val crashTraceStore: CrashTraceStore? = null,
+    private val appVersionSnapshot: () -> DiagnosticAppVersion = {
+        val packageInfo = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }.getOrNull()
+        val versionCode = if (packageInfo != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                packageInfo.versionCode.toLong()
+            }
+        } else {
+            0L
+        }
+        DiagnosticAppVersion(
+            versionName = packageInfo?.versionName ?: "unknown",
+            versionCode = versionCode
+        )
+    },
     private val afterLogSnapshot: () -> Unit = {}
 ) : DiagnosticOperations {
     @Inject constructor(
@@ -282,8 +306,6 @@ class DiagnosticExportRepository internal constructor(
                     ""
                 }
                 fixedCoreEntries["crash-traces.jsonl"] = crashTraceContent
-                val crashTraceCount = crashTraceContent.lineSequence()
-                    .count { it.isNotBlank() }
 
                 val logRefs = structuredLogRepository.snapshotFileRefs()
                 val logFileIdentities = logRefs.associate { ref ->
@@ -382,7 +404,7 @@ class DiagnosticExportRepository internal constructor(
                             coordinateCount = coordinateCount,
                             droppedLocationCount = droppedLocationCount,
                             forensicEventCount = forensicEventCount,
-                            crashTraceCount = crashTraceCount,
+                            crashTraceContent = crashTraceContent,
                             entries = writtenNames + "manifest.json",
                             logExport = summary
                         ).toString()
@@ -918,28 +940,18 @@ class DiagnosticExportRepository internal constructor(
         coordinateCount: Int,
         droppedLocationCount: Int,
         forensicEventCount: Int,
-        crashTraceCount: Int,
+        crashTraceContent: String,
         entries: Set<String>,
         logExport: LogExportView
     ): JSONObject {
-        val pInfo = runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0)
-        }.getOrNull()
-        val versionName = pInfo?.versionName ?: "unknown"
-        val versionCode: Long = if (pInfo != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pInfo.versionCode.toLong()
-            }
-        } else 0L
+        val appVersion = appVersionSnapshot()
+        val crashTraces = buildCrashTraceManifest(crashTraceContent, appVersion)
 
         val result = JSONObject()
             .put("formatVersion", 1)
             .put("createdAtUtc", exportNow)
-            .put("appVersionName", versionName)
-            .put("appVersionCode", versionCode)
+            .put("appVersionName", appVersion.versionName)
+            .put("appVersionCode", appVersion.versionCode)
             .put("includeRecentLocations", includeRecentLocations)
             .put("coordinateCount", coordinateCount)
             .put("entries", JSONArray(entries.sorted()))
@@ -948,10 +960,11 @@ class DiagnosticExportRepository internal constructor(
                 JSONObject()
                     .put("droppedLocationCount", droppedLocationCount)
                     .put("forensicEventCount", forensicEventCount)
-                    .put("crashTraceCount", crashTraceCount)
+                    .put("crashTraceCount", crashTraces.getInt("count"))
                     .put("recentLocationCount", coordinateCount)
                     .put("pageSize", corePageSize)
             )
+            .put("crashTraces", crashTraces)
             .put("logExport", logExport.toJson())
 
         if (includeRecentLocations) {
@@ -962,6 +975,114 @@ class DiagnosticExportRepository internal constructor(
             result.put("coordinateRangeEndUtc", JSONObject.NULL)
         }
         return result
+    }
+
+    /**
+     * Q05: legacy crash records predate app-version capture. They are marked
+     * version-behind in the manifest, but the record-format `version` field is
+     * never promoted to an app version and no old version number is invented.
+     */
+    private fun buildCrashTraceManifest(
+        content: String,
+        currentVersion: DiagnosticAppVersion
+    ): JSONObject {
+        val lines = content.lineSequence().filter { it.isNotBlank() }.toList()
+        val records = JSONArray()
+        var behindCount = 0
+        var currentCount = 0
+        var unverifiedCount = 0
+        for (line in lines) {
+            val parsed = runCatching { JSONObject(line) }.getOrNull()
+            if (parsed == null) {
+                behindCount++
+                records.put(
+                    JSONObject()
+                        .put("recordFormatVersion", JSONObject.NULL)
+                        .put("occurredAtUtc", JSONObject.NULL)
+                        .put("appVersionName", JSONObject.NULL)
+                        .put("appVersionCode", JSONObject.NULL)
+                        .put("versionStatus", "behind")
+                        .put("versionReason", "record-unreadable")
+                )
+                continue
+            }
+
+            val recordedName = parsed.optString("appVersionName", "")
+                .takeIf { it.isNotBlank() }
+            val recordedCode = parsed.optLong("appVersionCode", 0L).takeIf { it > 0L }
+            val hasRecordedVersion = recordedName != null || recordedCode != null
+            val currentVersionComparable = currentVersion.versionName != "unknown" ||
+                currentVersion.versionCode > 0L
+            val matchesCurrent = hasRecordedVersion && currentVersionComparable &&
+                (
+                    recordedName == null ||
+                        currentVersion.versionName == "unknown" ||
+                        recordedName == currentVersion.versionName
+                    ) &&
+                (
+                    recordedCode == null ||
+                        currentVersion.versionCode <= 0L ||
+                        recordedCode == currentVersion.versionCode
+                    )
+
+            val record = JSONObject()
+                .put(
+                    "recordFormatVersion",
+                    parsed.opt("version").takeIf { it is Number } ?: JSONObject.NULL
+                )
+                .put(
+                    "occurredAtUtc",
+                    parsed.opt("occurredAtUtc").takeIf { it is Number } ?: JSONObject.NULL
+                )
+                .put("appVersionName", recordedName ?: JSONObject.NULL)
+                .put("appVersionCode", recordedCode ?: JSONObject.NULL)
+            when {
+                !hasRecordedVersion -> {
+                    behindCount++
+                    record.put("versionStatus", "behind")
+                        .put("versionReason", "app-version-not-recorded")
+                }
+
+                !currentVersionComparable -> {
+                    unverifiedCount++
+                    record.put("versionStatus", "recorded")
+                        .put("versionReason", "exporting-version-unavailable")
+                }
+
+                matchesCurrent -> {
+                    currentCount++
+                    record.put("versionStatus", "current")
+                        .put("versionReason", "matches-exporting-app")
+                }
+
+                else -> {
+                    behindCount++
+                    record.put("versionStatus", "behind")
+                        .put("versionReason", "recorded-version-differs-from-exporting-app")
+                }
+            }
+            records.put(record)
+        }
+        val status = when {
+            lines.isEmpty() -> "none"
+            behindCount == lines.size -> "behind"
+            currentCount == lines.size -> "current"
+            unverifiedCount == lines.size -> "recorded"
+            else -> "mixed"
+        }
+        return JSONObject()
+            .put("count", lines.size)
+            .put("versionBehind", behindCount > 0)
+            .put("versionBehindCount", behindCount)
+            .put("versionCurrentCount", currentCount)
+            .put("versionUnverifiedCount", unverifiedCount)
+            .put("versionStatus", status)
+            .put("records", records)
+            .put(
+                "note",
+                "记录未保存应用发布版本时标记为版本落后；记录格式 version 不作为应用版本，" +
+                    "不推断或伪造旧版号。"
+            )
     }
 
     private fun LogExportView.toJson(): JSONObject = JSONObject()

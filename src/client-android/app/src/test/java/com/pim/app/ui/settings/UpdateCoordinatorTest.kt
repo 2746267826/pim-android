@@ -78,8 +78,13 @@ class UpdateCoordinatorTest {
         assertNull("旧服务器迟到结果不得写入当前状态", s.latestVersion)
         assertNull(s.updateUrl)
         assertFalse(s.hasUpdate)
-        assertFalse("迟到结果丢弃后不应永久停留在检查中", s.checking)
-        assertEquals(UpdateStatus.NotChecked, s.status)
+        // Important 2 返修：迟到响应零状态改动。它不得收回任何 Checking——
+        // 包括仍由本请求占用的 Checking（正式切服路径会先 reset 清空、再启动 B 请求，
+        // B 的进度只能由 B 自己的响应收口）。故此处状态保持 Checking 直至下一次
+        // 请求/reset 收口；这不是「永久卡检查中」回归，而是所有权规则的直接结果，
+        // 正式入口的 reset→B 检查交错由 Settings 双服回归覆盖最终收口。
+        assertTrue("迟到响应不得改动当前进度状态", s.checking)
+        assertEquals(UpdateStatus.Checking, s.status)
     }
 
     @Test

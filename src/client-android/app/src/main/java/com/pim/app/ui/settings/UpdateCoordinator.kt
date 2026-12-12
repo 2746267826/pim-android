@@ -169,6 +169,7 @@ class UpdateCoordinator(
             throw e
         } catch (e: Exception) {
             // 网络/解析失败：保留上次可信结果，只在独立字段记本次原因。
+            // 迟到失败同样零状态改动：不得干扰后来请求的进度与终态。
             if (!isCurrent(requestGeneration, serverGeneration)) return
             Timber.w(e, "update check failed")
             _state.update {
@@ -187,14 +188,11 @@ class UpdateCoordinator(
         snapshot: UpdateLatestSnapshot,
     ) {
         if (!isCurrent(requestGeneration, serverGeneration)) {
-            // 迟到结果（期间已切换服务器或已发起更新的检查）：丢弃，不触碰当前状态。
-            // 若状态仍停在本次迟到请求的 Checking（例如仅服务器代次变化、未走 reset），
-            // 收回到 Checking 的等待者一并结束，避免页面永久显示「检查中」。
-            _state.update {
-                if (it.checking && it.status == UpdateStatus.Checking) {
-                    it.copy(checking = false, status = UpdateStatus.NotChecked)
-                } else it
-            }
+            // 迟到结果（期间已切换服务器或已发起更新的检查）：直接丢弃，绝不触碰当前状态。
+            // 重点：若当前状态正属于后来启动的检查（例如 B 检查等待期间释放 A 的迟到响应），
+            // A 不得把 B 的 Checking 改回 NotChecked、不得放开 B 的按钮或提前收口；
+            // B 的进度与终态只由 B 自己的响应决定。不再用「状态仍在 Checking」回收，
+            // 以免迟到响应误杀后来请求的加载状态。
             Timber.i("dropping stale update-check result request=$requestGeneration server=$serverGeneration")
             return
         }

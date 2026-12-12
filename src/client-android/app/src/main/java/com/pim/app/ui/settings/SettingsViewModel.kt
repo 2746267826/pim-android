@@ -137,10 +137,7 @@ class SettingsViewModel @Inject constructor(
     private val updateCoordinator = UpdateCoordinator(
         inputs = UpdateCheckerInputs(
             currentVersionProvider = { appVersionName() },
-            serverGenerationProvider = {
-                serverSettingsStore.getServerBinding()?.generation
-                    ?: serverSettingsStore.getBaseUrl().hashCode().toLong()
-            },
+            serverGenerationProvider = { currentConfirmedServerGeneration() },
             fetchLatest = {
                 val latest = api.getClientLatest()
                 UpdateLatestSnapshot(
@@ -158,7 +155,20 @@ class SettingsViewModel @Inject constructor(
 
     private var lastKnownServerGeneration: Long? = null
 
+    /**
+     * 读取当前已确认服务器身份（代次口径），并与 [serverGenerationProvider] 共用同一数据源：
+     * 已确认绑定存在时取其代次，无绑定（旧设置或绑定不可用）时回退 baseUrl 哈希——
+     * 与协调器的服务器代次取法逐字一致，确保基线与旧服务器的每次成功同属一份身份。
+     */
+    private fun currentConfirmedServerGeneration(): Long =
+        serverSettingsStore.getServerBinding()?.generation
+            ?: serverSettingsStore.getBaseUrl().hashCode().toLong()
+
     init {
+        // 建立服务器基线：用构造时已确认的服务器身份（非 null 一次读出）初始化 lastKnown，
+        // 使后续首次 saveApiAddress() 切到 B 时能真正识别为「已切换」并触发重置，
+        // 而不是把 B 当基线默默接纳、留下 A 的版本/下载入口与 24 小时窗口。
+        lastKnownServerGeneration = currentConfirmedServerGeneration()
         refresh(runProbe = false)
         // 启动自动检查走 24 小时窗口（首次无成功记录时到期）；手动按钮仍可随时强制检查。
         viewModelScope.launch {
@@ -610,6 +620,9 @@ class SettingsViewModel @Inject constructor(
      * 但状态本身由维护页的独立状态字段展示，不再把「无发布」误报为「已是最新」。
      */
     private fun syncLegacyUpdateFields() {
+        // 服务器已切换（基线之后代次又变）时，本次完成是迟到的：不回写任何兼容字段，
+        // 以免旧服务器结果在新服务器页面上复活。校验用同一份已确认身份。
+        if (currentConfirmedServerGeneration() != lastKnownServerGeneration) return
         val trusted = updateCoordinator.state.value
         _state.update {
             it.copy(
@@ -625,7 +638,7 @@ class SettingsViewModel @Inject constructor(
     /** 服务器切换后调用：使在飞结果作废并清空旧服务器可信结果，兼容字段同步清零。 */
     private fun resetUpdateCheckForServerChange() {
         updateCoordinator.resetForServerChange()
-        lastKnownServerGeneration = serverSettingsStore.getServerBinding()?.generation
+        lastKnownServerGeneration = currentConfirmedServerGeneration()
         _state.update {
             it.copy(
                 hasUpdate = false,
@@ -982,8 +995,10 @@ class SettingsViewModel @Inject constructor(
         val validation = ServerUrlValidator.validate(address)
         // 服务器已切换（含保存/测试连接/登录前保存等入口）：作废在飞的更新结果，
         // 清空旧服务器可信结果，避免迟到响应或旧版本号留在已切换的页面上。
-        val currentGeneration = serverSettingsStore.getServerBinding()?.generation
-        if (lastKnownServerGeneration != null && currentGeneration != lastKnownServerGeneration) {
+        val currentGeneration = currentConfirmedServerGeneration()
+        // 基线未建立（null）或身份已变，视为切换：清除旧服务器版本、下载入口与成功时间。
+        // 注意不能再把 null 基线默默刷成当前值——那正是首次正式切服跳过重置的根因。
+        if (lastKnownServerGeneration == null || currentGeneration != lastKnownServerGeneration) {
             resetUpdateCheckForServerChange()
         } else {
             lastKnownServerGeneration = currentGeneration

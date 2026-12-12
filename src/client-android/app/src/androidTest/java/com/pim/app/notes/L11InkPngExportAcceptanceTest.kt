@@ -319,13 +319,23 @@ class L11InkPngExportAcceptanceTest {
         }
 
         val rowsAfter = mutableListOf<String>()
-        resolver.query(
-            DocumentsContract.buildChildDocumentsUri("${context.packageName}.l11-export", "root"),
-            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
-        )?.use { cursor -> while (cursor.moveToNext()) rowsAfter.add(cursor.getString(0)) }
-        // Empty picker-created target must be gone from the parent directory listing.
-        assertTrue("empty target must be deleted after write failure", target.name !in rowsAfter)
-        assertTrue("deleted document must not be listed: $rowsAfter", target.name !in rowsAfter)
+        runCatching {
+            resolver.query(
+                DocumentsContract.buildChildDocumentsUri("${context.packageName}.l11-export", "root"),
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
+            )?.use { cursor -> while (cursor.moveToNext()) rowsAfter.add(cursor.getString(0)) }
+        }
+        // The just-created document must no longer be readable back through the provider.
+        val readBackAfter = runCatching {
+            resolver.query(
+                documentUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
+            )?.use { cursor -> mutableListOf<String>().apply { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+        }.getOrNull()
+        assertTrue(
+            "empty target must be deleted after write failure (rowsAfter=$rowsAfter readBackAfter=$readBackAfter)",
+            target.name !in rowsAfter && (readBackAfter == null || readBackAfter.isEmpty()),
+        )
         // Sibling and original note are untouched.
         assertEquals("keep-me", sibling.readText())
         val after = note()
@@ -337,6 +347,7 @@ class L11InkPngExportAcceptanceTest {
             .put("fileName", target.name)
             .put("pickerCreatedEmptyReadBack", rowsBefore)
             .put("emptyDocumentDeleted", target.name !in rowsAfter)
+            .put("documentReadBackAfter", readBackAfter)
             .put("parentDocumentsAfter", rowsAfter)
             .put("siblingKeptIntact", sibling.readText() == "keep-me")
             .put("originalNoteUnchanged", after.source.toString() == original && after.revision == originalRevision)

@@ -42,6 +42,11 @@ class L11ExportTestProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val file = fileOf(uri)
+        // The write-failure regression arms this by making the target read-only semantics:
+        // a "fail-<name>" sentinel file next to it makes the next write open fail.
+        if ("w" in mode && File(file.parentFile, "fail-${file.name}").isFile) {
+            throw java.io.IOException("L11 simulated provider write failure")
+        }
         val flags = if ("w" in mode) {
             ParcelFileDescriptor.MODE_CREATE or
                 ParcelFileDescriptor.MODE_WRITE_ONLY or

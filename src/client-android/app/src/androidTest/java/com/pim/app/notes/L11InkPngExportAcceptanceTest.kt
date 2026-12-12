@@ -308,12 +308,8 @@ class L11InkPngExportAcceptanceTest {
             ),
         )
 
-        // Make the very next write to this document fail at the parcel layer.
-        val failureParcel = ParcelFileDescriptor.open(
-            File(context.filesDir, "l11-export-test/.write-failure-${blockId}"),
-            ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_WRITE,
-        )
-        failureParcel.closeWithError("L11 simulated provider write failure")
+        // Arm the provider so the app's very next write-open to this document fails.
+        File(exportDir, "fail-${target.name}").writeText("L11 simulated provider write failure")
 
         compose.onNodeWithTag("note-document").performScrollToNode(hasTestTag("ink-card-$blockId"))
         compose.onNodeWithTag("ink-export-$blockId").performScrollTo().assertIsDisplayed().performClick()

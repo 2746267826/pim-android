@@ -116,7 +116,7 @@ class NativeNotesActivity : ComponentActivity() {
                 uri
             } else {
                 DocumentsContract.buildDocumentUri(
-                    DocumentsContract.getAuthority(uri),
+                    uri.authority,
                     DocumentsContract.getDocumentId(uri),
                 )
             }

@@ -107,9 +107,11 @@ class AppMaintenanceDualServerTest {
         server.enqueue(MockResponse().setResponseCode(500).setBody("{\"error\":\"boom\"}"))
         installFixture(compose.activity)
 
-        // A 自动检查落盘后，维护页可见 A 版本与下载入口（先证明 A 状态真实存在）。
-        compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
+        // A 检查落盘后，维护页可见 A 版本与下载入口（先证明 A 状态真实存在）。
+        // 经真实页面按钮触发（构造自动检查的调度时机不保证在导航前完成）。
         openMaintenancePage()
+        compose.onNodeWithTag("maintenance-check-update").performClick()
+        compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
         compose.onNodeWithTag("maintenance-latest-version").assertIsDisplayed()
         compose.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
         compose.onNodeWithTag("maintenance-open-download").assertIsDisplayed()
@@ -149,6 +151,8 @@ class AppMaintenanceDualServerTest {
         server.enqueue(jsonResponse(upToDateBody()))
         installFixture(compose.activity)
 
+        openMaintenancePage()
+        compose.onNodeWithTag("maintenance-check-update").performClick()
         compose.waitUntil(10_000) { server.requestCount >= 1 }
         // 正式切服（真实输入框 + 保存）。
         switchServerViaSettingsForm(server.url("/api/v1/").toString())

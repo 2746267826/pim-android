@@ -157,7 +157,6 @@ class AppMaintenanceDualServerTest {
         compose.waitUntil(10_000) { server.requestCount >= 2 && viewModel.updateState.value.checking }
         assertTrue(viewModel.updateState.value.checking)
 
-        )
         compose.waitForIdle()
         val duringB = viewModel.updateState.value
         assertTrue("释放 A 后 B 仍须保持检查中", duringB.checking)
@@ -169,7 +168,6 @@ class AppMaintenanceDualServerTest {
         compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
 
-        )
         compose.waitUntil(10_000) { !viewModel.updateState.value.checking }
         assertEquals(UpdateStatus.UpToDate, viewModel.updateState.value.status)
         assertEquals("2026.12.1200", viewModel.updateState.value.latestVersion)

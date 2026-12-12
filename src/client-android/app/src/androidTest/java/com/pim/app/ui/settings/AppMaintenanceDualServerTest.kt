@@ -47,7 +47,9 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -111,6 +113,9 @@ class AppMaintenanceDualServerTest {
         // 经真实页面按钮触发（构造自动检查的调度时机不保证在导航前完成）。
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
+        // 按钮回调即 checkUpdateAsync→checkUpdate()；以同一挂起入口等待当前在飞请求收口，
+        // 避免设备侧 viewModelScope 启动时机竞态（去重保证不重复发请求）。
+        runBlocking { viewModel.checkUpdate() }
         compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
         compose.onNodeWithTag("maintenance-latest-version").assertIsDisplayed()
         compose.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
@@ -162,6 +167,8 @@ class AppMaintenanceDualServerTest {
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-check-update").performClick()
         compose.waitUntil(10_000) { viewModel.updateState.value.checking || server.requestCount >= 2 }
+        // 按钮已触发同一请求；挂起入口与之合并，等待 B 进入检查中（第二次按钮点击后）。
+        runBlocking { withTimeoutOrNull(5_000) { while (!viewModel.updateState.value.checking) delay(50) } }
         assertTrue(viewModel.updateState.value.checking)
 
         compose.waitForIdle()

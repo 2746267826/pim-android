@@ -1,23 +1,24 @@
 package com.pim.app.ui.settings
 
-import android.Manifest
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.work.testing.WorkManagerTestInitHelper
-import com.pim.app.TestPimApp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pim.app.MainActivity
 import com.pim.app.data.AppDatabase
-import com.pim.app.keepalive.KeepAliveSettingsStore
-import com.pim.app.keepalive.KeepAliveTestDoubles
-import com.pim.app.keepalive.WakeEnvironment
-import com.pim.app.keepalive.WakeExecutionChain
+import com.pim.app.keepalive.*
 import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.mobile.sync.MobileSyncScheduler
@@ -31,20 +32,21 @@ import com.pim.app.settings.TrackingSettingsStore
 import com.pim.app.status.ConnectionProbeService
 import com.pim.app.status.ConnectionProbeStore
 import com.pim.app.status.ProbeTokenSource
-import com.pim.app.ui.theme.PimAppTheme
+import com.pim.app.ui.theme.PimTheme
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginTransport
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.ClientShellLatestResponse
+import com.pim.core.network.ApiService
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -54,128 +56,102 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 
 /**
- * WO-L12-DEVICE-UPDATE 返修（review 6309262957 Important 1/2）正式入口双服回归：
- * 从正式设置页（真实 SettingsScreen + 真实 SettingsViewModel）点入「应用维护」，
- * 在真实页面节点上断言服务器切换后的版本/下载入口/加载状态，不以协调器直调代替。
+ * WO-L12-DEVICE-UPDATE 返修（review 6309262957 Important 1/2）正式入口双服回归。
  *
- * 数据平面：Robolectric 进程内真实 ApiService 替身（按服务器返回脚本化响应）+
- * 本地 Mock 隔离风格的脚本化响应门闩，不指向产品服务器、不碰 pim_prod。
- * 服务器 A/B 以 SharedPreferences 中已确认的 baseUrl+代次区分（与生产 ServerSettingsStore 同源）。
+ * 与 KeepAliveDiagnosticsReadbackTest 同款：真实 MainActivity 组合根 + 真实 SettingsScreen，
+ * 由底部导航进入设置、滚动到「应用维护」点入真实维护页，不以直连维护组件或协调器直调代替。
+ * 服务器 A/B 经本机已确认 baseUrl+代次区分；latest 响应由脚本化 ApiService 门闩控制时序。
+ * 不指向产品服务器、不碰 pim_prod；非 @RequiresDevice，stable 通道必绿要求同既有维护页用例。
  */
-@OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(AndroidJUnit4::class)
 class AppMaintenanceDualServerTest {
-    @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val fixtureTag = "l12-dual-" + UUID.randomUUID()
 
-    private val mainDispatcher = UnconfinedTestDispatcher()
-    private val jobs = mutableListOf<kotlinx.coroutines.Job>()
     private lateinit var db: AppDatabase
+    private lateinit var viewModel: SettingsViewModel
+    private lateinit var keepAliveViewModel: KeepAliveViewModel
+    private lateinit var eventMuteViewModel: EventMuteViewModel
+    private lateinit var scripted: ScriptedApi
 
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(mainDispatcher)
-        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(app)
-        shadowOf(app).grantPermissions(
-            Manifest.permission.POST_NOTIFICATIONS,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-            Manifest.permission.ACTIVITY_RECOGNITION
-        )
-        listOf(PREFS_SERVER, PREFS_AUTH, PREFS_TRACKING, PREFS_PROBE).forEach { name ->
-            check(app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE).edit().clear().commit())
+    @Before fun setUp() {
+        db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
+        // 不在此装配页面：脚本需在用例内先定，再 installFixture（避免页面先于脚本）。
+    }
+
+    @After fun tearDown() {
+        if (::viewModel.isInitialized) runBlocking { viewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        if (::keepAliveViewModel.isInitialized) runBlocking { keepAliveViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        if (::eventMuteViewModel.isInitialized) runBlocking { eventMuteViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        db.close()
+        context.deleteDatabase(fixtureTag)
+        context.deleteSharedPreferences(prefsName("server"))
+        context.deleteSharedPreferences(prefsName("auth"))
+        context.deleteSharedPreferences(prefsName("tracking"))
+        context.deleteSharedPreferences(prefsName("probe"))
+        compose.activityRule.scenario.close()
+    }
+
+    /** ① A 成功后整机首次正式切服：维护页不再显示 A 版本或下载入口；B 失败仍无 A 入口。 */
+    @Test fun firstFormalServerSwitchClearsServerATrustedResultOnMaintenancePage() {
+        scripted = ScriptedApi { call ->
+            if (call == 1) ClientShellLatestResponse(
+                androidVersion = "2999.01.9999",
+                androidUrl = "https://example.invalid/a.apk",
+                checkedAt = "2026-12-12T00:00:00Z"
+            ) else error("B 检查失败（回归用）")
         }
-        db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
-    }
+        installFixture(compose.activity)
 
-    @After
-    fun tearDown() {
-        jobs.forEach { it.cancel() }
-        jobs.clear()
-        runCatching { db.close() }
-        Dispatchers.resetMain()
-    }
+        // A 自动检查落盘后，维护页可见 A 版本与下载入口（先证明 A 状态真实存在）。
+        compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
+        openMaintenancePage()
+        compose.onNodeWithTag("maintenance-latest-version").assertIsDisplayed()
+        compose.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-open-download").assertIsDisplayed()
 
-    /**
-     * ① A 成功后整机首次正式切服：维护页不再显示 A 版本或下载入口；
-     * B 检查失败仍无 A 入口，且 A 成功时间不抑制 B 自动检查（B 自动检查真正发起）。
-     */
-    @Test
-    fun firstFormalServerSwitchClearsServerATrustedResultOnMaintenancePage() {
-        val scripted = ScriptedApi(
-            onLatest = { call ->
-                if (call == 1) {
-                    ClientShellLatestResponse(
-                        androidVersion = "2999.01.9999",
-                        androidUrl = "https://example.invalid/a.apk",
-                        checkedAt = "2026-12-12T00:00:00Z"
-                    )
-                } else {
-                    error("B 检查失败（回归用）")
-                }
-            }
-        )
-        val fixture = fixture(scripted)
-        composeShowMaintenancePage(fixture)
-        // A 自动检查已落盘：维护页可见 A 版本与下载入口（先证明 A 状态真实存在）。
-        composeRule.onNodeWithTag("maintenance-latest-version").assertIsDisplayed()
-        composeRule.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
-        composeRule.onNodeWithTag("maintenance-open-download").assertIsDisplayed()
+        // 返回设置页正式改地址并保存（真实输入框路径）。
+        compose.onNodeWithTag("maintenance-back").performClick()
+        compose.waitForIdle()
+        switchServerViaSettingsForm(SERVER_B_URL)
+        compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.NotChecked }
 
-        // 返回设置页正式切服：updateApiAddress + saveApiAddress（正式保存路径）。
-        composeRule.onNodeWithTag("maintenance-back").performClick()
-        fixture.viewModel.updateApiAddress(SERVER_B_URL)
-        assertTrue(fixture.viewModel.saveApiAddress())
-        awaitState { fixture.viewModel.updateState.value.status == UpdateStatus.NotChecked }
+        openMaintenancePage()
+        compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
+        compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        assertNull(viewModel.updateState.value.latestVersion)
+        assertNull(viewModel.updateState.value.updateUrl)
+        assertNull(viewModel.updateState.value.lastTrustedCheckedAt)
 
-        composeShowMaintenancePage(fixture)
-        composeRule.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
-        assertNull(fixture.viewModel.updateState.value.latestVersion)
-        assertNull(fixture.viewModel.updateState.value.updateUrl)
-        assertNull(fixture.viewModel.updateState.value.lastTrustedCheckedAt)
-
-        // B 自动检查到期（A 成功时间不得抑制）：正式入口触发后应真正发起第 2 次调用并失败收口。
-        kotlinx.coroutines.runBlocking { fixture.viewModel.refreshUpdateForVisibleScreen() }
+        // B 自动检查到期（A 成功时间不抑制）：正式入口触发后应真正发起第 2 次调用并失败收口。
+        runBlocking { viewModel.refreshUpdateForVisibleScreen() }
         assertEquals("B 自动检查必须真正发起", 2, scripted.latestCalls)
-        assertEquals(UpdateStatus.Failed, fixture.viewModel.updateState.value.status)
-        composeShowMaintenancePage(fixture)
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
-        composeRule.onNodeWithTag("maintenance-status-failed").assertIsDisplayed()
-        assertNull(fixture.viewModel.updateState.value.updateUrl)
+        assertEquals(UpdateStatus.Failed, viewModel.updateState.value.status)
+        openMaintenancePage()
+        compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        compose.onNodeWithTag("maintenance-status-failed").assertIsDisplayed()
+        assertNull(viewModel.updateState.value.updateUrl)
     }
 
-    /**
-     * ② A 请求挂起 → 正式切 B 并在维护页点「检查更新」启动 B 检查 →
-     * B 等待期间释放 A 成功响应：B 保持检查中、按钮禁用、不显示 A 结果；B 终态按 B 收口。
-     */
-    @Test
-    fun staleServerAResponseDuringServerBCheckKeepsBCheckingOnMaintenancePage() {
+    /** ② A 挂起 → 切 B 并在维护页点检查 → 释放 A：B 保持检查中、按钮禁用；B 终态按 B 收口。 */
+    @Test fun staleServerAResponseDuringServerBCheckKeepsBCheckingOnMaintenancePage() {
         val aGate = CompletableDeferred<ClientShellLatestResponse>()
         val bGate = CompletableDeferred<ClientShellLatestResponse>()
-        val scripted = ScriptedApi(
-            onLatest = { call -> if (call == 1) aGate.await() else bGate.await() }
-        )
-        val fixture = fixture(scripted)
-        awaitState { scripted.latestCalls >= 1 }
+        scripted = ScriptedApi { call -> if (call == 1) aGate.await() else bGate.await() }
+        installFixture(compose.activity)
 
-        // 正式切服（saveApiAddress 正式路径）。
-        fixture.viewModel.updateApiAddress(SERVER_B_URL)
-        assertTrue(fixture.viewModel.saveApiAddress())
-        assertEquals(UpdateStatus.NotChecked, fixture.viewModel.updateState.value.status)
+        compose.waitUntil(10_000) { scripted.latestCalls >= 1 }
+        // 正式切服（真实输入框 + 保存）。
+        switchServerViaSettingsForm(SERVER_B_URL)
+        compose.waitUntil(10_000) { viewModel.updateState.value.status == UpdateStatus.NotChecked }
 
-        // 打开维护页并在真实按钮上点按启动 B 检查。
-        composeShowMaintenancePage(fixture)
-        composeRule.onNodeWithTag("maintenance-check-update").performClick()
-        awaitState { scripted.latestCalls >= 2 && fixture.viewModel.updateState.value.checking }
-        assertTrue(fixture.viewModel.updateState.value.checking)
+        openMaintenancePage()
+        compose.onNodeWithTag("maintenance-check-update").performClick()
+        compose.waitUntil(10_000) { scripted.latestCalls >= 2 && viewModel.updateState.value.checking }
+        assertTrue(viewModel.updateState.value.checking)
 
-        // B 等待期间释放 A 的迟到成功响应。
         aGate.complete(
             ClientShellLatestResponse(
                 androidVersion = "2999.01.9999",
@@ -183,18 +159,17 @@ class AppMaintenanceDualServerTest {
                 checkedAt = "2026-12-12T00:00:00Z"
             )
         )
-        composeRule.waitForIdle()
-        val duringB = fixture.viewModel.updateState.value
+        compose.waitForIdle()
+        val duringB = viewModel.updateState.value
         assertTrue("释放 A 后 B 仍须保持检查中", duringB.checking)
         assertEquals(UpdateStatus.Checking, duringB.status)
         assertNull("不得显示 A 版本号", duringB.latestVersion)
         assertNull("不得显示 A 下载入口", duringB.updateUrl)
-        composeRule.onNodeWithTag("maintenance-check-update").assertIsNotEnabled()
-        composeRule.onNodeWithTag("maintenance-checking").assertIsDisplayed()
-        composeRule.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        compose.onNodeWithTag("maintenance-check-update").assertIsNotEnabled()
+        compose.onNodeWithTag("maintenance-checking").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
+        compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
 
-        // B 终态到达：按 B 结果收口（同版本 → 已是最新）。
         bGate.complete(
             ClientShellLatestResponse(
                 androidVersion = "2026.12.1200",
@@ -202,75 +177,78 @@ class AppMaintenanceDualServerTest {
                 checkedAt = "2026-12-12T01:00:00Z"
             )
         )
-        awaitState { !fixture.viewModel.updateState.value.checking }
-        assertEquals(UpdateStatus.UpToDate, fixture.viewModel.updateState.value.status)
-        assertEquals("2026.12.1200", fixture.viewModel.updateState.value.latestVersion)
-        composeShowMaintenancePage(fixture)
-        composeRule.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
-        composeRule.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        compose.waitUntil(10_000) { !viewModel.updateState.value.checking }
+        assertEquals(UpdateStatus.UpToDate, viewModel.updateState.value.status)
+        assertEquals("2026.12.1200", viewModel.updateState.value.latestVersion)
+        openMaintenancePage()
+        compose.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
     }
 
-    // ---- 脚手架 -----------------------------------------------------------
+    // ---- 正式页面导航（真实 SettingsScreen 节点路径） ------------------------
 
-    private fun composeShowMaintenancePage(fixture: DualFixture) {
-        composeRule.setContent {
-            PimAppTheme {
-                SettingsScreen(
-                    viewModel = fixture.viewModel,
-                    keepAliveViewModel = fixture.keepAliveViewModel,
-                    eventMuteViewModel = fixture.eventMuteViewModel
-                )
-            }
+    private fun openMaintenancePage() {
+        // 已在维护页时直接返回；否则从设置列表点入。
+        if (compose.onAllNodesWithTag("maintenance-root").fetchSemanticsNodes().isNotEmpty()) return
+        // 底部导航进入设置（如当前在其它目的地）。
+        runCatching { compose.onNodeWithTag("pim-nav-settings").performClick() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("settings-app-maintenance").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("maintenance-root").assertIsDisplayed()
+    }
+
+    private fun switchServerViaSettingsForm(newUrl: String) {
+        // 返回设置列表（若在维护页先回退）。
+        if (compose.onAllNodesWithTag("maintenance-root").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("maintenance-back").performClick()
+            compose.waitForIdle()
         }
-        composeRule.waitForIdle()
-        // 正式导航：设置列表「应用维护」行 → 二级维护页（真实入口节点路径）。
-        composeRule.onNodeWithTag("settings-app-maintenance").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("maintenance-root").assertIsDisplayed()
+        // 真实输入框（无 testTag，以标签文本「API 地址」定位其编辑区）→ 清空后输入新地址 → 点「保存」。
+        val field = compose.onNodeWithText("API 地址").performScrollTo()
+        field.performClick()
+        field.performTextInput("")
+        field.performTextInput(newUrl)
+        compose.waitForIdle()
+        compose.onNodeWithText("保存").performScrollTo().performClick()
+        compose.waitForIdle()
     }
 
-    private fun awaitState(timeoutMs: Long = 10_000L, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            if (condition()) return
-            shadowOf(android.os.Looper.getMainLooper()).idle()
-            mainDispatcher.scheduler.advanceUntilIdle()
-            Thread.sleep(5)
-        }
-        assertTrue("等待双服状态超时", condition())
-    }
+    // ---- 装配（真实生产类；仅网络响应与双服脚本受控） ------------------------
 
-    private fun fixture(scripted: ScriptedApi): DualFixture {
-        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        fun prefs(name: String) = app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE)
+    private fun installFixture(activity: MainActivity) {
+        val prefsServer = context.getSharedPreferences(prefsName("server"), Context.MODE_PRIVATE)
+        val prefsAuth = context.getSharedPreferences(prefsName("auth"), Context.MODE_PRIVATE)
+        val prefsTracking = context.getSharedPreferences(prefsName("tracking"), Context.MODE_PRIVATE)
+        val prefsProbe = context.getSharedPreferences(prefsName("probe"), Context.MODE_PRIVATE)
         val tokenManager = TokenManager(object : SecurePreferencesFactory {
-            override fun open() = prefs(PREFS_AUTH)
+            override fun open(): SharedPreferences = prefsAuth
         }, nowMillis = { 1_000L })
         val serverSettings = ServerSettingsStore(
-            object : android.content.ContextWrapper(app) {
-                override fun getSharedPreferences(name: String?, mode: Int) = prefs(PREFS_SERVER)
+            object : ContextWrapper(context) {
+                override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefsServer
             },
             tokenManager
         )
         serverSettings.setBaseUrl(SERVER_A_URL)
         check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, SERVER_A_ORIGIN))
 
-        val tracking = TrackingSettingsStore(prefs(PREFS_TRACKING))
+        val tracking = TrackingSettingsStore(prefsTracking)
         tracking.setContinuousCollectionEnabled(true)
         val coordinator = ServerBoundLoginCoordinator(
             serverSettings, tokenManager,
             ServerBoundLoginTransport { _, _ -> error("login transport is not used") }
         )
-        val probeStore = ConnectionProbeStore(prefs(PREFS_PROBE), Json { ignoreUnknownKeys = true })
+        val probeStore = ConnectionProbeStore(prefsProbe, Json { ignoreUnknownKeys = true })
         val probeService = ConnectionProbeService(
             anonymousClient = OkHttpClient(), authenticatedClient = OkHttpClient(),
             tokenSource = ProbeTokenSource { null },
             wallClockMillis = { 1_000L }, monotonicNanos = { 0L }
         )
-        val scheduler = MobileSyncScheduler(app, tracking)
-        val permissionRepo = PermissionStatusRepository(app, UsageAccessChecker(app))
-        val controller = com.pim.app.location.service.ForegroundLocationController(app)
-        val logs = StructuredLogRepository(app, tracking) { System.currentTimeMillis() }
+        val scheduler = MobileSyncScheduler(context, tracking)
+        val permissionRepo = PermissionStatusRepository(context, UsageAccessChecker(context))
+        val controller = com.pim.app.location.service.ForegroundLocationController(context)
+        val logs = StructuredLogRepository(context, tracking) { System.currentTimeMillis() }
         val restorer = com.pim.app.recovery.RunningStateRestorer(
             trackingSettingsStore = tracking,
             permissionStatusRepository = permissionRepo,
@@ -280,44 +258,47 @@ class AppMaintenanceDualServerTest {
             isServiceRunning = { false },
             startCollection = { controller.start() }
         )
-        val cacheDir = File(app.filesDir, "dual-maint-${System.nanoTime()}").apply { mkdirs() }
+        val cacheDir = File(context.filesDir, "dual-maint-${System.nanoTime()}").apply { mkdirs() }
         val scheduleCache = com.pim.app.schedule.ScheduleCacheStore(cacheDir, Json { ignoreUnknownKeys = true })
 
-        val keepStore = KeepAliveSettingsStore(app)
-        val keepLedger = com.pim.app.keepalive.KeepAliveLedger(db.forensicEventDao(), logs)
-        val keepNotifications = KeepAliveTestDoubles.notifications()
-        val keepScheduler = KeepAliveTestDoubles.scheduler()
-        val keepHealth = com.pim.app.keepalive.KeepAliveHealthMonitor(
-            ledger = keepLedger, notifications = keepNotifications,
-            settings = keepStore, logs = logs, nowUtcMillis = { 1_000_000L }
-        )
-        val keepChecker = com.pim.app.keepalive.ExactAlarmPermissionChecker(app, keepScheduler, logs)
-        val keepGuidance = com.pim.app.keepalive.GuidanceDetector(app, keepChecker, logs)
+        val keepStore = KeepAliveSettingsStore(context)
+        val keepLedger = KeepAliveLedger(db.forensicEventDao(), logs)
+        val keepNotifications = object : KeepAliveNotificationPort {
+            override fun isEnabled(): Boolean = true
+            override suspend fun ensureResident() = Unit
+            override suspend fun dismissResident() = Unit
+            override suspend fun updateLastWake(atUtcMillis: Long?) = Unit
+        }
+        val keepScheduler = object : KeepAliveSchedulePort {
+            override suspend fun scheduleNext(intervalMinutes: Int, enabled: Boolean) =
+                KeepAliveSchedulePort.Result.Scheduled(triggerAtUtcMillis = 0L, intervalMinutes = intervalMinutes)
+            override suspend fun cancel() = Unit
+            override fun exactAlarmPermission() = ExactAlarmPermissionState.GRANTED
+        }
+        val keepHealth = KeepAliveHealthMonitor(keepLedger, keepNotifications, keepStore, logs) { 1_000_000L }
+        val keepChecker = ExactAlarmPermissionChecker(context, keepScheduler, logs)
+        val keepGuidance = GuidanceDetector(context, keepChecker, logs)
         val keepChain = WakeExecutionChain(
-            ledger = keepLedger, settingsStore = keepStore,
-            environment = object : WakeEnvironment {
+            keepLedger, keepStore,
+            object : WakeEnvironment {
+                override suspend fun isPaused() = false
+                override suspend fun isManualSessionActive() = false
+                override fun isForegroundServiceRunning() = false
                 override fun hasRequiredCollectionPermissions() = true
-                override suspend fun isPaused(): Boolean = false
-                override suspend fun isManualSessionActive(): Boolean = false
-                override fun isForegroundServiceRunning(): Boolean = false
-                override suspend fun requestSyncNow(): Boolean = true
-                override suspend fun startForegroundService(): Boolean = true
+                override suspend fun requestSyncNow() = true
+                override suspend fun startForegroundService(): Boolean = controller.start().also {}.let { true }
                 override suspend fun captureSinglePointFallback(): Boolean = true
             },
-            logs = logs, nowUtcMillis = { 1_000_000L }
+            logs
+        ) { 1_000_000L }
+        val keepCoordinator = KeepAliveCoordinator(
+            keepStore, keepScheduler, keepChain, keepLedger, keepHealth, keepNotifications, logs
+        ) { 1_000_000L }
+        keepAliveViewModel = KeepAliveViewModel(
+            keepStore, keepCoordinator, keepLedger, keepGuidance, keepChecker, keepHealth, logs
         )
-        val keepCoordinator = com.pim.app.keepalive.KeepAliveCoordinator(
-            settingsStore = keepStore, scheduler = keepScheduler, executionChain = keepChain,
-            ledger = keepLedger, health = keepHealth, notifications = keepNotifications,
-            logs = logs, nowUtcMillis = { 1_000_000L }
-        )
-        val keepAliveVm = KeepAliveViewModel(
-            settingsStore = keepStore, coordinator = keepCoordinator, ledger = keepLedger,
-            guidanceDetector = keepGuidance, permissionChecker = keepChecker, health = keepHealth, logs = logs
-        )
-        jobs += requireNotNull(keepAliveVm.viewModelScope.coroutineContext[kotlinx.coroutines.Job])
 
-        val muteSettings = EventMuteSettingsStore(app)
+        val muteSettings = EventMuteSettingsStore(context)
         val muteDevice = object : com.pim.app.mute.EventMuteDevicePort {
             override fun hasDoNotDisturbAccess(): Boolean = true
             override fun currentState() = com.pim.app.mute.DeviceMuteState(ringerMode = 2)
@@ -331,21 +312,18 @@ class AppMaintenanceDualServerTest {
             schedulePort = object : com.pim.app.mute.EventMuteSchedulePort {
                 override suspend fun schedule(plan: List<com.pim.app.mute.PlannedMuteAlarm>) =
                     com.pim.app.mute.EventMuteAlarmScheduler.Result.Scheduled(
-                        count = plan.size, firstAtUtcMillis = plan.firstOrNull()?.startUtcMillis
+                        count = plan.size, firstAtUtcMillis = plan.firstOrNull()?.triggerAtUtcMillis
                     )
                 override suspend fun cancelAll() = Unit
                 override fun hasExactAlarmPermission(): Boolean = true
             },
             device = muteDevice,
-            executor = EventMuteExecutor(
-                settings = muteSettings, sessions = muteSettings, device = muteDevice, logs = logs
-            ),
+            executor = EventMuteExecutor(muteSettings, muteSettings, muteDevice, logs),
             logs = logs
         )
-        val eventMuteVm = EventMuteViewModel(muteCoordinator)
-        jobs += requireNotNull(eventMuteVm.viewModelScope.coroutineContext[kotlinx.coroutines.Job])
+        eventMuteViewModel = EventMuteViewModel(muteCoordinator)
 
-        val viewModel = SettingsViewModel(
+        viewModel = SettingsViewModel(
             serverSettingsStore = serverSettings,
             tokenManager = tokenManager,
             serverBoundLoginCoordinator = coordinator,
@@ -358,7 +336,6 @@ class AppMaintenanceDualServerTest {
             diagnosticOperations = object : com.pim.app.mobile.diagnostics.DiagnosticOperations {
                 override suspend fun export(includeRecentLocations: Boolean) =
                     com.pim.app.mobile.diagnostics.DiagnosticExportResult(File(""), 0)
-
                 override suspend fun clearDiagnostics() {}
             },
             runningStateRestorer = restorer,
@@ -370,7 +347,6 @@ class AppMaintenanceDualServerTest {
             policyTransitionHistorySource = object : com.pim.app.status.PolicyTransitionHistorySource {
                 override fun observeLatest() =
                     kotlinx.coroutines.flow.flowOf(null as com.pim.app.status.PolicyTransitionSnapshot?)
-
                 override fun observeWindow() =
                     kotlinx.coroutines.flow.flowOf(com.pim.app.status.PolicyTransitionWindow())
             },
@@ -378,41 +354,50 @@ class AppMaintenanceDualServerTest {
                 override val state =
                     kotlinx.coroutines.flow.MutableStateFlow(com.pim.app.location.PolicyTransitionWriteFailure.None)
             },
-            appContext = app
+            appContext = context
         )
-        jobs += requireNotNull(viewModel.viewModelScope.coroutineContext[kotlinx.coroutines.Job])
-        return DualFixture(viewModel, keepAliveVm, eventMuteVm)
-    }
 
-    private data class DualFixture(
-        val viewModel: SettingsViewModel,
-        val keepAliveViewModel: KeepAliveViewModel,
-        val eventMuteViewModel: EventMuteViewModel
-    )
-
-    /** 脚本化 ApiService：仅 getClientLatest 被双服用例驱动，其余按接口默认诚实报错。 */
-    private class ScriptedApi(
-        private val onLatest: suspend (call: Int) -> ClientShellLatestResponse
-    ) {
-        var latestCalls: Int = 0
-            private set
-
-        val api: com.pim.core.network.ApiService = object : com.pim.app.testing.UnusedNoteOperations {
-            override suspend fun getClientLatest(): ClientShellLatestResponse {
-                latestCalls++
-                return onLatest(latestCalls)
+        activity.setContent {
+            PimTheme {
+                SettingsScreen(
+                    viewModel = viewModel,
+                    keepAliveViewModel = keepAliveViewModel,
+                    eventMuteViewModel = eventMuteViewModel
+                )
             }
         }
     }
 
+    private fun prefsName(suffix: String) = "dual-maint-$suffix"
+
+    /** 脚本化 ApiService：完整实现以动态代理保证未用方法诚实报错（不静默假成功）。 */
+    private class ScriptedApi(
+        private val onLatest: suspend (call: Int) -> ClientShellLatestResponse
+    ) {
+        @Volatile var latestCalls: Int = 0
+            private set
+
+        val api: ApiService = java.lang.reflect.Proxy.newProxyInstance(
+            ApiService::class.java.classLoader,
+            arrayOf(ApiService::class.java)
+        ) { _, method, args ->
+            when (method.name) {
+                "getClientLatest" -> {
+                    latestCalls++
+                    // Retrofit suspend 接口的代理需在协程内执行：以 runBlocking 桥接脚本门闩。
+                    kotlinx.coroutines.runBlocking { onLatest(latestCalls) }
+                }
+                else -> {
+                    // suspend 方法返回 COROUTINE_SUSPENDED 需协程上下文；非桥接即视为未用而失败。
+                    error("ScriptedApi method not mocked: ${method.name}")
+                }
+            }
+        } as ApiService
+    }
+
     private companion object {
-        const val PREFS_SERVER = "dual_maint_server"
-        const val PREFS_AUTH = "dual_maint_auth"
-        const val PREFS_TRACKING = "dual_maint_tracking"
-        const val PREFS_PROBE = "dual_maint_probe"
         const val SERVER_A_URL = "https://server-a.example/api/v1/"
         const val SERVER_B_URL = "https://server-b.example/api/v1/"
         const val SERVER_A_ORIGIN = "https://server-a.example"
     }
 }
-

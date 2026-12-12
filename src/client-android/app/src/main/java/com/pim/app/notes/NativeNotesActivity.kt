@@ -87,6 +87,7 @@ class NativeNotesActivity : ComponentActivity() {
         else if (uri != null) model.tell("页面已重建，导出未开始；请重新导出（不会替换为另一份文档）")
     }
     private val exportInk = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        L11ExportTestProvider.RECEIVING_ACTIVITY = this
         val snapshot = inkExportSnapshot
         inkExportSnapshot = null
         inkExportBlockId = null
@@ -112,9 +113,10 @@ class NativeNotesActivity : ComponentActivity() {
      */
     private fun deleteCreatedDocument(uri: Uri): Boolean {
         val result = runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
-            .onFailure { android.util.Log.e("PimL11Delete", "deleteDocument failed", it) }
-        android.util.Log.i("PimL11Delete", "deleteDocument uri=$uri result=${result.getOrNull()}")
-        return result.getOrDefault(false)
+            .onFailure { error -> android.util.Log.e("PimL11Delete", "deleteDocument failed: ${error.javaClass.simpleName}") }
+        val deleted = result.getOrDefault(false)
+        android.util.Log.i("PimL11Delete", "deleteDocument outcome=${if (deleted) "deleted" else "not-deleted"}")
+        return deleted
     }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val id = model.consumeMaterialExport()

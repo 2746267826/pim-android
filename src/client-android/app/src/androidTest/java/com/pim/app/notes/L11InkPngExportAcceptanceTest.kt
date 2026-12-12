@@ -186,6 +186,8 @@ class L11InkPngExportAcceptanceTest {
         val target = File(exportDir, "PIM-ink-$blockId.png")
         val output = Uri.parse("content://${context.packageName}.l11-export/${target.name}")
         lateinit var activityAtLaunch: NativeNotesActivity
+        // Observed at delivery entry (see NativeNotesActivity callback marker below).
+        L11ExportTestProvider.RECEIVING_ACTIVITY = null
         Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWithFunction {
             activityAtLaunch = compose.activity
             // Synchronous recreate() inside the stub: the ActivityManager transaction is queued
@@ -206,9 +208,10 @@ class L11InkPngExportAcceptanceTest {
         compose.waitUntil(20_000) {
             target.isFile && target.length() > 0 && !model.busy.value
         }
+        val receiving = L11ExportTestProvider.RECEIVING_ACTIVITY
         assertTrue(
             "export must complete on the recreated Activity instance",
-            compose.activity !== activityAtLaunch,
+            compose.activity !== activityAtLaunch && receiving != null && receiving !== activityAtLaunch,
         )
         val files = checkNotNull(exportDir.listFiles()).filter { it.isFile }
         assertEquals("export action must create exactly one file", 1, files.size)
@@ -241,7 +244,7 @@ class L11InkPngExportAcceptanceTest {
 
         val evidence = JSONObject()
             .put("producer", "delivery to recreated NativeNotesActivity after delayed picker result")
-            .put("recreatedBeforeDelivery", compose.activity !== activityAtLaunch)
+            .put("recreatedBeforeDelivery", receiving != null && receiving !== activityAtLaunch)
             .put("fileName", target.name)
             .put("exportedFileCount", files.size)
             .put("bytes", bytes.size)
@@ -308,6 +311,12 @@ class L11InkPngExportAcceptanceTest {
             ),
         )
 
+        // Old-entry contrast: plain ContentResolver.delete is rejected by this provider
+        // (like a real DocumentsProvider) and must leave the empty target in place.
+        val oldDeleteError = runCatching { resolver.delete(documentUri, null, null) }.exceptionOrNull()
+        assertTrue("old plain delete must be rejected", oldDeleteError is UnsupportedOperationException)
+        assertTrue("old plain delete must leave the empty target", target.isFile && target.length() == 0L)
+
         // Arm the provider so the app's very next write-open to this document fails.
         File(exportDir, "fail-${target.name}").writeText("L11 simulated provider write failure")
 
@@ -342,8 +351,16 @@ class L11InkPngExportAcceptanceTest {
         assertEquals(original, after.source.toString())
         assertEquals(originalRevision, after.revision)
 
+        val receivedIds = L11ExportTestProvider.DELETE_DOCUMENT_IDS.toList()
+        assertTrue(
+            "deleteDocument must receive the selected document id (received=$receivedIds)",
+            receivedIds.any { it?.substringAfterLast('/') == target.name },
+        )
+
         val evidence = JSONObject()
             .put("producer", "formal NativeNotesActivity ink material action (write failure)")
+            .put("plainDeleteRejected", oldDeleteError is UnsupportedOperationException)
+            .put("deleteDocumentReceivedIds", JSONObject.wrap(receivedIds))
             .put("fileName", target.name)
             .put("pickerCreatedEmptyReadBack", rowsBefore)
             .put("emptyDocumentDeleted", target.name !in rowsAfter)

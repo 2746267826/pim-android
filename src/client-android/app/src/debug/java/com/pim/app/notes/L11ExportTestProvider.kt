@@ -97,14 +97,13 @@ class L11ExportTestProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
-        val file = fileOf(uri)
-        val deleted = file.isFile && file.delete()
-        android.util.Log.i("PimL11Delete", "provider delete() uri=$uri deleted=$deleted exists=${file.exists()} path=${file.absolutePath}")
-        return if (deleted) 1 else 0
+        // Like a real DocumentsProvider: plain delete() is not supported (final on Android 14).
+        throw UnsupportedOperationException("Delete not supported")
     }
 
     private fun deleteByDocumentId(documentId: String?): Boolean {
         DELETE_CALLS++
+        DELETE_DOCUMENT_IDS.add(documentId)
         if (documentId.isNullOrBlank() || documentId == ROOT_ID) return false
         LAST_DELETE_ID = documentId
         val name = documentId.substringAfterLast('/')
@@ -147,7 +146,9 @@ class L11ExportTestProvider : ContentProvider() {
 
     companion object {
         const val ROOT_ID = "root"
+        @Volatile var RECEIVING_ACTIVITY: android.app.Activity? = null
         @Volatile var DELETE_CALLS = 0
         @Volatile var LAST_DELETE_ID: String? = null
+        val DELETE_DOCUMENT_IDS: MutableList<String?> = java.util.Collections.synchronizedList(mutableListOf())
     }
 }

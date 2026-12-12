@@ -52,6 +52,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -61,6 +62,8 @@ import okhttp3.mockwebserver.RecordedRequest
 import com.pim.core.network.ApiClientProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -96,7 +99,8 @@ class AppMaintenanceDualServerTest {
     private val bLatestArrived = CountDownLatch(1)
     private val aRelease = CountDownLatch(1)
     private val bRelease = CountDownLatch(1)
-    private val aHandled = CountDownLatch(1)
+    private val aClientResultHandled = CountDownLatch(1)
+    private val aClientStaleDropped = AtomicBoolean(false)
     @Volatile private var bShouldFail: Boolean = false
     @Volatile private var bVersion: String = "1.0.1"
 
@@ -114,7 +118,6 @@ class AppMaintenanceDualServerTest {
                 aLatestArrived.countDown()
                 // A：挂起等待测试释放（用例①建立可信结果后即释放；用例②切服后才释放迟到响应）。
                 aRelease.await(120, TimeUnit.SECONDS)
-                aHandled.countDown()
                 return jsonResponse(newerBody())
             }
         }
@@ -161,8 +164,16 @@ class AppMaintenanceDualServerTest {
         // 首次正式切服基线：构造自动检查打向 A 服务（第 1 次 latest），挂门闩等实收确认后释放。
         bShouldFail = true
         installFixture(compose.activity)
+        // 客户端处理确认接缝对两条双服用例同源启用：第一条先建立 A 可信结果，必须等回调后落盘。
+        viewModel.observeUpdateResultHandledForTest { staleDropped ->
+            aClientStaleDropped.set(staleDropped)
+            aClientResultHandled.countDown()
+        }
         assertTrue("A 服务必须实收检查请求", aLatestArrived.await(30, TimeUnit.SECONDS))
         aRelease.countDown()
+        assertTrue("客户端必须完成 A 首次成功结果处理", aClientResultHandled.await(30, TimeUnit.SECONDS))
+        assertFalse("A 首次成功不应按迟到丢弃", aClientStaleDropped.get())
+        viewModel.observeUpdateResultHandledForTest(null)
 
         // 先等 A 终态落盘（状态轮询，不依赖按钮是否合并到同一在飞请求），
         // 再进入维护页核对 A 版本与下载入口——先证明 A 状态真实存在。
@@ -208,6 +219,12 @@ class AppMaintenanceDualServerTest {
         // A 服务实收第 1 次 latest 并挂门闩；B 服务同样挂门闩。两次释放先后由测试线程决定，
         // 不依赖墙钟延迟或页面调度时机。先确认 B 已实收，再释放 A。
         installFixture(compose.activity)
+        // 观察客户端处理完成：回调在 applyResult() 全部状态处理（含迟到丢弃）之后触发，
+        // 携带该响应是否按旧服务器代次丢弃；不是服务端写回信号。
+        viewModel.observeUpdateResultHandledForTest { staleDropped ->
+            aClientStaleDropped.set(staleDropped)
+            aClientResultHandled.countDown()
+        }
         assertTrue("A 服务必须实收检查请求并挂起", aLatestArrived.await(30, TimeUnit.SECONDS))
         assertHolds("A 挂起中", checking = true, status = UpdateStatus.Checking,
             version = null, url = null, trustedAt = null, hasUpdate = false)
@@ -229,16 +246,18 @@ class AppMaintenanceDualServerTest {
             version = null, url = null, trustedAt = null, hasUpdate = false)
 
         aRelease.countDown()
-        // 等 A 迟到响应处理可观测完成（A 服务已写回响应，客户端协程续行丢弃），
-        // 再核对 B 六字段零改动：观察窗取处理完成门闩 + 600ms 余量覆盖协程收口。
-        assertTrue("A 迟到响应必须已被服务写回", aHandled.await(30, TimeUnit.SECONDS))
-        Thread.sleep(600)
+        // 等客户端完成 A 迟到响应的结果处理后再核对 B：回调在 applyResult() 内、
+        // 所有状态处理之后触发，不使用服务端写回门闩、固定 sleep 或 B 实收计数替代。
+        assertTrue("客户端必须完成 A 迟到响应处理", aClientResultHandled.await(30, TimeUnit.SECONDS))
+        assertTrue("A 迟到响应必须按旧服务器丢弃处理", aClientStaleDropped.get())
         assertHolds("释放 A 后 B 仍检查中", checking = true, status = UpdateStatus.Checking,
             version = null, url = null, trustedAt = null, hasUpdate = false)
+        assertNull("释放 A 后不得残留 A 错误", viewModel.updateState.value.error)
         compose.onNodeWithTag("maintenance-check-update").assertIsNotEnabled()
         compose.onNodeWithTag("maintenance-checking").assertIsDisplayed()
         compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
+        viewModel.observeUpdateResultHandledForTest(null)
 
         // B 终态按 B 自己的响应收口。B 版本取与本机当前版本相同的那一个（读取真实
         // versionName 而非写死期望）：channel 构建的 machine versionName 随 CI 变化，

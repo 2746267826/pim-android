@@ -48,6 +48,7 @@ import kotlinx.serialization.json.Json
 import com.pim.core.network.ApiClientProvider
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -94,7 +95,8 @@ class SettingsServerMutationTest {
     private val dualBArrived = CountDownLatch(1)
     private val dualARelease = CountDownLatch(1)
     private val dualBRelease = CountDownLatch(1)
-    private val dualAHandled = CountDownLatch(1)
+    private val dualAClientResultHandled = CountDownLatch(1)
+    private val dualAClientStaleDropped = AtomicBoolean(false)
     @Volatile private var dualBShouldFail: Boolean = false
     @Volatile private var dualBVersion: String = ""
 
@@ -644,7 +646,15 @@ class SettingsServerMutationTest {
         val fixture = fixture(serverBaseUrl = urlA)
         // 等 A 服务实收构造自动检查并释放门闩，A 可信结果落盘。
         assertTrue("A 服务必须实收检查请求", dualAArrived.await(10, TimeUnit.SECONDS))
+        // 先等客户端完成 A 首次成功处理，再确认可信结果已进入同一状态机。
+        fixture.viewModel.observeUpdateResultHandledForTest { staleDropped ->
+            dualAClientStaleDropped.set(staleDropped)
+            dualAClientResultHandled.countDown()
+        }
         dualARelease.countDown()
+        assertTrue("客户端必须完成 A 首次成功结果处理", dualAClientResultHandled.await(10, TimeUnit.SECONDS))
+        assertFalse("A 首次成功不应按迟到丢弃", dualAClientStaleDropped.get())
+        fixture.viewModel.observeUpdateResultHandledForTest(null)
         await(10_000) { fixture.viewModel.updateState.value.status == UpdateStatus.UpdateAvailable }
         assertEquals("2999.01.9999", fixture.viewModel.updateState.value.latestVersion)
         assertEquals("https://example.invalid/a.apk", fixture.viewModel.updateState.value.updateUrl)
@@ -702,6 +712,12 @@ class SettingsServerMutationTest {
         val fixture = fixture(serverBaseUrl = urlA)
         // 构造自动检查 = A 请求，已挂起（A 服务已实收）。切到 B（正式路径）：reset 作废 A、清理状态。
         assertTrue("A 服务必须实收检查请求", dualAArrived.await(10, TimeUnit.SECONDS))
+        // 观察客户端处理完成：回调在 applyResult() 全部状态处理（含迟到丢弃）之后触发，
+        // 携带该响应是否按旧服务器代次丢弃；不是服务端写回信号。
+        fixture.viewModel.observeUpdateResultHandledForTest { staleDropped ->
+            dualAClientStaleDropped.set(staleDropped)
+            dualAClientResultHandled.countDown()
+        }
         await(10_000) { fixture.viewModel.updateState.value.checking }
         fixture.viewModel.updateApiAddress(urlB)
         assertTrue(fixture.viewModel.saveApiAddress())
@@ -714,16 +730,25 @@ class SettingsServerMutationTest {
         assertTrue("B 服务必须实收检查请求", dualBArrived.await(10, TimeUnit.SECONDS))
         assertTrue(fixture.viewModel.updateState.value.checking)
 
-        // B 等待期间释放 A 的迟到成功响应：等 A 服务写回可观测后核对零改动。
+        // B 等待期间释放 A 的迟到成功响应：等客户端完成结果处理后再核对零改动。
         dualARelease.countDown()
-        assertTrue("A 迟到响应必须已被服务写回", dualAHandled.await(10, TimeUnit.SECONDS))
-        await(10_000) { dualBCount.get() >= 1 }
-        // 给 A 协程一个确定性收口点：以 viewModelScope 的调度推进（Unconfined 下 complete 已同步续行）。
+        // 回调在 applyResult() 内、所有状态处理之后触发；不使用服务端写回门闩、
+        // 固定 sleep 或只查已满足的 B 实收计数替代。
+        assertTrue("客户端必须完成 A 迟到响应处理", dualAClientResultHandled.await(10, TimeUnit.SECONDS))
+        assertTrue("A 迟到响应必须按旧服务器丢弃处理", dualAClientStaleDropped.get())
         val duringB = fixture.viewModel.updateState.value
         assertTrue("释放 A 后 B 仍须保持检查中", duringB.checking)
         assertEquals(UpdateStatus.Checking, duringB.status)
         assertNull("不得显示 A 版本号", duringB.latestVersion)
         assertNull("不得显示 A 下载入口", duringB.updateUrl)
+        assertNull("不得保留 A 成功时间", duringB.lastTrustedCheckedAt)
+        assertFalse("不得残留 A 更新标记", duringB.hasUpdate)
+        assertNull("不得残留 A 错误", duringB.error)
+        assertNull("设置页不得显示 A 版本号", fixture.viewModel.state.value.latestVersion)
+        assertNull("设置页不得显示 A 下载入口", fixture.viewModel.state.value.updateUrl)
+        assertNull("设置页不得保留 A 成功时间", fixture.viewModel.state.value.updateCheckedAt)
+        assertFalse("设置页不得残留 A 更新标记", fixture.viewModel.state.value.hasUpdate)
+        fixture.viewModel.observeUpdateResultHandledForTest(null)
         // 按钮禁用/检查中指示由 androidTest 正式入口用例在真实页面节点上断言。
 
         // B 响应到达后按 B 结果收口。B 版本与本机当前版本同版（读真实 appVersion，
@@ -1342,7 +1367,6 @@ class SettingsServerMutationTest {
                 dualACount.incrementAndGet()
                 dualAArrived.countDown()
                 dualARelease.await(120, TimeUnit.SECONDS)
-                dualAHandled.countDown()
                 return MockResponse().setResponseCode(200)
                     .setHeader("Content-Type", "application/json")
                     .setBody(latestJson("2999.01.9999", "https://example.invalid/a.apk", "2026-12-12T00:00:00Z"))

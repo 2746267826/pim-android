@@ -603,6 +603,14 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
+     * 测试专用接缝：观察协调器完成一次响应的客户端处理（含按迟到丢弃）。
+     * 仅用于正式入口双服回归确认时序；生产默认未安装，不改变任何产品行为。
+     */
+    internal fun observeUpdateResultHandledForTest(observer: ((staleDropped: Boolean) -> Unit)?) {
+        updateCoordinator.afterResultHandledForTest = observer
+    }
+
+    /**
      * 页面可见时的自动检查节奏：成功后 24 小时窗口内不再自动检查（手动检查不受限）；
      * 窗口外或从未成功时检查一次，并返回距下一次自动检查的等待时长（失败后短重试，
      * 不打断当前操作）。与手动按钮共用同一在飞请求去重。

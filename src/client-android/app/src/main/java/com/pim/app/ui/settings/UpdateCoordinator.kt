@@ -101,6 +101,13 @@ class UpdateCoordinator(
     /** 在飞检查（去重键）；非空时 [requestCheck] 直接返回同一实例。 */
     private var inFlight: Deferred<Unit>? = null
 
+    /**
+     * 测试专用接缝：一次响应完成客户端处理（[applyResult] 的全部状态改动或迟到丢弃）后同步回调。
+     * [staleDropped] 表示该响应因代次不匹配被丢弃；生产默认未安装，不改变任何产品行为。
+     */
+    @Volatile
+    internal var afterResultHandledForTest: ((staleDropped: Boolean) -> Unit)? = null
+
     /** 结果代次：每次新检查与每次服务器切换递增，迟到结果凭它被丢弃。 */
     private var generation: Long = 0L
 
@@ -187,56 +194,63 @@ class UpdateCoordinator(
         serverGeneration: Long,
         snapshot: UpdateLatestSnapshot,
     ) {
-        if (!isCurrent(requestGeneration, serverGeneration)) {
-            // 迟到结果（期间已切换服务器或已发起更新的检查）：直接丢弃，绝不触碰当前状态。
-            // 重点：若当前状态正属于后来启动的检查（例如 B 检查等待期间释放 A 的迟到响应），
-            // A 不得把 B 的 Checking 改回 NotChecked、不得放开 B 的按钮或提前收口；
-            // B 的进度与终态只由 B 自己的响应决定。不再用「状态仍在 Checking」回收，
-            // 以免迟到响应误杀后来请求的加载状态。
-            Timber.i("dropping stale update-check result request=$requestGeneration server=$serverGeneration")
-            return
-        }
-        val serverError = snapshot.error?.takeIf { it.isNotBlank() }
-        if (serverError != null) {
-            // 服务端报告的读取错误同样保留可信结果；checkedAt 不因此前进。
-            Timber.w("update check failed: $serverError")
-            _state.update {
-                it.copy(
-                    status = UpdateStatus.Failed,
-                    checking = false,
-                    error = serverError,
-                )
+        val staleDropped = !isCurrent(requestGeneration, serverGeneration)
+        try {
+            if (staleDropped) {
+                // 迟到结果（期间已切换服务器或已发起更新的检查）：直接丢弃，绝不触碰当前状态。
+                // 重点：若当前状态正属于后来启动的检查（例如 B 检查等待期间释放 A 的迟到响应），
+                // A 不得把 B 的 Checking 改回 NotChecked、不得放开 B 的按钮或提前收口；
+                // B 的进度与终态只由 B 自己的响应决定。不再用「状态仍在 Checking」回收，
+                // 以免迟到响应误杀后来请求的加载状态。
+                Timber.i("dropping stale update-check result request=$requestGeneration server=$serverGeneration")
+                return
             }
-            return
-        }
-        lastSuccessAtMillis = System.currentTimeMillis()
-        val remoteVersion = snapshot.androidVersion?.trim()?.takeIf { it.isNotEmpty() }
-        if (remoteVersion == null) {
-            // 无适用发布 ≠ 已是最新版：清空不可信的旧下载入口，状态独立展示。
+            val serverError = snapshot.error?.takeIf { it.isNotBlank() }
+            if (serverError != null) {
+                // 服务端报告的读取错误同样保留可信结果；checkedAt 不因此前进。
+                Timber.w("update check failed: $serverError")
+                _state.update {
+                    it.copy(
+                        status = UpdateStatus.Failed,
+                        checking = false,
+                        error = serverError,
+                    )
+                }
+                return
+            }
+            lastSuccessAtMillis = System.currentTimeMillis()
+            val remoteVersion = snapshot.androidVersion?.trim()?.takeIf { it.isNotEmpty() }
+            if (remoteVersion == null) {
+                // 无适用发布 ≠ 已是最新版：清空不可信的旧下载入口，状态独立展示。
+                _state.update {
+                    it.copy(
+                        status = UpdateStatus.NoApplicableRelease,
+                        checking = false,
+                        latestVersion = null,
+                        updateUrl = null,
+                        hasUpdate = false,
+                        lastTrustedCheckedAt = snapshot.checkedAt ?: it.lastTrustedCheckedAt,
+                        error = null,
+                    )
+                }
+                return
+            }
+            val newer = isNewer(inputs.currentVersionProvider(), remoteVersion)
             _state.update {
                 it.copy(
-                    status = UpdateStatus.NoApplicableRelease,
+                    status = if (newer) UpdateStatus.UpdateAvailable else UpdateStatus.UpToDate,
                     checking = false,
-                    latestVersion = null,
-                    updateUrl = null,
-                    hasUpdate = false,
+                    latestVersion = remoteVersion,
+                    updateUrl = snapshot.androidUrl,
+                    hasUpdate = newer,
                     lastTrustedCheckedAt = snapshot.checkedAt ?: it.lastTrustedCheckedAt,
                     error = null,
                 )
             }
-            return
-        }
-        val newer = isNewer(inputs.currentVersionProvider(), remoteVersion)
-        _state.update {
-            it.copy(
-                status = if (newer) UpdateStatus.UpdateAvailable else UpdateStatus.UpToDate,
-                checking = false,
-                latestVersion = remoteVersion,
-                updateUrl = snapshot.androidUrl,
-                hasUpdate = newer,
-                lastTrustedCheckedAt = snapshot.checkedAt ?: it.lastTrustedCheckedAt,
-                error = null,
-            )
+        } finally {
+            // 无论正常应用还是迟到丢弃，回调都发生在 applyResult 的所有状态处理之后；
+            // 回归据此确认客户端已处理完旧服务器响应，而不是只看到服务端写回。
+            afterResultHandledForTest?.invoke(staleDropped)
         }
     }
 

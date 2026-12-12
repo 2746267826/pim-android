@@ -59,7 +59,7 @@ class L11ExportTestProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor? {
-        val columns = projection ?: DocumentsContract.Document.COLUMN_DOCUMENT_ID_ARRAY
+        val columns = projection ?: arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
         val cursor = MatrixCursor(columns)
         val documentId = documentIdOf(uri)
         val files = if (documentId == null) {
@@ -101,12 +101,15 @@ class L11ExportTestProvider : ContentProvider() {
     ): Int = 0
 
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
-        if (method == DocumentsContract.Method.DELETE_DOCUMENT) {
-            val documentUri = extras?.getParcelable<Uri>(
-                DocumentsContract.EXTRA_DOCUMENT_URI,
-            ) ?: return super.call(method, arg, extras)
-            val deleted = runCatching { fileOf(documentUri).delete() }.getOrDefault(false)
-            return android.os.Bundle().apply { putBoolean(DocumentsContract.EXTRA_DOCUMENT_DELETED, deleted) }
+        // DocumentsContract.deleteDocument routes here as "deleteDocument".
+        if (method == "deleteDocument") {
+            val documentId = arg ?: extras?.getString("documentId")
+            val deleted = if (documentId.isNullOrBlank()) {
+                false
+            } else {
+                runCatching { File(directory(), documentId).delete() }.getOrDefault(false)
+            }
+            return android.os.Bundle().apply { putBoolean("deleted", deleted) }
         }
         return super.call(method, arg, extras)
     }

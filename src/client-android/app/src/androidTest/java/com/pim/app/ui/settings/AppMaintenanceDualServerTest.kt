@@ -15,9 +15,10 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
 import com.pim.app.data.AppDatabase
@@ -282,12 +283,19 @@ class AppMaintenanceDualServerTest {
                 androidx.compose.ui.test.hasText(server.url("/api/v1/").toString()) and
                 hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settings-root"))
         ).performScrollTo()
-        field.performClick()
-        field.performTextInput("")
-        field.performTextInput(newUrl)
+        // 不走 performClick+逐字输入：点击会唤起软键盘并遮住下方「保存」按钮，
+        // 后续坐标点击落到键盘上，地址始终未保存（实测 attempts 停在 1、状态无重置）。
+        // 与同仓登录用例同款：文本替换写值 → 收起键盘 → 再点保存。
+        field.performTextReplacement(newUrl)
+        closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithText("保存").performScrollTo().performClick()
+        compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
         compose.waitForIdle()
+        assertTrue(
+            "保存后地址框应为新地址（apiAddress=${viewModel.state.value.apiAddress} " +
+                "apiStatus=${viewModel.state.value.apiStatus} apiError=${viewModel.state.value.apiError}）",
+            viewModel.state.value.apiAddress == newUrl
+        )
     }
 
     // ---- 装配（真实生产类；仅网络响应与双服脚本受控） ------------------------

@@ -111,17 +111,7 @@ class NativeNotesActivity : ComponentActivity() {
      * true only when the created document is confirmed gone.
      */
     private fun deleteCreatedDocument(uri: Uri): Boolean {
-        val documentUri = runCatching {
-            if (DocumentsContract.isTreeUri(uri)) {
-                uri
-            } else {
-                DocumentsContract.buildDocumentUri(
-                    uri.authority,
-                    DocumentsContract.getDocumentId(uri),
-                )
-            }
-        }.getOrElse { uri }
-        return runCatching { DocumentsContract.deleteDocument(contentResolver, documentUri) }
+        return runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
             .getOrDefault(false)
     }
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->

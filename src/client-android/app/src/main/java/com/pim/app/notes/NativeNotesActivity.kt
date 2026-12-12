@@ -112,7 +112,14 @@ class NativeNotesActivity : ComponentActivity() {
      */
     private fun deleteCreatedDocument(uri: Uri): Boolean {
         val documentUri = runCatching {
-            DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getDocumentId(uri))
+            if (DocumentsContract.isTreeUri(uri)) {
+                uri
+            } else {
+                DocumentsContract.buildDocumentUri(
+                    DocumentsContract.getAuthority(uri),
+                    DocumentsContract.getDocumentId(uri),
+                )
+            }
         }.getOrElse { uri }
         return runCatching { DocumentsContract.deleteDocument(contentResolver, documentUri) }
             .getOrDefault(false)

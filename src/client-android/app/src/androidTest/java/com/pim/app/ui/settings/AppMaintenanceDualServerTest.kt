@@ -91,6 +91,7 @@ class AppMaintenanceDualServerTest {
     private val aRelease = CountDownLatch(1)
     private val bRelease = CountDownLatch(1)
     @Volatile private var bShouldFail: Boolean = false
+    @Volatile private var bVersion: String = "1.0.1"
 
     @Before fun setUp() {
         db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
@@ -116,7 +117,7 @@ class AppMaintenanceDualServerTest {
                 } else {
                     // B：挂起等待测试在 A 释放后核对 B 检查中，再释放收口。
                     bRelease.await(120, TimeUnit.SECONDS)
-                    jsonResponse(upToDateBody())
+                    jsonResponse(bBody())
                 }
             }
         }
@@ -218,12 +219,13 @@ class AppMaintenanceDualServerTest {
         compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
 
-        // B 终态按 B 自己的响应收口。
+        // B 终态按 B 自己的响应收口。B 版本取与本机当前版本相同的那一个（读取真实
+        // versionName 而非写死期望）：channel 构建的 machine versionName 随 CI 变化，
+        // 写死任何正版本号都会在 0.0.0(local) 下被 isNewer 判为新版——实测如此。
+        // 同版 → UpToDate，且与 A 的 2999 新版下载入口明确区分。
         bRelease.countDown()
-        awaitUpdateStatus(UpdateStatus.UpToDate, "B 终态")
-        assertHolds("B 收口", checking = false, status = UpdateStatus.UpToDate,
-            version = "1.0.1", url = "https://example.invalid/b.apk",
-            trustedAt = "2026-12-12T01:00:00Z", hasUpdate = false)
+        val currentVersion = viewModel.state.value.appVersion
+        awaitTerminalB(currentVersion)
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
@@ -241,6 +243,26 @@ class AppMaintenanceDualServerTest {
         assertEquals("$label：状态（checking=${actual.checking} version=${actual.latestVersion} " +
             "url=${actual.updateUrl} trustedAt=${actual.lastTrustedCheckedAt} hasUpdate=${actual.hasUpdate} " +
             "error=${actual.error} attempts=${latestAttempts.get()}）", status, actual.status)
+    }
+
+    private fun awaitTerminalB(currentVersion: String) {
+        val deadline = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < deadline) {
+            val st = viewModel.updateState.value
+            if (!st.checking && st.status == UpdateStatus.UpToDate) {
+                assertHolds("B 收口（同版 current=$currentVersion）", checking = false,
+                    status = UpdateStatus.UpToDate, version = currentVersion,
+                    url = "https://example.invalid/b.apk",
+                    trustedAt = "2026-12-12T01:00:00Z", hasUpdate = false)
+                return
+            }
+            Thread.sleep(100)
+        }
+        val actual = viewModel.updateState.value
+        assertEquals("B 终态：状态（checking=${actual.checking} version=${actual.latestVersion} " +
+            "url=${actual.updateUrl} trustedAt=${actual.lastTrustedCheckedAt} hasUpdate=${actual.hasUpdate} " +
+            "error=${actual.error} attempts=${latestAttempts.get()} current=$currentVersion）",
+            UpdateStatus.UpToDate, actual.status)
     }
 
     private fun assertHolds(
@@ -446,6 +468,8 @@ class AppMaintenanceDualServerTest {
             appContext = context
         )
 
+        bVersion = viewModel.state.value.appVersion
+
         activity.setContent {
             PimTheme {
                 SettingsScreen(
@@ -462,10 +486,10 @@ class AppMaintenanceDualServerTest {
     private fun newerBody() =
         "{\"androidVersion\":\"2999.01.9999\",\"androidUrl\":\"https://example.invalid/a.apk\",\"checkedAt\":\"2026-12-12T00:00:00Z\",\"error\":null}"
 
-    // B 版本刻意取数字序号最小的旧版：生产比较只看最后一段数字是否更大，
-    // 这样无论本机构建版本为何都落 UpToDate，且明确区别于 A 的新版响应。
-    private fun upToDateBody() =
-        "{\"androidVersion\":\"1.0.1\",\"androidUrl\":\"https://example.invalid/b.apk\",\"checkedAt\":\"2026-12-12T01:00:00Z\",\"error\":null}"
+    // B 版本与本机当前版本同版（由 installFixture 读真实 versionName 后写入 bVersion），
+    // 使 B 在任何 channel 构建上都落 UpToDate，且明确区别于 A 的 2999 新版响应。
+    private fun bBody() =
+        "{\"androidVersion\":\"$bVersion\",\"androidUrl\":\"https://example.invalid/b.apk\",\"checkedAt\":\"2026-12-12T01:00:00Z\",\"error\":null}"
 
     private fun jsonResponse(body: String): MockResponse =
         MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)

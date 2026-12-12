@@ -705,10 +705,12 @@ class SettingsServerMutationTest {
         assertNull("不得显示 A 下载入口", duringB.updateUrl)
         // 按钮禁用/检查中指示由 androidTest 正式入口用例在真实页面节点上断言。
 
-        // B 响应到达后按 B 结果收口。
+        // B 响应到达后按 B 结果收口。B 版本取与本机当前版本同版（读真实 appVersion，
+        // 不写死期望——channel 构建的 machine versionName 随构建变化）。
+        val currentVersion = fixture.viewModel.state.value.appVersion
         bGate.complete(
             com.pim.core.contract.ClientShellLatestResponse(
-                androidVersion = "1.0.1",
+                androidVersion = currentVersion,
                 androidUrl = "https://example.invalid/b.apk",
                 checkedAt = "2026-12-12T01:00:00Z"
             )
@@ -716,7 +718,7 @@ class SettingsServerMutationTest {
         await(10_000) { !fixture.viewModel.updateState.value.checking }
         val finalState = fixture.viewModel.updateState.value
         assertEquals(UpdateStatus.UpToDate, finalState.status)
-        assertEquals("1.0.1", finalState.latestVersion)
+        assertEquals(currentVersion, finalState.latestVersion)
         assertEquals("https://example.invalid/b.apk", finalState.updateUrl)
     }
 

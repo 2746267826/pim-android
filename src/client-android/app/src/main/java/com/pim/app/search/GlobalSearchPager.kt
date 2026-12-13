@@ -1,5 +1,6 @@
 package com.pim.app.search
 
+import com.pim.core.contract.SearchGroupFailure
 import kotlinx.coroutines.CancellationException
 
 sealed interface GlobalSearchPagerEvent {

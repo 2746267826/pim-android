@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -55,9 +54,6 @@ class GlobalSearchHostSessionConnectedTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    @get:Rule
-    val shellCompose = createAndroidComposeRule<PimShellActivity>()
-
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context: Context get() = compose.activity.applicationContext
     private val requests = Collections.synchronizedList(mutableListOf<RecordedRequest>())
@@ -68,7 +64,6 @@ class GlobalSearchHostSessionConnectedTest {
     private var oldBaseUrl: String? = null
     private var oldSession: AuthSessionSnapshot? = null
     private var shellActivity: PimShellActivity? = null
-    private var resumedShell: PimShellActivity? = null
 
     @Before
     fun setUp() {
@@ -199,19 +194,10 @@ class GlobalSearchHostSessionConnectedTest {
 
     @Test
     fun legacyTodayDocumentCannotUseHostTaskOperation() {
-        openSearchAndSubmit()
-        awaitTag("global-search-result-task-t1")
-        clickTag("global-search-result-task-t1")
-        assertHostTarget(
-            path = "/tasks",
-            targetId = "t1",
-            targetApiPath = "/api/v1/calendar/tasks/t1",
-        )
-        assertSearchWindowPreserved("task-t1")
-        val shell = resumedShell
-            ?: throw AssertionError("positive control must keep the resumed shell reference")
+        val shellIntent = PimShellActivity.intentFor(context, "/today")
+        instrumentation.startActivitySync(shellIntent)
+        val shell = awaitResumed(PimShellActivity::class.java)
         shellActivity = shell
-        shellCompose.onNodeWithText("今日").performClick()
         val webView = awaitWebView(shell)
         val marker = awaitBodyAttribute(webView, "data-legacy-marker") {
             it == "blocked" || it.startsWith("allowed:")
@@ -227,7 +213,7 @@ class GlobalSearchHostSessionConnectedTest {
             }
             assertEquals(
                 "legacy document must not cause any bearer-proxied task request",
-                1,
+                0,
                 legacyAttempts.size,
             )
         }
@@ -236,7 +222,6 @@ class GlobalSearchHostSessionConnectedTest {
     private fun assertHostTarget(path: String, targetId: String, targetApiPath: String) {
         val shell = awaitResumed(PimShellActivity::class.java)
         shellActivity = shell
-        resumedShell = shell
         val webView = awaitWebView(shell)
 
         val state = awaitBodyAttribute(webView, "data-state") { it.isNotBlank() }

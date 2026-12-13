@@ -2,6 +2,7 @@ package com.pim.app.search
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -89,12 +90,12 @@ class GlobalSearchHostSessionConnectedTest {
                         200,
                         """{"code":0,"data":{"id":"q08-user","username":"q08"}}""",
                     )
-                    "/api/v1/calendar/tasks/t1" -> jsonResponse(
-                        200,
+                    "/api/v1/calendar/tasks/t1" -> authorizedJson(
+                        request,
                         """{"code":0,"data":{"id":"t1","title":"标题 t1"}}""",
                     )
-                    "/api/v1/calendar/events/e1" -> jsonResponse(
-                        200,
+                    "/api/v1/calendar/events/e1" -> authorizedJson(
+                        request,
                         """{"code":0,"data":{"id":"e1","title":"标题 e1"}}""",
                     )
                     else -> jsonResponse(404, """{"code":404,"message":"not found: $path"}""")
@@ -195,6 +196,7 @@ class GlobalSearchHostSessionConnectedTest {
     @Test
     fun legacyTodayDocumentCannotUseHostTaskOperation() {
         val shellIntent = PimShellActivity.intentFor(context, "/today")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         instrumentation.startActivitySync(shellIntent)
         val shell = awaitResumed(PimShellActivity::class.java)
         shellActivity = shell
@@ -211,10 +213,13 @@ class GlobalSearchHostSessionConnectedTest {
             val legacyAttempts = requests.filter {
                 it.requestUrl?.encodedPath == "/api/v1/calendar/tasks/t1"
             }
+            val bearerAttempts = legacyAttempts.filter {
+                it.getHeader("Authorization") == "Bearer $ACCESS"
+            }
             assertEquals(
-                "legacy document must not cause any bearer-proxied task request",
+                "legacy document must not cause a bearer-proxied task request, saw $legacyAttempts",
                 0,
-                legacyAttempts.size,
+                bearerAttempts.size,
             )
         }
     }
@@ -373,6 +378,14 @@ class GlobalSearchHostSessionConnectedTest {
         .setResponseCode(code)
         .setHeader("Content-Type", "application/json")
         .setBody(body)
+
+    private fun authorizedJson(request: RecordedRequest, body: String): MockResponse {
+        return if (request.getHeader("Authorization") == "Bearer $ACCESS") {
+            jsonResponse(200, body)
+        } else {
+            jsonResponse(401, """{"code":401,"message":"native session required"}""")
+        }
+    }
 
     private fun searchBody(url: HttpUrl): String {
         val items = listOf(

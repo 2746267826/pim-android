@@ -781,7 +781,8 @@ internal fun mergeFailedDeviceTotal(
             timelineComplete = false,
         )
     }
-    val keepPreviousDetail = previous.timelineComplete && !failed.timelineComplete
+    val keepPreviousDetail =
+        (previous.timelineComplete || previous.hasReferencedSummary) && !failed.timelineComplete
     if (keepPreviousDetail) {
         return previous.copy(
             displayName = failed.displayName,

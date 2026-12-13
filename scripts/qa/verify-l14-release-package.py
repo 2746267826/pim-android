@@ -1164,9 +1164,11 @@ def run_self_test(tools: Tools) -> None:
         signed_base = fixture("signed-baseline")
         signed_fixture = _sign_fixture(signed_base, tools, keystore)
         signed_with_large_cd = fixture("signed-large-cd")
+        # zipfile cannot raise a repeated entry's external_attr after the
+        # fact, so a genuinely large central directory needs many entries.
         large_cd_entries = {
             f"assets/pim-l14-padding-{index:04d}.bin": b"P" * 4096
-            for index in range(512)
+            for index in range(16384)
         }
         _append_fixture_entries(
             signed_with_large_cd,

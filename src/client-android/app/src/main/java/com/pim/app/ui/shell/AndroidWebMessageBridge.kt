@@ -56,9 +56,12 @@ class AndroidWebMessageBridge(
         val type = root["type"]?.asStringOrNull()
         val hostVersion = root["v"]?.asIntOrNull()
 
-        if (hostVersion == HOST_PROTOCOL_VERSION) {
-            val trustedOrigin = currentTrustedOrigin()
+        if (root.keys.contains("v")) {
             val requestId = root["requestId"]?.asStringOrNull()
+            if (!validHostFrame(rawJson, root, type, hostVersion)) {
+                return errorJson(requestId, "invalid_request")
+            }
+            val trustedOrigin = currentTrustedOrigin()
             if (trustedOrigin == null || sourceOrigin != trustedOrigin) {
                 return errorJson(requestId, "server_mismatch")
             }
@@ -105,6 +108,26 @@ class AndroidWebMessageBridge(
                 else -> "invalid_request"
             })
         }
+    }
+
+    /**
+     * Host-session frames are a closed protocol: check the UTF-8 byte ceiling,
+     * version, type and field set before any session, refresh or clear call.
+     */
+    private fun validHostFrame(
+        rawJson: String,
+        root: JsonObject,
+        type: String?,
+        version: Int?,
+    ): Boolean {
+        if (version != HOST_PROTOCOL_VERSION) return false
+        if (rawJson.toByteArray(Charsets.UTF_8).size > HOST_FRAME_MAX_BYTES) return false
+        val allowedFields = when (type) {
+            "page.ready" -> HOST_READY_FIELDS
+            "page.refresh", "page.logout" -> HOST_REQUEST_FIELDS
+            else -> return false
+        }
+        return root.keys.all { it in allowedFields }
     }
 
     private suspend fun handleHostPageFrame(
@@ -357,6 +380,9 @@ class AndroidWebMessageBridge(
         private const val PROTOCOL_VERSION = 1
         private const val HOST_PROTOCOL_VERSION = 1
         private const val HOST_PRODUCT = "pim-host-windows"
+        private const val HOST_FRAME_MAX_BYTES = 4096
+        private val HOST_READY_FIELDS = setOf("v", "type", "requestId", "clientNonce")
+        private val HOST_REQUEST_FIELDS = setOf("v", "type", "requestId")
         private val REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
         private val CLIENT_NONCE = Regex("^[A-Za-z0-9_-]{8,64}$")
         const val JS_OBJECT_NAME = "pimAndroid"

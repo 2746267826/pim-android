@@ -392,7 +392,8 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
 
     Returns ``("KNOWN_UNSIGNED", detail)`` only when the EOCD is structurally
     consistent, every byte before the central directory is explained by a
-    parsed ZIP local entry, and no well-formed signing-block footer exists.
+    parsed ZIP local entry or a proven zero alignment padding, and no
+    well-formed signing-block footer exists.
     An unexplained region before the central directory, a footer that cannot
     be confirmed, or any structural inconsistency is ``MALFORMED`` (fail
     closed) rather than a downgrade to unsigned.
@@ -408,7 +409,7 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
                 "central directory does not end at the EOCD record "
                 f"(cd_offset={cd_offset}, cd_size={cd_size}, eocd={eocd_pos})"
             )
-        entries_end, declared = _zip_entries_end(data, cd_offset, cd_size)
+        intervals = _zip_local_entry_intervals(data, cd_offset, cd_size)
         footer_pos = cd_offset - 24
         if footer_pos < 0:
             return (
@@ -419,22 +420,12 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
         trailing_size = struct.unpack_from("<Q", data, footer_pos)[0]
         magic = data[footer_pos + 8 : footer_pos + 24]
         if magic != b"APK Sig Block 42":
-            if (
-                declared
-                and entries_end < cd_offset
-                and not _has_valid_alignment_padding(data, entries_end, cd_offset)
-            ):
-                return (
-                    "MALFORMED",
-                    "bytes between the last ZIP local entry and the central "
-                    "directory cannot be explained as ZIP entries and no "
-                    "signing-block footer terminates there "
-                    f"(cd_offset={cd_offset})",
-                )
+            covered_to = _prove_zip_coverage(data, intervals, cd_offset)
             return (
                 "KNOWN_UNSIGNED",
                 "no APK Signing Block footer precedes the central directory "
-                f"(cd_offset={cd_offset})",
+                f"(cd_offset={cd_offset}, entries continuously cover "
+                f"0..{covered_to})",
             )
         if trailing_size < 24 or trailing_size + 8 > cd_offset:
             return (
@@ -444,23 +435,7 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
             )
         block_size = trailing_size + 8
         block_start = cd_offset - block_size
-        if declared and entries_end < block_start:
-            if not _has_valid_alignment_padding(data, entries_end, block_start):
-                return (
-                    "MALFORMED",
-                    "signing-block boundaries do not match the end of the ZIP "
-                    "local entries and the intervening bytes are not valid "
-                    "4KiB zero alignment padding "
-                    f"(entries_end={entries_end}, block_start={block_start}, "
-                    f"cd_offset={cd_offset})",
-                )
-        elif declared and entries_end != block_start:
-            return (
-                "MALFORMED",
-                "signing-block overlaps the end of the ZIP local entries "
-                f"(entries_end={entries_end}, block_start={block_start}, "
-                f"cd_offset={cd_offset})",
-            )
+        covered_to = _prove_zip_coverage(data, intervals, block_start)
         leading_size = struct.unpack_from("<Q", data, block_start)[0]
         if leading_size != trailing_size:
             return (
@@ -470,7 +445,8 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
             )
         return (
             "PRESENT",
-            f"well-formed APK Signing Block located at {block_start}..{cd_offset}",
+            f"well-formed APK Signing Block located at {block_start}..{cd_offset}; "
+            f"ZIP entries and proven alignment continuously cover 0..{covered_to}",
         )
     except GateError as exc:
         return ("MALFORMED", str(exc))
@@ -485,19 +461,12 @@ def _has_v1_signature(names: list[str]) -> bool:
     )
 
 
-def _zip_entries_end(data: bytes, cd_offset: int, cd_size: int) -> tuple[int, bool]:
-    """Parse every central-directory local entry and return its covered end.
-
-    The returned offset is the end of the last local entry (including its
-    optional data descriptor). ``declared`` is False when the central
-    directory has no entries; the caller cannot prove coverage then and must
-    not treat the gap as explained. Malformed local-entry structure raises
-    GateError so the signature state fails closed.
-    """
+def _zip_local_entry_intervals(
+    data: bytes, cd_offset: int, cd_size: int
+) -> list[tuple[int, int]]:
+    intervals: list[tuple[int, int]] = []
     position = cd_offset
     end_of_cd = cd_offset + cd_size
-    entries_end = 0
-    declared = False
     while position < end_of_cd:
         if position + 46 > end_of_cd:
             raise GateError(
@@ -539,25 +508,69 @@ def _zip_entries_end(data: bytes, cd_offset: int, cd_size: int) -> tuple[int, bo
                     f"data descriptor for entry at {local_offset} extends "
                     "past the end of the file"
                 )
-        entries_end = max(entries_end, entry_end)
-        declared = True
+        if entry_end < local_offset:
+            raise GateError(
+                f"local entry at {local_offset} has an invalid end offset"
+            )
+        intervals.append((local_offset, entry_end))
         position += 46 + name_len + extra_len + comment_len
     if position != end_of_cd:
         raise GateError(
             f"central directory parsing ended at {position}, expected {end_of_cd}"
         )
-    return entries_end, declared
+    return intervals
 
 
-def _has_valid_alignment_padding(data: bytes, entries_end: int, target: int) -> bool:
-    if target < entries_end:
+def _has_valid_alignment_padding(data: bytes, start: int, target: int) -> bool:
+    if target < start:
         return False
-    padding = data[entries_end:target]
+    padding = data[start:target]
     return (
         target % 4096 == 0
         and len(padding) <= 4095
         and not any(padding)
     )
+
+
+def _prove_zip_coverage(
+    data: bytes, intervals: list[tuple[int, int]], target: int
+) -> int:
+    if not intervals:
+        raise GateError("no ZIP local entries were declared for coverage")
+    covered_to = 0
+    for start, end in sorted(intervals):
+        if end > target:
+            raise GateError(
+                f"local entry {start}..{end} extends past the protected "
+                f"boundary {target}"
+            )
+        if start < covered_to:
+            raise GateError(
+                f"ZIP local entries overlap at {start}..{covered_to}"
+            )
+        if start > covered_to and not _has_valid_alignment_padding(
+            data, covered_to, start
+        ):
+            raise GateError(
+                "unexplained bytes between ZIP local entries "
+                f"{covered_to}..{start}"
+            )
+        covered_to = end
+    if covered_to < target and not _has_valid_alignment_padding(
+        data, covered_to, target
+    ):
+        raise GateError(
+            "unexplained bytes before the protected boundary "
+            f"{covered_to}..{target}"
+        )
+    if covered_to != target and not _has_valid_alignment_padding(
+        data, covered_to, target
+    ):
+        raise GateError(
+            "ZIP local entries do not continuously cover every byte "
+            f"before {target}"
+        )
+    return covered_to
 
 
 def _signature_state(apk: Path, names: list[str]) -> tuple[str, str]:

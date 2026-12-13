@@ -740,6 +740,134 @@ def _drop_dex_class(dex: bytes, descriptor: str) -> bytes:
     return mutated
 
 
+def _fixture_central_directory(data: bytes) -> tuple[int, int]:
+    """Return (eocd_offset, central_directory_offset) for a small fixture."""
+    window = min(len(data), 22 + 65535)
+    start = len(data) - window
+    for pos in range(len(data) - 22, start - 1, -1):
+        if data[pos : pos + 4] != b"PK\x05\x06":
+            continue
+        comment_len = struct.unpack_from("<H", data, pos + 20)[0]
+        if pos + 22 + comment_len != len(data):
+            continue
+        cd_offset = struct.unpack_from("<I", data, pos + 16)[0]
+        if cd_offset == 0xFFFFFFFF:
+            raise GateError("fixture uses a ZIP64 central directory offset")
+        return pos, cd_offset
+    raise GateError("fixture EOCD not found")
+
+
+def _append_fixture_entries(apk: Path, entries: dict[str, bytes]) -> None:
+    with zipfile.ZipFile(apk, "a", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, payload in entries.items():
+            archive.writestr(name, payload)
+
+
+def _fixture_keystore(workdir: Path) -> Path:
+    keytool = shutil.which("keytool")
+    if not keytool:
+        raise GateError("self-test requires keytool to build signed fixtures")
+    keystore = workdir / "fixture-signing.jks"
+    if keystore.is_file():
+        return keystore
+    result = _run(
+        [
+            keytool,
+            "-genkeypair",
+            "-keystore",
+            str(keystore),
+            "-storetype",
+            "PKCS12",
+            "-alias",
+            "l14fixture",
+            "-keyalg",
+            "RSA",
+            "-keysize",
+            "2048",
+            "-validity",
+            "3650",
+            "-storepass",
+            "l14fixturepass",
+            "-keypass",
+            "l14fixturepass",
+            "-dname",
+            "CN=PIM L14 Fixture,O=Fixture,C=US",
+        ]
+    )
+    if result.returncode != 0:
+        raise GateError(
+            f"could not create fixture keystore: {_tail(result.stderr or result.stdout)}"
+        )
+    return keystore
+
+
+def _sign_fixture(apk: Path, tools: Tools, keystore: Path) -> Path:
+    if tools.apksigner is None:
+        raise GateError("self-test requires apksigner to build signed fixtures")
+    signed = apk.with_name("signed.apk")
+    if signed.is_file():
+        signed.unlink()
+    source = apk
+    zipalign = _find_build_tool("zipalign")
+    if zipalign is not None:
+        aligned = apk.with_name("aligned.apk")
+        if aligned.is_file():
+            aligned.unlink()
+        result = _run([str(zipalign), "-f", "4", str(apk), str(aligned)])
+        if result.returncode != 0:
+            raise GateError(
+                f"could not zipalign fixture: {_tail(result.stderr or result.stdout)}"
+            )
+        source = aligned
+    result = _run(
+        [
+            str(tools.apksigner),
+            "sign",
+            "--ks",
+            str(keystore),
+            "--ks-pass",
+            "pass:l14fixturepass",
+            "--key-pass",
+            "pass:l14fixturepass",
+            "--out",
+            str(signed),
+            str(source),
+        ]
+    )
+    if result.returncode != 0:
+        raise GateError(
+            f"could not sign fixture: {_tail(result.stderr or result.stdout)}"
+        )
+    return signed
+
+
+def _insert_fixture_block_before_cd(apk: Path, block: bytes) -> Path:
+    data = apk.read_bytes()
+    eocd_pos, cd_offset = _fixture_central_directory(data)
+    mutated = bytearray(data[:cd_offset] + block + data[cd_offset:])
+    struct.pack_into(
+        "<I", mutated, eocd_pos + len(block) + 16, cd_offset + len(block)
+    )
+    dest = apk.with_name("malformed.apk")
+    dest.write_bytes(bytes(mutated))
+    return dest
+
+
+def _tamper_fixture_signing_block(apk: Path) -> Path:
+    data = bytearray(apk.read_bytes())
+    _eocd_pos, cd_offset = _fixture_central_directory(bytes(data))
+    if cd_offset < 32:
+        raise GateError("signed fixture central directory is too small to tamper")
+    trailing_size = struct.unpack_from("<Q", data, cd_offset - 24)[0]
+    block_start = cd_offset - (trailing_size + 8)
+    if block_start < 0 or block_start + 24 > cd_offset:
+        raise GateError("signed fixture signing block could not be located")
+    data[block_start + 24] ^= 0xFF
+    dest = apk.with_name("tampered.apk")
+    dest.write_bytes(bytes(data))
+    return dest
+
+
 def run_self_test(tools: Tools) -> None:
     if tools.aapt2 is None:
         raise GateError(
@@ -812,6 +940,92 @@ def run_self_test(tools: Tools) -> None:
 
         corrupt_zip = fixture("corrupt-zip")
         corrupt_zip.write_bytes(corrupt_zip.read_bytes()[:-8])
+
+        # Important 1 (review 6319380025): component names are preserved but
+        # declared under the wrong element type. The class still exists in
+        # DEX, so only a (kind, name) assertion can catch these fixtures.
+        recording_service_as_activity = fixture(
+            "recording-service-wrong-kind",
+            activities=[
+                ".MainActivity",
+                ".notes.NativeNotesActivity",
+                ".recording.RecordingService",
+            ],
+            services=[],
+        )
+        native_notes_as_service = fixture(
+            "native-notes-wrong-kind",
+            activities=[".MainActivity"],
+            services=[".notes.NativeNotesActivity", ".recording.RecordingService"],
+        )
+        main_activity_as_provider = fixture(
+            "main-activity-wrong-kind",
+            activities=[".notes.NativeNotesActivity"],
+            services=[".recording.RecordingService"],
+            providers=[(".MainActivity", "com.pim.app.fixture-main")],
+        )
+        probe_with_wrong_kind = fixture(
+            "probe-wrong-kind",
+            services=[
+                ".recording.RecordingService",
+                ".recording.RecordingProbeActivity",
+            ],
+        )
+
+        # Important 2: signature fixtures. The baseline fixture stays unsigned.
+        # A v1-only fixture is signed with the same keystore generated above.
+        keystore = _fixture_keystore(workdir)
+        signed_base = fixture("signed-baseline")
+        signed_fixture = _sign_fixture(signed_base, tools, keystore)
+        signed_with_large_cd = fixture("signed-large-cd")
+        _append_fixture_entries(
+            signed_with_large_cd,
+            {
+                "assets/pim-l14-padding.bin": b"P" * (2 * 1024 * 1024),
+            },
+        )
+        signed_large_cd = _sign_fixture(signed_with_large_cd, tools, keystore)
+        if tools.apksigner is not None:
+            (workdir / "v1-only").mkdir(parents=True, exist_ok=True)
+            v1_only = _run(
+                [
+                    str(tools.apksigner),
+                    "sign",
+                    "--ks",
+                    str(keystore),
+                    "--ks-pass",
+                    "pass:l14fixturepass",
+                    "--key-pass",
+                    "pass:l14fixturepass",
+                    "--v1-signing-enabled",
+                    "true",
+                    "--v2-signing-enabled",
+                    "false",
+                    "--v3-signing-enabled",
+                    "false",
+                    "--out",
+                    str(workdir / "v1-only" / "signed.apk"),
+                    str(signed_base),
+                ]
+            )
+            if v1_only.returncode != 0:
+                raise GateError(
+                    "could not build v1-only fixture: "
+                    + _tail(v1_only.stderr or v1_only.stdout)
+                )
+            v1_only_apk = workdir / "v1-only" / "signed.apk"
+        else:
+            v1_only_apk = signed_fixture
+        fake_block_payload = fixture("fake-block-strings")
+        _append_fixture_entries(
+            fake_block_payload,
+            {"assets/pim-l14-fake-block.bin": b"APK Sig Block 42" * 8},
+        )
+        fake_block_structure = _insert_fixture_block_before_cd(
+            signed_base,
+            b"APK Sig Block 42" + b"not-a-valid-signing-block",
+        )
+        invalid_signature = _tamper_fixture_signing_block(signed_fixture)
 
         cases: list[tuple[str, dict[str, object], str]] = [
             (
@@ -896,6 +1110,41 @@ def run_self_test(tools: Tools) -> None:
                 {"prebuilt_apk": corrupt_zip},
                 "zip:integrity",
             ),
+            (
+                "recording-service-wrong-kind",
+                {"prebuilt_apk": recording_service_as_activity},
+                "component:present:service:com.pim.app.recording.RecordingService",
+            ),
+            (
+                "native-notes-wrong-kind",
+                {"prebuilt_apk": native_notes_as_service},
+                "component:present:activity:com.pim.app.notes.NativeNotesActivity",
+            ),
+            (
+                "main-activity-wrong-kind",
+                {"prebuilt_apk": main_activity_as_provider},
+                "component:present:activity:com.pim.app.MainActivity",
+            ),
+            (
+                "probe-wrong-kind",
+                {"prebuilt_apk": probe_with_wrong_kind},
+                "component:forbidden:activity:com.pim.app.recording.RecordingProbeActivity",
+            ),
+            (
+                "signature-string-only",
+                {"prebuilt_apk": fake_block_payload},
+                "signature:structure",
+            ),
+            (
+                "signature-block-malformed",
+                {"prebuilt_apk": fake_block_structure},
+                "signature:structure",
+            ),
+            (
+                "signature-invalid",
+                {"prebuilt_apk": invalid_signature},
+                "signature:apksigner",
+            ),
         ]
 
         for case_name, overrides, expected in cases:
@@ -919,7 +1168,25 @@ def run_self_test(tools: Tools) -> None:
                 )
             log(f"self-test {case_name}: RED as expected -> {matched[0]}")
 
-    log(f"SELF-TEST: PASS (baseline + {len(cases)} mutation fixtures)")
+        for signed_case, signed_path in (
+            ("signed-baseline", signed_fixture),
+            ("signed-large-cd", signed_large_cd),
+            ("v1-only", v1_only_apk),
+        ):
+            signed_result = inspect_apk(
+                signed_path, FIXTURE_VERSION_NAME, FIXTURE_VERSION_CODE, tools
+            )
+            if signed_result.failures or signed_result.signature_state != "VERIFIED":
+                raise GateError(
+                    f"self-test {signed_case}: expected signed fixture to verify, "
+                    f"got state={signed_result.signature_state} "
+                    f"failures={signed_result.failures}"
+                )
+            log(f"self-test {signed_case}: PASS (signed fixture verified)")
+
+    log(
+        f"SELF-TEST: PASS (baseline + 3 signed fixtures + {len(cases)} mutation fixtures)"
+    )
 
 
 def _default_apk_dir() -> Path:

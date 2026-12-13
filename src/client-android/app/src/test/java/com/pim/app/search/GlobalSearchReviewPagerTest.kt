@@ -40,7 +40,7 @@ class GlobalSearchReviewPagerTest {
                     request = request,
                     revision = revisionA,
                     groups = listOf(
-                        group("note", result("note", "n1"), totalCount = 3),
+                        group("note", result("note", "n1"), totalCount = 4),
                         group("task", result("task", "t1"), totalCount = 1),
                         group("event", totalCount = 1),
                     ),
@@ -50,7 +50,7 @@ class GlobalSearchReviewPagerTest {
                     request = request,
                     revision = revisionA,
                     groups = listOf(
-                        group("note", result("note", "n2"), totalCount = 3),
+                        group("note", result("note", "n2"), totalCount = 4),
                         group("task", totalCount = 1),
                         group("event", result("event", "e1"), totalCount = 1),
                     ),
@@ -60,7 +60,7 @@ class GlobalSearchReviewPagerTest {
                     request = request,
                     revision = null,
                     groups = listOf(
-                        group("note", result("note", "n3"), totalCount = 3),
+                        group("note", result("note", "n3"), totalCount = 4),
                         group(
                             "task",
                             totalCount = 0,
@@ -73,7 +73,6 @@ class GlobalSearchReviewPagerTest {
                         ),
                         group("event", totalCount = 1),
                     ),
-                    totalCount = 4,
                 )
 
                 else -> error("unexpected request page=${request.page}")

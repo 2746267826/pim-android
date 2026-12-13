@@ -37,6 +37,7 @@ import com.pim.app.ui.theme.AppearanceMode
 import com.pim.app.ui.theme.AppearancePreference
 import com.pim.app.ui.theme.PimAppTheme
 import com.pim.core.auth.AuthSessionStore
+import com.pim.core.network.AuthRefreshCoordinator
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.AndroidEntryPoint
 import okhttp3.OkHttpClient
@@ -58,6 +59,9 @@ class PimShellActivity : AppCompatActivity() {
     lateinit var okHttpClient: OkHttpClient
 
     @Inject
+    lateinit var authRefreshCoordinator: AuthRefreshCoordinator
+
+    @Inject
     lateinit var appearancePreference: AppearancePreference
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +70,9 @@ class PimShellActivity : AppCompatActivity() {
         val initialRoute = intent.getStringExtra(EXTRA_ROUTE) ?: "/today"
         val bridge = AndroidWebMessageBridge(
             serverSettingsStore = serverSettingsStore,
-            scope = lifecycleScope
+            scope = lifecycleScope,
+            authSessionStore = authSessionStore,
+            authRefreshCoordinator = authRefreshCoordinator,
         )
         setContent {
             val appearance by appearancePreference.mode.collectAsStateWithLifecycle()

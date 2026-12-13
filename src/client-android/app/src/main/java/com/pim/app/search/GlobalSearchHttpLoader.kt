@@ -159,9 +159,9 @@ internal class GlobalSearchHttpLoader(
         if (revision != null && !GlobalSearchRequest.RESULT_SET_REVISION.matches(revision)) {
             throw invalid("搜索响应结果集版本不是 64 位十六进制")
         }
-        if (request.page > 1) {
+        if (request.page > 1 && !hasFailure) {
             val requestedRevision = request.resultSetRevision
-            if (hasFailure || revision == null || revision != requestedRevision) {
+            if (revision == null || revision != requestedRevision) {
                 throw GlobalSearchRequestException(staleRevisionFailure(request.conditions.scope))
             }
         }

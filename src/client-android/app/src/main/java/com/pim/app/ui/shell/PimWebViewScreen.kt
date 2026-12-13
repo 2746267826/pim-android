@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.pim.app.ui.components.PimButton
 import com.pim.app.ui.components.PimStatusBanner
@@ -110,6 +111,16 @@ internal fun webViewDocumentKey(url: String): String {
 
 fun isTrustedEmbedPath(path: String): Boolean {
     return path == "/embed/android/today" || path == "/embed/android/tracks"
+}
+
+internal fun isHostSessionDocument(url: String, trustedOrigin: String): Boolean {
+    val urlOrigin = extractOrigin(url) ?: return false
+    val expectedOrigin = extractOrigin(trustedOrigin) ?: return false
+    if (urlOrigin != expectedOrigin) return false
+    return when (extractPath(url)) {
+        "/tasks", "/calendar" -> true
+        else -> false
+    }
 }
 
 fun shouldOpenInSystemBrowser(navigationUrl: String, trustedOrigin: String): Boolean {
@@ -253,8 +264,15 @@ fun PimWebViewScreen(
     val trustedOrigin = remember(serverUrl) {
         runCatching { PimServerEndpoints.from(serverUrl).trustedOrigin }.getOrNull()
     }
-    val navigationAction = remember(targetUrl, trustedOrigin) {
-        decidePimWebNavigation(targetUrl, trustedOrigin)
+    val hostSessionEnabled = remember(targetUrl, trustedOrigin) {
+        trustedOrigin != null && isHostSessionDocument(targetUrl, trustedOrigin)
+    }
+    val navigationAction = remember(targetUrl, trustedOrigin, hostSessionEnabled) {
+        if (hostSessionEnabled) {
+            PimWebNavigationAction.LoadInWebView
+        } else {
+            decidePimWebNavigation(targetUrl, trustedOrigin)
+        }
     }
     val documentKey = remember(targetUrl) { webViewDocumentKey(targetUrl) }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
@@ -325,9 +343,11 @@ fun PimWebViewScreen(
         previousReloadKey.value = reloadKey
     }
 
-    val secureBridgeAvailable = remember(bridge, serverUrl) {
+    val secureBridgeAvailable = remember(bridge, serverUrl, hostSessionEnabled) {
         bridge == null || runCatching {
-            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
+                (!hostSessionEnabled ||
+                    WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
         }.getOrDefault(false)
     }
     var bridgeInstallFailed by remember(bridge, serverUrl) { mutableStateOf(false) }
@@ -378,12 +398,17 @@ fun PimWebViewScreen(
                                         currentOnUrlChanged?.invoke(url)
                                     }
                                 },
-                                embedProxy = embedProxy
+                                embedProxy = embedProxy,
+                                allowHostSessionDocuments = hostSessionEnabled,
                             )
                             webViewRef.value = this
                             val bridgeInstalled = bridge == null || bridge.install(this)
-                            bridgeInstallFailed = !bridgeInstalled
-                            if (bridgeInstalled) {
+                            val hostChannelInstalled = bridge == null ||
+                                !hostSessionEnabled ||
+                                (trustedOrigin != null && installPimHostSession(this, trustedOrigin))
+                            val ready = bridgeInstalled && hostChannelInstalled
+                            bridgeInstallFailed = !ready
+                            if (ready) {
                                 loadUrl(targetUrl)
                             } else {
                                 webViewRef.value = null
@@ -410,6 +435,70 @@ fun PimWebViewScreen(
     }
 }
 
+/**
+ * The reviewed Web host-session protocol is exposed through `chrome.webview`.
+ * Android has no such object, so a document-start shim publishes the fixed
+ * host marker and adapts the existing `pimAndroid` message listener. Tokens
+ * never enter this script.
+ */
+internal const val HOST_SESSION_BOOTSTRAP_SCRIPT = """
+(function () {
+  window.__PIM_HOST_CHANNEL__ = { v: 1, product: "pim-host-windows" };
+  var listeners = [];
+  function dispatch(data) {
+    var snapshot = listeners.slice();
+    for (var i = 0; i < snapshot.length; i++) {
+      try { snapshot[i]({ data: data }); } catch (error) {}
+    }
+  }
+  function install(bridge) {
+    if (bridge.__pimHostChannelInstalled) return;
+    bridge.__pimHostChannelInstalled = true;
+    bridge.onmessage = function (event) { dispatch(event && event.data); };
+    window.chrome = window.chrome || {};
+    if (!window.chrome.webview) {
+      window.chrome.webview = {
+        postMessage: function (message) { bridge.postMessage(String(message)); },
+        addEventListener: function (type, handler) {
+          if (type === "message" && typeof handler === "function" &&
+              listeners.indexOf(handler) < 0) {
+            listeners.push(handler);
+          }
+        },
+        removeEventListener: function (type, handler) {
+          if (type !== "message") return;
+          var index = listeners.indexOf(handler);
+          if (index >= 0) listeners.splice(index, 1);
+        }
+      };
+    }
+  }
+  function attach() {
+    var bridge = window.pimAndroid;
+    if (bridge && typeof bridge.postMessage === "function") {
+      install(bridge);
+      return;
+    }
+    setTimeout(attach, 10);
+  }
+  attach();
+})();
+"""
+
+internal fun installPimHostSession(webView: WebView, trustedOrigin: String): Boolean {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false
+    return try {
+        WebViewCompat.addDocumentStartJavaScript(
+            webView,
+            HOST_SESSION_BOOTSTRAP_SCRIPT,
+            setOf(trustedOrigin),
+        )
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
+
 /*
  * PW-07a 实施（唯一规格 remediation/native-embed/reviewed-spec.md §4、§10）：
  * - `createPimWebViewClient` 从 `private` 提为 `internal` 并接收每个 WebView 一份的
@@ -425,7 +514,8 @@ internal fun createPimWebViewClient(
     onContent: (String) -> Unit,
     onError: (PimWebViewState.Error) -> Unit,
     onHistoryUrlChanged: ((String) -> Unit)? = null,
-    embedProxy: NativeEmbedRequestProxy? = null
+    embedProxy: NativeEmbedRequestProxy? = null,
+    allowHostSessionDocuments: Boolean = false,
 ): WebViewClient {
     return object : WebViewClient() {
         private val TAG = "PimWebView"
@@ -537,7 +627,14 @@ internal fun createPimWebViewClient(
         ): Boolean {
             if (request?.isForMainFrame != true) return false
             val url = request.url.toString()
-            return when (decidePimWebNavigation(url, trustedOrigin)) {
+            val action = if (allowHostSessionDocuments && trustedOrigin != null &&
+                isHostSessionDocument(url, trustedOrigin)
+            ) {
+                PimWebNavigationAction.LoadInWebView
+            } else {
+                decidePimWebNavigation(url, trustedOrigin)
+            }
+            return when (action) {
                 PimWebNavigationAction.LoadInWebView -> false
                 PimWebNavigationAction.OpenInSystemBrowser -> {
                     openExternal(url)?.let { reason ->

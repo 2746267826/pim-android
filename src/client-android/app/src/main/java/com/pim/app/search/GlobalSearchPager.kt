@@ -70,7 +70,10 @@ internal class GlobalSearchPager(
                     resultSetRevision = revision,
                 ),
             )
-            if (page.resultSetRevision != revision) {
+            if (page.groups.any { it.failure != null }) {
+                state = current.withDomainFailures(page.groups)
+                GlobalSearchPagerEvent.Loaded(state)
+            } else if (page.resultSetRevision != revision) {
                 resetToFirstPage(staleCode = staleCodeFor(conditions.scope))
             } else {
                 state = page.toState(current, append = true)
@@ -154,6 +157,11 @@ internal class GlobalSearchPager(
     private suspend fun resetToFirstPage(staleCode: String?): GlobalSearchPagerEvent {
         val previous = state
         val conditions = previous.conditions ?: return GlobalSearchPagerEvent.Unavailable(previous)
+        val cleared = GlobalSearchPageState(
+            conditions = conditions,
+            pageSize = pageSize,
+        )
+        state = cleared
         return try {
             val page = loader.load(GlobalSearchRequest(conditions, page = 1, pageSize = pageSize))
             state = page.toState(
@@ -162,9 +170,46 @@ internal class GlobalSearchPager(
             ).copy(revisionReset = staleCode)
             GlobalSearchPagerEvent.Reset(state)
         } catch (error: GlobalSearchRequestException) {
-            state = previous
-            GlobalSearchPagerEvent.Failed(state, error.failure, page = 1)
+            state = cleared
+            val failure = if (error.failure.code == null && staleCode != null) {
+                error.failure.copy(code = staleCode, staleRevision = true)
+            } else {
+                error.failure
+            }
+            GlobalSearchPagerEvent.Failed(state, failure, page = 1)
         }
+    }
+
+    /**
+     * A partial failure page is not a stable continuation: keep the loaded
+     * window, surface the failed domains for in-place retry, and stop paging
+     * with the retired revision.
+     */
+    private fun GlobalSearchPageState.withDomainFailures(
+        pageGroups: List<GlobalSearchGroup>,
+    ): GlobalSearchPageState {
+        val failures = pageGroups.mapNotNull { group ->
+            group.failure?.let { group.domain to it }
+        }
+        if (failures.isEmpty()) return this
+        val known = groups.map { group ->
+            val failure = failures.firstOrNull { it.first == group.domain }?.second
+            if (failure != null) group.copy(failure = failure) else group
+        }
+        val missing = failures
+            .filter { (domain, _) -> groups.none { it.domain == domain } }
+            .map { (domain, failure) ->
+                GlobalSearchGroupState(
+                    domain = domain,
+                    label = GlobalSearchDomain.fromWire(domain)?.label ?: domain,
+                    failure = failure,
+                )
+            }
+        return copy(
+            groups = known + missing,
+            resultSetRevision = null,
+            revisionReset = null,
+        )
     }
 
     private fun staleCodeFor(scope: GlobalSearchScope): String =

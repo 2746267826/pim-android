@@ -29,12 +29,24 @@ object EmbedRequestAllowlist {
 
     private const val TODAY_DOCUMENT_PATH = "/embed/android/today"
     private const val TRACKS_DOCUMENT_PATH = "/embed/android/tracks"
+    private const val TASKS_DOCUMENT_PATH = "/tasks"
+    private const val CALENDAR_DOCUMENT_PATH = "/calendar"
 
     private const val OVERVIEW_PATH = "/api/v1/mobile/location/analytics/overview"
     private const val TRACKS_PATH = "/api/v1/mobile/location/analytics/tracks"
     private const val SUMMARY_PATH = "/api/v1/mobile/summary"
+    private const val AUTH_ME_PATH = "/api/v1/auth/me"
+    private const val CALENDAR_CALENDARS_PATH = "/api/v1/calendar/calendars"
+    private const val CALENDAR_TASK_BOOKS_PATH = "/api/v1/calendar/task-books"
+    private const val CALENDAR_TASKS_PATH = "/api/v1/calendar/tasks"
+    private const val CALENDAR_EVENTS_PATH = "/api/v1/calendar/events"
+    private const val CALENDAR_LAYERS_PATH = "/api/v1/calendar/layers"
 
     private const val DATE_PARAMETER = "date"
+
+    private val CALENDAR_TASK_ITEM = Regex("^/api/v1/calendar/tasks/[^/]+$")
+    private val CALENDAR_TASK_ITEM_PART = Regex("^/api/v1/calendar/tasks/[^/]+/(segments|timer)$")
+    private val CALENDAR_EVENT_ITEM = Regex("^/api/v1/calendar/events/[^/]+$")
 
     /** 严格日历日：长度 10、第 5 与第 8 字符是 `-`，且 STRICT 解析成功。 */
     private val STRICT_ISO_DATE: DateTimeFormatter =
@@ -90,7 +102,10 @@ object EmbedRequestAllowlist {
     }
 
     private fun isEmbedDocumentPath(path: String): Boolean =
-        path == TODAY_DOCUMENT_PATH || path == TRACKS_DOCUMENT_PATH
+        path == TODAY_DOCUMENT_PATH ||
+            path == TRACKS_DOCUMENT_PATH ||
+            path == TASKS_DOCUMENT_PATH ||
+            path == CALENDAR_DOCUMENT_PATH
 
     private fun headerValues(requestHeaders: Map<String, List<String>>, name: String): List<String> =
         requestHeaders.entries
@@ -125,7 +140,15 @@ object EmbedRequestAllowlist {
     }
 
     private fun operationIsAllowed(url: HttpUrl): Boolean {
-        return when (url.encodedPath) {
+        val path = url.encodedPath
+        if (path in CALENDAR_FIXED_OPERATIONS ||
+            CALENDAR_TASK_ITEM.matches(path) ||
+            CALENDAR_TASK_ITEM_PART.matches(path) ||
+            CALENDAR_EVENT_ITEM.matches(path)
+        ) {
+            return true
+        }
+        return when (path) {
             OVERVIEW_PATH, TRACKS_PATH -> url.encodedQuery == null
             SUMMARY_PATH -> {
                 if (url.encodedQuery == null) return false
@@ -137,6 +160,15 @@ object EmbedRequestAllowlist {
             else -> false
         }
     }
+
+    private val CALENDAR_FIXED_OPERATIONS = setOf(
+        AUTH_ME_PATH,
+        CALENDAR_CALENDARS_PATH,
+        CALENDAR_TASK_BOOKS_PATH,
+        CALENDAR_TASKS_PATH,
+        CALENDAR_EVENTS_PATH,
+        CALENDAR_LAYERS_PATH,
+    )
 
     private fun isStrictCalendarDay(value: String): Boolean {
         if (value.length != 10) return false

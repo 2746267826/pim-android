@@ -241,11 +241,24 @@ class GlobalSearchViewModel @Inject constructor(
             is GlobalSearchPagerEvent.Failed -> {
                 mutableState.update {
                     it.copy(
+                        submittedQuery = event.state.conditions?.query ?: it.submittedQuery,
+                        scope = event.state.conditions?.scope ?: it.scope,
+                        match = event.state.conditions?.match ?: it.match,
+                        sort = event.state.conditions?.sort ?: it.sort,
+                        groups = event.state.groups,
+                        items = event.state.items,
+                        totalCount = event.state.totalCount,
+                        page = event.state.page,
+                        pageSize = event.state.pageSize,
+                        totalPages = event.state.totalPages,
+                        resultSetRevision = event.state.resultSetRevision,
+                        canLoadMore = event.state.canLoadMore,
                         loading = false,
                         loadingMore = false,
                         loadingDomains = emptySet(),
                         error = if (event.page == 1) event.failure else it.error,
                         pageError = if (event.page == 1) null else event.failure,
+                        revisionReset = event.state.revisionReset,
                     )
                 }
             }

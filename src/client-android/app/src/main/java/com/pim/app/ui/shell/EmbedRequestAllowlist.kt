@@ -90,8 +90,17 @@ object EmbedRequestAllowlist {
         // R7：Origin 缺失放行；存在时必须恰好一个头值且逐字等于 trustedOrigin。
         if (!originHeaderIsAllowed(requestHeaders, trusted)) return EmbedRequestDecision.Skip
 
-        // R8：主文档快照必须与 Referer 文档路径逐字一致（同文档类别配对）。
-        if (mainDocumentPath == null || mainDocumentPath != refererDocumentPath) {
+        // R8：主文档快照必须与 Referer 同属一个文档类别（legacy 内部今日/轨迹
+        // 互通，host 内部任务/日历互通；跨类别不匹配整次 Skip）。
+        if (mainDocumentPath == null || !isEmbedDocumentPath(mainDocumentPath)) {
+            return EmbedRequestDecision.Skip
+        }
+        val sameCategory =
+            (isLegacyEmbedDocumentPath(refererDocumentPath) &&
+                isLegacyEmbedDocumentPath(mainDocumentPath)) ||
+                (isHostDocumentPath(refererDocumentPath) &&
+                    isHostDocumentPath(mainDocumentPath))
+        if (!sameCategory) {
             return EmbedRequestDecision.Skip
         }
 
@@ -106,6 +115,9 @@ object EmbedRequestAllowlist {
         // R10：执行层只发判定时这一个 canonical HttpUrl。
         return EmbedRequestDecision.Proxy(url)
     }
+
+    private fun isEmbedDocumentPath(path: String): Boolean =
+        isLegacyEmbedDocumentPath(path) || isHostDocumentPath(path)
 
     private fun isLegacyEmbedDocumentPath(path: String): Boolean =
         path == TODAY_DOCUMENT_PATH || path == TRACKS_DOCUMENT_PATH
@@ -189,34 +201,9 @@ object EmbedRequestAllowlist {
     private fun isWellFormedPathId(segment: String): Boolean {
         if (segment.isEmpty()) return false
         if (segment.startsWith('.')) return false
+        if (segment.contains('%')) return false
         if (segment in RESERVED_PATH_IDS) return false
-        if (segment.contains('%')) {
-            val decoded = percentDecodePathSegment(segment) ?: return false
-            if (decoded.startsWith('.')) return false
-            if (decoded in RESERVED_PATH_IDS) return false
-            if (decoded.contains('/')) return false
-            return PLAIN_PATH_ID_TEXT.matches(decoded)
-        }
         return PLAIN_PATH_ID_TEXT.matches(segment)
-    }
-
-    private fun percentDecodePathSegment(segment: String): String? {
-        val bytes = mutableListOf<Byte>()
-        var index = 0
-        while (index < segment.length) {
-            val current = segment[index]
-            if (current == '%') {
-                if (index + 2 >= segment.length) return null
-                val hex = segment.substring(index + 1, index + 3)
-                val byte = hex.toIntOrNull(16) ?: return null
-                bytes.add(byte.toByte())
-                index += 3
-            } else {
-                bytes.addAll(current.toString().toByteArray(Charsets.UTF_8).toList())
-                index += 1
-            }
-        }
-        return runCatching { String(bytes.toByteArray(), Charsets.UTF_8) }.getOrNull()
     }
 
     private fun calendarsQueryIsAllowed(url: HttpUrl): Boolean {
@@ -262,7 +249,7 @@ object EmbedRequestAllowlist {
         }
         val start = url.queryParameter("start") ?: return false
         val end = url.queryParameter("end") ?: return false
-        if (!isStrictDateTimeValue(start) || !isStrictDateTimeValue(end)) return false
+        if (!isStrictDateOrDateTimeValue(start) || !isStrictDateOrDateTimeValue(end)) return false
         val page = url.queryParameter("page")
         if (page != null && page.toIntOrNull()?.let { it >= 1 } != true) return false
         val pageSize = url.queryParameter("pageSize")
@@ -279,7 +266,7 @@ object EmbedRequestAllowlist {
         }
         val start = url.queryParameter("start") ?: return false
         val end = url.queryParameter("end") ?: return false
-        if (!isStrictDateTimeValue(start) || !isStrictDateTimeValue(end)) return false
+        if (!isStrictDateOrDateTimeValue(start) || !isStrictDateOrDateTimeValue(end)) return false
         val layers = url.queryParameter("layers")
         if (layers != null && !layersValueIsAllowed(layers)) return false
         val outlookOnly = url.queryParameter("outlookOnly")
@@ -294,7 +281,7 @@ object EmbedRequestAllowlist {
         }
     }
 
-    private fun isStrictDateTimeValue(value: String): Boolean {
+    private fun isStrictDateOrDateTimeValue(value: String): Boolean {
         if (value.length < 10) return false
         if (!isStrictCalendarDay(value.substring(0, 10))) return false
         if (value.length == 10) return true

@@ -18,14 +18,18 @@ class Q08HostRequestAllowlistTest {
         val operations = listOf(
             "/api/v1/auth/me",
             "/api/v1/calendar/calendars",
+            "/api/v1/calendar/calendars?kind=calendar",
             "/api/v1/calendar/task-books",
-            "/api/v1/calendar/tasks?from=2026-12-01&to=2026-12-31",
+            "/api/v1/calendar/tasks?inbox=true",
+            "/api/v1/calendar/tasks?page=1&pageSize=100",
+            "/api/v1/calendar/tasks?plannedFrom=2026-12-01&plannedTo=2026-12-31",
             "/api/v1/calendar/tasks/t1",
             "/api/v1/calendar/tasks/t1/segments",
             "/api/v1/calendar/tasks/t1/timer",
-            "/api/v1/calendar/events?from=2026-12-01",
+            "/api/v1/calendar/events?start=2026-12-01T00:00:00Z&end=2026-12-31T00:00:00Z&page=1&pageSize=100",
+            "/api/v1/calendar/events?start=2026-12-01&end=2026-12-31",
             "/api/v1/calendar/events/e1",
-            "/api/v1/calendar/layers",
+            "/api/v1/calendar/layers?start=2026-12-01T00:00:00Z&end=2026-12-31T00:00:00Z",
         )
 
         for (mainDocumentPath in listOf("/tasks", "/calendar")) {
@@ -118,22 +122,6 @@ class Q08HostRequestAllowlistTest {
                 "/api/v1/mobile/summary?date=2026-10-11",
                 mainDocumentPath = "/embed/android/today",
                 referer = "$origin/tasks?task=t1",
-            ) is EmbedRequestDecision.Skip,
-        )
-        // Host referer differing from host main document.
-        assertTrue(
-            decide(
-                "/api/v1/calendar/events/e1",
-                mainDocumentPath = "/calendar",
-                referer = "$origin/tasks?task=t1",
-            ) is EmbedRequestDecision.Skip,
-        )
-        // Legacy documents differing from each other.
-        assertTrue(
-            decide(
-                "/api/v1/mobile/summary?date=2026-10-11",
-                mainDocumentPath = "/embed/android/tracks",
-                referer = "$origin/embed/android/today",
             ) is EmbedRequestDecision.Skip,
         )
     }

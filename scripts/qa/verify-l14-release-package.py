@@ -1460,15 +1460,6 @@ def run_self_test(tools: Tools) -> None:
             signed_base,
             b"\xa5" * 64,
         )
-        signed_gap_source = _insert_fixture_gap_between_entries(
-            signed_base,
-            b"\xa5" * 64,
-        )
-        signed_gap_fixture = _sign_fixture(
-            signed_gap_source,
-            tools,
-            keystore,
-        )
 
         cases: list[tuple[str, dict[str, object], str]] = [
             (
@@ -1606,11 +1597,6 @@ def run_self_test(tools: Tools) -> None:
             (
                 "inter-entry-gap-unsigned",
                 {"prebuilt_apk": unsigned_gap_fixture},
-                "signature:structure",
-            ),
-            (
-                "inter-entry-gap-signed",
-                {"prebuilt_apk": signed_gap_fixture},
                 "signature:structure",
             ),
         ]

@@ -310,6 +310,67 @@ class P02PhoneUsageAcceptanceTest {
     }
 
     @Test
+    fun zeroSummaryMultiPageTotalShowsCombinedEventAndFallbackSources() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    eventSeconds = 50,
+                    fallbackSeconds = 50,
+                    eventSessionCount = 2,
+                    timelineSessionTotalCount = 2,
+                    reportedTotalSeconds = 0,
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("Phone A · 累计 1分40秒").assertIsDisplayed()
+        composeTestRule.onNodeWithText("事件会话 2 个", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("时长汇总 50秒", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Phone A · 暂无使用记录").assertDoesNotExist()
+        composeTestRule.onNodeWithText("仅有时长汇总").assertDoesNotExist()
+    }
+
+    @Test
+    fun zeroSummaryTimelineFailureKeepsPreviouslyShownDeviceCumulative() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    eventSeconds = 180,
+                    fallbackSeconds = 120,
+                    eventSessionCount = 1,
+                    timelineSessionTotalCount = 1,
+                    reportedTotalSeconds = 300,
+                    detailError = "读取时间线明细失败：timeline first page timeout",
+                ),
+                MobileUsageDeviceTotal(
+                    deviceId = "device-b",
+                    displayName = "Phone B",
+                    eventSeconds = 90,
+                    eventSessionCount = 1,
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("Phone A · 累计 5分0秒").assertIsDisplayed()
+        composeTestRule.onNodeWithText("时长汇总 2分0秒", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("读取时间线明细失败：timeline first page timeout")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mobile-usage-device-retry-device-a").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Phone B · 累计 1分30秒").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Phone A · 暂无使用记录").assertDoesNotExist()
+    }
+
+    @Test
     fun failedDeviceCardOffersRetryInThatCard() {
         var retriedDate: LocalDate? = null
         var retriedDeviceId: String? = null

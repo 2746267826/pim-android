@@ -642,8 +642,8 @@ class P02PhoneUsageIsolatedServiceTest {
         val date = "2026-11-01"
         val deviceId = uniqueDevice("empty")
         register(deviceId)
-        seedUsage(deviceId, date, sessionDurations = listOf(60L, 90L))
-        awaitTimelineRows(deviceId, date, expected = 2)
+        seedUsage(deviceId, date, sessionDurations = listOf(150L))
+        awaitTimelineRows(deviceId, date, expected = 1)
         summaryMode = SummaryMode.NULL_DATA
 
         val total = loadDeviceTotal(deviceId, date)
@@ -665,7 +665,8 @@ class P02PhoneUsageIsolatedServiceTest {
         assertEquals(150L, total.eventSeconds)
         assertEquals(0L, total.fallbackSeconds)
         assertEquals(150L, total.totalSeconds)
-        assertEquals(2, total.eventSessionCount)
+        assertEquals(1, total.eventSessionCount)
+        assertEquals(1, total.timelineSessionTotalCount)
         assertFalse(total.hasReferencedSummary)
         assertFalse(total.fallbackOnly)
         assertNull(total.error)

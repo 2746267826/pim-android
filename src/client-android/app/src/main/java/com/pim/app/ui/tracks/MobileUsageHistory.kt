@@ -223,6 +223,7 @@ class MobileUsageHistoryRepository(
         var summaryFallbackSeconds = 0L
         var page = 1
         var truncated = false
+        var timelineComplete = false
         var reportedTotalSeconds: Long? = null
         var summaryReadable = false
         return try {
@@ -249,14 +250,21 @@ class MobileUsageHistoryRepository(
                     .asSequence()
                     .filter { it.kind == "fallback" }
                     .sumOf { it.durationSeconds }
-                if (timeline.hasMore != true) break
+                if (timeline.hasMore != true) {
+                    timelineComplete = true
+                    break
+                }
                 if (page >= MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY) {
                     truncated = true
                     break
                 }
                 page += 1
             }
-            val fallbackSeconds = summaryFallbackSeconds.takeIf { it > 0L } ?: fallbackFromItems
+            val fallbackSeconds = if ((reportedTotalSeconds ?: 0L) > 0L) {
+                summaryFallbackSeconds
+            } else {
+                summaryFallbackSeconds.takeIf { it > 0L } ?: fallbackFromItems
+            }
             MobileUsageDeviceTotal(
                 deviceId = device.deviceId,
                 displayName = device.displayName.ifBlank {
@@ -267,7 +275,7 @@ class MobileUsageHistoryRepository(
                 eventSessionCount = sessionCount,
                 timelineSessionTotalCount = timelineSessionTotalCount,
                 truncated = truncated,
-                timelineComplete = true,
+                timelineComplete = timelineComplete,
                 reportedTotalSeconds = reportedTotalSeconds,
             )
         } catch (error: CancellationException) {
@@ -276,7 +284,11 @@ class MobileUsageHistoryRepository(
             throw error
         } catch (error: Exception) {
             val reason = mobileUsageFailureReason(error)
-            val fallbackSeconds = summaryFallbackSeconds.takeIf { it > 0L } ?: fallbackFromItems
+            val fallbackSeconds = if ((reportedTotalSeconds ?: 0L) > 0L) {
+                summaryFallbackSeconds
+            } else {
+                summaryFallbackSeconds.takeIf { it > 0L } ?: fallbackFromItems
+            }
             MobileUsageDeviceTotal(
                 deviceId = device.deviceId,
                 displayName = device.displayName.ifBlank {
@@ -578,7 +590,9 @@ class MobileUsageHistoryViewModel @Inject constructor(
                     deviceTotals = day.deviceTotals.map { existing ->
                         when {
                             existing.deviceId != deviceId -> existing
-                            reloaded.error != null || reloaded.detailError != null ->
+                            reloaded.error != null ||
+                                reloaded.detailError != null ||
+                                !reloaded.timelineComplete ->
                                 mergeFailedDeviceTotal(existing, reloaded)
                             else -> reloaded
                         }
@@ -746,7 +760,7 @@ internal fun mergeAllDeviceDay(
         .associateBy { it.deviceId }
     return loaded.copy(
         deviceTotals = loaded.deviceTotals.map { total ->
-            if (total.error == null && total.detailError == null) {
+            if (total.error == null && total.detailError == null && total.timelineComplete) {
                 total
             } else {
                 mergeFailedDeviceTotal(previousTotals[total.deviceId], total)
@@ -761,11 +775,24 @@ internal fun mergeFailedDeviceTotal(
 ): MobileUsageDeviceTotal {
     if (previous == null) return failed
     val failedReferencedTotal = failed.reportedTotalSeconds?.takeIf { it > 0L }
+    if (failedReferencedTotal != null) {
+        return failed.copy(
+            reportedTotalSeconds = failedReferencedTotal,
+            timelineComplete = false,
+        )
+    }
     val keepPreviousDetail = previous.timelineComplete && !failed.timelineComplete
+    if (keepPreviousDetail) {
+        return previous.copy(
+            displayName = failed.displayName,
+            truncated = previous.truncated || failed.truncated,
+            error = failed.error,
+            detailError = failed.detailError,
+        )
+    }
     val useLoadedEvents = !keepPreviousDetail &&
         failed.eventSessionCount > previous.eventSessionCount
-    val useLoadedFallback = !keepPreviousDetail &&
-        (failedReferencedTotal != null || failed.fallbackSeconds > 0L)
+    val useLoadedFallback = failed.fallbackSeconds > 0L
     return MobileUsageDeviceTotal(
         deviceId = failed.deviceId,
         displayName = failed.displayName,

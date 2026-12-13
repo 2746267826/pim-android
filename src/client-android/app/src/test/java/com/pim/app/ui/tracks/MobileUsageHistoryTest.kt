@@ -1519,6 +1519,364 @@ class MobileUsageHistoryTest {
     }
 
     @Test
+    fun partialSecondPageFailureKeepsCompleteFallbackDetailOnRefresh() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var summaryMissing = true
+            var zeroSummary = false
+            var failSecondPage = false
+            val pages = mutableListOf<Int>()
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        when {
+                            deviceId != "device-a" -> MobileUsageSummaryResponseApiResponse(
+                                0,
+                                summary(date, totalSeconds = 90, fallbackSeconds = 0, deviceId = deviceId),
+                                "ok",
+                                "now",
+                            )
+                            summaryMissing -> MobileUsageSummaryResponseApiResponse(0, null, "ok", "now")
+                            zeroSummary -> MobileUsageSummaryResponseApiResponse(
+                                0,
+                                summary(date, totalSeconds = 0, fallbackSeconds = 0, deviceId = deviceId),
+                                "ok",
+                                "now",
+                            )
+                            else -> MobileUsageSummaryResponseApiResponse(
+                                0,
+                                summary(date, totalSeconds = 300, fallbackSeconds = 300, deviceId = deviceId),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        val page = args[2] as Int
+                        if (deviceId != "device-a") {
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                timeline(
+                                    date,
+                                    1,
+                                    hasMore = false,
+                                    deviceId = deviceId,
+                                    eventDurationSeconds = 90,
+                                    fallbackDurationSeconds = 0,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        } else {
+                            pages += page
+                            if (page == 2 && failSecondPage) {
+                                throw IllegalStateException("HTTP 503 page two timeout")
+                            }
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                fallbackPage(
+                                    date = date,
+                                    page = page,
+                                    itemCount = if (page == 1) 50 else 10,
+                                    itemDurationSeconds = 5,
+                                    hasMore = page == 1,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            val initialDay = viewModel.state.value.days.single()
+            val initial = initialDay.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(300L, initial.totalSeconds)
+            assertEquals(300L, initial.fallbackSeconds)
+            assertEquals(0L, initial.eventSeconds)
+            assertEquals(0, initial.eventSessionCount)
+            assertFalse(initial.hasReferencedSummary)
+            assertNull(initial.error)
+            assertNull(initial.detailError)
+            assertEquals(listOf(1, 2), pages)
+            assertEquals(90L, initialDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+
+            summaryMissing = false
+            zeroSummary = true
+            failSecondPage = true
+            pages.clear()
+            viewModel.refresh()
+            runCurrent()
+
+            val failedDay = viewModel.state.value.days.single()
+            val retained = failedDay.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(300L, retained.totalSeconds)
+            assertEquals(300L, retained.fallbackSeconds)
+            assertEquals(0L, retained.eventSeconds)
+            assertEquals(0, retained.eventSessionCount)
+            assertFalse(retained.hasReferencedSummary)
+            assertNull(retained.error)
+            assertTrue(retained.detailError.orEmpty().contains("读取第 2 页时间线失败"))
+            assertTrue(retained.detailError.orEmpty().contains("503"))
+            assertEquals(listOf(1, 2), pages)
+            assertEquals(90L, failedDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun partialSecondPageFailureKeepsCompleteFallbackDetailAfterPositiveSummaryRefresh() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var zeroSummary = false
+            var failSecondPage = false
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        MobileUsageSummaryResponseApiResponse(
+                            0,
+                            if (deviceId != "device-a") {
+                                summary(date, totalSeconds = 90, fallbackSeconds = 0, deviceId = deviceId)
+                            } else if (zeroSummary) {
+                                summary(date, totalSeconds = 0, fallbackSeconds = 0, deviceId = deviceId)
+                            } else {
+                                summary(date, totalSeconds = 300, fallbackSeconds = 300, deviceId = deviceId)
+                            },
+                            "ok",
+                            "now",
+                        )
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        val page = args[2] as Int
+                        if (deviceId != "device-a") {
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                timeline(
+                                    date,
+                                    1,
+                                    hasMore = false,
+                                    deviceId = deviceId,
+                                    eventDurationSeconds = 90,
+                                    fallbackDurationSeconds = 0,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        } else {
+                            if (page == 2 && failSecondPage) {
+                                throw IllegalStateException("HTTP 503 page two timeout")
+                            }
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                fallbackPage(
+                                    date = date,
+                                    page = page,
+                                    itemCount = if (page == 1) 50 else 10,
+                                    itemDurationSeconds = 5,
+                                    hasMore = page == 1,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            val initial = viewModel.state.value.days.single().deviceTotals
+                .first { it.deviceId == "device-a" }
+            assertEquals(300L, initial.totalSeconds)
+            assertEquals(300L, initial.fallbackSeconds)
+            assertEquals(300L, initial.reportedTotalSeconds)
+            assertTrue(initial.hasReferencedSummary)
+
+            zeroSummary = true
+            failSecondPage = true
+            viewModel.refresh()
+            runCurrent()
+
+            val failedDay = viewModel.state.value.days.single()
+            val retained = failedDay.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(300L, retained.totalSeconds)
+            assertEquals(300L, retained.fallbackSeconds)
+            assertEquals(300L, retained.reportedTotalSeconds)
+            assertTrue(retained.hasReferencedSummary)
+            assertNull(retained.error)
+            assertTrue(retained.detailError.orEmpty().contains("读取第 2 页时间线失败"))
+            assertTrue(retained.detailError.orEmpty().contains("503"))
+            assertEquals(90L, failedDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun partialSecondPageFailureKeepsCompleteFallbackDetailOnDeviceRetryAndCompleteRetryReplaces() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var summaryMissing = true
+            var zeroSummary = false
+            var failSecondPage = false
+            var pageOneItemSeconds = 5L
+            val requests = mutableListOf<String>()
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        requests += "summary:$deviceId"
+                        when {
+                            deviceId != "device-a" -> MobileUsageSummaryResponseApiResponse(
+                                0,
+                                summary(date, totalSeconds = 90, fallbackSeconds = 0, deviceId = deviceId),
+                                "ok",
+                                "now",
+                            )
+                            summaryMissing -> MobileUsageSummaryResponseApiResponse(0, null, "ok", "now")
+                            zeroSummary -> MobileUsageSummaryResponseApiResponse(
+                                0,
+                                summary(date, totalSeconds = 0, fallbackSeconds = 0, deviceId = deviceId),
+                                "ok",
+                                "now",
+                            )
+                            else -> MobileUsageSummaryResponseApiResponse(
+                                0,
+                                summary(date, totalSeconds = 300, fallbackSeconds = 300, deviceId = deviceId),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        val page = args[2] as Int
+                        requests += "timeline:$deviceId:$page"
+                        if (deviceId != "device-a") {
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                timeline(
+                                    date,
+                                    1,
+                                    hasMore = false,
+                                    deviceId = deviceId,
+                                    eventDurationSeconds = 90,
+                                    fallbackDurationSeconds = 0,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        } else {
+                            if (page == 2 && failSecondPage) {
+                                throw IllegalStateException("HTTP 503 page two timeout")
+                            }
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                fallbackPage(
+                                    date = date,
+                                    page = page,
+                                    itemCount = if (page == 1) 50 else 10,
+                                    itemDurationSeconds = if (page == 1) pageOneItemSeconds else 5,
+                                    hasMore = page == 1,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(
+                300L,
+                viewModel.state.value.days.single().deviceTotals
+                    .first { it.deviceId == "device-a" }.totalSeconds,
+            )
+
+            summaryMissing = false
+            zeroSummary = true
+            failSecondPage = true
+            requests.clear()
+            viewModel.retryDevice(LocalDate.parse(date), "device-a")
+            runCurrent()
+
+            var retriedDay = viewModel.state.value.days.single()
+            var deviceA = retriedDay.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(300L, deviceA.totalSeconds)
+            assertEquals(300L, deviceA.fallbackSeconds)
+            assertEquals(0L, deviceA.eventSeconds)
+            assertEquals(0, deviceA.eventSessionCount)
+            assertFalse(deviceA.hasReferencedSummary)
+            assertNull(deviceA.error)
+            assertTrue(deviceA.detailError.orEmpty().contains("读取第 2 页时间线失败"))
+            assertTrue(deviceA.detailError.orEmpty().contains("503"))
+            assertEquals(90L, retriedDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertEquals(
+                listOf("summary:device-a", "timeline:device-a:1", "timeline:device-a:2"),
+                requests,
+            )
+
+            failSecondPage = false
+            pageOneItemSeconds = 4L
+            requests.clear()
+            viewModel.retryDevice(LocalDate.parse(date), "device-a")
+            runCurrent()
+
+            retriedDay = viewModel.state.value.days.single()
+            deviceA = retriedDay.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(250L, deviceA.totalSeconds)
+            assertEquals(250L, deviceA.fallbackSeconds)
+            assertEquals(0L, deviceA.eventSeconds)
+            assertEquals(0, deviceA.eventSessionCount)
+            assertFalse(deviceA.hasReferencedSummary)
+            assertNull(deviceA.error)
+            assertNull(deviceA.detailError)
+            assertEquals(90L, retriedDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertEquals(
+                listOf("summary:device-a", "timeline:device-a:1", "timeline:device-a:2"),
+                requests,
+            )
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadMoreDuringRefreshCancelsRefreshAndEndsPageLoadingOnSuccess() = runTest {
         val main = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(main)
@@ -1885,6 +2243,34 @@ class MobileUsageHistoryTest {
         totalCount = 2 + if (fallbackDurationSeconds > 0) 1 else 0,
         truncated = hasMore,
     )
+
+    private fun fallbackPage(
+        date: String,
+        page: Int,
+        itemCount: Int,
+        itemDurationSeconds: Long,
+        hasMore: Boolean,
+        deviceId: String = "device-a",
+    ): MobileTimelineResponse {
+        val items = (1..itemCount).map { index ->
+            item("fallback-$page-$index", "fallback", deviceId, itemDurationSeconds)
+        }
+        return MobileTimelineResponse(
+            date = date,
+            deviceId = deviceId,
+            fallbackSummaries = items,
+            fallbackTotalCount = 60,
+            generatedAt = "2026-11-02T00:00:00Z",
+            hasMore = hasMore,
+            items = items,
+            page = page,
+            pageSize = MOBILE_USAGE_HISTORY_PAGE_SIZE,
+            sessionTotalCount = 0,
+            sessions = emptyList(),
+            totalCount = 60,
+            truncated = hasMore,
+        )
+    }
 
     private fun item(
         id: String,

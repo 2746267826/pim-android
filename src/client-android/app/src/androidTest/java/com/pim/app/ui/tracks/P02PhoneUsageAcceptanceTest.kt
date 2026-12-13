@@ -406,6 +406,38 @@ class P02PhoneUsageAcceptanceTest {
     }
 
     @Test
+    fun partialSecondPageFailureKeepsCompleteFallbackDetailOnDeviceCard() {
+        val day = MobileUsageHistoryDay(
+            date = LocalDate.parse("2026-11-01"),
+            deviceTotals = listOf(
+                MobileUsageDeviceTotal(
+                    deviceId = "device-a",
+                    displayName = "Phone A",
+                    fallbackSeconds = 300,
+                    reportedTotalSeconds = 300,
+                    detailError = "读取第 2 页时间线失败：HTTP 503 page two timeout",
+                ),
+                MobileUsageDeviceTotal(
+                    deviceId = "device-b",
+                    displayName = "Phone B",
+                    eventSeconds = 90,
+                    eventSessionCount = 1,
+                ),
+            ),
+        )
+
+        render(state(day, selectedDeviceId = null))
+
+        composeTestRule.onNodeWithText("Phone A · 累计 5分0秒").assertIsDisplayed()
+        composeTestRule.onNodeWithText("时长汇总 5分0秒", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("读取第 2 页时间线失败：HTTP 503 page two timeout")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mobile-usage-device-retry-device-a").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Phone A · 累计 4分10秒").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Phone B · 累计 1分30秒").assertIsDisplayed()
+    }
+
+    @Test
     fun failedDeviceCardOffersRetryInThatCard() {
         var retriedDate: LocalDate? = null
         var retriedDeviceId: String? = null
@@ -580,6 +612,7 @@ class P02PhoneUsageIsolatedServiceTest {
     private var summaryMode = SummaryMode.REAL
     private var zeroSummaryDevice: String? = null
     private var failTimelineDevice: String? = null
+    private var failTimelineFromPage = 1
     private var summaryRewrites = 0
     private var timelineFaults = 0
 
@@ -810,6 +843,98 @@ class P02PhoneUsageIsolatedServiceTest {
         assertTrue(requests.none { it.contains("deviceId=$otherId") })
         assertTrue(requests.count { it.contains("/mobile/summary") } == 1)
         assertTrue(requests.count { it.contains("/mobile/timeline") } == 1)
+    }
+
+    @Test
+    fun partialSecondPageFailureKeepsCompleteFallbackDetailOnRefreshAndTargetRetry() {
+        val date = "2026-11-04"
+        val deviceId = uniqueDevice("partial")
+        val otherId = uniqueDevice("partial-other")
+        register(deviceId)
+        register(otherId)
+        seedUsage(
+            deviceId,
+            date,
+            sessionDurations = emptyList(),
+            fallbackDurations = List(60) { 5L },
+            fallbackWindowSeconds = 30,
+        )
+        seedUsage(otherId, date, sessionDurations = listOf(90L))
+        awaitTimelineRows(deviceId, date, expected = 60)
+        awaitTimelineRows(otherId, date, expected = 1)
+
+        val viewModel = MobileUsageHistoryViewModel(transport)
+        viewModel.setStartDate(date)
+        viewModel.setEndDate(date)
+        viewModel.refresh()
+        val initial = awaitDay(viewModel, listOf(deviceId, otherId))
+        val initialDevice = initial.deviceTotals.first { it.deviceId == deviceId }
+        writeReceipt(
+            "partial-page-two-initial-complete",
+            evidence("partial-page-two-initial-complete", date, deviceId)
+                .put("totalSeconds", initialDevice.totalSeconds)
+                .put("fallbackSeconds", initialDevice.fallbackSeconds)
+                .put("eventSessionCount", initialDevice.eventSessionCount),
+        )
+        assertEquals(300L, initialDevice.totalSeconds)
+        assertEquals(300L, initialDevice.fallbackSeconds)
+        assertEquals(0, initialDevice.eventSessionCount)
+        assertNull(initialDevice.error)
+        assertNull(initialDevice.detailError)
+
+        summaryMode = SummaryMode.ZERO_DEVICE
+        zeroSummaryDevice = deviceId
+        failTimelineDevice = deviceId
+        failTimelineFromPage = 2
+        requests.clear()
+        viewModel.refresh()
+        val refreshed = awaitDay(viewModel, listOf(deviceId, otherId))
+        val retained = refreshed.deviceTotals.first { it.deviceId == deviceId }
+        val retainedOther = refreshed.deviceTotals.first { it.deviceId == otherId }
+        writeReceipt(
+            "partial-page-two-refresh-retains-complete-detail",
+            evidence("partial-page-two-refresh-retains-complete-detail", date, deviceId)
+                .put("totalSeconds", retained.totalSeconds)
+                .put("fallbackSeconds", retained.fallbackSeconds)
+                .put("reportedTotalSeconds", retained.reportedTotalSeconds ?: JSONObject.NULL)
+                .put("detailError", retained.detailError ?: JSONObject.NULL)
+                .put("otherTotalSeconds", retainedOther.totalSeconds)
+                .put("pageOneRequested", requests.any { it.contains("/mobile/timeline") && it.contains("page=1") })
+                .put("pageTwoRequested", requests.any { it.contains("/mobile/timeline") && it.contains("page=2") }),
+        )
+        assertEquals(300L, retained.totalSeconds)
+        assertEquals(300L, retained.fallbackSeconds)
+        assertNull(retained.error)
+        assertTrue(retained.detailError.orEmpty().contains("第 2 页"))
+        assertTrue(retained.detailError.orEmpty().contains("503"))
+        assertEquals(90L, retainedOther.totalSeconds)
+        assertTrue(requests.any { it.contains("/mobile/timeline") && it.contains("page=1") })
+        assertTrue(requests.any { it.contains("/mobile/timeline") && it.contains("page=2") })
+
+        requests.clear()
+        viewModel.retryDevice(LocalDate.parse(date), deviceId)
+        val retried = awaitDay(viewModel, listOf(deviceId, otherId))
+        val retriedDevice = retried.deviceTotals.first { it.deviceId == deviceId }
+        val retriedOther = retried.deviceTotals.first { it.deviceId == otherId }
+        writeReceipt(
+            "partial-page-two-retry-retains-complete-detail",
+            evidence("partial-page-two-retry-retains-complete-detail", date, deviceId)
+                .put("totalSeconds", retriedDevice.totalSeconds)
+                .put("fallbackSeconds", retriedDevice.fallbackSeconds)
+                .put("detailError", retriedDevice.detailError ?: JSONObject.NULL)
+                .put("otherTotalSeconds", retriedOther.totalSeconds)
+                .put("summaryRequestCount", requests.count { it.contains("/mobile/summary") })
+                .put("timelineRequestCount", requests.count { it.contains("/mobile/timeline") }),
+        )
+        assertEquals(300L, retriedDevice.totalSeconds)
+        assertEquals(300L, retriedDevice.fallbackSeconds)
+        assertTrue(retriedDevice.detailError.orEmpty().contains("第 2 页"))
+        assertTrue(retriedDevice.detailError.orEmpty().contains("503"))
+        assertEquals(90L, retriedOther.totalSeconds)
+        assertTrue(requests.isNotEmpty())
+        assertTrue(requests.all { it.contains("deviceId=$deviceId") })
+        assertTrue(requests.count { it.contains("/mobile/summary") } == 1)
+        assertTrue(requests.count { it.contains("/mobile/timeline") } == 2)
     }
 
     private fun seedRetainedPositiveScenario(prefix: String): Triple<String, String, String> {
@@ -1077,9 +1202,11 @@ class P02PhoneUsageIsolatedServiceTest {
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
             val target = failTimelineDevice
+            val page = request.url.queryParameter("page")?.toIntOrNull() ?: 1
             if (target != null &&
                 request.url.encodedPath == "/api/v1/mobile/timeline" &&
-                request.url.queryParameter("deviceId") == target
+                request.url.queryParameter("deviceId") == target &&
+                page >= failTimelineFromPage
             ) {
                 timelineFaults++
                 return Response.Builder()

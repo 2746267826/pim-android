@@ -43,6 +43,7 @@ data class MobileUsageDeviceTotal(
     val eventSessionCount: Int = 0,
     val timelineSessionTotalCount: Int = 0,
     val truncated: Boolean = false,
+    val timelineComplete: Boolean = false,
     val error: String? = null,
     val detailError: String? = null,
     val reportedTotalSeconds: Long? = null,
@@ -266,6 +267,7 @@ class MobileUsageHistoryRepository(
                 eventSessionCount = sessionCount,
                 timelineSessionTotalCount = timelineSessionTotalCount,
                 truncated = truncated,
+                timelineComplete = true,
                 reportedTotalSeconds = reportedTotalSeconds,
             )
         } catch (error: CancellationException) {
@@ -758,14 +760,17 @@ internal fun mergeFailedDeviceTotal(
     failed: MobileUsageDeviceTotal,
 ): MobileUsageDeviceTotal {
     if (previous == null) return failed
-    val useLoadedEvents = failed.eventSessionCount > previous.eventSessionCount
     val failedReferencedTotal = failed.reportedTotalSeconds?.takeIf { it > 0L }
-    val failedFallbackIsReferable = failedReferencedTotal != null || failed.fallbackSeconds > 0L
+    val keepPreviousDetail = previous.timelineComplete && !failed.timelineComplete
+    val useLoadedEvents = !keepPreviousDetail &&
+        failed.eventSessionCount > previous.eventSessionCount
+    val useLoadedFallback = !keepPreviousDetail &&
+        (failedReferencedTotal != null || failed.fallbackSeconds > 0L)
     return MobileUsageDeviceTotal(
         deviceId = failed.deviceId,
         displayName = failed.displayName,
         eventSeconds = if (useLoadedEvents) failed.eventSeconds else previous.eventSeconds,
-        fallbackSeconds = if (failedFallbackIsReferable) {
+        fallbackSeconds = if (useLoadedFallback) {
             failed.fallbackSeconds
         } else {
             previous.fallbackSeconds
@@ -776,6 +781,7 @@ internal fun mergeFailedDeviceTotal(
             failed.timelineSessionTotalCount,
         ),
         truncated = previous.truncated || failed.truncated,
+        timelineComplete = previous.timelineComplete || failed.timelineComplete,
         error = failed.error,
         detailError = failed.detailError,
         reportedTotalSeconds = failedReferencedTotal ?: previous.reportedTotalSeconds,

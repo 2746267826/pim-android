@@ -972,7 +972,13 @@ def _fixture_keystore(workdir: Path) -> Path:
     return keystore
 
 
-def _sign_fixture(apk: Path, tools: Tools, keystore: Path) -> Path:
+def _sign_fixture(
+    apk: Path,
+    tools: Tools,
+    keystore: Path,
+    *,
+    v1_signing_enabled: bool | None = None,
+) -> Path:
     if tools.apksigner is None:
         raise GateError("self-test requires apksigner to build signed fixtures")
     signed = apk.with_name("signed.apk")
@@ -990,21 +996,25 @@ def _sign_fixture(apk: Path, tools: Tools, keystore: Path) -> Path:
                 f"could not zipalign fixture: {_tail(result.stderr or result.stdout)}"
             )
         source = aligned
-    result = _run(
-        [
-            str(tools.apksigner),
-            "sign",
-            "--ks",
-            str(keystore),
-            "--ks-pass",
-            "pass:l14fixturepass",
-            "--key-pass",
-            "pass:l14fixturepass",
-            "--out",
-            str(signed),
-            str(source),
-        ]
-    )
+    sign_command = [
+        str(tools.apksigner),
+        "sign",
+        "--ks",
+        str(keystore),
+        "--ks-pass",
+        "pass:l14fixturepass",
+        "--key-pass",
+        "pass:l14fixturepass",
+    ]
+    if v1_signing_enabled is not None:
+        sign_command.extend(
+            [
+                "--v1-signing-enabled",
+                "true" if v1_signing_enabled else "false",
+            ]
+        )
+    sign_command.extend(["--out", str(signed), str(source)])
+    result = _run(sign_command)
     if result.returncode != 0:
         raise GateError(
             f"could not sign fixture: {_tail(result.stderr or result.stdout)}"
@@ -1174,7 +1184,12 @@ def run_self_test(tools: Tools) -> None:
             signed_with_large_cd,
             large_cd_entries,
         )
-        signed_large_cd = _sign_fixture(signed_with_large_cd, tools, keystore)
+        signed_large_cd = _sign_fixture(
+            signed_with_large_cd,
+            tools,
+            keystore,
+            v1_signing_enabled=False,
+        )
         large_cd_data = signed_large_cd.read_bytes()
         _large_eocd, large_cd_offset = _fixture_central_directory(large_cd_data)
         large_cd_footer_distance = len(large_cd_data) - (large_cd_offset - 24)

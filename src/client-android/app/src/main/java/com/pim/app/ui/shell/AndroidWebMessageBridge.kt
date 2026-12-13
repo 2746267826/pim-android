@@ -57,7 +57,7 @@ class AndroidWebMessageBridge(
         val hostVersion = root["v"]?.asIntOrNull()
 
         if (root.keys.contains("v")) {
-            val requestId = root["requestId"]?.asStringOrNull()
+            val requestId = root.strictStringField("requestId")
             if (!validHostFrame(rawJson, root, type, hostVersion)) {
                 return errorJson(requestId, "invalid_request")
             }
@@ -120,7 +120,8 @@ class AndroidWebMessageBridge(
         type: String?,
         version: Int?,
     ): Boolean {
-        if (version != HOST_PROTOCOL_VERSION) return false
+        if (!root.strictVersionIsOne()) return false
+        if (type == null || type !in HOST_PAGE_TYPES) return false
         if (rawJson.toByteArray(Charsets.UTF_8).size > HOST_FRAME_MAX_BYTES) return false
         val allowedFields = when (type) {
             "page.ready" -> HOST_READY_FIELDS
@@ -152,7 +153,7 @@ class AndroidWebMessageBridge(
         if (requestId == null || !REQUEST_ID.matches(requestId)) {
             return errorJson(requestId, "invalid_request")
         }
-        val clientNonce = root["clientNonce"]?.asStringOrNull()
+        val clientNonce = root.strictStringField("clientNonce")
         if (clientNonce == null || !CLIENT_NONCE.matches(clientNonce)) {
             return errorJson(requestId, "invalid_request")
         }
@@ -207,7 +208,10 @@ class AndroidWebMessageBridge(
         }
         val handshakeId = synchronized(hostHandshakeLock) { hostHandshake?.handshakeId }
             ?: return errorJson(requestId, "invalid_request")
-        authSessionStore?.clear()
+        val cleared = authSessionStore?.clear() ?: false
+        if (!cleared) {
+            return errorJson(requestId, "host_logout_failed")
+        }
         return encode(
             buildJsonObject {
                 put("v", HOST_PROTOCOL_VERSION)
@@ -374,6 +378,18 @@ class AndroidWebMessageBridge(
         return runCatching { jsonPrimitive.intOrNull }.getOrNull()
     }
 
+    private fun JsonObject.strictStringField(name: String): String? {
+        val element = this[name] as? JsonPrimitive ?: return null
+        return if (element.isString) element.content else null
+    }
+
+    private fun JsonObject.strictVersionIsOne(): Boolean {
+        val element = this["v"] as? JsonPrimitive ?: return false
+        if (element.isString) return false
+        val value = element.contentOrNull ?: return false
+        return value == "1" || value == "1.0"
+    }
+
     private data class HostHandshake(val handshakeId: String)
 
     companion object {
@@ -383,6 +399,7 @@ class AndroidWebMessageBridge(
         private const val HOST_FRAME_MAX_BYTES = 4096
         private val HOST_READY_FIELDS = setOf("v", "type", "requestId", "clientNonce")
         private val HOST_REQUEST_FIELDS = setOf("v", "type", "requestId")
+        private val HOST_PAGE_TYPES = setOf("page.ready", "page.refresh", "page.logout")
         private val REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
         private val CLIENT_NONCE = Regex("^[A-Za-z0-9_-]{8,64}$")
         const val JS_OBJECT_NAME = "pimAndroid"

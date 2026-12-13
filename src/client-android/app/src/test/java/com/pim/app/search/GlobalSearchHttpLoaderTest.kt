@@ -382,16 +382,6 @@ class GlobalSearchHttpLoaderTest {
             sort: String?,
             page: Int?,
             pageSize: Int?,
-        ): GlobalSearchResultApiResponse = error("legacy search overload not used")
-
-        override suspend fun search(
-            query: String,
-            type: String?,
-            scope: String?,
-            match: String?,
-            sort: String?,
-            page: Int?,
-            pageSize: Int?,
             noteFields: String?,
             resultSetRevision: String?,
         ): GlobalSearchResultApiResponse {

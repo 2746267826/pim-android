@@ -2,9 +2,14 @@ package com.pim.app.search
 
 import com.pim.core.contract.GlobalSearchResultApiResponse
 import com.pim.core.network.WorkspaceApi
+import java.io.File
 import java.lang.reflect.Type
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.ResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -24,6 +29,7 @@ import retrofit2.Retrofit
 class GlobalSearchRetrofitRequestTest {
     private lateinit var server: MockWebServer
     private lateinit var api: WorkspaceApi
+    private val json = Json { ignoreUnknownKeys = true }
 
     @Before
     fun setUp() {
@@ -103,5 +109,24 @@ class GlobalSearchRetrofitRequestTest {
         assertEquals("all", url.queryParameter("noteFields"))
         assertEquals(revision, url.queryParameter("resultSetRevision"))
         assertNull(url.queryParameter("type"))
+    }
+
+    @Test
+    fun `workspace operations declares exactly one search endpoint`() {
+        val operationsFile = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+            .map { File(it, "scripts/contract/operations/workspace.json") }
+            .firstOrNull { it.isFile }
+        checkNotNull(operationsFile) { "workspace operation manifest not found" }
+        val operations = json.parseToJsonElement(operationsFile.readText())
+            .jsonObject
+            .getValue("operations")
+            .jsonArray
+        val searchEndpoints = operations.count { element ->
+            val operation = element.jsonObject
+            operation["method"]?.jsonPrimitive?.content == "GET" &&
+                operation["path"]?.jsonPrimitive?.content == "/api/v1/search"
+        }
+
+        assertEquals(1, searchEndpoints)
     }
 }

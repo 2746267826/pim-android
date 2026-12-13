@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -203,10 +204,9 @@ class GlobalSearchHostSessionConnectedTest {
             targetApiPath = "/api/v1/calendar/tasks/t1",
         )
         assertSearchWindowPreserved("task-t1")
-        val shellIntent = PimShellActivity.intentFor(context, "/embed/android/today")
-        instrumentation.startActivitySync(shellIntent)
         val shell = awaitResumed(PimShellActivity::class.java)
         shellActivity = shell
+        compose.onNodeWithText("今日").performClick()
         val webView = awaitWebView(shell)
         val marker = awaitBodyAttribute(webView, "data-legacy-marker") {
             it == "blocked" || it.startsWith("allowed:")

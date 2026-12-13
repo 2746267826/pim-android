@@ -1165,6 +1165,55 @@ def _damage_fixture_signing_footer(apk: Path) -> Path:
     return dest
 
 
+def _insert_fixture_gap_between_entries(apk: Path, gap: bytes) -> Path:
+    data = apk.read_bytes()
+    eocd_pos, cd_offset = _fixture_central_directory(data)
+    entries: list[tuple[int, int, int]] = []
+    position = cd_offset
+    while position < eocd_pos:
+        if data[position : position + 4] != b"PK\x01\x02":
+            raise GateError("fixture central directory record was not found")
+        compressed_size = struct.unpack_from("<I", data, position + 20)[0]
+        local_offset = struct.unpack_from("<I", data, position + 42)[0]
+        name_len, extra_len, comment_len = struct.unpack_from(
+            "<HHH", data, position + 28
+        )
+        local_name_len, local_extra_len = struct.unpack_from(
+            "<HH", data, local_offset + 26
+        )
+        entry_end = (
+            local_offset + 30 + local_name_len + local_extra_len + compressed_size
+        )
+        entries.append((local_offset, entry_end, position))
+        position += 46 + name_len + extra_len + comment_len
+    if len(entries) < 2:
+        raise GateError("fixture must contain at least two ZIP entries")
+    entries.sort()
+    first_end = entries[0][1]
+    second_offset, second_end, second_record = entries[1]
+    if second_offset != first_end:
+        raise GateError("fixture entries are not contiguous before gap insertion")
+    if not gap:
+        raise GateError("fixture gap must not be empty")
+    mutated = bytearray(data[:second_offset] + gap + data[second_offset:])
+    shift = len(gap)
+    for local_offset, _entry_end, record_pos in entries[1:]:
+        if local_offset < second_offset:
+            continue
+        struct.pack_into("<I", mutated, record_pos + shift + 42, local_offset + shift)
+    struct.pack_into("<I", mutated, eocd_pos + shift + 16, cd_offset + shift)
+    if mutated[first_end : second_offset + shift] != gap:
+        raise GateError("fixture gap geometry could not be verified")
+    dest = apk.with_name("gap.apk")
+    dest.write_bytes(bytes(mutated))
+    log(
+        "self-test inter-entry-gap fixture geometry: "
+        f"first_end={first_end}, second_offset={second_offset + shift}, "
+        f"gap_bytes={shift}, gap_nonzero={any(gap)}"
+    )
+    return dest
+
+
 def run_self_test(tools: Tools) -> None:
     if tools.aapt2 is None:
         raise GateError(
@@ -1394,6 +1443,19 @@ def run_self_test(tools: Tools) -> None:
             "probe-as-receiver",
             receivers=[".recording.RecordingProbeActivity"],
         )
+        unsigned_gap_fixture = _insert_fixture_gap_between_entries(
+            signed_base,
+            b"\xa5" * 64,
+        )
+        signed_gap_source = _insert_fixture_gap_between_entries(
+            signed_base,
+            b"\xa5" * 64,
+        )
+        signed_gap_fixture = _sign_fixture(
+            signed_gap_source,
+            tools,
+            keystore,
+        )
 
         cases: list[tuple[str, dict[str, object], str]] = [
             (
@@ -1527,6 +1589,16 @@ def run_self_test(tools: Tools) -> None:
                 "probe-as-receiver",
                 {"prebuilt_apk": probe_receiver_fixture},
                 "component:forbidden:activity:com.pim.app.recording.RecordingProbeActivity",
+            ),
+            (
+                "inter-entry-gap-unsigned",
+                {"prebuilt_apk": unsigned_gap_fixture},
+                "signature:structure",
+            ),
+            (
+                "inter-entry-gap-signed",
+                {"prebuilt_apk": signed_gap_fixture},
+                "signature:structure",
             ),
         ]
 

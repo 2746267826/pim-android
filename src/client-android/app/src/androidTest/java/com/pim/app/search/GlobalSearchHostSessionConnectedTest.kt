@@ -81,10 +81,10 @@ class GlobalSearchHostSessionConnectedTest {
                     ?: return jsonResponse(404, """{"code":404,"message":"missing url"}""")
                 return when (val path = url.encodedPath) {
                     "/api/v1/search" -> jsonResponse(200, searchBody(url))
-                    "/tasks", "/calendar" -> MockResponse()
+                    "/tasks", "/calendar", "/embed/android/today" -> MockResponse()
                         .setResponseCode(200)
                         .setHeader("Content-Type", "text/html; charset=utf-8")
-                        .setBody(hostPage(path))
+                        .setBody(if (path == "/embed/android/today") legacyTodayPage() else hostPage(path))
                     "/api/v1/auth/me" -> jsonResponse(
                         200,
                         """{"code":0,"data":{"id":"q08-user","username":"q08"}}""",
@@ -190,6 +190,31 @@ class GlobalSearchHostSessionConnectedTest {
             targetApiPath = "/api/v1/calendar/events/e1",
         )
         assertSearchWindowPreserved("event-e1")
+    }
+
+    @Test
+    fun legacyTodayDocumentCannotUseHostTaskOperation() {
+        openSearchAndSubmit()
+        awaitTag("global-search-result-task-t1")
+        clickTag("global-search-result-task-t1")
+        assertHostTarget(
+            path = "/tasks",
+            targetId = "t1",
+            targetApiPath = "/api/v1/calendar/tasks/t1",
+        )
+        assertSearchWindowPreserved("task-t1")
+        val shellIntent = PimShellActivity.intentFor(context, "/embed/android/today")
+        instrumentation.startActivitySync(shellIntent)
+        val shell = awaitResumed(PimShellActivity::class.java)
+        shellActivity = shell
+        val webView = awaitWebView(shell)
+        val marker = awaitBodyAttribute(webView, "data-legacy-marker") { it.isNotBlank() }
+        assertEquals("blocked", marker)
+        val legacyAttempt = awaitRequest("/api/v1/calendar/tasks/t1", timeoutMillis = 5_000)
+        assertNull(
+            "legacy document must not cause a bearer-proxied task request",
+            legacyAttempt.getHeader("Authorization"),
+        )
     }
 
     private fun assertHostTarget(path: String, targetId: String, targetApiPath: String) {
@@ -461,6 +486,29 @@ class GlobalSearchHostSessionConnectedTest {
     });
   }
   start();
+})();
+</script>
+</body></html>
+        """.trimIndent()
+    }
+
+    private fun legacyTodayPage(): String {
+        return """
+<!doctype html><html><head><meta charset="utf-8"><title>Q08 legacy</title></head>
+<body data-legacy-marker="">
+<script>
+(function () {
+  fetch('/api/v1/calendar/tasks/t1', { referrer: location.href, referrerPolicy: 'same-origin' })
+    .then(function (response) {
+      if (!response.ok) {
+        document.body.setAttribute('data-legacy-marker', 'blocked');
+      } else {
+        document.body.setAttribute('data-legacy-marker', 'allowed:' + response.status);
+      }
+    })
+    .catch(function () {
+      document.body.setAttribute('data-legacy-marker', 'blocked');
+    });
 })();
 </script>
 </body></html>

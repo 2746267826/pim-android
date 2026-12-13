@@ -256,6 +256,113 @@ class Q08HostSessionBridgeTest {
         assertEquals("invalid_request", frame["errorCode"]?.jsonPrimitive?.contentOrNull)
     }
 
+    @Test
+    fun `hostFrameWrongValueTypesAreRejectedBeforeSessionOperations`() = runBlocking {
+        val store = TestSessionStore()
+        store.save(ACCESS, REFRESH, FAR_FUTURE, origin)
+        var refreshCalls = 0
+        val bridge = bridge(store) { _, _ ->
+            refreshCalls += 1
+            AuthRefreshResult.Success(AuthTokens(NEW_ACCESS, NEW_REFRESH, FAR_FUTURE))
+        }
+
+        // v as string "1": must not pass as protocol version 1, no session read.
+        val readsAfterSave = store.snapshotCalls
+        val stringV = bridge.handleMessage(
+            """{"v":"1","type":"page.ready","requestId":"req-type-vstr","clientNonce":"nonce-12345678"}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(stringV)
+        assertEquals("string v must be rejected before any session read", readsAfterSave, store.snapshotCalls)
+
+        // v as boolean true: must not pass, no session read.
+        val boolV = bridge.handleMessage(
+            """{"v":true,"type":"page.ready","requestId":"req-type-vbool","clientNonce":"nonce-12345678"}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(boolV)
+        assertEquals("boolean v must be rejected before any session read", readsAfterSave, store.snapshotCalls)
+
+        // clientNonce as number whose text matches the nonce regex.
+        val numericNonce = bridge.handleMessage(
+            """{"v":1,"type":"page.ready","requestId":"req-type-nonce","clientNonce":12345678}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(numericNonce)
+        assertEquals("numeric clientNonce must be rejected before any session read", readsAfterSave, store.snapshotCalls)
+
+        // Establish a real handshake so logout has a valid target.
+        val ready = bridge.handleMessage(LEGAL_PAGE_READY, origin, true)
+        assertEquals(
+            "host.state",
+            json.parseToJsonElement(ready).jsonObject["type"]?.jsonPrimitive?.contentOrNull,
+        )
+
+        // requestId as number on refresh: no session read, no coordinator call.
+        val readsBeforeRefresh = store.snapshotCalls
+        val numericRefresh = bridge.handleMessage(
+            """{"v":1,"type":"page.refresh","requestId":12345678}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(numericRefresh)
+        assertEquals("numeric requestId must be rejected before any session read", readsBeforeRefresh, store.snapshotCalls)
+        assertEquals(0, refreshCalls)
+
+        // requestId as boolean on refresh: same rejection.
+        val boolRefresh = bridge.handleMessage(
+            """{"v":1,"type":"page.refresh","requestId":true}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(boolRefresh)
+        assertEquals("boolean requestId must be rejected before any session read", readsBeforeRefresh, store.snapshotCalls)
+        assertEquals(0, refreshCalls)
+
+        // requestId as number on logout: no clear.
+        val clearsBefore = store.clearCalls
+        val numericLogout = bridge.handleMessage(
+            """{"v":1,"type":"page.logout","requestId":12345678}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(numericLogout)
+        assertEquals("numeric requestId logout must not clear the session", clearsBefore, store.clearCalls)
+    }
+
+    @Test
+    fun `pageLogoutFailureDoesNotReportSessionEndedWhenClearFails`() = runBlocking {
+        val store = TestSessionStore(clearResult = false)
+        store.save(ACCESS, REFRESH, FAR_FUTURE, origin)
+        val bridge = bridge(store)
+        val ready = bridge.handleMessage(LEGAL_PAGE_READY, origin, true)
+        val readyFrame = json.parseToJsonElement(ready).jsonObject
+        assertEquals("host.state", readyFrame["type"]?.jsonPrimitive?.contentOrNull)
+        val handshakeId = readyFrame["handshakeId"]?.jsonPrimitive?.contentOrNull
+        assertTrue(handshakeId != null)
+
+        val response = bridge.handleMessage(
+            """{"v":1,"type":"page.logout","requestId":"req-logout-fail"}""",
+            origin,
+            true,
+        )
+
+        val frame = json.parseToJsonElement(response).jsonObject
+        val responseType = frame["type"]?.jsonPrimitive?.contentOrNull
+        assertFalse(
+            "failed persist clear must not report host.session.ended, got type=$responseType",
+            responseType == "host.session.ended",
+        )
+        assertEquals(
+            "host_logout_failed",
+            frame["errorCode"]?.jsonPrimitive?.contentOrNull,
+        )
+        assertFalse(frame["ok"]?.jsonPrimitive?.boolean ?: true)
+    }
+
     private fun paddedHostFrame(size: Int): String {
         val baseBytes = LEGAL_PAGE_READY.toByteArray(StandardCharsets.UTF_8).size
         require(size >= baseBytes) { "host frame size $size is smaller than the legal frame" }
@@ -282,7 +389,9 @@ class Q08HostSessionBridgeTest {
         )
     }
 
-    private class TestSessionStore : AuthSessionStore {
+    private class TestSessionStore(
+        private val clearResult: Boolean = true,
+    ) : AuthSessionStore {
         @Volatile
         private var current: AuthSessionSnapshot = AuthSessionSnapshot(null)
 
@@ -315,7 +424,7 @@ class Q08HostSessionBridgeTest {
         override fun clear(): Boolean {
             clearCalls += 1
             current = AuthSessionSnapshot(null)
-            return true
+            return clearResult
         }
     }
 

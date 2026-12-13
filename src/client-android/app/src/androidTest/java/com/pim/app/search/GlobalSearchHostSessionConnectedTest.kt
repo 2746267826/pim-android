@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -53,6 +54,9 @@ import org.junit.Test
 class GlobalSearchHostSessionConnectedTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val shellCompose = createAndroidComposeRule<PimShellActivity>()
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context: Context get() = compose.activity.applicationContext
@@ -207,7 +211,7 @@ class GlobalSearchHostSessionConnectedTest {
         val shell = resumedShell
             ?: throw AssertionError("positive control must keep the resumed shell reference")
         shellActivity = shell
-        clickTextInActivity(shell, "今日")
+        shellCompose.onNodeWithText("今日").performClick()
         val webView = awaitWebView(shell)
         val marker = awaitBodyAttribute(webView, "data-legacy-marker") {
             it == "blocked" || it.startsWith("allowed:")
@@ -331,39 +335,6 @@ class GlobalSearchHostSessionConnectedTest {
             }
         }
         return null
-    }
-
-    private fun clickTextInActivity(activity: Activity, text: String) {
-        val deadline = System.currentTimeMillis() + 20_000
-        while (System.currentTimeMillis() < deadline) {
-            val clicked = booleanArrayOf(false)
-            instrumentation.runOnMainSync {
-                clicked[0] = clickTextRecursive(activity.window.decorView, text)
-            }
-            if (clicked[0]) return
-            Thread.sleep(200)
-        }
-        throw AssertionError("没有在 PimShellActivity 中点到 $text")
-    }
-
-    private fun clickTextRecursive(view: View, text: String): Boolean {
-        val label = (view as? android.widget.TextView)?.text?.toString()
-        if (label == text) {
-            var current: View? = view
-            while (current != null) {
-                if (current.isClickable) {
-                    return current.performClick()
-                }
-                current = current.parent as? View
-            }
-            return view.performClick()
-        }
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                if (clickTextRecursive(view.getChildAt(index), text)) return true
-            }
-        }
-        return false
     }
 
     private fun awaitBodyAttribute(

@@ -419,7 +419,11 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
         trailing_size = struct.unpack_from("<Q", data, footer_pos)[0]
         magic = data[footer_pos + 8 : footer_pos + 24]
         if magic != b"APK Sig Block 42":
-            if declared and entries_end < cd_offset:
+            if (
+                declared
+                and entries_end < cd_offset
+                and not _has_valid_alignment_padding(data, entries_end, cd_offset)
+            ):
                 return (
                     "MALFORMED",
                     "bytes between the last ZIP local entry and the central "
@@ -440,11 +444,20 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
             )
         block_size = trailing_size + 8
         block_start = cd_offset - block_size
-        if declared and entries_end != block_start:
+        if declared and entries_end < block_start:
+            if not _has_valid_alignment_padding(data, entries_end, block_start):
+                return (
+                    "MALFORMED",
+                    "signing-block boundaries do not match the end of the ZIP "
+                    "local entries and the intervening bytes are not valid "
+                    "4KiB zero alignment padding "
+                    f"(entries_end={entries_end}, block_start={block_start}, "
+                    f"cd_offset={cd_offset})",
+                )
+        elif declared and entries_end != block_start:
             return (
                 "MALFORMED",
-                "signing-block boundaries do not match the end of the ZIP "
-                "local entries "
+                "signing-block overlaps the end of the ZIP local entries "
                 f"(entries_end={entries_end}, block_start={block_start}, "
                 f"cd_offset={cd_offset})",
             )
@@ -534,6 +547,17 @@ def _zip_entries_end(data: bytes, cd_offset: int, cd_size: int) -> tuple[int, bo
             f"central directory parsing ended at {position}, expected {end_of_cd}"
         )
     return entries_end, declared
+
+
+def _has_valid_alignment_padding(data: bytes, entries_end: int, target: int) -> bool:
+    if target < entries_end:
+        return False
+    padding = data[entries_end:target]
+    return (
+        target % 4096 == 0
+        and len(padding) <= 4095
+        and not any(padding)
+    )
 
 
 def _signature_state(apk: Path, names: list[str]) -> tuple[str, str]:

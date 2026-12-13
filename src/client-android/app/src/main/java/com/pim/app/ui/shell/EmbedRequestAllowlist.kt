@@ -29,12 +29,24 @@ object EmbedRequestAllowlist {
 
     private const val TODAY_DOCUMENT_PATH = "/embed/android/today"
     private const val TRACKS_DOCUMENT_PATH = "/embed/android/tracks"
+    private const val TASKS_DOCUMENT_PATH = "/tasks"
+    private const val CALENDAR_DOCUMENT_PATH = "/calendar"
 
     private const val OVERVIEW_PATH = "/api/v1/mobile/location/analytics/overview"
     private const val TRACKS_PATH = "/api/v1/mobile/location/analytics/tracks"
     private const val SUMMARY_PATH = "/api/v1/mobile/summary"
+    private const val AUTH_ME_PATH = "/api/v1/auth/me"
+    private const val CALENDAR_CALENDARS_PATH = "/api/v1/calendar/calendars"
+    private const val CALENDAR_TASK_BOOKS_PATH = "/api/v1/calendar/task-books"
+    private const val CALENDAR_TASKS_PATH = "/api/v1/calendar/tasks"
+    private const val CALENDAR_EVENTS_PATH = "/api/v1/calendar/events"
+    private const val CALENDAR_LAYERS_PATH = "/api/v1/calendar/layers"
 
     private const val DATE_PARAMETER = "date"
+
+    private val CALENDAR_TASK_ITEM = Regex("^/api/v1/calendar/tasks/[^/]+$")
+    private val CALENDAR_TASK_ITEM_PART = Regex("^/api/v1/calendar/tasks/[^/]+/(segments|timer)$")
+    private val CALENDAR_EVENT_ITEM = Regex("^/api/v1/calendar/events/[^/]+$")
 
     /** 严格日历日：长度 10、第 5 与第 8 字符是 `-`，且 STRICT 解析成功。 */
     private val STRICT_ISO_DATE: DateTimeFormatter =
@@ -72,46 +84,68 @@ object EmbedRequestAllowlist {
         if (requestOrigin != trusted) return EmbedRequestDecision.Skip
 
         // R6：Referer 必须恰好一个大小写不敏感匹配的头值，且是两条 embed 文档路径之一。
-        if (!refererIsTrustedEmbedDocument(requestHeaders, trusted)) return EmbedRequestDecision.Skip
+        val refererDocumentPath = trustedEmbedDocumentPath(requestHeaders, trusted)
+            ?: return EmbedRequestDecision.Skip
 
         // R7：Origin 缺失放行；存在时必须恰好一个头值且逐字等于 trustedOrigin。
         if (!originHeaderIsAllowed(requestHeaders, trusted)) return EmbedRequestDecision.Skip
 
-        // R8：主文档快照必须是两条 embed 路径之一。
+        // R8：主文档快照必须与 Referer 同属一个文档类别（legacy 内部今日/轨迹
+        // 互通，host 内部任务/日历互通；跨类别不匹配整次 Skip）。
         if (mainDocumentPath == null || !isEmbedDocumentPath(mainDocumentPath)) {
             return EmbedRequestDecision.Skip
         }
+        val sameCategory =
+            (isLegacyEmbedDocumentPath(refererDocumentPath) &&
+                isLegacyEmbedDocumentPath(mainDocumentPath)) ||
+                (isHostDocumentPath(refererDocumentPath) &&
+                    isHostDocumentPath(mainDocumentPath))
+        if (!sameCategory) {
+            return EmbedRequestDecision.Skip
+        }
 
-        // R9：只有今天页面真实发出的 3 条 operation。
-        if (!operationIsAllowed(url)) return EmbedRequestDecision.Skip
+        // R9：按文档类别分发——legacy 文档仅旧三条，host 文档仅新增同源 GET。
+        val allowed = if (isLegacyEmbedDocumentPath(refererDocumentPath)) {
+            legacyOperationIsAllowed(url)
+        } else {
+            hostOperationIsAllowed(url)
+        }
+        if (!allowed) return EmbedRequestDecision.Skip
 
         // R10：执行层只发判定时这一个 canonical HttpUrl。
         return EmbedRequestDecision.Proxy(url)
     }
 
     private fun isEmbedDocumentPath(path: String): Boolean =
+        isLegacyEmbedDocumentPath(path) || isHostDocumentPath(path)
+
+    private fun isLegacyEmbedDocumentPath(path: String): Boolean =
         path == TODAY_DOCUMENT_PATH || path == TRACKS_DOCUMENT_PATH
+
+    private fun isHostDocumentPath(path: String): Boolean =
+        path == TASKS_DOCUMENT_PATH || path == CALENDAR_DOCUMENT_PATH
 
     private fun headerValues(requestHeaders: Map<String, List<String>>, name: String): List<String> =
         requestHeaders.entries
             .filter { it.key.equals(name, ignoreCase = true) }
             .flatMap { it.value }
 
-    private fun refererIsTrustedEmbedDocument(
+    private fun trustedEmbedDocumentPath(
         requestHeaders: Map<String, List<String>>,
         trustedOrigin: String
-    ): Boolean {
+    ): String? {
         val values = headerValues(requestHeaders, "referer")
-        if (values.size != 1) return false
+        if (values.size != 1) return null
         val raw = values.first()
-        if (raw.isBlank()) return false
-        val referer = raw.toHttpUrlOrNull() ?: return false
-        if (referer.encodedUsername.isNotEmpty() || referer.encodedPassword.isNotEmpty()) return false
+        if (raw.isBlank()) return null
+        val referer = raw.toHttpUrlOrNull() ?: return null
+        if (referer.encodedUsername.isNotEmpty() || referer.encodedPassword.isNotEmpty()) return null
         val refererOrigin = runCatching { PimServerEndpoints.trustedOriginOf(referer) }.getOrNull()
-            ?: return false
-        if (refererOrigin != trustedOrigin) return false
+            ?: return null
+        if (refererOrigin != trustedOrigin) return null
         // 比较的是 HttpUrl 归一化后的路径，尾随斜杠不归一化。
-        return isEmbedDocumentPath(referer.encodedPath)
+        val path = referer.encodedPath
+        return if (isLegacyEmbedDocumentPath(path) || isHostDocumentPath(path)) path else null
     }
 
     private fun originHeaderIsAllowed(
@@ -124,8 +158,9 @@ object EmbedRequestAllowlist {
         return values.first() == trustedOrigin
     }
 
-    private fun operationIsAllowed(url: HttpUrl): Boolean {
-        return when (url.encodedPath) {
+    private fun legacyOperationIsAllowed(url: HttpUrl): Boolean {
+        val path = url.encodedPath
+        return when (path) {
             OVERVIEW_PATH, TRACKS_PATH -> url.encodedQuery == null
             SUMMARY_PATH -> {
                 if (url.encodedQuery == null) return false
@@ -137,6 +172,164 @@ object EmbedRequestAllowlist {
             else -> false
         }
     }
+
+    private fun hostOperationIsAllowed(url: HttpUrl): Boolean {
+        val path = url.encodedPath
+        return when {
+            path == AUTH_ME_PATH ||
+                path == CALENDAR_TASK_BOOKS_PATH -> url.encodedQuery == null
+            path == CALENDAR_CALENDARS_PATH -> calendarsQueryIsAllowed(url)
+            path == CALENDAR_TASKS_PATH -> tasksListQueryIsAllowed(url)
+            path == CALENDAR_EVENTS_PATH -> eventsListQueryIsAllowed(url)
+            path == CALENDAR_LAYERS_PATH -> layersQueryIsAllowed(url)
+            CALENDAR_TASK_ITEM_PART.matches(path) -> {
+                isWellFormedEncodedPathId(url, pathSegment(path, 4)) && url.encodedQuery == null
+            }
+            CALENDAR_TASK_ITEM.matches(path) -> {
+                isWellFormedEncodedPathId(url, pathSegment(path, 4)) && url.encodedQuery == null
+            }
+            CALENDAR_EVENT_ITEM.matches(path) -> {
+                isWellFormedEncodedPathId(url, pathSegment(path, 4)) && url.encodedQuery == null
+            }
+            else -> false
+        }
+    }
+
+    private fun pathSegment(encodedPath: String, index: Int): String =
+        encodedPath.split('/').getOrElse(index) { "" }
+
+    private fun isWellFormedEncodedPathId(url: HttpUrl, encodedSegment: String): Boolean {
+        // OkHttp keeps %XX normalized in encodedPath; the decoded segment is
+        // the authority for shape decisions (reserved words, embedded slashes).
+        val decodedSegment = url.pathSegments.getOrNull(4) ?: return false
+        if (encodedSegment.contains('%') &&
+            percentDecodeSegment(encodedSegment) != decodedSegment
+        ) {
+            return false
+        }
+        if (decodedSegment.contains('/')) return false
+        return isWellFormedPathId(decodedSegment)
+    }
+
+    private fun percentDecodeSegment(segment: String): String? {
+        val bytes = mutableListOf<Byte>()
+        var index = 0
+        while (index < segment.length) {
+            val current = segment[index]
+            if (current == '%') {
+                if (index + 2 >= segment.length) return null
+                val hex = segment.substring(index + 1, index + 3)
+                val byte = hex.toIntOrNull(16) ?: return null
+                bytes.add(byte.toByte())
+                index += 3
+            } else {
+                bytes.addAll(current.toString().toByteArray(Charsets.UTF_8).toList())
+                index += 1
+            }
+        }
+        return runCatching { String(bytes.toByteArray(), Charsets.UTF_8) }.getOrNull()
+    }
+
+    private fun isWellFormedPathId(segment: String): Boolean {
+        if (segment.isEmpty()) return false
+        if (segment.startsWith('.')) return false
+        if (segment.contains('%')) return false
+        if (segment in RESERVED_PATH_IDS) return false
+        return PLAIN_PATH_ID_TEXT.matches(segment)
+    }
+
+    private fun calendarsQueryIsAllowed(url: HttpUrl): Boolean {
+        if (url.encodedQuery == null) return true
+        if (url.querySize != 1 || url.queryParameterName(0) != "kind") return false
+        val kind = url.queryParameter("kind") ?: return false
+        return kind == "calendar" || kind == "task"
+    }
+
+    private fun tasksListQueryIsAllowed(url: HttpUrl): Boolean {
+        val allowedNames = TASKS_LIST_PARAMS
+        val seen = mutableSetOf<String>()
+        for (index in 0 until url.querySize) {
+            val name = url.queryParameterName(index)
+            if (name !in allowedNames) return false
+            if (name != "status" && !seen.add(name)) return false
+            val value = url.queryParameterValues(name).singleOrNull() ?: return false
+            if (!taskListValueIsAllowed(name, value)) return false
+        }
+        return true
+    }
+
+    private fun taskListValueIsAllowed(name: String, value: String): Boolean {
+        return when (name) {
+            "inbox" -> value == "true" || value == "false"
+            "priority" -> value.toIntOrNull()?.let { it in 0..3 } == true
+            "page" -> value.toIntOrNull()?.let { it >= 1 } == true
+            "pageSize" -> value.toIntOrNull()?.let { it in 1..500 } == true
+            "plannedFrom", "plannedTo", "dueFrom", "dueTo" -> isStrictCalendarDay(value)
+            "search" -> value.isNotEmpty() && value.length <= 200 && value.none { it.isISOControl() }
+            "calendarId", "taskBookId", "status" ->
+                value.isNotEmpty() && PLAIN_PATH_ID_TEXT.matches(value)
+            else -> false
+        }
+    }
+
+    private fun eventsListQueryIsAllowed(url: HttpUrl): Boolean {
+        val seen = mutableSetOf<String>()
+        for (index in 0 until url.querySize) {
+            val name = url.queryParameterName(index)
+            if (name !in EVENTS_LIST_PARAMS) return false
+            if (!seen.add(name)) return false
+        }
+        val start = url.queryParameter("start") ?: return false
+        val end = url.queryParameter("end") ?: return false
+        if (!isStrictDateOrDateTimeValue(start) || !isStrictDateOrDateTimeValue(end)) return false
+        val page = url.queryParameter("page")
+        if (page != null && page.toIntOrNull()?.let { it >= 1 } != true) return false
+        val pageSize = url.queryParameter("pageSize")
+        if (pageSize != null && pageSize.toIntOrNull()?.let { it in 1..500 } != true) return false
+        return true
+    }
+
+    private fun layersQueryIsAllowed(url: HttpUrl): Boolean {
+        val seen = mutableSetOf<String>()
+        for (index in 0 until url.querySize) {
+            val name = url.queryParameterName(index)
+            if (name !in LAYERS_PARAMS) return false
+            if (!seen.add(name)) return false
+        }
+        val start = url.queryParameter("start") ?: return false
+        val end = url.queryParameter("end") ?: return false
+        if (!isStrictDateOrDateTimeValue(start) || !isStrictDateOrDateTimeValue(end)) return false
+        val layers = url.queryParameter("layers")
+        if (layers != null && !layersValueIsAllowed(layers)) return false
+        val outlookOnly = url.queryParameter("outlookOnly")
+        if (outlookOnly != null && outlookOnly != "true" && outlookOnly != "false") return false
+        return true
+    }
+
+    private fun layersValueIsAllowed(value: String): Boolean {
+        if (value.isEmpty() || value.length > 512) return false
+        return value.split(',').all { token ->
+            PLAIN_PATH_ID_TEXT.matches(token)
+        }
+    }
+
+    private fun isStrictDateOrDateTimeValue(value: String): Boolean {
+        if (value.length < 10) return false
+        if (!isStrictCalendarDay(value.substring(0, 10))) return false
+        if (value.length == 10) return true
+        if (value[10] != 'T') return false
+        val rest = value.substring(11)
+        return rest.isNotEmpty() && rest.none { it.isISOControl() } && rest.endsWith("Z")
+    }
+
+    private val RESERVED_PATH_IDS = setOf("batch-delete")
+    private val PLAIN_PATH_ID_TEXT = Regex("^[A-Za-z0-9._~-]+$")
+    private val TASKS_LIST_PARAMS = setOf(
+        "inbox", "search", "calendarId", "taskBookId", "status",
+        "priority", "plannedFrom", "plannedTo", "dueFrom", "dueTo", "page", "pageSize",
+    )
+    private val EVENTS_LIST_PARAMS = setOf("start", "end", "page", "pageSize")
+    private val LAYERS_PARAMS = setOf("start", "end", "layers", "outlookOnly")
 
     private fun isStrictCalendarDay(value: String): Boolean {
         if (value.length != 10) return false

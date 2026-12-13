@@ -6,6 +6,28 @@ import okhttp3.RequestBody
 
 /** Legacy endpoint fixtures must fail if they unexpectedly start any native-note network work. */
 internal interface UnusedNoteOperations : ApiService {
+    override suspend fun search(
+        query: String,
+        type: String?,
+        scope: String?,
+        match: String?,
+        sort: String?,
+        page: Int?,
+        pageSize: Int?,
+        noteFields: String?,
+        resultSetRevision: String?,
+    ): GlobalSearchResultApiResponse = error("Unexpected global search")
+
+    suspend fun search(
+        query: String,
+        type: String?,
+        scope: String?,
+        match: String?,
+        sort: String?,
+        page: Int?,
+        pageSize: Int?,
+    ): GlobalSearchResultApiResponse = error("Unexpected legacy search")
+
     override suspend fun getCalendarLayers(
         start: String,
         end: String,

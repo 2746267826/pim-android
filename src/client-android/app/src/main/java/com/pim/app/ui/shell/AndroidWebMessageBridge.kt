@@ -3,8 +3,11 @@ package com.pim.app.ui.shell
 import android.webkit.WebView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.pim.core.auth.AuthSessionStore
+import com.pim.core.network.AuthRefreshCoordinator
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -25,9 +28,13 @@ class AndroidWebMessageBridge(
     private val serverSettingsStore: ServerSettingsStore,
     private val scope: CoroutineScope,
     private val nativeStateProvider: (() -> Map<String, Any?>)? = null,
-    private val pageReportSink: ((Map<String, String?>) -> Unit)? = null
+    private val pageReportSink: ((Map<String, String?>) -> Unit)? = null,
+    private val authSessionStore: AuthSessionStore? = null,
+    private val authRefreshCoordinator: AuthRefreshCoordinator? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val hostHandshakeLock = Any()
+    private var hostHandshake: HostHandshake? = null
 
     suspend fun handleMessage(
         rawJson: String,
@@ -47,6 +54,25 @@ class AndroidWebMessageBridge(
         val version = root["version"]?.asIntOrNull()
         val id = root["id"]?.asStringOrNull()
         val type = root["type"]?.asStringOrNull()
+        val hostVersion = root["v"]?.asIntOrNull()
+
+        if (root.keys.contains("v")) {
+            val requestId = root.strictStringField("requestId")
+            if (!validHostFrame(rawJson, root, type, hostVersion)) {
+                return errorJson(requestId, "invalid_request")
+            }
+            val trustedOrigin = currentTrustedOrigin()
+            if (trustedOrigin == null || sourceOrigin != trustedOrigin) {
+                return errorJson(requestId, "server_mismatch")
+            }
+            return try {
+                handleHostPageFrame(root, type, requestId, trustedOrigin)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                errorJson(requestId, "host_state_unavailable")
+            }
+        }
 
         if (version != PROTOCOL_VERSION || id.isNullOrBlank() || type.isNullOrBlank()) {
             return errorJson(id, "invalid_request")
@@ -76,9 +102,145 @@ class AndroidWebMessageBridge(
                 "token.request", "token.refresh" -> AUTH_UNAVAILABLE
                 "native.state.request" -> "native_state_unavailable"
                 "page.report" -> "page_report_failed"
+                "page.ready" -> "host_state_unavailable"
+                "page.refresh" -> "host_refresh_failed"
+                "page.logout" -> "host_logout_failed"
                 else -> "invalid_request"
             })
         }
+    }
+
+    /**
+     * Host-session frames are a closed protocol: check the UTF-8 byte ceiling,
+     * version, type and field set before any session, refresh or clear call.
+     */
+    private fun validHostFrame(
+        rawJson: String,
+        root: JsonObject,
+        type: String?,
+        version: Int?,
+    ): Boolean {
+        if (!root.strictVersionIsOne()) return false
+        if (type == null || type !in HOST_PAGE_TYPES) return false
+        if (rawJson.toByteArray(Charsets.UTF_8).size > HOST_FRAME_MAX_BYTES) return false
+        val allowedFields = when (type) {
+            "page.ready" -> HOST_READY_FIELDS
+            "page.refresh", "page.logout" -> HOST_REQUEST_FIELDS
+            else -> return false
+        }
+        return root.keys.all { it in allowedFields }
+    }
+
+    private suspend fun handleHostPageFrame(
+        root: JsonObject,
+        type: String?,
+        requestId: String?,
+        trustedOrigin: String,
+    ): String {
+        return when (type) {
+            "page.ready" -> handlePageReady(root, requestId, trustedOrigin)
+            "page.refresh" -> handlePageRefresh(requestId, trustedOrigin)
+            "page.logout" -> handlePageLogout(requestId)
+            else -> errorJson(requestId, "invalid_request")
+        }
+    }
+
+    private fun handlePageReady(
+        root: JsonObject,
+        requestId: String?,
+        trustedOrigin: String,
+    ): String {
+        if (requestId == null || !REQUEST_ID.matches(requestId)) {
+            return errorJson(requestId, "invalid_request")
+        }
+        val clientNonce = root.strictStringField("clientNonce")
+        if (clientNonce == null || !CLIENT_NONCE.matches(clientNonce)) {
+            return errorJson(requestId, "invalid_request")
+        }
+        val handshakeId = UUID.randomUUID().toString()
+        synchronized(hostHandshakeLock) {
+            hostHandshake = HostHandshake(handshakeId)
+        }
+        return encode(
+            buildJsonObject {
+                put("v", HOST_PROTOCOL_VERSION)
+                put("type", "host.state")
+                put("requestId", requestId)
+                put("clientNonce", clientNonce)
+                put("handshakeId", handshakeId)
+                put("product", HOST_PRODUCT)
+                put("apiOrigin", trustedOrigin)
+                put("authenticated", hasAuthenticatedSession(trustedOrigin))
+            }
+        )
+    }
+
+    private suspend fun handlePageRefresh(requestId: String?, trustedOrigin: String): String {
+        if (requestId == null || !REQUEST_ID.matches(requestId)) {
+            return errorJson(requestId, "invalid_request")
+        }
+        val store = authSessionStore
+            ?: return refreshResult(requestId, ok = false, reason = "unauthenticated")
+        val coordinator = authRefreshCoordinator
+            ?: return refreshResult(requestId, ok = false, reason = "unauthenticated")
+        val snapshot = store.snapshot()
+        val accessToken = snapshot.tokens?.accessToken
+        if (snapshot.serverIdentity != trustedOrigin || accessToken.isNullOrBlank()) {
+            return refreshResult(requestId, ok = false, reason = "unauthenticated")
+        }
+        val refreshed = try {
+            coordinator.refreshAfterUnauthorized(accessToken, trustedOrigin)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return refreshResult(requestId, ok = false, reason = "transient")
+        }
+        return refreshResult(
+            requestId = requestId,
+            ok = refreshed,
+            reason = if (refreshed) null else "unauthenticated",
+        )
+    }
+
+    private fun handlePageLogout(requestId: String?): String {
+        if (requestId == null || !REQUEST_ID.matches(requestId)) {
+            return errorJson(requestId, "invalid_request")
+        }
+        val handshakeId = synchronized(hostHandshakeLock) { hostHandshake?.handshakeId }
+            ?: return errorJson(requestId, "invalid_request")
+        val cleared = authSessionStore?.clear() ?: false
+        if (!cleared) {
+            return errorJson(requestId, "host_logout_failed")
+        }
+        return encode(
+            buildJsonObject {
+                put("v", HOST_PROTOCOL_VERSION)
+                put("type", "host.session.ended")
+                put("handshakeId", handshakeId)
+                put("reason", "logout")
+                put("requestId", requestId)
+            }
+        )
+    }
+
+    private fun refreshResult(requestId: String, ok: Boolean, reason: String?): String {
+        return encode(
+            buildJsonObject {
+                put("v", HOST_PROTOCOL_VERSION)
+                put("type", "host.refresh.result")
+                put("requestId", requestId)
+                put("ok", ok)
+                if (!ok && reason != null) put("reason", reason)
+            }
+        )
+    }
+
+    private fun hasAuthenticatedSession(trustedOrigin: String): Boolean {
+        val snapshot = authSessionStore?.snapshot() ?: return false
+        val tokens = snapshot.tokens ?: return false
+        return snapshot.serverIdentity == trustedOrigin &&
+            tokens.accessToken.isNotBlank() &&
+            tokens.refreshToken.isNotBlank()
     }
 
     private fun handleNativeStateRequest(id: String): String {
@@ -216,8 +378,30 @@ class AndroidWebMessageBridge(
         return runCatching { jsonPrimitive.intOrNull }.getOrNull()
     }
 
+    private fun JsonObject.strictStringField(name: String): String? {
+        val element = this[name] as? JsonPrimitive ?: return null
+        return if (element.isString) element.content else null
+    }
+
+    private fun JsonObject.strictVersionIsOne(): Boolean {
+        val element = this["v"] as? JsonPrimitive ?: return false
+        if (element.isString) return false
+        val value = element.contentOrNull ?: return false
+        return value == "1" || value == "1.0"
+    }
+
+    private data class HostHandshake(val handshakeId: String)
+
     companion object {
         private const val PROTOCOL_VERSION = 1
+        private const val HOST_PROTOCOL_VERSION = 1
+        private const val HOST_PRODUCT = "pim-host-windows"
+        private const val HOST_FRAME_MAX_BYTES = 4096
+        private val HOST_READY_FIELDS = setOf("v", "type", "requestId", "clientNonce")
+        private val HOST_REQUEST_FIELDS = setOf("v", "type", "requestId")
+        private val HOST_PAGE_TYPES = setOf("page.ready", "page.refresh", "page.logout")
+        private val REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
+        private val CLIENT_NONCE = Regex("^[A-Za-z0-9_-]{8,64}$")
         const val JS_OBJECT_NAME = "pimAndroid"
 
         /** PW-07a §7：token.request / token.refresh 的固定失败码。 */

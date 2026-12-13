@@ -146,9 +146,20 @@ class MobileUsageHistoryRepository(
         date: LocalDate,
         deviceId: String?,
     ): MobileUsageSummaryResponse =
+        loadSummaryOrNull(session, date, deviceId)
+            ?: throw IllegalStateException("读取手机使用摘要失败（服务端未返回数据）。")
+
+    internal suspend fun loadSummaryOrNull(
+        session: NativeWorkbenchSession,
+        date: LocalDate,
+        deviceId: String?,
+    ): MobileUsageSummaryResponse? =
         withSession(session) { api ->
             val response = api.getMobileSummary(date = date.toString(), deviceId = deviceId)
-            val summary = requireData(response.code, response.data, "读取手机使用摘要")
+            if (response.code != 0) {
+                throw IllegalStateException("读取手机使用摘要失败（服务端代码 ${response.code}）。")
+            }
+            val summary = response.data ?: return@withSession null
             requireResponseDate(summary.date, date, "手机使用摘要")
             if (deviceId != null && summary.deviceId != deviceId) {
                 throw IllegalStateException("读取手机使用摘要失败（服务端设备与筛选条件不一致）。")
@@ -208,16 +219,18 @@ class MobileUsageHistoryRepository(
         var fallbackFromItems = 0L
         var sessionCount = 0
         var timelineSessionTotalCount = 0
-        var fallbackSeconds = 0L
+        var summaryFallbackSeconds = 0L
         var page = 1
         var truncated = false
         var reportedTotalSeconds: Long? = null
-        var summaryLoaded = false
+        var summaryReadable = false
         return try {
-            val summary = loadSummary(session, date, device.deviceId)
-            summaryLoaded = true
-            fallbackSeconds = summary.fallbackForegroundSeconds
-            reportedTotalSeconds = summary.totalForegroundSeconds
+            val summary = loadSummaryOrNull(session, date, device.deviceId)
+            summaryReadable = true
+            if (summary != null) {
+                summaryFallbackSeconds = summary.fallbackForegroundSeconds
+                reportedTotalSeconds = summary.totalForegroundSeconds
+            }
             while (true) {
                 val timeline = loadTimelinePage(session, date, device.deviceId, page)
                 timelineSessionTotalCount = maxOf(
@@ -235,7 +248,6 @@ class MobileUsageHistoryRepository(
                     .asSequence()
                     .filter { it.kind == "fallback" }
                     .sumOf { it.durationSeconds }
-                if (fallbackSeconds <= 0) fallbackSeconds = fallbackFromItems
                 if (timeline.hasMore != true) break
                 if (page >= MOBILE_USAGE_HISTORY_MAX_PAGES_PER_DAY) {
                     truncated = true
@@ -243,7 +255,7 @@ class MobileUsageHistoryRepository(
                 }
                 page += 1
             }
-            if (fallbackSeconds <= 0) fallbackSeconds = fallbackFromItems
+            val fallbackSeconds = summaryFallbackSeconds.takeIf { it > 0L } ?: fallbackFromItems
             MobileUsageDeviceTotal(
                 deviceId = device.deviceId,
                 displayName = device.displayName.ifBlank {
@@ -262,6 +274,7 @@ class MobileUsageHistoryRepository(
             throw error
         } catch (error: Exception) {
             val reason = mobileUsageFailureReason(error)
+            val fallbackSeconds = summaryFallbackSeconds.takeIf { it > 0L } ?: fallbackFromItems
             MobileUsageDeviceTotal(
                 deviceId = device.deviceId,
                 displayName = device.displayName.ifBlank {
@@ -273,8 +286,8 @@ class MobileUsageHistoryRepository(
                 timelineSessionTotalCount = timelineSessionTotalCount,
                 truncated = truncated,
                 reportedTotalSeconds = reportedTotalSeconds,
-                error = if (summaryLoaded) null else reason,
-                detailError = if (summaryLoaded) {
+                error = if (summaryReadable) null else reason,
+                detailError = if (summaryReadable) {
                     if (page == 1) "读取时间线明细失败：$reason"
                     else "读取第 $page 页时间线失败：$reason"
                 } else {
@@ -746,11 +759,13 @@ internal fun mergeFailedDeviceTotal(
 ): MobileUsageDeviceTotal {
     if (previous == null) return failed
     val useLoadedEvents = failed.eventSessionCount > previous.eventSessionCount
+    val failedReferencedTotal = failed.reportedTotalSeconds?.takeIf { it > 0L }
+    val failedFallbackIsReferable = failedReferencedTotal != null || failed.fallbackSeconds > 0L
     return MobileUsageDeviceTotal(
         deviceId = failed.deviceId,
         displayName = failed.displayName,
         eventSeconds = if (useLoadedEvents) failed.eventSeconds else previous.eventSeconds,
-        fallbackSeconds = if (failed.reportedTotalSeconds != null) {
+        fallbackSeconds = if (failedFallbackIsReferable) {
             failed.fallbackSeconds
         } else {
             previous.fallbackSeconds
@@ -763,6 +778,6 @@ internal fun mergeFailedDeviceTotal(
         truncated = previous.truncated || failed.truncated,
         error = failed.error,
         detailError = failed.detailError,
-        reportedTotalSeconds = failed.reportedTotalSeconds ?: previous.reportedTotalSeconds,
+        reportedTotalSeconds = failedReferencedTotal ?: previous.reportedTotalSeconds,
     )
 }

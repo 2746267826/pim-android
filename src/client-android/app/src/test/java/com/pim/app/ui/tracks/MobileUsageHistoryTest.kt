@@ -1955,6 +1955,120 @@ class MobileUsageHistoryTest {
     }
 
     @Test
+    fun continuousPartialFailureKeepsPreviousPositiveSummaryAndFallbackPairedOnRefresh() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var summaryMode = "positive"
+            var failureText = "HTTP 503 initial page two"
+            val pages = mutableListOf<Int>()
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        val payload = when {
+                            deviceId != "device-a" -> summary(
+                                date,
+                                totalSeconds = 90,
+                                fallbackSeconds = 0,
+                                deviceId = deviceId,
+                            )
+                            summaryMode == "missing" -> null
+                            else -> summary(
+                                date,
+                                totalSeconds = 240,
+                                fallbackSeconds = 60,
+                                deviceId = deviceId,
+                            )
+                        }
+                        MobileUsageSummaryResponseApiResponse(0, payload, "ok", "now")
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        val page = args[2] as Int
+                        if (deviceId != "device-a") {
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                timeline(
+                                    date,
+                                    1,
+                                    hasMore = false,
+                                    deviceId = deviceId,
+                                    eventDurationSeconds = 90,
+                                    fallbackDurationSeconds = 0,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        } else {
+                            pages += page
+                            if (page == 2) {
+                                throw IllegalStateException(failureText)
+                            }
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                fallbackPage(
+                                    date = date,
+                                    page = page,
+                                    itemCount = if (page == 1) 50 else 10,
+                                    itemDurationSeconds = 5,
+                                    hasMore = page == 1,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            val initial = viewModel.state.value.days.single().deviceTotals
+                .first { it.deviceId == "device-a" }
+            assertEquals(240L, initial.totalSeconds)
+            assertEquals(60L, initial.fallbackSeconds)
+            assertEquals(240L, initial.reportedTotalSeconds)
+            assertFalse(initial.timelineComplete)
+            assertTrue(initial.detailError.orEmpty().contains("initial page two"))
+            assertEquals(listOf(1, 2), pages)
+            assertEquals(
+                90L,
+                viewModel.state.value.days.single().deviceTotals
+                    .first { it.deviceId == "device-b" }.totalSeconds,
+            )
+
+            summaryMode = "missing"
+            failureText = "HTTP 503 continuous page two refresh"
+            pages.clear()
+            viewModel.refresh()
+            runCurrent()
+
+            val retainedDay = viewModel.state.value.days.single()
+            val retained = retainedDay.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(240L, retained.totalSeconds)
+            assertEquals(60L, retained.fallbackSeconds)
+            assertEquals(240L, retained.reportedTotalSeconds)
+            assertTrue(retained.hasReferencedSummary)
+            assertFalse(retained.timelineComplete)
+            assertTrue(retained.detailError.orEmpty().contains("读取第 2 页时间线失败"))
+            assertTrue(retained.detailError.orEmpty().contains("continuous page two refresh"))
+            assertEquals(listOf(1, 2), pages)
+            assertEquals(90L, retainedDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun positiveSummarySecondPageFailureKeepsSummaryFallbackAtomicOnDeviceRetry() = runTest {
         val main = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(main)
@@ -2055,6 +2169,125 @@ class MobileUsageHistoryTest {
             assertTrue(deviceA.detailError.orEmpty().contains("503"))
             assertEquals(90L, retriedDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
             assertEquals(listOf("summary:device-a", "timeline:device-a:1", "timeline:device-a:2"), requests)
+            assertFalse(viewModel.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun continuousPartialFailureKeepsPreviousPositiveSummaryAndFallbackPairedOnDeviceRetry() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            val date = "2026-11-01"
+            val devices = listOf(device("device-a", "Phone A"), device("device-b", "Phone B"))
+            var summaryMode = "positive"
+            var failureText = "HTTP 503 initial page two"
+            val requests = mutableListOf<String>()
+            val api = apiProxy { method, args ->
+                when (method.name) {
+                    "getManagedDevices" -> DeviceListDtoIReadOnlyListApiResponse(0, devices, "ok", "now")
+                    "getMobileSummary" -> {
+                        val deviceId = args[1] as String
+                        requests += "summary:$deviceId"
+                        val payload = when {
+                            deviceId != "device-a" -> summary(
+                                date,
+                                totalSeconds = 90,
+                                fallbackSeconds = 0,
+                                deviceId = deviceId,
+                            )
+                            summaryMode == "zero" -> summary(
+                                date,
+                                totalSeconds = 0,
+                                fallbackSeconds = 0,
+                                deviceId = deviceId,
+                            )
+                            else -> summary(
+                                date,
+                                totalSeconds = 240,
+                                fallbackSeconds = 60,
+                                deviceId = deviceId,
+                            )
+                        }
+                        MobileUsageSummaryResponseApiResponse(0, payload, "ok", "now")
+                    }
+                    "getMobileTimeline" -> {
+                        val deviceId = args[1] as String
+                        val page = args[2] as Int
+                        requests += "timeline:$deviceId:$page"
+                        if (deviceId != "device-a") {
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                timeline(
+                                    date,
+                                    1,
+                                    hasMore = false,
+                                    deviceId = deviceId,
+                                    eventDurationSeconds = 90,
+                                    fallbackDurationSeconds = 0,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        } else {
+                            if (page == 2) {
+                                throw IllegalStateException(failureText)
+                            }
+                            MobileTimelineResponseApiResponse(
+                                0,
+                                fallbackPage(
+                                    date = date,
+                                    page = page,
+                                    itemCount = if (page == 1) 50 else 10,
+                                    itemDurationSeconds = 5,
+                                    hasMore = page == 1,
+                                ),
+                                "ok",
+                                "now",
+                            )
+                        }
+                    }
+                    else -> error("Unexpected API call ${method.name}")
+                }
+            }
+            val viewModel = MobileUsageHistoryViewModel(FakeTransport(session(ownerA, 1), api))
+            viewModel.setStartDate(date)
+            viewModel.setEndDate(date)
+            viewModel.refresh()
+            runCurrent()
+
+            val initial = viewModel.state.value.days.single().deviceTotals
+                .first { it.deviceId == "device-a" }
+            assertEquals(240L, initial.totalSeconds)
+            assertEquals(60L, initial.fallbackSeconds)
+            assertEquals(240L, initial.reportedTotalSeconds)
+            assertFalse(initial.timelineComplete)
+            assertTrue(initial.detailError.orEmpty().contains("initial page two"))
+            assertEquals(90L, viewModel.state.value.days.single().deviceTotals
+                .first { it.deviceId == "device-b" }.totalSeconds)
+
+            summaryMode = "zero"
+            failureText = "HTTP 503 continuous page two retry"
+            requests.clear()
+            viewModel.retryDevice(LocalDate.parse(date), "device-a")
+            runCurrent()
+
+            val retriedDay = viewModel.state.value.days.single()
+            val retained = retriedDay.deviceTotals.first { it.deviceId == "device-a" }
+            assertEquals(240L, retained.totalSeconds)
+            assertEquals(60L, retained.fallbackSeconds)
+            assertEquals(240L, retained.reportedTotalSeconds)
+            assertTrue(retained.hasReferencedSummary)
+            assertFalse(retained.timelineComplete)
+            assertTrue(retained.detailError.orEmpty().contains("读取第 2 页时间线失败"))
+            assertTrue(retained.detailError.orEmpty().contains("continuous page two retry"))
+            assertEquals(90L, retriedDay.deviceTotals.first { it.deviceId == "device-b" }.totalSeconds)
+            assertEquals(
+                listOf("summary:device-a", "timeline:device-a:1", "timeline:device-a:2"),
+                requests,
+            )
             assertFalse(viewModel.state.value.loading)
         } finally {
             Dispatchers.resetMain()

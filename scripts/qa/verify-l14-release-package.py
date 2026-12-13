@@ -37,14 +37,20 @@ from pathlib import Path
 EXPECTED_PACKAGE = "com.pim.app"
 
 REQUIRED_COMPONENTS = {
-    "MainActivity": "com.pim.app.MainActivity",
-    "NativeNotesActivity": "com.pim.app.notes.NativeNotesActivity",
-    "RecordingService": "com.pim.app.recording.RecordingService",
+    "MainActivity": ("activity", "com.pim.app.MainActivity"),
+    "NativeNotesActivity": ("activity", "com.pim.app.notes.NativeNotesActivity"),
+    "RecordingService": ("service", "com.pim.app.recording.RecordingService"),
 }
 
 FORBIDDEN_COMPONENTS = {
-    "RecordingProbeActivity": "com.pim.app.recording.RecordingProbeActivity",
-    "L11ExportTestProvider": "com.pim.app.notes.L11ExportTestProvider",
+    "RecordingProbeActivity": (
+        "activity",
+        "com.pim.app.recording.RecordingProbeActivity",
+    ),
+    "L11ExportTestProvider": (
+        "provider",
+        "com.pim.app.notes.L11ExportTestProvider",
+    ),
 }
 
 NOTE_EDITOR_ASSETS = (
@@ -362,11 +368,86 @@ def _is_debuggable(value: object) -> bool:
     return str(value).strip().lower() in {"true", "1", "0x1"}
 
 
-def _has_apk_signing_block(apk: Path) -> bool:
-    size = apk.stat().st_size
-    with apk.open("rb") as handle:
-        handle.seek(max(0, size - 1024 * 1024))
-        return b"APK Sig Block 42" in handle.read()
+def _find_eocd(data: bytes) -> int:
+    window = min(len(data), 22 + 65535)
+    start = len(data) - window
+    for pos in range(len(data) - 22, start - 1, -1):
+        if data[pos : pos + 4] != b"PK\x05\x06":
+            continue
+        comment_len = struct.unpack_from("<H", data, pos + 20)[0]
+        if pos + 22 + comment_len != len(data):
+            continue
+        return pos
+    raise GateError("ZIP End of Central Directory record was not found")
+
+
+def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
+    """Locate the APK Signing Block by the central-directory offset.
+
+    Returns ``("KNOWN_UNSIGNED", detail)`` only when the EOCD is structurally
+    consistent and the bytes immediately before the central directory do not
+    end with the APK Signing Block footer. Anything else is ``MALFORMED``.
+    """
+    data = apk.read_bytes()
+    try:
+        eocd_pos = _find_eocd(data)
+        cd_size, cd_offset = struct.unpack_from("<II", data, eocd_pos + 12)
+        if cd_size == 0xFFFFFFFF or cd_offset == 0xFFFFFFFF:
+            raise GateError("ZIP64 central directory size/offset is unsupported")
+        if cd_offset > len(data) or cd_offset + cd_size != eocd_pos:
+            raise GateError(
+                "central directory does not end at the EOCD record "
+                f"(cd_offset={cd_offset}, cd_size={cd_size}, eocd={eocd_pos})"
+            )
+        footer_pos = cd_offset - 24
+        if footer_pos < 0:
+            return (
+                "KNOWN_UNSIGNED",
+                "no bytes precede the central directory, so no APK Signing Block "
+                "can be present",
+            )
+        trailing_size = struct.unpack_from("<Q", data, footer_pos)[0]
+        magic = data[footer_pos + 8 : footer_pos + 24]
+        if magic != b"APK Sig Block 42":
+            # A magic string immediately before the central directory that
+            # cannot be a well-formed footer is a malformed signing-block
+            # attempt, not evidence of an unsigned APK.
+            window_start = max(0, cd_offset - 4096)
+            if b"APK Sig Block 42" in data[window_start:cd_offset]:
+                return (
+                    "MALFORMED",
+                    "signing-block magic appears immediately before the central "
+                    "directory but no well-formed footer terminates there "
+                    f"(cd_offset={cd_offset})",
+                )
+            return (
+                "KNOWN_UNSIGNED",
+                "no APK Signing Block footer precedes the central directory "
+                f"(cd_offset={cd_offset})",
+            )
+        if trailing_size < 24 or trailing_size + 8 > cd_offset:
+            return (
+                "MALFORMED",
+                f"signing-block footer size {trailing_size} is inconsistent "
+                f"with cd_offset={cd_offset}",
+            )
+        block_size = trailing_size + 8
+        block_start = cd_offset - block_size
+        leading_size = struct.unpack_from("<Q", data, block_start)[0]
+        if leading_size != trailing_size:
+            return (
+                "MALFORMED",
+                f"signing-block leading size {leading_size} != trailing size "
+                f"{trailing_size}",
+            )
+        return (
+            "PRESENT",
+            f"well-formed APK Signing Block located at {block_start}..{cd_offset}",
+        )
+    except GateError as exc:
+        return ("MALFORMED", str(exc))
+    except (OSError, struct.error) as exc:
+        return ("MALFORMED", f"cannot locate APK Signing Block: {exc}")
 
 
 def _has_v1_signature(names: list[str]) -> bool:
@@ -376,8 +457,22 @@ def _has_v1_signature(names: list[str]) -> bool:
     )
 
 
-def _signature_present(apk: Path, names: list[str]) -> bool:
-    return _has_v1_signature(names) or _has_apk_signing_block(apk)
+def _signature_state(apk: Path, names: list[str]) -> tuple[str, str]:
+    block_state, block_detail = _apk_signing_block_state(apk)
+    v1_present = _has_v1_signature(names)
+    if block_state == "MALFORMED":
+        return ("MALFORMED", f"signature:structure: {block_detail}")
+    if block_state == "PRESENT":
+        return (
+            "PRESENT",
+            f"{block_detail}; v1_signature_present={v1_present}",
+        )
+    if v1_present:
+        return (
+            "PRESENT",
+            f"{block_detail}; META-INF v1 signature present",
+        )
+    return ("KNOWN_UNSIGNED", block_detail)
 
 
 def inspect_apk(
@@ -403,6 +498,7 @@ def inspect_apk(
         result.check(False, "zip:integrity", f"cannot open APK as ZIP: {exc}")
         return result
 
+    archive_names = []
     with archive:
         try:
             bad_entry = archive.testzip()
@@ -417,6 +513,7 @@ def inspect_apk(
             else f"corrupt ZIP entry: {bad_entry}",
         )
         names = archive.namelist()
+        archive_names = names
         result.check(
             len(names) == len(set(names)),
             "zip:duplicates",
@@ -549,46 +646,104 @@ def inspect_apk(
                 package_for_names = (
                     str(package) if isinstance(package, str) and package else EXPECTED_PACKAGE
                 )
-                component_names = {
-                    _resolve_component(str(name), package_for_names)
+                declared_components = {
+                    (
+                        str(_kind),
+                        _resolve_component(str(name), package_for_names),
+                    )
                     for _kind, name in manifest["components"]
                 }
-                for label, fqcn in REQUIRED_COMPONENTS.items():
+                all_component_names = {
+                    fqcn for _kind, fqcn in declared_components
+                }
+                for label, (kind, fqcn) in REQUIRED_COMPONENTS.items():
                     result.check(
-                        fqcn in component_names,
-                        f"component:present:{fqcn}",
-                        f"{label} is declared in the compiled manifest"
-                        if fqcn in component_names
-                        else f"{label} is missing from the compiled manifest",
+                        (kind, fqcn) in declared_components,
+                        f"component:present:{kind}:{fqcn}",
+                        f"{label} is declared as <{kind}> {fqcn} in the compiled manifest"
+                        if (kind, fqcn) in declared_components
+                        else (
+                            f"{label} {fqcn} is declared under the wrong component "
+                            f"type (expected <{kind}>)"
+                            if fqcn in all_component_names
+                            else f"{label} is missing from the compiled manifest"
+                        ),
                     )
-                for label, fqcn in FORBIDDEN_COMPONENTS.items():
+                for label, (kind, fqcn) in FORBIDDEN_COMPONENTS.items():
+                    present_in_kind = (kind, fqcn) in declared_components
+                    present_any_kind = fqcn in all_component_names
                     result.check(
-                        fqcn not in component_names,
-                        f"component:absent:{fqcn}",
-                        f"{label} is absent from the compiled manifest"
-                        if fqcn not in component_names
-                        else f"{label} leaked into the release compiled manifest",
+                        not present_in_kind and not present_any_kind,
+                        f"component:forbidden:{kind}:{fqcn}",
+                        f"{label} is absent from the compiled manifest under every "
+                        "component type"
+                        if not present_any_kind
+                        else (
+                            f"{label} is declared as <{kind}> {fqcn} and leaked into "
+                            "the release compiled manifest"
+                            if present_in_kind
+                            else f"{label} {fqcn} is present under a wrong component "
+                            "type; forbidden components are rejected by name in "
+                            "every component type"
+                        ),
                     )
 
-        signed = _signature_present(apk, names)
+        signature_state, signature_detail = _signature_state(apk, names)
 
-    if not signed:
+        if signature_state == "KNOWN_UNSIGNED":
+            for entry in names:
+                if not entry.startswith("assets/"):
+                    continue
+                try:
+                    head = archive.read(entry)[:4096]
+                except (
+                    OSError,
+                    zipfile.BadZipFile,
+                    RuntimeError,
+                    NotImplementedError,
+                ):
+                    continue
+                if b"APK Sig Block 42" in head:
+                    result.check(
+                        False,
+                        "signature:payload-string",
+                        f"signing-block magic appears in payload entry {entry}; "
+                        "an unsigned APK must not carry signature-block strings as an "
+                        "asset instead of a located signing block "
+                        f"({signature_detail})",
+                    )
+                    break
+        if any(
+            failure.startswith("signature:payload-string")
+            for failure in result.failures
+        ):
+            result.signature_state = "MALFORMED"
+            result.signature_detail = signature_detail
+            return result
+
+    if signature_state == "MALFORMED":
+        result.signature_state = "MALFORMED"
+        result.signature_detail = signature_detail
+        result.check(False, "signature:structure", signature_detail)
+        return result
+
+    if signature_state == "KNOWN_UNSIGNED":
         result.signature_state = "UNSIGNED"
-        result.signature_detail = (
-            "no APK Signing Block and no META-INF v1 signature were found"
-        )
+        result.signature_detail = signature_detail
         result.lines.append(
             "NOT-VERIFIED signature: unsigned APK; it must not be presented as a "
-            "formal release artifact"
+            f"formal release artifact ({signature_detail})"
         )
         return result
+
+    result.signature_detail = signature_detail
 
     if tools.apksigner is None:
         result.signature_state = "MISSING-TOOL"
         result.check(
             False,
             "sdk-tool:apksigner",
-            "APK is signed but apksigner was not found",
+            f"APK is signed but apksigner was not found ({signature_detail})",
         )
         return result
 
@@ -617,9 +772,10 @@ def inspect_apk(
         for line in verified.stdout.splitlines()
         if "Verified using" in line or "certificate SHA-256 digest" in line
     ]
-    result.signature_detail = (
+    signer_detail = (
         " | ".join(evidence) if evidence else "apksigner verify exited 0"
     )
+    result.signature_detail = f"{signature_detail}; {signer_detail}"
     result.lines.append(f"PASS signature: {result.signature_detail}")
     return result
 
@@ -1031,17 +1187,17 @@ def run_self_test(tools: Tools) -> None:
             (
                 "missing-main-activity",
                 {"activities": [".notes.NativeNotesActivity"]},
-                "component:present:com.pim.app.MainActivity",
+                "component:present:activity:com.pim.app.MainActivity",
             ),
             (
                 "missing-native-notes-activity",
                 {"activities": [".MainActivity"]},
-                "component:present:com.pim.app.notes.NativeNotesActivity",
+                "component:present:activity:com.pim.app.notes.NativeNotesActivity",
             ),
             (
                 "missing-recording-service",
                 {"services": []},
-                "component:present:com.pim.app.recording.RecordingService",
+                "component:present:service:com.pim.app.recording.RecordingService",
             ),
             (
                 "injected-recording-probe",
@@ -1052,7 +1208,7 @@ def run_self_test(tools: Tools) -> None:
                         ".recording.RecordingProbeActivity",
                     ]
                 },
-                "component:absent:com.pim.app.recording.RecordingProbeActivity",
+                "component:forbidden:activity:com.pim.app.recording.RecordingProbeActivity",
             ),
             (
                 "injected-l11-provider",
@@ -1064,7 +1220,7 @@ def run_self_test(tools: Tools) -> None:
                         )
                     ]
                 },
-                "component:absent:com.pim.app.notes.L11ExportTestProvider",
+                "component:forbidden:provider:com.pim.app.notes.L11ExportTestProvider",
             ),
             (
                 "missing-editor-asset",
@@ -1133,7 +1289,7 @@ def run_self_test(tools: Tools) -> None:
             (
                 "signature-string-only",
                 {"prebuilt_apk": fake_block_payload},
-                "signature:structure",
+                "signature:payload-string",
             ),
             (
                 "signature-block-malformed",
@@ -1171,7 +1327,6 @@ def run_self_test(tools: Tools) -> None:
         for signed_case, signed_path in (
             ("signed-baseline", signed_fixture),
             ("signed-large-cd", signed_large_cd),
-            ("v1-only", v1_only_apk),
         ):
             signed_result = inspect_apk(
                 signed_path, FIXTURE_VERSION_NAME, FIXTURE_VERSION_CODE, tools
@@ -1183,6 +1338,23 @@ def run_self_test(tools: Tools) -> None:
                     f"failures={signed_result.failures}"
                 )
             log(f"self-test {signed_case}: PASS (signed fixture verified)")
+
+        v1_only_result = inspect_apk(
+            v1_only_apk, FIXTURE_VERSION_NAME, FIXTURE_VERSION_CODE, tools
+        )
+        if v1_only_result.signature_state != "INVALID" or not any(
+            failure.startswith("signature:apksigner")
+            for failure in v1_only_result.failures
+        ):
+            raise GateError(
+                "self-test v1-only: a v1-only APK for targetSdk 34 must be "
+                "rejected through apksigner; got "
+                f"state={v1_only_result.signature_state} "
+                f"failures={v1_only_result.failures}"
+            )
+        log(
+            "self-test v1-only: PASS (v1-only rejected for targetSdk 34 via apksigner)"
+        )
 
     log(
         f"SELF-TEST: PASS (baseline + 3 signed fixtures + {len(cases)} mutation fixtures)"

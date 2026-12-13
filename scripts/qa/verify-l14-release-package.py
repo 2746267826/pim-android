@@ -1257,7 +1257,27 @@ def run_self_test(tools: Tools) -> None:
             b"APK Sig Block 42" + b"not-a-valid-signing-block",
         )
         invalid_signature = _tamper_fixture_signing_block(signed_fixture)
-        damaged_footer_fixture = _damage_fixture_signing_footer(signed_fixture)
+        footer_damage_source = fixture("footer-damaged-source")
+        footer_damage_signed = _sign_fixture(
+            footer_damage_source,
+            tools,
+            keystore,
+            v1_signing_enabled=False,
+        )
+        with zipfile.ZipFile(footer_damage_signed) as footer_archive:
+            footer_damage_names = footer_archive.namelist()
+        if _has_v1_signature(footer_damage_names):
+            raise GateError(
+                "self-test signature-footer-unconfirmed fixture must be "
+                "v2/v3-only, but it carries a v1 signature"
+            )
+        damaged_footer_fixture = _damage_fixture_signing_footer(
+            footer_damage_signed
+        )
+        log(
+            "self-test signature-footer-unconfirmed fixture: v2/v3-only "
+            "signed fixture with its signing-block footer magic erased"
+        )
         probe_alias_fixture = fixture(
             "probe-as-activity-alias",
             activity_aliases=[

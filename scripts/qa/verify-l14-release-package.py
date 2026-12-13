@@ -350,7 +350,13 @@ def parse_xmltree(text: str) -> dict[str, object]:
             info["debuggable"] = debuggable.group(1)
             continue
         name_match = re.search(r':name\([^)]*\)="([^"]*)"', line)
-        if name_match and current_tag in {"activity", "service", "provider"}:
+        if name_match and current_tag in {
+            "activity",
+            "activity-alias",
+            "service",
+            "receiver",
+            "provider",
+        }:
             components.add((current_tag, name_match.group(1)))
     info["components"] = components
     return info
@@ -385,8 +391,11 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
     """Locate the APK Signing Block by the central-directory offset.
 
     Returns ``("KNOWN_UNSIGNED", detail)`` only when the EOCD is structurally
-    consistent and the bytes immediately before the central directory do not
-    end with the APK Signing Block footer. Anything else is ``MALFORMED``.
+    consistent, every byte before the central directory is explained by a
+    parsed ZIP local entry, and no well-formed signing-block footer exists.
+    An unexplained region before the central directory, a footer that cannot
+    be confirmed, or any structural inconsistency is ``MALFORMED`` (fail
+    closed) rather than a downgrade to unsigned.
     """
     data = apk.read_bytes()
     try:
@@ -399,6 +408,7 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
                 "central directory does not end at the EOCD record "
                 f"(cd_offset={cd_offset}, cd_size={cd_size}, eocd={eocd_pos})"
             )
+        entries_end, declared = _zip_entries_end(data, cd_offset, cd_size)
         footer_pos = cd_offset - 24
         if footer_pos < 0:
             return (
@@ -409,15 +419,12 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
         trailing_size = struct.unpack_from("<Q", data, footer_pos)[0]
         magic = data[footer_pos + 8 : footer_pos + 24]
         if magic != b"APK Sig Block 42":
-            # A magic string immediately before the central directory that
-            # cannot be a well-formed footer is a malformed signing-block
-            # attempt, not evidence of an unsigned APK.
-            window_start = max(0, cd_offset - 4096)
-            if b"APK Sig Block 42" in data[window_start:cd_offset]:
+            if declared and entries_end < cd_offset:
                 return (
                     "MALFORMED",
-                    "signing-block magic appears immediately before the central "
-                    "directory but no well-formed footer terminates there "
+                    "bytes between the last ZIP local entry and the central "
+                    "directory cannot be explained as ZIP entries and no "
+                    "signing-block footer terminates there "
                     f"(cd_offset={cd_offset})",
                 )
             return (
@@ -433,6 +440,14 @@ def _apk_signing_block_state(apk: Path) -> tuple[str, str]:
             )
         block_size = trailing_size + 8
         block_start = cd_offset - block_size
+        if declared and entries_end != block_start:
+            return (
+                "MALFORMED",
+                "signing-block boundaries do not match the end of the ZIP "
+                "local entries "
+                f"(entries_end={entries_end}, block_start={block_start}, "
+                f"cd_offset={cd_offset})",
+            )
         leading_size = struct.unpack_from("<Q", data, block_start)[0]
         if leading_size != trailing_size:
             return (
@@ -455,6 +470,70 @@ def _has_v1_signature(names: list[str]) -> bool:
         re.fullmatch(r"META-INF/[^/]+\.(?:RSA|DSA|EC)", name, re.IGNORECASE)
         for name in names
     )
+
+
+def _zip_entries_end(data: bytes, cd_offset: int, cd_size: int) -> tuple[int, bool]:
+    """Parse every central-directory local entry and return its covered end.
+
+    The returned offset is the end of the last local entry (including its
+    optional data descriptor). ``declared`` is False when the central
+    directory has no entries; the caller cannot prove coverage then and must
+    not treat the gap as explained. Malformed local-entry structure raises
+    GateError so the signature state fails closed.
+    """
+    position = cd_offset
+    end_of_cd = cd_offset + cd_size
+    entries_end = 0
+    declared = False
+    while position < end_of_cd:
+        if position + 46 > end_of_cd:
+            raise GateError(
+                "central directory record is truncated "
+                f"(record at {position}, cd end {end_of_cd})"
+            )
+        if data[position : position + 4] != b"PK\x01\x02":
+            raise GateError(
+                f"central directory record at {position} has no PK0102 signature"
+            )
+        flags = struct.unpack_from("<H", data, position + 8)[0]
+        compressed_size = struct.unpack_from("<I", data, position + 20)[0]
+        local_offset = struct.unpack_from("<I", data, position + 42)[0]
+        name_len, extra_len, comment_len = struct.unpack_from(
+            "<HHH", data, position + 28
+        )
+        if compressed_size == 0xFFFFFFFF or local_offset == 0xFFFFFFFF:
+            raise GateError("ZIP64 local entry size/offset is unsupported")
+        if local_offset + 30 > len(data) or data[local_offset : local_offset + 4] != b"PK\x03\x04":
+            raise GateError(
+                f"local file header for central directory record at {position} "
+                "was not found"
+            )
+        local_name_len, local_extra_len = struct.unpack_from(
+            "<HH", data, local_offset + 26
+        )
+        entry_end = local_offset + 30 + local_name_len + local_extra_len + compressed_size
+        if entry_end > len(data):
+            raise GateError(
+                f"local entry at {local_offset} extends past the end of the file"
+            )
+        if flags & 0x08:
+            if data[entry_end : entry_end + 4] == b"PK\x07\x08":
+                entry_end += 16
+            else:
+                entry_end += 12
+            if entry_end > len(data):
+                raise GateError(
+                    f"data descriptor for entry at {local_offset} extends "
+                    "past the end of the file"
+                )
+        entries_end = max(entries_end, entry_end)
+        declared = True
+        position += 46 + name_len + extra_len + comment_len
+    if position != end_of_cd:
+        raise GateError(
+            f"central directory parsing ended at {position}, expected {end_of_cd}"
+        )
+    return entries_end, declared
 
 
 def _signature_state(apk: Path, names: list[str]) -> tuple[str, str]:
@@ -670,22 +749,22 @@ def inspect_apk(
                         ),
                     )
                 for label, (kind, fqcn) in FORBIDDEN_COMPONENTS.items():
-                    present_in_kind = (kind, fqcn) in declared_components
-                    present_any_kind = fqcn in all_component_names
+                    present_kinds = sorted(
+                        component_kind
+                        for component_kind, component_name in declared_components
+                        if component_name == fqcn
+                    )
                     result.check(
-                        not present_in_kind and not present_any_kind,
+                        not present_kinds,
                         f"component:forbidden:{kind}:{fqcn}",
                         f"{label} is absent from the compiled manifest under every "
                         "component type"
-                        if not present_any_kind
-                        else (
-                            f"{label} is declared as <{kind}> {fqcn} and leaked into "
-                            "the release compiled manifest"
-                            if present_in_kind
-                            else f"{label} {fqcn} is present under a wrong component "
-                            "type; forbidden components are rejected by name in "
-                            "every component type"
-                        ),
+                        if not present_kinds
+                        else f"{label} {fqcn} is declared as "
+                        + ", ".join(f"<{present_kind}>" for present_kind in present_kinds)
+                        + " and leaked into the release compiled manifest; forbidden "
+                        "identities are rejected by name under every manifest "
+                        "component type",
                     )
 
         signature_state, signature_detail = _signature_state(apk, names)

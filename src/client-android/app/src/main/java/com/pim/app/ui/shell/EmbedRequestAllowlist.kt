@@ -188,9 +188,11 @@ object EmbedRequestAllowlist {
 
     private fun isWellFormedPathId(segment: String): Boolean {
         if (segment.isEmpty()) return false
+        if (segment.startsWith('.')) return false
         if (segment in RESERVED_PATH_IDS) return false
         if (segment.contains('%')) {
             val decoded = percentDecodePathSegment(segment) ?: return false
+            if (decoded.startsWith('.')) return false
             if (decoded in RESERVED_PATH_IDS) return false
             if (decoded.contains('/')) return false
             return PLAIN_PATH_ID_TEXT.matches(decoded)
@@ -199,7 +201,7 @@ object EmbedRequestAllowlist {
     }
 
     private fun percentDecodePathSegment(segment: String): String? {
-        val result = StringBuilder(segment.length)
+        val bytes = mutableListOf<Byte>()
         var index = 0
         while (index < segment.length) {
             val current = segment[index]
@@ -207,14 +209,14 @@ object EmbedRequestAllowlist {
                 if (index + 2 >= segment.length) return null
                 val hex = segment.substring(index + 1, index + 3)
                 val byte = hex.toIntOrNull(16) ?: return null
-                result.append(byte.toChar())
+                bytes.add(byte.toByte())
                 index += 3
             } else {
-                result.append(current)
+                bytes.addAll(current.toString().toByteArray(Charsets.UTF_8).toList())
                 index += 1
             }
         }
-        return result.toString()
+        return runCatching { String(bytes.toByteArray(), Charsets.UTF_8) }.getOrNull()
     }
 
     private fun calendarsQueryIsAllowed(url: HttpUrl): Boolean {

@@ -208,13 +208,24 @@ class GlobalSearchHostSessionConnectedTest {
         val shell = awaitResumed(PimShellActivity::class.java)
         shellActivity = shell
         val webView = awaitWebView(shell)
-        val marker = awaitBodyAttribute(webView, "data-legacy-marker") { it.isNotBlank() }
-        assertEquals("blocked", marker)
-        val legacyAttempt = awaitRequest("/api/v1/calendar/tasks/t1", timeoutMillis = 5_000)
-        assertNull(
-            "legacy document must not cause a bearer-proxied task request",
-            legacyAttempt.getHeader("Authorization"),
+        val marker = awaitBodyAttribute(webView, "data-legacy-marker") {
+            it == "blocked" || it.startsWith("allowed:")
+        }
+        assertEquals(
+            "legacy document must be blocked before any bearer proxy, got $marker",
+            "blocked",
+            marker,
         )
+        synchronized(requests) {
+            val legacyAttempts = requests.filter {
+                it.requestUrl?.encodedPath == "/api/v1/calendar/tasks/t1"
+            }
+            assertEquals(
+                "legacy document must not cause any bearer-proxied task request",
+                0,
+                legacyAttempts.size,
+            )
+        }
     }
 
     private fun assertHostTarget(path: String, targetId: String, targetApiPath: String) {

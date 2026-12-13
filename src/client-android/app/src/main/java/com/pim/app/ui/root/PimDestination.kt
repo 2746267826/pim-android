@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.EditNote
@@ -18,6 +19,7 @@ enum class PimDestination(
     Today("今日", Icons.Filled.LocationOn),
     Notes("笔记", Icons.Filled.EditNote),
     More("更多", Icons.Filled.MoreHoriz),
+    Search("全局搜索", Icons.Filled.Search),
     Location("定位", Icons.Filled.MyLocation),
     Tracks("轨迹", Icons.Filled.LocationOn),
     Schedule("日程", Icons.Filled.CheckCircle),
@@ -27,6 +29,6 @@ enum class PimDestination(
 
     companion object {
         val primary = listOf(Today, Notes, More, Settings)
-        val more = listOf(Workbench, Schedule, Location, Tracks, Status)
+        val more = listOf(Search, Workbench, Schedule, Location, Tracks, Status)
     }
 }

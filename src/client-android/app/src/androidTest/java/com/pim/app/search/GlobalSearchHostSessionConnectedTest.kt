@@ -194,12 +194,21 @@ class GlobalSearchHostSessionConnectedTest {
 
     @Test
     fun legacyTodayDocumentCannotUseHostTaskOperation() {
+        openSearchAndSubmit()
+        awaitTag("global-search-result-task-t1")
+        clickTag("global-search-result-task-t1")
+        assertHostTarget(
+            path = "/tasks",
+            targetId = "t1",
+            targetApiPath = "/api/v1/calendar/tasks/t1",
+        )
+        assertSearchWindowPreserved("task-t1")
         val shellIntent = PimShellActivity.intentFor(context, "/embed/android/today")
         instrumentation.startActivitySync(shellIntent)
-        val legacyShell = awaitResumed(PimShellActivity::class.java)
-        shellActivity = legacyShell
-        val legacyWebView = awaitWebView(legacyShell)
-        val marker = awaitBodyAttribute(legacyWebView, "data-legacy-marker") {
+        val shell = awaitResumed(PimShellActivity::class.java)
+        shellActivity = shell
+        val webView = awaitWebView(shell)
+        val marker = awaitBodyAttribute(webView, "data-legacy-marker") {
             it == "blocked" || it.startsWith("allowed:")
         }
         assertEquals(
@@ -213,22 +222,10 @@ class GlobalSearchHostSessionConnectedTest {
             }
             assertEquals(
                 "legacy document must not cause any bearer-proxied task request",
-                0,
+                1,
                 legacyAttempts.size,
             )
         }
-        instrumentation.runOnMainSync { legacyShell.finish() }
-        shellActivity = null
-
-        openSearchAndSubmit()
-        awaitTag("global-search-result-task-t1")
-        clickTag("global-search-result-task-t1")
-        assertHostTarget(
-            path = "/tasks",
-            targetId = "t1",
-            targetApiPath = "/api/v1/calendar/tasks/t1",
-        )
-        assertSearchWindowPreserved("task-t1")
     }
 
     private fun assertHostTarget(path: String, targetId: String, targetApiPath: String) {

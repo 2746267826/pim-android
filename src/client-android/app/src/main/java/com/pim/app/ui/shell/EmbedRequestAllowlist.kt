@@ -202,8 +202,32 @@ object EmbedRequestAllowlist {
         // OkHttp keeps %XX normalized in encodedPath; the decoded segment is
         // the authority for shape decisions (reserved words, embedded slashes).
         val decodedSegment = url.pathSegments.getOrNull(4) ?: return false
-        if (decodedSegment != encodedSegment) return false
+        if (encodedSegment.contains('%') &&
+            percentDecodeSegment(encodedSegment) != decodedSegment
+        ) {
+            return false
+        }
+        if (decodedSegment.contains('/')) return false
         return isWellFormedPathId(decodedSegment)
+    }
+
+    private fun percentDecodeSegment(segment: String): String? {
+        val bytes = mutableListOf<Byte>()
+        var index = 0
+        while (index < segment.length) {
+            val current = segment[index]
+            if (current == '%') {
+                if (index + 2 >= segment.length) return null
+                val hex = segment.substring(index + 1, index + 3)
+                val byte = hex.toIntOrNull(16) ?: return null
+                bytes.add(byte.toByte())
+                index += 3
+            } else {
+                bytes.addAll(current.toString().toByteArray(Charsets.UTF_8).toList())
+                index += 1
+            }
+        }
+        return runCatching { String(bytes.toByteArray(), Charsets.UTF_8) }.getOrNull()
     }
 
     private fun isWellFormedPathId(segment: String): Boolean {

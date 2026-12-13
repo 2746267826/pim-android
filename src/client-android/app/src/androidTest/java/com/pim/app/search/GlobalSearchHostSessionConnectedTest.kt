@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -195,22 +194,12 @@ class GlobalSearchHostSessionConnectedTest {
 
     @Test
     fun legacyTodayDocumentCannotUseHostTaskOperation() {
-        openSearchAndSubmit()
-        awaitTag("global-search-result-task-t1")
-        clickTag("global-search-result-task-t1")
-        assertHostTarget(
-            path = "/tasks",
-            targetId = "t1",
-            targetApiPath = "/api/v1/calendar/tasks/t1",
-        )
-        assertSearchWindowPreserved("task-t1")
-        // Reuse the already-resumed shell: switch its in-app route to the
-        // legacy today document instead of launching a second activity.
-        val shell = awaitResumed(PimShellActivity::class.java)
-        shellActivity = shell
-        compose.onNodeWithText("今日").performClick()
-        val webView = awaitWebView(shell)
-        val marker = awaitBodyAttribute(webView, "data-legacy-marker") {
+        val shellIntent = PimShellActivity.intentFor(context, "/embed/android/today")
+        instrumentation.startActivitySync(shellIntent)
+        val legacyShell = awaitResumed(PimShellActivity::class.java)
+        shellActivity = legacyShell
+        val legacyWebView = awaitWebView(legacyShell)
+        val marker = awaitBodyAttribute(legacyWebView, "data-legacy-marker") {
             it == "blocked" || it.startsWith("allowed:")
         }
         assertEquals(
@@ -228,6 +217,18 @@ class GlobalSearchHostSessionConnectedTest {
                 legacyAttempts.size,
             )
         }
+        instrumentation.runOnMainSync { legacyShell.finish() }
+        shellActivity = null
+
+        openSearchAndSubmit()
+        awaitTag("global-search-result-task-t1")
+        clickTag("global-search-result-task-t1")
+        assertHostTarget(
+            path = "/tasks",
+            targetId = "t1",
+            targetApiPath = "/api/v1/calendar/tasks/t1",
+        )
+        assertSearchWindowPreserved("task-t1")
     }
 
     private fun assertHostTarget(path: String, targetId: String, targetApiPath: String) {

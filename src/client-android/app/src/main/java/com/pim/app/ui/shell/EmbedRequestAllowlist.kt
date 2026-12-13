@@ -183,13 +183,13 @@ object EmbedRequestAllowlist {
             path == CALENDAR_EVENTS_PATH -> eventsListQueryIsAllowed(url)
             path == CALENDAR_LAYERS_PATH -> layersQueryIsAllowed(url)
             CALENDAR_TASK_ITEM_PART.matches(path) -> {
-                isWellFormedPathId(pathSegment(path, 4)) && url.encodedQuery == null
+                isWellFormedEncodedPathId(url, pathSegment(path, 4)) && url.encodedQuery == null
             }
             CALENDAR_TASK_ITEM.matches(path) -> {
-                isWellFormedPathId(pathSegment(path, 4)) && url.encodedQuery == null
+                isWellFormedEncodedPathId(url, pathSegment(path, 4)) && url.encodedQuery == null
             }
             CALENDAR_EVENT_ITEM.matches(path) -> {
-                isWellFormedPathId(pathSegment(path, 4)) && url.encodedQuery == null
+                isWellFormedEncodedPathId(url, pathSegment(path, 4)) && url.encodedQuery == null
             }
             else -> false
         }
@@ -197,6 +197,14 @@ object EmbedRequestAllowlist {
 
     private fun pathSegment(encodedPath: String, index: Int): String =
         encodedPath.split('/').getOrElse(index) { "" }
+
+    private fun isWellFormedEncodedPathId(url: HttpUrl, encodedSegment: String): Boolean {
+        // OkHttp keeps %XX normalized in encodedPath; the decoded segment is
+        // the authority for shape decisions (reserved words, embedded slashes).
+        val decodedSegment = url.pathSegments.getOrNull(4) ?: return false
+        if (decodedSegment != encodedSegment) return false
+        return isWellFormedPathId(decodedSegment)
+    }
 
     private fun isWellFormedPathId(segment: String): Boolean {
         if (segment.isEmpty()) return false

@@ -129,6 +129,7 @@ fun TracksScreen(
                     onDeviceChange = usageHistoryViewModel::setDevice,
                     onSearch = usageHistoryViewModel::refresh,
                     onLoadMore = usageHistoryViewModel::loadMore,
+                    onRetryDevice = usageHistoryViewModel::retryDevice,
                 )
                 return@Column
             }

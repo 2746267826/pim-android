@@ -200,6 +200,39 @@ class DiagnosticExportRepositoryTest {
         return getInputStream(entry).reader(Charsets.UTF_8).readText()
     }
 
+    private fun writeQ05PartialVersionRecords(
+        crashFile: File,
+        now: Long,
+        partialVersionName: String? = null,
+        partialVersionCode: Long? = null
+    ) {
+        crashFile.parentFile?.mkdirs()
+        val partial = JSONObject()
+            .put("version", 2)
+            .put("occurredAtUtc", now - 1_000L)
+            .put("exceptionType", "com.pim.app.q05.Q05PartialVersionCrash")
+            .put("message", "partial version fields")
+        partialVersionName?.let { partial.put("appVersionName", it) }
+        partialVersionCode?.let { partial.put("appVersionCode", it) }
+        val records = listOf(
+            JSONObject()
+                .put("version", 1)
+                .put("occurredAtUtc", now - 2L * 24L * 3600_000L)
+                .put("exceptionType", "com.pim.app.q05.Q05LegacyCrash")
+                .put("message", "legacy")
+                .toString(),
+            partial.toString(),
+            JSONObject()
+                .put("version", 2)
+                .put("occurredAtUtc", now - 500L)
+                .put("exceptionType", "com.pim.app.q05.Q05VersionUnavailableCrash")
+                .put("message", "version unavailable")
+                .toString(),
+            "{not-a-json-record}"
+        )
+        crashFile.writeText(records.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+    }
+
     // --- Default export entry set ---
 
     @Test
@@ -504,6 +537,161 @@ class DiagnosticExportRepositoryTest {
             }
         } finally {
             crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_v2NameOnlyIsUnknownWhenExportHasCodeOnly() = runTest {
+        val exportNow = System.currentTimeMillis()
+        val crashFile = File(context.filesDir, "forensics/crash-traces.jsonl")
+        crashFile.delete()
+        writeQ05PartialVersionRecords(
+            crashFile = crashFile,
+            now = exportNow,
+            partialVersionName = "1.2.3-q05-name-only"
+        )
+        val crashStore = CrashTraceStore(context, redactor)
+
+        try {
+            assertTrue(
+                crashStore.record(
+                    Thread.currentThread(),
+                    IllegalStateException("q05-current-control")
+                )
+            )
+            val installed = installedAppVersion()
+            val repo = createRepo(
+                nowMillis = exportNow,
+                crashTraceStore = crashStore,
+                appVersion = DiagnosticAppVersion("unknown", installed.versionCode)
+            )
+            val result = repo.export(includeRecentLocations = false)
+
+            ZipFile(result.file).use { zip ->
+                val crashTraces = JSONObject(zip.readEntry("manifest.json")!!)
+                    .getJSONObject("crashTraces")
+                assertEquals(5, crashTraces.getInt("count"))
+                assertEquals("mixed", crashTraces.getString("versionStatus"))
+                assertEquals(1, crashTraces.getInt("versionBehindCount"))
+                assertEquals(1, crashTraces.getInt("versionCurrentCount"))
+                assertEquals(3, crashTraces.getInt("versionUnverifiedCount"))
+
+                val records = crashTraces.getJSONArray("records")
+                val legacy = records.getJSONObject(0)
+                assertEquals("behind", legacy.getString("versionStatus"))
+                assertEquals("app-version-not-recorded", legacy.getString("versionReason"))
+                assertTrue(legacy.isNull("appVersionName"))
+                assertTrue(legacy.isNull("appVersionCode"))
+
+                val nameOnly = records.getJSONObject(1)
+                assertEquals("unknown", nameOnly.getString("versionStatus"))
+                assertEquals("no-common-version-field", nameOnly.getString("versionReason"))
+                assertEquals("1.2.3-q05-name-only", nameOnly.getString("appVersionName"))
+                assertTrue(nameOnly.isNull("appVersionCode"))
+
+                val missing = records.getJSONObject(2)
+                assertEquals("unknown", missing.getString("versionStatus"))
+                assertEquals("app-version-unavailable", missing.getString("versionReason"))
+
+                val unreadable = records.getJSONObject(3)
+                assertEquals("unknown", unreadable.getString("versionStatus"))
+                assertEquals("record-unreadable", unreadable.getString("versionReason"))
+
+                val current = records.getJSONObject(4)
+                assertEquals("current", current.getString("versionStatus"))
+                assertEquals("matches-exporting-app", current.getString("versionReason"))
+                assertEquals(installed.versionName, current.getString("appVersionName"))
+                assertEquals(installed.versionCode, current.getLong("appVersionCode"))
+            }
+        } finally {
+            crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_v2CodeOnlyIsUnknownWhenExportHasNameOnly() = runTest {
+        val exportNow = System.currentTimeMillis()
+        val crashFile = File(context.filesDir, "forensics/crash-traces.jsonl")
+        crashFile.delete()
+        writeQ05PartialVersionRecords(
+            crashFile = crashFile,
+            now = exportNow,
+            partialVersionCode = 424242L
+        )
+        val crashStore = CrashTraceStore(context, redactor)
+
+        try {
+            assertTrue(
+                crashStore.record(
+                    Thread.currentThread(),
+                    IllegalStateException("q05-current-control")
+                )
+            )
+            val installed = installedAppVersion()
+            val repo = createRepo(
+                nowMillis = exportNow,
+                crashTraceStore = crashStore,
+                appVersion = DiagnosticAppVersion(installed.versionName, 0L)
+            )
+            val result = repo.export(includeRecentLocations = false)
+
+            ZipFile(result.file).use { zip ->
+                val crashTraces = JSONObject(zip.readEntry("manifest.json")!!)
+                    .getJSONObject("crashTraces")
+                assertEquals(5, crashTraces.getInt("count"))
+                assertEquals("mixed", crashTraces.getString("versionStatus"))
+                assertEquals(1, crashTraces.getInt("versionBehindCount"))
+                assertEquals(1, crashTraces.getInt("versionCurrentCount"))
+                assertEquals(3, crashTraces.getInt("versionUnverifiedCount"))
+
+                val records = crashTraces.getJSONArray("records")
+                val legacy = records.getJSONObject(0)
+                assertEquals("behind", legacy.getString("versionStatus"))
+                assertEquals("app-version-not-recorded", legacy.getString("versionReason"))
+                assertTrue(legacy.isNull("appVersionName"))
+                assertTrue(legacy.isNull("appVersionCode"))
+
+                val codeOnly = records.getJSONObject(1)
+                assertEquals("unknown", codeOnly.getString("versionStatus"))
+                assertEquals("no-common-version-field", codeOnly.getString("versionReason"))
+                assertTrue(codeOnly.isNull("appVersionName"))
+                assertEquals(424242L, codeOnly.getLong("appVersionCode"))
+
+                val missing = records.getJSONObject(2)
+                assertEquals("unknown", missing.getString("versionStatus"))
+                assertEquals("app-version-unavailable", missing.getString("versionReason"))
+
+                val unreadable = records.getJSONObject(3)
+                assertEquals("unknown", unreadable.getString("versionStatus"))
+                assertEquals("record-unreadable", unreadable.getString("versionReason"))
+
+                val current = records.getJSONObject(4)
+                assertEquals("current", current.getString("versionStatus"))
+                assertEquals("matches-exporting-app", current.getString("versionReason"))
+                assertEquals(installed.versionName, current.getString("appVersionName"))
+                assertEquals(installed.versionCode, current.getLong("appVersionCode"))
+            }
+        } finally {
+            crashFile.delete()
+        }
+    }
+
+    @Test
+    fun q05_crashTraceNoteExplainsLegacyBehindAndV2Unknown() = runTest {
+        val repo = createRepo()
+        val result = repo.export(includeRecentLocations = false)
+
+        ZipFile(result.file).use { zip ->
+            val note = JSONObject(zip.readEntry("manifest.json")!!)
+                .getJSONObject("crashTraces")
+                .getString("note")
+            assertEquals(
+                "旧 v1 记录未保存应用发布版本时标记为 behind；" +
+                    "v2 记录缺少版本或无法与导出端核对时标记为 unknown；" +
+                    "记录格式 version 不作为应用版本，不推断或伪造旧版号。",
+                note
+            )
+            assertFalse(note.contains("记录未保存应用发布版本时标记为版本落后"))
         }
     }
 

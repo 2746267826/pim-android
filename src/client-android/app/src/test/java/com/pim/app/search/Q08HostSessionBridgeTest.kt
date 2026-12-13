@@ -10,6 +10,7 @@ import com.pim.core.auth.AuthSessionStore
 import com.pim.core.auth.AuthTokens
 import com.pim.core.network.AuthRefreshCoordinator
 import com.pim.core.settings.ServerSettingsStore
+import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -175,6 +176,92 @@ class Q08HostSessionBridgeTest {
         assertFalse(response.contains(ACCESS))
     }
 
+    @Test
+    fun `frameAtUtf8LimitIsAcceptedButOneByteOverIsRejectedBeforeSessionRead`() = runBlocking {
+        val store = TestSessionStore()
+        store.save(ACCESS, REFRESH, FAR_FUTURE, origin)
+        val bridge = bridge(store)
+        val atLimit = paddedHostFrame(4096)
+        assertEquals(4096, atLimit.toByteArray(StandardCharsets.UTF_8).size)
+
+        val accepted = bridge.handleMessage(atLimit, origin, true)
+
+        assertEquals(
+            "host.state",
+            json.parseToJsonElement(accepted).jsonObject["type"]?.jsonPrimitive?.contentOrNull,
+        )
+        val readsAfterAccepted = store.snapshotCalls
+        val overLimit = paddedHostFrame(4097)
+        assertEquals(4097, overLimit.toByteArray(StandardCharsets.UTF_8).size)
+
+        val rejected = bridge.handleMessage(overLimit, origin, true)
+
+        assertInvalidRequest(rejected)
+        assertEquals(
+            "4097-byte host frame must be rejected before any session read",
+            readsAfterAccepted,
+            store.snapshotCalls,
+        )
+    }
+
+    @Test
+    fun `pageFrameTypesRejectUnknownFieldsBeforeSessionRead`() = runBlocking {
+        val store = TestSessionStore()
+        store.save(ACCESS, REFRESH, FAR_FUTURE, origin)
+        var refreshCalls = 0
+        val bridge = bridge(store) { _, _ ->
+            refreshCalls += 1
+            AuthRefreshResult.Success(AuthTokens(NEW_ACCESS, NEW_REFRESH, FAR_FUTURE))
+        }
+
+        val readyReads = store.snapshotCalls
+        val ready = bridge.handleMessage(
+            """{"v":1,"type":"page.ready","requestId":"req-extra-ready","clientNonce":"nonce-12345678","extra":"x"}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(ready)
+        assertEquals(readyReads, store.snapshotCalls)
+
+        val refreshReads = store.snapshotCalls
+        val refresh = bridge.handleMessage(
+            """{"v":1,"type":"page.refresh","requestId":"req-extra-refresh","extra":"x"}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(refresh)
+        assertEquals(refreshReads, store.snapshotCalls)
+        assertEquals(0, refreshCalls)
+
+        val readyOk = bridge.handleMessage(LEGAL_PAGE_READY, origin, true)
+        assertEquals(
+            "host.state",
+            json.parseToJsonElement(readyOk).jsonObject["type"]?.jsonPrimitive?.contentOrNull,
+        )
+        val clearsBefore = store.clearCalls
+        val logoutReads = store.snapshotCalls
+        val logout = bridge.handleMessage(
+            """{"v":1,"type":"page.logout","requestId":"req-extra-logout","extra":"x"}""",
+            origin,
+            true,
+        )
+        assertInvalidRequest(logout)
+        assertEquals("unknown logout field must not clear the session", clearsBefore, store.clearCalls)
+        assertEquals(logoutReads, store.snapshotCalls)
+        assertTrue(store.snapshot().tokens != null)
+    }
+
+    private fun assertInvalidRequest(response: String) {
+        val frame = json.parseToJsonElement(response).jsonObject
+        assertEquals("invalid_request", frame["errorCode"]?.jsonPrimitive?.contentOrNull)
+    }
+
+    private fun paddedHostFrame(size: Int): String {
+        val baseBytes = LEGAL_PAGE_READY.toByteArray(StandardCharsets.UTF_8).size
+        require(size >= baseBytes) { "host frame size $size is smaller than the legal frame" }
+        return LEGAL_PAGE_READY + " ".repeat(size - baseBytes)
+    }
+
     private fun bridge(
         store: TestSessionStore,
         refresh: suspend (String, String) -> AuthRefreshResult = { _, _ ->
@@ -199,7 +286,18 @@ class Q08HostSessionBridgeTest {
         @Volatile
         private var current: AuthSessionSnapshot = AuthSessionSnapshot(null)
 
-        override fun snapshot(): AuthSessionSnapshot = current
+        @Volatile
+        var snapshotCalls: Int = 0
+            private set
+
+        @Volatile
+        var clearCalls: Int = 0
+            private set
+
+        override fun snapshot(): AuthSessionSnapshot {
+            snapshotCalls += 1
+            return current
+        }
 
         override fun save(
             accessToken: String,
@@ -215,6 +313,7 @@ class Q08HostSessionBridgeTest {
         }
 
         override fun clear(): Boolean {
+            clearCalls += 1
             current = AuthSessionSnapshot(null)
             return true
         }
@@ -226,5 +325,7 @@ class Q08HostSessionBridgeTest {
         const val NEW_ACCESS = "q08-native-access-rotated"
         const val NEW_REFRESH = "q08-native-refresh-rotated"
         const val FAR_FUTURE = 4_102_444_800_000L
+        const val LEGAL_PAGE_READY =
+            """{"v":1,"type":"page.ready","requestId":"req-limit","clientNonce":"nonce-12345678"}"""
     }
 }

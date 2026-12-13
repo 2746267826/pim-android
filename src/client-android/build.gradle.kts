@@ -1148,3 +1148,48 @@ subprojects {
     tasks.matching { it.name == "preBuild" || it.name.startsWith("compile") && it.name.endsWith("Kotlin") }
         .configureEach { dependsOn(guard) }
 }
+
+// ---------------------------------------------------------------------------
+// L14 正式包结构门禁：release APK 必须来自实际 :app:assembleRelease 产物。
+//
+// 这里挂在 assembleRelease 的 doLast（成功路径）上，因此：
+//   * 构建失败时 verifier 不会假跑；
+//   * 现有 build-android job 不需要改 workflow 就会执行；
+//   * 检查对象是 app/build/outputs/apk/release 下真实的
+//     app-release.apk / app-release-unsigned.apk，而不是 debug 包或源码清单。
+//
+// 脚本自身先跑可失败的合成 self-test，再检查 compiled manifest、note-editor
+// assets、classes*.dex 与签名状态。unsigned 只会输出 NOT-VERIFIED，不能被当成
+// 正式发布包；缺少 SDK 分析工具或任一结构不符都会让 assembleRelease 失败。
+// ---------------------------------------------------------------------------
+private val androidBuildRoot = rootProject.projectDir
+private val l14ReleaseVerifier = androidBuildRoot.parentFile.parentFile
+    .resolve("scripts/qa/verify-l14-release-package.py")
+
+subprojects {
+    if (path == ":app") {
+        tasks.matching { it.name == "assembleRelease" }.configureEach {
+            doLast {
+                if (!l14ReleaseVerifier.isFile) {
+                    throw GradleException(
+                        "L14 release package verifier is missing: $l14ReleaseVerifier"
+                    )
+                }
+                val apkDir = project.layout.buildDirectory.dir("outputs/apk/release")
+                    .get().asFile
+                val python = project.providers.environmentVariable("PIM_CONTRACT_PYTHON").orElse(
+                    if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+                )
+                project.exec {
+                    workingDir(androidBuildRoot)
+                    commandLine(
+                        python.get(),
+                        l14ReleaseVerifier.absolutePath,
+                        "--apk-dir",
+                        apkDir.absolutePath
+                    )
+                }
+            }
+        }
+    }
+}

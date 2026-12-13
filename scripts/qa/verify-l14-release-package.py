@@ -787,6 +787,8 @@ def _synthetic_manifest(
     activities: list[str],
     services: list[str],
     providers: list[tuple[str, str]],
+    activity_aliases: list[tuple[str, str]],
+    receivers: list[str],
     debuggable: bool,
 ) -> str:
     application_debuggable = ' android:debuggable="true"' if debuggable else ""
@@ -801,9 +803,18 @@ def _synthetic_manifest(
         lines.append(
             f'    <activity android:name="{activity}" android:exported="false" />'
         )
+    for alias, target in activity_aliases:
+        lines.append(
+            f'    <activity-alias android:name="{alias}" '
+            f'android:targetActivity="{target}" android:exported="false" />'
+        )
     for service in services:
         lines.append(
             f'    <service android:name="{service}" android:exported="false" />'
+        )
+    for receiver in receivers:
+        lines.append(
+            f'    <receiver android:name="{receiver}" android:exported="false" />'
         )
     for provider, authority in providers:
         lines.append(
@@ -823,6 +834,8 @@ def build_fixture(
     activities: list[str],
     services: list[str],
     providers: list[tuple[str, str]],
+    activity_aliases: list[tuple[str, str]],
+    receivers: list[str],
     debuggable: bool,
     assets: dict[str, bytes],
     dex: bytes | None,
@@ -848,6 +861,8 @@ def build_fixture(
             activities=activities,
             services=services,
             providers=providers,
+            activity_aliases=activity_aliases,
+            receivers=receivers,
             debuggable=debuggable,
         ),
         encoding="utf-8",
@@ -1024,6 +1039,19 @@ def _tamper_fixture_signing_block(apk: Path) -> Path:
     return dest
 
 
+def _damage_fixture_signing_footer(apk: Path) -> Path:
+    data = bytearray(apk.read_bytes())
+    _eocd_pos, cd_offset = _fixture_central_directory(bytes(data))
+    if cd_offset < 16:
+        raise GateError("signed fixture central directory is too small to damage")
+    if bytes(data[cd_offset - 16 : cd_offset]) != b"APK Sig Block 42":
+        raise GateError("signed fixture signing-block footer magic was not located")
+    data[cd_offset - 16 : cd_offset] = b"\x00" * 16
+    dest = apk.with_name("footer-damaged.apk")
+    dest.write_bytes(bytes(data))
+    return dest
+
+
 def run_self_test(tools: Tools) -> None:
     if tools.aapt2 is None:
         raise GateError(
@@ -1058,6 +1086,8 @@ def run_self_test(tools: Tools) -> None:
                 "activities": list(base_activities),
                 "services": list(base_services),
                 "providers": [],
+                "activity_aliases": [],
+                "receivers": [],
                 "debuggable": False,
                 "assets": dict(base_assets),
                 "dex": dex,
@@ -1134,13 +1164,41 @@ def run_self_test(tools: Tools) -> None:
         signed_base = fixture("signed-baseline")
         signed_fixture = _sign_fixture(signed_base, tools, keystore)
         signed_with_large_cd = fixture("signed-large-cd")
+        large_cd_entries = {
+            f"assets/pim-l14-padding-{index:04d}.bin": b"P" * 4096
+            for index in range(512)
+        }
         _append_fixture_entries(
             signed_with_large_cd,
-            {
-                "assets/pim-l14-padding.bin": b"P" * (2 * 1024 * 1024),
-            },
+            large_cd_entries,
         )
         signed_large_cd = _sign_fixture(signed_with_large_cd, tools, keystore)
+        large_cd_data = signed_large_cd.read_bytes()
+        _large_eocd, large_cd_offset = _fixture_central_directory(large_cd_data)
+        large_cd_footer_distance = len(large_cd_data) - (large_cd_offset - 24)
+        with zipfile.ZipFile(signed_large_cd) as large_cd_archive:
+            large_cd_names = large_cd_archive.namelist()
+            large_cd_bad_entry = large_cd_archive.testzip()
+        if large_cd_bad_entry is not None:
+            raise GateError(
+                "self-test signed-large-cd fixture has a corrupt ZIP entry "
+                f"{large_cd_bad_entry}"
+            )
+        if large_cd_footer_distance <= 1024 * 1024:
+            raise GateError(
+                "self-test signed-large-cd fixture does not span the old 1 MiB "
+                f"tail window (footer distance from EOF is "
+                f"{large_cd_footer_distance} bytes)"
+            )
+        if _has_v1_signature(large_cd_names):
+            raise GateError(
+                "self-test signed-large-cd fixture must not carry a v1 signature"
+            )
+        log(
+            "self-test signed-large-cd fixture geometry: "
+            f"footer distance from EOF={large_cd_footer_distance} bytes, "
+            "v1 signature absent"
+        )
         if tools.apksigner is not None:
             (workdir / "v1-only").mkdir(parents=True, exist_ok=True)
             v1_only = _run(
@@ -1182,6 +1240,20 @@ def run_self_test(tools: Tools) -> None:
             b"APK Sig Block 42" + b"not-a-valid-signing-block",
         )
         invalid_signature = _tamper_fixture_signing_block(signed_fixture)
+        damaged_footer_fixture = _damage_fixture_signing_footer(signed_fixture)
+        probe_alias_fixture = fixture(
+            "probe-as-activity-alias",
+            activity_aliases=[
+                (
+                    ".recording.RecordingProbeActivity",
+                    ".MainActivity",
+                )
+            ],
+        )
+        probe_receiver_fixture = fixture(
+            "probe-as-receiver",
+            receivers=[".recording.RecordingProbeActivity"],
+        )
 
         cases: list[tuple[str, dict[str, object], str]] = [
             (
@@ -1300,6 +1372,21 @@ def run_self_test(tools: Tools) -> None:
                 "signature-invalid",
                 {"prebuilt_apk": invalid_signature},
                 "signature:apksigner",
+            ),
+            (
+                "signature-footer-unconfirmed",
+                {"prebuilt_apk": damaged_footer_fixture},
+                "signature:structure",
+            ),
+            (
+                "probe-as-activity-alias",
+                {"prebuilt_apk": probe_alias_fixture},
+                "component:forbidden:activity:com.pim.app.recording.RecordingProbeActivity",
+            ),
+            (
+                "probe-as-receiver",
+                {"prebuilt_apk": probe_receiver_fixture},
+                "component:forbidden:activity:com.pim.app.recording.RecordingProbeActivity",
             ),
         ]
 

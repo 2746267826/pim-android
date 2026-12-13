@@ -978,9 +978,11 @@ class DiagnosticExportRepository internal constructor(
     }
 
     /**
-     * Q05: legacy crash records predate app-version capture. They are marked
-     * version-behind in the manifest, but the record-format `version` field is
-     * never promoted to an app version and no old version number is invented.
+     * Q05: legacy v1 crash records predate app-version capture and are marked
+     * version-behind. v2 records without a version, or without a version field
+     * that can be compared with the exporting app, are unknown. The record-format
+     * `version` field is never promoted to an app version and no old version
+     * number is invented.
      */
     private fun buildCrashTraceManifest(
         content: String,
@@ -1012,19 +1014,16 @@ class DiagnosticExportRepository internal constructor(
                 .takeIf { it.isNotBlank() }
             val recordedCode = parsed.optLong("appVersionCode", 0L).takeIf { it > 0L }
             val hasRecordedVersion = recordedName != null || recordedCode != null
-            val currentVersionComparable = currentVersion.versionName != "unknown" ||
-                currentVersion.versionCode > 0L
-            val matchesCurrent = hasRecordedVersion && currentVersionComparable &&
-                (
-                    recordedName == null ||
-                        currentVersion.versionName == "unknown" ||
-                        recordedName == currentVersion.versionName
-                    ) &&
-                (
-                    recordedCode == null ||
-                        currentVersion.versionCode <= 0L ||
-                        recordedCode == currentVersion.versionCode
-                    )
+            val exportingName = currentVersion.versionName
+                .takeIf { it.isNotBlank() && it != "unknown" }
+            val exportingCode = currentVersion.versionCode.takeIf { it > 0L }
+            val nameComparable = recordedName != null && exportingName != null
+            val codeComparable = recordedCode != null && exportingCode != null
+            val hasCommonVersionField = nameComparable || codeComparable
+            val currentVersionComparable = exportingName != null || exportingCode != null
+            val matchesCurrent = hasCommonVersionField &&
+                (!nameComparable || recordedName == exportingName) &&
+                (!codeComparable || recordedCode == exportingCode)
 
             val record = JSONObject()
                 .put("recordFormatVersion", recordFormatVersion ?: JSONObject.NULL)
@@ -1059,6 +1058,12 @@ class DiagnosticExportRepository internal constructor(
                         .put("versionReason", "exporting-version-unavailable")
                 }
 
+                !hasCommonVersionField -> {
+                    unverifiedCount++
+                    record.put("versionStatus", "unknown")
+                        .put("versionReason", "no-common-version-field")
+                }
+
                 matchesCurrent -> {
                     currentCount++
                     record.put("versionStatus", "current")
@@ -1090,8 +1095,9 @@ class DiagnosticExportRepository internal constructor(
             .put("records", records)
             .put(
                 "note",
-                "记录未保存应用发布版本时标记为版本落后；记录格式 version 不作为应用版本，" +
-                    "不推断或伪造旧版号。"
+                "旧 v1 记录未保存应用发布版本时标记为 behind；" +
+                    "v2 记录缺少版本或无法与导出端核对时标记为 unknown；" +
+                    "记录格式 version 不作为应用版本，不推断或伪造旧版号。"
             )
     }
 

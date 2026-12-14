@@ -21,10 +21,16 @@ import org.xmlpull.v1.XmlPullParser
  * [NetworkSecurityPolicy] runtime 读回同一策略。
  *
  * 同一个受限解析器先自检合成 XML：Good 夹具必须通过，remote-cleartext、
- * trust-all 与 debug-overrides 变异必须被具名拒绝，随后才接真实编译资源，
- * 避免空断言。真机安装用户 CA、证书到期、主机名不符、私有 CA 服务器与 OEM
+ * trust-all、debug-overrides、`includeSubdomains=true` 与域级 trust-anchors
+ * 变异必须被具名拒绝，随后才接真实编译资源，避免空断言。允许明文的域必须恰为
+ * 四个本地域且全部 `includeSubdomains=false`（精确匹配同一解析器与真实资源断言共用
+ * 同一 violations 辅助）。真机安装用户 CA、证书到期、主机名不符、私有 CA 服务器与 OEM
  * 系统差异不在本用例范围，保持 NOT-VERIFIED；本用例不依赖麦克风/相机/IME/
  * 定位，不是 `@RequiresDevice`，stable 通道必须全绿。
+ *
+ * 证据边界：`NetworkSecurityPolicy.isCleartextTrafficPermitted()` 无参重载只聚合默认
+ * （base）策略是否拒绝，不逐域证明；逐域允许/拒绝以 hostname 重载为准。CI 成功日志只
+ * 可见套件汇总与 job 状态，具名断言消息仅在失败时可见，不承诺逐用例成功日志。
  */
 @RunWith(AndroidJUnit4::class)
 class Q04PublicTlsAcceptanceTest {
@@ -38,6 +44,11 @@ class Q04PublicTlsAcceptanceTest {
         assertEquals(false, parsed.baseCleartextPermitted)
         assertEquals(setOf("system", "user"), parsed.baseTrustAnchors.toSet())
         assertEquals(ALLOWED_CLEARTEXT_DOMAINS, parsed.cleartextDomains)
+        assertEquals(EXPECTED_SUBDOMAIN_FLAGS, parsed.cleartextSubdomainFlags)
+        assertTrue(
+            "domain-level trust anchors must be absent, got ${parsed.domainTrustAnchors}",
+            parsed.domainTrustAnchors.isEmpty()
+        )
         assertFalse(parsed.hasDebugOverrides)
     }
 
@@ -55,6 +66,14 @@ class Q04PublicTlsAcceptanceTest {
         assertTrue(
             "remote-cleartext domain mutation must be rejected, got $remoteDomain",
             remoteDomain.any { it.contains("cleartext-domains") }
+        )
+
+        val subdomainOpen = violationsOf(
+            parseSynthetic(syntheticXml(subdomainDomains = setOf("localhost")))
+        )
+        assertTrue(
+            "includeSubdomains=true mutation must be rejected, got $subdomainOpen",
+            subdomainOpen.any { it.contains("include-subdomains") }
         )
     }
 
@@ -76,6 +95,22 @@ class Q04PublicTlsAcceptanceTest {
         assertTrue(
             "debug-overrides mutation must be rejected, got $debugOverrides",
             debugOverrides.any { it.contains("debug-overrides") }
+        )
+
+        val domainUserAnchor = violationsOf(
+            parseSynthetic(syntheticXml(domainTrustAnchors = listOf("user")))
+        )
+        assertTrue(
+            "domain-level user trust anchor must be rejected, got $domainUserAnchor",
+            domainUserAnchor.any { it.contains("domain-trust-anchors") }
+        )
+
+        val domainExtraAnchor = violationsOf(
+            parseSynthetic(syntheticXml(domainTrustAnchors = listOf("@raw/q04_extra")))
+        )
+        assertTrue(
+            "domain-level extra trust anchor must be rejected, got $domainExtraAnchor",
+            domainExtraAnchor.any { it.contains("domain-trust-anchors") }
         )
     }
 
@@ -108,11 +143,18 @@ class Q04PublicTlsAcceptanceTest {
         assertEquals(setOf("system", "user"), parsed.baseTrustAnchors.toSet())
         assertFalse("debug-overrides must be absent", parsed.hasDebugOverrides)
         assertEquals(ALLOWED_CLEARTEXT_DOMAINS, parsed.cleartextDomains)
+        assertEquals(EXPECTED_SUBDOMAIN_FLAGS, parsed.cleartextSubdomainFlags)
+        assertTrue(
+            "domain-level trust anchors must be absent, got ${parsed.domainTrustAnchors}",
+            parsed.domainTrustAnchors.isEmpty()
+        )
     }
 
     @Test
     fun q04RuntimePolicyRejectsRemoteAndAllowsOnlyLocalDevHosts() {
         val policy = NetworkSecurityPolicy.getInstance()
+        // Aggregate default-policy read-back only: proves the base/default policy
+        // denies cleartext; per-host decisions below use the hostname overload.
         assertFalse(
             "default (no-host) cleartext must be denied",
             policy.isCleartextTrafficPermitted()
@@ -121,6 +163,9 @@ class Q04PublicTlsAcceptanceTest {
             assertTrue("local dev host must allow cleartext: $host", policy.isCleartextTrafficPermitted(host))
         }
         val remoteHosts = listOf(
+            // Subdomains of the exact local domains must deny (includeSubdomains=false)
+            "api.localhost",
+            "nested.api.localhost",
             // Remote DNS
             "example.com",
             "pim-api.example.com",
@@ -154,10 +199,21 @@ class Q04PublicTlsAcceptanceTest {
         baseCleartextPermitted: Boolean = false,
         trustAnchors: List<String> = listOf("system", "user"),
         domains: List<String> = LOCAL_DOMAINS,
-        includeDebugOverrides: Boolean = false
+        includeDebugOverrides: Boolean = false,
+        subdomainDomains: Set<String> = emptySet(),
+        domainTrustAnchors: List<String> = emptyList()
     ): String {
         val anchors = trustAnchors.joinToString("") { """<certificates src="$it" />""" }
-        val domainTags = domains.joinToString("") { """<domain>$it</domain>""" }
+        val domainTags = domains.joinToString("") {
+            val includeSubdomains = it in subdomainDomains
+            """<domain includeSubdomains="$includeSubdomains">$it</domain>"""
+        }
+        val domainAnchors = if (domainTrustAnchors.isEmpty()) {
+            ""
+        } else {
+            val tags = domainTrustAnchors.joinToString("") { """<certificates src="$it" />""" }
+            """<trust-anchors>$tags</trust-anchors>"""
+        }
         val debugOverrides = if (includeDebugOverrides) {
             """<debug-overrides cleartextTrafficPermitted="true"><trust-anchors>""" +
                 """<certificates src="user" /></trust-anchors></debug-overrides>"""
@@ -167,7 +223,7 @@ class Q04PublicTlsAcceptanceTest {
         return """<network-security-config>""" +
             """<base-config cleartextTrafficPermitted="$baseCleartextPermitted">""" +
             """<trust-anchors>$anchors</trust-anchors></base-config>""" +
-            """<domain-config cleartextTrafficPermitted="true">$domainTags</domain-config>""" +
+            """<domain-config cleartextTrafficPermitted="true">$domainAnchors$domainTags</domain-config>""" +
             debugOverrides +
             """</network-security-config>"""
     }
@@ -178,7 +234,9 @@ class Q04PublicTlsAcceptanceTest {
         val baseCleartextPermitted: Boolean?,
         val baseTrustAnchors: List<String>,
         val hasDebugOverrides: Boolean,
-        val cleartextDomains: Set<String>
+        val cleartextDomains: Set<String>,
+        val cleartextSubdomainFlags: Map<String, Boolean?>,
+        val domainTrustAnchors: List<String>
     )
 
     private fun violationsOf(parsed: ParsedNetworkSecurityConfig): List<String> {
@@ -202,6 +260,13 @@ class Q04PublicTlsAcceptanceTest {
             violations +=
                 "cleartext-domains: expected $ALLOWED_CLEARTEXT_DOMAINS, got ${parsed.cleartextDomains}"
         }
+        if (parsed.cleartextSubdomainFlags != EXPECTED_SUBDOMAIN_FLAGS) {
+            violations +=
+                "include-subdomains: expected $EXPECTED_SUBDOMAIN_FLAGS, got ${parsed.cleartextSubdomainFlags}"
+        }
+        if (parsed.domainTrustAnchors.isNotEmpty()) {
+            violations += "domain-trust-anchors: must be absent, got ${parsed.domainTrustAnchors}"
+        }
         return violations
     }
 
@@ -212,9 +277,12 @@ class Q04PublicTlsAcceptanceTest {
         val baseTrustAnchors = mutableListOf<String>()
         var hasDebugOverrides = false
         val cleartextDomains = mutableSetOf<String>()
+        val cleartextSubdomainFlags = mutableMapOf<String, Boolean?>()
+        val domainTrustAnchors = mutableListOf<String>()
 
         var inBaseConfig = false
         var inBaseTrustAnchors = false
+        var inDomainTrustAnchors = false
         var inDomainConfig = false
         var domainConfigCleartext: Boolean? = null
 
@@ -234,11 +302,13 @@ class Q04PublicTlsAcceptanceTest {
                                 attributeValue(parser, "cleartextTrafficPermitted")?.lowercase(Locale.ROOT)
                                     ?.toBooleanStrictOrNull()
                         }
-                        "trust-anchors" -> if (inBaseConfig) {
-                            inBaseTrustAnchors = true
+                        "trust-anchors" -> when {
+                            inBaseConfig -> inBaseTrustAnchors = true
+                            inDomainConfig -> inDomainTrustAnchors = true
                         }
-                        "certificates" -> if (inBaseTrustAnchors) {
-                            attributeValue(parser, "src")?.let { baseTrustAnchors += it }
+                        "certificates" -> when {
+                            inBaseTrustAnchors -> attributeValue(parser, "src")?.let { baseTrustAnchors += it }
+                            inDomainTrustAnchors -> attributeValue(parser, "src")?.let { domainTrustAnchors += it }
                         }
                         "debug-overrides" -> hasDebugOverrides = true
                         "domain-config" -> {
@@ -248,9 +318,13 @@ class Q04PublicTlsAcceptanceTest {
                                     ?.toBooleanStrictOrNull()
                         }
                         "domain" -> if (inDomainConfig) {
+                            val includeSubdomains =
+                                attributeValue(parser, "includeSubdomains")?.lowercase(Locale.ROOT)
+                                    ?.toBooleanStrictOrNull()
                             val host = parser.nextText().trim().lowercase(Locale.ROOT)
                             if (domainConfigCleartext == true) {
                                 cleartextDomains += host
+                                cleartextSubdomainFlags[host] = includeSubdomains
                             }
                         }
                     }
@@ -260,9 +334,13 @@ class Q04PublicTlsAcceptanceTest {
                         inBaseConfig = false
                         inBaseTrustAnchors = false
                     }
-                    "trust-anchors" -> inBaseTrustAnchors = false
+                    "trust-anchors" -> {
+                        inBaseTrustAnchors = false
+                        inDomainTrustAnchors = false
+                    }
                     "domain-config" -> {
                         inDomainConfig = false
+                        inDomainTrustAnchors = false
                         domainConfigCleartext = null
                     }
                 }
@@ -275,7 +353,9 @@ class Q04PublicTlsAcceptanceTest {
             baseCleartextPermitted = baseCleartextPermitted,
             baseTrustAnchors = baseTrustAnchors,
             hasDebugOverrides = hasDebugOverrides,
-            cleartextDomains = cleartextDomains
+            cleartextDomains = cleartextDomains,
+            cleartextSubdomainFlags = cleartextSubdomainFlags,
+            domainTrustAnchors = domainTrustAnchors
         )
     }
 
@@ -291,5 +371,7 @@ class Q04PublicTlsAcceptanceTest {
     private companion object {
         val LOCAL_DOMAINS = listOf("127.0.0.1", "10.0.2.2", "localhost", "::1")
         val ALLOWED_CLEARTEXT_DOMAINS: Set<String> = LOCAL_DOMAINS.toSet()
+        val EXPECTED_SUBDOMAIN_FLAGS: Map<String, Boolean?> =
+            LOCAL_DOMAINS.associateWith { false }
     }
 }

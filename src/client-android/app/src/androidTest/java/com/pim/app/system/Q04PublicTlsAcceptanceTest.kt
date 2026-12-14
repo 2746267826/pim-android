@@ -619,8 +619,8 @@ class Q04PublicTlsAcceptanceTest {
                 XmlPullParser.END_TAG -> {
                     val top = stack.lastOrNull()
                     if (top is TrustFrame && top.certCount == 0) {
-                        top.base?.emptyTrustElements++
-                        top.domain?.emptyTrustElements++
+                        top.base?.let { it.emptyTrustElements++ }
+                        top.domain?.let { it.emptyTrustElements++ }
                     }
                     if (stack.isNotEmpty()) {
                         stack.removeAt(stack.lastIndex)

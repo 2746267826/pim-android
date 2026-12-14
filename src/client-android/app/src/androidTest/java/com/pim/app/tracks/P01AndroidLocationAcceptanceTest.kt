@@ -1,0 +1,441 @@
+package com.pim.app.tracks
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pim.app.location.LocationPointPayload
+import com.pim.app.location.LocationSnapshot
+import com.pim.app.location.acquisition.LocationAcquisitionEngine
+import com.pim.app.location.acquisition.LocationEngineCompletion
+import com.pim.app.location.acquisition.LocationEngineRequest
+import com.pim.app.location.acquisition.LocationUpdateEvent
+import com.pim.app.location.acquisition.LocationUpdateRequest
+import com.pim.app.location.acquisition.LocationUpdateSource
+import com.pim.app.location.quality.AltitudeWaitCoordinator
+import com.pim.app.location.quality.LocationQualityGate
+import com.pim.app.location.quality.PendingAltitudeFix
+import com.pim.app.location.quality.QualityAcceptedLocation
+import com.pim.app.location.quality.QualityDecision
+import com.pim.app.location.quality.RawLocationFix
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * P01 / WO-P01-LOCATION-QUALITY：定位质量门四维验收（Android 产品类，stable connected）。
+ *
+ * 入口是同一道质量门 [LocationQualityGate]（现有采集链：`LocationAcquisitionEngine`
+ * 交付候选 -> 质量门判定 -> [LocationPointPayload] 入队负载）。每条样本只改变一个维度，
+ * 其余维度保持合格，因此拒绝原因可逐项对账、互不混淆：
+ *
+ * - 合格样本：精度 < 30 米且海拔 present -> AcceptNow，并经负载编码读回；
+ * - 精度：缺失 / >= 30 米 / 非有限 -> Drop，原因精确匹配；
+ * - 海拔：缺失时 WaitForAltitude，在限时前不接受；限时到达后以空海拔 +
+ *   `altitude-missing-timeout` 标记接受（产品既有语义，不是 Drop）；
+ * - 陈旧与不可信来源：**RED（具名保留，见下方两条 RED 用例）**。当前质量门
+ *   只约束精度与海拔等待，对样本年龄与 provider 字符串不拦截、不给原因编码；
+ *   平台 mock 标记在 `Location -> LocationSnapshot -> RawLocationFix` 映射中亦未保留。
+ *   本单零产品改动，陈旧 / 可信两维按任务书先保留 RED、回 Android 负责人申请扩位：
+ *   拟在同一道门增加年龄上限与可信来源校验，并登记互不重叠的原因编码
+ *   `stale-location` / `untrusted-location-source`（最终编码以扩位单确认为准）。
+ *
+ * 合成变异自检：放宽门槛、吞掉拒绝原因、忽略陈旧 / 可信维度的替身决策必须被
+ * 同一组断言辅助函数抓住，避免空断言。
+ *
+ * 本文件不依赖真实 GPS、权限或设备能力（全部合成样本 + 假时钟），可在无条件
+ * stable connected 通道运行；不标注 RequiresDevice。
+ */
+@RunWith(AndroidJUnit4::class)
+class P01AndroidLocationAcceptanceTest {
+
+    private val gate = LocationQualityGate(
+        altitudeWaitTimeoutMillis = ALTITUDE_WAIT_TIMEOUT_MILLIS
+    )
+
+    // ---- 合格样本：接受且可读回 ----
+
+    @Test
+    fun qualifiedSampleIsAcceptedImmediatelyAndPayloadReadsBack() {
+        val fix = fix(
+            horizontalAccuracyMeters = 12f,
+            altitudeMeters = 12.5,
+            provider = "gps",
+            recordedAtMillis = BASE_TIME_MILLIS
+        )
+
+        val accepted = assertAcceptNow(
+            decision = gate.evaluate(fix, nowMillis = BASE_TIME_MILLIS),
+            expectedAltitudeMeters = 12.5
+        )
+        assertEquals(BASE_TIME_MILLIS, accepted.acceptedAtMillis)
+        assertTrue(accepted.qualityFlags.isEmpty())
+        assertEquals(fix, accepted.fix)
+
+        val payload = JSONObject(
+            LocationPointPayload.encode(
+                accepted = accepted,
+                source = "manual",
+                submittedAtMillis = BASE_TIME_MILLIS + 1_000L
+            )
+        )
+        assertEquals(31.230416, payload.getDouble("latitude"), 0.000001)
+        assertEquals(121.473701, payload.getDouble("longitude"), 0.000001)
+        assertEquals(12.0, payload.getDouble("horizontalAccuracyMeters"), 0.001)
+        assertEquals("gps", payload.getString("provider"))
+        assertEquals("manual", payload.getString("source"))
+        assertEquals(12.5, payload.getDouble("altitudeMeters"), 0.001)
+        assertEquals(BASE_TIME_MILLIS, payload.getLong("recordedAtUnixMs"))
+        assertEquals(BASE_TIME_MILLIS + 1_000L, payload.getLong("submittedAtUnixMs"))
+        assertEquals("PowerSavingNormal", payload.getString("policyMode"))
+        assertEquals(0, payload.getJSONArray("qualityFlags").length())
+    }
+
+    // ---- 精度维度：拒绝原因精确且互不混淆 ----
+
+    @Test
+    fun accuracyBoundaryIsStrictlyBelowThirtyMeters() {
+        assertEquals(30f, LocationQualityGate.MAX_ACCURACY_METERS_EXCLUSIVE, 0.0f)
+        assertEquals("30", LocationQualityGate.displayThresholdMeters())
+
+        assertAcceptNow(
+            decision = gate.evaluate(
+                fix(horizontalAccuracyMeters = 29.9f, altitudeMeters = 12.5),
+                nowMillis = BASE_TIME_MILLIS
+            ),
+            expectedAltitudeMeters = 12.5
+        )
+
+        val reasons = listOf(
+            expectDrop(
+                decision = gate.evaluate(
+                    fix(horizontalAccuracyMeters = 30.0f, altitudeMeters = 12.5),
+                    nowMillis = BASE_TIME_MILLIS
+                ),
+                expectedReason = REASON_ACCURACY_TOO_LOW
+            ).reason,
+            expectDrop(
+                decision = gate.evaluate(
+                    fix(horizontalAccuracyMeters = null, altitudeMeters = 12.5),
+                    nowMillis = BASE_TIME_MILLIS
+                ),
+                expectedReason = REASON_MISSING_ACCURACY
+            ).reason,
+            expectDrop(
+                decision = gate.evaluate(
+                    fix(horizontalAccuracyMeters = Float.NaN, altitudeMeters = 12.5),
+                    nowMillis = BASE_TIME_MILLIS
+                ),
+                expectedReason = REASON_ACCURACY_TOO_LOW
+            ).reason
+        )
+        assertEquals(setOf(REASON_ACCURACY_TOO_LOW, REASON_MISSING_ACCURACY), reasons.toSet())
+    }
+
+    // ---- 海拔维度：限时前不接受，限时后空海拔标记接受 ----
+
+    @Test
+    fun missingAltitudeWaitsUntilDeadlineThenAcceptsWithTimeoutFlag() {
+        val waiting = gate.evaluate(
+            fix(
+                horizontalAccuracyMeters = 18f,
+                altitudeMeters = null,
+                recordedAtMillis = BASE_TIME_MILLIS
+            ),
+            nowMillis = BASE_TIME_MILLIS
+        )
+        val pending = assertWaitForAltitude(waiting)
+        assertEquals(
+            BASE_TIME_MILLIS + ALTITUDE_WAIT_TIMEOUT_MILLIS,
+            pending.deadlineMillis
+        )
+
+        // 限时前任何时刻都不得被接受为合格样本（仍为等待）。
+        assertWaitForAltitude(
+            gate.timeoutDecision(pending, nowMillis = pending.deadlineMillis - 1L)
+        )
+
+        // 限时到达：以空海拔 + 专属标记接受，与精度拒绝原因互不混淆。
+        val accepted = assertAcceptNow(
+            decision = gate.timeoutDecision(pending, nowMillis = pending.deadlineMillis),
+            expectedAltitudeMeters = null
+        )
+        assertEquals(setOf(FLAG_ALTITUDE_MISSING_TIMEOUT), accepted.qualityFlags)
+        assertEquals(pending.deadlineMillis, accepted.acceptedAtMillis)
+    }
+
+    @Test
+    fun altitudeWaitCoordinatorDelaysExactlyUntilDeadlineWithFakeClock() = runBlocking {
+        var now = BASE_TIME_MILLIS
+        var delayedMillis = 0L
+        val coordinator = AltitudeWaitCoordinator(
+            gate = LocationQualityGate(altitudeWaitTimeoutMillis = ALTITUDE_WAIT_TIMEOUT_MILLIS),
+            nowMillis = { now },
+            nowElapsedRealtimeMillis = { now },
+            delayMillis = { millis ->
+                delayedMillis += millis
+                now += millis
+            }
+        )
+        val accepted = mutableListOf<QualityAcceptedLocation>()
+        val droppedReasons = mutableListOf<String>()
+
+        coordinator.handleFix(
+            fix(
+                horizontalAccuracyMeters = 18f,
+                altitudeMeters = null,
+                recordedAtMillis = BASE_TIME_MILLIS
+            ),
+            onAccepted = { accepted += it },
+            onDropped = { _, reason -> droppedReasons += reason }
+        )
+
+        assertEquals(ALTITUDE_WAIT_TIMEOUT_MILLIS, delayedMillis)
+        assertTrue(droppedReasons.isEmpty())
+        assertEquals(1, accepted.size)
+        assertNull(accepted.single().altitudeMeters)
+        assertEquals(setOf(FLAG_ALTITUDE_MISSING_TIMEOUT), accepted.single().qualityFlags)
+    }
+
+    // ---- 采集引擎：会话开始前的陈旧候选不交付（既有链路partial覆盖，无原因留痕） ----
+
+    @Test
+    fun engineDoesNotDeliverSampleRecordedBeforeSessionStart() = runBlocking {
+        val stale = snapshot(timeMillis = BASE_TIME_MILLIS - 60_000L)
+        val fresh = snapshot(timeMillis = BASE_TIME_MILLIS + 1_000L)
+        val engine = LocationAcquisitionEngine(
+            StubLocationUpdateSource(listOf(stale, fresh))
+        )
+        val delivered = mutableListOf<LocationSnapshot>()
+
+        val result = engine.acquire(
+            request = LocationEngineRequest(
+                sessionId = "p01-stale-session",
+                // 优先级仅透传给更新源（本桩忽略），取高精度档位数值即可。
+                priority = 100,
+                timeoutMillis = 5_000L,
+                startedAtWallClockMillis = BASE_TIME_MILLIS
+            ),
+            onCandidate = { delivered += it }
+        )
+
+        assertEquals(listOf(fresh), delivered)
+        assertEquals(fresh, result.bestLocation)
+        assertEquals(LocationEngineCompletion.TimedOut, result.completion)
+    }
+
+    // ---- RED：陈旧维度（产品缺口，具名保留，见类注释扩位说明） ----
+
+    @Test
+    fun RED_staleSampleRejectedWithDistinctReason() {
+        // 精度与海拔均合格，唯一不合格维度是年龄（记录于 1 小时前、此刻才判定）。
+        val staleFix = fix(
+            horizontalAccuracyMeters = 12f,
+            altitudeMeters = 12.5,
+            provider = "gps",
+            recordedAtMillis = BASE_TIME_MILLIS
+        )
+
+        expectDrop(
+            decision = gate.evaluate(
+                staleFix,
+                nowMillis = BASE_TIME_MILLIS + 3_600_000L
+            ),
+            expectedReason = REASON_STALE_LOCATION
+        )
+    }
+
+    // ---- RED：来源可信维度（产品缺口，具名保留，见类注释扩位说明） ----
+
+    @Test
+    fun RED_untrustedSourceRejectedWithDistinctReason() {
+        // 精度、海拔与年龄均合格，唯一不合格维度是来源（mock 提供方）。
+        val untrustedFix = fix(
+            horizontalAccuracyMeters = 12f,
+            altitudeMeters = 12.5,
+            provider = "mock",
+            recordedAtMillis = BASE_TIME_MILLIS
+        )
+
+        expectDrop(
+            decision = gate.evaluate(untrustedFix, nowMillis = BASE_TIME_MILLIS),
+            expectedReason = REASON_UNTRUSTED_SOURCE
+        )
+    }
+
+    // ---- 合成变异自检：同一组断言辅助函数必须抓住变异决策 ----
+
+    @Test
+    fun mutatedRelaxedThresholdAcceptanceIsCaught() {
+        val relaxedGate = LocationQualityGate(
+            maxAccuracyMetersExclusive = 1_000f,
+            altitudeWaitTimeoutMillis = ALTITUDE_WAIT_TIMEOUT_MILLIS
+        )
+        val mutatedDecision = relaxedGate.evaluate(
+            fix(horizontalAccuracyMeters = 80f, altitudeMeters = 12.5),
+            nowMillis = BASE_TIME_MILLIS
+        )
+
+        val error = catchAssertionError {
+            expectDrop(mutatedDecision, REASON_ACCURACY_TOO_LOW)
+        }
+        assertTrue(
+            "mutation failure must name the expected reason: ${error.message}",
+            error.message.orEmpty().contains(REASON_ACCURACY_TOO_LOW)
+        )
+    }
+
+    @Test
+    fun mutatedSwallowedDropReasonIsCaught() {
+        val realDrop = expectDrop(
+            decision = gate.evaluate(
+                fix(horizontalAccuracyMeters = 80f, altitudeMeters = 12.5),
+                nowMillis = BASE_TIME_MILLIS
+            ),
+            expectedReason = REASON_ACCURACY_TOO_LOW
+        )
+        // 模拟判定入口把具体拒绝原因吞成笼统编码。
+        val mutatedDecision = QualityDecision.Drop(realDrop.fix, "unknown")
+
+        val error = catchAssertionError {
+            expectDrop(mutatedDecision, REASON_ACCURACY_TOO_LOW)
+        }
+        assertTrue(
+            "mutation failure must name the expected reason: ${error.message}",
+            error.message.orEmpty().contains(REASON_ACCURACY_TOO_LOW)
+        )
+    }
+
+    @Test
+    fun mutatedIgnoredStaleAndUntrustedDimensionsAreCaught() {
+        val staleFix = fix(
+            horizontalAccuracyMeters = 12f,
+            altitudeMeters = 12.5,
+            recordedAtMillis = BASE_TIME_MILLIS
+        )
+        val untrustedFix = fix(
+            horizontalAccuracyMeters = 12f,
+            altitudeMeters = 12.5,
+            provider = "mock",
+            recordedAtMillis = BASE_TIME_MILLIS
+        )
+        // 替身决策模拟"门对该维度不设防、直接接受"；辅助函数必须拒绝放行。
+        val staleError = catchAssertionError {
+            expectDrop(
+                QualityDecision.AcceptNow(acceptedOf(staleFix)),
+                REASON_STALE_LOCATION
+            )
+        }
+        assertTrue(staleError.message.orEmpty().contains(REASON_STALE_LOCATION))
+
+        val untrustedError = catchAssertionError {
+            expectDrop(
+                QualityDecision.AcceptNow(acceptedOf(untrustedFix)),
+                REASON_UNTRUSTED_SOURCE
+            )
+        }
+        assertTrue(untrustedError.message.orEmpty().contains(REASON_UNTRUSTED_SOURCE))
+    }
+
+    // ---- 断言辅助（真实门与变异替身共用同一组判据） ----
+
+    private fun expectDrop(
+        decision: QualityDecision,
+        expectedReason: String
+    ): QualityDecision.Drop {
+        val drop = decision as? QualityDecision.Drop
+            ?: throw AssertionError(
+                "P01 expected Drop(reason=$expectedReason) but was $decision"
+            )
+        if (drop.reason != expectedReason) {
+            throw AssertionError(
+                "P01 expected drop reason '$expectedReason' but was '${drop.reason}'"
+            )
+        }
+        return drop
+    }
+
+    private fun assertAcceptNow(
+        decision: QualityDecision,
+        expectedAltitudeMeters: Double?
+    ): QualityAcceptedLocation {
+        val accepted = (decision as? QualityDecision.AcceptNow)?.accepted
+            ?: throw AssertionError("P01 expected AcceptNow but was $decision")
+        assertEquals(expectedAltitudeMeters, accepted.altitudeMeters)
+        return accepted
+    }
+
+    private fun assertWaitForAltitude(decision: QualityDecision): PendingAltitudeFix =
+        (decision as? QualityDecision.WaitForAltitude)?.pending
+            ?: throw AssertionError("P01 expected WaitForAltitude but was $decision")
+
+    private fun catchAssertionError(block: () -> Unit): AssertionError {
+        try {
+            block()
+        } catch (error: AssertionError) {
+            return error
+        }
+        throw AssertionError("P01 mutated decision was not caught by the assertions")
+    }
+
+    private fun acceptedOf(fix: RawLocationFix): QualityAcceptedLocation =
+        QualityAcceptedLocation(
+            fix = fix,
+            altitudeMeters = fix.altitudeMeters,
+            acceptedAtMillis = fix.recordedAtMillis,
+            qualityFlags = emptySet()
+        )
+
+    private fun fix(
+        horizontalAccuracyMeters: Float?,
+        altitudeMeters: Double? = 12.5,
+        provider: String = "gps",
+        recordedAtMillis: Long = BASE_TIME_MILLIS
+    ) = RawLocationFix(
+        latitude = 31.230416,
+        longitude = 121.473701,
+        horizontalAccuracyMeters = horizontalAccuracyMeters,
+        altitudeMeters = altitudeMeters,
+        provider = provider,
+        recordedAtMillis = recordedAtMillis,
+        policyMode = "PowerSavingNormal",
+        scheduleLowFrequency = false,
+        motionSignal = "Unknown"
+    )
+
+    private fun snapshot(timeMillis: Long) = LocationSnapshot(
+        latitude = 31.230416,
+        longitude = 121.473701,
+        horizontalAccuracyMeters = 12f,
+        provider = "gps",
+        source = "realtime",
+        altitudeMeters = 12.5,
+        speedMetersPerSecond = null,
+        bearingDegrees = null,
+        timeMillis = timeMillis
+    )
+
+    private class StubLocationUpdateSource(
+        private val snapshots: List<LocationSnapshot>
+    ) : LocationUpdateSource {
+        override fun updates(
+            request: LocationUpdateRequest
+        ): Flow<LocationUpdateEvent> =
+            flowOf(*snapshots.map { LocationUpdateEvent.Candidate(it) }.toTypedArray())
+    }
+
+    private companion object {
+        const val BASE_TIME_MILLIS = 1_700_000_000_000L
+        const val ALTITUDE_WAIT_TIMEOUT_MILLIS = 15_000L
+        const val REASON_ACCURACY_TOO_LOW = "horizontal-accuracy-too-low"
+        const val REASON_MISSING_ACCURACY = "missing-horizontal-accuracy"
+        const val FLAG_ALTITUDE_MISSING_TIMEOUT = "altitude-missing-timeout"
+
+        // RED 两维的拟登记原因编码：与既有两码互不重叠，最终以扩位单确认为准。
+        const val REASON_STALE_LOCATION = "stale-location"
+        const val REASON_UNTRUSTED_SOURCE = "untrusted-location-source"
+    }
+}

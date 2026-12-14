@@ -115,6 +115,195 @@ class Q04PublicTlsAcceptanceTest {
     }
 
     @Test
+    fun q04SyntheticNestedDomainConfigRejected() {
+        val nestedTrue = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">localhost</domain></domain-config>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "nested domain-config (parent true) must be rejected as nested-domain-config, got $nestedTrue",
+            nestedTrue.any { it.contains("nested-domain-config") }
+        )
+
+        val nestedInconsistent = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain-config cleartextTrafficPermitted="false">""" +
+                    """<domain includeSubdomains="false">localhost</domain></domain-config>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "nested domain-config (inconsistent) must be rejected as nested-domain-config, got $nestedInconsistent",
+            nestedInconsistent.any { it.contains("nested-domain-config") }
+        )
+    }
+
+    @Test
+    fun q04SyntheticDuplicateDomainRejected() {
+        val violations = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "duplicate domain must be rejected as duplicate-domain, got $violations",
+            violations.any { it.contains("duplicate-domain") }
+        )
+    }
+
+    @Test
+    fun q04SyntheticUnknownElementRejected() {
+        val violations = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """<q04bogus>ignored</q04bogus>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "unknown element must be rejected as unknown-element:q04bogus, got $violations",
+            violations.any { it.contains("unknown-element") && it.contains("q04bogus") }
+        )
+    }
+
+    @Test
+    fun q04SyntheticEmptyDomainTrustAnchorsRejected() {
+        val violations = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<trust-anchors></trust-anchors>""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "empty domain trust-anchors must be rejected as domain-trust-anchors-empty, got $violations",
+            violations.any { it.contains("domain-trust-anchors-empty") }
+        )
+    }
+
+    @Test
+    fun q04CompiledTextMutationsRejected() {
+        val compiled = compiledConfigText()
+        assertTrue(
+            "compiled text must contain a domain-config end tag to mutate",
+            compiled.contains("</domain-config>")
+        )
+
+        val emptyTrust = compiled.replace(
+            "</domain-config>",
+            "<trust-anchors></trust-anchors></domain-config>"
+        )
+        assertTrue("empty domain trust mutation must change compiled text", emptyTrust != compiled)
+        val emptyTrustViolations = violationsOf(parseSynthetic(emptyTrust))
+        assertTrue(
+            "compiled-text empty domain trust-anchors must be rejected as domain-trust-anchors-empty, got $emptyTrustViolations",
+            emptyTrustViolations.any { it.contains("domain-trust-anchors-empty") }
+        )
+
+        val nested = compiled.replace(
+            "</domain-config>",
+            """<domain-config cleartextTrafficPermitted="true">""" +
+                """<domain includeSubdomains="false">localhost</domain></domain-config></domain-config>"""
+        )
+        assertTrue("nested mutation must change compiled text", nested != compiled)
+        val nestedViolations = violationsOf(parseSynthetic(nested))
+        assertTrue(
+            "compiled-text nested domain-config must be rejected as nested-domain-config, got $nestedViolations",
+            nestedViolations.any { it.contains("nested-domain-config") }
+        )
+
+        val certSourceMutated = compiled.replace("src=\"user\"", "src=\"*\"")
+        assertTrue("cert source mutation must change compiled text", certSourceMutated != compiled)
+        val certSourceViolations = violationsOf(parseSynthetic(certSourceMutated))
+        assertTrue(
+            "compiled-text cert source mutation must be rejected as trust-anchors, got $certSourceViolations",
+            certSourceViolations.any { it.contains("trust-anchors") }
+        )
+
+        val subdomainFlipped = compiled.replace(
+            "includeSubdomains=\"false\"",
+            "includeSubdomains=\"true\""
+        )
+        assertTrue("includeSubdomains flip must change compiled text", subdomainFlipped != compiled)
+        val subdomainViolations = violationsOf(parseSynthetic(subdomainFlipped))
+        assertTrue(
+            "compiled-text includeSubdomains flip must be rejected as include-subdomains, got $subdomainViolations",
+            subdomainViolations.any { it.contains("include-subdomains") }
+        )
+
+        val domainTrust = compiled.replace(
+            "</domain-config>",
+            """<trust-anchors><certificates src="user" /></trust-anchors></domain-config>"""
+        )
+        assertTrue("domain trust injection must change compiled text", domainTrust != compiled)
+        val domainTrustViolations = violationsOf(parseSynthetic(domainTrust))
+        assertTrue(
+            "compiled-text domain trust-anchors must be rejected as domain-trust-anchors, got $domainTrustViolations",
+            domainTrustViolations.any { it.contains("domain-trust-anchors") }
+        )
+    }
+
+    @Test
+    fun q04AllNetworkSecurityConfigVariantsClean() {
+        val variantFields = Class.forName("com.pim.app.R\$xml").fields
+            .filter { it.name.startsWith("network_security_config") }
+        assertTrue(
+            "default network_security_config field must be enumerated, got ${variantFields.map { it.name }}",
+            variantFields.any { it.name == "network_security_config" }
+        )
+        for (field in variantFields) {
+            val resId = field.getInt(null)
+            val resourceName = context.resources.getResourceName(resId)
+            val parsed = parseNetworkSecurityConfig(context.resources.getXml(resId))
+            val violations = violationsOf(parsed)
+            assertTrue(
+                "variant $resourceName must pass, got $violations",
+                violations.isEmpty()
+            )
+        }
+    }
+
+    @Test
     fun q04CompiledNetworkSecurityConfigAndApplicationInfo() {
         assertEquals("com.pim.app", context.packageName)
         assertEquals(
@@ -195,6 +384,31 @@ class Q04PublicTlsAcceptanceTest {
         return parseNetworkSecurityConfig(parser)
     }
 
+    private fun compiledConfigText(): String {
+        val parser = context.resources.getXml(R.xml.network_security_config)
+        val out = StringBuilder()
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> {
+                    out.append('<').append(parser.name)
+                    for (index in 0 until parser.attributeCount) {
+                        out.append(' ')
+                            .append(parser.getAttributeName(index))
+                            .append("=\"")
+                            .append(parser.getAttributeValue(index))
+                            .append('"')
+                    }
+                    out.append('>')
+                }
+                XmlPullParser.END_TAG -> out.append("</").append(parser.name).append('>')
+                XmlPullParser.TEXT -> out.append(parser.text)
+            }
+            event = parser.next()
+        }
+        return out.toString()
+    }
+
     private fun syntheticXml(
         baseCleartextPermitted: Boolean = false,
         trustAnchors: List<String> = listOf("system", "user"),
@@ -236,7 +450,14 @@ class Q04PublicTlsAcceptanceTest {
         val hasDebugOverrides: Boolean,
         val cleartextDomains: Set<String>,
         val cleartextSubdomainFlags: Map<String, Boolean?>,
-        val domainTrustAnchors: List<String>
+        val domainTrustAnchors: List<String>,
+        val hasNestedDomainConfig: Boolean,
+        val duplicateDomains: List<String>,
+        val unknownElements: List<String>,
+        val hasEmptyDomainTrustAnchors: Boolean,
+        val hasEmptyBaseTrustAnchors: Boolean,
+        val baseTrustAnchorsPresent: Boolean,
+        val hasDomainConfigMissingCleartext: Boolean
     )
 
     private fun violationsOf(parsed: ParsedNetworkSecurityConfig): List<String> {
@@ -267,97 +488,197 @@ class Q04PublicTlsAcceptanceTest {
         if (parsed.domainTrustAnchors.isNotEmpty()) {
             violations += "domain-trust-anchors: must be absent, got ${parsed.domainTrustAnchors}"
         }
+        if (parsed.hasNestedDomainConfig) {
+            violations += "nested-domain-config: must be absent (single flat domain-config only)"
+        }
+        if (parsed.unknownElements.isNotEmpty()) {
+            violations += "unknown-element: ${parsed.unknownElements}"
+        }
+        if (parsed.duplicateDomains.isNotEmpty()) {
+            violations += "duplicate-domain: ${parsed.duplicateDomains}"
+        }
+        if (parsed.hasEmptyDomainTrustAnchors) {
+            violations += "domain-trust-anchors-empty: domain trust-anchors without certificates"
+        }
+        if (parsed.hasEmptyBaseTrustAnchors) {
+            violations += "trust-anchors-empty: base trust-anchors without certificates"
+        }
+        if (!parsed.baseTrustAnchorsPresent) {
+            violations += "trust-anchors: missing in base-config"
+        }
+        if (parsed.hasDomainConfigMissingCleartext) {
+            violations += "domain-config-cleartext: every domain-config must declare it explicitly"
+        }
         return violations
     }
 
     private fun parseNetworkSecurityConfig(parser: XmlPullParser): ParsedNetworkSecurityConfig {
         var rootElement: String? = null
-        var baseConfigCount = 0
-        var baseCleartextPermitted: Boolean? = null
-        val baseTrustAnchors = mutableListOf<String>()
+        val baseFrames = mutableListOf<BaseFrame>()
+        val topDomainFrames = mutableListOf<DomainFrame>()
+        val allDomainFrames = mutableListOf<DomainFrame>()
         var hasDebugOverrides = false
-        val cleartextDomains = mutableSetOf<String>()
-        val cleartextSubdomainFlags = mutableMapOf<String, Boolean?>()
-        val domainTrustAnchors = mutableListOf<String>()
+        var hasNestedDomainConfig = false
+        val unknownElements = mutableListOf<String>()
+        val stack = mutableListOf<Any>()
 
-        var inBaseConfig = false
-        var inBaseTrustAnchors = false
-        var inDomainTrustAnchors = false
-        var inDomainConfig = false
-        var domainConfigCleartext: Boolean? = null
+        fun cleartextAttribute(): Boolean? =
+            attributeValue(parser, "cleartextTrafficPermitted")?.lowercase(Locale.ROOT)
+                ?.toBooleanStrictOrNull()
 
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
                 XmlPullParser.START_TAG -> {
                     val name = parser.name
+                    if (name == "debug-overrides") {
+                        hasDebugOverrides = true
+                    }
                     if (rootElement == null) {
                         rootElement = name
-                    }
-                    when (name) {
-                        "base-config" -> {
-                            baseConfigCount++
-                            inBaseConfig = true
-                            baseCleartextPermitted =
-                                attributeValue(parser, "cleartextTrafficPermitted")?.lowercase(Locale.ROOT)
-                                    ?.toBooleanStrictOrNull()
-                        }
-                        "trust-anchors" -> when {
-                            inBaseConfig -> inBaseTrustAnchors = true
-                            inDomainConfig -> inDomainTrustAnchors = true
-                        }
-                        "certificates" -> when {
-                            inBaseTrustAnchors -> attributeValue(parser, "src")?.let { baseTrustAnchors += it }
-                            inDomainTrustAnchors -> attributeValue(parser, "src")?.let { domainTrustAnchors += it }
-                        }
-                        "debug-overrides" -> hasDebugOverrides = true
-                        "domain-config" -> {
-                            inDomainConfig = true
-                            domainConfigCleartext =
-                                attributeValue(parser, "cleartextTrafficPermitted")?.lowercase(Locale.ROOT)
-                                    ?.toBooleanStrictOrNull()
-                        }
-                        "domain" -> if (inDomainConfig) {
-                            val includeSubdomains =
-                                attributeValue(parser, "includeSubdomains")?.lowercase(Locale.ROOT)
-                                    ?.toBooleanStrictOrNull()
-                            val host = parser.nextText().trim().lowercase(Locale.ROOT)
-                            if (domainConfigCleartext == true) {
-                                cleartextDomains += host
-                                cleartextSubdomainFlags[host] = includeSubdomains
+                        stack += if (name == "network-security-config") RootFrame() else UnknownFrame()
+                    } else {
+                        when (val top = stack.lastOrNull()) {
+                            is RootFrame -> when (name) {
+                                "base-config" -> {
+                                    val frame = BaseFrame(cleartext = cleartextAttribute())
+                                    baseFrames += frame
+                                    stack += frame
+                                }
+                                "domain-config" -> {
+                                    val frame = DomainFrame(cleartext = cleartextAttribute())
+                                    topDomainFrames += frame
+                                    allDomainFrames += frame
+                                    stack += frame
+                                }
+                                "debug-overrides" -> stack += DebugFrame()
+                                else -> {
+                                    unknownElements += name
+                                    stack += UnknownFrame()
+                                }
                             }
+                            is BaseFrame -> when (name) {
+                                "trust-anchors" -> {
+                                    top.trustElements++
+                                    stack += TrustFrame(base = top, domain = null)
+                                }
+                                else -> {
+                                    unknownElements += name
+                                    stack += UnknownFrame()
+                                }
+                            }
+                            is DomainFrame -> when (name) {
+                                "domain" -> {
+                                    val includeSubdomains =
+                                        attributeValue(parser, "includeSubdomains")?.lowercase(Locale.ROOT)
+                                            ?.toBooleanStrictOrNull()
+                                    val host = parser.nextText().trim().lowercase(Locale.ROOT)
+                                    top.entries += DomainEntry(host, includeSubdomains)
+                                }
+                                "trust-anchors" -> {
+                                    top.trustElements++
+                                    stack += TrustFrame(base = null, domain = top)
+                                }
+                                "domain-config" -> {
+                                    hasNestedDomainConfig = true
+                                    val frame = DomainFrame(cleartext = cleartextAttribute())
+                                    allDomainFrames += frame
+                                    stack += frame
+                                }
+                                else -> {
+                                    unknownElements += name
+                                    stack += UnknownFrame()
+                                }
+                            }
+                            is TrustFrame -> when (name) {
+                                "certificates" -> {
+                                    top.certCount++
+                                    val src = attributeValue(parser, "src")
+                                    if (src != null) {
+                                        top.base?.anchors?.add(src)
+                                        top.domain?.anchors?.add(src)
+                                    }
+                                    stack += LeafFrame()
+                                }
+                                else -> {
+                                    unknownElements += name
+                                    stack += UnknownFrame()
+                                }
+                            }
+                            is DebugFrame -> when (name) {
+                                "trust-anchors" -> stack += TrustFrame(base = null, domain = null)
+                                else -> {
+                                    unknownElements += name
+                                    stack += UnknownFrame()
+                                }
+                            }
+                            else -> stack += UnknownFrame()
                         }
                     }
                 }
-                XmlPullParser.END_TAG -> when (parser.name) {
-                    "base-config" -> {
-                        inBaseConfig = false
-                        inBaseTrustAnchors = false
+                XmlPullParser.END_TAG -> {
+                    val top = stack.lastOrNull()
+                    if (top is TrustFrame && top.certCount == 0) {
+                        top.base?.let { it.emptyTrustElements++ }
+                        top.domain?.let { it.emptyTrustElements++ }
                     }
-                    "trust-anchors" -> {
-                        inBaseTrustAnchors = false
-                        inDomainTrustAnchors = false
-                    }
-                    "domain-config" -> {
-                        inDomainConfig = false
-                        inDomainTrustAnchors = false
-                        domainConfigCleartext = null
+                    if (stack.isNotEmpty()) {
+                        stack.removeAt(stack.lastIndex)
                     }
                 }
             }
             event = parser.next()
         }
+        val cleartextEntries = topDomainFrames
+            .filter { it.cleartext == true }
+            .flatMap { it.entries }
+        val allTopEntries = topDomainFrames.flatMap { it.entries }
         return ParsedNetworkSecurityConfig(
             rootElement = rootElement,
-            baseConfigCount = baseConfigCount,
-            baseCleartextPermitted = baseCleartextPermitted,
-            baseTrustAnchors = baseTrustAnchors,
+            baseConfigCount = baseFrames.size,
+            baseCleartextPermitted = baseFrames.firstOrNull()?.cleartext,
+            baseTrustAnchors = baseFrames.flatMap { it.anchors },
             hasDebugOverrides = hasDebugOverrides,
-            cleartextDomains = cleartextDomains,
-            cleartextSubdomainFlags = cleartextSubdomainFlags,
-            domainTrustAnchors = domainTrustAnchors
+            cleartextDomains = cleartextEntries.map { it.host }.toSet(),
+            cleartextSubdomainFlags = cleartextEntries.associate { it.host to it.includeSubdomains },
+            domainTrustAnchors = topDomainFrames.flatMap { it.anchors },
+            hasNestedDomainConfig = hasNestedDomainConfig,
+            duplicateDomains = allTopEntries.groupingBy { it.host }.eachCount()
+                .filterValues { it > 1 }.keys.sorted(),
+            unknownElements = unknownElements,
+            hasEmptyDomainTrustAnchors = allDomainFrames.any { it.emptyTrustElements > 0 },
+            hasEmptyBaseTrustAnchors = baseFrames.any { it.emptyTrustElements > 0 },
+            baseTrustAnchorsPresent = baseFrames.any { it.trustElements > 0 },
+            hasDomainConfigMissingCleartext = topDomainFrames.any { it.cleartext == null }
         )
     }
+
+    private class BaseFrame(
+        var cleartext: Boolean?,
+        val anchors: MutableList<String> = mutableListOf(),
+        var trustElements: Int = 0,
+        var emptyTrustElements: Int = 0
+    )
+
+    private class DomainFrame(
+        var cleartext: Boolean?,
+        val entries: MutableList<DomainEntry> = mutableListOf(),
+        val anchors: MutableList<String> = mutableListOf(),
+        var trustElements: Int = 0,
+        var emptyTrustElements: Int = 0
+    )
+
+    private class DomainEntry(val host: String, val includeSubdomains: Boolean?)
+
+    private class TrustFrame(val base: BaseFrame?, val domain: DomainFrame?, var certCount: Int = 0)
+
+    private class RootFrame
+
+    private class DebugFrame
+
+    private class UnknownFrame
+
+    private class LeafFrame
 
     private fun attributeValue(parser: XmlPullParser, localName: String): String? {
         for (index in 0 until parser.attributeCount) {

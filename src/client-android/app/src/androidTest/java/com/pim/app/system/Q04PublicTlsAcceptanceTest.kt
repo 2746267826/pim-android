@@ -115,6 +115,165 @@ class Q04PublicTlsAcceptanceTest {
     }
 
     @Test
+    fun q04SyntheticNestedDomainConfigRejected() {
+        val nestedTrue = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">localhost</domain></domain-config>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "nested domain-config (parent true) must be rejected as nested-domain-config, got $nestedTrue",
+            nestedTrue.any { it.contains("nested-domain-config") }
+        )
+
+        val nestedInconsistent = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain-config cleartextTrafficPermitted="false">""" +
+                    """<domain includeSubdomains="false">localhost</domain></domain-config>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "nested domain-config (inconsistent) must be rejected as nested-domain-config, got $nestedInconsistent",
+            nestedInconsistent.any { it.contains("nested-domain-config") }
+        )
+    }
+
+    @Test
+    fun q04SyntheticDuplicateDomainRejected() {
+        val violations = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "duplicate domain must be rejected as duplicate-domain, got $violations",
+            violations.any { it.contains("duplicate-domain") }
+        )
+    }
+
+    @Test
+    fun q04SyntheticUnknownElementRejected() {
+        val violations = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """<q04bogus>ignored</q04bogus>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "unknown element must be rejected as unknown-element:q04bogus, got $violations",
+            violations.any { it.contains("unknown-element") && it.contains("q04bogus") }
+        )
+    }
+
+    @Test
+    fun q04SyntheticEmptyDomainTrustAnchorsRejected() {
+        val violations = violationsOf(
+            parseSynthetic(
+                """<network-security-config>""" +
+                    """<base-config cleartextTrafficPermitted="false"><trust-anchors>""" +
+                    """<certificates src="system" /><certificates src="user" /></trust-anchors></base-config>""" +
+                    """<domain-config cleartextTrafficPermitted="true">""" +
+                    """<trust-anchors></trust-anchors>""" +
+                    """<domain includeSubdomains="false">127.0.0.1</domain>""" +
+                    """<domain includeSubdomains="false">10.0.2.2</domain>""" +
+                    """<domain includeSubdomains="false">localhost</domain>""" +
+                    """<domain includeSubdomains="false">::1</domain>""" +
+                    """</domain-config></network-security-config>"""
+            )
+        )
+        assertTrue(
+            "empty domain trust-anchors must be rejected as domain-trust-anchors-empty, got $violations",
+            violations.any { it.contains("domain-trust-anchors-empty") }
+        )
+    }
+
+    @Test
+    fun q04CompiledTextMutationsRejected() {
+        val compiled = compiledConfigText()
+        assertTrue(
+            "compiled text must contain a domain-config end tag to mutate",
+            compiled.contains("</domain-config>")
+        )
+
+        val emptyTrust = compiled.replace(
+            "</domain-config>",
+            "<trust-anchors></trust-anchors></domain-config>"
+        )
+        assertTrue("empty domain trust mutation must change compiled text", emptyTrust != compiled)
+        val emptyTrustViolations = violationsOf(parseSynthetic(emptyTrust))
+        assertTrue(
+            "compiled-text empty domain trust-anchors must be rejected as domain-trust-anchors-empty, got $emptyTrustViolations",
+            emptyTrustViolations.any { it.contains("domain-trust-anchors-empty") }
+        )
+
+        val nested = compiled.replace(
+            "</domain-config>",
+            """<domain-config cleartextTrafficPermitted="true">""" +
+                """<domain includeSubdomains="false">localhost</domain></domain-config></domain-config>"""
+        )
+        assertTrue("nested mutation must change compiled text", nested != compiled)
+        val nestedViolations = violationsOf(parseSynthetic(nested))
+        assertTrue(
+            "compiled-text nested domain-config must be rejected as nested-domain-config, got $nestedViolations",
+            nestedViolations.any { it.contains("nested-domain-config") }
+        )
+    }
+
+    @Test
+    fun q04AllNetworkSecurityConfigVariantsClean() {
+        val variantFields = Class.forName("com.pim.app.R\$xml").fields
+            .filter { it.name.startsWith("network_security_config") }
+        assertTrue(
+            "default network_security_config field must be enumerated, got ${variantFields.map { it.name }}",
+            variantFields.any { it.name == "network_security_config" }
+        )
+        for (field in variantFields) {
+            val resId = field.getInt(null)
+            val resourceName = context.resources.getResourceName(resId)
+            val parsed = parseNetworkSecurityConfig(context.resources.getXml(resId))
+            val violations = violationsOf(parsed)
+            assertTrue(
+                "variant $resourceName must pass, got $violations",
+                violations.isEmpty()
+            )
+        }
+    }
+
+    @Test
     fun q04CompiledNetworkSecurityConfigAndApplicationInfo() {
         assertEquals("com.pim.app", context.packageName)
         assertEquals(
@@ -193,6 +352,31 @@ class Q04PublicTlsAcceptanceTest {
         val parser = Xml.newPullParser()
         parser.setInput(StringReader(xml))
         return parseNetworkSecurityConfig(parser)
+    }
+
+    private fun compiledConfigText(): String {
+        val parser = context.resources.getXml(R.xml.network_security_config)
+        val out = StringBuilder()
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> {
+                    out.append('<').append(parser.name)
+                    for (index in 0 until parser.attributeCount) {
+                        out.append(' ')
+                            .append(parser.getAttributeName(index))
+                            .append("=\"")
+                            .append(parser.getAttributeValue(index))
+                            .append('"')
+                    }
+                    out.append('>')
+                }
+                XmlPullParser.END_TAG -> out.append("</").append(parser.name).append('>')
+                XmlPullParser.TEXT -> out.append(parser.text)
+            }
+            event = parser.next()
+        }
+        return out.toString()
     }
 
     private fun syntheticXml(

@@ -1,11 +1,22 @@
 package com.pim.app.tracks
 
+import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.location.LocationPointPayload
 import com.pim.app.location.LocationSnapshot
+import com.pim.app.location.acquisition.AcquisitionPhase
+import com.pim.app.location.acquisition.LocationAcquisitionCoordinator
 import com.pim.app.location.acquisition.LocationAcquisitionEngine
+import com.pim.app.location.acquisition.LocationAcquisitionOperations
+import com.pim.app.location.acquisition.LocationAcquisitionRunner
 import com.pim.app.location.acquisition.LocationEngineCompletion
 import com.pim.app.location.acquisition.LocationEngineRequest
+import com.pim.app.location.acquisition.LocationEngineResult
+import com.pim.app.location.acquisition.LocationPrerequisiteChecker
+import com.pim.app.location.acquisition.LocationPrerequisiteResult
+import com.pim.app.location.acquisition.SessionStartResult
+import com.pim.app.location.acquisition.TriggerType
 import com.pim.app.location.acquisition.LocationUpdateEvent
 import com.pim.app.location.acquisition.LocationUpdateRequest
 import com.pim.app.location.acquisition.LocationUpdateSource
@@ -17,16 +28,21 @@ import com.pim.app.location.quality.QualityDecision
 import com.pim.app.location.quality.RawLocationFix
 import com.pim.app.location.passive.PassiveFix
 import com.pim.app.location.passive.PassiveLocationProcessor
+import com.pim.app.settings.TrackingSettingsStore
 import com.pim.app.status.StatusDisplayText
+import com.pim.app.ui.status.droppedReasonLabel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * P01 / WO-P01-LOCATION-QUALITY：定位质量门四维验收（Android 产品类，stable connected）。
@@ -48,7 +64,10 @@ import org.junit.runner.RunWith
  *   禁止按 provider 字符串判定（provider=mock 但标记 false 必须接受，
  *   provider 看似正常但标记 true 必须拒绝）。被动源无平台标记时默认 false，
  *   被动 mock 标记经 [PassiveLocationProcessor] 以
- *   `passive-untrusted-location-source` 留痕。`ForegroundLocationService` 的一条
+ *   `passive-untrusted-location-source` 留痕（处理器入口口径）。
+ * - 手动会话兜底（Critical 返修）：模拟点不得参与 bestFix 比较，唯一模拟点被
+ *   质量门 Drop 后会话结束不得经 low-quality 兜底入队；可信低精度点仍兜底入队 1 条。
+ *   `ForegroundLocationService` 的一条
  *   样本映射不在本单写位内、未贯通，登记为未完成路径（见 PR 正文）。
  *
  * 合成变异自检：放宽门槛、吞掉拒绝原因、忽略可信维度的替身决策必须被
@@ -332,6 +351,65 @@ class P01AndroidLocationAcceptanceTest {
         assertEquals(listOf(REASON_PASSIVE_UNTRUSTED_SOURCE), droppedReasons)
     }
 
+    // ---- 协调器级：手动会话低质量兜底不得收下模拟点（Critical 返修） ----
+
+    @Test
+    fun mockOnlyManualSessionRecordsUntrustedDropAndEnqueuesNothing() {
+        val mockSnapshot = manualSnapshot(
+            horizontalAccuracyMeters = 12f,
+            isMock = true
+        )
+        val (coordinator, operations) = newCoordinatorHarness(listOf(mockSnapshot))
+
+        val started = coordinator.startManualSession()
+        assertTrue(
+            "P01 manual session must start but was $started",
+            started is SessionStartResult.Started
+        )
+        awaitManualSessionTerminal(coordinator)
+
+        assertEquals(
+            listOf(REASON_UNTRUSTED_SOURCE),
+            operations.droppedReasons()
+        )
+        assertTrue(
+            "P01 mock-only manual session must enqueue nothing after session end " +
+                "(bestFix fallback), but enqueueCount=${operations.enqueueCount()} " +
+                "dropped=${operations.droppedReasons()} phase=${coordinator.state.value.phase}",
+            operations.enqueueCount() == 0
+        )
+        assertEquals(AcquisitionPhase.TimedOut, coordinator.state.value.phase)
+    }
+
+    @Test
+    fun trustedLowAccuracyManualSessionFallsBackToSingleLowQualityEnqueue() {
+        val trustedSnapshot = manualSnapshot(
+            horizontalAccuracyMeters = 100f,
+            isMock = false
+        )
+        val (coordinator, operations) = newCoordinatorHarness(listOf(trustedSnapshot))
+
+        val started = coordinator.startManualSession()
+        assertTrue(
+            "P01 manual session must start but was $started",
+            started is SessionStartResult.Started
+        )
+        awaitManualSessionTerminal(coordinator)
+
+        assertEquals(
+            listOf(REASON_ACCURACY_TOO_LOW),
+            operations.droppedReasons()
+        )
+        assertEquals(1, operations.enqueueCount())
+        assertTrue(
+            "P01 trusted fallback must carry low-quality flag but was " +
+                "${operations.enqueuedAccepteds().single().qualityFlags}",
+            operations.enqueuedAccepteds().single().qualityFlags
+                .contains(FLAG_LOW_QUALITY_ACCURACY)
+        )
+        assertEquals(AcquisitionPhase.Completed, coordinator.state.value.phase)
+    }
+
     @Test
     fun untrustedDropReasonsHaveChineseDisplayLabels() {
         assertEquals(
@@ -341,6 +419,14 @@ class P01AndroidLocationAcceptanceTest {
         assertEquals(
             "被动定位来源不可信",
             StatusDisplayText.droppedReason(REASON_PASSIVE_UNTRUSTED_SOURCE)
+        )
+        assertEquals(
+            "定位来源不可信",
+            droppedReasonLabel(REASON_UNTRUSTED_SOURCE)
+        )
+        assertEquals(
+            "被动定位来源不可信",
+            droppedReasonLabel(REASON_PASSIVE_UNTRUSTED_SOURCE)
         )
     }
 
@@ -455,6 +541,114 @@ class P01AndroidLocationAcceptanceTest {
             qualityFlags = emptySet()
         )
 
+    // ---- 协调器级 harness：假 runner 喂候选，operations 计数 enqueue/drop ----
+
+    private fun manualSnapshot(
+        horizontalAccuracyMeters: Float,
+        isMock: Boolean
+    ) = LocationSnapshot(
+        latitude = 31.230416,
+        longitude = 121.473701,
+        horizontalAccuracyMeters = horizontalAccuracyMeters,
+        provider = "gps",
+        source = "test",
+        altitudeMeters = 12.5,
+        speedMetersPerSecond = null,
+        bearingDegrees = null,
+        timeMillis = System.currentTimeMillis(),
+        isMock = isMock
+    )
+
+    private fun newCoordinatorHarness(
+        candidates: List<LocationSnapshot>
+    ): Pair<LocationAcquisitionCoordinator, P01CountingOperations> {
+        val operations = P01CountingOperations()
+        val prefs = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences(
+                "p01-coordinator-test-${System.nanoTime()}",
+                Context.MODE_PRIVATE
+            )
+        prefs.edit().clear().commit()
+        val coordinator = LocationAcquisitionCoordinator(
+            runner = P01ScriptedRunner(candidates),
+            prerequisiteChecker = P01ReadyChecker(),
+            operations = operations,
+            json = Json,
+            trackingSettingsStore = TrackingSettingsStore(prefs)
+        )
+        return coordinator to operations
+    }
+
+    private fun awaitManualSessionTerminal(coordinator: LocationAcquisitionCoordinator) {
+        val deadlineMillis = System.currentTimeMillis() + 15_000L
+        while (System.currentTimeMillis() < deadlineMillis) {
+            when (coordinator.state.value.phase) {
+                AcquisitionPhase.Completed,
+                AcquisitionPhase.TimedOut,
+                AcquisitionPhase.Failed -> return
+                else -> Thread.sleep(20L)
+            }
+        }
+        throw AssertionError(
+            "P01 manual session did not reach a terminal phase " +
+                "(last=${coordinator.state.value.phase})"
+        )
+    }
+
+    private class P01ScriptedRunner(
+        private val candidates: List<LocationSnapshot>
+    ) : LocationAcquisitionRunner {
+        override suspend fun acquire(
+            request: LocationEngineRequest,
+            onCandidate: suspend (LocationSnapshot) -> Unit,
+            onAvailabilityChanged: suspend (Boolean) -> Unit
+        ): LocationEngineResult {
+            candidates.forEach { onCandidate(it) }
+            return LocationEngineResult(
+                sessionId = request.sessionId,
+                bestLocation = candidates.lastOrNull(),
+                completion = LocationEngineCompletion.TimedOut
+            )
+        }
+
+        override suspend fun stream(
+            request: LocationUpdateRequest,
+            onCandidate: suspend (LocationSnapshot) -> Unit
+        ) = Unit
+    }
+
+    private class P01ReadyChecker : LocationPrerequisiteChecker {
+        override fun check(triggerType: TriggerType): LocationPrerequisiteResult =
+            LocationPrerequisiteResult.Ready
+    }
+
+    private class P01CountingOperations : LocationAcquisitionOperations {
+        private val enqueued = CopyOnWriteArrayList<QualityAcceptedLocation>()
+        private val dropped = CopyOnWriteArrayList<Pair<RawLocationFix, String>>()
+        private val syncs = AtomicInteger(0)
+
+        fun enqueueCount(): Int = enqueued.size
+        fun enqueuedAccepteds(): List<QualityAcceptedLocation> = enqueued.toList()
+        fun droppedReasons(): List<String> = dropped.map { it.second }
+        fun syncCount(): Int = syncs.get()
+
+        override suspend fun enqueueAccepted(
+            accepted: QualityAcceptedLocation,
+            rawJson: String,
+            source: String
+        ) {
+            enqueued += accepted
+        }
+
+        override suspend fun recordDropped(fix: RawLocationFix, reason: String) {
+            dropped += fix to reason
+        }
+
+        override fun scheduleSync() {
+            syncs.incrementAndGet()
+        }
+    }
+
     private fun fix(
         horizontalAccuracyMeters: Float?,
         altitudeMeters: Double? = 12.5,
@@ -507,5 +701,6 @@ class P01AndroidLocationAcceptanceTest {
         const val REASON_UNTRUSTED_SOURCE = "untrusted-location-source"
         const val REASON_PASSIVE_UNTRUSTED_SOURCE =
             "passive-untrusted-location-source"
+        const val FLAG_LOW_QUALITY_ACCURACY = "low-quality-accuracy"
     }
 }

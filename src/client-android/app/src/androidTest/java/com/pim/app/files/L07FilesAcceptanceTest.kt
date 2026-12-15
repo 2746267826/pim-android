@@ -1,18 +1,17 @@
 package com.pim.app.files
 
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pim.app.MainActivity
 import com.pim.app.mobile.sync.SyncDepsEntryPoint
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
-import com.pim.core.network.FilesApi
-import com.pim.core.network.applyPimApiTimeouts
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.util.Collections
@@ -47,7 +46,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class L07FilesAcceptanceTest {
     @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
+    val compose = createAndroidComposeRule<MainActivity>()
 
     private val recordedRequests = Collections.synchronizedList(mutableListOf<String>())
     @Volatile private var failGoogleItems = false
@@ -221,23 +220,9 @@ class L07FilesAcceptanceTest {
     }
 
     private fun setFilesContent() {
-        // Same real stack as production (FilesHttpLoader over a Retrofit
-        // FilesApi on the shared authenticated OkHttp client against the
-        // loopback MockWebServer), driven into the screen directly instead
-        // of via the Hilt graph so the bare ComponentActivity can host it.
-        val context = compose.activity.applicationContext
-        val deps = EntryPointAccessors.fromApplication(context, SyncDepsEntryPoint::class.java)
-        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-        val api = retrofit2.Retrofit.Builder()
-            .baseUrl(settings.getBaseUrl())
-            .client(okhttp3.OkHttpClient.Builder().applyPimApiTimeouts().build())
-            .addConverterFactory(filesJsonConverterFactory(json))
-            .build()
-            .create(com.pim.core.network.FilesApi::class.java)
-        val viewModel = FilesViewModel(FilesHttpLoader(api, json))
-        compose.setContent {
+        compose.activity.setContent {
             com.pim.app.ui.theme.PimAppTheme {
-                FilesScreen(viewModel = viewModel)
+                FilesScreen()
             }
         }
     }

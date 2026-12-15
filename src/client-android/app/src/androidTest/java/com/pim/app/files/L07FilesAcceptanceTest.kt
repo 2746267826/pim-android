@@ -51,6 +51,7 @@ class L07FilesAcceptanceTest {
 
     private val recordedRequests = Collections.synchronizedList(mutableListOf<String>())
     @Volatile private var failGoogleItems = false
+    @Volatile private var failOneDriveContinuationOnce = false
     private lateinit var server: MockWebServer
     private lateinit var settings: ServerSettingsStore
     private lateinit var tokens: TokenManager
@@ -61,6 +62,8 @@ class L07FilesAcceptanceTest {
     private val providerGoogle = "22222222-2222-4222-8222-222222222222"
     private val folderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     private val badItemId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    private val firstChildId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    private val secondChildId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 
     @Before
     fun setUp() {
@@ -78,7 +81,12 @@ class L07FilesAcceptanceTest {
                 recordedRequests += "${request.method} $path?${url?.encodedQuery.orEmpty()}"
                 return when {
                     path == "/api/v1/files/providers" -> jsonResponse(200, providersBody())
-                    path == "/api/v1/files/items" -> itemsResponse(url?.queryParameter("providerId"), url?.queryParameter("expectedFolderId"))
+                    path == "/api/v1/files/items" -> itemsResponse(
+                        url?.queryParameter("providerId"),
+                        url?.queryParameter("path"),
+                        url?.queryParameter("expectedFolderId"),
+                        url?.queryParameter("page")?.toIntOrNull() ?: 1,
+                    )
                     path == "/api/v1/files/search" -> jsonResponse(
                         200,
                         """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"chunks":[],"items":[]}}""",
@@ -195,6 +203,52 @@ class L07FilesAcceptanceTest {
     }
 
     @Test
+    fun filesFolderRequestsUsePathIdentityForDrillBackAndContinuationRetry() {
+        setFilesContent()
+        waitForFilesItem(folderId)
+        compose.onNodeWithTag("files-item-$folderId").performClick()
+        waitForFilesItem(badItemId)
+
+        failOneDriveContinuationOnce = true
+        compose.onNodeWithTag("files-load-more").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-error").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("files-retry").performClick()
+        waitForFilesItem(secondChildId)
+        compose.onNodeWithTag("files-item-$badItemId").assertExists()
+        compose.onNodeWithTag("files-item-$firstChildId").assertExists()
+        compose.onNodeWithTag("files-item-$secondChildId").assertExists()
+        assertEquals(1, compose.onAllNodesWithTag("files-item-$badItemId").fetchSemanticsNodes().size)
+
+        compose.onNodeWithTag("files-back").performClick()
+        waitForFilesItem(folderId)
+
+        val requests = synchronized(recordedRequests) { recordedRequests.toList() }
+        val folderRequests = requests.mapNotNull(::parseItemsRequest)
+            .filter { it.providerId == providerOneDrive && it.path == "/资料" }
+        assertEquals(listOf(1, 2, 2), folderRequests.map { it.page })
+        assertTrue(folderRequests.all { it.expectedFolderId == folderId })
+        assertTrue("root request must carry the root path", requests.mapNotNull(::parseItemsRequest)
+            .any { it.providerId == providerOneDrive && it.path == "/" && it.expectedFolderId == null })
+    }
+
+    @Test
+    fun failedHomepageRefreshKeepsLoadedItems() {
+        setFilesContent()
+        waitForFilesItem(folderId)
+        failOneDriveRootRequests = 1
+
+        compose.onNodeWithTag("files-refresh").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-error").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithTag("files-item-$folderId").assertIsDisplayed()
+        assertTrue(synchronized(recordedRequests) { recordedRequests.any { request ->
+            parseItemsRequest(request)?.let {
+                it.providerId == providerOneDrive && it.path == "/" && it.expectedFolderId == null
+            } == true
+        } })
+    }
+
+    @Test
     fun filesFailedSourceKeepsLoadedContentAndRetryTouchesOnlyIt() {
         setFilesContent()
         waitForFilesItem(folderId)
@@ -248,19 +302,64 @@ class L07FilesAcceptanceTest {
             """{"id":"$providerGoogle","provider":"google","status":"connected","createdAt":"2026-12-15T00:00:00Z","updatedAt":"2026-12-15T00:00:00Z","accountName":"Google","isDefault":false},""" +
             """{"id":"$providerOneDrive","provider":"onedrive","status":"connected","createdAt":"2026-12-15T00:00:00Z","updatedAt":"2026-12-15T00:00:00Z","accountName":"OneDrive","isDefault":true}]}"""
 
-    private fun itemsResponse(providerId: String?, requestedFolderId: String?): MockResponse {
+    @Volatile private var failOneDriveRootRequests = 0
+
+    private fun itemsResponse(
+        providerId: String?,
+        requestedPath: String?,
+        requestedFolderId: String?,
+        page: Int,
+    ): MockResponse {
+        val normalizedPath = requestedPath ?: "/"
         if (providerId == providerGoogle && failGoogleItems && requestedFolderId == null) {
             return jsonResponse(503, """{"code":50301,"message":"文件服务暂时不可用，请稍后重试","timestamp":"2026-12-15T00:00:00Z"}""")
         }
+        if (providerId == providerOneDrive && normalizedPath == "/" && requestedFolderId == null && failOneDriveRootRequests > 0) {
+            failOneDriveRootRequests--
+            return jsonResponse(503, """{"code":50301,"message":"文件服务暂时不可用，请稍后重试","timestamp":"2026-12-15T00:00:00Z"}""")
+        }
+        if (providerId == providerOneDrive && normalizedPath == "/资料" && requestedFolderId == folderId && page == 2 && failOneDriveContinuationOnce) {
+            failOneDriveContinuationOnce = false
+            return jsonResponse(503, """{"code":50301,"message":"文件服务暂时不可用，请稍后重试","timestamp":"2026-12-15T00:00:00Z"}""")
+        }
+        if (providerId == providerOneDrive && requestedFolderId == folderId && normalizedPath != "/资料") {
+            return jsonResponse(409, """{"code":40901,"message":"此路径已对应其他目录，请重新选择","timestamp":"2026-12-15T00:00:00Z"}""")
+        }
+        if (providerId == providerOneDrive && requestedFolderId != null && requestedFolderId != folderId) {
+            return jsonResponse(404, """{"code":5304,"message":"目标目录不存在","timestamp":"2026-12-15T00:00:00Z"}""")
+        }
         val items = when {
             providerId == providerGoogle -> "[]"
-            requestedFolderId == folderId -> """[{"id":"$badItemId","name":"损坏.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/损坏.txt","externalFileId":"ext-bad","indexStatus":"failed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":64}]"""
-            else -> """[{"id":"$folderId","name":"资料","itemType":"folder","providerId":"$providerOneDrive","path":"/资料","externalFileId":"ext-folder","indexStatus":"indexed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z"}]"""
+            providerId == providerOneDrive && normalizedPath == "/" && requestedFolderId == null ->
+                """[{"id":"$folderId","name":"资料","itemType":"folder","providerId":"$providerOneDrive","path":"/资料","externalFileId":"ext-folder","indexStatus":"indexed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z"}]"""
+            providerId == providerOneDrive && normalizedPath == "/资料" && requestedFolderId == folderId && page == 1 ->
+                """[{"id":"$badItemId","name":"损坏.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/损坏.txt","externalFileId":"ext-bad","indexStatus":"failed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":64},{"id":"$firstChildId","name":"第一.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/第一.txt","externalFileId":"ext-first","indexStatus":"indexed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":16}]"""
+            providerId == providerOneDrive && normalizedPath == "/资料" && requestedFolderId == folderId && page == 2 ->
+                """[{"id":"$badItemId","name":"损坏.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/损坏.txt","externalFileId":"ext-bad","indexStatus":"failed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":64},{"id":"$secondChildId","name":"第二.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/第二.txt","externalFileId":"ext-second","indexStatus":"indexed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":16}]"""
+            else -> "[]"
         }
-        val total = if (items == "[]") 0 else 1
+        val pageItems = if (providerId == providerOneDrive && normalizedPath == "/资料") 2 else if (items == "[]") 0 else 1
+        val total = if (providerId == providerOneDrive && normalizedPath == "/资料") 3 else pageItems
         return jsonResponse(
             200,
-            """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"result":{"items":$items,"page":1,"pageSize":20,"totalCount":$total,"totalPages":${if (total == 0) 0 else 1},"folderId":null}}}""",
+            """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"result":{"items":$items,"page":$page,"pageSize":2,"totalCount":$total,"totalPages":${if (total == 0) 0 else if (total == 3) 2 else 1},"folderId":${if (providerId == providerOneDrive && normalizedPath == "/资料") "\"$folderId\"" else "null"}}}}""",
+        )
+    }
+
+    private data class ItemsRequest(val providerId: String?, val path: String?, val expectedFolderId: String?, val page: Int)
+
+    private fun parseItemsRequest(request: String): ItemsRequest? {
+        if (!request.startsWith("GET /api/v1/files/items?")) return null
+        val query = request.substringAfter('?').substringBefore(' ')
+            .split('&').mapNotNull { part ->
+                val pieces = part.split('=', limit = 2)
+                if (pieces.size == 2) pieces[0] to java.net.URLDecoder.decode(pieces[1], Charsets.UTF_8.name()) else null
+            }.toMap()
+        return ItemsRequest(
+            providerId = query["providerId"],
+            path = query["path"],
+            expectedFolderId = query["expectedFolderId"],
+            page = query["page"]?.toIntOrNull() ?: 1,
         )
     }
 

@@ -103,6 +103,66 @@ class FilesViewModelTest {
     }
 
     @Test
+    fun `failed root refresh keeps last successful content`() = runTest(dispatcher) {
+        val folder = testItem("folder-1", name = "资料", itemType = "folder")
+        val loader = RecordingLoader(providerList = listOf(testProvider()))
+        loader.pages[null to 1] = FilesListPage(listOf(folder), 1, 20, 1, 1)
+
+        val viewModel = FilesViewModel(loader)
+        advanceUntilIdle()
+        loader.enqueue(null, 1, FilesRequestException(FilesFailure("不可用", httpStatus = 503)))
+
+        viewModel.retry()
+        advanceUntilIdle()
+
+        assertEquals(listOf(folder.id), viewModel.state.value.currentItems.map { it.id })
+        assertEquals(503, viewModel.state.value.currentFailure?.httpStatus)
+    }
+
+    @Test
+    fun `failed conflict recovery keeps old content until page one succeeds`() = runTest(dispatcher) {
+        val folder = testItem("folder-1", name = "资料", itemType = "folder")
+        val loader = RecordingLoader(providerList = listOf(testProvider()))
+        loader.pages[null to 1] = FilesListPage(listOf(folder), 1, 20, 21, 2)
+
+        val viewModel = FilesViewModel(loader)
+        advanceUntilIdle()
+        loader.enqueue(null, 2, FilesRequestException(FilesFailure("列表已变化", httpStatus = 409)))
+        loader.enqueue(null, 1, FilesRequestException(FilesFailure("不可用", httpStatus = 503)))
+
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf(folder.id), viewModel.state.value.currentItems.map { it.id })
+        assertEquals(503, viewModel.state.value.currentFailure?.httpStatus)
+        assertEquals(listOf(1, 2, 1), loader.listCalls.map { it.second })
+    }
+
+    @Test
+    fun `failed continuation retry repeats failed page and merges deduplicated items`() = runTest(dispatcher) {
+        val first = testItem("first", name = "第一.txt")
+        val duplicate = testItem("first", name = "第一.txt")
+        val second = testItem("second", name = "第二.txt")
+        val loader = RecordingLoader(providerList = listOf(testProvider()))
+        loader.pages[null to 1] = FilesListPage(listOf(first), 1, 2, 2, 2)
+        loader.enqueue(null, 2, FilesRequestException(FilesFailure("不可用", httpStatus = 503)))
+        loader.enqueue(null, 2, FilesListPage(listOf(duplicate, second), 2, 2, 2, 2))
+
+        val viewModel = FilesViewModel(loader)
+        advanceUntilIdle()
+        viewModel.loadMore()
+        advanceUntilIdle()
+        assertEquals(503, viewModel.state.value.currentFailure?.httpStatus)
+
+        viewModel.retryFailedSource()
+        advanceUntilIdle()
+
+        assertEquals(listOf("first", "second"), viewModel.state.value.currentItems.map { it.id })
+        assertEquals(listOf(1, 2, 2), loader.listCalls.map { it.second })
+        assertNull(viewModel.state.value.currentFailure)
+    }
+
+    @Test
     fun `search submits query and empty folder state is distinct`() = runTest(dispatcher) {
         val loader = RecordingLoader(providerList = listOf(testProvider()))
         loader.pages[null to 1] = FilesListPage(emptyList(), 1, 20, 0, 0)
@@ -145,13 +205,21 @@ class FilesViewModelTest {
         val failures = mutableMapOf<String, FilesFailure>()
         val itemFailures = mutableMapOf<String, FilesFailure>()
         val listCalls = mutableListOf<Pair<String?, Int>>()
+        private val plannedResponses = mutableMapOf<Pair<String?, Int>, MutableList<Any>>()
         var searchResults: List<FileItemDto> = emptyList()
         var lastSearchQuery: String? = null
+
+        fun enqueue(folderId: String?, page: Int, response: Any) {
+            plannedResponses.getOrPut(folderId to page) { mutableListOf() }.add(response)
+        }
 
         override suspend fun providers(): List<FileProviderDto> = providerList
 
         override suspend fun list(providerId: String?, folderId: String?, page: Int, pageSize: Int): FilesListPage {
             listCalls += providerId to page
+            val planned = plannedResponses[folderId to page]?.takeIf { it.isNotEmpty() }?.removeAt(0)
+            if (planned is FilesRequestException) throw planned
+            if (planned is FilesListPage) return planned
             failures[providerId]?.let { throw FilesRequestException(it) }
             // Folder-scoped pages are keyed by folderId in [pages] via folderId to page when present.
             pages[folderId to page]?.let { return it }

@@ -221,9 +221,11 @@ class L07FilesAcceptanceTest {
     }
 
     private fun setFilesContent() {
-        compose.activity.setContent {
-            com.pim.app.ui.theme.PimAppTheme {
-                FilesScreen()
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                com.pim.app.ui.theme.PimAppTheme {
+                    FilesScreen()
+                }
             }
         }
     }
@@ -246,13 +248,13 @@ class L07FilesAcceptanceTest {
             """{"id":"$providerGoogle","provider":"google","status":"connected","createdAt":"2026-12-15T00:00:00Z","updatedAt":"2026-12-15T00:00:00Z","accountName":"Google","isDefault":false},""" +
             """{"id":"$providerOneDrive","provider":"onedrive","status":"connected","createdAt":"2026-12-15T00:00:00Z","updatedAt":"2026-12-15T00:00:00Z","accountName":"OneDrive","isDefault":true}]}"""
 
-    private fun itemsResponse(providerId: String?, folderId: String?): MockResponse {
-        if (providerId == providerGoogle && failGoogleItems && folderId == null) {
+    private fun itemsResponse(providerId: String?, requestedFolderId: String?): MockResponse {
+        if (providerId == providerGoogle && failGoogleItems && requestedFolderId == null) {
             return jsonResponse(503, """{"code":50301,"message":"文件服务暂时不可用，请稍后重试","timestamp":"2026-12-15T00:00:00Z"}""")
         }
         val items = when {
             providerId == providerGoogle -> "[]"
-            folderId == folderIdValue() -> """[{"id":"$badItemId","name":"损坏.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/损坏.txt","externalFileId":"ext-bad","indexStatus":"failed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":64}]"""
+            requestedFolderId == folderId -> """[{"id":"$badItemId","name":"损坏.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/损坏.txt","externalFileId":"ext-bad","indexStatus":"failed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":64}]"""
             else -> """[{"id":"$folderId","name":"资料","itemType":"folder","providerId":"$providerOneDrive","path":"/资料","externalFileId":"ext-folder","indexStatus":"indexed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z"}]"""
         }
         val total = if (items == "[]") 0 else 1
@@ -261,8 +263,6 @@ class L07FilesAcceptanceTest {
             """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"result":{"items":$items,"page":1,"pageSize":20,"totalCount":$total,"totalPages":${if (total == 0) 0 else 1},"folderId":null}}}""",
         )
     }
-
-    private fun folderIdValue(): String = folderId
 
     private fun jsonResponse(status: Int, body: String): MockResponse =
         MockResponse()

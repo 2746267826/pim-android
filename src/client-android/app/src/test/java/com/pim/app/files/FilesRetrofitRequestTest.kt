@@ -55,10 +55,11 @@ class FilesRetrofitRequestTest {
                 """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"result":{"items":[],"page":2,"pageSize":20,"totalCount":0,"totalPages":0,"folderId":null}}}""",
             )
         )
-        api.listItems(providerId = "p1", page = 2, pageSize = 20, expectedFolderId = "folder-1")
+        api.listItems(path = "/资料", providerId = "p1", page = 2, pageSize = 20, expectedFolderId = "folder-1")
         val url = checkNotNull(checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)).requestUrl)
         assertEquals("/api/v1/files/items", url.encodedPath)
         assertEquals("p1", url.queryParameter("providerId"))
+        assertEquals("/资料", url.queryParameter("path"))
         assertEquals("2", url.queryParameter("page"))
         assertEquals("20", url.queryParameter("pageSize"))
         assertEquals("folder-1", url.queryParameter("expectedFolderId"))

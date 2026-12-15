@@ -16,7 +16,13 @@ import retrofit2.HttpException
 interface FilesLoader {
     suspend fun providers(): List<FileProviderDto>
 
-    suspend fun list(providerId: String?, folderId: String?, page: Int, pageSize: Int): FilesListPage
+    suspend fun list(
+        providerId: String?,
+        path: String,
+        folderId: String?,
+        page: Int,
+        pageSize: Int,
+    ): FilesListPage
 
     suspend fun search(query: String, providerId: String?, page: Int, pageSize: Int): List<FileItemDto>
 
@@ -63,6 +69,7 @@ class FilesHttpLoader(
 
     override suspend fun list(
         providerId: String?,
+        path: String,
         folderId: String?,
         page: Int,
         pageSize: Int,
@@ -70,7 +77,7 @@ class FilesHttpLoader(
         checkCurrent()
         try {
             val response = api.listItems(
-                path = null,
+                path = path,
                 providerId = providerId,
                 page = page,
                 pageSize = pageSize,
@@ -95,6 +102,9 @@ class FilesHttpLoader(
             if (result.page != page) throw InvalidFilesResponseException("文件列表响应页码与请求不一致")
             if (result.page < 1 || result.totalCount < 0) {
                 throw InvalidFilesResponseException("文件列表响应分页字段无效")
+            }
+            if (folderId != null && result.folderId != folderId) {
+                throw InvalidFilesResponseException("文件列表响应目录与请求不一致")
             }
             return FilesListPage(
                 items = dedupeItems(result.items),

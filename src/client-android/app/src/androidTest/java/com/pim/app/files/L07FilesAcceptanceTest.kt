@@ -227,8 +227,9 @@ class L07FilesAcceptanceTest {
             .filter { it.providerId == providerOneDrive && it.path == "/资料" }
         assertEquals(listOf(1, 2, 2), folderRequests.map { it.page })
         assertTrue(folderRequests.all { it.expectedFolderId == folderId })
-        assertTrue("root request must carry the root path", requests.mapNotNull(::parseItemsRequest)
-            .any { it.providerId == providerOneDrive && it.path == "/" && it.expectedFolderId == null })
+        val rootRequests = requests.mapNotNull(::parseItemsRequest)
+            .filter { it.providerId == providerOneDrive && it.path == "/" && it.expectedFolderId == null }
+        assertTrue("root load and folder back must carry the root identity", rootRequests.size >= 2)
     }
 
     @Test

@@ -105,7 +105,7 @@ class FilesViewModel @Inject constructor(
             )
         }
         val source = mutableState.value.sources.firstOrNull { it.provider.id == providerId }
-        if (source == null || source.page.page == 0 || source.page.folderId != null) {
+        if (source == null || source.pageFor(ROOT_PATH, null).page == 0) {
             loadSourceRoot(providerId)
         }
     }
@@ -117,7 +117,7 @@ class FilesViewModel @Inject constructor(
         }
         mutableState.update {
             it.copy(
-                path = it.path + FilesFolder(item.id, item.name),
+                path = it.path + FilesFolder(item.id, item.name, item.path),
                 submittedQuery = "",
                 searchItems = emptyList(),
                 searchFailure = null,
@@ -177,8 +177,9 @@ class FilesViewModel @Inject constructor(
         val current = mutableState.value
         if (current.submittedQuery.isNotBlank()) return
         val source = current.currentSource ?: return
-        if (!source.page.canLoadMore) return
-        loadCurrentPage(reset = false, nextPage = source.page.page + 1)
+        val page = current.currentPage ?: return
+        if (!page.canLoadMore) return
+        loadCurrentPage(reset = false, nextPage = page.page + 1)
     }
 
     /** Retries only the failed source (its current folder/page); healthy sources are untouched. */
@@ -186,18 +187,29 @@ class FilesViewModel @Inject constructor(
         val current = mutableState.value
         val targetId = providerId ?: current.selectedProviderId ?: return
         val target = current.sources.firstOrNull { it.provider.id == targetId } ?: return
-        if (!target.hasFailure && target.page.failure == null) return
-        if (targetId != current.selectedProviderId) {
-            mutableState.update { it.copy(selectedProviderId = targetId) }
+        val targetPage = if (targetId == current.selectedProviderId) {
+            target.pageFor(current.currentFolderPath, current.currentFolderId)
+        } else {
+            target.pageFor(ROOT_PATH, null)
         }
-        loadCurrentPage(reset = target.page.page == 0, nextPage = if (target.page.page == 0) 1 else target.page.page)
+        if (target.failure == null && targetPage.failure == null) return
+        if (targetId != current.selectedProviderId) {
+            mutableState.update {
+                it.copy(
+                    selectedProviderId = targetId,
+                    path = listOf(FilesFolder(null, "根目录", ROOT_PATH)),
+                )
+            }
+        }
+        val failedPage = targetPage.failedPage ?: if (targetPage.page == 0) 1 else targetPage.page
+        loadCurrentPage(reset = failedPage == 1, nextPage = failedPage)
     }
 
     fun retry() {
         val current = mutableState.value
         when {
             current.searchFailure != null -> submitSearch()
-            current.currentSource?.hasFailure == true -> retryFailedSource()
+            current.currentSource?.displayFailure != null -> retryFailedSource()
             current.error != null -> loadProviders()
             else -> loadCurrentPage(reset = true)
         }
@@ -251,16 +263,14 @@ class FilesViewModel @Inject constructor(
 
     private fun loadSourceRoot(providerId: String, loaderOverride: FilesLoader? = null) {
         val gen = ++generation
+        val source = mutableState.value.sources.firstOrNull { it.provider.id == providerId }
+        val root = source?.pageFor(ROOT_PATH, null) ?: FilesPageState(providerId = providerId, folderPath = ROOT_PATH)
         mutableState.update { state ->
             state.copy(
                 loading = true,
                 sources = state.sources.map { source ->
                     if (source.provider.id == providerId) {
-                        source.copy(
-                            page = source.page.copy(
-                                providerId = providerId, folderId = null, loading = true, loadingMore = false,
-                            ),
-                        )
+                        source.withPage(root.copy(loading = true, loadingMore = false, failure = null))
                     } else source
                 },
             )
@@ -270,7 +280,7 @@ class FilesViewModel @Inject constructor(
             try {
                 val loader = loaderOverride ?: repository.loader()
                 val pager = FilesPager(loader)
-                val loaded = pager.load(providerId, null, 1, FilesPageState(providerId = providerId))
+                val loaded = pager.load(providerId, ROOT_PATH, null, 1, root)
                 if (gen != generation) return@launch
                 mutableState.update { it.withSourcePage(providerId, loaded).copy(loading = false) }
             } catch (error: CancellationException) {
@@ -283,9 +293,11 @@ class FilesViewModel @Inject constructor(
         val current = mutableState.value
         val providerId = current.selectedProviderId
         val folderId = current.currentFolderId
+        val folderPath = current.currentFolderPath
         val gen = ++generation
         val source = current.currentSource
-        val existing = source?.page ?: FilesPageState(providerId = providerId, folderId = folderId)
+        val base = source?.pageFor(folderPath, folderId)
+            ?: FilesPageState(providerId = providerId, folderId = folderId, folderPath = folderPath)
         val targetPage = if (reset) 1 else nextPage
         mutableState.update { state ->
             state.copy(
@@ -293,8 +305,8 @@ class FilesViewModel @Inject constructor(
                 loadingMore = targetPage > 1,
                 sources = state.sources.map { entry ->
                     if (entry.provider.id == providerId) {
-                        entry.copy(
-                            page = entry.page.copy(
+                        entry.withPage(
+                            base.copy(
                                 loading = targetPage == 1,
                                 loadingMore = targetPage > 1,
                                 failure = null,
@@ -309,8 +321,7 @@ class FilesViewModel @Inject constructor(
             try {
                 val loader = repository.loader()
                 val pager = FilesPager(loader)
-                val base = if (reset) FilesPageState(providerId = providerId, folderId = folderId) else existing
-                val loaded = pager.load(providerId, folderId, targetPage, base)
+                val loaded = pager.load(providerId, folderPath, folderId, targetPage, base)
                 if (gen != generation) return@launch
                 mutableState.update {
                     it.withSourcePage(providerId ?: "", loaded).copy(loading = false, loadingMore = false)
@@ -323,6 +334,7 @@ class FilesViewModel @Inject constructor(
 
     companion object {
         const val MAX_QUERY_LENGTH = 200
+        private const val ROOT_PATH = "/"
 
         internal fun factory(loader: FilesLoader): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

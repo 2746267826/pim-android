@@ -21,6 +21,7 @@ fun defaultProvider(providers: List<FileProviderDto>): FileProviderDto? =
 data class FilesFolder(
     val folderId: String?,
     val label: String,
+    val path: String = "/",
 )
 
 data class FilesFailure(
@@ -50,12 +51,14 @@ data class FilesListPage(
 data class FilesPageState(
     val providerId: String? = null,
     val folderId: String? = null,
+    val folderPath: String = "/",
     val items: List<FileItemDto> = emptyList(),
     val page: Int = 0,
     val pageSize: Int = FilesPager.DEFAULT_PAGE_SIZE,
     val totalCount: Int = 0,
     val totalPages: Int = 0,
     val failure: FilesFailure? = null,
+    val failedPage: Int? = null,
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
 ) {
@@ -66,13 +69,35 @@ data class FilesPageState(
         get() = hasLoaded && items.isEmpty() && failure == null && !loading
 }
 
+data class FilesFolderIdentity(
+    val path: String,
+    val folderId: String?,
+)
+
 data class FilesSourceState(
     val provider: FileProviderDto,
     val page: FilesPageState = FilesPageState(providerId = provider.id),
     val failure: FilesFailure? = null,
     val loadingProviders: Boolean = false,
+    val pagesByFolder: Map<FilesFolderIdentity, FilesPageState> = emptyMap(),
 ) {
-    val hasFailure: Boolean get() = failure != null || page.failure != null
+    val hasFailure: Boolean
+        get() = failure != null || page.failure != null || pagesByFolder.values.any { it.failure != null }
+
+    val displayFailure: FilesFailure?
+        get() = failure ?: page.failure ?: pagesByFolder.values.firstOrNull { it.failure != null }?.failure
+
+    fun pageFor(path: String, folderId: String?): FilesPageState {
+        val identity = FilesFolderIdentity(path, folderId)
+        return pagesByFolder[identity]
+            ?: page.takeIf { it.folderPath == path && it.folderId == folderId }
+            ?: FilesPageState(providerId = provider.id, folderId = folderId, folderPath = path)
+    }
+
+    fun withPage(page: FilesPageState): FilesSourceState = copy(
+        page = page,
+        pagesByFolder = pagesByFolder + (FilesFolderIdentity(page.folderPath, page.folderId) to page),
+    )
 }
 
 data class FilesUiState(
@@ -96,32 +121,34 @@ data class FilesUiState(
     val detailLoading: Boolean = false,
 ) {
     val currentFolderId: String? get() = path.lastOrNull()?.folderId
+    val currentFolderPath: String get() = path.lastOrNull()?.path ?: "/"
     val currentSource: FilesSourceState?
         get() = sources.firstOrNull { it.provider.id == selectedProviderId }
+    val currentPage: FilesPageState?
+        get() = currentSource?.pageFor(currentFolderPath, currentFolderId)
     val currentItems: List<FileItemDto>
-        get() = if (submittedQuery.isNotBlank()) searchItems else currentSource?.page?.items ?: emptyList()
+        get() = if (submittedQuery.isNotBlank()) searchItems else currentPage?.items ?: emptyList()
     val currentFailure: FilesFailure?
-        get() = if (submittedQuery.isNotBlank()) searchFailure else currentSource?.page?.failure ?: error
+        get() = if (submittedQuery.isNotBlank()) searchFailure else currentPage?.failure ?: error
     val hasLoadedCurrent: Boolean
-        get() = if (submittedQuery.isNotBlank()) !searching else currentSource?.page?.hasLoaded == true
+        get() = if (submittedQuery.isNotBlank()) !searching else currentPage?.hasLoaded == true
     val isEmptyFolder: Boolean
         get() = submittedQuery.isBlank() &&
-            currentSource?.page?.isEmptyFolder == true
+            currentPage?.isEmptyFolder == true
     val canLoadMore: Boolean
-        get() = submittedQuery.isBlank() && (currentSource?.page?.canLoadMore == true)
+        get() = submittedQuery.isBlank() && (currentPage?.canLoadMore == true)
 
     fun withSourcePage(providerId: String, page: FilesPageState): FilesUiState =
         copy(sources = sources.map { source ->
-            if (source.provider.id == providerId) source.copy(page = page, failure = null) else source
+            if (source.provider.id == providerId) source.withPage(page).copy(failure = null) else source
         })
 
     fun withSourceFailure(providerId: String, failure: FilesFailure): FilesUiState =
         copy(sources = sources.map { source ->
             if (source.provider.id == providerId) {
-                source.copy(
-                    failure = failure,
-                    page = source.page.copy(failure = failure, loading = false, loadingMore = false),
-                )
+                source.withPage(
+                    source.page.copy(failure = failure, loading = false, loadingMore = false),
+                ).copy(failure = failure)
             } else source
         })
 }

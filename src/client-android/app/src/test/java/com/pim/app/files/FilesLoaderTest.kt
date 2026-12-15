@@ -45,11 +45,29 @@ class FilesLoaderTest {
     fun `list expects matching page and dedupes duplicate wire entries`() = runTest {
         val a = testItem("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         val api = FakeFilesApi(listPage = paged(listOf(a, a, testItem("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"))))
-        val page = FilesHttpLoader(api, json).list(providerId = "p1", folderId = null, page = 1, pageSize = 20)
+        val page = FilesHttpLoader(api, json).list(
+            providerId = "p1", path = "/", folderId = null, page = 1, pageSize = 20,
+        )
 
         assertEquals(listOf(a.id, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"), page.items.map { it.id })
         assertEquals(1, page.page)
         assertEquals("listItems", api.calls.single())
+        assertEquals("/", api.lastListPath)
+        assertNull(api.lastExpectedFolderId)
+    }
+
+    @Test
+    fun `list rejects a response for a different requested folder`() = runTest {
+        val api = FakeFilesApi(listPage = paged(emptyList(), folderId = "other-folder"))
+
+        try {
+            FilesHttpLoader(api, json).list("p1", "/资料", "requested-folder", 1, 20)
+            fail("a mismatched folder response must fail")
+        } catch (error: FilesRequestException) {
+            assertEquals("/资料", api.lastListPath)
+            assertEquals("requested-folder", api.lastExpectedFolderId)
+            assertTrue(error.failure.message.contains("目录与请求不一致"))
+        }
     }
 
     @Test
@@ -76,7 +94,7 @@ class FilesLoaderTest {
             json,
         )
         try {
-            unavailable.list(null, null, 1, 20)
+            unavailable.list(null, "/", null, 1, 20)
             fail("503 must fail")
         } catch (error: FilesRequestException) {
             assertEquals(503, error.failure.httpStatus)
@@ -137,13 +155,14 @@ class FilesLoaderTest {
         assertTrue(api.calls.single() == "searchItems")
     }
 
-    private fun paged(items: List<com.pim.core.contract.FileItemDto>) = FileListResponseApiResponse(
+    private fun paged(items: List<com.pim.core.contract.FileItemDto>, folderId: String? = null) = FileListResponseApiResponse(
         code = 0,
         message = "ok",
         timestamp = "2026-12-15T00:00:00Z",
         data = FileListResponse(
             result = FileItemDtoPagedResult(
                 items = items, page = 1, pageSize = 20, totalCount = items.size, totalPages = 1,
+                folderId = folderId,
             )
         ),
     )
@@ -163,6 +182,8 @@ class FilesLoaderTest {
         private val error: Exception? = null,
     ) : FilesApi {
         val calls = mutableListOf<String>()
+        var lastListPath: String? = null
+        var lastExpectedFolderId: String? = null
 
         override suspend fun listProviders(): FileProviderDtoIReadOnlyListApiResponse {
             calls += "listProviders"
@@ -177,6 +198,8 @@ class FilesLoaderTest {
             sort: String?, order: String?, type: String?, expectedFolderId: String?,
         ): FileListResponseApiResponse {
             calls += "listItems"
+            lastListPath = path
+            lastExpectedFolderId = expectedFolderId
             error?.let { throw it }
             // Echo requested page so loader page-check passes for page 1 fixtures.
             return listPage

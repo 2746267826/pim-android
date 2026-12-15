@@ -62,6 +62,10 @@ class FilesViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("folder-1"), viewModel.state.value.currentItems.map { it.id })
         assertEquals(listOf("根目录"), viewModel.state.value.path.map { it.label })
+        assertEquals(
+            listOf("/" to null, "/资料" to "folder-1", "/" to null),
+            loader.listRequestIdentities.map { it.path to it.folderId },
+        )
     }
 
     @Test
@@ -117,6 +121,29 @@ class FilesViewModelTest {
 
         assertEquals(listOf(folder.id), viewModel.state.value.currentItems.map { it.id })
         assertEquals(503, viewModel.state.value.currentFailure?.httpStatus)
+        assertEquals(1, viewModel.state.value.currentSource?.page?.failedPage)
+    }
+
+    @Test
+    fun `failed return to cached directory keeps its last successful content`() = runTest(dispatcher) {
+        val folder = testItem("folder-1", name = "资料", itemType = "folder")
+        val child = testItem("child-1", name = "季度.txt", path = "/资料/季度.txt")
+        val loader = RecordingLoader(providerList = listOf(testProvider()))
+        loader.pages[null to 1] = FilesListPage(listOf(folder), 1, 20, 1, 1)
+        loader.pages["folder-1" to 1] = FilesListPage(listOf(child), 1, 20, 1, 1, folderId = "folder-1")
+
+        val viewModel = FilesViewModel(loader)
+        advanceUntilIdle()
+        viewModel.openFolder(folder)
+        advanceUntilIdle()
+        loader.enqueue(null, 1, FilesRequestException(FilesFailure("不可用", httpStatus = 503)))
+
+        viewModel.goBack()
+        advanceUntilIdle()
+
+        assertEquals(listOf(folder.id), viewModel.state.value.currentItems.map { it.id })
+        assertEquals(503, viewModel.state.value.currentFailure?.httpStatus)
+        assertEquals("/", viewModel.state.value.currentFolderPath)
     }
 
     @Test
@@ -135,6 +162,7 @@ class FilesViewModelTest {
 
         assertEquals(listOf(folder.id), viewModel.state.value.currentItems.map { it.id })
         assertEquals(503, viewModel.state.value.currentFailure?.httpStatus)
+        assertEquals(1, viewModel.state.value.currentSource?.page?.failedPage)
         assertEquals(listOf(1, 2, 1), loader.listCalls.map { it.second })
     }
 
@@ -153,6 +181,7 @@ class FilesViewModelTest {
         viewModel.loadMore()
         advanceUntilIdle()
         assertEquals(503, viewModel.state.value.currentFailure?.httpStatus)
+        assertEquals(2, viewModel.state.value.currentSource?.page?.failedPage)
 
         viewModel.retryFailedSource()
         advanceUntilIdle()
@@ -205,6 +234,7 @@ class FilesViewModelTest {
         val failures = mutableMapOf<String, FilesFailure>()
         val itemFailures = mutableMapOf<String, FilesFailure>()
         val listCalls = mutableListOf<Pair<String?, Int>>()
+        val listRequestIdentities = mutableListOf<ListRequestIdentity>()
         private val plannedResponses = mutableMapOf<Pair<String?, Int>, MutableList<Any>>()
         var searchResults: List<FileItemDto> = emptyList()
         var lastSearchQuery: String? = null
@@ -215,8 +245,11 @@ class FilesViewModelTest {
 
         override suspend fun providers(): List<FileProviderDto> = providerList
 
-        override suspend fun list(providerId: String?, folderId: String?, page: Int, pageSize: Int): FilesListPage {
+        override suspend fun list(
+            providerId: String?, path: String, folderId: String?, page: Int, pageSize: Int,
+        ): FilesListPage {
             listCalls += providerId to page
+            listRequestIdentities += ListRequestIdentity(path, folderId)
             val planned = plannedResponses[folderId to page]?.takeIf { it.isNotEmpty() }?.removeAt(0)
             if (planned is FilesRequestException) throw planned
             if (planned is FilesListPage) return planned
@@ -238,5 +271,7 @@ class FilesViewModelTest {
 
         override suspend fun downloadUrl(id: String): String = "https://example.test/$id"
         override suspend fun text(id: String): Pair<String, Boolean> = "内容-$id" to false
+
+        data class ListRequestIdentity(val path: String, val folderId: String?)
     }
 }

@@ -23,11 +23,11 @@ class FilesPagerTest {
         )
         val pager = FilesPager(loader, pageSize = 2)
 
-        val first = pager.load("p1", null, 1, FilesPageState(providerId = "p1"))
+        val first = pager.load("p1", "/", null, 1, FilesPageState(providerId = "p1"))
         assertEquals(listOf(a.id, b.id), first.items.map { it.id })
         assertTrue(first.canLoadMore)
 
-        val second = pager.load("p1", null, 2, first)
+        val second = pager.load("p1", "/", null, 2, first)
         assertEquals(listOf(a.id, b.id, c.id), second.items.map { it.id })
         assertFalse(second.canLoadMore)
         assertEquals(listOf(1, 2), loader.requestedPages)
@@ -42,10 +42,11 @@ class FilesPagerTest {
             providerId = "p1", items = listOf(a), page = 1, pageSize = 2, totalCount = 5, totalPages = 3,
         )
 
-        val result = pager.load("p1", null, 2, current)
+        val result = pager.load("p1", "/", null, 2, current)
 
         assertEquals(listOf(a.id), result.items.map { it.id })
         assertEquals(503, result.failure?.httpStatus)
+        assertEquals(2, result.failedPage)
         assertFalse(result.loading)
         assertFalse(result.loadingMore)
     }
@@ -63,7 +64,7 @@ class FilesPagerTest {
             providerId = "p1", items = listOf(a), page = 1, pageSize = 2, totalCount = 9, totalPages = 5,
         )
 
-        val result = pager.load("p1", null, 2, current)
+        val result = pager.load("p1", "/", null, 2, current)
 
         assertEquals(listOf(fresh.id), result.items.map { it.id })
         assertEquals(1, result.page)
@@ -76,7 +77,9 @@ class FilesPagerTest {
         val loader = FakeLoader(
             pages = mapOf(1 to FilesListPage(emptyList(), page = 1, pageSize = 20, totalCount = 0, totalPages = 0))
         )
-        val result = FilesPager(loader).load("p1", "folder-1", 1, FilesPageState(providerId = "p1"))
+        val result = FilesPager(loader).load(
+            "p1", "/資料", "folder-1", 1, FilesPageState(providerId = "p1"),
+        )
         assertTrue(result.isEmptyFolder)
         assertEquals("folder-1", result.folderId)
     }
@@ -98,7 +101,9 @@ class FilesPagerTest {
 
         override suspend fun providers(): List<com.pim.core.contract.FileProviderDto> = listOf(testProvider())
 
-        override suspend fun list(providerId: String?, folderId: String?, page: Int, pageSize: Int): FilesListPage {
+        override suspend fun list(
+            providerId: String?, path: String, folderId: String?, page: Int, pageSize: Int,
+        ): FilesListPage {
             requestedPages += page
             failure?.let { throw FilesRequestException(it) }
             return checkNotNull(pages[page])
@@ -118,7 +123,9 @@ class FilesPagerTest {
 
         override suspend fun providers() = listOf(testProvider())
 
-        override suspend fun list(providerId: String?, folderId: String?, page: Int, pageSize: Int): FilesListPage {
+        override suspend fun list(
+            providerId: String?, path: String, folderId: String?, page: Int, pageSize: Int,
+        ): FilesListPage {
             requestedPages += page
             if (page == conflictPage) {
                 throw FilesRequestException(FilesFailure(message = "已变化", httpStatus = 409))

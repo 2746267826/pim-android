@@ -167,7 +167,7 @@ internal fun FilesContent(
         // disturbing the loaded list; retry touches only that source.
         state.sources.filter { it.provider.id != state.selectedProviderId && it.hasFailure }.forEach { source ->
             PimStatusBanner(
-                text = "${source.provider.accountName ?: source.provider.provider}：${source.failure?.message ?: source.page.failure?.message ?: "加载失败"}",
+                text = "${source.provider.accountName ?: source.provider.provider}：${source.displayFailure?.message ?: "加载失败"}",
                 tone = PimStatusTone.Warning,
                 modifier = Modifier.testTag("files-source-error-${source.provider.id}"),
             )

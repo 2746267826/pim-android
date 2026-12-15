@@ -15,7 +15,12 @@ data class RawLocationFix(
     val speedMetersPerSecond: Float? = null,
     val bearingDegrees: Float? = null,
     /** Runtime-only event time; deliberately omitted from LocationPointPayload. */
-    val elapsedRealtimeNanos: Long? = null
+    val elapsedRealtimeNanos: Long? = null,
+    /**
+     * 平台 mock 标记（经 `LocationSnapshot.isMock` 贯通）；无平台标记的来源默认
+     * false。质量门只读此字段判定可信来源，禁止按 provider 字符串判定。
+     */
+    val isMock: Boolean = false
 )
 
 data class QualityAcceptedLocation(
@@ -46,6 +51,12 @@ class LocationQualityGate(
 
         if (!accuracy.isFinite() || accuracy >= maxAccuracyMetersExclusive) {
             return QualityDecision.Drop(fix, "horizontal-accuracy-too-low")
+        }
+
+        // 可信来源（P01 扩位裁决）：只认平台 mock 标记（isFromMockProvider 贯通），
+        // 禁止按 provider 字符串判定。
+        if (fix.isMock) {
+            return QualityDecision.Drop(fix, "untrusted-location-source")
         }
 
         val altitude = fix.altitudeMeters

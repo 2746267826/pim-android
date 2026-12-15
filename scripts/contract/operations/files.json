@@ -1,0 +1,40 @@
+{
+  "operations": [
+    {
+      "apiService": "listItems",
+      "method": "GET",
+      "path": "/api/v1/files/items"
+    },
+    {
+      "apiService": "getItem",
+      "method": "GET",
+      "path": "/api/v1/files/items/{id}"
+    },
+    {
+      "apiService": "getDownloadUrl",
+      "method": "GET",
+      "path": "/api/v1/files/items/{id}/download-url"
+    },
+    {
+      "apiService": "getExtractedText",
+      "method": "GET",
+      "path": "/api/v1/files/items/{id}/extracted-text"
+    },
+    {
+      "apiService": "getText",
+      "method": "GET",
+      "path": "/api/v1/files/items/{id}/text"
+    },
+    {
+      "apiService": "listProviders",
+      "method": "GET",
+      "path": "/api/v1/files/providers"
+    },
+    {
+      "apiService": "searchItems",
+      "method": "GET",
+      "path": "/api/v1/files/search"
+    }
+  ],
+  "schemaVersion": 1
+}

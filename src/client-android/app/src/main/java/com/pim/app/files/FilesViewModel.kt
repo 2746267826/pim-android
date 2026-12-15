@@ -1,0 +1,336 @@
+package com.pim.app.files
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.pim.core.contract.FileItemDto
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Read-only browsing state: default source, source switch, folder drill-in
+ * and back, paging, search, single-item detail (text / download link).
+ *
+ * Failure keeps already-loaded content; retry re-issues only the failed
+ * source's first page (or the failed continuation page), never healthy
+ * sources. A 409 continuation resets that source to page 1 inside the pager.
+ */
+@HiltViewModel
+class FilesViewModel @Inject constructor(
+    private val repository: FilesRepository,
+) : ViewModel() {
+
+    /** Test seam: drive the view model from a fake [FilesLoader] without Hilt. */
+    constructor(loader: FilesLoader) : this(FilesRepository.withLoader(loader))
+
+    private val mutableState = MutableStateFlow(FilesUiState())
+    val state: StateFlow<FilesUiState> = mutableState.asStateFlow()
+
+    private var job: Job? = null
+    private var generation = 0L
+
+    init {
+        loadProviders()
+    }
+
+    fun loadProviders() {
+        val gen = ++generation
+        mutableState.update { it.copy(loadingProviders = true, loading = true, error = null) }
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val loader = repository.loader()
+                val providers = loader.providers()
+                if (gen != generation) return@launch
+                val selected = defaultProvider(providers)
+                mutableState.update {
+                    it.copy(
+                        loadingProviders = false,
+                        providers = providers,
+                        selectedProviderId = selected?.id,
+                        sources = providers.map { provider -> FilesSourceState(provider) },
+                        path = listOf(FilesFolder(null, "根目录")),
+                        searchItems = emptyList(),
+                        submittedQuery = "",
+                        searchFailure = null,
+                        error = null,
+                    )
+                }
+                if (selected != null) {
+                    loadSourceRoot(selected.id, loader)
+                } else {
+                    mutableState.update { current -> current.copy(loading = false) }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: FilesRequestException) {
+                if (gen != generation) return@launch
+                mutableState.update {
+                    it.copy(loadingProviders = false, loading = false, error = error.failure)
+                }
+            } catch (error: Exception) {
+                if (gen != generation) return@launch
+                mutableState.update {
+                    it.copy(
+                        loadingProviders = false,
+                        loading = false,
+                        error = FilesFailure(message = "文件来源加载失败，请重试"),
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectSource(providerId: String) {
+        val current = mutableState.value
+        if (providerId == current.selectedProviderId) return
+        if (current.providers.none { it.id == providerId }) return
+        generation++
+        mutableState.update {
+            it.copy(
+                selectedProviderId = providerId,
+                path = listOf(FilesFolder(null, "根目录")),
+                submittedQuery = "",
+                query = "",
+                searchItems = emptyList(),
+                searchFailure = null,
+                error = null,
+            )
+        }
+        val source = mutableState.value.sources.firstOrNull { it.provider.id == providerId }
+        if (source == null || source.page.page == 0 || source.page.folderId != null) {
+            loadSourceRoot(providerId)
+        }
+    }
+
+    fun openFolder(item: FileItemDto) {
+        if (!item.isFolder()) {
+            openItem(item.id)
+            return
+        }
+        mutableState.update {
+            it.copy(
+                path = it.path + FilesFolder(item.id, item.name),
+                submittedQuery = "",
+                searchItems = emptyList(),
+                searchFailure = null,
+            )
+        }
+        loadCurrentPage(reset = true)
+    }
+
+    fun goBack() {
+        val current = mutableState.value
+        if (current.submittedQuery.isNotBlank()) {
+            mutableState.update { it.copy(submittedQuery = "", query = "", searchItems = emptyList(), searchFailure = null) }
+            return
+        }
+        if (current.path.size <= 1) return
+        mutableState.update { it.copy(path = it.path.dropLast(1)) }
+        loadCurrentPage(reset = true)
+    }
+
+    fun updateQuery(value: String) {
+        mutableState.update { it.copy(query = value.take(MAX_QUERY_LENGTH)) }
+    }
+
+    fun submitSearch() {
+        val current = mutableState.value
+        val query = current.query.trim()
+        if (query.isEmpty()) {
+            mutableState.update { it.copy(submittedQuery = "", searchItems = emptyList(), searchFailure = null) }
+            return
+        }
+        val gen = ++generation
+        mutableState.update {
+            it.copy(
+                submittedQuery = query,
+                searching = true,
+                searchFailure = null,
+                searchItems = emptyList(),
+            )
+        }
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val loader = repository.loader()
+                val items = loader.search(query, current.selectedProviderId, 1, FilesPager.DEFAULT_PAGE_SIZE)
+                if (gen != generation) return@launch
+                mutableState.update { it.copy(searching = false, searchItems = dedupeItems(items)) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: FilesRequestException) {
+                if (gen != generation) return@launch
+                mutableState.update { it.copy(searching = false, searchFailure = error.failure) }
+            }
+        }
+    }
+
+    fun loadMore() {
+        val current = mutableState.value
+        if (current.submittedQuery.isNotBlank()) return
+        val source = current.currentSource ?: return
+        if (!source.page.canLoadMore) return
+        loadCurrentPage(reset = false, nextPage = source.page.page + 1)
+    }
+
+    /** Retries only the failed source (its current folder/page); healthy sources are untouched. */
+    fun retryFailedSource(providerId: String? = null) {
+        val current = mutableState.value
+        val targetId = providerId ?: current.selectedProviderId ?: return
+        val target = current.sources.firstOrNull { it.provider.id == targetId } ?: return
+        if (!target.hasFailure && target.page.failure == null) return
+        if (targetId != current.selectedProviderId) {
+            mutableState.update { it.copy(selectedProviderId = targetId) }
+        }
+        loadCurrentPage(reset = target.page.page == 0, nextPage = if (target.page.page == 0) 1 else target.page.page)
+    }
+
+    fun retry() {
+        val current = mutableState.value
+        when {
+            current.searchFailure != null -> submitSearch()
+            current.currentSource?.hasFailure == true -> retryFailedSource()
+            current.error != null -> loadProviders()
+            else -> loadCurrentPage(reset = true)
+        }
+    }
+
+    fun openItem(id: String) {
+        val gen = ++generation
+        mutableState.update {
+            it.copy(detailItem = null, detailText = null, detailTextTruncated = false, detailFailure = null, detailLoading = true)
+        }
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val loader = repository.loader()
+                val item = loader.item(id)
+                if (gen != generation) return@launch
+                mutableState.update { it.copy(detailItem = item, detailLoading = false) }
+                if (!item.isFolder()) {
+                    runCatching { loader.text(id) }
+                        .onSuccess { (content, truncated) ->
+                            if (gen != generation) return@launch
+                            mutableState.update {
+                                it.copy(detailText = content, detailTextTruncated = truncated)
+                            }
+                        }
+                        .onFailure { error ->
+                            if (error is CancellationException) throw error
+                            if (gen != generation) return@launch
+                            val failure = (error as? FilesRequestException)?.failure
+                                ?: FilesFailure(message = "文本读取失败")
+                            mutableState.update { it.copy(detailFailure = failure) }
+                        }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: FilesRequestException) {
+                if (gen != generation) return@launch
+                mutableState.update {
+                    it.copy(detailLoading = false, detailFailure = error.failure)
+                }
+            }
+        }
+    }
+
+    fun closeDetail() {
+        generation++
+        mutableState.update {
+            it.copy(detailItem = null, detailText = null, detailFailure = null, detailLoading = false)
+        }
+    }
+
+    private fun loadSourceRoot(providerId: String, loaderOverride: FilesLoader? = null) {
+        val gen = ++generation
+        mutableState.update { state ->
+            state.copy(
+                loading = true,
+                sources = state.sources.map { source ->
+                    if (source.provider.id == providerId) {
+                        source.copy(
+                            page = source.page.copy(
+                                providerId = providerId, folderId = null, loading = true, loadingMore = false,
+                            ),
+                        )
+                    } else source
+                },
+            )
+        }
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val loader = loaderOverride ?: repository.loader()
+                val pager = FilesPager(loader)
+                val loaded = pager.load(providerId, null, 1, FilesPageState(providerId = providerId))
+                if (gen != generation) return@launch
+                mutableState.update { it.withSourcePage(providerId, loaded).copy(loading = false) }
+            } catch (error: CancellationException) {
+                throw error
+            }
+        }
+    }
+
+    private fun loadCurrentPage(reset: Boolean, nextPage: Int = 1) {
+        val current = mutableState.value
+        val providerId = current.selectedProviderId
+        val folderId = current.currentFolderId
+        val gen = ++generation
+        val source = current.currentSource
+        val existing = source?.page ?: FilesPageState(providerId = providerId, folderId = folderId)
+        val targetPage = if (reset) 1 else nextPage
+        mutableState.update { state ->
+            state.copy(
+                loading = targetPage == 1,
+                loadingMore = targetPage > 1,
+                sources = state.sources.map { entry ->
+                    if (entry.provider.id == providerId) {
+                        entry.copy(
+                            page = entry.page.copy(
+                                loading = targetPage == 1,
+                                loadingMore = targetPage > 1,
+                                failure = null,
+                            ),
+                        )
+                    } else entry
+                },
+            )
+        }
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val loader = repository.loader()
+                val pager = FilesPager(loader)
+                val base = if (reset) FilesPageState(providerId = providerId, folderId = folderId) else existing
+                val loaded = pager.load(providerId, folderId, targetPage, base)
+                if (gen != generation) return@launch
+                mutableState.update {
+                    it.withSourcePage(providerId ?: "", loaded).copy(loading = false, loadingMore = false)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            }
+        }
+    }
+
+    companion object {
+        const val MAX_QUERY_LENGTH = 200
+
+        fun factory(loader: FilesLoader): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    require(modelClass.isAssignableFrom(FilesViewModel::class.java))
+                    return FilesViewModel(loader) as T
+                }
+            }
+    }
+}

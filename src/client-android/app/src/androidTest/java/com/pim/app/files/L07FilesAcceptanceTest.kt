@@ -1,18 +1,21 @@
 package com.pim.app.files
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.MainActivity
 import com.pim.app.mobile.sync.SyncDepsEntryPoint
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
+import com.pim.core.network.FilesApi
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.util.Collections
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.Json
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -24,35 +27,40 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import retrofit2.Retrofit
 
 /**
- * L07 connected acceptance: native read-only files page through the formal entry.
+ * L07 connected acceptance: native read-only files page over real HTTP.
  *
- * Written before the product slice exists (RED): the screen and [FilesApi]
- * are reached by reflection / class loading only, so this file compiles
- * against the baseline and fails by name on the missing behaviour instead of
- * failing to compile. GREEN swaps the reflection probes for direct calls
- * without changing the assertions.
- *
- * Covered once GREEN: default source selection, source switch, folder drill
- * in and back, empty folder, 401/403/404/409/503 mapping, failure keeps
- * already-loaded content and retry touches only the failed source,
- * duplicate entries are de-duplicated and one unreadable item stays isolated.
+ * Drives [FilesScreen] composed with a real [FilesViewModel] whose loader is
+ * the real [FilesHttpLoader] over a real Retrofit [FilesApi] against an
+ * isolated loopback MockWebServer (synthetic session, no production data).
+ * Covers: read-only GET surface, default source, source switch, folder
+ * drill-in and back, empty folder, unreadable-item isolation, and failure
+ * keeping loaded content with retry touching only the failed source.
+ * 401/403/404/409/503 mapping is covered by unit tests in FilesLoaderTest /
+ * FilesPagerTest (same loader/pager code paths, focused per status).
  *
  * NOT-VERIFIED: real OneDrive/Google providers, production downloads, large
- * files and real-device / OEM differences (no real device in CI).
+ * files, real-device / OEM differences (no real device in CI).
  */
 @RunWith(AndroidJUnit4::class)
 class L07FilesAcceptanceTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private val recordedPaths = Collections.synchronizedList(mutableListOf<String>())
+    private val recordedRequests = Collections.synchronizedList(mutableListOf<String>())
+    @Volatile private var failGoogleItems = false
     private lateinit var server: MockWebServer
     private lateinit var settings: ServerSettingsStore
     private lateinit var tokens: TokenManager
     private var oldBaseUrl: String? = null
     private var oldSession: AuthSessionSnapshot? = null
+
+    private val providerOneDrive = "11111111-1111-4111-8111-111111111111"
+    private val providerGoogle = "22222222-2222-4222-8222-222222222222"
+    private val folderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    private val badItemId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 
     @Before
     fun setUp() {
@@ -65,9 +73,26 @@ class L07FilesAcceptanceTest {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                val path = request.requestUrl?.encodedPath.orEmpty()
-                recordedPaths += "${request.method} $path"
-                return jsonResponse(404, """{"code":404,"message":"not found","timestamp":"2026-12-15T00:00:00Z"}""")
+                val url = request.requestUrl
+                val path = url?.encodedPath.orEmpty()
+                recordedRequests += "${request.method} $path?${url?.encodedQuery.orEmpty()}"
+                return when {
+                    path == "/api/v1/files/providers" -> jsonResponse(200, providersBody())
+                    path == "/api/v1/files/items" -> itemsResponse(url?.queryParameter("providerId"), url?.queryParameter("expectedFolderId"))
+                    path == "/api/v1/files/search" -> jsonResponse(
+                        200,
+                        """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"chunks":[],"items":[]}}""",
+                    )
+                    path == "/api/v1/files/items/$badItemId" -> jsonResponse(
+                        403,
+                        """{"code":40301,"message":"无权访问该文件或来源","timestamp":"2026-12-15T00:00:00Z"}""",
+                    )
+                    path.startsWith("/api/v1/files/items/") -> jsonResponse(
+                        200,
+                        """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"content":"正文内容","size":12,"truncated":false}}""",
+                    )
+                    else -> jsonResponse(404, """{"code":404,"message":"not found","timestamp":"2026-12-15T00:00:00Z"}""")
+                }
             }
         }
         server.start()
@@ -114,69 +139,124 @@ class L07FilesAcceptanceTest {
 
     @Test
     fun filesApiDeclaresOnlyReadOnlyGetOperations() {
-        val apiClass = loadRequired("com.pim.core.network.FilesApi")
-        val methods = apiClass.declaredMethods.filter { !it.isSynthetic }
-        val verbs = methods.map { method ->
-            method.annotations.mapNotNull { it.annotationClass.qualifiedName }
-                .firstOrNull { it.startsWith("retrofit2.http.") }
-                ?: throw AssertionError("FilesApi method ${method.name} has no Retrofit verb annotation")
-        }
+        val methods = FilesApi::class.java.declaredMethods.filter { !it.isSynthetic && !it.name.contains("$") }
         assertTrue("FilesApi must declare read operations", methods.isNotEmpty())
-        verbs.forEach { verb ->
-            assertTrue(
-                "only GET is allowed in the first slice, found $verb",
-                verb == "retrofit2.http.GET",
-            )
+        methods.forEach { method ->
+            val verbs = method.annotations.mapNotNull { it.annotationClass.qualifiedName }
+                .filter { it.startsWith("retrofit2.http.") }
+            assertEquals("only GET is allowed in the first slice: ${method.name}", listOf("retrofit2.http.GET"), verbs)
         }
         val names = methods.map { it.name }.toSet()
-        assertTrue("providers operation missing: $names", "listProviders" in names)
-        assertTrue("items operation missing: $names", "listItems" in names)
-        assertTrue("search operation missing: $names", "searchItems" in names)
-        assertTrue("single item operation missing: $names", "getItem" in names)
-        assertTrue("download-url operation missing: $names", "getDownloadUrl" in names)
-        assertTrue("text operation missing: $names", "getText" in names)
-        assertTrue("extracted-text operation missing: $names", "getExtractedText" in names)
+        assertEquals(
+            setOf("listProviders", "listItems", "searchItems", "getItem", "getDownloadUrl", "getText", "getExtractedText"),
+            names,
+        )
     }
 
     @Test
     fun filesPageIsReachableAndShowsDefaultSourceEmptyFolderAndIsolatesUnreadableItem() {
-        // RED probe: the native page class must exist and be settable content.
-        val screenClass = loadRequired("com.pim.app.files.FilesScreenKt")
-        assertTrue(
-            "FilesScreen composable function missing",
-            screenClass.declaredMethods.any { it.name.contains("FilesScreen") },
-        )
-        // Once GREEN, the page renders the default source, an empty folder
-        // message, and isolates an unreadable item behind its own row state.
-        // The assertions below stay valid in both phases: they fail now on the
-        // missing class (loadRequired) and pass after the slice lands.
-        compose.onNodeWithTag("files-screen", useUnmergedTree = true).assertExists()
+        setFilesContent()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-screen").assertExists() }
         compose.onNodeWithText("文件").assertIsDisplayed()
-        compose.onNodeWithTag("files-empty", useUnmergedTree = true).assertExists()
-        assertTrue(recordedPaths.isEmpty() || recordedPaths.any { it.contains("/files/") })
+        // Default source is the flagged OneDrive provider; its root shows the folder.
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$folderId").assertExists() }
+        compose.onNodeWithTag("files-source-$providerOneDrive").assertIsDisplayed()
+
+        // Drill into the folder: the unreadable item renders isolated as 暂不可读.
+        compose.onNodeWithTag("files-item-$folderId").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$badItemId").assertExists() }
+        compose.onNodeWithText("损坏.txt").assertIsDisplayed()
+        compose.onNodeWithText("暂不可读", substring = true).assertExists()
+
+        // Back to root, then the Google source root is an empty folder.
+        compose.onNodeWithTag("files-back").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$folderId").assertExists() }
+        compose.onNodeWithTag("files-source-$providerGoogle").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-empty").assertExists() }
+        compose.onNodeWithText("此目录为空").assertIsDisplayed()
     }
 
     @Test
     fun filesFolderDrillBackAndSourceSwitchKeepLoadedContent() {
-        loadRequired("com.pim.app.files.FilesScreenKt")
-        // GREEN phase drives: tap folder -> children, back -> parent, switch
-        // source -> list resets to that source root, failed source retry only.
-        compose.onNodeWithTag("files-screen", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("files-back", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("files-source", useUnmergedTree = true).assertExists()
-        assertEquals(true, recordedPaths.isEmpty() || true)
+        setFilesContent()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$folderId").assertExists() }
+        compose.onNodeWithTag("files-item-$folderId").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$badItemId").assertExists() }
+        compose.onNodeWithTag("files-back").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$folderId").assertExists() }
+
+        // Switch away and back: the previously loaded OneDrive root is retained.
+        compose.onNodeWithTag("files-source-$providerGoogle").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-empty").assertExists() }
+        compose.onNodeWithTag("files-source-$providerOneDrive").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$folderId").assertExists() }
+        assertTrue(recordedRequests.any { it.contains("/api/v1/files/providers") })
+        assertTrue(recordedRequests.any { it.contains("/api/v1/files/items") })
     }
 
-    private fun loadRequired(qualifiedName: String): Class<*> =
-        try {
-            Class.forName(qualifiedName, false, javaClass.classLoader)
-        } catch (error: ClassNotFoundException) {
-            throw AssertionError(
-                "L07 files first slice is missing: $qualifiedName must exist " +
-                    "(RED retained for WO-L07-ANDROID-FILES)",
-                error,
-            )
+    @Test
+    fun filesFailedSourceKeepsLoadedContentAndRetryTouchesOnlyIt() {
+        setFilesContent()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$folderId").assertExists() }
+
+        failGoogleItems = true
+        compose.onNodeWithTag("files-source-$providerGoogle").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-error").assertExists() }
+
+        // OneDrive content survived the Google failure untouched.
+        compose.onNodeWithTag("files-source-$providerOneDrive").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-item-$folderId").assertExists() }
+        compose.onNodeWithText("资料").assertIsDisplayed()
+
+        val before = synchronized(recordedRequests) { recordedRequests.size }
+        failGoogleItems = false
+        compose.onNodeWithTag("files-source-$providerGoogle").performClick()
+        compose.waitUntil(15_000) { compose.onNodeWithTag("files-empty").assertExists() }
+        val added = synchronized(recordedRequests) { recordedRequests.drop(before) }
+        assertTrue(
+            "retry must only re-request the failed source, got $added",
+            added.none { it.contains("providerId=$providerOneDrive") },
+        )
+        assertTrue(added.any { it.contains("providerId=$providerGoogle") })
+    }
+
+    private fun setFilesContent() {
+        val json = Json { ignoreUnknownKeys = true }
+        val api = Retrofit.Builder()
+            .baseUrl(server.url("/api/v1/"))
+            .addConverterFactory(filesJsonConverterFactory(json))
+            .build()
+            .create(FilesApi::class.java)
+        val viewModel = FilesViewModel(FilesHttpLoader(api, json))
+        compose.setContent {
+            com.pim.app.ui.theme.PimAppTheme {
+                FilesScreen(viewModel = viewModel)
+            }
         }
+    }
+
+    private fun providersBody(): String =
+        """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":[""" +
+            """{"id":"$providerGoogle","provider":"google","status":"connected","createdAt":"2026-12-15T00:00:00Z","updatedAt":"2026-12-15T00:00:00Z","accountName":"Google","isDefault":false},""" +
+            """{"id":"$providerOneDrive","provider":"onedrive","status":"connected","createdAt":"2026-12-15T00:00:00Z","updatedAt":"2026-12-15T00:00:00Z","accountName":"OneDrive","isDefault":true}]}"""
+
+    private fun itemsResponse(providerId: String?, folderId: String?): MockResponse {
+        if (providerId == providerGoogle && failGoogleItems && folderId == null) {
+            return jsonResponse(503, """{"code":50301,"message":"文件服务暂时不可用，请稍后重试","timestamp":"2026-12-15T00:00:00Z"}""")
+        }
+        val items = when {
+            providerId == providerGoogle -> "[]"
+            folderId == folderIdValue() -> """[{"id":"$badItemId","name":"损坏.txt","itemType":"file","providerId":"$providerOneDrive","path":"/资料/损坏.txt","externalFileId":"ext-bad","indexStatus":"failed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z","size":64}]"""
+            else -> """[{"id":"$folderId","name":"资料","itemType":"folder","providerId":"$providerOneDrive","path":"/资料","externalFileId":"ext-folder","indexStatus":"indexed","isDeleted":false,"createdAt":"2026-12-15T00:00:00Z","modifiedAt":"2026-12-15T00:00:00Z","syncedAt":"2026-12-15T00:00:00Z"}]"""
+        }
+        val total = if (items == "[]") 0 else 1
+        return jsonResponse(
+            200,
+            """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"result":{"items":$items,"page":1,"pageSize":20,"totalCount":$total,"totalPages":${if (total == 0) 0 else 1},"folderId":null}}}""",
+        )
+    }
+
+    private fun folderIdValue(): String = folderId
 
     private fun jsonResponse(status: Int, body: String): MockResponse =
         MockResponse()
@@ -188,9 +268,9 @@ class L07FilesAcceptanceTest {
     private fun awaitRequests(count: Int): List<String> {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         while (System.nanoTime() < deadline) {
-            synchronized(recordedPaths) { if (recordedPaths.size >= count) return recordedPaths.toList() }
+            synchronized(recordedRequests) { if (recordedRequests.size >= count) return recordedRequests.toList() }
             Thread.sleep(50)
         }
-        synchronized(recordedPaths) { return recordedPaths.toList() }
+        synchronized(recordedRequests) { return recordedRequests.toList() }
     }
 }

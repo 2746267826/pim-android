@@ -28,7 +28,7 @@ class FilesViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** Test seam: drive the view model from a fake [FilesLoader] without Hilt. */
-    constructor(loader: FilesLoader) : this(FilesRepository.withLoader(loader))
+    internal constructor(loader: FilesLoader) : this(FilesRepository.withLoader(loader))
 
     private val mutableState = MutableStateFlow(FilesUiState())
     val state: StateFlow<FilesUiState> = mutableState.asStateFlow()
@@ -324,7 +324,7 @@ class FilesViewModel @Inject constructor(
     companion object {
         const val MAX_QUERY_LENGTH = 200
 
-        fun factory(loader: FilesLoader): ViewModelProvider.Factory =
+        internal fun factory(loader: FilesLoader): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {

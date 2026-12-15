@@ -42,7 +42,7 @@ class FilesRepository private constructor(
 
     companion object {
 
-        fun withLoader(loader: FilesLoader): FilesRepository = FilesRepository({ loader })
+        internal fun withLoader(loader: FilesLoader): FilesRepository = FilesRepository({ loader })
     }
 }
 

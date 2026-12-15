@@ -10,7 +10,7 @@ import com.pim.core.contract.FileItemDto
  * failed page keeps every already-loaded item and retries only that page —
  * and, at source level, only the failed source (see [FilesViewModel]).
  */
-class FilesPager(
+internal class FilesPager(
     private val loader: FilesLoader,
     private val pageSize: Int = DEFAULT_PAGE_SIZE,
 ) {

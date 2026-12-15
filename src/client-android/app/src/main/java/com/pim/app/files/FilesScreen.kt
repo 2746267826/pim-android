@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,6 +45,7 @@ import com.pim.core.contract.FileItemDto
  * and by that successor. No upload/delete/move/rename/share/write actions
  * exist here.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun FilesScreen(
     modifier: Modifier = Modifier,
@@ -65,6 +66,7 @@ fun FilesScreen(
     )
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilesContent(
     state: FilesUiState,
@@ -235,7 +237,7 @@ internal fun FilesContent(
         }
 
         state.detailItem?.let { item ->
-            HorizontalDivider()
+            Divider()
             Text(item.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("files-detail-title"))
             Text(item.path, style = MaterialTheme.typography.bodyMedium)
             item.mimeType?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

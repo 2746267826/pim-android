@@ -13,7 +13,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 
-internal fun interface FilesLoader {
+internal interface FilesLoader {
     suspend fun providers(): List<FileProviderDto>
 
     suspend fun list(providerId: String?, folderId: String?, page: Int, pageSize: Int): FilesListPage

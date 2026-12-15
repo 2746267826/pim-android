@@ -15,7 +15,6 @@ import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.util.Collections
 import java.util.concurrent.TimeUnit
-import kotlinx.serialization.json.Json
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -27,7 +26,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import retrofit2.Retrofit
 
 /**
  * L07 connected acceptance: native read-only files page over real HTTP.
@@ -221,16 +219,12 @@ class L07FilesAcceptanceTest {
     }
 
     private fun setFilesContent() {
-        val json = Json { ignoreUnknownKeys = true }
-        val api = Retrofit.Builder()
-            .baseUrl(server.url("/api/v1/"))
-            .addConverterFactory(filesJsonConverterFactory(json))
-            .build()
-            .create(FilesApi::class.java)
-        val viewModel = FilesViewModel(FilesHttpLoader(api, json))
+        // Real Hilt graph: FilesRepository builds its Retrofit FilesApi from
+        // the configured server URL (the loopback MockWebServer set in setUp)
+        // on the shared authenticated OkHttp stack.
         compose.setContent {
             com.pim.app.ui.theme.PimAppTheme {
-                FilesScreen(viewModel = viewModel)
+                FilesScreen()
             }
         }
     }

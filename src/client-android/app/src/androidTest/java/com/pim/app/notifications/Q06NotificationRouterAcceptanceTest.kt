@@ -55,10 +55,14 @@ import org.junit.runner.RunWith
  * object); offline retry routing; rejection of unknown actions to the confirmations
  * index; dispatcher failure propagation without retry; duplicate delivery.
  *
- * Duplicate delivery is retained RED: the receiver keeps no deduplication state, so the
- * same action delivered twice executes twice. The test asserts execute-once and is
- * expected to fail by name until a separately declared product fix lands; fixing it is
- * out of this slice, which writes only this file.
+ * Duplicate delivery asserts execute-once against the receiver's in-process dedupe:
+ * only the ExecuteOnline path is deduplicated, keyed by deviceId (existing extras with
+ * the default fallback), action, riskLevel, confirmationId, relatedObjectType and
+ * relatedObjectId. The key is claimed atomically before dispatch and recorded as
+ * executed only after the endpoint send succeeds; a failed send releases the claim so a
+ * later duplicate delivery may try again. The counterexamples below prove that changing
+ * any single key element still executes. Deduplication is in-process only: it does not
+ * survive process restart and claims no cross-process guarantee.
  *
  * NOT-VERIFIED: real vendor push delivery and OEM differences (no real device), and
  * any server-side idempotency in pim-api. Location-action branches of the receiver
@@ -291,6 +295,110 @@ class Q06NotificationRouterAcceptanceTest {
         val routed = awaitShellRoute(shellBaseline)
         assertEquals("/confirmations", routed.route)
         assertEquals("unknown actions must not reach the endpoint", 0, requestCount())
+    }
+
+    @Test
+    fun distinctDedupeKeyElementsEachExecuteOnce() {
+        val deviceId = "q06-distinct-device-1"
+
+        deliverNotificationAction(
+            action = "dismiss",
+            riskLevel = "L1LowRiskAction",
+            relatedObjectType = "task",
+            relatedObjectId = "q06-task-distinct",
+            isOnline = true,
+            deviceId = deviceId,
+        )
+        awaitCondition("first distinct-key POST to arrive") { requestCount() >= 1 }
+
+        deliverNotificationAction(
+            action = "snooze",
+            riskLevel = "L1LowRiskAction",
+            relatedObjectType = "task",
+            relatedObjectId = "q06-task-distinct",
+            isOnline = true,
+            deviceId = deviceId,
+        )
+        val afterAction = awaitStableRequestCount(minimum = 2)
+        assertEquals(
+            "a different action must not be swallowed by deduplication",
+            2,
+            afterAction,
+        )
+
+        deliverNotificationAction(
+            action = "dismiss",
+            riskLevel = "L1LowRiskAction",
+            relatedObjectType = "task",
+            relatedObjectId = "q06-task-distinct",
+            confirmationId = "q06-conf-distinct",
+            isOnline = true,
+            deviceId = deviceId,
+        )
+        val afterConfirmation = awaitStableRequestCount(minimum = 3)
+        assertEquals(
+            "a different confirmationId must not be swallowed by deduplication",
+            3,
+            afterConfirmation,
+        )
+
+        deliverNotificationAction(
+            action = "dismiss",
+            riskLevel = "L1LowRiskAction",
+            relatedObjectType = "note",
+            relatedObjectId = "q06-task-distinct",
+            isOnline = true,
+            deviceId = deviceId,
+        )
+        val afterRelatedType = awaitStableRequestCount(minimum = 4)
+        assertEquals(
+            "a different relatedObjectType must not be swallowed by deduplication",
+            4,
+            afterRelatedType,
+        )
+
+        deliverNotificationAction(
+            action = "dismiss",
+            riskLevel = "L1LowRiskAction",
+            relatedObjectType = "task",
+            relatedObjectId = "q06-task-distinct-other",
+            isOnline = true,
+            deviceId = deviceId,
+        )
+        val afterRelatedId = awaitStableRequestCount(minimum = 5)
+        assertEquals(
+            "a different relatedObjectId must not be swallowed by deduplication",
+            5,
+            afterRelatedId,
+        )
+
+        deliverNotificationAction(
+            action = "dismiss",
+            riskLevel = "L0NoRisk",
+            relatedObjectType = "task",
+            relatedObjectId = "q06-task-distinct",
+            isOnline = true,
+            deviceId = deviceId,
+        )
+        val afterRiskLevel = awaitStableRequestCount(minimum = 6)
+        assertEquals(
+            "a different riskLevel must not be swallowed by deduplication",
+            6,
+            afterRiskLevel,
+        )
+
+        deliverNotificationAction(
+            action = "open",
+            riskLevel = "L1LowRiskAction",
+            isOnline = true,
+            deviceId = deviceId,
+        )
+        val afterEmptyShape = awaitStableRequestCount(minimum = 7)
+        assertEquals(
+            "empty confirmationId and empty related object must stay executable",
+            7,
+            afterEmptyShape,
+        )
     }
 
     @Test

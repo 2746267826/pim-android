@@ -16,6 +16,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 @AndroidEntryPoint
 class NotificationActionReceiver : BroadcastReceiver() {
@@ -77,17 +78,34 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
         when (route) {
             NotificationRoute.ExecuteOnline -> {
+                val deviceId = notificationDeviceId(intent)
+                val dedupeKey = ExecuteOnceKey(
+                    deviceId = deviceId,
+                    action = action,
+                    riskLevel = riskLevel,
+                    confirmationId = confirmationId,
+                    relatedObjectType = relatedObjectType,
+                    relatedObjectId = relatedObjectId
+                )
+                if (!claimedKeys.add(dedupeKey)) {
+                    return
+                }
+                val apiService = apiClientProvider.apiService()
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        EndpointNotificationActionDispatcher(apiClientProvider.apiService()).execute(
-                            deviceId = notificationDeviceId(intent),
+                        EndpointNotificationActionDispatcher(apiService).execute(
+                            deviceId = deviceId,
                             action = action,
                             riskLevel = riskLevel,
                             confirmationId = confirmationId,
                             relatedObjectType = relatedObjectType,
                             relatedObjectId = relatedObjectId
                         )
+                        executedKeys.add(dedupeKey)
+                    } catch (throwable: Throwable) {
+                        claimedKeys.remove(dedupeKey)
+                        throw throwable
                     } finally {
                         pending.finish()
                     }
@@ -108,6 +126,15 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
     }
 
+    private data class ExecuteOnceKey(
+        val deviceId: String,
+        val action: String,
+        val riskLevel: String,
+        val confirmationId: String?,
+        val relatedObjectType: String?,
+        val relatedObjectId: String?
+    )
+
     companion object {
         const val EXTRA_ACTION = "com.pim.app.extra.ACTION"
         const val EXTRA_RISK_LEVEL = "com.pim.app.extra.RISK_LEVEL"
@@ -116,6 +143,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val EXTRA_RELATED_OBJECT_ID = "com.pim.app.extra.RELATED_OBJECT_ID"
         const val EXTRA_ONLINE = "com.pim.app.extra.ONLINE"
         const val EXTRA_DEVICE_ID = "com.pim.app.extra.DEVICE_ID"
+
+        private val claimedKeys: MutableSet<ExecuteOnceKey> = ConcurrentHashMap.newKeySet()
+        private val executedKeys: MutableSet<ExecuteOnceKey> = ConcurrentHashMap.newKeySet()
 
         private fun notificationDeviceId(intent: Intent): String =
             intent.getStringExtra(EXTRA_DEVICE_ID)

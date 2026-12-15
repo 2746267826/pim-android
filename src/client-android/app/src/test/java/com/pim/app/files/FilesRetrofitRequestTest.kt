@@ -56,7 +56,7 @@ class FilesRetrofitRequestTest {
             )
         )
         api.listItems(providerId = "p1", page = 2, pageSize = 20, expectedFolderId = "folder-1")
-        val url = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS).requestUrl)
+        val url = checkNotNull(checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)).requestUrl)
         assertEquals("/api/v1/files/items", url.encodedPath)
         assertEquals("p1", url.queryParameter("providerId"))
         assertEquals("2", url.queryParameter("page"))
@@ -69,18 +69,18 @@ class FilesRetrofitRequestTest {
     fun `search and single item and download-url and text paths`() = runBlocking {
         server.enqueue(json(200, """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"chunks":[],"items":[]}}"""))
         api.searchItems(q = "季度", providerId = "p1", page = 1, pageSize = 20)
-        var url = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS).requestUrl)
+        var url = checkNotNull(checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)).requestUrl)
         assertEquals("/api/v1/files/search", url.encodedPath)
         assertEquals("季度", url.queryParameter("q"))
 
         server.enqueue(json(200, """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"url":"https://example.test/dl"}}"""))
         api.getDownloadUrl("file-1")
-        url = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS).requestUrl)
+        url = checkNotNull(checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)).requestUrl)
         assertEquals("/api/v1/files/items/file-1/download-url", url.encodedPath)
 
         server.enqueue(json(200, """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"content":"正文","size":6,"truncated":false}}"""))
         val text = api.getText("file-1")
-        url = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS).requestUrl)
+        url = checkNotNull(checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)).requestUrl)
         assertEquals("/api/v1/files/items/file-1/text", url.encodedPath)
         assertEquals("正文", text.data?.content)
     }

@@ -37,7 +37,7 @@ class FilesViewModelTest {
         val folder = testItem("folder-1", name = "资料", itemType = "folder")
         val child = testItem("child-1", name = "季度.txt")
         val loader = RecordingLoader(
-            providers = listOf(
+            providerList = listOf(
                 testProvider(id = "22222222-2222-4222-8222-222222222222", name = "Google", isDefault = false),
                 testProvider(isDefault = true),
             ),
@@ -68,7 +68,7 @@ class FilesViewModelTest {
     fun `failed source keeps loaded content and retry touches only that source`() = runTest(dispatcher) {
         val good = testItem("good-1", name = "正常.txt")
         val loader = RecordingLoader(
-            providers = listOf(
+            providerList = listOf(
                 testProvider(id = "p-good", name = "好来源", isDefault = true),
                 testProvider(id = "p-bad", name = "坏来源", isDefault = false),
             ),
@@ -104,7 +104,7 @@ class FilesViewModelTest {
 
     @Test
     fun `search submits query and empty folder state is distinct`() = runTest(dispatcher) {
-        val loader = RecordingLoader(providers = listOf(testProvider()))
+        val loader = RecordingLoader(providerList = listOf(testProvider()))
         loader.pages[null to 1] = FilesListPage(emptyList(), 1, 20, 0, 0)
         loader.searchResults = listOf(testItem("hit-1", name = "命中.txt"))
 
@@ -123,7 +123,7 @@ class FilesViewModelTest {
     fun `unreadable item detail failure stays isolated from list`() = runTest(dispatcher) {
         val good = testItem("good-1", name = "正常.txt")
         val bad = testItem("bad-1", name = "损坏.txt", indexStatus = "failed")
-        val loader = RecordingLoader(providers = listOf(testProvider()))
+        val loader = RecordingLoader(providerList = listOf(testProvider()))
         loader.pages[null to 1] = FilesListPage(listOf(good, bad), 1, 20, 2, 1)
         loader.itemFailures["bad-1"] = FilesFailure(message = "无权访问该文件或来源", httpStatus = 403)
 

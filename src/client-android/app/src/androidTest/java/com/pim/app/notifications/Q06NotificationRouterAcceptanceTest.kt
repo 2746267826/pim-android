@@ -170,7 +170,7 @@ class Q06NotificationRouterAcceptanceTest {
 
     @Test
     @Suppress("DEPRECATION")
-    fun `manifest declares notification receiver as non-exported formal entry`() {
+    fun manifestDeclaresNotificationReceiverAsNonExportedFormalEntry() {
         val info = context.packageManager.getReceiverInfo(
             ComponentName(context, NotificationActionReceiver::class.java),
             0,
@@ -184,7 +184,7 @@ class Q06NotificationRouterAcceptanceTest {
     }
 
     @Test
-    fun `low risk online broadcast arrives at receiver and posts notification action`() {
+    fun lowRiskOnlineBroadcastArrivesAtReceiverAndPostsNotificationAction() {
         val shellBaseline = shellIntents().size
 
         deliverNotificationAction(
@@ -224,7 +224,7 @@ class Q06NotificationRouterAcceptanceTest {
     }
 
     @Test
-    fun `high risk broadcast opens confirmation detail and never posts`() {
+    fun highRiskBroadcastOpensConfirmationDetailAndNeverPosts() {
         val shellBaseline = shellIntents().size
 
         deliverNotificationAction(
@@ -260,7 +260,7 @@ class Q06NotificationRouterAcceptanceTest {
     }
 
     @Test
-    fun `offline low risk broadcast retries via shell entry and never posts`() {
+    fun offlineLowRiskBroadcastRetriesViaShellEntryAndNeverPosts() {
         val shellBaseline = shellIntents().size
 
         deliverNotificationAction(
@@ -278,7 +278,7 @@ class Q06NotificationRouterAcceptanceTest {
     }
 
     @Test
-    fun `unknown action broadcast opens confirmations index and never posts`() {
+    fun unknownActionBroadcastOpensConfirmationsIndexAndNeverPosts() {
         val shellBaseline = shellIntents().size
 
         deliverNotificationAction(
@@ -294,7 +294,7 @@ class Q06NotificationRouterAcceptanceTest {
     }
 
     @Test
-    fun `duplicate delivery of same notification action executes once - RED retained`() {
+    fun duplicateDeliveryOfSameNotificationActionExecutesOnceRedRetained() {
         deliverNotificationAction(
             action = "dismiss",
             riskLevel = "L1LowRiskAction",
@@ -324,7 +324,7 @@ class Q06NotificationRouterAcceptanceTest {
     }
 
     @Test
-    fun `dispatcher propagates sender failure without retrying`() {
+    fun dispatcherPropagatesSenderFailureWithoutRetrying() {
         val calls = AtomicInteger(0)
         val dispatcher = EndpointNotificationActionDispatcher { _, _ ->
             calls.incrementAndGet()

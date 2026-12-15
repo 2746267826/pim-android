@@ -12,6 +12,7 @@ import com.pim.app.mobile.sync.SyncDepsEntryPoint
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.FilesApi
+import com.pim.core.network.applyPimApiTimeouts
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.util.Collections

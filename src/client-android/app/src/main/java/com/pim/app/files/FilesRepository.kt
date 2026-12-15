@@ -38,11 +38,11 @@ class FilesRepository private constructor(
         FilesHttpLoader(api, json)
     })
 
-    internal fun loader(): FilesLoader = loaderFactory()
+    fun loader(): FilesLoader = loaderFactory()
 
     companion object {
 
-        internal fun withLoader(loader: FilesLoader): FilesRepository = FilesRepository({ loader })
+        fun withLoader(loader: FilesLoader): FilesRepository = FilesRepository({ loader })
     }
 }
 
@@ -51,7 +51,7 @@ class FilesRepository private constructor(
  * converter is a core-only compile dependency, so this slice dispatches
  * explicitly on the six response types it declares.
  */
-internal fun filesJsonConverterFactory(json: Json): Converter.Factory = object : Converter.Factory() {
+fun filesJsonConverterFactory(json: Json): Converter.Factory = object : Converter.Factory() {
     override fun responseBodyConverter(
         type: Type,
         annotations: Array<out Annotation>,

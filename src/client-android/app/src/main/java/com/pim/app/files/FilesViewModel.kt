@@ -28,7 +28,7 @@ class FilesViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** Test seam: drive the view model from a fake [FilesLoader] without Hilt. */
-    internal constructor(loader: FilesLoader) : this(FilesRepository.withLoader(loader))
+    constructor(loader: FilesLoader) : this(FilesRepository.withLoader(loader))
 
     private val mutableState = MutableStateFlow(FilesUiState())
     val state: StateFlow<FilesUiState> = mutableState.asStateFlow()

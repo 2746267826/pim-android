@@ -13,7 +13,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 
-internal interface FilesLoader {
+interface FilesLoader {
     suspend fun providers(): List<FileProviderDto>
 
     suspend fun list(providerId: String?, folderId: String?, page: Int, pageSize: Int): FilesListPage
@@ -35,7 +35,7 @@ internal interface FilesLoader {
  * from the first page), 503 unavailable (retryable); other statuses keep
  * their code in the message.
  */
-internal class FilesHttpLoader(
+class FilesHttpLoader(
     private val api: FilesApi,
     private val json: Json,
     private val checkCurrent: () -> Unit = {},

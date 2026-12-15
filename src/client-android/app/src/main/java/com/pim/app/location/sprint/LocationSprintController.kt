@@ -420,7 +420,8 @@ class LocationSprintController @Inject constructor(
         scheduleLowFrequency = context.scheduleLowFrequency,
         motionSignal = context.motionSignal,
         speedMetersPerSecond = speedMetersPerSecond,
-        bearingDegrees = bearingDegrees
+        bearingDegrees = bearingDegrees,
+        isMock = isMock
     )
 
     companion object {

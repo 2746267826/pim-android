@@ -829,7 +829,8 @@ class LocationAcquisitionCoordinator @Inject constructor(
         motionSignal = context?.motionSignal ?: "Unknown",
         speedMetersPerSecond = speedMetersPerSecond,
         bearingDegrees = bearingDegrees,
-        elapsedRealtimeNanos = elapsedRealtimeNanos
+        elapsedRealtimeNanos = elapsedRealtimeNanos,
+        isMock = isMock
     )
 
     private fun RawLocationFix.toSnapshot(): LocationSnapshot = LocationSnapshot(
@@ -842,7 +843,8 @@ class LocationAcquisitionCoordinator @Inject constructor(
         speedMetersPerSecond = speedMetersPerSecond,
         bearingDegrees = bearingDegrees,
         timeMillis = recordedAtMillis,
-        elapsedRealtimeNanos = elapsedRealtimeNanos
+        elapsedRealtimeNanos = elapsedRealtimeNanos,
+        isMock = isMock
     )
 
     private companion object {

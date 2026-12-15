@@ -15,6 +15,9 @@ import com.pim.app.location.quality.PendingAltitudeFix
 import com.pim.app.location.quality.QualityAcceptedLocation
 import com.pim.app.location.quality.QualityDecision
 import com.pim.app.location.quality.RawLocationFix
+import com.pim.app.location.passive.PassiveFix
+import com.pim.app.location.passive.PassiveLocationProcessor
+import com.pim.app.status.StatusDisplayText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -36,14 +39,19 @@ import org.junit.runner.RunWith
  * - 精度：缺失 / >= 30 米 / 非有限 -> Drop，原因精确匹配；
  * - 海拔：缺失时 WaitForAltitude，在限时前不接受；限时到达后以空海拔 +
  *   `altitude-missing-timeout` 标记接受（产品既有语义，不是 Drop）；
- * - 陈旧与不可信来源：**RED（具名保留，见下方两条 RED 用例）**。当前质量门
- *   只约束精度与海拔等待，对样本年龄与 provider 字符串不拦截、不给原因编码；
- *   平台 mock 标记在 `Location -> LocationSnapshot -> RawLocationFix` 映射中亦未保留。
- *   本单零产品改动，陈旧 / 可信两维按任务书先保留 RED、回 Android 负责人申请扩位：
- *   拟在同一道门增加年龄上限与可信来源校验，并登记互不重叠的原因编码
- *   `stale-location` / `untrusted-location-source`（最终编码以扩位单确认为准）。
+ * - 陈旧（P01 扩位裁决）：质量门不新增陈旧年龄 Drop；陈旧边界由既有
+ *   [LocationAcquisitionEngine] 会话开始时刻承担（开始前的候选不交付），
+ *   本文件以引擎桩源断言该边界，并断言单凭年龄老不触发质量门 Drop；
+ * - 不可信来源（P01 扩位裁决）：平台 mock 标记按
+ *   `Location.isFromMockProvider -> Location.toSnapshot() -> LocationSnapshot.isMock
+ *   -> RawLocationFix.isMock` 贯通，质量门以 `untrusted-location-source` Drop；
+ *   禁止按 provider 字符串判定（provider=mock 但标记 false 必须接受，
+ *   provider 看似正常但标记 true 必须拒绝）。被动源无平台标记时默认 false，
+ *   被动 mock 标记经 [PassiveLocationProcessor] 以
+ *   `passive-untrusted-location-source` 留痕。`ForegroundLocationService` 的一条
+ *   样本映射不在本单写位内、未贯通，登记为未完成路径（见 PR 正文）。
  *
- * 合成变异自检：放宽门槛、吞掉拒绝原因、忽略陈旧 / 可信维度的替身决策必须被
+ * 合成变异自检：放宽门槛、吞掉拒绝原因、忽略可信维度的替身决策必须被
  * 同一组断言辅助函数抓住，避免空断言。
  *
  * 本文件不依赖真实 GPS、权限或设备能力（全部合成样本 + 假时钟），可在无条件
@@ -200,14 +208,15 @@ class P01AndroidLocationAcceptanceTest {
         assertEquals(setOf(FLAG_ALTITUDE_MISSING_TIMEOUT), accepted.single().qualityFlags)
     }
 
-    // ---- 采集引擎：会话开始前的陈旧候选不交付（既有链路partial覆盖，无原因留痕） ----
+    // ---- 采集引擎：会话开始前的陈旧候选不交付（扩位裁决下陈旧维度的既有承担点） ----
 
     @Test
     fun engineDoesNotDeliverSampleRecordedBeforeSessionStart() = runBlocking {
         val stale = snapshot(timeMillis = BASE_TIME_MILLIS - 60_000L)
+        val atSessionStart = snapshot(timeMillis = BASE_TIME_MILLIS)
         val fresh = snapshot(timeMillis = BASE_TIME_MILLIS + 1_000L)
         val engine = LocationAcquisitionEngine(
-            StubLocationUpdateSource(listOf(stale, fresh))
+            StubLocationUpdateSource(listOf(stale, atSessionStart, fresh))
         )
         val delivered = mutableListOf<LocationSnapshot>()
 
@@ -222,16 +231,18 @@ class P01AndroidLocationAcceptanceTest {
             onCandidate = { delivered += it }
         )
 
-        assertEquals(listOf(fresh), delivered)
+        // 边界：早于开始时刻的不交付；恰等于开始时刻与之后均交付。
+        assertEquals(listOf(atSessionStart, fresh), delivered)
         assertEquals(fresh, result.bestLocation)
         assertEquals(LocationEngineCompletion.TimedOut, result.completion)
     }
 
-    // ---- RED：陈旧维度（产品缺口，具名保留，见类注释扩位说明） ----
+    // ---- 陈旧维度（裁决：质量门不做年龄 Drop，年龄老本身不触发 Drop） ----
 
     @Test
-    fun RED_staleSampleRejectedWithDistinctReason() {
-        // 精度与海拔均合格，唯一不合格维度是年龄（记录于 1 小时前、此刻才判定）。
+    fun oldSampleAloneIsNotDroppedByQualityGatePerRuling() {
+        // 精度、海拔与可信标记均合格，唯一异常是年龄（记录于 1 小时前、此刻才判定）。
+        // 裁决明文不在质量门新增陈旧年龄 Drop；陈旧拦截由引擎会话边界承担（见上）。
         val staleFix = fix(
             horizontalAccuracyMeters = 12f,
             altitudeMeters = 12.5,
@@ -239,30 +250,97 @@ class P01AndroidLocationAcceptanceTest {
             recordedAtMillis = BASE_TIME_MILLIS
         )
 
-        expectDrop(
+        assertAcceptNow(
             decision = gate.evaluate(
                 staleFix,
                 nowMillis = BASE_TIME_MILLIS + 3_600_000L
             ),
-            expectedReason = REASON_STALE_LOCATION
+            expectedAltitudeMeters = 12.5
         )
     }
 
-    // ---- RED：来源可信维度（产品缺口，具名保留，见类注释扩位说明） ----
+    // ---- 来源可信维度：只认平台 mock 标记，不认 provider 字符串 ----
 
     @Test
-    fun RED_untrustedSourceRejectedWithDistinctReason() {
-        // 精度、海拔与年龄均合格，唯一不合格维度是来源（mock 提供方）。
-        val untrustedFix = fix(
-            horizontalAccuracyMeters = 12f,
-            altitudeMeters = 12.5,
-            provider = "mock",
-            recordedAtMillis = BASE_TIME_MILLIS
-        )
-
+    fun untrustedMockFlagRejectedWithDistinctReasonRegardlessOfProviderString() {
+        // 精度、海拔均合格，唯一不合格维度是平台 mock 标记（provider 仍写作 gps）。
         expectDrop(
-            decision = gate.evaluate(untrustedFix, nowMillis = BASE_TIME_MILLIS),
+            decision = gate.evaluate(
+                fix(
+                    horizontalAccuracyMeters = 12f,
+                    altitudeMeters = 12.5,
+                    provider = "gps",
+                    recordedAtMillis = BASE_TIME_MILLIS,
+                    isMock = true
+                ),
+                nowMillis = BASE_TIME_MILLIS
+            ),
             expectedReason = REASON_UNTRUSTED_SOURCE
+        )
+        // provider 字符串写 mock、但平台标记为 false：不得按字符串判定，须接受。
+        assertAcceptNow(
+            decision = gate.evaluate(
+                fix(
+                    horizontalAccuracyMeters = 12f,
+                    altitudeMeters = 12.5,
+                    provider = "mock",
+                    recordedAtMillis = BASE_TIME_MILLIS,
+                    isMock = false
+                ),
+                nowMillis = BASE_TIME_MILLIS
+            ),
+            expectedAltitudeMeters = 12.5
+        )
+    }
+
+    @Test
+    fun passiveMockFlagIsDroppedAndPassiveDefaultIsNotMock() = runBlocking {
+        val droppedReasons = mutableListOf<String>()
+        val processor = PassiveLocationProcessor(qualityGate = gate)
+        processor.onDrop = { _, reason -> droppedReasons += reason }
+
+        // 被动源一旦带上平台 mock 标记，须以被动专属编码留痕拒绝（不误归精度）。
+        val mockResult = processor.handle(
+            PassiveFix(
+                latitude = 31.230416,
+                longitude = 121.473701,
+                horizontalAccuracyMeters = 12f,
+                altitudeMeters = 12.5,
+                provider = "gps",
+                recordedAtMillis = BASE_TIME_MILLIS,
+                isMock = true
+            )
+        )
+        assertNull(mockResult)
+        assertEquals(listOf(REASON_PASSIVE_UNTRUSTED_SOURCE), droppedReasons)
+
+        // 被动源无平台标记时默认 false：即使 provider 字符串写作 mock 也照常接受。
+        val defaultResult = processor.handle(
+            PassiveFix(
+                latitude = 31.230416,
+                longitude = 121.473701,
+                horizontalAccuracyMeters = 12f,
+                altitudeMeters = 12.5,
+                provider = "mock",
+                recordedAtMillis = BASE_TIME_MILLIS + 60_000L
+            )
+        )
+        assertEquals(
+            BASE_TIME_MILLIS + 60_000L,
+            defaultResult?.accepted?.fix?.recordedAtMillis
+        )
+        assertEquals(listOf(REASON_PASSIVE_UNTRUSTED_SOURCE), droppedReasons)
+    }
+
+    @Test
+    fun untrustedDropReasonsHaveChineseDisplayLabels() {
+        assertEquals(
+            "定位来源不可信",
+            StatusDisplayText.droppedReason(REASON_UNTRUSTED_SOURCE)
+        )
+        assertEquals(
+            "被动定位来源不可信",
+            StatusDisplayText.droppedReason(REASON_PASSIVE_UNTRUSTED_SOURCE)
         )
     }
 
@@ -310,27 +388,15 @@ class P01AndroidLocationAcceptanceTest {
     }
 
     @Test
-    fun mutatedIgnoredStaleAndUntrustedDimensionsAreCaught() {
-        val staleFix = fix(
-            horizontalAccuracyMeters = 12f,
-            altitudeMeters = 12.5,
-            recordedAtMillis = BASE_TIME_MILLIS
-        )
+    fun mutatedIgnoredUntrustedDimensionIsCaught() {
         val untrustedFix = fix(
             horizontalAccuracyMeters = 12f,
             altitudeMeters = 12.5,
-            provider = "mock",
-            recordedAtMillis = BASE_TIME_MILLIS
+            provider = "gps",
+            recordedAtMillis = BASE_TIME_MILLIS,
+            isMock = true
         )
-        // 替身决策模拟"门对该维度不设防、直接接受"；辅助函数必须拒绝放行。
-        val staleError = catchAssertionError {
-            expectDrop(
-                QualityDecision.AcceptNow(acceptedOf(staleFix)),
-                REASON_STALE_LOCATION
-            )
-        }
-        assertTrue(staleError.message.orEmpty().contains(REASON_STALE_LOCATION))
-
+        // 替身决策模拟门对该维度不设防、直接接受；辅助函数必须拒绝放行。
         val untrustedError = catchAssertionError {
             expectDrop(
                 QualityDecision.AcceptNow(acceptedOf(untrustedFix)),
@@ -393,7 +459,8 @@ class P01AndroidLocationAcceptanceTest {
         horizontalAccuracyMeters: Float?,
         altitudeMeters: Double? = 12.5,
         provider: String = "gps",
-        recordedAtMillis: Long = BASE_TIME_MILLIS
+        recordedAtMillis: Long = BASE_TIME_MILLIS,
+        isMock: Boolean = false
     ) = RawLocationFix(
         latitude = 31.230416,
         longitude = 121.473701,
@@ -403,10 +470,11 @@ class P01AndroidLocationAcceptanceTest {
         recordedAtMillis = recordedAtMillis,
         policyMode = "PowerSavingNormal",
         scheduleLowFrequency = false,
-        motionSignal = "Unknown"
+        motionSignal = "Unknown",
+        isMock = isMock
     )
 
-    private fun snapshot(timeMillis: Long) = LocationSnapshot(
+    private fun snapshot(timeMillis: Long, isMock: Boolean = false) = LocationSnapshot(
         latitude = 31.230416,
         longitude = 121.473701,
         horizontalAccuracyMeters = 12f,
@@ -415,7 +483,8 @@ class P01AndroidLocationAcceptanceTest {
         altitudeMeters = 12.5,
         speedMetersPerSecond = null,
         bearingDegrees = null,
-        timeMillis = timeMillis
+        timeMillis = timeMillis,
+        isMock = isMock
     )
 
     private class StubLocationUpdateSource(
@@ -434,8 +503,9 @@ class P01AndroidLocationAcceptanceTest {
         const val REASON_MISSING_ACCURACY = "missing-horizontal-accuracy"
         const val FLAG_ALTITUDE_MISSING_TIMEOUT = "altitude-missing-timeout"
 
-        // RED 两维的拟登记原因编码：与既有两码互不重叠，最终以扩位单确认为准。
-        const val REASON_STALE_LOCATION = "stale-location"
+        // 可信维度原因编码：与既有精度两码互不重叠；陈旧按裁决不设门编码。
         const val REASON_UNTRUSTED_SOURCE = "untrusted-location-source"
+        const val REASON_PASSIVE_UNTRUSTED_SOURCE =
+            "passive-untrusted-location-source"
     }
 }

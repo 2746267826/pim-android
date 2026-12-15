@@ -107,6 +107,7 @@ class PassiveLocationProcessor(
                 // AC-14.2 / AC-14.6：不达标必须留下记录（原因编码带 passive- 前缀）。
                 val reason = when (decision.reason) {
                     "missing-horizontal-accuracy" -> PassiveLocationContract.REASON_MISSING_ACCURACY
+                    "untrusted-location-source" -> "passive-untrusted-location-source"
                     else -> PassiveLocationContract.REASON_ACCURACY_TOO_LOW
                 }
                 recordDrop(raw, reason, duplicate = false)

@@ -53,6 +53,12 @@ class LocationQualityGate(
             return QualityDecision.Drop(fix, "horizontal-accuracy-too-low")
         }
 
+        // 可信来源（P01 扩位裁决）：只认平台 mock 标记（isFromMockProvider 贯通），
+        // 禁止按 provider 字符串判定。
+        if (fix.isMock) {
+            return QualityDecision.Drop(fix, "untrusted-location-source")
+        }
+
         val altitude = fix.altitudeMeters
         return if (altitude != null) {
             QualityDecision.AcceptNow(

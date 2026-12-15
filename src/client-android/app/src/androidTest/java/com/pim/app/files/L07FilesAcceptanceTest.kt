@@ -159,18 +159,18 @@ class L07FilesAcceptanceTest {
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-screen").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("文件").assertIsDisplayed()
         // Default source is the flagged OneDrive provider; its root shows the folder.
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$folderId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(folderId)
         compose.onNodeWithTag("files-source-$providerOneDrive").assertIsDisplayed()
 
         // Drill into the folder: the unreadable item renders isolated as 暂不可读.
         compose.onNodeWithTag("files-item-$folderId").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$badItemId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(badItemId)
         compose.onNodeWithText("损坏.txt").assertIsDisplayed()
         compose.onNodeWithText("暂不可读", substring = true).assertExists()
 
         // Back to root, then the Google source root is an empty folder.
         compose.onNodeWithTag("files-back").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$folderId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(folderId)
         compose.onNodeWithTag("files-source-$providerGoogle").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-empty").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("此目录为空").assertIsDisplayed()
@@ -179,17 +179,17 @@ class L07FilesAcceptanceTest {
     @Test
     fun filesFolderDrillBackAndSourceSwitchKeepLoadedContent() {
         setFilesContent()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$folderId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(folderId)
         compose.onNodeWithTag("files-item-$folderId").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$badItemId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(badItemId)
         compose.onNodeWithTag("files-back").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$folderId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(folderId)
 
         // Switch away and back: the previously loaded OneDrive root is retained.
         compose.onNodeWithTag("files-source-$providerGoogle").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-empty").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("files-source-$providerOneDrive").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$folderId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(folderId)
         assertTrue(recordedRequests.any { it.contains("/api/v1/files/providers") })
         assertTrue(recordedRequests.any { it.contains("/api/v1/files/items") })
     }
@@ -197,7 +197,7 @@ class L07FilesAcceptanceTest {
     @Test
     fun filesFailedSourceKeepsLoadedContentAndRetryTouchesOnlyIt() {
         setFilesContent()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$folderId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(folderId)
 
         failGoogleItems = true
         compose.onNodeWithTag("files-source-$providerGoogle").performClick()
@@ -205,7 +205,7 @@ class L07FilesAcceptanceTest {
 
         // OneDrive content survived the Google failure untouched.
         compose.onNodeWithTag("files-source-$providerOneDrive").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("files-item-$folderId").fetchSemanticsNodes().isNotEmpty() }
+        waitForFilesItem(folderId)
         compose.onNodeWithText("资料").assertIsDisplayed()
 
         val before = synchronized(recordedRequests) { recordedRequests.size }
@@ -226,6 +226,19 @@ class L07FilesAcceptanceTest {
                 FilesScreen()
             }
         }
+    }
+
+    private fun waitForFilesItem(id: String) {
+        val tag = "files-item-$id"
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("files-error").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("files-providers-error").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("files-empty").fetchSemanticsNodes().isNotEmpty()
+        }
+        val found = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        val requestLog = synchronized(recordedRequests) { recordedRequests.joinToString(" | ") }
+        assertTrue("Expected $tag; observed requests: $requestLog", found)
     }
 
     private fun providersBody(): String =

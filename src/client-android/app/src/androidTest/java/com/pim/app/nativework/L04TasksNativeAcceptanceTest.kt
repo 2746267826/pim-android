@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -172,7 +173,11 @@ class L04TasksNativeAcceptanceTest {
 
         val listGetsBefore = taskListGets().size
         searchTasks("设计任务页")
+        awaitSearchGetIssued("设计任务页")
         awaitTextDisplayed(DESIGN_TITLE)
+        awaitCondition("search result excludes the non-matching task") {
+            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithText(ORGANIZE_TITLE).assertDoesNotExist()
         val searchGets = taskListGets().drop(listGetsBefore)
         assertTrue("search must issue a task list GET, got $searchGets", searchGets.isNotEmpty())
@@ -254,6 +259,10 @@ class L04TasksNativeAcceptanceTest {
         openTasksSection()
         awaitTextDisplayed(DESIGN_TITLE)
         searchTasks(DESIGN_TITLE)
+        awaitSearchGetIssued(DESIGN_TITLE)
+        awaitCondition("search isolates the task being edited") {
+            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        }
         awaitTextDisplayed(DESIGN_TITLE)
 
         // Cancel boundary first: a modified draft can be abandoned through the
@@ -320,6 +329,10 @@ class L04TasksNativeAcceptanceTest {
         openTasksSection()
         awaitTextDisplayed(DESIGN_TITLE)
         searchTasks(DESIGN_TITLE)
+        awaitSearchGetIssued(DESIGN_TITLE)
+        awaitCondition("search isolates the task being completed") {
+            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        }
         awaitTextDisplayed(DESIGN_TITLE)
         compose.onNodeWithText(ORGANIZE_TITLE).assertDoesNotExist()
 
@@ -362,6 +375,10 @@ class L04TasksNativeAcceptanceTest {
         openTasksSection()
         awaitTextDisplayed(DESIGN_TITLE)
         searchTasks(DESIGN_TITLE)
+        awaitSearchGetIssued(DESIGN_TITLE)
+        awaitCondition("search isolates the timed task") {
+            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        }
         awaitTextDisplayed(DESIGN_TITLE)
         awaitSingleContentButton("开始计时")
 
@@ -418,8 +435,11 @@ class L04TasksNativeAcceptanceTest {
         awaitTextDisplayed(DESIGN_TITLE)
         compose.onNodeWithText(ORGANIZE_TITLE).assertIsDisplayed()
 
+        // Clear any leftover query first so the armed fault is consumed by
+        // the typed search read itself, not by a clearance read.
+        searchTasks("")
         failNextTaskListRead.set(true)
-        searchTasks("设计任务页")
+        typeSearch("设计任务页")
         awaitTextDisplayed("合成列表读取故障", substring = true)
 
         // The failed same-layer read neither clears the typed search nor the
@@ -488,16 +508,18 @@ class L04TasksNativeAcceptanceTest {
         awaitTextDisplayed("合成任务本读取故障", substring = true)
         compose.onNodeWithText("任务本 0 个", substring = true).assertIsDisplayed()
 
+        // Same-layer retry through the header refresh reloads the books.
         failTaskBooks.set(false)
-        compose.onNodeWithTag("native-workbench-today").performClick()
-        awaitTextDisplayed("今日任务")
-        compose.onNodeWithTag("native-workbench-tasks").performClick()
-        awaitTextDisplayed(DESIGN_TITLE)
+        compose.onNodeWithContentDescription("刷新").performClick()
         awaitCondition("task books reload clears the books error") {
             compose.onAllNodesWithText("任务本 2 个", substring = true).fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodesWithText("合成任务本读取故障", substring = true).fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithText("任务本 2 个", substring = true).assertIsDisplayed()
+        assertTrue(
+            "the initial faulted books read and its refresh retry must both be recorded",
+            requestsSnapshot().count { it.method == "GET" && it.path == TASK_BOOKS_PATH } >= 2,
+        )
     }
 
     @Test
@@ -565,13 +587,35 @@ class L04TasksNativeAcceptanceTest {
     }
 
     private fun searchTasks(text: String) {
-        compose.onNodeWithTag("native-task-search").performTextReplacement(text)
+        // Repo-proven driving for this field shape (NoteA03/A10): clear with
+        // replacement, then type. Replacement with a non-empty value does not
+        // reliably land on the merged OutlinedTextField node.
+        val field = compose.onNodeWithTag("native-task-search")
+        field.performTextReplacement("")
+        if (text.isNotEmpty()) field.performTextInput(text)
+    }
+
+    private fun typeSearch(text: String) {
+        compose.onNodeWithTag("native-task-search").performTextInput(text)
     }
 
     private fun searchFieldText(): String {
         val node = compose.onNodeWithTag("native-task-search").fetchSemanticsNode()
-        return node.config.getOrNull(SemanticsProperties.Text)?.singleOrNull()?.text
-            ?: node.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+        return node.config.getOrNull(SemanticsProperties.EditableText)?.text
+            ?: node.config.getOrNull(SemanticsProperties.Text)?.singleOrNull()?.text.orEmpty()
+    }
+
+    private fun awaitSearchGetIssued(text: String) {
+        val deadline = System.currentTimeMillis() + 15_000
+        var found = taskListGets().any { it.query["search"]?.singleOrNull() == text }
+        while (!found && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50)
+            found = taskListGets().any { it.query["search"]?.singleOrNull() == text }
+        }
+        assertTrue(
+            "expected a task list GET with search='$text', actual GETs: ${taskListGets()}",
+            found,
+        )
     }
 
     private fun awaitSingleContentButton(description: String) {

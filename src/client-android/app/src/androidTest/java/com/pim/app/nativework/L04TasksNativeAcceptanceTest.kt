@@ -175,8 +175,8 @@ class L04TasksNativeAcceptanceTest {
         searchTasks("设计任务页")
         awaitSearchGetIssued("设计任务页")
         awaitTextDisplayed(DESIGN_TITLE)
-        awaitCondition("search result excludes the non-matching task") {
-            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        awaitUiCondition("search result excludes the non-matching task") {
+            nodeCountWithText(ORGANIZE_TITLE) == 0
         }
         compose.onNodeWithText(ORGANIZE_TITLE).assertDoesNotExist()
         val searchGets = taskListGets().drop(listGetsBefore)
@@ -260,8 +260,8 @@ class L04TasksNativeAcceptanceTest {
         awaitTextDisplayed(DESIGN_TITLE)
         searchTasks(DESIGN_TITLE)
         awaitSearchGetIssued(DESIGN_TITLE)
-        awaitCondition("search isolates the task being edited") {
-            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        awaitUiCondition("search isolates the task being edited") {
+            nodeCountWithText(ORGANIZE_TITLE) == 0
         }
         awaitTextDisplayed(DESIGN_TITLE)
 
@@ -330,8 +330,8 @@ class L04TasksNativeAcceptanceTest {
         awaitTextDisplayed(DESIGN_TITLE)
         searchTasks(DESIGN_TITLE)
         awaitSearchGetIssued(DESIGN_TITLE)
-        awaitCondition("search isolates the task being completed") {
-            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        awaitUiCondition("search isolates the task being completed") {
+            nodeCountWithText(ORGANIZE_TITLE) == 0
         }
         awaitTextDisplayed(DESIGN_TITLE)
         compose.onNodeWithText(ORGANIZE_TITLE).assertDoesNotExist()
@@ -376,8 +376,8 @@ class L04TasksNativeAcceptanceTest {
         awaitTextDisplayed(DESIGN_TITLE)
         searchTasks(DESIGN_TITLE)
         awaitSearchGetIssued(DESIGN_TITLE)
-        awaitCondition("search isolates the timed task") {
-            compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty()
+        awaitUiCondition("search isolates the timed task") {
+            nodeCountWithText(ORGANIZE_TITLE) == 0
         }
         awaitTextDisplayed(DESIGN_TITLE)
         awaitSingleContentButton("开始计时")
@@ -450,10 +450,10 @@ class L04TasksNativeAcceptanceTest {
 
         // The search field's own action retries the same query in place.
         compose.onNodeWithContentDescription("搜索").performClick()
-        awaitCondition("retry search shows only the matching task") {
-            compose.onAllNodesWithText(DESIGN_TITLE).fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodesWithText(ORGANIZE_TITLE).fetchSemanticsNodes().isEmpty() &&
-                compose.onAllNodesWithText("合成列表读取故障", substring = true).fetchSemanticsNodes().isEmpty()
+        awaitUiCondition("retry search shows only the matching task") {
+            nodeCountWithText(DESIGN_TITLE) > 0 &&
+                nodeCountWithText(ORGANIZE_TITLE) == 0 &&
+                nodeCountWithText("合成列表读取故障", substring = true) == 0
         }
         compose.onNodeWithText(DESIGN_TITLE).assertIsDisplayed()
         val searchGets = taskListGets().filter { it.query["search"]?.singleOrNull() == "设计任务页" }
@@ -511,9 +511,9 @@ class L04TasksNativeAcceptanceTest {
         // Same-layer retry through the header refresh reloads the books.
         failTaskBooks.set(false)
         compose.onNodeWithContentDescription("刷新").performClick()
-        awaitCondition("task books reload clears the books error") {
-            compose.onAllNodesWithText("任务本 2 个", substring = true).fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodesWithText("合成任务本读取故障", substring = true).fetchSemanticsNodes().isEmpty()
+        awaitUiCondition("task books reload clears the books error") {
+            nodeCountWithText("任务本 2 个", substring = true) > 0 &&
+                nodeCountWithText("合成任务本读取故障", substring = true) == 0
         }
         compose.onNodeWithText("任务本 2 个", substring = true).assertIsDisplayed()
         assertTrue(
@@ -606,17 +606,46 @@ class L04TasksNativeAcceptanceTest {
     }
 
     private fun awaitSearchGetIssued(text: String) {
+        // The request must not only arrive; the synthetic service must also
+        // have produced its filtered response body.
         val deadline = System.currentTimeMillis() + 15_000
-        var found = taskListGets().any { it.query["search"]?.singleOrNull() == text }
-        while (!found && System.currentTimeMillis() < deadline) {
+        fun matching() = taskListGets().lastOrNull {
+            it.query["search"]?.singleOrNull() == text && it.responseBody.isNotBlank()
+        }
+        var found = matching()
+        while (found == null && System.currentTimeMillis() < deadline) {
             Thread.sleep(50)
-            found = taskListGets().any { it.query["search"]?.singleOrNull() == text }
+            found = matching()
         }
         assertTrue(
-            "expected a task list GET with search='$text', actual GETs: ${taskListGets()}",
-            found,
+            "expected a responded task list GET with search='$text', actual GETs: ${recordedGetsDump()}",
+            found != null,
         )
     }
+
+    private fun nodeCountWithText(text: String, substring: Boolean = false): Int =
+        compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().size
+
+    private fun awaitUiCondition(description: String, probe: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 20_000
+        while (!probe() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50)
+        }
+        assertTrue("$description | ${uiProbeDump()} | ${recordedGetsDump()}", probe())
+    }
+
+    private fun uiProbeDump(): String =
+        "design=${nodeCountWithText(DESIGN_TITLE)}" +
+            " organize=${nodeCountWithText(ORGANIZE_TITLE)}" +
+            " summaryOne=${nodeCountWithText("共 1 项", substring = true)}" +
+            " listFault=${nodeCountWithText("合成列表读取故障", substring = true)}" +
+            " booksFault=${nodeCountWithText("合成任务本读取故障", substring = true)}" +
+            " books2=${nodeCountWithText("任务本 2 个", substring = true)}"
+
+    private fun recordedGetsDump(): String =
+        taskListGets().takeLast(4).joinToString(" | ") {
+            "${it.method} ${it.path} q=${it.query} resp=${it.responseBody.take(160)}"
+        }
 
     private fun awaitSingleContentButton(description: String) {
         awaitCondition("single $description button after filtering") {

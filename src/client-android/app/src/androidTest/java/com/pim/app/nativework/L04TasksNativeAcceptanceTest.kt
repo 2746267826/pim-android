@@ -640,7 +640,20 @@ class L04TasksNativeAcceptanceTest {
             " summaryOne=${nodeCountWithText("共 1 项", substring = true)}" +
             " listFault=${nodeCountWithText("合成列表读取故障", substring = true)}" +
             " booksFault=${nodeCountWithText("合成任务本读取故障", substring = true)}" +
-            " books2=${nodeCountWithText("任务本 2 个", substring = true)}"
+            " books2=${nodeCountWithText("任务本 2 个", substring = true)}" +
+            " ghostOrganize=${ghostProbeDump(ORGANIZE_TITLE, substring = false)}" +
+            " ghostBooksError=${ghostProbeDump("合成任务本读取故障", substring = true)}"
+
+    private fun ghostProbeDump(text: String, substring: Boolean): String {
+        val nodes = compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return "none"
+        val node = nodes.first()
+        val displayed = runCatching {
+            compose.onAllNodesWithText(text, substring = substring)[0].assertIsDisplayed()
+            "displayed"
+        }.getOrElse { "notDisplayed" }
+        return "bounds=${node.boundsInRoot} $displayed"
+    }
 
     private fun recordedGetsDump(): String =
         taskListGets().takeLast(4).joinToString(" | ") {

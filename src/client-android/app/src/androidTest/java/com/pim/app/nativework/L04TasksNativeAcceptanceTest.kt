@@ -176,7 +176,7 @@ class L04TasksNativeAcceptanceTest {
         awaitSearchGetIssued("设计任务页")
         awaitTextDisplayed(DESIGN_TITLE)
         awaitUiCondition("search result excludes the non-matching task") {
-            nodeCountWithText(ORGANIZE_TITLE) == 0
+            noVisibleNodeWithText(ORGANIZE_TITLE)
         }
         compose.onNodeWithText(ORGANIZE_TITLE).assertDoesNotExist()
         val searchGets = taskListGets().drop(listGetsBefore)
@@ -261,7 +261,7 @@ class L04TasksNativeAcceptanceTest {
         searchTasks(DESIGN_TITLE)
         awaitSearchGetIssued(DESIGN_TITLE)
         awaitUiCondition("search isolates the task being edited") {
-            nodeCountWithText(ORGANIZE_TITLE) == 0
+            noVisibleNodeWithText(ORGANIZE_TITLE)
         }
         awaitTextDisplayed(DESIGN_TITLE)
 
@@ -331,7 +331,7 @@ class L04TasksNativeAcceptanceTest {
         searchTasks(DESIGN_TITLE)
         awaitSearchGetIssued(DESIGN_TITLE)
         awaitUiCondition("search isolates the task being completed") {
-            nodeCountWithText(ORGANIZE_TITLE) == 0
+            noVisibleNodeWithText(ORGANIZE_TITLE)
         }
         awaitTextDisplayed(DESIGN_TITLE)
         compose.onNodeWithText(ORGANIZE_TITLE).assertDoesNotExist()
@@ -377,7 +377,7 @@ class L04TasksNativeAcceptanceTest {
         searchTasks(DESIGN_TITLE)
         awaitSearchGetIssued(DESIGN_TITLE)
         awaitUiCondition("search isolates the timed task") {
-            nodeCountWithText(ORGANIZE_TITLE) == 0
+            noVisibleNodeWithText(ORGANIZE_TITLE)
         }
         awaitTextDisplayed(DESIGN_TITLE)
         awaitSingleContentButton("开始计时")
@@ -452,8 +452,8 @@ class L04TasksNativeAcceptanceTest {
         compose.onNodeWithContentDescription("搜索").performClick()
         awaitUiCondition("retry search shows only the matching task") {
             nodeCountWithText(DESIGN_TITLE) > 0 &&
-                nodeCountWithText(ORGANIZE_TITLE) == 0 &&
-                nodeCountWithText("合成列表读取故障", substring = true) == 0
+                noVisibleNodeWithText(ORGANIZE_TITLE) &&
+                noVisibleNodeWithText("合成列表读取故障", substring = true)
         }
         compose.onNodeWithText(DESIGN_TITLE).assertIsDisplayed()
         val searchGets = taskListGets().filter { it.query["search"]?.singleOrNull() == "设计任务页" }
@@ -513,7 +513,8 @@ class L04TasksNativeAcceptanceTest {
         compose.onNodeWithContentDescription("刷新").performClick()
         awaitUiCondition("task books reload clears the books error") {
             nodeCountWithText("任务本 2 个", substring = true) > 0 &&
-                nodeCountWithText("合成任务本读取故障", substring = true) == 0
+                nodeCountWithText("合成任务本读取故障", substring = true) == 0 &&
+                noVisibleNodeWithText("合成任务本读取故障", substring = true)
         }
         compose.onNodeWithText("任务本 2 个", substring = true).assertIsDisplayed()
         assertTrue(
@@ -625,6 +626,16 @@ class L04TasksNativeAcceptanceTest {
 
     private fun nodeCountWithText(text: String, substring: Boolean = false): Int =
         compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().size
+
+    // Removed LazyColumn items can retain non-displayed semantics nodes;
+    // visibility, not raw node count, is the user-observable exclusion test.
+    private fun noVisibleNodeWithText(text: String, substring: Boolean = false): Boolean =
+        (0 until nodeCountWithText(text, substring)).all { index ->
+            runCatching {
+                compose.onAllNodesWithText(text, substring = substring)[index].assertIsDisplayed()
+                false
+            }.getOrDefault(true)
+        }
 
     private fun awaitUiCondition(description: String, probe: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 20_000

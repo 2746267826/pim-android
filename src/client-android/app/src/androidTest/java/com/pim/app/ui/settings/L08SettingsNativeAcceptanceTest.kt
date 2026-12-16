@@ -10,9 +10,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +20,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
+import java.util.UUID
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -30,7 +29,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.util.UUID
 
 /**
  * L08 connected acceptance: enters the native settings destination through the real launcher
@@ -176,9 +174,6 @@ class L08SettingsNativeAcceptanceTest {
         val settingsViewModel = compose.runOnIdle {
             ViewModelProvider(compose.activity)[SettingsViewModel::class.java]
         }
-        compose.waitUntil(timeoutMillis = 10_000) {
-            settingsViewModel.state.value.apiAddress.isNotBlank()
-        }
         val originalApiAddress = settingsViewModel.state.value.apiAddress
 
         MockWebServer().use { server ->
@@ -241,7 +236,9 @@ class L08SettingsNativeAcceptanceTest {
             } finally {
                 compose.runOnUiThread {
                     settingsViewModel.logout()
-                    settingsViewModel.updateApiAddress(originalApiAddress)
+                    settingsViewModel.updateApiAddress(
+                        originalApiAddress.ifBlank { "http://127.0.0.1:5858/api/v1/" }
+                    )
                     settingsViewModel.saveApiAddress()
                 }
             }

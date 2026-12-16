@@ -2,12 +2,13 @@ package com.pim.app.nativework
 
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.AndroidComposeTestRule
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -668,14 +669,12 @@ class L04TasksNativeAcceptanceTest {
     }
 
     private fun handle(request: RecordedRequest): MockResponse {
-        val url = request.requestUrl
-        val path = url?.encodedPath.orEmpty()
+        val url = requireNotNull(request.requestUrl)
+        val path = url.encodedPath
         val method = request.method
         val query = mutableMapOf<String, List<String>>()
-        if (url != null) {
-            url.queryParameterNames.forEach { name ->
-                query[name] = url.queryParameterValues(name).orEmpty()
-            }
+        url.queryParameterNames.forEach { name ->
+            query[name] = url.queryParameterValues(name).filterNotNull()
         }
         val body = if (method == "GET" || method == "DELETE") "" else request.body.readUtf8()
         val recorded = Recorded(
@@ -686,9 +685,9 @@ class L04TasksNativeAcceptanceTest {
             isReader = request.getHeader("X-L04-Reader") == "1",
         )
         synchronized(requests) { requests += recorded }
-        val response = synchronized(storeLock) { dispatchLocked(method, path, query, body) }
-        recorded.responseBody = response.body.clone().readUtf8()
-        return response
+        val responseBody = synchronized(storeLock) { dispatchLocked(method, path, query, body) }
+        recorded.responseBody = responseBody
+        return jsonResponse(responseBody.status, responseBody.body)
     }
 
     private fun dispatchLocked(
@@ -696,7 +695,7 @@ class L04TasksNativeAcceptanceTest {
         path: String,
         query: Map<String, List<String>>,
         body: String,
-    ): MockResponse = when {
+    ): Envelope = when {
         method == "GET" && path == TASKS_PATH -> {
             if (failNextTaskListRead.compareAndSet(true, false)) {
                 envelopeError(50301, "合成列表读取故障")
@@ -947,22 +946,22 @@ class L04TasksNativeAcceptanceTest {
         .put("subTasks", JSONArray())
         .put("uid", "uid-${task.id}")
 
-    private fun envelopeOk(data: Any): MockResponse {
+    private fun envelopeOk(data: Any): Envelope {
         val envelope = JSONObject()
             .put("code", 0)
             .put("message", "ok")
             .put("timestamp", TIMESTAMP)
             .put("data", data)
-        return jsonResponse(200, envelope.toString())
+        return Envelope(status = 200, body = envelope.toString())
     }
 
-    private fun envelopeError(code: Int, message: String): MockResponse {
+    private fun envelopeError(code: Int, message: String): Envelope {
         val envelope = JSONObject()
             .put("code", code)
             .put("message", message)
             .put("timestamp", TIMESTAMP)
             .put("data", JSONObject.NULL)
-        return jsonResponse(200, envelope.toString())
+        return Envelope(status = 200, body = envelope.toString())
     }
 
     private fun jsonResponse(status: Int, body: String): MockResponse =
@@ -970,6 +969,8 @@ class L04TasksNativeAcceptanceTest {
             .setResponseCode(status)
             .setHeader("Content-Type", "application/json")
             .setBody(body)
+
+    private data class Envelope(val status: Int, val body: String)
 
     private data class FakeTask(
         val id: String,

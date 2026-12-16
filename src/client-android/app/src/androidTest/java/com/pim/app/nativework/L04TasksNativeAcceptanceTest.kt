@@ -671,7 +671,7 @@ class L04TasksNativeAcceptanceTest {
     private fun handle(request: RecordedRequest): MockResponse {
         val url = requireNotNull(request.requestUrl)
         val path = url.encodedPath
-        val method = request.method
+        val method = requireNotNull(request.method)
         val query = mutableMapOf<String, List<String>>()
         url.queryParameterNames.forEach { name ->
             query[name] = url.queryParameterValues(name).filterNotNull()
@@ -685,9 +685,9 @@ class L04TasksNativeAcceptanceTest {
             isReader = request.getHeader("X-L04-Reader") == "1",
         )
         synchronized(requests) { requests += recorded }
-        val responseBody = synchronized(storeLock) { dispatchLocked(method, path, query, body) }
-        recorded.responseBody = responseBody
-        return jsonResponse(responseBody.status, responseBody.body)
+        val envelope = synchronized(storeLock) { dispatchLocked(method, path, query, body) }
+        recorded.responseBody = envelope.body
+        return jsonResponse(envelope.status, envelope.body)
     }
 
     private fun dispatchLocked(

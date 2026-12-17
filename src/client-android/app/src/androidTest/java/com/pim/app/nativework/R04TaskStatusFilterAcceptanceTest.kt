@@ -4,12 +4,15 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -161,9 +164,12 @@ class R04TaskStatusFilterAcceptanceTest {
         awaitUiCondition("unfiltered page shows all four seeded tasks") {
             nodeCountWithText("共 4 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty() &&
-                displayedTextIndexes(TITLE_DONE).isNotEmpty() &&
-                displayedTextIndexes(TITLE_CANCELLED).isNotEmpty()
         }
+
+        // The last two cards sit below the LazyColumn fold; scroll the real
+        // list until each is composed and displayed before interacting.
+        awaitTaskDisplayedAfterScroll(TITLE_DONE)
+        awaitTaskDisplayedAfterScroll(TITLE_CANCELLED)
 
         val baseline = taskListGets().size
         clickStatusChip("NEEDS-ACTION")
@@ -222,10 +228,10 @@ class R04TaskStatusFilterAcceptanceTest {
             nodeCountWithText("共 4 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty() &&
-                displayedTextIndexes(TITLE_DONE).isNotEmpty() &&
-                displayedTextIndexes(TITLE_CANCELLED).isNotEmpty() &&
                 noVisibleNodeWithText("· 状态 ", substring = true)
         }
+        awaitTaskDisplayedAfterScroll(TITLE_DONE)
+        awaitTaskDisplayedAfterScroll(TITLE_CANCELLED)
         compose.onNodeWithTag("native-task-status-all").assertIsSelected()
         compose.onNodeWithTag("native-task-status-NEEDS-ACTION").assertIsNotSelected()
         compose.onNodeWithTag("native-task-status-IN-PROCESS").assertIsNotSelected()
@@ -452,6 +458,31 @@ class R04TaskStatusFilterAcceptanceTest {
             runCatching {
                 compose.onAllNodesWithText(text, substring = substring)[index].assertIsDisplayed()
             }.isSuccess
+        }
+    }
+
+    // Cards beyond the LazyColumn fold are not composed until scrolled to;
+    // drive the real list with scroll-to-node instead of asserting presence.
+    private fun awaitTaskDisplayedAfterScroll(text: String) {
+        awaitCondition("task displayed after scrolling list: $text") {
+            if (displayedTextIndexes(text).isNotEmpty()) {
+                true
+            } else {
+                scrollTasksToward(text)
+                displayedTextIndexes(text).isNotEmpty()
+            }
+        }
+    }
+
+    private fun scrollTasksToward(text: String) {
+        val nodes = compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return
+        // The tasks LazyColumn is the tallest scroll-to-index container on
+        // this page (the chips LazyRow also exposes the action).
+        val index = nodes.indices.maxByOrNull { nodes[it].boundsInRoot.height } ?: return
+        runCatching {
+            compose.onAllNodes(hasScrollToIndexAction())[index]
+                .performScrollToNode(hasText(text))
         }
     }
 

@@ -1406,7 +1406,12 @@ class NativeWorkbenchViewModel @Inject constructor(
         _state.value = state.copy(taskLoadingMore = true, taskLoadMoreError = null)
         refreshJob = viewModelScope.launch {
             try {
-                val page = binding.repository.loadTasks(search, statuses, pageNumber = nextPage)
+                val page = try {
+                    binding.repository.loadTasks(search, statuses, pageNumber = nextPage)
+                } catch (e: NativeTaskPageInvalidatedException) {
+                    reloadTaskRange(binding, generation, search, statuses, nextPage)
+                    return@launch
+                }
                 if (!sessionGuard.canApply(binding.session)) {
                     clearStaleSession()
                     return@launch
@@ -1416,6 +1421,10 @@ class NativeWorkbenchViewModel @Inject constructor(
                     current.search != search || current.taskStatuses != statuses ||
                     current.taskLoadedPage + 1 != nextPage
                 ) return@launch
+                if (page.totalCount != current.taskTotal || page.totalPages != current.taskTotalPages) {
+                    reloadTaskRange(binding, generation, search, statuses, nextPage)
+                    return@launch
+                }
                 _state.value = current.copy(
                     tasks = appendTaskPage(current.tasks, page.items),
                     taskTotal = page.totalCount,
@@ -1429,14 +1438,45 @@ class NativeWorkbenchViewModel @Inject constructor(
             } catch (e: Exception) {
                 if (!sessionGuard.canApply(binding.session)) {
                     clearStaleSession()
-                } else if (generation == taskListGeneration) {
-                    _state.value = _state.value.copy(
-                        taskLoadingMore = false,
-                        taskLoadMoreError = e.workbenchMessage(),
-                    )
+                } else {
+                    val current = _state.value
+                    if (generation == taskListGeneration && current.section == NativeWorkbenchSection.Tasks &&
+                        current.search == search && current.taskStatuses == statuses
+                    ) {
+                        _state.value = current.copy(
+                            taskLoadingMore = false,
+                            taskLoadMoreError = e.workbenchMessage(),
+                        )
+                    }
                 }
             }
         }
+    }
+
+    private suspend fun reloadTaskRange(
+        binding: BoundWorkbench,
+        generation: Long,
+        search: String,
+        statuses: List<String>,
+        targetPage: Int,
+    ) {
+        val tasks = loadTaskRange(binding.repository, search, statuses, targetPage)
+        if (!sessionGuard.canApply(binding.session)) {
+            clearStaleSession()
+            return
+        }
+        val current = _state.value
+        if (generation != taskListGeneration || current.section != NativeWorkbenchSection.Tasks ||
+            current.search != search || current.taskStatuses != statuses
+        ) return
+        _state.value = current.copy(
+            tasks = tasks.items,
+            taskTotal = tasks.totalCount,
+            taskLoadedPage = tasks.page,
+            taskTotalPages = tasks.totalPages,
+            taskLoadingMore = false,
+            taskLoadMoreError = null,
+        )
     }
 
     private fun loadKnowledge(showLoading: Boolean = true) {
@@ -1528,22 +1568,35 @@ class NativeWorkbenchViewModel @Inject constructor(
         statuses: List<String>,
         targetPage: Int,
     ): NativeTaskPage {
-        var pageNumber = 1
-        var totalCount = 0
-        var totalPages = 0
-        var loadedPage = 0
-        var tasks = emptyList<TaskResponse>()
-        while (pageNumber <= targetPage) {
-            currentCoroutineContext().ensureActive()
-            val page = repository.loadTasks(search, statuses, pageNumber = pageNumber)
-            tasks = appendTaskPage(tasks, page.items)
-            totalCount = page.totalCount
-            totalPages = page.totalPages
-            loadedPage = page.page
-            if (page.page >= page.totalPages || page.items.isEmpty()) break
-            pageNumber++
+        var restartsRemaining = 1
+        while (true) {
+            var pageNumber = 1
+            var totalCount = 0
+            var totalPages = 0
+            var loadedPage = 0
+            var tasks = emptyList<TaskResponse>()
+            try {
+                while (pageNumber <= targetPage) {
+                    currentCoroutineContext().ensureActive()
+                    val page = repository.loadTasks(search, statuses, pageNumber = pageNumber)
+                    if (loadedPage > 0 &&
+                        (page.totalCount != totalCount || page.totalPages != totalPages)
+                    ) {
+                        throw NativeTaskPageInvalidatedException()
+                    }
+                    tasks = appendTaskPage(tasks, page.items)
+                    totalCount = page.totalCount
+                    totalPages = page.totalPages
+                    loadedPage = page.page
+                    if (page.page >= page.totalPages || page.items.isEmpty()) break
+                    pageNumber++
+                }
+                return NativeTaskPage(tasks, totalCount, totalPages, loadedPage)
+            } catch (e: NativeTaskPageInvalidatedException) {
+                if (restartsRemaining == 0) throw e
+                restartsRemaining--
+            }
         }
-        return NativeTaskPage(tasks, totalCount, totalPages, loadedPage)
     }
 
     private suspend fun refreshCurrent(binding: BoundWorkbench, showLoading: Boolean) {

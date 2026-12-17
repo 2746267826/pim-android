@@ -117,6 +117,50 @@ class NativeWorkbenchRepositoryTest {
     }
 
     @Test
+    fun taskListRejectsInconsistentPageSizeTotalsAndItemCounts() {
+        val invalidPages = listOf(
+            TaskResponsePagedResult(items = listOf(task()), page = 1, pageSize = 99, totalCount = 1, totalPages = 1),
+            TaskResponsePagedResult(items = listOf(task()), page = 1, pageSize = 100, totalCount = 101, totalPages = 1),
+            TaskResponsePagedResult(items = emptyList(), page = 1, pageSize = 100, totalCount = 1, totalPages = 1),
+        )
+
+        invalidPages.forEach { invalidPage ->
+            val api = fakeApi { method, _ ->
+                check(method == "getTasksPaged")
+                TaskResponsePagedResultApiResponse(0, invalidPage, "ok", "now")
+            }
+
+            assertThrows(NativeWorkbenchRequestException::class.java) {
+                runBlocking { NativeWorkbenchRepository(api).loadTasks() }
+            }
+        }
+    }
+
+    @Test
+    fun taskListMarksPageOutsideUpdatedRangeAsInvalidated() {
+        val api = fakeApi { method, args ->
+            check(method == "getTasksPaged")
+            val page = args[9] as Int
+            TaskResponsePagedResultApiResponse(
+                0,
+                TaskResponsePagedResult(
+                    items = emptyList(),
+                    page = page,
+                    pageSize = 100,
+                    totalCount = 90,
+                    totalPages = 1,
+                ),
+                "ok",
+                "now",
+            )
+        }
+
+        assertThrows(NativeTaskPageInvalidatedException::class.java) {
+            runBlocking { NativeWorkbenchRepository(api).loadTasks(pageNumber = 2) }
+        }
+    }
+
+    @Test
     fun appendingTaskPageKeepsExistingOrderAndReplacesDuplicateIds() {
         val original = listOf(
             task().copy(id = "task-1", title = "首条"),

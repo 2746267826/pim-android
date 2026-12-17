@@ -835,7 +835,7 @@ private fun TasksNativeContent(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
+            item(key = "task-summary") {
                 Text(
                     "共 ${state.taskTotal} 项，已加载 ${state.tasks.size} 项 · 任务本 ${state.taskBooks.size} 个" +
                         if (state.taskStatuses.isEmpty()) "" else

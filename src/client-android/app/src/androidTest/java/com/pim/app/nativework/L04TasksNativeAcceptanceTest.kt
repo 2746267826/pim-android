@@ -3,6 +3,7 @@ package com.pim.app.nativework
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -97,6 +98,7 @@ class L04TasksNativeAcceptanceTest {
     private val requests = Collections.synchronizedList(mutableListOf<Recorded>())
     private val failNextTaskListRead = AtomicBoolean(false)
     private val failTaskPageNumber = AtomicInteger(0)
+    private val shrinkTaskListOnNextRead = AtomicInteger(0)
     private val failNextSave = AtomicBoolean(false)
     private val failTaskBooks = AtomicBoolean(false)
     private val nextTaskSeq = AtomicInteger(100)
@@ -595,7 +597,29 @@ class L04TasksNativeAcceptanceTest {
         }
         assertEquals(listOf("100"), thirdPageRequest.query["pageSize"])
         compose.onNodeWithTag("native-task-list").performScrollToKey("bulk-task-101")
-        awaitTextDisplayed("批量任务101")
+        compose.onNodeWithText("批量任务101").assertIsDisplayed()
+        compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
+        compose.onNodeWithText("共 201 项，已加载 201 项", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun shrinkingTaskListDuringPaginationReloadsVisibleRangeWithoutStaleRows() {
+        seedBulkTasks(201)
+        openTasksSection()
+        searchTasks("批量任务")
+        awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
+
+        shrinkTaskListOnNextRead.set(90)
+        compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
+        compose.onNodeWithTag("native-task-load-more").performClick()
+
+        compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
+        awaitTextDisplayed("共 90 项，已加载 90 项", substring = true)
+        compose.onNodeWithTag("native-task-load-more").assertDoesNotExist()
+        assertTrue(
+            "the invalidated second-page request must be followed by a fresh first-page read",
+            taskListGets().takeLast(2).map { it.query["page"]?.singleOrNull() } == listOf("2", "1"),
+        )
     }
 
     @Test
@@ -922,6 +946,10 @@ class L04TasksNativeAcceptanceTest {
             } else if (failTaskPage(query)) {
                 envelopeError(50302, "合成第 2 页读取故障")
             } else {
+                val targetCount = shrinkTaskListOnNextRead.getAndSet(0)
+                if (targetCount > 0) {
+                    while (tasks.size > targetCount) tasks.removeAt(tasks.lastIndex)
+                }
                 envelopeOk(tasksPage(query))
             }
         }

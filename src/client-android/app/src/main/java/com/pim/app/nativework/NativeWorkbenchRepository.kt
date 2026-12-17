@@ -110,10 +110,14 @@ data class NativeEventPage(
     val totalPages: Int,
 )
 
-class NativeWorkbenchRequestException(
+open class NativeWorkbenchRequestException(
     message: String,
     cause: Throwable? = null,
 ) : IllegalStateException(message, cause)
+
+class NativeTaskPageInvalidatedException : NativeWorkbenchRequestException(
+    "任务列表已变化，当前分页失效，请刷新后重试",
+)
 
 /**
  * Build a replacement request from the complete task. PUT is not a partial update:
@@ -248,12 +252,19 @@ class NativeWorkbenchRepository @Inject constructor(
             pageSize = PAGE_SIZE,
         )
         val page = requireSuccess(result.code, result.data, result.message, "读取任务")
-        if (page.page != pageNumber || page.totalPages < 0 || page.totalCount < 0 ||
-            (page.totalPages > 0 && pageNumber > page.totalPages) ||
-            (pageNumber < page.totalPages && page.items.isEmpty())
+        val expectedTotalPages =
+            ((page.totalCount.toLong() + PAGE_SIZE - 1) / PAGE_SIZE).toInt()
+        if (page.page != pageNumber || page.pageSize != PAGE_SIZE || page.totalCount < 0 ||
+            page.totalPages != expectedTotalPages || page.items.size > PAGE_SIZE
         ) {
             throw NativeWorkbenchRequestException("读取任务：服务端分页回执无效")
         }
+        if (pageNumber > page.totalPages && !(pageNumber == 1 && page.totalCount == 0)) {
+            throw NativeTaskPageInvalidatedException()
+        }
+        val expectedItemCount = if (page.totalCount == 0) 0 else
+            minOf(PAGE_SIZE, page.totalCount - (pageNumber - 1) * PAGE_SIZE)
+        if (page.items.size != expectedItemCount) throw NativeTaskPageInvalidatedException()
         return NativeTaskPage(page.items, page.totalCount, page.totalPages, pageNumber)
     }
 

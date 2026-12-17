@@ -574,6 +574,7 @@ class L04TasksNativeAcceptanceTest {
 
         compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
         compose.onNodeWithTag("native-task-load-more").performClick()
+        compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
         awaitTextDisplayed("共 201 项，已加载 200 项", substring = true)
         val listGets = taskListGets().filter {
             it.query["search"] == listOf("批量任务") &&
@@ -587,8 +588,14 @@ class L04TasksNativeAcceptanceTest {
         )
         assertEquals(listOf("100"), firstPageRequest.query["pageSize"])
         assertTrue(listGets.none { it.query["page"] == listOf("3") })
+
+        failNextTaskListRead.set(true)
+        compose.onNodeWithContentDescription("刷新").performClick()
+        awaitTextDisplayed("读取任务：合成列表读取故障", substring = true)
+
         compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
         compose.onNodeWithTag("native-task-load-more").performClick()
+        compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
         awaitTextDisplayed("共 201 项，已加载 201 项", substring = true)
         val thirdPageRequest = taskListGets().single {
             it.query["search"] == listOf("批量任务") &&
@@ -641,13 +648,15 @@ class L04TasksNativeAcceptanceTest {
 
         compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
         compose.onNodeWithTag("native-task-load-more").performClick()
-        awaitTextDisplayed("加载更多失败：合成第 2 页读取故障")
+        awaitTextDisplayed("加载更多失败：读取任务：合成第 2 页读取故障")
+        compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
         awaitTextDisplayed("已加载 100 项", substring = true)
         compose.onNodeWithTag("native-task-list").performScrollToKey("bulk-task-001")
         compose.onNodeWithText("批量任务001").assertIsDisplayed()
         compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more-retry"))
 
         compose.onNodeWithTag("native-task-load-more-retry").performClick()
+        compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
         awaitTextDisplayed("共 201 项，已加载 200 项", substring = true)
         assertTrue(
             "retry must request the same search, status and page",
@@ -659,6 +668,7 @@ class L04TasksNativeAcceptanceTest {
         )
         compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
         compose.onNodeWithTag("native-task-load-more").performClick()
+        compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
         awaitTextDisplayed("共 201 项，已加载 201 项", substring = true)
         assertTrue(
             "the last partial page must be requested after the retry",
@@ -678,16 +688,8 @@ class L04TasksNativeAcceptanceTest {
         condition: () -> Boolean,
     ) = compose.awaitCondition(description, timeoutMs, condition)
 
-    private fun awaitTextDisplayed(text: String, substring: Boolean = false) {
-        try {
-            compose.awaitTextDisplayed(text, substring)
-        } catch (failure: AssertionError) {
-            throw AssertionError(
-                "text displayed: $text | ${uiProbeDump()} | ${recordedGetsDump()}",
-                failure,
-            )
-        }
-    }
+    private fun awaitTextDisplayed(text: String, substring: Boolean = false) =
+        compose.awaitTextDisplayed(text, substring)
 
     private fun awaitDialogOpen() = compose.awaitDialogOpen()
 

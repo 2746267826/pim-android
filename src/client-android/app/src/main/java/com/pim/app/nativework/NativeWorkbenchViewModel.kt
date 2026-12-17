@@ -100,6 +100,11 @@ data class NativeWorkbenchUiState(
     val selectedComputerRecordIndex: Int? = null,
 )
 
+private data class TaskQuery(
+    val search: String,
+    val statuses: List<String>,
+)
+
 @HiltViewModel
 class NativeWorkbenchViewModel @Inject constructor(
     private val repository: NativeWorkbenchRepository,
@@ -123,6 +128,7 @@ class NativeWorkbenchViewModel @Inject constructor(
     private val sessionGuard = NativeWorkbenchSessionGuard(transport)
     private var refreshJob: Job? = null
     private var taskListGeneration = 0L
+    private var loadedTaskQuery: TaskQuery? = null
     private var computerUsageRequestVersion = 0L
 
     private data class BoundWorkbench(
@@ -138,6 +144,9 @@ class NativeWorkbenchViewModel @Inject constructor(
 
     fun selectSection(section: NativeWorkbenchSection) {
         if (_state.value.section == section) return
+        if (section == NativeWorkbenchSection.Tasks || _state.value.section == NativeWorkbenchSection.Tasks) {
+            loadedTaskQuery = null
+        }
         _state.value = _state.value.copy(
             section = section,
             reminderSnoozeId = null,
@@ -244,7 +253,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         // A reminder write owns its following GET. A manual refresh must not race it.
         if (_state.value.section == NativeWorkbenchSection.Reminders && _state.value.busyAction != null) return
         refreshJob?.cancel()
-        val taskGeneration = ++taskListGeneration
+        taskListGeneration++
         val previouslyLoaded = sessionGuard.loadedSessionOrNull()
         val binding = try {
             bind(sessionGuard.beginLoad())
@@ -257,15 +266,17 @@ class NativeWorkbenchViewModel @Inject constructor(
         if (previouslyLoaded != null && previouslyLoaded != binding.session) {
             clearAccountScopedData()
         }
+        val taskGeneration = taskListGeneration
         if (_state.value.section == NativeWorkbenchSection.Reminders && _state.value.reminderOffline) return
         _state.value = _state.value.copy(loading = true, error = null)
         val requestedSection = _state.value.section
         val taskSearch = _state.value.search
         val taskStatuses = _state.value.taskStatuses.toList()
         if (requestedSection == NativeWorkbenchSection.Tasks) {
+            val sameQuery = loadedTaskQuery == TaskQuery(taskSearch, taskStatuses)
             _state.value = _state.value.copy(
-                taskLoadedPage = 0,
-                taskTotalPages = 0,
+                taskLoadedPage = if (sameQuery) _state.value.taskLoadedPage else 0,
+                taskTotalPages = if (sameQuery) _state.value.taskTotalPages else 0,
                 taskLoadingMore = false,
                 taskLoadMoreError = null,
             )
@@ -334,6 +345,7 @@ class NativeWorkbenchViewModel @Inject constructor(
                                 taskBooksError = booksError,
                             )
                         }
+                        loadedTaskQuery = TaskQuery(taskSearch, taskStatuses)
                     }
                     NativeWorkbenchSection.Calendar -> {
                         val read = if (enteringSection) CalendarRead.Open else CalendarRead.Refresh
@@ -1350,11 +1362,12 @@ class NativeWorkbenchViewModel @Inject constructor(
         val query = _state.value
         val search = query.search
         val statuses = query.taskStatuses.toList()
+        val sameQuery = loadedTaskQuery == TaskQuery(search, statuses)
         _state.value = _state.value.copy(
             loading = showLoading,
             error = null,
-            taskLoadedPage = 0,
-            taskTotalPages = 0,
+            taskLoadedPage = if (sameQuery) query.taskLoadedPage else 0,
+            taskTotalPages = if (sameQuery) query.taskTotalPages else 0,
             taskLoadingMore = false,
             taskLoadMoreError = null,
         )
@@ -1377,6 +1390,7 @@ class NativeWorkbenchViewModel @Inject constructor(
                         loading = false,
                     )
                 }
+                loadedTaskQuery = TaskQuery(search, statuses)
                 if (!sessionGuard.canApply(binding.session)) clearStaleSession()
             } catch (e: CancellationException) {
                 throw e
@@ -1657,6 +1671,7 @@ class NativeWorkbenchViewModel @Inject constructor(
                             loading = false,
                         )
                     }
+                    loadedTaskQuery = TaskQuery(taskSearch, taskStatuses)
                 }
                 NativeWorkbenchSection.Calendar -> {
                     readCalendar(binding, CalendarRead.Refresh)
@@ -1836,6 +1851,7 @@ class NativeWorkbenchViewModel @Inject constructor(
 
     private fun clearAccountScopedData(error: String? = null) {
         taskListGeneration++
+        loadedTaskQuery = null
         _state.value = NativeWorkbenchUiState(
             section = _state.value.section,
             reminderOffline = _state.value.reminderOffline,

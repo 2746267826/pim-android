@@ -4,11 +4,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.pim.app.MainActivity
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -118,7 +120,12 @@ class SettingsNavigationTest {
             compose.onNodeWithTag(entry.detailTag).assertIsDisplayed()
             compose.onNodeWithTag("settings-detail-title").assertTextEquals(entry.title)
             entry.contentTag?.let { compose.onNodeWithTag(it).assertExists() }
-            entry.contentText?.let { compose.onNodeWithText(it, substring = false).assertExists() }
+            entry.contentText?.let { text ->
+                assertTrue(
+                    "详情应显示“$text”",
+                    compose.onAllNodesWithText(text, substring = false).fetchSemanticsNodes().isNotEmpty(),
+                )
+            }
             if (entry.title == "应用维护") {
                 compose.onNodeWithTag("maintenance-reset-defaults").performScrollTo().performClick()
                 compose.onNodeWithText("确定恢复采集、网络和日志的默认设置吗？服务器地址和登录状态将保留。")

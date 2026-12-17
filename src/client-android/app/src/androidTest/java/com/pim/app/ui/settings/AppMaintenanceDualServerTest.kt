@@ -182,7 +182,7 @@ class AppMaintenanceDualServerTest {
         compose.onNodeWithTag("maintenance-open-download").performScrollTo().assertIsDisplayed()
 
         // 返回设置页正式改地址并保存（真实输入框路径）：A 完整地址 → B 完整地址（不同端口）。
-        compose.onNodeWithTag("maintenance-back").performClick()
+        compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
         switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
         // 保存后必须已重置：页面状态回到未检查，A 可信结果不得残留。
@@ -230,7 +230,7 @@ class AppMaintenanceDualServerTest {
         // 正式切服（真实输入框 + 保存）：A 完整地址 → B 完整地址（不同端口）。
         // 保存后重置必须先到（NotChecked），A 仍挂起未释放。
         openMaintenancePage()
-        compose.onNodeWithTag("maintenance-back").performClick()
+        compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
         switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
@@ -342,7 +342,7 @@ class AppMaintenanceDualServerTest {
     private fun switchServerViaSettingsForm(newUrl: String) {
         // 返回设置列表（若在维护页先回退）。
         if (compose.onAllNodesWithTag("maintenance-root").fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithTag("maintenance-back").performClick()
+            compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
             compose.waitForIdle()
         }
         compose.onNodeWithTag("settings-entry-account-server").performScrollTo().performClick()

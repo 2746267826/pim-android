@@ -61,43 +61,25 @@ class NativeWorkbenchRepositoryTest {
     }
 
     @Test
-    fun taskListReadsAllPagesWithTheSameFiltersAndDeduplicatesByTaskId() = runBlocking {
+    fun taskListReadsRequestedPageWithTheSameFilters() = runBlocking {
         val calls = mutableListOf<List<Any?>>()
         val api = fakeApi { method, args ->
             when (method) {
                 "getTasksPaged" -> {
                     val values = args.dropLast(1)
                     calls += values
-                    when (values[9]) {
-                        1 -> TaskResponsePagedResultApiResponse(
-                            0,
-                            TaskResponsePagedResult(
-                                items = listOf(task(), task().copy(id = "task-2", title = "第二页前的重复")),
-                                page = 1,
-                                pageSize = 100,
-                                totalCount = 3,
-                                totalPages = 2,
-                            ),
-                            "ok",
-                            "now",
-                        )
-                        2 -> TaskResponsePagedResultApiResponse(
-                            0,
-                            TaskResponsePagedResult(
-                                items = listOf(
-                                    task().copy(id = "task-2", title = "第二页的最终版本"),
-                                    task().copy(id = "task-3", title = "第三项"),
-                                ),
-                                page = 2,
-                                pageSize = 100,
-                                totalCount = 3,
-                                totalPages = 2,
-                            ),
-                            "ok",
-                            "now",
-                        )
-                        else -> error("Unexpected task page ${values[9]}")
-                    }
+                    TaskResponsePagedResultApiResponse(
+                        0,
+                        TaskResponsePagedResult(
+                            items = listOf(task().copy(id = "task-2"), task().copy(id = "task-3")),
+                            page = 2,
+                            pageSize = 100,
+                            totalCount = 102,
+                            totalPages = 2,
+                        ),
+                        "ok",
+                        "now",
+                    )
                 }
                 else -> error("Unexpected $method")
             }
@@ -106,15 +88,15 @@ class NativeWorkbenchRepositoryTest {
         val loaded = NativeWorkbenchRepository(api).loadTasks(
             search = "  设计  ",
             statuses = listOf("IN-PROCESS"),
+            pageNumber = 2,
         )
 
-        assertEquals(2, calls.size)
-        assertEquals(listOf(null, "设计", null, listOf("IN-PROCESS"), null, null, null, null, null, 1, 100), calls[0])
-        assertEquals(listOf(null, "设计", null, listOf("IN-PROCESS"), null, null, null, null, null, 2, 100), calls[1])
-        assertEquals(3, loaded.totalCount)
+        assertEquals(1, calls.size)
+        assertEquals(listOf(null, "设计", null, listOf("IN-PROCESS"), null, null, null, null, null, 2, 100), calls.single())
+        assertEquals(102, loaded.totalCount)
         assertEquals(2, loaded.totalPages)
-        assertEquals(listOf("task-1", "task-2", "task-3"), loaded.items.map { it.id })
-        assertEquals("第二页的最终版本", loaded.items[1].title)
+        assertEquals(2, loaded.page)
+        assertEquals(listOf("task-2", "task-3"), loaded.items.map { it.id })
     }
 
     @Test
@@ -123,16 +105,32 @@ class NativeWorkbenchRepositoryTest {
         val api = fakeApi { method, args ->
             check(method == "getTasksPaged")
             requestedPages += args[9] as Int
-            val firstPage = taskPage()
-            firstPage.copy(data = requireNotNull(firstPage.data).copy(totalCount = 101, totalPages = 2))
+            taskPage()
         }
 
         val failure = assertThrows(NativeWorkbenchRequestException::class.java) {
-            runBlocking { NativeWorkbenchRepository(api).loadTasks() }
+            runBlocking { NativeWorkbenchRepository(api).loadTasks(pageNumber = 2) }
         }
 
         assertEquals("读取任务：服务端分页回执无效", failure.message)
-        assertEquals(listOf(1, 2), requestedPages)
+        assertEquals(listOf(2), requestedPages)
+    }
+
+    @Test
+    fun appendingTaskPageKeepsExistingOrderAndReplacesDuplicateIds() {
+        val original = listOf(
+            task().copy(id = "task-1", title = "首条"),
+            task().copy(id = "task-2", title = "旧版本"),
+        )
+        val nextPage = listOf(
+            task().copy(id = "task-2", title = "新版本"),
+            task().copy(id = "task-3", title = "追加项"),
+        )
+
+        val merged = appendTaskPage(original, nextPage)
+
+        assertEquals(listOf("task-1", "task-2", "task-3"), merged.map { it.id })
+        assertEquals("新版本", merged[1].title)
     }
 
     @Test

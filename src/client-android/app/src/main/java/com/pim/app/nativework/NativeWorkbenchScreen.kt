@@ -867,6 +867,45 @@ private fun TasksNativeContent(
                     onDelete = { onDeleteTask(task) },
                 )
             }
+            if (state.taskLoadMoreError != null) {
+                item {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "加载更多失败：${state.taskLoadMoreError}",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(
+                            onClick = viewModel::loadMoreTasks,
+                            modifier = Modifier.testTag("native-task-load-more-retry"),
+                            enabled = state.busyAction == null,
+                        ) { Text("重试") }
+                    }
+                }
+            }
+            if (state.taskLoadingMore) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("正在加载更多…", Modifier.padding(start = 8.dp))
+                    }
+                }
+            } else if (state.taskLoadMoreError == null && state.taskLoadedPage in 1 until state.taskTotalPages) {
+                item {
+                    TextButton(
+                        onClick = viewModel::loadMoreTasks,
+                        modifier = Modifier.fillMaxWidth().testTag("native-task-load-more"),
+                        enabled = state.busyAction == null,
+                    ) {
+                        val remaining = (state.taskTotal - state.tasks.size).coerceAtLeast(0)
+                        Text("加载更多 · 余 $remaining 项")
+                    }
+                }
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -68,8 +70,8 @@ import org.junit.runner.RunWith
  * task fields re-read through the page, and an independent HTTP readback of
  * the same synthetic store.
  *
- * This slice verifies complete task-page reads using the existing page-size
- * contract, stable-ID merging, and the confirmed priority range/default.
+ * This slice verifies incremental task-page reads using the existing page-size
+ * contract, stable-ID append, same-query retries, and the confirmed priority range/default.
  * Full filtering/sorting controls, task-book lifecycle, scheduling, timers,
  * checklists and recycle/restore remain outside this slice.
  *
@@ -94,6 +96,7 @@ class L04TasksNativeAcceptanceTest {
     private val timers = mutableMapOf<String, FakeTimer>()
     private val requests = Collections.synchronizedList(mutableListOf<Recorded>())
     private val failNextTaskListRead = AtomicBoolean(false)
+    private val failTaskPageNumber = AtomicInteger(0)
     private val failNextSave = AtomicBoolean(false)
     private val failTaskBooks = AtomicBoolean(false)
     private val nextTaskSeq = AtomicInteger(100)
@@ -547,18 +550,100 @@ class L04TasksNativeAcceptanceTest {
     }
 
     @Test
-    fun taskListLoadsAndDisplaysTheTaskOnTheSecondPage() {
-        seedBulkTasks()
+    fun taskListLoadsMoreWithSameFiltersAndDisplaysTheNextPage() {
+        seedBulkTasks(201)
         openTasksSection()
-        awaitTextDisplayed("共 101 项，已加载 101 项", substring = true)
+        searchTasks("批量任务")
+        awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
         compose.onNodeWithText("批量任务001").assertIsDisplayed()
+        assertTrue(
+            "the next page must not be prefetched",
+            taskListGets().none { it.query["page"] == listOf("2") },
+        )
+        compose.onNodeWithTag("native-task-status-${NativeTaskStatusFilter.NEEDS_ACTION}").performClick()
+        awaitUiCondition("first page reloads with the selected status filter") {
+            taskListGets().any {
+                it.query["search"] == listOf("批量任务") &&
+                    it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION) &&
+                    it.query["page"] == listOf("1") && it.responseBody.isNotBlank()
+            }
+        }
+        awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
 
-        val listGets = taskListGets()
-        assertTrue(listGets.any { it.query["page"] == listOf("1") && it.query["pageSize"] == listOf("100") })
-        assertTrue(listGets.any { it.query["page"] == listOf("2") && it.query["pageSize"] == listOf("100") })
+        compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
+        compose.onNodeWithTag("native-task-load-more").performClick()
+        awaitTextDisplayed("共 201 项，已加载 200 项", substring = true)
+        val listGets = taskListGets().filter {
+            it.query["search"] == listOf("批量任务") &&
+                it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION)
+        }
+        val firstPageRequest = listGets.single { it.query["page"] == listOf("1") }
+        val secondPageRequest = listGets.single { it.query["page"] == listOf("2") }
+        assertEquals(
+            firstPageRequest.query.filterKeys { it != "page" },
+            secondPageRequest.query.filterKeys { it != "page" },
+        )
+        assertEquals(listOf("100"), firstPageRequest.query["pageSize"])
         assertTrue(listGets.none { it.query["page"] == listOf("3") })
+        compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
+        compose.onNodeWithTag("native-task-load-more").performClick()
+        awaitTextDisplayed("共 201 项，已加载 201 项", substring = true)
+        val thirdPageRequest = taskListGets().single {
+            it.query["search"] == listOf("批量任务") &&
+                it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION) &&
+                it.query["page"] == listOf("3")
+        }
+        assertEquals(listOf("100"), thirdPageRequest.query["pageSize"])
         compose.onNodeWithTag("native-task-list").performScrollToKey("bulk-task-101")
         awaitTextDisplayed("批量任务101")
+    }
+
+    @Test
+    fun taskLoadMoreFailureRetainsFirstPageAndRetryAppendsNextPage() {
+        seedBulkTasks(201)
+        openTasksSection()
+        searchTasks("批量任务")
+        awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
+        compose.onNodeWithTag("native-task-status-${NativeTaskStatusFilter.NEEDS_ACTION}").performClick()
+        awaitUiCondition("first page reloads with the selected status filter") {
+            taskListGets().any {
+                it.query["search"] == listOf("批量任务") &&
+                    it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION) &&
+                    it.query["page"] == listOf("1") && it.responseBody.isNotBlank()
+            }
+        }
+        awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
+        failTaskPageNumber.set(2)
+
+        compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
+        compose.onNodeWithTag("native-task-load-more").performClick()
+        awaitTextDisplayed("加载更多失败：合成第 2 页读取故障")
+        awaitTextDisplayed("已加载 100 项", substring = true)
+        compose.onNodeWithTag("native-task-list").performScrollToKey("bulk-task-001")
+        compose.onNodeWithText("批量任务001").assertIsDisplayed()
+        compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more-retry"))
+
+        compose.onNodeWithTag("native-task-load-more-retry").performClick()
+        awaitTextDisplayed("共 201 项，已加载 200 项", substring = true)
+        assertTrue(
+            "retry must request the same search, status and page",
+            taskListGets().count {
+                it.query["search"] == listOf("批量任务") &&
+                    it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION) &&
+                    it.query["page"] == listOf("2")
+            } >= 2,
+        )
+        compose.onNodeWithTag("native-task-list").performScrollToNode(hasTestTag("native-task-load-more"))
+        compose.onNodeWithTag("native-task-load-more").performClick()
+        awaitTextDisplayed("共 201 项，已加载 201 项", substring = true)
+        assertTrue(
+            "the last partial page must be requested after the retry",
+            taskListGets().any {
+                it.query["search"] == listOf("批量任务") &&
+                    it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION) &&
+                    it.query["page"] == listOf("3")
+            },
+        )
     }
 
     // ---- page driving helpers -------------------------------------------------
@@ -788,11 +873,11 @@ class L04TasksNativeAcceptanceTest {
         }
     }
 
-    private fun seedBulkTasks() {
+    private fun seedBulkTasks(count: Int) {
         synchronized(storeLock) {
             tasks.clear()
             timers.clear()
-            for (index in 1..101) {
+            for (index in 1..count) {
                 val suffix = index.toString().padStart(3, '0')
                 tasks += FakeTask(
                     id = "bulk-task-$suffix", title = "批量任务$suffix", description = null,
@@ -834,6 +919,8 @@ class L04TasksNativeAcceptanceTest {
         method == "GET" && path == TASKS_PATH -> {
             if (failNextTaskListRead.compareAndSet(true, false)) {
                 envelopeError(50301, "合成列表读取故障")
+            } else if (failTaskPage(query)) {
+                envelopeError(50302, "合成第 2 页读取故障")
             } else {
                 envelopeOk(tasksPage(query))
             }
@@ -956,6 +1043,12 @@ class L04TasksNativeAcceptanceTest {
             .put("pageSize", pageSize)
             .put("totalCount", filtered.size)
             .put("totalPages", totalPages)
+    }
+
+    private fun failTaskPage(query: Map<String, List<String>>): Boolean {
+        val page = query["page"]?.singleOrNull()?.toIntOrNull() ?: return false
+        val failedPage = failTaskPageNumber.get()
+        return failedPage != 0 && page == failedPage && failTaskPageNumber.compareAndSet(failedPage, 0)
     }
 
     private fun createTaskFrom(body: JSONObject): FakeTask {

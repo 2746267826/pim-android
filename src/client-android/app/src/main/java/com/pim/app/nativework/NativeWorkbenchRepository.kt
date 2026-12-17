@@ -101,6 +101,7 @@ data class NativeTaskPage(
     val items: List<TaskResponse>,
     val totalCount: Int,
     val totalPages: Int,
+    val page: Int,
 )
 
 data class NativeEventPage(
@@ -234,32 +235,26 @@ class NativeWorkbenchRepository @Inject constructor(
     suspend fun loadTasks(
         search: String? = null,
         statuses: Iterable<String> = emptyList(),
-        loadAllPages: Boolean = true,
+        pageNumber: Int = 1,
     ): NativeTaskPage {
+        require(pageNumber > 0) { "任务页码必须大于 0" }
         val statusFilter = NativeTaskStatusFilter.normalize(statuses).takeIf { it.isNotEmpty() }
         val normalizedSearch = search?.trim()?.takeIf { it.isNotEmpty() }
-        val items = linkedMapOf<String, TaskResponse>()
-        var pageNumber = 1
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val result = api.getTasksPaged(
-                search = normalizedSearch,
-                status = statusFilter,
-                page = pageNumber,
-                pageSize = PAGE_SIZE,
-            )
-            val page = requireSuccess(result.code, result.data, result.message, "读取任务")
-            if (page.page != pageNumber || page.totalPages < 0 || page.totalCount < 0 ||
-                (loadAllPages && pageNumber < page.totalPages && page.items.isEmpty())
-            ) {
-                throw NativeWorkbenchRequestException("读取任务：服务端分页回执无效")
-            }
-            for (task in page.items) items[task.id] = task
-            if (!loadAllPages || pageNumber >= page.totalPages) {
-                return NativeTaskPage(items.values.toList(), page.totalCount, page.totalPages)
-            }
-            pageNumber++
+        currentCoroutineContext().ensureActive()
+        val result = api.getTasksPaged(
+            search = normalizedSearch,
+            status = statusFilter,
+            page = pageNumber,
+            pageSize = PAGE_SIZE,
+        )
+        val page = requireSuccess(result.code, result.data, result.message, "读取任务")
+        if (page.page != pageNumber || page.totalPages < 0 || page.totalCount < 0 ||
+            (page.totalPages > 0 && pageNumber > page.totalPages) ||
+            (pageNumber < page.totalPages && page.items.isEmpty())
+        ) {
+            throw NativeWorkbenchRequestException("读取任务：服务端分页回执无效")
         }
+        return NativeTaskPage(page.items, page.totalCount, page.totalPages, pageNumber)
     }
 
     suspend fun loadTaskBooks(): List<TaskBookDto> {

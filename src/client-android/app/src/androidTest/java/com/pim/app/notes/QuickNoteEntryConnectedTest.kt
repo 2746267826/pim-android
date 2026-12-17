@@ -180,12 +180,16 @@ class QuickNoteEntryConnectedTest {
             if (previousUrl.isNotBlank()) settings.setBaseUrl(previousUrl)
             else context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
                 .edit().remove("server_base_url").commit()
-            val identity = previous.serverIdentity
-            val owner = previous.ownerId
             previous.tokens?.let { old ->
-                if (identity != null && owner != null) tokens.saveOwned(
-                    old.accessToken, old.refreshToken, old.expiresAtUtcMillis, identity, owner, previous.ownerName,
-                ) else if (identity != null) tokens.save(old.accessToken, old.refreshToken, old.expiresAtUtcMillis, identity)
+                val identity = previous.serverIdentity ?: return@let
+                val owner = previous.ownerId
+                if (owner == null) {
+                    tokens.save(old.accessToken, old.refreshToken, old.expiresAtUtcMillis, identity)
+                } else {
+                    tokens.saveOwned(
+                        old.accessToken, old.refreshToken, old.expiresAtUtcMillis, identity, owner, previous.ownerName,
+                    )
+                }
             }
             server.shutdown()
         }

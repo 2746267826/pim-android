@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
 import com.pim.core.auth.AuthRefreshOperation
 import com.pim.core.auth.AuthRefreshResult
+import com.pim.core.auth.AuthTokens
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.AuthRefreshCoordinator
@@ -121,6 +122,30 @@ class QuickNoteCoordinatorTest {
         assertTrue(bindings.noteIds().isEmpty())
         val confirmed = coordinator.prepare(request) as QuickNoteResult.Ready
         assertEquals(bob, bindings.read(confirmed.noteId))
+    }
+
+    @Test fun completedLoginCannotCreateForAnAccountChosenBeforeTheContinuationRuns() = runBlocking {
+        val request = coordinator.begin()
+        signIn()
+        val signedInGeneration = tokens.sessionIdentityGeneration()
+        signIn(bob)
+        assertTrue(coordinator.prepare(request, signedInGeneration) is QuickNoteResult.Login)
+        assertTrue(notes.state.value.documents.isEmpty())
+        assertTrue(bindings.noteIds().isEmpty())
+    }
+
+    @Test fun refreshingTheSameOwnerWithANewDisplayNameKeepsThePendingRequest() = runBlocking {
+        signIn()
+        now += 2_000
+        refresh = AuthRefreshOperation { _, _ ->
+            AuthRefreshResult.Success(AuthTokens("rotated", "fresh", now + 5_000), alice.ownerId, "新的名称")
+        }
+        val ready = coordinator.prepare(coordinator.begin()) as QuickNoteResult.Ready
+        assertEquals(alice, bindings.read(ready.noteId))
+        assertEquals("新的名称", tokens.snapshot().ownerName)
+        val opened = mutableListOf<String>()
+        coordinator.open(ready) { opened.add(it) }
+        assertEquals(listOf(ready.noteId), opened)
     }
 
     @Test fun failedInitializationIsRetryableAndCannotPublishAnUnboundNote() = runBlocking {

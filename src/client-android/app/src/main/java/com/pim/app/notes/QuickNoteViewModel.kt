@@ -54,31 +54,37 @@ internal class QuickNoteViewModel @Inject constructor(
         if (!validation.isValid) {
             return@runAction QuickNoteResult.Server("请输入有效的 HTTPS 服务器地址，路径为 /api/v1/。")
         }
-        val server = withContext(Dispatchers.IO) {
-            try {
-                settings.setBaseUrl(validation.normalizedUrl)
-                settings.getServerBinding()
-            } catch (_: IllegalStateException) {
-                null
+        val identity = sessions.sessionIdentityGeneration()
+        var problem: String? = null
+        val connected = try {
+            withContext(Dispatchers.IO) {
+                settings.connectForLogin(validation.normalizedUrl, identity) { candidate ->
+                    val response = probe.probeNativeServer(candidate)
+                    if (response.outcome != ConnectionProbeOutcome.Reachable) {
+                        problem = response.safeMessage ?: "无法连接 PIM 服务器，请检查地址和网络。"
+                    }
+                    problem == null
+                }
             }
-        } ?: return@runAction QuickNoteResult.Server("无法保存服务器地址，请检查本机存储后重试。")
-        val response = probe.probeNativeServer(validation.normalizedUrl)
-        if (server != settings.getServerBinding()) {
-            return@runAction QuickNoteResult.Server("服务器已更换，请确认地址后重新连接。")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IllegalStateException) {
+            return@runAction QuickNoteResult.Server("无法保存服务器地址，请检查本机存储后重试。")
         }
-        if (response.outcome != ConnectionProbeOutcome.Reachable) {
-            return@runAction QuickNoteResult.Server(response.safeMessage ?: "无法连接 PIM 服务器，请检查地址和网络。")
+        if (!connected || settings.getBaseUrl() != validation.normalizedUrl) {
+            return@runAction QuickNoteResult.Server(problem ?: "账号或服务器已更换，请确认地址后重新连接。")
         }
         saved[CONNECTING] = false
         coordinator.prepare(request)
     }
 
     fun signIn(username: String, secret: String) = runAction("login") {
+        var signedInGeneration: Long? = null
         val response = withContext(Dispatchers.IO) {
-            login.login(username, secret, loginServer, loginIdentity)
+            login.login(username, secret, loginServer, loginIdentity) { signedInGeneration = it }
         }
         when (response) {
-            ServerBoundLoginResult.Success -> coordinator.prepare(request)
+            ServerBoundLoginResult.Success -> coordinator.prepare(request, checkNotNull(signedInGeneration))
             ServerBoundLoginResult.StaleServer -> QuickNoteResult.Retry("账号或服务器已变化，请重新确认当前登录状态。")
             ServerBoundLoginResult.SessionSaveFailed -> QuickNoteResult.Login("无法安全保存登录信息，请检查设备存储。", username)
             is ServerBoundLoginResult.Failure -> QuickNoteResult.Login(loginError(response.error), username)

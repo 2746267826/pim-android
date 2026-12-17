@@ -6,6 +6,8 @@ import com.pim.core.auth.AuthSessionStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 enum class ServerSessionCommitResult {
     Committed,
@@ -57,21 +59,68 @@ class ServerSettingsStore @Inject constructor(
 
     @Synchronized
     fun setBaseUrl(baseUrl: String): String {
+        return saveServer(validatedBaseUrl(baseUrl), clearAfterSave = false)
+    }
+
+    /** Stage a first-run address without exposing an unverified target to authenticated clients. */
+    suspend fun connectForLogin(baseUrl: String, checkApi: suspend (String) -> Boolean): Boolean =
+        connectForLogin(baseUrl, authSessionStore.sessionIdentityGeneration(), checkApi)
+
+    suspend fun connectForLogin(
+        baseUrl: String,
+        expectedIdentityGeneration: Long,
+        checkApi: suspend (String) -> Boolean,
+    ): Boolean {
+        val normalized = validatedBaseUrl(baseUrl)
+        val caller = currentCoroutineContext()
+        val previous = synchronized(this) {
+            caller.ensureActive()
+            check(prefs.edit().putString(KEY_LOGIN_CANDIDATE, normalized).commit()) {
+                "Could not persist the candidate API address"
+            }
+            confirmedState
+        }
+        if (!checkApi(normalized)) return false
+        return synchronized(this) {
+            caller.ensureActive()
+            if (confirmedState != previous || prefs.getString(KEY_LOGIN_CANDIDATE, null) != normalized) {
+                return@synchronized false
+            }
+            authSessionStore.runIfIdentityGeneration(expectedIdentityGeneration) {
+                saveServer(normalized, clearAfterSave = true)
+                true
+            }
+        }
+    }
+
+    private fun validatedBaseUrl(baseUrl: String): String {
         val validation = ServerUrlValidator.validate(baseUrl)
         require(validation.isValid) {
             "API address is not configured or invalid: ${validation.reasonCode ?: "unknown"}"
         }
-        val normalized = validation.normalizedUrl
+        return validation.normalizedUrl
+    }
+
+    private fun saveServer(normalized: String, clearAfterSave: Boolean): String {
         val serverIdentity = PimServerEndpoints.from(normalized).trustedOrigin
-        invalidateSessionBoundToAnotherServer(serverIdentity)
+        if (!clearAfterSave) invalidateSessionBoundToAnotherServer(serverIdentity)
         val nextGeneration = confirmedState.generation + 1
         val committed = prefs.edit()
+            .remove(KEY_LOGIN_CANDIDATE)
             .putString(KEY_SERVER_BASE_URL, normalized)
             .putLong(KEY_SERVER_GENERATION, nextGeneration)
             .commit()
         if (!committed) {
             rollbackOrPoisonConfirmedState()
             throw IllegalStateException("API address could not be persisted")
+        }
+        if (clearAfterSave) {
+            try {
+                invalidateSessionBoundToAnotherServer(serverIdentity)
+            } catch (failure: Exception) {
+                rollbackOrPoisonConfirmedState()
+                throw failure
+            }
         }
         confirmedState = ConfirmedServerState(
             baseUrl = normalized,
@@ -147,6 +196,7 @@ class ServerSettingsStore @Inject constructor(
         const val KEY_SERVER_BASE_URL = "server_base_url"
         private const val PREFS_NAME = "pim_server_settings"
         private const val KEY_SERVER_GENERATION = "server_generation"
+        private const val KEY_LOGIN_CANDIDATE = "login_server_candidate"
 
         fun normalizeBaseUrl(value: String?): String {
             return ServerUrlValidator.validate(value).normalizedUrl

@@ -47,6 +47,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
         }
     }
     val target = rememberUploadTarget(model.uploads)
+    val visibleNotes = remember(notes, target?.binding) { notes.visibleTo(target?.binding) }
     var showAsr by remember { mutableStateOf(false) }
     var launchingNote by remember { mutableStateOf(false) }
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
@@ -80,7 +81,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it, withDismissAction = true); model.dismissMessage(it) } }
     Surface(modifier) {
       Box(Modifier.fillMaxSize()) {
-        NoteLibraryScreen(notes.visibleTo(target?.binding), null, recordings, busy,
+        NoteLibraryScreen(visibleNotes, null, recordings, busy,
             onCreate = {
                 if (!launchingNote) {
                     model.createForLibraryLaunch()?.let { id ->

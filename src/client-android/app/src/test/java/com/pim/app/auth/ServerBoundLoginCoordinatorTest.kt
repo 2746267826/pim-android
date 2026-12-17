@@ -111,9 +111,11 @@ class ServerBoundLoginCoordinatorTest {
         val transport = ServerBoundLoginTransport { _, _ -> successfulResponse() }
         val coordinator = ServerBoundLoginCoordinator(settings, tokenManager, transport)
 
-        val result = coordinator.login("alice", "secret")
+        var committedIdentity: Long? = null
+        val result = coordinator.login("alice", "secret") { committedIdentity = it }
 
         assertEquals(ServerBoundLoginResult.Success, result)
+        assertEquals(tokenManager.sessionIdentityGeneration(), committedIdentity)
         assertEquals("access-a", tokenManager.snapshot().tokens?.accessToken)
         assertEquals("refresh-a", tokenManager.snapshot().tokens?.refreshToken)
         assertEquals(

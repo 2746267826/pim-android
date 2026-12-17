@@ -488,6 +488,8 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     @Synchronized internal fun create(id: String, owner: BoundUploadSession?): String {
         check(state.value.loaded)
         check(state.value.entries.none { it.id == id }) { "Cannot overwrite an existing note" }
+        // The background saver can run immediately after publish. Pin the owner first.
+        if (owner != null) bindings.bind(id, owner)
         // 创建与首次编辑取同一个时刻，避免“最后编辑”早于“创建”的倒置。
         val created = NoteDocument.create(id)
         val note = created.withLastEditedAt(created.createdAtMillis ?: System.currentTimeMillis())

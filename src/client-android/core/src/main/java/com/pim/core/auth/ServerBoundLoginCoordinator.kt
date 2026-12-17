@@ -37,6 +37,7 @@ class ServerBoundLoginCoordinator @Inject constructor(
         password: String,
         expectedServer: ServerBindingSnapshot? = serverSettingsStore.getServerBinding(),
         expectedIdentity: Long = tokenManager.sessionIdentityGeneration(),
+        onSessionSaved: (Long) -> Unit = {},
     ): ServerBoundLoginResult {
         val serverUrl = serverSettingsStore.getBaseUrl()
         val serverIdentity = runCatching {
@@ -67,6 +68,7 @@ class ServerBoundLoginCoordinator @Inject constructor(
         }
 
         var stale = false
+        var committedGeneration: Long? = null
         return when (
             serverSettingsStore.commitSessionIfCurrentServer(serverIdentity) {
                 val saved = if (serverSettingsStore.getServerBinding() != expectedServer) null
@@ -79,13 +81,18 @@ class ServerBoundLoginCoordinator @Inject constructor(
                         serverUrl,
                         auth.user.id,
                         auth.user.username
-                    )
+                    ).also { success ->
+                        if (success) committedGeneration = tokenManager.sessionIdentityGeneration()
+                    }
                 }
                 stale = saved == null
                 saved == true
             }
         ) {
-            ServerSessionCommitResult.Committed -> ServerBoundLoginResult.Success
+            ServerSessionCommitResult.Committed -> {
+                onSessionSaved(checkNotNull(committedGeneration))
+                ServerBoundLoginResult.Success
+            }
             ServerSessionCommitResult.ServerChanged -> ServerBoundLoginResult.StaleServer
             ServerSessionCommitResult.SaveFailed -> if (stale) ServerBoundLoginResult.StaleServer
                 else ServerBoundLoginResult.SessionSaveFailed

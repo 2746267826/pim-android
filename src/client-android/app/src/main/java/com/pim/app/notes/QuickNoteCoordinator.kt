@@ -48,10 +48,11 @@ internal class QuickNoteCoordinator @Inject constructor(
         if (activeId == id) activeId = null
     }
 
-    suspend fun prepare(id: String): QuickNoteResult = withContext(Dispatchers.IO) {
+    suspend fun prepare(id: String, signedInGeneration: Long? = null): QuickNoteResult = withContext(Dispatchers.IO) {
         creation.withLock {
             if (activeId != id) return@withLock QuickNoteResult.Done
             val target = uploads.target() ?: return@withLock QuickNoteResult.Login()
+            if (signedInGeneration != null && target.generation != signedInGeneration) return@withLock identityChanged()
             try {
                 if (!refresh.refreshIfExpired(target.binding.serverIdentity)) {
                     return@withLock QuickNoteResult.Login("登录已失效，请重新登录后继续。", target.name)
@@ -64,7 +65,7 @@ internal class QuickNoteCoordinator @Inject constructor(
                 if (error.code() !in 500..599) return@withLock QuickNoteResult.Retry("登录状态检查失败，请重试。")
             }
             if (activeId != id) return@withLock QuickNoteResult.Done
-            if (uploads.target() != target) return@withLock identityChanged()
+            if (!isCurrent(target)) return@withLock identityChanged()
             notes.initialize()
             if (activeId != id) return@withLock QuickNoteResult.Done
             val state = notes.state.value
@@ -72,20 +73,22 @@ internal class QuickNoteCoordinator @Inject constructor(
                 Timber.w("Quick note initialization failed")
                 return@withLock QuickNoteResult.Retry(state.loadFailure?.reason ?: "本机笔记库暂时无法读取")
             }
-            if (uploads.target() != target) return@withLock identityChanged()
+            if (!isCurrent(target)) return@withLock identityChanged()
             val marker = bindings.read(id)
             if (marker != null && marker != target.binding) return@withLock identityChanged()
-            if (marker == null && (bindings.hasMarker(id) || id in state.documents)) {
+            if (marker == null && (bindings.hasMarker(id) || state.entries.any { it.id == id })) {
                 return@withLock QuickNoteResult.Retry("无法确认本机草稿的账号归属，已保留原稿。")
             }
-            val damaged = state.entries.firstOrNull { it.id == id && it.damaged }
-            if (damaged != null) return@withLock QuickNoteResult.Retry(damaged.readProblem ?: "本机草稿暂时无法读取")
+            if (state.entries.any { it.id == id && it.damaged }) {
+                notes.retryReadNote(id)
+                val damaged = notes.state.value.entries.firstOrNull { it.id == id && it.damaged }
+                if (damaged != null) return@withLock QuickNoteResult.Retry(damaged.readProblem ?: "本机草稿暂时无法读取")
+            }
             try {
-                bindings.bind(id, target.binding)
                 currentCoroutineContext().ensureActive()
                 if (activeId != id) return@withLock QuickNoteResult.Done
-                if (uploads.target() != target) return@withLock identityChanged()
-                if (id !in state.documents) notes.create(id, target.binding)
+                if (!isCurrent(target)) return@withLock identityChanged()
+                if (id !in notes.state.value.documents) notes.create(id, target.binding)
                 notes.checkpoint(id)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -94,14 +97,14 @@ internal class QuickNoteCoordinator @Inject constructor(
                 return@withLock QuickNoteResult.Retry(noteSaveProblemText(error))
             }
             if (activeId != id) return@withLock QuickNoteResult.Done
-            if (uploads.target() != target) return@withLock identityChanged()
+            if (!isCurrent(target)) return@withLock identityChanged()
             QuickNoteResult.Ready(id, target)
         }
     }
 
     @Synchronized fun open(ready: QuickNoteResult.Ready, launch: (String) -> Unit): QuickNoteResult {
         if (activeId != ready.noteId) return QuickNoteResult.Done
-        if (uploads.target() != ready.target) return identityChanged()
+        if (!isCurrent(ready.target)) return identityChanged()
         try {
             launch(ready.noteId)
         } catch (error: Exception) {
@@ -110,6 +113,11 @@ internal class QuickNoteCoordinator @Inject constructor(
         }
         activeId = null
         return QuickNoteResult.Done
+    }
+
+    private fun isCurrent(expected: NoteUploadTarget): Boolean {
+        val current = uploads.target() ?: return false
+        return current.generation == expected.generation && current.binding == expected.binding
     }
 
     private fun identityChanged() = QuickNoteResult.Login("账号或服务器已变化，请登录原账号和服务器后继续。")

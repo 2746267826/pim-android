@@ -112,7 +112,12 @@ class TokenManager(
      * Monotonic owner/server epoch. Token refreshes for the same owner do not
      * change it, while logout, login, or an owner/server change always does.
      */
-    fun sessionIdentityGeneration(): Long = synchronized(lock) { identityGeneration.value }
+    override fun sessionIdentityGeneration(): Long = synchronized(lock) { identityGeneration.value }
+
+    override fun runIfIdentityGeneration(expected: Long, commit: () -> Boolean): Boolean = synchronized(lock) {
+        if (identityGeneration.value != expected) return@synchronized false
+        commit()
+    }
 
     /** A late login must not replace a session chosen while its request was in flight. */
     internal fun saveLoginIfCurrent(generation: Long, save: () -> Boolean): Boolean? = synchronized(lock) {

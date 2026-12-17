@@ -1,0 +1,50 @@
+12-02 14:59:01.832 10656 10679 I TestRunner: started: failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts(com.pim.app.notes.NativeNoteAsrTest)
+12-02 14:59:01.847  1666  2555 I A       : Using proto config with mendel
+12-02 14:59:01.849  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 14:59:01.849  1555  2010 I AiAiEcho: EchoTargets:
+12-02 14:59:01.849  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 14:59:01.849  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 14:59:01.859   519  1186 I ImeTracker: com.google.android.apps.nexuslauncher:285d6463: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:59:01.860   519  1186 I ImeTracker: com.google.android.apps.nexuslauncher:285d6463: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:59:01.864  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 14:59:01.896 10720 10720 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@64dca1b
+12-02 14:59:01.898   519  1725 W InputManager-JNI: Input channel object '2866ccc com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:59:01.900 10656 10679 E TestRunner: assumption failed: failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts(com.pim.app.notes.NativeNoteAsrTest)
+12-02 14:59:01.902 10656 10679 E TestRunner: ----- begin exception -----
+12-02 14:59:01.902 10656 10679 E TestRunner: org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.Assume.assumeTrue(Assume.java:68)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-02 14:59:01.902 10656 10679 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-02 14:59:01.902 10656 10679 E TestRunner: ----- end exception -----
+12-02 14:59:01.907  1666  2555 I A       : Using proto config with mendel
+12-02 14:59:01.908 10656 10679 I TestRunner: finished: failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts(com.pim.app.notes.NativeNoteAsrTest)

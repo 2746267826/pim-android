@@ -1,0 +1,6 @@
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+  2551214  2026-12-03 03:54   pim-shell-android-v26.12.1725-vc101725.apk
+      336  2026-12-03 03:54   signing-certs.txt
+---------                     -------
+  2551550                     2 files

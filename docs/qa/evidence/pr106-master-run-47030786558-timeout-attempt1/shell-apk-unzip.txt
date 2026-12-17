@@ -1,0 +1,4 @@
+Archive:  docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/shell-apk.zip
+    testing: pim-shell-android-v26.12.1725-vc101725.apk   OK
+    testing: signing-certs.txt        OK
+No errors detected in compressed data of docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/shell-apk.zip.

@@ -1,0 +1,76 @@
+12-03 00:30:07.127 11223 11242 I TestRunner: started: navigationHasFourPrimaryItemsWithCorrectTags(com.pim.app.ui.root.PimRootScreenNavTest)
+12-03 00:30:07.157 11223 11242 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@b5292b2]
+12-03 00:30:07.173 11223 11242 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 00:30:07.288   831   887 D SplashScreenView: Build android.window.SplashScreenView{4a0429a V.E...... ......ID 0,0-0,0}
+12-03 00:30:07.288   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:30:07.288   831   887 D SplashScreenView: Branding: view: android.view.View{9a377cb G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:30:07.292   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 00:30:07.298   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:30:07.305   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +256ms
+12-03 00:30:07.311 11223 11223 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@e779757 in: PRE_ON_CREATE
+12-03 00:30:07.311 11223 11223 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 00:30:07.324 11223 11223 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@e779757 in: CREATED
+12-03 00:30:07.324 11223 11223 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.MainActivity@e779757
+12-03 00:30:07.326 11223 11223 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@e779757 in: STARTED
+12-03 00:30:07.326 11223 11223 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.MainActivity@e779757
+12-03 00:30:07.330 11223 11223 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@e779757 in: RESUMED
+12-03 00:30:07.330 11223 11223 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.MainActivity@e779757
+12-03 00:30:07.344 11223 11223 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 00:30:07.354   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@79d53e1
+12-03 00:30:07.355   521  1808 W InputManager-JNI: Input channel object 'bdc08f9 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 00:30:07.403   521  1818 D ConnectivityService: requestNetwork for uid/pid:10194/11223 activeRequest: null callbackRequest: 796 [NetworkRequest [ REQUEST id=797, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:30:07.410   521   764 D ConnectivityService: NetReassign [797 : null → 100] [c 0] [a 6] [i 0]
+12-03 00:30:07.410   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=797, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.410   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=797, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.410   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=797, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.410   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=797, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.444   521  1818 D ConnectivityService: requestNetwork for uid/pid:10194/11223 activeRequest: null callbackRequest: 798 [NetworkRequest [ REQUEST id=799, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:30:07.445   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=799, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.445   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=799, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.445   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=799, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.445   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=799, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:30:07.446   521   764 D ConnectivityService: NetReassign [799 : null → 100] [c 0] [a 0] [i 1]
+12-03 00:30:07.484 11223 11229 I com.pim.app: Compiler allocated 4352KB to compile java.lang.Object com.pim.app.mobile.diagnostics.UsageTerminalLifecycleRepository.refreshLocked(boolean, kotlin.coroutines.Continuation)
+12-03 00:30:07.511 11223 11230 I com.pim.app: Background young concurrent copying GC freed 402264(16MB) AllocSpace objects, 7(168KB) LOS objects, 24% free, 46MB/61MB, paused 188us,914us total 134.315ms
+12-03 00:30:07.518   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 00:30:07.519   521   538 I ActivityTaskManager: Displayed com.pim.app/.MainActivity for user 0: +269ms
+12-03 00:30:07.539   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b6fc5a7
+12-03 00:30:07.541   521   534 W InputManager-JNI: Input channel object '75f6d9b Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 00:30:07.541 11281 11281 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@aea242c
+12-03 00:30:07.543   521  2868 W InputManager-JNI: Input channel object '7d5e133 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:30:07.545   521   534 I ImeTracker: com.pim.app:79bfe79: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:30:07.545   521   534 I ImeTracker: com.pim.app:79bfe79: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:30:07.546  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:30:07.547  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:30:07.554  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 00:30:07.554  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:30:07.554  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:30:07.607 11223 11255 I WM-WorkerWrapper: Worker result FAILURE for Work [ id=f58e2742-6ddf-464d-957c-b411ded96436, tags={ com.pim.app.mobile.sync.MobileSyncWorker } ]
+12-03 00:30:07.627   831   887 D SplashScreenView: Build android.window.SplashScreenView{460b7ab V.E...... ......ID 0,0-0,0}
+12-03 00:30:07.627   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:30:07.627   831   887 D SplashScreenView: Branding: view: android.view.View{e667e08 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:30:07.633 11223 11223 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@e779757 in: PAUSED
+12-03 00:30:07.634 11223 11223 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.MainActivity@e779757
+12-03 00:30:07.665   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:30:07.679 11281 11299 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:30:07.693   831   899 D EGL_emulation: app_time_stats: avg=100.66ms min=8.74ms max=434.99ms count=11
+12-03 00:30:07.833   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 00:30:07.834   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +208ms
+12-03 00:30:07.846 11223 11223 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@e779757 in: STOPPED
+12-03 00:30:07.847 11223 11223 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.MainActivity@e779757
+12-03 00:30:07.848   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:30:07.854   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 00:30:07.855  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1329, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@a6df819
+12-03 00:30:07.856  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 00:30:07.856  1601  1972 I AiAiEcho: EchoTargets:
+12-03 00:30:07.856  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 00:30:07.857  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 00:30:07.861  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 00:30:07.894 11223 11223 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@e779757 in: DESTROYED
+12-03 00:30:07.894 11223 11223 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 00:30:07.894 11223 11223 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@daf826c
+12-03 00:30:07.894  1716  1716 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-03 00:30:07.896 11223 11242 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@b5292b2]
+12-03 00:30:07.912  1716  2469 I A       : Using proto config with mendel
+12-03 00:30:07.913   521  1818 W InputManager-JNI: Input channel object 'c95555a com.pim.app/com.pim.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:30:07.923 11223 11242 I TestRunner: finished: navigationHasFourPrimaryItemsWithCorrectTags(com.pim.app.ui.root.PimRootScreenNavTest)

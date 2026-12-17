@@ -1,0 +1,45 @@
+12-02 15:50:22.998 10626 10645 I TestRunner: started: unchangedSessionRestoresOriginalRinger(com.pim.app.mute.EventMutePlatformTest)
+12-02 15:50:23.006   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:23.048 10626 10645 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-02 15:50:23.068   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:23.074   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:23.077   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:23.077   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:23.079   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:23.286   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:23.288   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:23.291   826   883 D EGL_emulation: app_time_stats: avg=79.07ms min=10.81ms max=461.11ms count=14
+12-02 15:50:23.293   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:23.299   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:23.308   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:23.320   826   883 D EGL_emulation: app_time_stats: avg=82.89ms min=14.30ms max=486.55ms count=14
+12-02 15:50:23.338   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:23.339   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:23.347   826  1146 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-02 15:50:23.362   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-02 15:50:23.364   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:23.369   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:23.376   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:23.376   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:23.386   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:23.386   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:23.409   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:23.410   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:23.583   826  1146 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-02 15:50:23.585   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:23.588   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-02 15:50:23.595   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:23.600   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:23.603   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:23.604   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:23.627   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:23.633   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:23.633   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:23.637   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:23.648   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:23.832   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:23.836   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:23.837   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:23.863   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:23.869   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:23.879 10626 10645 I TestRunner: finished: unchangedSessionRestoresOriginalRinger(com.pim.app.mute.EventMutePlatformTest)

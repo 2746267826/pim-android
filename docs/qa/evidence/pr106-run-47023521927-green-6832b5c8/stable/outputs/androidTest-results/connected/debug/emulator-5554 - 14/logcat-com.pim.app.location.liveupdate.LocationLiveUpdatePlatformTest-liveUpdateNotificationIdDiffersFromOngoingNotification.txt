@@ -1,0 +1,2 @@
+12-03 03:07:40.668 11221 11240 I TestRunner: started: liveUpdateNotificationIdDiffersFromOngoingNotification(com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest)
+12-03 03:07:40.669 11221 11240 I TestRunner: finished: liveUpdateNotificationIdDiffersFromOngoingNotification(com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest)

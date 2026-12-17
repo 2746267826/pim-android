@@ -1,0 +1,889 @@
+build-android / build	UNKNOWN STEP	﻿2026-12-02T15:10:31.4425586Z Current runner version: '2.338.2'
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4450353Z ##[group]Runner Image Provisioner
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4451219Z Hosted Compute Agent
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4452002Z Version: 20261111.635
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4452672Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4453493Z Build Date: 2026-11-11T01:49:01Z
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4454308Z Worker ID: {148a19d0-75b5-4a68-bdc3-2d0f97736ea3}
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4455110Z Region: westus
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4455719Z Cloud: Azure
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4456282Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4458198Z ##[group]Operating System
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4458884Z Ubuntu
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4459500Z 26.04.1
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4460095Z LTS
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4460623Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4461305Z ##[group]Runner Image
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4461975Z Image: ubuntu-26.04
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4462685Z Version: 20261122.9.1
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4463971Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4465763Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4466970Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4468234Z ##[group]GITHUB_TOKEN Permissions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4470135Z Contents: read
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4470913Z Metadata: read
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4471522Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4473675Z Secret source: Actions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4474668Z Cache mode: write
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4475484Z Prepare workflow directory
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4930558Z Prepare all required actions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:31.4998380Z Getting action download info
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:32.0098866Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:32.1002727Z Download action repository 'actions/setup-java@v4' (SHA:cf277c60eb25467037889841efdb72551f06f6c3)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:32.5379981Z Download action repository 'android-actions/setup-android@v3' (SHA:9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:32.8309915Z Download action repository 'gradle/actions@v3' (SHA:d9c87d481d55275bb5441eef3fe0e46805f9ef70)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.4272525Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6411192Z Uses: 2746267826/pim-android/.github/workflows/build-android.yml@refs/pull/106/merge (8e3d15e88014c6f4b51cf3c6f59e97d6bd607831)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6417893Z ##[group] Inputs
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6418968Z   version: 26.12.1629-pr.106+8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6420186Z   display_version: 1.0.0-pr.106.8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6421361Z   version_code: 101629
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6422422Z   artifact_slug: 26.12.1629-pr.106-8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6423652Z   assembly_version: 2026.12.1629.0
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6424784Z   git_sha_short: 8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6425806Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.6426923Z Complete job name: build-android / build
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7637003Z ##[group]Run actions/checkout@v4
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7638523Z with:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7639385Z   fetch-depth: 0
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7640333Z   repository: 2746267826/pim-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7649905Z   token: ***
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7650792Z   ssh-strict: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7651696Z   ssh-user: git
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7652659Z   persist-credentials: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7653659Z   clean: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7654597Z   sparse-checkout-cone-mode: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7655707Z   fetch-tags: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7656644Z   show-progress: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7657689Z   lfs: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7658549Z   submodules: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7659507Z   set-safe-directory: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7660599Z   allow-unsafe-pr-checkout: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:33.7661961Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0324302Z Syncing repository: 2746267826/pim-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0329126Z ##[group]Getting Git version info
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0331915Z Working directory is '/home/runner/work/pim-android/pim-android'
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0336477Z [command]/usr/bin/git version
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0338763Z git version 2.56.1
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0370212Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0383960Z Temporarily overriding HOME='/home/runner/work/_temp/8293a1f7-ea1f-437c-a205-c6e87d94df8c' before making global git config changes
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0391156Z Adding repository directory to the temporary git global config as a safe directory
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0396576Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/pim-android/pim-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0459339Z Deleting the contents of '/home/runner/work/pim-android/pim-android'
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0463609Z ##[group]Initializing the repository
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0469231Z [command]/usr/bin/git init /home/runner/work/pim-android/pim-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0595318Z hint: Using 'master' as the name for the initial branch. This default branch name
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0598295Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0600897Z hint: to use in all of your new repositories, which will suppress this warning,
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0603023Z hint: call:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0604648Z hint:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0606538Z hint: 	git config --global init.defaultBranch <name>
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0609652Z hint:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0612232Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0616125Z hint: 'development'. The just-created branch can be renamed via this command:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0620587Z hint:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0622518Z hint: 	git branch -m <name>
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0624482Z hint:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0627224Z hint: Disable this message with "git config set advice.defaultBranchName false"
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0631013Z Initialized empty Git repository in /home/runner/work/pim-android/pim-android/.git/
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0635392Z [command]/usr/bin/git remote add origin https://github.com/2746267826/pim-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0708315Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0709971Z ##[group]Disabling automatic garbage collection
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0713358Z [command]/usr/bin/git config --local gc.auto 0
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0759760Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0761299Z ##[group]Setting up auth
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0763043Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.0810597Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1281387Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1333293Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1623836Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1664750Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1942433Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1984295Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1987388Z ##[group]Fetching the repository
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:34.1999094Z [command]/usr/bin/git -c protocol.version=2 fetch --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/* +8e3d15e88014c6f4b51cf3c6f59e97d6bd607831:refs/remotes/pull/106/merge
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8978828Z From https://github.com/2746267826/pim-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8981637Z  * [new branch]        2746267826/a02-a04-pr118-qa-integration  -> origin/2746267826/a02-a04-pr118-qa-integration
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8983455Z  * [new branch]        2746267826/a02-e139-review               -> origin/2746267826/a02-e139-review
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8985379Z  * [new branch]        2746267826/a02-list-inline-retry         -> origin/2746267826/a02-list-inline-retry
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8987162Z  * [new branch]        2746267826/a04-search-cache-offline      -> origin/2746267826/a04-search-cache-offline
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8988684Z  * [new branch]        2746267826/phase2-a01-c03-c15-c22-continuation -> origin/2746267826/phase2-a01-c03-c15-c22-continuation
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8989865Z  * [new branch]        2746267826/phase2-b01-b04-continuous-editor -> origin/2746267826/phase2-b01-b04-continuous-editor
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8991021Z  * [new branch]        2746267826/phase2-c22-forensics-harness  -> origin/2746267826/phase2-c22-forensics-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8992706Z  * [new branch]        2746267826/phase2-c22-forensics-harness-11bbd7bc -> origin/2746267826/phase2-c22-forensics-harness-11bbd7bc
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8994493Z  * [new branch]        2746267826/phase2-c22-forensics-harness-reset -> origin/2746267826/phase2-c22-forensics-harness-reset
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8996376Z  * [new branch]        2746267826/phase2-c22-forensics-harness-reset-oldapi -> origin/2746267826/phase2-c22-forensics-harness-reset-oldapi
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8998352Z  * [new branch]        2746267826/phase2-c22-zero-stop-red      -> origin/2746267826/phase2-c22-zero-stop-red
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.8999850Z  * [new branch]        2746267826/phase2-f06-b13-processing     -> origin/2746267826/phase2-f06-b13-processing
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9001496Z  * [new branch]        2746267826/phase2-recording-entry-candidate -> origin/2746267826/phase2-recording-entry-candidate
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9003216Z  * [new branch]        2746267826/phase2-recording-entry-clock  -> origin/2746267826/phase2-recording-entry-clock
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9005075Z  * [new branch]        2746267826/phase2-recording-entry-contract-candidate -> origin/2746267826/phase2-recording-entry-contract-candidate
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9007116Z  * [new branch]        2746267826/phase2-recording-entry-recovery -> origin/2746267826/phase2-recording-entry-recovery
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9008715Z  * [new branch]        2746267826/phase5-q01-l09-login          -> origin/2746267826/phase5-q01-l09-login
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9009851Z  * [new branch]        agent-linux/a10-b04-android              -> origin/agent-linux/a10-b04-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9011020Z  * [new branch]        agent-linux/i03-event-suggestions        -> origin/agent-linux/i03-event-suggestions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9012318Z  * [new branch]        codex-linux/a02-07-isolated-recovery     -> origin/codex-linux/a02-07-isolated-recovery
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9013638Z  * [new branch]        codex-linux/a02-a04-a02-07-forensics     -> origin/codex-linux/a02-a04-a02-07-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9015093Z  * [new branch]        codex-linux/a02-a04-android-first-wave   -> origin/codex-linux/a02-a04-android-first-wave
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9017081Z  * [new branch]        codex-linux/a02-a04-legacy-1304-timefields -> origin/codex-linux/a02-a04-legacy-1304-timefields
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9018517Z  * [new branch]        codex-linux/a02-a04-pr118-android-lead   -> origin/codex-linux/a02-a04-pr118-android-lead
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9019985Z  * [new branch]        codex-linux/a02-a04-pr118-contract-integration -> origin/codex-linux/a02-a04-pr118-contract-integration
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9021376Z  * [new branch]        codex-linux/a02-e139-e02-forensics       -> origin/codex-linux/a02-e139-e02-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9022663Z  * [new branch]        codex-linux/a02-e139-e530-old-ledger-red -> origin/codex-linux/a02-e139-e530-old-ledger-red
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9024299Z  * [new branch]        codex-linux/a02-e139-e530-readback       -> origin/codex-linux/a02-e139-e530-readback
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9025262Z  * [new branch]        codex-linux/a02-e139-postprocessing-harness -> origin/codex-linux/a02-e139-postprocessing-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9026270Z  * [new branch]        codex-linux/a02-e139-postprocessing-readback -> origin/codex-linux/a02-e139-postprocessing-readback
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9027811Z  * [new branch]        codex-linux/a02-e139-pr118-processing-forensics -> origin/codex-linux/a02-e139-pr118-processing-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9028712Z  * [new branch]        codex-linux/a02-e139-recording-forensics -> origin/codex-linux/a02-e139-recording-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9029537Z  * [new branch]        codex-linux/a02-e139-recording-readback  -> origin/codex-linux/a02-e139-recording-readback
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9030335Z  * [new branch]        codex-linux/a02-e530-c51-integration     -> origin/codex-linux/a02-e530-c51-integration
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9031436Z  * [new branch]        codex-linux/a02-library-recovery         -> origin/codex-linux/a02-library-recovery
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9032834Z  * [new branch]        codex-linux/a02-note-library-status      -> origin/codex-linux/a02-note-library-status
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9033782Z  * [new branch]        codex-linux/a02-red-report               -> origin/codex-linux/a02-red-report
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9034593Z  * [new branch]        codex-linux/a02-row-recording-duration   -> origin/codex-linux/a02-row-recording-duration
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9035431Z  * [new branch]        codex-linux/a03-e02-a10-acceptance       -> origin/codex-linux/a03-e02-a10-acceptance
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9036235Z  * [new branch]        codex-linux/a03-e02-a10-formal-page      -> origin/codex-linux/a03-e02-a10-formal-page
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9037286Z  * [new branch]        codex-linux/a03-e02-a10-red-e34          -> origin/codex-linux/a03-e02-a10-red-e34
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9038083Z  * [new branch]        codex-linux/a03-e02-page-cleanup         -> origin/codex-linux/a03-e02-page-cleanup
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9038878Z  * [new branch]        codex-linux/a03-e02-recovery-state       -> origin/codex-linux/a03-e02-recovery-state
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9039682Z  * [new branch]        codex-linux/a03-note-page-cleanup        -> origin/codex-linux/a03-note-page-cleanup
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9040524Z  * [new branch]        codex-linux/a04-04-contract-eeadd334     -> origin/codex-linux/a04-04-contract-eeadd334
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9041353Z  * [new branch]        codex-linux/a04-04-tab-landing           -> origin/codex-linux/a04-04-tab-landing
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9042155Z  * [new branch]        codex-linux/a04-04-tab-landing-red       -> origin/codex-linux/a04-04-tab-landing-red
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9042967Z  * [new branch]        codex-linux/a04-09-reading-update        -> origin/codex-linux/a04-09-reading-update
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9043850Z  * [new branch]        codex-linux/a04-11-search-failure-forensics -> origin/codex-linux/a04-11-search-failure-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9044945Z  * [new branch]        codex-linux/a04-11-search-failure-harness -> origin/codex-linux/a04-11-search-failure-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9045834Z  * [new branch]        codex-linux/a04-cross-platform-search    -> origin/codex-linux/a04-cross-platform-search
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9047082Z  * [new branch]        codex-linux/a04-f06-b13-integration      -> origin/codex-linux/a04-f06-b13-integration
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9048203Z  * [new branch]        codex-linux/a04-harness-source-update-forensics -> origin/codex-linux/a04-harness-source-update-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9049181Z  * [new branch]        codex-linux/a04-integrated-f06-b13-harness -> origin/codex-linux/a04-integrated-f06-b13-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9050223Z  * [new branch]        codex-linux/a04-integrated-failure-harness -> origin/codex-linux/a04-integrated-failure-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9051156Z  * [new branch]        codex-linux/a04-integrated-reading-harness -> origin/codex-linux/a04-integrated-reading-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9052207Z  * [new branch]        codex-linux/a04-integrated-upload-harness -> origin/codex-linux/a04-integrated-upload-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9053080Z  * [new branch]        codex-linux/a04-list-search-entry        -> origin/codex-linux/a04-list-search-entry
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9054007Z  * [new branch]        codex-linux/a04-live-body-control        -> origin/codex-linux/a04-live-body-control
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9055207Z  * [new branch]        codex-linux/a04-native-notes-forensics   -> origin/codex-linux/a04-native-notes-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9056121Z  * [new branch]        codex-linux/a04-pr118-published-forensics -> origin/codex-linux/a04-pr118-published-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9057360Z  * [new branch]        codex-linux/a04-published-contract-forensics -> origin/codex-linux/a04-published-contract-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9058462Z  * [new branch]        codex-linux/a04-reading-body-follow      -> origin/codex-linux/a04-reading-body-follow
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9059588Z  * [new branch]        codex-linux/a04-reading-diagnostics-integration -> origin/codex-linux/a04-reading-diagnostics-integration
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9060665Z  * [new branch]        codex-linux/a04-reading-return-fix       -> origin/codex-linux/a04-reading-return-fix
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9061822Z  * [new branch]        codex-linux/a04-reading-return-published -> origin/codex-linux/a04-reading-return-published
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9063641Z  * [new branch]        codex-linux/a04-reading-return-red-published -> origin/codex-linux/a04-reading-return-red-published
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9065393Z  * [new branch]        codex-linux/a04-reading-update-harness   -> origin/codex-linux/a04-reading-update-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9067267Z  * [new branch]        codex-linux/a04-relevance-order-forensics -> origin/codex-linux/a04-relevance-order-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9068869Z  * [new branch]        codex-linux/a04-relevance-order-runner   -> origin/codex-linux/a04-relevance-order-runner
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9070539Z  * [new branch]        codex-linux/a04-search-account-boundary  -> origin/codex-linux/a04-search-account-boundary
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9072172Z  * [new branch]        codex-linux/a04-search-anchor-control    -> origin/codex-linux/a04-search-anchor-control
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9073651Z  * [new branch]        codex-linux/a04-search-forensics         -> origin/codex-linux/a04-search-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9075076Z  * [new branch]        codex-linux/a04-search-hit-navigation    -> origin/codex-linux/a04-search-hit-navigation
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9076443Z  * [new branch]        codex-linux/a04-search-real-api          -> origin/codex-linux/a04-search-real-api
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9078239Z  * [new branch]        codex-linux/a04-source-update-forensics  -> origin/codex-linux/a04-source-update-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9079723Z  * [new branch]        codex-linux/a08-dual-pane-workspace      -> origin/codex-linux/a08-dual-pane-workspace
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9080621Z  * [new branch]        codex-linux/android-l05-calendar-views   -> origin/codex-linux/android-l05-calendar-views
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9081491Z  * [new branch]        codex-linux/android-web-ink-schema       -> origin/codex-linux/android-web-ink-schema
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9082353Z  * [new branch]        codex-linux/b05-b07-photo-api-matrix     -> origin/codex-linux/b05-b07-photo-api-matrix
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9083392Z  * [new branch]        codex-linux/b05-b07-photo-forensics      -> origin/codex-linux/b05-b07-photo-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9084244Z  * [new branch]        codex-linux/b05-b07-photo-save-retry     -> origin/codex-linux/b05-b07-photo-save-retry
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9085733Z  * [new branch]        codex-linux/c01-c03-recording-recovery   -> origin/codex-linux/c01-c03-recording-recovery
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9087357Z  * [new branch]        codex-linux/c03-c04-c15-recording-continuation -> origin/codex-linux/c03-c04-c15-recording-continuation
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9088331Z  * [new branch]        codex-linux/c03-c04-c15-recovery-hardening -> origin/codex-linux/c03-c04-c15-recovery-hardening
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9089266Z  * [new branch]        codex-linux/c04-recording-live-notification -> origin/codex-linux/c04-recording-live-notification
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9090245Z  * [new branch]        codex-linux/ci-android-instrumentation-compile -> origin/codex-linux/ci-android-instrumentation-compile
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9091215Z  * [new branch]        codex-linux/contract-eeadd334-compat     -> origin/codex-linux/contract-eeadd334-compat
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9092274Z  * [new branch]        codex-linux/contract-items-preflight     -> origin/codex-linux/contract-items-preflight
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9093111Z  * [new branch]        codex-linux/contract-refresh-r04         -> origin/codex-linux/contract-refresh-r04
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9093920Z  * [new branch]        codex-linux/contract-sync-337ca06d       -> origin/codex-linux/contract-sync-337ca06d
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9094869Z  * [new branch]        codex-linux/contract-sync-search-response -> origin/codex-linux/contract-sync-search-response
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9096031Z  * [new branch]        codex-linux/d01-d03-d06-ink-acceptance   -> origin/codex-linux/d01-d03-d06-ink-acceptance
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9097073Z  * [new branch]        codex-linux/e377-isolated-baseline       -> origin/codex-linux/e377-isolated-baseline
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9098560Z  * [new branch]        codex-linux/e530-recording-harness       -> origin/codex-linux/e530-recording-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9100210Z  * [new branch]        codex-linux/e530-recording-harness-final -> origin/codex-linux/e530-recording-harness-final
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9101944Z  * [new branch]        codex-linux/f06-b13-processing-harness   -> origin/codex-linux/f06-b13-processing-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9103566Z  * [new branch]        codex-linux/highspeed-diagnostics-hygiene -> origin/codex-linux/highspeed-diagnostics-hygiene
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9105290Z  * [new branch]        codex-linux/highspeed-hysteresis-followup -> origin/codex-linux/highspeed-hysteresis-followup
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9107147Z  * [new branch]        codex-linux/l05-calendar-views           -> origin/codex-linux/l05-calendar-views
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9108656Z  * [new branch]        codex-linux/l09-address-ownership-rework -> origin/codex-linux/l09-address-ownership-rework
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9110203Z  * [new branch]        codex-linux/l09-ccb8-review-failclosed   -> origin/codex-linux/l09-ccb8-review-failclosed
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9111589Z  * [new branch]        codex-linux/l09-ccb8-review-red          -> origin/codex-linux/l09-ccb8-review-red
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9112955Z  * [new branch]        codex-linux/l09-fb8c-harness-8e8dfbe0    -> origin/codex-linux/l09-fb8c-harness-8e8dfbe0
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9114682Z  * [new branch]        codex-linux/l09-fb8c-red-cancel-seam     -> origin/codex-linux/l09-fb8c-red-cancel-seam
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9115740Z  * [new branch]        codex-linux/l09-fb8c-review-failclosed   -> origin/codex-linux/l09-fb8c-review-failclosed
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9116927Z  * [new branch]        codex-linux/l10-l12-android-entries-theme-update -> origin/codex-linux/l10-l12-android-entries-theme-update
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9117828Z  * [new branch]        codex-linux/l11-dark-mode                -> origin/codex-linux/l11-dark-mode
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9118801Z  * [new branch]        codex-linux/location-compare-demo        -> origin/codex-linux/location-compare-demo
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9119687Z  * [new branch]        codex-linux/native-notes-processing-state -> origin/codex-linux/native-notes-processing-state
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9120857Z  * [new branch]        codex-linux/note-receipt-conflict-20261123 -> origin/codex-linux/note-receipt-conflict-20261123
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9122512Z  * [new branch]        codex-linux/p04-collection-health        -> origin/codex-linux/p04-collection-health
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9123721Z  * [new branch]        codex-linux/phase2-b01-contract-eeadd334 -> origin/codex-linux/phase2-b01-contract-eeadd334
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9124743Z  * [new branch]        codex-linux/phase2-b01-ink-placeholder-draft-guard -> origin/codex-linux/phase2-b01-ink-placeholder-draft-guard
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9125725Z  * [new branch]        codex-linux/phase2-b01-ink-retry-atomic  -> origin/codex-linux/phase2-b01-ink-retry-atomic
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9126593Z  * [new branch]        codex-linux/phase2-b05-b07-photo         -> origin/codex-linux/phase2-b05-b07-photo
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9127728Z  * [new branch]        codex-linux/q01-l09-isolated-api-forensics -> origin/codex-linux/q01-l09-isolated-api-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9128877Z  * [new branch]        codex-linux/q01-l09-isolated-api-forensics-v2 -> origin/codex-linux/q01-l09-isolated-api-forensics-v2
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9129796Z  * [new branch]        codex-linux/q04-https-transport-gate     -> origin/codex-linux/q04-https-transport-gate
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9130595Z  * [new branch]        codex-linux/q07-f03-forensics            -> origin/codex-linux/q07-f03-forensics
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9131381Z  * [new branch]        codex-linux/q07-f03-note-retention       -> origin/codex-linux/q07-f03-note-retention
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9132196Z  * [new branch]        codex-linux/q07-f03-restart-harness      -> origin/codex-linux/q07-f03-restart-harness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9132957Z  * [new branch]        codex-win/agent-decouple                 -> origin/codex-win/agent-decouple
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9133882Z  * [new branch]        codex-win/android-native-queries-integrated-20261102 -> origin/codex-win/android-native-queries-integrated-20261102
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9134978Z  * [new branch]        codex-win/android-notes-migration-interop-20261102 -> origin/codex-win/android-notes-migration-interop-20261102
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9136127Z  * [new branch]        codex-win/android-quicknotes-pr66-20261102 -> origin/codex-win/android-quicknotes-pr66-20261102
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9137235Z  * [new branch]        codex-win/diagnostic-core-stream-20261030 -> origin/codex-win/diagnostic-core-stream-20261030
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9138206Z  * [new branch]        codex-win/event-mute-ringer-only         -> origin/codex-win/event-mute-ringer-only
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9139057Z  * [new branch]        codex-win/final-contract-refresh-20261101 -> origin/codex-win/final-contract-refresh-20261101
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9140044Z  * [new branch]        codex-win/full-roadmap-android-20261101  -> origin/codex-win/full-roadmap-android-20261101
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9140975Z  * [new branch]        codex-win/mobile-processing-client-20261030 -> origin/codex-win/mobile-processing-client-20261030
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9141834Z  * [new branch]        codex-win/mobile-sync-android            -> origin/codex-win/mobile-sync-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9142776Z  * [new branch]        codex-win/mobile-sync-followup-20261030  -> origin/codex-win/mobile-sync-followup-20261030
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9143574Z  * [new branch]        codex-win/mute-recovery                  -> origin/codex-win/mute-recovery
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9144412Z  * [new branch]        codex-win/native-material-versions       -> origin/codex-win/native-material-versions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9145280Z  * [new branch]        codex-win/native-mixed-notes             -> origin/codex-win/native-mixed-notes
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9146072Z  * [new branch]        codex-win/native-notes-auto-submit       -> origin/codex-win/native-notes-auto-submit
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9147264Z  * [new branch]        codex-win/native-notes-experience        -> origin/codex-win/native-notes-experience
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9148128Z  * [new branch]        codex-win/native-notes-foundation        -> origin/codex-win/native-notes-foundation
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9148920Z  * [new branch]        codex-win/native-notes-upload            -> origin/codex-win/native-notes-upload
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9149712Z  * [new branch]        codex-win/native-recording-core          -> origin/codex-win/native-recording-core
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9150460Z  * [new branch]        codex-win/note-asr-client                -> origin/codex-win/note-asr-client
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9151209Z  * [new branch]        codex-win/note-derived-results           -> origin/codex-win/note-derived-results
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9152041Z  * [new branch]        codex-win/notes-native-android-20261101  -> origin/codex-win/notes-native-android-20261101
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9152905Z  * [new branch]        codex-win/notes-sync-android-20261104    -> origin/codex-win/notes-sync-android-20261104
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9153709Z  * [new branch]        codex-win/offline-note-editor            -> origin/codex-win/offline-note-editor
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9154738Z  * [new branch]        codex/contract-refresh-freshness-20261012 -> origin/codex/contract-refresh-freshness-20261012
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9155612Z  * [new branch]        contract-sync-linux/refresh-contract     -> origin/contract-sync-linux/refresh-contract
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9156451Z  * [new branch]        deepseek-linux/and-audit-gate-r1         -> origin/deepseek-linux/and-audit-gate-r1
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9157490Z  * [new branch]        deepseek-linux/and-audit-product-r1      -> origin/deepseek-linux/and-audit-product-r1
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9158353Z  * [new branch]        docs/android-tests-ci-only               -> origin/docs/android-tests-ci-only
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9159159Z  * [new branch]        dsh-linux/contract-codegen               -> origin/dsh-linux/contract-codegen
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9159938Z  * [new branch]        dsh-linux/contract-gate-sampler          -> origin/dsh-linux/contract-gate-sampler
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9160731Z  * [new branch]        dsh-linux/contract-sync                  -> origin/dsh-linux/contract-sync
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9161453Z  * [new branch]        dsh-linux/endpoint-heartbeat             -> origin/dsh-linux/endpoint-heartbeat
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9162189Z  * [new branch]        dsh-linux/event-mute-alarm               -> origin/dsh-linux/event-mute-alarm
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9162898Z  * [new branch]        dsh-linux/wo03-task-timer                -> origin/dsh-linux/wo03-task-timer
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9163605Z  * [new branch]        fix-release-unbound-tag                  -> origin/fix-release-unbound-tag
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9164306Z  * [new branch]        fix/flaky-idle-timeout                   -> origin/fix/flaky-idle-timeout
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9164982Z  * [new branch]        fix/gate-push-skips                      -> origin/fix/gate-push-skips
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9165742Z  * [new branch]        group-linux/a01-record-permissions       -> origin/group-linux/a01-record-permissions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9166559Z  * [new branch]        group-linux/d04-android-ink-tools        -> origin/group-linux/d04-android-ink-tools
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9167640Z  * [new branch]        hermes-linux/display-version-release     -> origin/hermes-linux/display-version-release
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9168489Z  * [new branch]        hermes-linux/fix-promote-databaseid      -> origin/hermes-linux/fix-promote-databaseid
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9169245Z  * [new branch]        issue-evidence-20261019                  -> origin/issue-evidence-20261019
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9169867Z  * [new branch]        master                                   -> origin/master
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9170636Z  * [new branch]        server_cloudcli-linux/android-r04-multi-status -> origin/server_cloudcli-linux/android-r04-multi-status
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9171457Z  * [new branch]        task/568-sync-liveness                   -> origin/task/568-sync-liveness
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9172272Z  * [new branch]        task/569-wake-reason                     -> origin/task/569-wake-reason
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9173014Z  * [new branch]        xiaoi-linux/agents-md-contract           -> origin/xiaoi-linux/agents-md-contract
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9173797Z  * [new branch]        xiaoi-linux/ci-local-test-budget         -> origin/xiaoi-linux/ci-local-test-budget
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9174610Z  * [new branch]        xiaoi-linux/contract-refresh-android     -> origin/xiaoi-linux/contract-refresh-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9175473Z  * [new branch]        xiaoi-linux/contract-refresh-android-v2  -> origin/xiaoi-linux/contract-refresh-android-v2
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9176316Z  * [new branch]        xiaoi-linux/fix-release-unbound-tag      -> origin/xiaoi-linux/fix-release-unbound-tag
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9177353Z  * [new branch]        xiaoi-linux/release-and-version-file     -> origin/xiaoi-linux/release-and-version-file
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9178183Z  * [new branch]        xiaoi-linux/version-legacy-offset        -> origin/xiaoi-linux/version-legacy-offset
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9179084Z  * [new branch]        xiaoi-linux/version-scheme               -> origin/xiaoi-linux/version-scheme
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9179840Z  * [new branch]        xiaoi-linux/wo04-event-mute-alarm        -> origin/xiaoi-linux/wo04-event-mute-alarm
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9180526Z  * [new tag]           android-v26.10.1049                      -> android-v26.10.1049
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9181106Z  * [new tag]           android-v26.10.1068                      -> android-v26.10.1068
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9181692Z  * [new tag]           android-v26.10.1070                      -> android-v26.10.1070
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9182269Z  * [new tag]           android-v26.10.1072                      -> android-v26.10.1072
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9182838Z  * [new tag]           android-v26.10.1074                      -> android-v26.10.1074
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9183409Z  * [new tag]           android-v26.10.1076                      -> android-v26.10.1076
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9183981Z  * [new tag]           android-v26.10.1078                      -> android-v26.10.1078
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9184551Z  * [new tag]           android-v26.10.1080                      -> android-v26.10.1080
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9185121Z  * [new tag]           android-v26.10.1082                      -> android-v26.10.1082
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9185690Z  * [new tag]           android-v26.10.1100                      -> android-v26.10.1100
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9186255Z  * [new tag]           android-v26.10.1104                      -> android-v26.10.1104
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9187044Z  * [new tag]           android-v26.10.1106                      -> android-v26.10.1106
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9187619Z  * [new tag]           android-v26.10.1110                      -> android-v26.10.1110
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9188185Z  * [new tag]           android-v26.10.1112                      -> android-v26.10.1112
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9188783Z  * [new tag]           android-v26.10.1116                      -> android-v26.10.1116
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9189405Z  * [new tag]           android-v26.10.1123                      -> android-v26.10.1123
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9189983Z  * [new tag]           android-v26.10.1125                      -> android-v26.10.1125
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9190546Z  * [new tag]           android-v26.10.1137                      -> android-v26.10.1137
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9191124Z  * [new tag]           android-v26.10.1140                      -> android-v26.10.1140
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9191691Z  * [new tag]           android-v26.10.1142                      -> android-v26.10.1142
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9192257Z  * [new tag]           android-v26.10.1145                      -> android-v26.10.1145
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9192830Z  * [new tag]           android-v26.10.14                        -> android-v26.10.14
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9193397Z  * [new tag]           android-v26.10.16                        -> android-v26.10.16
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9194077Z  * [new tag]           android-v26.10.25                        -> android-v26.10.25
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9194669Z  * [new tag]           android-v26.10.26                        -> android-v26.10.26
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9195236Z  * [new tag]           android-v26.10.28                        -> android-v26.10.28
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9195791Z  * [new tag]           android-v26.10.33                        -> android-v26.10.33
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9196353Z  * [new tag]           android-v26.10.43                        -> android-v26.10.43
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9197152Z  * [new tag]           android-v26.10.47                        -> android-v26.10.47
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9197728Z  * [new tag]           android-v26.11.1147                      -> android-v26.11.1147
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9198301Z  * [new tag]           android-v26.11.1150                      -> android-v26.11.1150
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9198867Z  * [new tag]           android-v26.11.1154                      -> android-v26.11.1154
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9199435Z  * [new tag]           android-v26.11.1158                      -> android-v26.11.1158
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9200196Z  * [new tag]           android-v26.11.1161                      -> android-v26.11.1161
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9200762Z  * [new tag]           android-v26.11.1164                      -> android-v26.11.1164
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9201327Z  * [new tag]           android-v26.11.1167                      -> android-v26.11.1167
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9201893Z  * [new tag]           android-v26.11.1169                      -> android-v26.11.1169
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9202457Z  * [new tag]           android-v26.11.1172                      -> android-v26.11.1172
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9203021Z  * [new tag]           android-v26.11.1183                      -> android-v26.11.1183
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9203641Z  * [new tag]           android-v26.11.1189                      -> android-v26.11.1189
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9204207Z  * [new tag]           android-v26.11.1191                      -> android-v26.11.1191
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9204782Z  * [new tag]           android-v26.11.1196                      -> android-v26.11.1196
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9205358Z  * [new tag]           android-v26.11.1201                      -> android-v26.11.1201
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9205923Z  * [new tag]           android-v26.11.1203                      -> android-v26.11.1203
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9206484Z  * [new tag]           android-v26.11.1210                      -> android-v26.11.1210
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9207302Z  * [new tag]           android-v26.11.1213                      -> android-v26.11.1213
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9207876Z  * [new tag]           android-v26.11.1218                      -> android-v26.11.1218
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9208439Z  * [new tag]           android-v26.11.1223                      -> android-v26.11.1223
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9209012Z  * [new tag]           android-v26.11.1226                      -> android-v26.11.1226
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9209578Z  * [new tag]           android-v26.11.1235                      -> android-v26.11.1235
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9210149Z  * [new tag]           android-v26.11.1238                      -> android-v26.11.1238
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9210731Z  * [new tag]           android-v26.11.1239                      -> android-v26.11.1239
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9211298Z  * [new tag]           android-v26.11.1245                      -> android-v26.11.1245
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9211864Z  * [new tag]           android-v26.11.1285                      -> android-v26.11.1285
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9212440Z  * [new tag]           android-v26.11.1301                      -> android-v26.11.1301
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9213003Z  * [new tag]           android-v26.11.1304                      -> android-v26.11.1304
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9213569Z  * [new tag]           android-v26.11.1360                      -> android-v26.11.1360
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9214142Z  * [new tag]           android-v26.11.1367                      -> android-v26.11.1367
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9214711Z  * [new tag]           android-v26.11.1370                      -> android-v26.11.1370
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9215410Z  * [new tag]           android-v26.12.1588                      -> android-v26.12.1588
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9216002Z  * [new tag]           android-v26.12.1611                      -> android-v26.12.1611
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9216572Z  * [new tag]           android-v26.12.1622                      -> android-v26.12.1622
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9217397Z  * [new ref]           8e3d15e88014c6f4b51cf3c6f59e97d6bd607831 -> pull/106/merge
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9218891Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9219375Z ##[group]Determining the checkout info
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9219892Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9220220Z [command]/usr/bin/git sparse-checkout disable
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9221171Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9222224Z ##[group]Checking out the ref
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9222715Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/106/merge
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9862173Z Note: switching to 'refs/remotes/pull/106/merge'.
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9862928Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9863525Z You are in 'detached HEAD' state. You can look around, make experimental
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9864625Z changes and commit them, and you can discard any commits you make in this
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9865464Z state without impacting any branches by switching back to a branch.
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9865863Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9866173Z If you want to create a new branch to retain commits you create, you may
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9867102Z do so (now or later) by using -c with the switch command. Example:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9867492Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9867689Z   git switch -c <new-branch-name>
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9867949Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9868130Z Or undo this operation with:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9868375Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9868523Z   git switch -
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9868717Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9869052Z Turn off this advice by setting config variable advice.detachedHead to false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9869481Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9870014Z HEAD is now at 8e3d15e8 Merge 7de26dc9691d82901dbfeff7206305603d6fd1a5 into 6202dcaae0d2d2c0a5e21b1d186424c1153cad1a
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9882540Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9933360Z [command]/usr/bin/git log -1 --format=%H
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:35.9959203Z 8e3d15e88014c6f4b51cf3c6f59e97d6bd607831
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0245972Z ##[group]Run if [ -n "26.12.1629-pr.106+8e3d15e" ]; then
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0246536Z ^[[36;1mif [ -n "26.12.1629-pr.106+8e3d15e" ]; then^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0247297Z ^[[36;1m  echo "version=26.12.1629-pr.106+8e3d15e" >> "$GITHUB_OUTPUT"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0247853Z ^[[36;1m  echo "display_version=1.0.0-pr.106.8e3d15e" >> "$GITHUB_OUTPUT"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0248358Z ^[[36;1m  echo "version_code=101629" >> "$GITHUB_OUTPUT"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0248867Z ^[[36;1m  echo "artifact_slug=26.12.1629-pr.106-8e3d15e" >> "$GITHUB_OUTPUT"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0249402Z ^[[36;1m  echo "assembly_version=2026.12.1629.0" >> "$GITHUB_OUTPUT"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0249889Z ^[[36;1m  echo "git_sha_short=8e3d15e" >> "$GITHUB_OUTPUT"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0250276Z ^[[36;1melse^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0250658Z ^[[36;1m  bash "$GITHUB_WORKSPACE/scripts/ci/resolve-version.sh"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0251064Z ^[[36;1mfi^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0290535Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0291008Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0525811Z ##[group]Run actions/setup-java@v4
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0526194Z with:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0526478Z   distribution: temurin
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0527113Z   java-version: 21
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0527414Z   java-package: jdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0527712Z   check-latest: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0527996Z   server-id: github
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0528279Z   server-username: GITHUB_ACTOR
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0528615Z   server-password: GITHUB_TOKEN
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0528935Z   overwrite-settings: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0529241Z   job-status: success
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0532006Z   token: ***
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.0532290Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2319228Z ##[warning]setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2327995Z ##[group]Installed distributions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2429813Z Resolved Java 21.0.13+2 from tool-cache
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2430265Z Setting Java 21.0.13+2 as the default
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2441527Z (node:2400) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2443055Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2446657Z Creating toolchains.xml for JDK version 21 from temurin
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2526308Z Writing to /home/runner/.m2/toolchains.xml
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2527110Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2527387Z Java configuration:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2528033Z   Distribution: temurin
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2528634Z   Version: 21.0.13+2
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2529415Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2530039Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2530754Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2548479Z Creating settings.xml with server-id: github
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2594587Z Writing to /home/runner/.m2/settings.xml
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2883802Z ##[group]Run android-actions/setup-android@v3
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2884500Z with:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2885042Z   log-accepted-android-sdk-licenses: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2885796Z   cmdline-tools-version: 12266719
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2886401Z   accept-android-sdk-licenses: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2887142Z env:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2887787Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2888801Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.2889592Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.3855505Z Found preinstalled sdkmanager in /usr/local/lib/android/sdk/cmdline-tools/latest with following source.properties:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.3857364Z Pkg.Revision=20.0
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.3857928Z Pkg.Path=cmdline-tools;20.0
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.3858532Z Pkg.Desc=Android SDK Command-line Tools
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.3858901Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.3859115Z Wrong version in preinstalled sdkmanager
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:36.3859967Z Downloading commandline tools from https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:37.2718286Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/9ae8d102-3dec-4851-bb07-60a2f0824bce
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:38.0682591Z Accepting Android SDK licenses
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1255453Z ##[group]Run if [ ! -d "$ANDROID_HOME/platforms/android-36.1" ]; then
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1256011Z ^[[36;1mif [ ! -d "$ANDROID_HOME/platforms/android-36.1" ]; then^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1256473Z ^[[36;1m  sdkmanager "platforms;android-36.1" "build-tools;36.1.0"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1257148Z ^[[36;1mfi^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1290226Z shell: /usr/bin/bash -e {0}
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1290512Z env:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1290857Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1291384Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1291839Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1292170Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1292479Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1535987Z ##[group]Run gradle/actions/setup-gradle@v3
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1536365Z with:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1536617Z   cache-disabled: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1537124Z   cache-read-only: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1537386Z   cache-write-only: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1537662Z   cache-overwrite-existing: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1538010Z   gradle-home-cache-includes: caches
+build-android / build	UNKNOWN STEP	notifications
+build-android / build	UNKNOWN STEP	
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1538368Z   gradle-home-cache-cleanup: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1538664Z   add-job-summary: always
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1538937Z   add-job-summary-as-pr-comment: never
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1539242Z   dependency-graph: disabled
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1539547Z   dependency-graph-continue-on-failure: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1539884Z   build-scan-publish: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1540154Z   validate-wrappers: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1540423Z   generate-job-summary: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1540709Z   gradle-home-cache-strict-match: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1541065Z   workflow-job-context: null
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1543746Z   github-token: ***
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1543999Z env:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1544324Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1544833Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1545264Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1545585Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.1545891Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.3522836Z (node:2528) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.3524423Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.4467001Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.4469723Z ##[group]Restore Gradle state from cache
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5434622Z ##[warning]Failed to restore gradle-home-v1|Linux|build[b8a35c2f917259958c9abe8f2ff1b5ff]-8e3d15e88014c6f4b51cf3c6f59e97d6bd607831: Error: Cache service responded with 400
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5506262Z Gradle User Home cache not found. Will initialize empty.
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5507573Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5676139Z ##[group]Run echo "CI_APP_VERSION=26.12.1629-pr.106+8e3d15e" >> "$GITHUB_ENV"
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5677119Z ^[[36;1mecho "CI_APP_VERSION=26.12.1629-pr.106+8e3d15e" >> "$GITHUB_ENV"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5677621Z ^[[36;1m# 显示版本：本地手动 dispatch 且没给值时从仓根 VERSION 读，读不到就回落本地标记^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5678014Z ^[[36;1mDISPLAY="1.0.0-pr.106.8e3d15e"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5678331Z ^[[36;1mif [ -z "$DISPLAY" ]; then^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5678714Z ^[[36;1m  DISPLAY="$(head -n 1 VERSION 2>/dev/null | tr -d '[:space:]')"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5679122Z ^[[36;1mfi^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5679458Z ^[[36;1mecho "CI_DISPLAY_VERSION=${DISPLAY:-0.0.0-local}" >> "$GITHUB_ENV"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5679906Z ^[[36;1mecho "CI_VERSION_CODE=101629" >> "$GITHUB_ENV"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5680333Z ^[[36;1mecho "VERSION_FILE=26.12.1629-pr.106-8e3d15e" >> "$GITHUB_ENV"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5680751Z ^[[36;1mecho "VERSION_CODE=101629" >> "$GITHUB_ENV"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5713288Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5713717Z env:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5714055Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5714588Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5715031Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5715363Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5715712Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5716053Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5716384Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5717098Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5717643Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5718011Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5718314Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5813904Z ##[group]Run # 仓库拆分后签名密钥需在新仓重新配置。缺失时以未签名方式继续，
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5814300Z ^[[36;1m# 仓库拆分后签名密钥需在新仓重新配置。缺失时以未签名方式继续，^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5814642Z ^[[36;1m# 让 CI 仍能验证代码本身；正式发布包必须配置该 secret。^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5814989Z ^[[36;1mif [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5815848Z ^[[36;1m  echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set —— 本次以未签名方式构建（仅验证代码）；要出正式发布包，请在本仓配置 ANDROID_KEYSTORE_BASE64 与 ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD。"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5816637Z ^[[36;1m  exit 0^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5817186Z ^[[36;1mfi^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5817452Z ^[[36;1mSIGNING_DIR="$RUNNER_TEMP/android-signing"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5817799Z ^[[36;1mmkdir -p "$SIGNING_DIR"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5818333Z ^[[36;1mprintf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n[:space:]' | base64 --decode > "$SIGNING_DIR/pim-ci-upload.jks"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5819068Z ^[[36;1mecho "ANDROID_KEYSTORE_FILE=$SIGNING_DIR/pim-ci-upload.jks" >> "$GITHUB_ENV"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5850234Z shell: /usr/bin/bash -e {0}
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5850525Z env:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5850857Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5851410Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5851830Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5852149Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5852493Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5852836Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5853323Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5853773Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5854293Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5854644Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5854953Z   CI_APP_VERSION: 26.12.1629-pr.106+8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5855250Z   CI_DISPLAY_VERSION: 1.0.0-pr.106.8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5855538Z   CI_VERSION_CODE: 101629
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5855802Z   VERSION_FILE: 26.12.1629-pr.106-8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5856085Z   VERSION_CODE: 101629
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5873841Z   ANDROID_KEYSTORE_BASE64: ***
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.5874125Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6025502Z ##[group]Run # Generate wrapper from temp dir (with minimal settings.gradle to placate Gradle 9)
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6026214Z ^[[36;1m# Generate wrapper from temp dir (with minimal settings.gradle to placate Gradle 9)^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6027090Z ^[[36;1mTMPDIR=$(mktemp -d)^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6027375Z ^[[36;1mcd "$TMPDIR"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6027633Z ^[[36;1mtouch settings.gradle^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6027937Z ^[[36;1mgradle wrapper --gradle-version 8.14^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6028290Z ^[[36;1m# Copy wrapper files into the project^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6028623Z ^[[36;1mcp gradlew gradlew.bat "$OLDPWD/"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6028942Z ^[[36;1mmkdir -p "$OLDPWD/gradle/wrapper"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6029493Z ^[[36;1mcp gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties "$OLDPWD/gradle/wrapper/"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6030054Z ^[[36;1mchmod +x "$OLDPWD/gradlew"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6030334Z ^[[36;1mrm -rf "$TMPDIR"^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6060963Z shell: /usr/bin/bash -e {0}
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6061245Z env:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6061580Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6062102Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6062538Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6062854Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6063188Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6063521Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6063830Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6064283Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6064798Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6065139Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6065441Z   CI_APP_VERSION: 26.12.1629-pr.106+8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6065749Z   CI_DISPLAY_VERSION: 1.0.0-pr.106.8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6066033Z   CI_VERSION_CODE: 101629
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6066297Z   VERSION_FILE: 26.12.1629-pr.106-8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6066586Z   VERSION_CODE: 101629
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6067200Z   ANDROID_KEYSTORE_FILE: /home/runner/work/_temp/android-signing/pim-ci-upload.jks
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:45.6067622Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.8986598Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.8998132Z Welcome to Gradle 9.9.2!
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.8998533Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.8998846Z Here are the highlights of this release:
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.8999505Z  - Performance improvements for Kotlin DSL compilation
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.8999997Z  - Test filtering for non-method JUnit Platform tests
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.9000547Z  - Wrapper settings preserved on upgrade
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.9000988Z  - Predefined groups in the Problems API
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.9001191Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.9001492Z For more details see https://docs.gradle.org/9.9.2/release-notes.html
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:48.9001798Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:10:49.3982363Z Starting a Gradle Daemon (subsequent builds will be faster)
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:02.9017918Z > Task :wrapper
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:02.9982056Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:02.9983087Z BUILD SUCCESSFUL in 17s
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:02.9984146Z 1 actionable task: 1 executed
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.0228591Z Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.2/userguide/configuration_cache_enabling.html
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3646927Z ##[group]Run ./gradlew :app:assembleDebugAndroidTest --no-daemon
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3647832Z ^[[36;1m./gradlew :app:assembleDebugAndroidTest --no-daemon^[[0m
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3695697Z shell: /usr/bin/bash -e {0}
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3696160Z env:
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3696958Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3697925Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3698705Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3699298Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3699897Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3700517Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3701104Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3701972Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3702973Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3703602Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3704112Z   CI_APP_VERSION: 26.12.1629-pr.106+8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3704636Z   CI_DISPLAY_VERSION: 1.0.0-pr.106.8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3705133Z   CI_VERSION_CODE: 101629
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3705585Z   VERSION_FILE: 26.12.1629-pr.106-8e3d15e
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3706073Z   VERSION_CODE: 101629
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3706955Z   ANDROID_KEYSTORE_FILE: /home/runner/work/_temp/android-signing/pim-ci-upload.jks
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.3707718Z ##[endgroup]
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.4763439Z Fetching distribution.
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:03.4771535Z Downloading https://services.gradle.org/distributions/gradle-8.14-bin.zip
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:04.8595235Z .............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%..............100%
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1139062Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1150766Z Welcome to Gradle 8.14!
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1151131Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1151439Z Here are the highlights of this release:
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1152001Z  - Java 24 support
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1157811Z  - GraalVM Native Image toolchain selection
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1167212Z  - Enhancements to test reporting
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1168096Z  - Build Authoring improvements
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1168775Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1169637Z For more details see https://docs.gradle.org/8.14/release-notes.html
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.1170436Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:06.2141544Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+build-android / build	UNKNOWN STEP	2026-12-02T15:11:07.5135100Z Daemon will be stopped at the end of the build 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:10.6126957Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:10.6140091Z > Configure project :
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:10.6174733Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/build.gradle.kts:397:13: Variable 'parameters' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:15.0147402Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:15.0148400Z > Configure project :app
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:15.0178921Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/build.gradle.kts:44:29: 'exec(Action<in ExecSpec!>!): ExecResult!' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:19.1121059Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:19.1123561Z > Task :app:checkKotlinGradlePluginConfigurationErrors
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:22.2121846Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:22.2123776Z npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:22.2125154Z > Task :app:buildNoteEditor
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.0121176Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.0121902Z added 88 packages in 3s
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.1122052Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.1131957Z > pim-offline-note-editor@0.1.0 test
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.1132884Z > node --test
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.1133428Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9141346Z ✔ loading, selection, read-only and theme-neutral updates do not publish canonicalized source (61.63728ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9142863Z ✔ headings, bold, lists, tables, tasks and code survive a Markdown round trip (44.113887ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9144675Z ✔ formatted caret produces two valid fragments without slicing through bold markers (24.197614ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9147478Z ✔ a caret inside a nested list preserves both sides as independently editable Markdown (24.404762ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9150180Z ✔ HTML, scripts, Markdown images and extended references request source editing instead of lossy conversion (2.974972ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9152596Z ✔ paste uses visible plain Markdown, refuses unsupported payloads and does not import clipboard HTML (13.716562ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9155088Z ✔ link clicks and dropped attachments are consumed without native navigation or file import (12.757967ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:23.9157168Z ✔ edits use the mature history implementation and undo restores the original content (11.977073ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0124176Z ✔ host keeps exact initial source, ignores delayed echoes, separates native epochs and commits DOM changes before freeze (278.13995ms)
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0125630Z ℹ tests 9
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0134356Z ℹ suites 0
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0135124Z ℹ pass 9
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0135724Z ℹ fail 0
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0136425Z ℹ cancelled 0
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0137057Z ℹ skipped 0
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0137461Z ℹ todo 0
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.0137970Z ℹ duration_ms 770.660555
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.1180125Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.1198110Z > pim-offline-note-editor@0.1.0 build
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.1221393Z > node build.mjs
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.1222308Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:24.2129057Z Built offline editor and 39 dependency notices: /home/runner/work/pim-android/pim-android/src/client-android/app/build/generated/note-editor-assets/note-editor
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:25.8123480Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:25.8126502Z > Task :app:verifyContractEndpoints
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:25.8127641Z > Task :app:preBuild
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:25.8128391Z > Task :app:preDebugBuild
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:25.8129221Z > Task :app:generateDebugBuildConfig
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.3121996Z > Task :core:verifyContractEndpoints
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.3124825Z > Task :core:preBuild
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.3125640Z > Task :core:preDebugBuild
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.3126497Z > Task :core:writeDebugAarMetadata
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.8148027Z > Task :features:calendar:verifyContractEndpoints
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.8207387Z > Task :features:calendar:preBuild
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.8231628Z > Task :features:calendar:preDebugBuild
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.8232936Z > Task :features:calendar:writeDebugAarMetadata
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:26.8233847Z > Task :core:processDebugNavigationResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:40.5136291Z > Task :features:calendar:processDebugNavigationResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:40.5144831Z > Task :app:checkDebugAarMetadata
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:40.6124187Z > Task :app:processDebugNavigationResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:40.9123210Z > Task :app:generateDebugResValues
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.0127699Z > Task :core:generateDebugResValues
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.0142599Z > Task :app:compileDebugNavigationResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.0155738Z > Task :core:generateDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.0156642Z > Task :core:packageDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.0157607Z > Task :features:calendar:generateDebugResValues
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.0158401Z > Task :features:calendar:generateDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.0159140Z > Task :features:calendar:packageDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.1129062Z > Task :app:mapDebugSourceSetPaths
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:41.1130054Z > Task :app:generateDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:42.1121816Z > Task :app:packageDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.4121341Z > Task :app:mergeDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.7156857Z > Task :app:createDebugCompatibleScreenManifests
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.7157937Z > Task :app:extractDeepLinksDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.7195254Z > Task :core:extractDeepLinksDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.8121630Z > Task :features:calendar:extractDeepLinksDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.8122981Z > Task :app:parseDebugLocalResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.8125056Z > Task :core:compileDebugLibraryResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:43.8126157Z > Task :features:calendar:processDebugManifest
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:44.6121313Z > Task :core:processDebugManifest
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:44.9128442Z > Task :core:parseDebugLocalResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:45.1148039Z > Task :app:processDebugMainManifest
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:45.2128331Z > Task :app:processDebugManifest
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:45.3122745Z > Task :features:calendar:compileDebugLibraryResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:45.3123563Z > Task :app:processDebugManifestForPackage
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:45.3124319Z > Task :core:checkKotlinGradlePluginConfigurationErrors
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:45.3124799Z > Task :features:calendar:parseDebugLocalResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:45.3125194Z > Task :core:generateDebugRFile
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:46.7128101Z > Task :core:javaPreCompileDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:46.8123187Z > Task :features:calendar:generateDebugRFile
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:52.5203992Z > Task :features:calendar:checkKotlinGradlePluginConfigurationErrors
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:52.5205483Z > Task :features:calendar:javaPreCompileDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:53.2121631Z > Task :app:processDebugResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:54.6122812Z > Task :app:preDebugAndroidTestBuild SKIPPED
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:54.6161678Z > Task :app:javaPreCompileDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.5128687Z > Task :app:processDebugAndroidTestManifest
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.5157819Z > Task :app:generateDebugAndroidTestBuildConfig
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.6158820Z > Task :app:processDebugAndroidTestNavigationResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.6181952Z > Task :app:checkDebugAndroidTestAarMetadata
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.6211766Z > Task :app:compileDebugAndroidTestNavigationResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.6247649Z > Task :app:generateDebugAndroidTestResValues
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.7187890Z > Task :app:mapDebugAndroidTestSourceSetPaths
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:56.7257755Z > Task :app:generateDebugAndroidTestResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.2148106Z > Task :app:javaPreCompileDebugAndroidTest
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.3158171Z > Task :app:mergeDebugAndroidTestShaders
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.3218707Z > Task :app:compileDebugAndroidTestShaders NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.3247713Z > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5137840Z > Task :core:mergeDebugShaders
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5167373Z > Task :core:compileDebugShaders NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5207514Z > Task :core:generateDebugAssets UP-TO-DATE
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5257352Z > Task :core:mergeDebugAssets
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5267627Z > Task :features:calendar:mergeDebugShaders
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5307477Z > Task :features:calendar:compileDebugShaders NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5367515Z > Task :features:calendar:generateDebugAssets UP-TO-DATE
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.5407398Z > Task :features:calendar:mergeDebugAssets
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:57.8168144Z > Task :app:mergeDebugAndroidTestResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:58.0121611Z > Task :app:mergeDebugAndroidTestAssets
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:58.1178084Z > Task :app:desugarDebugAndroidTestFileDependencies
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:58.1187755Z > Task :app:compressDebugAndroidTestAssets
+build-android / build	UNKNOWN STEP	2026-12-02T15:12:58.9208242Z > Task :app:processDebugAndroidTestResources
+build-android / build	UNKNOWN STEP	2026-12-02T15:13:01.1159237Z > Task :app:checkDebugAndroidTestDuplicateClasses
+build-android / build	UNKNOWN STEP	2026-12-02T15:13:01.1217774Z > Task :app:mergeDebugAndroidTestJniLibFolders
+build-android / build	UNKNOWN STEP	2026-12-02T15:13:16.8126377Z > Task :core:kaptGenerateStubsDebugKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:13:31.1157972Z > Task :app:mergeExtDexDebugAndroidTest
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.4171016Z > Task :app:mergeDebugJniLibFolders
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.4197704Z > Task :core:mergeDebugJniLibFolders
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.4276016Z > Task :core:mergeDebugNativeLibs NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.4297042Z > Task :core:copyDebugJniLibsProjectOnly
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.4313168Z > Task :features:calendar:mergeDebugJniLibFolders
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.4314198Z > Task :features:calendar:mergeDebugNativeLibs NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.4315661Z > Task :features:calendar:copyDebugJniLibsProjectOnly
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.6128170Z > Task :app:mergeDebugNativeLibs NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.7128752Z > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:28.7162329Z > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:29.5128130Z > Task :app:validateSigningDebugAndroidTest
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:29.5129241Z > Task :app:writeDebugAndroidTestSigningConfigVersions
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:33.1121144Z > Task :core:kaptDebugKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:49.2121762Z > Task :core:compileDebugKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:56.6127971Z > Task :core:compileDebugJavaWithJavac
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:57.0137978Z > Task :core:processDebugJavaRes
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:57.3160791Z > Task :core:transformDebugClassesWithAsm
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:57.5168847Z > Task :core:bundleLibRuntimeToJarDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:57.5222698Z > Task :core:bundleLibCompileToJarDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:14:57.6128916Z > Task :core:bundleLibRuntimeToDirDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:02.1128075Z > Task :features:calendar:kaptGenerateStubsDebugKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:02.1158079Z > Task :features:calendar:kaptDebugKotlin SKIPPED
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:02.1198112Z > Task :features:calendar:compileDebugKotlin NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:02.1217561Z > Task :features:calendar:compileDebugJavaWithJavac NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:02.2121837Z > Task :features:calendar:bundleLibCompileToJarDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:02.2147500Z > Task :features:calendar:bundleLibRuntimeToJarDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:05.8121622Z > Task :features:calendar:processDebugJavaRes NO-SOURCE
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:05.8147934Z > Task :features:calendar:bundleLibRuntimeToDirDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:05.8177665Z > Task :app:mergeLibDexDebugAndroidTest
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:27.6168147Z > Task :app:kaptGenerateStubsDebugKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:15:38.7120955Z > Task :app:kaptDebugKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:16:08.7121672Z > Task :app:compileDebugKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9159373Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/CrashForensics.kt:108:37 'getter for id: Long' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9198959Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/ForensicContext.kt:302:72 'MOVE_TO_FOREGROUND: Int' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9219262Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/ProcessExitReasonReader.kt:81:32 Unnecessary safe call on a non-null receiver of type (Mutable)List<ApplicationExitInfo!>
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9249217Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/ProcessExitReasonReader.kt:97:15 Elvis operator (?:) always returns the left operand of non-nullable type List<HistoricalExitRecord>
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9298619Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/keepalive/GuidanceDetector.kt:81:34 Parameter 'completedKeys' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9308611Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/keepalive/WakeExecutionChain.kt:100:63 Parameter 'now' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9338845Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/acquisition/LocationAcquisitionCoordinator.kt:818:9 Parameter 'triggerType' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9348796Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/acquisition/LocationPrerequisiteChecker.kt:27:13 Variable 'fineLocation' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9378784Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/service/ForegroundLocationService.kt:372:34 Parameter 'settings' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9408613Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/service/ForegroundLocationService.kt:742:31 Parameter '_startId' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9438891Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/service/ForegroundLocationService.kt:1040:37 Parameter 'mode' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9458700Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/sprint/LocationSprintWindow.kt:50:20 Parameter 'accepted' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9461931Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/diagnostics/DiagnosticExportRepository.kt:474:34 Variable 'logClearFailed' initializer is redundant
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9528859Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/diagnostics/UsageTerminalLifecycleRepository.kt:150:34 Variable 'lastError' initializer is redundant
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9532229Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/sync/MobileSyncCoordinator.kt:265:60 Elvis operator (?:) always returns the left operand of non-nullable type Long?
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9535646Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/sync/MobileSyncCoordinator.kt:266:59 Elvis operator (?:) always returns the left operand of non-nullable type Long?
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9568763Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/usage/AppMetadataCollector.kt:60:58 Unnecessary safe call on a non-null receiver of type CharSequence
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9588797Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/usage/UsageEventCollector.kt:233:31 'MOVE_TO_FOREGROUND: Int' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9598688Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/usage/UsageEventCollector.kt:234:31 'MOVE_TO_BACKGROUND: Int' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9630405Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchRepository.kt:256:26 Variable 'totalCount' initializer is redundant
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9657374Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchRepository.kt:257:26 Variable 'totalPages' initializer is redundant
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9679112Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchScreen.kt:2181:93 Elvis operator (?:) always returns the left operand of non-nullable type String
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9688956Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchScreen.kt:2182:89 Elvis operator (?:) always returns the left operand of non-nullable type String
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9724125Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NativeNotesActivity.kt:141:28 'setter for statusBarColor: Int' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9738891Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NativeNotesActivity.kt:142:28 'setter for navigationBarColor: Int' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9742085Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NativeNotesScreen.kt:211:88 Parameter 'unavailable' is never used, could be renamed to _
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9778481Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:633:19 Variable 'result' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9808529Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:650:19 Variable 'result' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9828937Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:661:23 Variable 'result' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9858668Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:732:27 Variable 'accepted' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9868775Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/OfflineMarkdownView.kt:81:13 'setter for databaseEnabled: Boolean' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9898645Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:40:55 Unnecessary safe call on a non-null receiver of type Intent?
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9928740Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:67:36 Unnecessary safe call on a non-null receiver of type Intent?
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9950255Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:123:33 There is more than one label with such a name in this scope
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9968729Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:125:26 There is more than one label with such a name in this scope
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:06.9989286Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:130:25 The value 'false' assigned to 'var pendingContinue: Boolean defined in com.pim.app.recording.RecordingService.capture' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0006965Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:132:25 The value 'false' assigned to 'var automaticContinue: Boolean defined in com.pim.app.recording.RecordingService.capture' is never used
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0018940Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:137:36 Unnecessary safe call on a non-null receiver of type PcmInput?
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0022127Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:139:30 There is more than one label with such a name in this scope
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0025485Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:148:40 Elvis operator (?:) always returns the left operand of non-nullable type PcmInput?
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0028947Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:222:28 Unnecessary safe call on a non-null receiver of type PcmInput?
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0032102Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:225:54 There is more than one label with such a name in this scope
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0035346Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:230:29 There is more than one label with such a name in this scope
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0038755Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:232:22 There is more than one label with such a name in this scope
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0042210Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:270:47 Elvis operator (?:) always returns the left operand of non-nullable type Int
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0046276Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:271:47 Elvis operator (?:) always returns the left operand of non-nullable type Int
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0050085Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:444:53 Elvis operator (?:) always returns the left operand of non-nullable type Int
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0053807Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:444:88 Elvis operator (?:) always returns the left operand of non-nullable type Int
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0057922Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/status/ConnectionProbeService.kt:306:52 The corresponding parameter in the supertype 'Callback' is named 'e'. This may cause problems when calling this function with named arguments.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0062871Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/status/ConnectionProbeService.kt:311:34 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0066910Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/status/StatusDisplayText.kt:40:9 Duplicate label in when
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:07.0070182Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/ui/shell/PimWebViewScreen.kt:361:38 'setter for databaseEnabled: Boolean' is deprecated. Deprecated in Java
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:15.8130282Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:15.8149312Z > Task :app:compileDebugJavaWithJavac
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:17.2121421Z > Task :app:hiltAggregateDepsDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:21.2133365Z > Task :app:hiltJavaCompileDebug
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:21.6132158Z > Task :app:bundleDebugClassesToCompileJar
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:29.3159918Z > Task :app:kaptGenerateStubsDebugAndroidTestKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:31.5137344Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:31.5167767Z > Task :app:kaptDebugAndroidTestKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:31.5189577Z warning: The following options were not recognized by any processor: '[dagger.fastInit, dagger.hilt.android.internal.disableAndroidSuperclassValidation, dagger.hilt.android.internal.projectType, dagger.hilt.internal.useAggregatingRootProcessor, room.schemaLocation, kapt.kotlin.generated]'
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.3123421Z e: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/notes/NoteStorageFailureRetryUiTest.kt:97:14 Unresolved reference: assertTextContains
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.3127343Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.3138056Z > Task :app:compileDebugAndroidTestKotlin
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4158489Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4158547Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4187632Z FAILURE: Build failed with an exception.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4217015Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4217527Z > Task :app:compileDebugAndroidTestKotlin FAILED
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4247253Z * What went wrong:
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4247534Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4267829Z Execution failed for task ':app:compileDebugAndroidTestKotlin'.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4269573Z [Incubating] Problems report is available at: file:///home/runner/work/pim-android/pim-android/src/client-android/build/reports/problems/problems-report.html
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4278736Z > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4280311Z    > Compilation error. See log for more details
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4280926Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4281313Z * Try:
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4282082Z > Run with --stacktrace option to get the stack trace.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4283074Z > Run with --info or --debug option to get more log output.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4284458Z > Run with --scan to get full insights.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4285303Z > Get more help at https://help.gradle.org.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4286094Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4286513Z BUILD FAILED in 6m 39s
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4327166Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4328185Z Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4357100Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4388140Z You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4389371Z 
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4418516Z For more on this, please refer to https://docs.gradle.org/8.14/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:43.4447414Z 99 actionable tasks: 99 executed
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.0776387Z ##[error]Process completed with exit code 1.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.0999955Z Post job cleanup.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.4331749Z In post-action step
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.4352622Z Cache is read-only: will not save state for use in subsequent builds.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.4354409Z (node:3407) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.4367813Z Generating Job Summary
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.4373552Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.4417600Z Completed post-action step
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.4852368Z Post job cleanup.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.7530099Z (node:3419) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.7560247Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.8120199Z Post job cleanup.
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.9777719Z [command]/usr/bin/git version
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.9837773Z git version 2.56.1
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:44.9980555Z Temporarily overriding HOME='/home/runner/work/_temp/dce09fc2-0cd6-4e96-831a-bd1373b4e7de' before making global git config changes
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.0017802Z Adding repository directory to the temporary git global config as a safe directory
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.0037981Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/pim-android/pim-android
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.0097756Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.0219045Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.1208276Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.1257639Z http.https://github.com/.extraheader
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.1348352Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.1478848Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.1952361Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.2058254Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.2644861Z Cleaning up orphan processes
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.3104587Z Terminate orphan process: pid (2623) (java)
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.3317199Z Terminate orphan process: pid (3025) (java)
+build-android / build	UNKNOWN STEP	2026-12-02T15:17:45.3402961Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-java@v4, android-actions/setup-android@v3, gradle/actions/setup-gradle@v3. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,0 +1,409 @@
+12-02 15:50:40.152 10626 10645 I TestRunner: started: failedOriginalPhotoPreparationRetriesSameVersionAfterNewerEditing(com.pim.app.notes.NativeNoteMaterialsTest)
+12-02 15:50:40.157 10626 10645 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-02 15:50:40.157 10626 10645 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-02 15:50:40.158 10626 10645 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@c3b5a05]
+12-02 15:50:40.161 10626 10645 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 15:50:40.171   826   868 D SplashScreenView: Build android.window.SplashScreenView{b0953ab V.E...... ......ID 0,0-0,0}
+12-02 15:50:40.171   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:50:40.171   826   868 D SplashScreenView: Branding: view: android.view.View{bb8ea08 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:50:40.188   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:50:40.201 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@5400c98 in: PRE_ON_CREATE
+12-02 15:50:40.202 10626 10626 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 15:50:40.231 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@5400c98 in: CREATED
+12-02 15:50:40.231 10626 10626 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.notes.NativeNotesActivity@5400c98
+12-02 15:50:40.232 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@5400c98 in: STARTED
+12-02 15:50:40.233 10626 10626 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.notes.NativeNotesActivity@5400c98
+12-02 15:50:40.260   826   883 D EGL_emulation: app_time_stats: avg=109.94ms min=11.88ms max=248.30ms count=10
+12-02 15:50:40.275 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@5400c98 in: RESUMED
+12-02 15:50:40.276 10626 10626 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.notes.NativeNotesActivity@5400c98
+12-02 15:50:40.284 10626 10626 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 15:50:40.381 10626 10626 D CompatibilityChangeReporter: Compat change id reported: 289878283; UID 10194; state: ENABLED
+12-02 15:50:40.452   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 15:50:40.453   519   536 I ActivityTaskManager: Displayed com.pim.app/.notes.NativeNotesActivity for user 0: +289ms
+12-02 15:50:40.480   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7637652
+12-02 15:50:40.480   519  1186 I ImeTracker: com.pim.app:c88592a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:40.481   519  1186 I ImeTracker: com.pim.app:c88592a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:40.482   519  1186 W InputManager-JNI: Input channel object '23539a0 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 15:50:40.482  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:40.482  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:40.483  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:40.483  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:40.483  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:40.489  1666 10383 I PBSessionCacheImpl: Deleted sessionId[7328941691412078] from persistence.
+12-02 15:50:40.490  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 15:50:40.493  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:df6e07bc: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:40.493  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:df6e07bc: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-02 15:50:40.502  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 15:50:40.503  1083  8282 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b3f5e0 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 15:50:40.635 10626 10626 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-02 15:50:40.635 10626 10626 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-02 15:50:40.705 10626 10626 I WebViewFactory: Loading com.google.android.webview version 113.0.5672.136 (code 567263637)
+12-02 15:50:40.708 10626 10626 W ziparchive: Unable to open '/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.dm': No such file or directory
+12-02 15:50:40.708 10626 10626 W ziparchive: Unable to open '/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.dm': No such file or directory
+12-02 15:50:40.708 10626 10626 W com.pim.app: Entry not found
+12-02 15:50:40.710 10626 10626 D nativeloader: Configuring clns-9 for other apk /data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/lib/x86_64:/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-02 15:50:40.714 10626 10626 D nativeloader: Configuring clns-10 for other apk /data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/lib/x86_64:/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-02 15:50:40.756 10626 10626 W com.pim.app: Accessing hidden method Landroid/os/Trace;->isTagEnabled(J)Z (unsupported, reflection, allowed)
+12-02 15:50:40.756 10626 10626 W com.pim.app: Accessing hidden method Landroid/os/Trace;->traceBegin(JLjava/lang/String;)V (unsupported, reflection, allowed)
+12-02 15:50:40.756 10626 10626 W com.pim.app: Accessing hidden method Landroid/os/Trace;->traceEnd(J)V (unsupported, reflection, allowed)
+12-02 15:50:40.756 10626 10626 W com.pim.app: Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-02 15:50:40.756 10626 10626 W com.pim.app: Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-02 15:50:40.761 10626 10626 I cr_WVCFactoryProvider: Loaded version=113.0.5672.136 minSdkVersion=29 isBundle=false multiprocess=true packageId=2
+12-02 15:50:40.771 10626 11359 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.pim.app/app_webview/variations_seed_new"
+12-02 15:50:40.771 10626 11359 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.pim.app/app_webview/variations_seed"
+12-02 15:50:40.772 10626 11359 I cr_VariationsUtils: Requesting new seed from IVariationsSeedServer
+12-02 15:50:40.779   335   335 D Zygote  : Forked child process 11360
+12-02 15:50:40.783 10626 10626 I cr_LibraryLoader: Successfully loaded native library
+12-02 15:50:40.783 10626 10626 I cr_CachingUmaRecorder: Flushed 8 samples from 8 histograms.
+12-02 15:50:40.802   977   977 D Zygote  : Forked child process 11364
+12-02 15:50:40.804 11360 11360 I webview_service: Using CollectorTypeCC GC.
+12-02 15:50:40.805 11360 11360 W webview_service: Unexpected CPU variant for x86: x86_64.
+12-02 15:50:40.805 11360 11360 W webview_service: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-02 15:50:40.807 11360 11360 E webview_service: Not starting debugger since process cannot load the jdwp agent.
+12-02 15:50:40.808  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.safetynet.service.START pkg=com.google.android.gms }
+12-02 15:50:40.808  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.safetynet.service.START pkg=com.google.android.gms }
+12-02 15:50:40.819 11364 11364 I ocessService0:0: Using CollectorTypeCC GC.
+12-02 15:50:40.820 11364 11364 W ocessService0:0: Unexpected CPU variant for x86: x86_64.
+12-02 15:50:40.820 11364 11364 W ocessService0:0: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-02 15:50:40.823 11364 11364 E ocessService0:0: Not starting debugger since process cannot load the jdwp agent.
+12-02 15:50:40.827 11360 11360 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10134; state: ENABLED
+12-02 15:50:40.827 11360 11360 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10134; state: ENABLED
+12-02 15:50:40.831 11360 11360 W ziparchive: Unable to open '/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.dm': No such file or directory
+12-02 15:50:40.831 11360 11360 W ziparchive: Unable to open '/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.dm': No such file or directory
+12-02 15:50:40.831 11360 11360 W webview_service: Entry not found
+12-02 15:50:40.832 11360 11360 D nativeloader: Configuring clns-6 for other apk /data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/lib/x86_64:/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+12-02 15:50:40.837 10626 10626 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10194; state: ENABLED
+12-02 15:50:40.838 11360 11360 D nativeloader: Configuring clns-7 for other apk /data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/lib/x86_64:/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+12-02 15:50:40.843 11364 11364 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 99020; state: ENABLED
+12-02 15:50:40.843 11364 11364 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 99020; state: ENABLED
+12-02 15:50:40.851 11364 11364 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-02 15:50:40.852 11364 11364 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-02 15:50:40.855 11360 11360 V GraphicsEnvironment: Currently set values for:
+12-02 15:50:40.855 11360 11360 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-02 15:50:40.855 11360 11360 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-02 15:50:40.856 11364 11364 W SystemServiceRegistry: No service published for: virtualdevice
+12-02 15:50:40.857 11364 11364 I cr_ChildProcessService: Creating new ChildProcessService pid=11364
+12-02 15:50:40.858 11360 11360 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.webview: false
+12-02 15:50:40.858 11360 11360 V GraphicsEnvironment: com.google.android.webview is not listed in per-application setting
+12-02 15:50:40.858 11360 11360 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-02 15:50:40.861 11360 11360 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-02 15:50:40.863 11360 11360 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:webview_service
+12-02 15:50:40.873 10626 10626 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 15:50:40.908 11360 11360 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10134; state: ENABLED
+12-02 15:50:40.908 11360 11360 D CompatibilityChangeReporter: Compat change id reported: 253665015; UID 10134; state: ENABLED
+12-02 15:50:40.917   335   335 D Zygote  : Forked child process 11415
+12-02 15:50:40.921 10626 10626 D CompatibilityChangeReporter: Compat change id reported: 214741472; UID 10194; state: ENABLED
+12-02 15:50:40.933   519  1653 D ConnectivityService: requestNetwork for uid/pid:10194/10626 activeRequest: null callbackRequest: 288 [NetworkRequest [ REQUEST id=289, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-02 15:50:40.934   519   750 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=289, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:40.934   519   750 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=289, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:40.934   519   750 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=289, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:40.934   519   750 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=289, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:40.934   519   759 D ConnectivityService: NetReassign [289 : null → 100] [c 0] [a 0] [i 1]
+12-02 15:50:40.936   519   759 D ConnectivityService: NetReassign [no changes] [c 0] [a 1] [i 0]
+12-02 15:50:40.940 11415 11415 I iew:webview_apk: Using CollectorTypeCC GC.
+12-02 15:50:40.941 11415 11415 W iew:webview_apk: Unexpected CPU variant for x86: x86_64.
+12-02 15:50:40.941 11415 11415 W iew:webview_apk: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-02 15:50:40.944 11415 11415 E iew:webview_apk: Not starting debugger since process cannot load the jdwp agent.
+12-02 15:50:40.980 10626 11402 W cr_media: BLUETOOTH_CONNECT permission is missing.
+12-02 15:50:40.981 10626 11402 W cr_media: registerBluetoothIntentsIfNeeded: Requires BLUETOOTH permission
+12-02 15:50:40.991 11364 11399 I cr_LibraryLoader: Successfully loaded native library
+12-02 15:50:40.991 10626 10626 D CompatibilityChangeReporter: Compat change id reported: 193247900; UID 10194; state: ENABLED
+12-02 15:50:40.998 11364 11399 I cr_CachingUmaRecorder: Flushed 2 samples from 2 histograms.
+12-02 15:50:41.016 11364 11399 W SystemServiceRegistry: No service published for: uimode
+12-02 15:50:41.017 11415 11415 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10134; state: ENABLED
+12-02 15:50:41.018 11415 11415 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10134; state: ENABLED
+12-02 15:50:41.027 11415 11415 W ziparchive: Unable to open '/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.dm': No such file or directory
+12-02 15:50:41.028 11415 11415 W ziparchive: Unable to open '/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.dm': No such file or directory
+12-02 15:50:41.028 11415 11415 W iew:webview_apk: Entry not found
+12-02 15:50:41.029 11415 11415 D nativeloader: Configuring clns-6 for other apk /data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/lib/x86_64:/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+12-02 15:50:41.036 11415 11415 D nativeloader: Configuring clns-7 for other apk /data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/lib/x86_64:/data/app/~~zCLoCiCtC4snLg-Smz7IWA==/com.google.android.webview-TNdvfHGanTM1Dr5Nwzvcvg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~oWjJB4ES7ahMWMnXVe8omA==/com.google.android.trichromelibrary_567263637-iFsxGtEMed6l7otLZrc6NA==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+12-02 15:50:41.058 11415 11415 V GraphicsEnvironment: Currently set values for:
+12-02 15:50:41.058 11415 11415 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-02 15:50:41.058 11415 11415 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-02 15:50:41.059 11415 11415 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.webview: false
+12-02 15:50:41.059 11415 11415 V GraphicsEnvironment: com.google.android.webview is not listed in per-application setting
+12-02 15:50:41.059 11415 11415 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-02 15:50:41.061 11415 11415 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-02 15:50:41.064 11415 11415 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:webview_apk
+12-02 15:50:41.099  5175  5560 I FontLog : Received query name=Google Sans&weight=700&besteffort=false, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-02 15:50:41.099  5175  5560 I FontLog : Query [name=Google Sans&weight=700&besteffort=false] resolved to {Google Sans, wdth 100.0, wght 700, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-02 15:50:41.100  5175  5560 I FontLog : Fetch {Google Sans, wdth 100.0, wght 700, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-02 15:50:41.120 11415 11415 I cr_LibraryLoader: Successfully loaded native library
+12-02 15:50:41.125  5175  5560 I FontLog : Pulling font file for id = 18, cache size = 5 [CONTEXT service_id=132 ]
+12-02 15:50:41.129  5175  5560 I FontLog : Received query name=Noto Color Emoji Compat&weight=400&besteffort=false, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-02 15:50:41.129  5175  5560 I FontLog : Query [name=Noto Color Emoji Compat&weight=400&besteffort=false] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-02 15:50:41.130  5175  5560 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-02 15:50:41.135  5175  5560 I FontLog : Pulling font file for id = 19, cache size = 4 [CONTEXT service_id=132 ]
+12-02 15:50:41.138  5175  5560 I FontLog : Received query name=Google Sans&weight=400&besteffort=false, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-02 15:50:41.138  5175  5560 I FontLog : Query [name=Google Sans&weight=400&besteffort=false] resolved to {Google Sans, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-02 15:50:41.138  5175  5560 I FontLog : Font PFD returned from cache for {Google Sans, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-02 15:50:41.138  5175  5560 I FontLog : Fetch {Google Sans, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-02 15:50:41.140  5175  5560 I FontLog : Pulling font file for id = 20, cache size = 5 [CONTEXT service_id=132 ]
+12-02 15:50:41.142  5175  5560 I FontLog : Received query name=Google Sans&weight=500&besteffort=false, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-02 15:50:41.142  5175  5560 I FontLog : Query [name=Google Sans&weight=500&besteffort=false] resolved to {Google Sans, wdth 100.0, wght 500, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-02 15:50:41.143  5175  5560 I FontLog : Font PFD returned from cache for {Google Sans, wdth 100.0, wght 500, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-02 15:50:41.143  5175  5560 I FontLog : Fetch {Google Sans, wdth 100.0, wght 500, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-02 15:50:41.149   334 11453 I resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10134 0}
+12-02 15:50:41.151   334 11455 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-02 15:50:41.153   334 11454 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-02 15:50:41.156  5175  5560 I FontLog : Pulling font file for id = 21, cache size = 5 [CONTEXT service_id=132 ]
+12-02 15:50:41.159   334 11455 I resolv  : res_nsend: used send_dg 261 terrno: 0
+12-02 15:50:41.159   334 11455 I resolv  : doQuery: rcode=0, ancount=6, return value=261
+12-02 15:50:41.160   334 11454 I resolv  : res_nsend: used send_dg 88 terrno: 0
+12-02 15:50:41.160   334 11454 I resolv  : doQuery: rcode=0, ancount=1, return value=88
+12-02 15:50:41.161 11415 11446 D TrafficStats: tagSocket(83) with statsTag=0xffffffff, statsUid=-1
+12-02 15:50:41.199 11360 11458 I cr_VariationsUtils: Throttling seed download job
+12-02 15:50:41.201 11360 11458 I cr_VariationsUtils: Writing new seed to app's data directory
+12-02 15:50:41.239 10626 10626 D Compose Focus: Owner FocusChanged(true)
+12-02 15:50:41.258  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:41.259  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:41.260 10626 10626 I ImeTracker: com.pim.app:b363d42b: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:41.260 10626 10626 D InsetsController: show(ime(), fromIme=false)
+12-02 15:50:41.261  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x28001(Normal) imeOptions=0x42000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=240]}, false)
+12-02 15:50:41.261  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:41.261  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:41.262  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x28001(Normal) imeOptions=0x42000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=240]}, true)
+12-02 15:50:41.262  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:41.262  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:41.262  1497  1497 W SessionManager: SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-02 15:50:41.263 10626 10626 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{dc84d3f VFED..... .F....ID 0,0-320,616 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:41.268  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInputView():1995 onStartInputView(EditorInfo{inputType=0x28001(Normal) imeOptions=0x42000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, android.support.text.emoji.emojiCompat_replaceAll=false}]}, false)
+12-02 15:50:41.269  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:41.270  1497  1497 W ModuleManager: ModuleManager.loadModule():450 Module erj is not available
+12-02 15:50:41.271  1497  1583 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:41.304  1497  1497 I KeyboardViewUtil: KeyboardViewUtil.getKeyboardHeightRatio():189 systemKeyboardHeightRatio:1.000000; userKeyboardHeightRatio:1.000000.
+12-02 15:50:41.305  1497  1497 I AndroidIME: AbstractIme.onActivate():86 LatinIme.onActivate() : EditorInfo = inputType=0x28001(Normal) imeOptions=0x42000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, android.support.text.emoji.emojiCompat_replaceAll=false}], IncognitoMode = false, DeviceLocked = false
+12-02 15:50:41.306  1497  1497 I Delight5Facilitator: Delight5Facilitator.initializeForIme():777 initializeForIme() : Locale = [en_US], layout = qwerty
+12-02 15:50:41.306  1497  1497 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.cancelShutdown():55 cancelShutdown()
+12-02 15:50:41.306  1497  1497 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.syncLanguagePacks():67 syncLanguagePacks()
+12-02 15:50:41.308  1497  1497 I LatinIme: LatinIme.updateEnableInlineSuggestionsOnDecoderSideFlags():1003 inline flag updated to:false
+12-02 15:50:41.308  1497  7558 I SpeechFactory: SpeechRecognitionFactory.maybeScheduleAutoPackDownloadForFallback():205 maybeScheduleAutoPackDownloadForFallback()
+12-02 15:50:41.308  1497  7558 I FallbackOnDeviceRecognitionProvider: FallbackOnDeviceRecognitionProvider.maybeScheduleAutoPackDownload():195 maybeScheduleAutoPackDownload() for language tag en-US
+12-02 15:50:41.311  1497  1497 I KeyboardWrapper: KeyboardWrapper.consumeEvent():275 Skip consuming an event as current keyboard is deactivated (state=0, keyboard existence=true)
+12-02 15:50:41.321  1497  1497 I KeyboardViewUtil: KeyboardViewUtil.calculateMaxKeyboardBodyHeight():40 leave 110 height for app when screen height:640, header height:38 and isFullscreenMode:false, so the max keyboard body height is:492
+12-02 15:50:41.322  1497  1497 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:41.322  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3483 setKeyboardViewShown() : type = HEADER, shownType = SHOW_OPTIONAL
+12-02 15:50:41.323  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3530 setKeyboardViewShown() : shouldShow = true
+12-02 15:50:41.323  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3483 setKeyboardViewShown() : type = BODY, shownType = SHOW_MANDATORY
+12-02 15:50:41.323  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3530 setKeyboardViewShown() : shouldShow = true
+12-02 15:50:41.323  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3483 setKeyboardViewShown() : type = FLOATING_CANDIDATES, shownType = HIDE
+12-02 15:50:41.323  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3530 setKeyboardViewShown() : shouldShow = false
+12-02 15:50:41.324  1497  1497 I KeyboardViewUtil: KeyboardViewUtil.calculateMaxKeyboardBodyHeight():40 leave 110 height for app when screen height:640, header height:38 and isFullscreenMode:false, so the max keyboard body height is:492
+12-02 15:50:41.325  1497  1497 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:41.326  1497  1497 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:41.326  1497  1497 I KeyboardModeManager: KeyboardModeManager.setInputView():364 setInputView() : supportsOneHandedMode=true
+12-02 15:50:41.327  1497  1497 I NormalModeController: NormalModeController.getKeyboardBodyViewHolderPaddingBottom():116 currentPrimeKeyboardType:SOFT systemPaddingBottom:-1
+12-02 15:50:41.327  1497  1497 I NormalModeController: NormalModeController.getKeyboardBodyViewHolderPaddingBottom():116 currentPrimeKeyboardType:SOFT systemPaddingBottom:-1
+12-02 15:50:41.328  1497  1497 I KeyboardModeManager: KeyboardModeManager.setInputView():356 setInputView() : entry=hwn{languageTag=en-US, variant=qwerty, hasLocalizedResources=true, conditionCacheKey=_device=phone_device_size=default_enable_adaptive_text_editing=true_enable_inline_suggestions_on_client_side=false_enable_large_tablet_batch_1=false_enable_large_tablet_batch_2=false_enable_more_candidates_view_for_multilingual=false_enable_nav_redesign=false_enable_number_row=false_enable_preemptive_decode=true_enable_secondary_symbols=false_expressions=normal_four_or_more_letter_rows=false_keyboard_mode=normal_language=en-US_orientation=portrait_physical_keyboard=qwerty_show_secondary_digits=true_show_suggestions=true_split_with_duplicate_keys=true_variant=qwerty, imeDef.stringId=ime_english_united_states, imeDef.className=com.google.android.apps.inputmethod.libs.latin5.LatinIme, imeDef.languageTag=en-US}
+12-02 15:50:41.328  1497  1497 I VoiceImeExtension: VoiceImeExtension.shouldStartVoiceInputAutomatically():383 No private IME option set to start voice input.
+12-02 15:50:41.331  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.firebase.dynamiclinks.service.START pkg=com.google.android.gms }
+12-02 15:50:41.331  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.firebase.dynamiclinks.service.START pkg=com.google.android.gms }
+12-02 15:50:41.736   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 15:50:41.955  1497  1545 D SharedPreferencesImpl: Time required to fsync /data/user_de/0/com.google.android.inputmethod.latin/shared_prefs/com.google.android.inputmethod.latin_preferences.xml: [<1: 1, <2: 9, <4: 2, <8: 3, <16: 0, <32: 0, <64: 1, <128: 0, <256: 0, <512: 0, <1024: 1, <2048: 0, <4096: 0, <8192: 0, <16384: 0, >=16384: 0]
+12-02 15:50:41.969 10626 10626 I Choreographer: Skipped 36 frames!  The application may be doing too much work on its main thread.
+12-02 15:50:41.974 10626 10668 D SharedPreferencesImpl: Time required to fsync /data/user/0/com.pim.app/shared_prefs/AwOriginVisitLoggerPrefs.xml: [<1: 0, <2: 0, <4: 0, <8: 0, <16: 0, <32: 0, <64: 0, <128: 0, <256: 0, <512: 0, <1024: 1, <2048: 0, <4096: 0, <8192: 0, <16384: 0, >=16384: 0]
+12-02 15:50:41.998   335   335 I Zygote  : Process 9755 exited due to signal 9 (Killed)
+12-02 15:50:42.001   519   549 I libprocessgroup: Successfully killed process cgroup uid 10084 pid 9755 in 9ms
+12-02 15:50:42.001   519   549 I libprocessgroup: Successfully killed process cgroup uid 10153 pid 2211 in 0ms
+12-02 15:50:42.009  1497  1497 I NormalModeController: NormalModeController.getKeyboardBodyViewHolderPaddingBottom():116 currentPrimeKeyboardType:SOFT systemPaddingBottom:-1
+12-02 15:50:42.010  1497  2186 I Delight5Decoder: Delight5DecoderWrapper.setKeyboardLayout():457 setKeyboardLayout()
+12-02 15:50:42.013   335   335 I Zygote  : Process 2211 exited due to signal 9 (Killed)
+12-02 15:50:42.030  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:42.031  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:42.035  5283  5283 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:42.040  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:42.041  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:42.042  5283  5283 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:42.103 10626 10626 D InsetsController: show(ime(), fromIme=true)
+12-02 15:50:42.104 10626 10671 D EGL_emulation: app_time_stats: avg=162.50ms min=3.01ms max=787.47ms count=10
+12-02 15:50:42.113  1497  1497 W InputConnectionWrapper: InputConnectionWrapper.recordDuration():1451 IPC IC_GET_SURROUNDING_TEXT took 101 ms
+12-02 15:50:42.114  1497  1497 I Choreographer: Skipped 44 frames!  The application may be doing too much work on its main thread.
+12-02 15:50:42.292   826   826 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-02 15:50:42.299 10626 10626 I ImeTracker: com.pim.app:b363d42b: onShown
+12-02 15:50:42.303 10626 10626 I ViewInteraction: Performing 'close keyboard' action on view view.getRootView() to equal view
+12-02 15:50:42.313  1497  1497 W TooltipLifecycleManager: TooltipLifecycleManager.dismissTooltips():159 Tooltip with id spell_check_add_to_dictionary not found in tooltipManager.
+12-02 15:50:42.323 10626 10626 D IdlingRegistry: Registering idling resources: [androidx.test.espresso.action.CloseKeyboardAction$CloseKeyboardIdlingResult@f9cde8e]
+12-02 15:50:42.324 10626 10626 I ImeTracker: com.pim.app:68d5d92b: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:42.333  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInputView():2241
+12-02 15:50:42.335  1497  1497 W TooltipLifecycleManager: TooltipLifecycleManager.dismissTooltips():159 Tooltip with id spell_check_add_to_dictionary not found in tooltipManager.
+12-02 15:50:42.337  1497  1497 I InputBundle: InputBundle.consumeEvent():923 Skip consuming an event as keyboard status is 0
+12-02 15:50:42.338  1497  1497 I KeyboardWrapper: KeyboardWrapper.consumeEvent():275 Skip consuming an event as current keyboard is deactivated (state=0, keyboard existence=true)
+12-02 15:50:42.338  1497  1497 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.shutdown():77 shutdown()
+12-02 15:50:42.339  1497  1497 I AndroidIME: AbstractIme.onDeactivate():207 LatinIme.onDeactivate()
+12-02 15:50:42.342  1497  1583 W ModuleManager: ModuleManager.loadModule():450 Module jjj is not available
+12-02 15:50:42.367  1497  2186 I native  : I0000 00:00:1796226642.366087    2186 input-context-store.cc:255] Ignoring stale client request for FetchSuggestions
+12-02 15:50:42.391  1497  2186 I native  : I0000 00:00:1796226642.391358    2186 input-context-store.cc:178] Ignoring stale client request for OverrideDecodedCandidates
+12-02 15:50:42.392  1497  1497 W InputContextProxyV4: InputContextProxyV4.applyClientDiffInternal():897 Ignore [FetchSuggestions] diff due to stale request: 46<47, inputStateId=0, lastInputStateId=32
+12-02 15:50:42.398 10626 10626 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@116687894 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@8ca3166
+12-02 15:50:42.405 10626 10626 I ImeTracker: com.pim.app:f4484e05: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:42.406   519  2659 I ImeTracker: com.pim.app:f4484e05: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:42.407 10626 10626 I ImeTracker: com.pim.app:68d5d92b: onHidden
+12-02 15:50:42.472 10626 10626 W FrameTracker: Missed App frame:UNKNOWN: 88, 137275, 0, CUJ=J<IME_INSETS_ANIMATION::0@0@com.pim.app>
+12-02 15:50:42.472 10626 10626 W FrameTracker: Missed SF frame:UNKNOWN: 88, 137275, 0, CUJ=J<IME_INSETS_ANIMATION::0@0@com.pim.app>
+12-02 15:50:42.915 10626 10626 D IdlingRegistry: Unregistering idling resources: [androidx.test.espresso.action.CloseKeyboardAction$CloseKeyboardIdlingResult@f9cde8e]
+12-02 15:50:42.984 10626 10626 I ImeTracker: com.pim.app:886ed3fa: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:42.984   519  2153 I ImeTracker: com.pim.app:886ed3fa: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:42.984 10626 10626 I ImeTracker: com.pim.app:5738b05c: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:42.985 10626 10626 I ImeTracker: com.pim.app:5738b05c: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-02 15:50:42.986  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, true)
+12-02 15:50:42.986  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:42.987  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:42.987  1497  1497 W SessionManager: SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-02 15:50:43.095 10626 11330 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/com.pim.app/no_backup/notes/238a2854-1ecc-4345-8075-017657a33901/assets/87a199de-62c0-4e61-9016-c1f101980b70.jpg: open failed: ENOENT (No such file or directory)
+12-02 15:50:43.175 10626 10671 D EGL_emulation: app_time_stats: avg=42.81ms min=10.21ms max=199.49ms count=25
+12-02 15:50:43.229 10626 10626 I ImeTracker: com.pim.app:efe40dc6: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:43.230   519  2153 I ImeTracker: com.pim.app:efe40dc6: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:43.230 10626 10626 I ImeTracker: com.pim.app:c7789d64: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:43.230 10626 10626 I ImeTracker: com.pim.app:c7789d64: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-02 15:50:43.371 10626 10626 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-02 15:50:43.371 10626 10626 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-02 15:50:43.511   826   883 D EGL_emulation: app_time_stats: avg=541.82ms min=12.56ms max=2964.10ms count=6
+12-02 15:50:43.514   519  2153 I ImeTracker: com.pim.app:af13c3bc: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:43.514   519  2153 I ImeTracker: com.pim.app:af13c3bc: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:43.516  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:43.516  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:43.517  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:43.517  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:43.517  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:43.546 10626 10626 I ImeTracker: com.pim.app:97e929a8: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:43.547 10626 10626 I ImeTracker: com.pim.app:97e929a8: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-02 15:50:43.547 10626 10626 I ImeTracker: com.pim.app:48fbbd4d: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:43.548 10626 10626 I ImeTracker: com.pim.app:48fbbd4d: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-02 15:50:43.678 10626 10626 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@acc5870
+12-02 15:50:43.685   519  2153 W InputManager-JNI: Input channel object '67cb074 com.pim.app/com.pim.app.notes.NativeNotesActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:50:43.747   519  2153 I ImeTracker: com.pim.app:e2b8fc39: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:43.747   519  2153 I ImeTracker: com.pim.app:e2b8fc39: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:43.748  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:43.748  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:43.748  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:43.748  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:43.748  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:43.796 10626 10659 I WM-WorkerWrapper: Worker result FAILURE for Work [ id=e4541f05-ba97-484b-bcee-5ae1be6fd147, tags={ com.pim.app.notes.NoteMaterialWorker, note-material-preparation } ]
+12-02 15:50:44.034   519  2659 I ImeTracker: com.pim.app:578e0cb7: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:44.034   519  2659 I ImeTracker: com.pim.app:578e0cb7: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:44.035  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:44.036  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:44.036  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:44.036  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:44.037  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:44.307 10626 10626 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2a1e830
+12-02 15:50:44.310   519  2659 W InputManager-JNI: Input channel object '27ed796 Pop-Up Window (client)' was disposed without first being removed with the input manager!
+12-02 15:50:44.349 10626 10671 D EGL_emulation: app_time_stats: avg=81.94ms min=4.10ms max=301.20ms count=14
+12-02 15:50:44.353   519  2659 I ImeTracker: com.pim.app:f217e2bf: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:44.353   519  2659 I ImeTracker: com.pim.app:f217e2bf: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:44.356  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:44.356  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:44.356  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:44.356  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:44.356  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:44.423  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x28001(Normal) imeOptions=0x42000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=21 initialSelEnd=21 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=-1 fieldName=null extras=Bundle[mParcelledData.dataSize=240]}, true)
+12-02 15:50:44.423  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:44.423  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:44.423 10626 10626 I ImeTracker: com.pim.app:66c1b205: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:44.423 10626 10626 D InsetsController: show(ime(), fromIme=false)
+12-02 15:50:44.424  1497  1497 W SessionManager: SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-02 15:50:44.425 10626 10626 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{dc84d3f VFED..... .F....ID 0,0-320,616 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:44.427  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInputView():1995 onStartInputView(EditorInfo{inputType=0x28001(Normal) imeOptions=0x42000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=21 initialSelEnd=21 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, android.support.text.emoji.emojiCompat_replaceAll=false}]}, false)
+12-02 15:50:44.427  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:44.427  1497  1497 W ModuleManager: ModuleManager.loadModule():450 Module erj is not available
+12-02 15:50:44.429  1497  1583 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:44.445  1497  1497 I KeyboardViewUtil: KeyboardViewUtil.getKeyboardHeightRatio():189 systemKeyboardHeightRatio:1.000000; userKeyboardHeightRatio:1.000000.
+12-02 15:50:44.445  1497  1497 I AndroidIME: AbstractIme.onActivate():86 LatinIme.onActivate() : EditorInfo = inputType=0x28001(Normal) imeOptions=0x42000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=21 initialSelEnd=21 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=-1 fieldName=null extras=Bundle[{android.support.text.emoji.emojiCompat_metadataVersion=9, android.support.text.emoji.emojiCompat_replaceAll=false}], IncognitoMode = false, DeviceLocked = false
+12-02 15:50:44.446  1497  1497 I Delight5Facilitator: Delight5Facilitator.initializeForIme():777 initializeForIme() : Locale = [en_US], layout = qwerty
+12-02 15:50:44.447  1497  1497 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.cancelShutdown():55 cancelShutdown()
+12-02 15:50:44.447  1497  1497 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.syncLanguagePacks():67 syncLanguagePacks()
+12-02 15:50:44.447  1497  7558 I SpeechFactory: SpeechRecognitionFactory.maybeScheduleAutoPackDownloadForFallback():205 maybeScheduleAutoPackDownloadForFallback()
+12-02 15:50:44.447  1497  7558 I FallbackOnDeviceRecognitionProvider: FallbackOnDeviceRecognitionProvider.maybeScheduleAutoPackDownload():195 maybeScheduleAutoPackDownload() for language tag en-US
+12-02 15:50:44.447  1497  1497 I LatinIme: LatinIme.updateEnableInlineSuggestionsOnDecoderSideFlags():1003 inline flag updated to:false
+12-02 15:50:44.450  1497  1497 I KeyboardWrapper: KeyboardWrapper.consumeEvent():275 Skip consuming an event as current keyboard is deactivated (state=0, keyboard existence=true)
+12-02 15:50:44.454  1497  1497 I KeyboardViewUtil: KeyboardViewUtil.calculateMaxKeyboardBodyHeight():40 leave 110 height for app when screen height:640, header height:38 and isFullscreenMode:false, so the max keyboard body height is:492
+12-02 15:50:44.454  1497  1497 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:44.455  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3483 setKeyboardViewShown() : type = HEADER, shownType = SHOW_OPTIONAL
+12-02 15:50:44.455  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3530 setKeyboardViewShown() : shouldShow = true
+12-02 15:50:44.455  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3483 setKeyboardViewShown() : type = BODY, shownType = SHOW_MANDATORY
+12-02 15:50:44.456  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3530 setKeyboardViewShown() : shouldShow = true
+12-02 15:50:44.456  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3483 setKeyboardViewShown() : type = FLOATING_CANDIDATES, shownType = HIDE
+12-02 15:50:44.456  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3530 setKeyboardViewShown() : shouldShow = false
+12-02 15:50:44.457  1497  1497 I KeyboardViewUtil: KeyboardViewUtil.calculateMaxKeyboardBodyHeight():40 leave 110 height for app when screen height:640, header height:38 and isFullscreenMode:false, so the max keyboard body height is:492
+12-02 15:50:44.458  1497  1497 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:44.459  1497  1497 I DeviceModeUtil: DeviceModeUtil.getDeviceMode():122 Get device mode phone by ui mode:1 and smallestScreenWidthDp:320
+12-02 15:50:44.459  1497  1497 I KeyboardModeManager: KeyboardModeManager.setInputView():364 setInputView() : supportsOneHandedMode=true
+12-02 15:50:44.459  1497  1497 I NormalModeController: NormalModeController.getKeyboardBodyViewHolderPaddingBottom():116 currentPrimeKeyboardType:SOFT systemPaddingBottom:-1
+12-02 15:50:44.460  1497  1497 I NormalModeController: NormalModeController.getKeyboardBodyViewHolderPaddingBottom():116 currentPrimeKeyboardType:SOFT systemPaddingBottom:-1
+12-02 15:50:44.461  1497  1497 I KeyboardModeManager: KeyboardModeManager.setInputView():356 setInputView() : entry=hwn{languageTag=en-US, variant=qwerty, hasLocalizedResources=true, conditionCacheKey=_device=phone_device_size=default_enable_adaptive_text_editing=true_enable_inline_suggestions_on_client_side=false_enable_large_tablet_batch_1=false_enable_large_tablet_batch_2=false_enable_more_candidates_view_for_multilingual=false_enable_nav_redesign=false_enable_number_row=false_enable_preemptive_decode=true_enable_secondary_symbols=false_expressions=normal_four_or_more_letter_rows=false_keyboard_mode=normal_language=en-US_orientation=portrait_physical_keyboard=qwerty_show_secondary_digits=true_show_suggestions=true_split_with_duplicate_keys=true_variant=qwerty, imeDef.stringId=ime_english_united_states, imeDef.className=com.google.android.apps.inputmethod.libs.latin5.LatinIme, imeDef.languageTag=en-US}
+12-02 15:50:44.462  1497  1497 I VoiceImeExtension: VoiceImeExtension.shouldStartVoiceInputAutomatically():383 No private IME option set to start voice input.
+12-02 15:50:44.466  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:44.466  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:44.467  5283  5283 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:44.487  1497  1497 I NormalModeController: NormalModeController.getKeyboardBodyViewHolderPaddingBottom():116 currentPrimeKeyboardType:SOFT systemPaddingBottom:-1
+12-02 15:50:44.493  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3483 setKeyboardViewShown() : type = HEADER, shownType = SHOW_MANDATORY_WITH_ANIMATION
+12-02 15:50:44.493  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.setKeyboardViewShown():3530 setKeyboardViewShown() : shouldShow = true
+12-02 15:50:44.494  1497  2186 I Delight5Decoder: Delight5DecoderWrapper.setKeyboardLayout():457 setKeyboardLayout()
+12-02 15:50:44.496 10626 10626 D InsetsController: show(ime(), fromIme=true)
+12-02 15:50:44.501  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:44.501  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:44.502  5283  5283 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+12-02 15:50:44.615 10626 10626 I ImeTracker: com.pim.app:66c1b205: onShown
+12-02 15:50:44.754 10626 10626 I ViewInteraction: Performing 'close keyboard' action on view view.getRootView() to equal view
+12-02 15:50:44.766 10626 10626 D IdlingRegistry: Registering idling resources: [androidx.test.espresso.action.CloseKeyboardAction$CloseKeyboardIdlingResult@f677a5c]
+12-02 15:50:44.767 10626 10626 I ImeTracker: com.pim.app:787223ba: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:44.769  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInputView():2241
+12-02 15:50:44.769  1497  1497 W TooltipLifecycleManager: TooltipLifecycleManager.dismissTooltips():159 Tooltip with id spell_check_add_to_dictionary not found in tooltipManager.
+12-02 15:50:44.776  1497  1497 I InputBundle: InputBundle.consumeEvent():923 Skip consuming an event as keyboard status is 0
+12-02 15:50:44.777  1497  1497 I KeyboardWrapper: KeyboardWrapper.consumeEvent():275 Skip consuming an event as current keyboard is deactivated (state=0, keyboard existence=true)
+12-02 15:50:44.777  1497  1497 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.shutdown():77 shutdown()
+12-02 15:50:44.777  1497  1497 I AndroidIME: AbstractIme.onDeactivate():207 LatinIme.onDeactivate()
+12-02 15:50:44.783  1497  1583 W ModuleManager: ModuleManager.loadModule():450 Module jjj is not available
+12-02 15:50:44.803  1497  2186 I native  : I0000 00:00:1796226644.803794    2186 input-context-store.cc:255] Ignoring stale client request for FetchSuggestions
+12-02 15:50:44.819 10626 11330 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/com.pim.app/no_backup/notes/238a2854-1ecc-4345-8075-017657a33901/assets/87a199de-62c0-4e61-9016-c1f101980b70.jpg: open failed: ENOENT (No such file or directory)
+12-02 15:50:44.820  1497  2186 I native  : I0000 00:00:1796226644.820935    2186 input-context-store.cc:178] Ignoring stale client request for OverrideDecodedCandidates
+12-02 15:50:44.821  1497  1497 W InputContextProxyV4: InputContextProxyV4.applyClientDiffInternal():897 Ignore [FetchSuggestions] diff due to stale request: 52<53, inputStateId=0, lastInputStateId=37
+12-02 15:50:44.834 10626 10626 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@116687894 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@3ec1c63
+12-02 15:50:44.836 10626 10626 I ImeTracker: com.pim.app:5f7a6081: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:44.837   519  1839 I ImeTracker: com.pim.app:5f7a6081: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:44.837 10626 10626 I ImeTracker: com.pim.app:787223ba: onHidden
+12-02 15:50:45.171 10626 10626 D IdlingRegistry: Unregistering idling resources: [androidx.test.espresso.action.CloseKeyboardAction$CloseKeyboardIdlingResult@f677a5c]
+12-02 15:50:45.188 10626 10626 I ImeTracker: com.pim.app:37f84f3b: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:45.189   519  1839 I ImeTracker: com.pim.app:37f84f3b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:45.189 10626 10626 I ImeTracker: com.pim.app:b50e89b5: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-02 15:50:45.190 10626 10626 I ImeTracker: com.pim.app:b50e89b5: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-02 15:50:45.191  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, true)
+12-02 15:50:45.191  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:45.192  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:45.193  1497  1497 W SessionManager: SessionManager.beginSession():53 Try to begin an already begun session [INPUT_SESSION], end it first
+12-02 15:50:45.230 10626 10633 I com.pim.app: Compiler allocated 6582KB to compile void com.pim.app.notes.NativeNotesScreenKt$NativeNotesScreen$24.invoke(androidx.compose.runtime.Composer, int)
+12-02 15:50:45.336   519  1839 I ImeTracker: com.pim.app:38aceeb9: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:45.337   519  1839 I ImeTracker: com.pim.app:38aceeb9: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:45.343  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:45.344  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:45.344  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:45.344  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:45.344  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:45.448 10626 10671 D EGL_emulation: app_time_stats: avg=67.37ms min=4.77ms max=315.96ms count=16
+12-02 15:50:45.606 10626 10659 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=06a9fd93-965c-4c2c-9b3f-93537593896b, tags={ com.pim.app.notes.NoteMaterialWorker, note-material-preparation } ]
+12-02 15:50:45.664 10626 10636 W System  : A resource failed to call release.
+12-02 15:50:45.667 10626 10636 W System  : A resource failed to call release.
+12-02 15:50:46.000   826   868 D SplashScreenView: Build android.window.SplashScreenView{34cb32b V.E...... ......ID 0,0-0,0}
+12-02 15:50:46.000   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:50:46.000   826   868 D SplashScreenView: Branding: view: android.view.View{4819388 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:50:46.006 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@5400c98 in: PAUSED
+12-02 15:50:46.006 10626 10626 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.notes.NativeNotesActivity@5400c98
+12-02 15:50:46.021   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:50:46.093 10685 10701 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 15:50:46.097 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@5400c98 in: STOPPED
+12-02 15:50:46.098 10626 10626 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.notes.NativeNotesActivity@5400c98
+12-02 15:50:46.164 10626 10626 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@c326795
+12-02 15:50:46.252   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 15:50:46.254   519  2153 W InputManager-JNI: Input channel object 'a5c61c9 Pop-Up Window (client)' was disposed without first being removed with the input manager!
+12-02 15:50:46.256   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +255ms
+12-02 15:50:46.270   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e2ad3d2
+12-02 15:50:46.271   519  1839 W InputManager-JNI: Input channel object 'd7f6a18 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 15:50:46.288   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:50:46.293   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 15:50:46.294  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=805, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@daf4f3e
+12-02 15:50:46.300 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@5400c98 in: DESTROYED
+12-02 15:50:46.301 10626 10626 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 15:50:46.302 10626 10645 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@c3b5a05]
+12-02 15:50:46.303 10626 10626 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@6691911
+12-02 15:50:46.314   519   532 W InputManager-JNI: Input channel object 'b8acc64 com.pim.app/com.pim.app.notes.NativeNotesActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:50:46.318 10626 10645 I TestRunner: finished: failedOriginalPhotoPreparationRetriesSameVersionAfterNewerEditing(com.pim.app.notes.NativeNoteMaterialsTest)

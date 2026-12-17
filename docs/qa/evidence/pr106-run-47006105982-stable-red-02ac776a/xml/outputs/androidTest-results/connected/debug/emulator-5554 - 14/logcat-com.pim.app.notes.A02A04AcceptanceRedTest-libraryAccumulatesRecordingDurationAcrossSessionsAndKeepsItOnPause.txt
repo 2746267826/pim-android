@@ -1,0 +1,365 @@
+12-03 00:56:28.428 11124 11142 I TestRunner: started: libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause(com.pim.app.notes.A02A04AcceptanceRedTest)
+12-03 00:56:28.430 11124 11142 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@2d2cf0b]
+12-03 00:56:28.435 11124 11142 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 00:56:28.447   831   887 D SplashScreenView: Build android.window.SplashScreenView{c0d43c8 V.E...... ......ID 0,0-0,0}
+12-03 00:56:28.447   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:56:28.447   831   887 D SplashScreenView: Branding: view: android.view.View{fcfc61 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:56:28.455   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:56:28.456   521   530 I system_server: Background young concurrent copying GC freed 566551(18MB) AllocSpace objects, 3(60KB) LOS objects, 36% free, 32MB/50MB, paused 54us,44us total 187.794ms
+12-03 00:56:28.462 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@96b522c in: PRE_ON_CREATE
+12-03 00:56:28.463 11124 11124 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 00:56:28.468 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@96b522c in: CREATED
+12-03 00:56:28.468 11124 11124 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.MainActivity@96b522c
+12-03 00:56:28.469 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@96b522c in: STARTED
+12-03 00:56:28.470 11124 11124 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.MainActivity@96b522c
+12-03 00:56:28.471 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@96b522c in: RESUMED
+12-03 00:56:28.478 11124 11124 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.MainActivity@96b522c
+12-03 00:56:28.484 11124 11124 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 00:56:28.563   521  2951 D ConnectivityService: requestNetwork for uid/pid:10194/11124 activeRequest: null callbackRequest: 530 [NetworkRequest [ REQUEST id=531, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:56:28.564   521   764 D ConnectivityService: NetReassign [531 : null → 100] [c 0] [a 0] [i 1]
+12-03 00:56:28.564   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=531, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.564   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=531, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.564   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=531, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.564   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=531, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.593   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 00:56:28.594   521   538 I ActivityTaskManager: Displayed com.pim.app/.MainActivity for user 0: +156ms
+12-03 00:56:28.604  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 00:56:28.604  1076  3893 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb34047a210 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 00:56:28.604  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:d771ce03: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 00:56:28.607  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 00:56:28.609  1716 11187 I PBSessionCacheImpl: Deleted sessionId[7548844052605747] from persistence.
+12-03 00:56:28.609   521  2799 I ImeTracker: com.google.android.apps.nexuslauncher:d771ce03: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:56:28.612   521  2799 I ImeTracker: com.pim.app:8b9f3147: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:56:28.612   521  2799 I ImeTracker: com.pim.app:8b9f3147: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:56:28.613  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:56:28.614   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@8518de3
+12-03 00:56:28.615  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:56:28.615  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 00:56:28.615  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:56:28.616  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:56:28.617   521  2050 W InputManager-JNI: Input channel object '31e2133 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 00:56:28.683   521  2050 D ConnectivityService: requestNetwork for uid/pid:10194/11124 activeRequest: null callbackRequest: 532 [NetworkRequest [ REQUEST id=533, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:56:28.685   521   764 D ConnectivityService: NetReassign [533 : null → 100] [c 0] [a 0] [i 0]
+12-03 00:56:28.685   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=533, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.685   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=533, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.685   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=533, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.685   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=533, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.696   521  2951 D ConnectivityService: requestNetwork for uid/pid:10194/11124 activeRequest: null callbackRequest: 534 [NetworkRequest [ REQUEST id=535, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:56:28.701   521   764 D ConnectivityService: NetReassign [535 : null → 100] [c 0] [a 0] [i 1]
+12-03 00:56:28.702   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=535, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.702   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=535, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.702   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=535, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.702   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=535, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:56:28.704 11124 11124 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-03 00:56:28.704 11124 11124 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-03 00:56:28.839   335   335 D Zygote  : Forked child process 12071
+12-03 00:56:28.849  5198  5250 V NativeCrypto: Read error: ssl=0x7bb4c041ea18: I/O error during system call, Connection reset by peer
+12-03 00:56:28.876 11124 11155 I WM-WorkerWrapper: Worker result FAILURE for Work [ id=e35ef5e4-7931-4936-9ccc-4c113d052ec9, tags={ com.pim.app.mobile.sync.MobileSyncWorker } ]
+12-03 00:56:28.886  5259 12072 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: vision.ocr:-1
+12-03 00:56:28.887 12071 12071 I ndroid.settings: Using CollectorTypeCC GC.
+12-03 00:56:28.888 12071 12071 W ndroid.settings: Unexpected CPU variant for x86: x86_64.
+12-03 00:56:28.888 12071 12071 W ndroid.settings: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 00:56:28.895  5198 11094 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService started execution. cause:4 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:56:28.895  5198 11094 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService started execution. cause:4 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:56:28.900  5259 12072 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-03 00:56:28.904 12071 12071 E ndroid.settings: Not starting debugger since process cannot load the jdwp agent.
+12-03 00:56:28.906  5259 12072 I GmsDebugLogger: [73] 1801
+12-03 00:56:28.908  5259 12072 W ZappDownloader: No successful module downloads for requested features [vision.ocr].
+12-03 00:56:28.908  5259 12072 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-03 00:56:28.909  5259 12072 W ChimeraConfigService: Retry attempt was throttled. [CONTEXT service_id=264 ]
+12-03 00:56:28.909  5259 12072 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-03 00:56:28.910  5259 12069 W Vision  : Request for optional module download of ocr failed. Request again.
+12-03 00:56:28.911  5259 12069 W Vision  : Would have logged:
+12-03 00:56:28.911  5259 12069 W Vision  : # dsae@37884fe7
+12-03 00:56:28.911  5259 12069 I Vision  : Schedule retrying download ocr at 1207277 with backoff 640 seconds
+12-03 00:56:28.912  5198 11910 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1267278]
+12-03 00:56:28.924  5198 11910 V NativeCrypto: SSL shutdown failed: ssl=0x7bb4c041ea18: I/O error during system call, Broken pipe
+12-03 00:56:28.928   335   335 D Zygote  : Forked child process 12093
+12-03 00:56:28.933  5198 11910 E WakeLock: GCM_HB_ALARM release without a matched acquire!
+12-03 00:56:28.933  5198 11910 W WakeLock: GCM_HB_ALARM counter does not exist
+12-03 00:56:28.934   521   764 D ConnectivityService: reportNetworkConnectivity(100, false) by 10131
+12-03 00:56:28.934   992  1952 D NetworkMonitor/100: Forcing reevaluation for UID 10131. Dns signal count: 0
+12-03 00:56:28.935   992 12097 D TrafficStats: tagSocket(6) with statsTag=0xffffff81, statsUid=-1
+12-03 00:56:28.935   992 12098 D TrafficStats: tagSocket(68) with statsTag=0xffffff81, statsUid=-1
+12-03 00:56:28.936   992 12098 D TrafficStats: tagSocket(106) with statsTag=0xffffff81, statsUid=-1
+12-03 00:56:28.937 12071 12071 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 1000; state: ENABLED
+12-03 00:56:28.937 12071 12071 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 1000; state: ENABLED
+12-03 00:56:28.938 12071 12071 D CompatibilityChangeReporter: Compat change id reported: 3400644; UID 1000; state: ENABLED
+12-03 00:56:28.939   992 12097 D TrafficStats: tagSocket(6) with statsTag=0xffffff81, statsUid=-1
+12-03 00:56:28.941 12071 12071 D nativeloader: Configuring clns-shared-6 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/system_ext/priv-app/SettingsGoogle/lib/x86_64:/system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk!/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user_de/0/com.android.settings:/system_ext/priv-app/SettingsGoogle:/system/lib64:/system_ext/lib64
+12-03 00:56:28.942 12071 12071 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-03 00:56:28.942 12071 12071 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-03 00:56:28.946 12093 12093 I d.configupdater: Using CollectorTypeCC GC.
+12-03 00:56:28.947 12093 12093 W d.configupdater: Unexpected CPU variant for x86: x86_64.
+12-03 00:56:28.947 12093 12093 W d.configupdater: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 00:56:28.949   335   335 D Zygote  : Forked child process 12105
+12-03 00:56:28.949 12093 12093 E d.configupdater: Not starting debugger since process cannot load the jdwp agent.
+12-03 00:56:28.950   334 12100 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:56:28.955   334 12099 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:56:28.959 12071 12071 D nativeloader: Configuring clns-shared-7 for other apk /system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/system_ext/priv-app/SettingsGoogle/lib/x86_64:/system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk!/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user_de/0/com.android.settings:/system_ext/priv-app/SettingsGoogle:/system/lib64:/system_ext/lib64
+12-03 00:56:28.965   334 12114 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:56:28.965   334 12099 I resolv  : res_nsend: used send_dg 256 terrno: 0
+12-03 00:56:28.967   334 12115 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:56:28.967   334 12115 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d2ed8c770
+12-03 00:56:28.970   334 12114 I resolv  : res_nsend: used send_dg 160 terrno: 0
+12-03 00:56:28.971   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.972   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.973   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.973   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.973   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.974   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.974   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.974   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.974   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.975   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.976   334 12100 I resolv  : res_nsend: used send_dg 75 terrno: 0
+12-03 00:56:28.976   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.977   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.977 12071 12071 V GraphicsEnvironment: Currently set values for:
+12-03 00:56:28.978 12071 12071 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 00:56:28.978 12071 12071 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 00:56:28.978 12071 12071 V GraphicsEnvironment: ANGLE GameManagerService for com.android.settings: false
+12-03 00:56:28.978 12071 12071 V GraphicsEnvironment: com.android.settings is not listed in per-application setting
+12-03 00:56:28.978 12071 12071 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 00:56:28.980   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.980   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.980   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.981 12071 12071 V BatteryUsageContentProvider: initialize provider
+12-03 00:56:28.981   992   992 D TrafficStats: tagSocket(68) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.982   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.983   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:56:28.984   992 12098 D NetworkMonitor/100: PROBE_DNS connectivitycheck.gstatic.com 48ms OK 142.251.150.120,2001:4860:4826:7800::
+12-03 00:56:28.984   992 12097 D NetworkMonitor/100: PROBE_DNS www.google.com 49ms OK 142.251.155.119,142.251.153.119,142.251.152.119,142.251.150.119,142.251.154.119,142.251.157.119,142.251.156.119,142.251.151.119,2001:4860:482c:7700::,2001:4860:4829:7700::,2001:4860:4828:7700::,2001:4860:4826:7700::,2001:4860:482b:7700::,2001:4860:4827:7700::,2001:4860:482a:7700::,2001:4860:482d:7700::
+12-03 00:56:28.985 12071 12071 D SpaSearchProvider: onCreate
+12-03 00:56:28.985 12071 12071 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 1000; state: ENABLED
+12-03 00:56:28.986 12071 12071 D BatteryStateDatabase: initialize battery states database
+12-03 00:56:28.986 12071 12071 W BatteryUsageContentProvider: create content provider from null
+12-03 00:56:28.986 12071 12071 D SettingsSliceProvider: init
+12-03 00:56:28.986 12071 12071 D SettingsSliceProvider: onCreateSliceProvider
+12-03 00:56:28.988  5198 12094 V NFC     : this device does not have NFC support
+12-03 00:56:28.989 12093 12093 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10129; state: ENABLED
+12-03 00:56:28.989 12093 12093 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10129; state: DISABLED
+12-03 00:56:28.990  5198 12094 W TapAndPay: NfcAdapter is null while obtaining CardEmulation instance. [CONTEXT service_id=79 ]
+12-03 00:56:28.990  5198 12094 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:152)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at cdoy.<init>(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at com.google.android.gms.tapandpay.hce.task.TapAndPayAidRegistrationTaskOperation.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskChimeraService.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at avzs.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:28.990  5198 12094 W TapAndPay: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:56:28.995  5198 12094 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService finished executing. cause:4 result: 3 elapsed_millis: 130 uptime_millis: 130 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:56:28.998   334 12120 I resolv  : GetAddrInfoHandler::run: {100 983140 100 983140 1073 1}
+12-03 00:56:28.999 12105 12105 I id.gms.unstable: Using CollectorTypeCC GC.
+12-03 00:56:28.999 12105 12105 W id.gms.unstable: Unexpected CPU variant for x86: x86_64.
+12-03 00:56:28.999 12105 12105 W id.gms.unstable: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 00:56:29.001   334 12127 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:56:29.001   334 12127 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d2ed8c770
+12-03 00:56:29.001   334 12127 I resolv  : doQuery: rcode=0, ancount=1, return value=63
+12-03 00:56:29.002 12071 12071 D SpaEnvironment: reset
+12-03 00:56:29.003 12105 12105 E id.gms.unstable: Not starting debugger since process cannot load the jdwp agent.
+12-03 00:56:29.003 12093 12093 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-03 00:56:29.003 12093 12093 D nativeloader: Configuring product-clns-6 for unbundled product apk /product/priv-app/ConfigUpdater/ConfigUpdater.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/ConfigUpdater/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.configupdater:/product/lib64:/system/product/lib64
+12-03 00:56:29.004   334 12117 I resolv  : GetAddrInfoHandler::run: {100 983140 100 983140 1073 1}
+12-03 00:56:29.005 12093 12093 D nativeloader: InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+12-03 00:56:29.008   334 12121 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10131 0}
+12-03 00:56:29.009   334 12138 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:56:29.009 12093 12093 V GraphicsEnvironment: Currently set values for:
+12-03 00:56:29.010 12093 12093 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 00:56:29.010 12093 12093 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 00:56:29.010 12093 12093 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.configupdater: false
+12-03 00:56:29.010 12093 12093 V GraphicsEnvironment: com.google.android.configupdater is not listed in per-application setting
+12-03 00:56:29.010 12093 12093 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 00:56:29.012   334 12122 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:56:29.012   334 12122 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d2ed8c3f0
+12-03 00:56:29.012   334 12122 I resolv  : doQuery: rcode=0, ancount=1, return value=75
+12-03 00:56:29.013   334 12135 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:56:29.013   334 12135 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784c6ed94910
+12-03 00:56:29.013   334 12135 I resolv  : doQuery: rcode=0, ancount=8, return value=160
+12-03 00:56:29.013   992 12098 D TrafficStats: tagSocket(68) with statsTag=0xffffff81, statsUid=-1
+12-03 00:56:29.014   334 12134 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:56:29.014   334 12134 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d3ed95d90
+12-03 00:56:29.014   334 12134 I resolv  : doQuery: rcode=0, ancount=8, return value=256
+12-03 00:56:29.015   992 12097 D TrafficStats: tagSocket(6) with statsTag=0xffffff81, statsUid=-1
+12-03 00:56:29.016   334 12139 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:56:29.024 12071 12071 D ActivityEmbeddingUtils: isEmbeddingActivityEnabled = true
+12-03 00:56:29.030 12071 12071 D PeriodicJobReceiver: refresh periodic job from action=com.android.settings.battery.action.PERIODIC_JOB_UPDATE
+12-03 00:56:29.030 12071 12144 D BatteryUsageDataLoader: loadUsageDataSafely() in the AsyncTask
+12-03 00:56:29.030 12071 12071 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 1000; state: ENABLED
+12-03 00:56:29.034   334 12138 I resolv  : res_nsend: used send_dg 91 terrno: 0
+12-03 00:56:29.034   334 12138 I resolv  : doQuery: rcode=0, ancount=2, return value=91
+12-03 00:56:29.036 12071 12071 D CompatibilityChangeReporter: Compat change id reported: 170233598; UID 1000; state: ENABLED
+12-03 00:56:29.036 12071 12071 D PeriodicJobManager: schedule next alarm job at Dec 03, 2026, 01:00:00
+12-03 00:56:29.037 12105 12105 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10131; state: ENABLED
+12-03 00:56:29.037 12105 12105 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10131; state: DISABLED
+12-03 00:56:29.041   334 12139 I resolv  : res_nsend: used send_dg 79 terrno: 0
+12-03 00:56:29.041   334 12139 I resolv  : doQuery: rcode=0, ancount=2, return value=79
+12-03 00:56:29.044   521   551 I libprocessgroup: Successfully killed process cgroup uid 10180 pid 10462 in 0ms
+12-03 00:56:29.045  5198 12095 D TrafficStats: tagSocket(-1) with statsTag=0x30000407, statsUid=-1
+12-03 00:56:29.045  5198 12095 I TrafficStats: tagSocketFd(-1, 805307399, -1) failed with errno-9
+12-03 00:56:29.045  5198 12095 D TrafficStats: tagSocket(158) with statsTag=0x30000407, statsUid=-1
+12-03 00:56:29.047   335   335 I Zygote  : Process 10462 exited due to signal 9 (Killed)
+12-03 00:56:29.051 12105 12105 D nativeloader: Configuring clns-6 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-03 00:56:29.052   992 12098 D NetworkMonitor/100: PROBE_HTTP http://connectivitycheck.gstatic.com/generate_204 time=68ms ret=204 request={Connection=[close], User-Agent=[Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36]} headers={null=[HTTP/1.1 204 No Content], Connection=[close], Content-Length=[0], Cross-Origin-Resource-Policy=[cross-origin], Date=[Thu, 03 Dec 2026 00:56:29 GMT], X-Android-Received-Millis=[1796259389051], X-Android-Response-Source=[NETWORK 204], X-Android-Selected-Protocol=[http/1.1], X-Android-Sent-Millis=[1796259389035]}
+12-03 00:56:29.055 12071 12144 W DataProcessor: shouldShowBatteryAttributionList(): 0.1
+12-03 00:56:29.055 12071 12144 W BatteryUsageDataLoader: getBatteryEntryList() returns null or empty content
+12-03 00:56:29.055 12071 12144 D BatteryUsageDataLoader: getBatteryUsageStats() in 25/ms
+12-03 00:56:29.056 12105 12105 D nativeloader: Configuring clns-7 for other apk /system/framework/com.android.media.remotedisplay.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-03 00:56:29.058 12105 12105 D nativeloader: Configuring clns-8 for other apk /system/framework/com.android.location.provider.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-03 00:56:29.058 12105 12105 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-03 00:56:29.058 12105 12105 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-03 00:56:29.073   992 12097 D NetworkMonitor/100: PROBE_HTTPS https://www.google.com/generate_204 time=88ms ret=204 request={Connection=[close], User-Agent=[Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36]} headers={null=[HTTP/1.1 204 No Content], Alt-Svc=[h3=":443"; ma=2592000,h3-29=":443"; ma=2592000], Connection=[close], Content-Length=[0], Cross-Origin-Resource-Policy=[cross-origin], Date=[Thu, 03 Dec 2026 00:56:29 GMT], X-Android-Received-Millis=[1796259389072], X-Android-Response-Source=[NETWORK 204], X-Android-Selected-Protocol=[http/1.1], X-Android-Sent-Millis=[1796259389058]}
+12-03 00:56:29.073   992 12096 D NetworkMonitor/100: isCaptivePortal: isSuccessful()=true isPortal()=false RedirectUrl=null isPartialConnectivity()=false Time=139ms
+12-03 00:56:29.074   521   764 D ConnectivityService: [100 WIFI] validation passed
+12-03 00:56:29.075 12071 12144 D DatabaseUtils: insert() data into database with isFullChargeStart:false
+12-03 00:56:29.076 12071 12144 D DatabaseUtils: sendBatteryEntryData() size=1 in 21/ms
+12-03 00:56:29.076 12071 12147 D AppUsageDataLoader: loadAppUsageDataSafely() in the AsyncTask
+12-03 00:56:29.077 12071 12147 D BatteryUsageContentProvider: getQueryUserId from uri: content://com.android.settings.battery.usage.provider/appUsageLatestTimestamp?userid=0
+12-03 00:56:29.078 12071 12147 D BatteryUsageContentProvider: query app usage latest timestamp 1796259389077 for user 0 in 1/ms
+12-03 00:56:29.079 12071 12147 D DatabaseUtils: getAppUsageStartTimestampOfUser() userId=0 latestTimestamp=Dec 07, 1969, 03:28:36 in 2/ms
+12-03 00:56:29.080 12071 12147 D DataProcessor: getAppUsageEventsForUser(): 0 from 1795737600000 to 1796259389077 in 1/ms
+12-03 00:56:29.080 12071 12147 D DataProcessor: getAppUsageEvents() for all unlocked users in 4/ms
+12-03 00:56:29.091  5198 12094 D TrafficStats: tagSocket(279) with statsTag=0x30000407, statsUid=-1
+12-03 00:56:29.093 12093 12093 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10129; state: ENABLED
+12-03 00:56:29.094  5198 12094 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1767460]
+12-03 00:56:29.105 12105 12105 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-03 00:56:29.105 12105 12105 D nativeloader: Configuring product-clns-9 for unbundled product apk /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms:/product/lib64:/system/product/lib64
+12-03 00:56:29.106 12105 12105 D nativeloader: InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+12-03 00:56:29.112 12105 12105 V GraphicsEnvironment: Currently set values for:
+12-03 00:56:29.112 12105 12105 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 00:56:29.112 12105 12105 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 00:56:29.113 12105 12105 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.gms: false
+12-03 00:56:29.113 12105 12105 V GraphicsEnvironment: com.google.android.gms is not listed in per-application setting
+12-03 00:56:29.114 12105 12105 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 00:56:29.132 12071 12147 W DataProcessor: Read 642 relevant events (1244 total) from UsageStatsManager
+12-03 00:56:29.132 12071 12147 D AppUsageDataLoader: loadAppUsageData() size=642 in 56/ms
+12-03 00:56:29.135  5198 12094 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1767501]
+12-03 00:56:29.138  5198 12094 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1767503]
+12-03 00:56:29.147 12105 12105 W ProviderHelper: Unknown dynamite feature providerinstaller.dynamite
+12-03 00:56:29.147 12105 12105 I DynamiteModule: Considering local module com.google.android.gms.providerinstaller.dynamite:1 and remote module com.google.android.gms.providerinstaller.dynamite:0
+12-03 00:56:29.147 12105 12105 I DynamiteModule: Selected local version of com.google.android.gms.providerinstaller.dynamite
+12-03 00:56:29.150 12105 12105 V NativeCrypto: Registering com/google/android/gms/org/conscrypt/NativeCrypto's 295 native methods...
+12-03 00:56:29.155 12105 12105 I ProviderInstaller: Installed default security provider GmsCore_OpenSSL
+12-03 00:56:29.163 12105 12105 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10131; state: ENABLED
+12-03 00:56:29.163 12105 12105 I GmsApplication: [gms_startup_benchmark] Static start time (ms): 1207482, Startup latency (ms): 47, Is system user: true
+12-03 00:56:29.164 12105 12105 I cuir    : Primes not initialized, returning default (no-op) Primes instance which will ignore all calls. Please call Primes.initialize(...) before using any Primes API.
+12-03 00:56:29.164 12105 12176 I Watchcat: Started
+12-03 00:56:29.171 12105 12176 I GMS_MM_Logger: Start time: 102821
+12-03 00:56:29.171 12105 12176 I GMS_MM_Logger: Started.
+12-03 00:56:29.213 12105 12145 W ziparchive: Unable to open '/data/user/0/com.google.android.gms/app_dg_cache/BCD37DA6707F74E3F78AB9C0F65BC34E65B1F2E1/the.dm': No such file or directory
+12-03 00:56:29.219 12105 12145 D nativeloader: Configuring clns-10 for other apk . target_sdk_version=33, uses_libraries=ALL, library_path=, permitted_path=/data:/mnt/expand
+12-03 00:56:29.238 12105 12145 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-03 00:56:29.238 12105 12145 W libc    : Access denied finding property "service.adb.tls.port"
+12-03 00:56:29.234 12105 12105 W binder:12105_4: type=1400 audit(0.0:368): avc:  denied  { read } for  name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=292 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-03 00:56:29.249   334 12185 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10131 0}
+12-03 00:56:29.250 12105 12145 D TrafficStats: tagSocket(88) with statsTag=0x1809, statsUid=-1
+12-03 00:56:29.234 12105 12105 W binder:12105_4: type=1400 audit(0.0:369): avc:  denied  { read } for  name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=60 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-03 00:56:29.262  5198 11112 W GmsUrlRequestImpl: Content-Type header is overwritten.
+12-03 00:56:29.271   334 12186 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10131 0}
+12-03 00:56:29.276   334 12188 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:56:29.277   334 12187 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:56:29.282   334 12188 I resolv  : res_nsend: used send_dg 168 terrno: 0
+12-03 00:56:29.282   334 12188 I resolv  : doQuery: rcode=0, ancount=8, return value=168
+12-03 00:56:29.302   334 12187 I resolv  : res_nsend: used send_dg 264 terrno: 0
+12-03 00:56:29.302   334 12187 I resolv  : doQuery: rcode=0, ancount=8, return value=264
+12-03 00:56:29.304  5198  5485 D TrafficStats: tagSocket(289) with statsTag=0x401, statsUid=10131
+12-03 00:56:29.355 12071 12147 D DatabaseUtils: insert() app usage events data into database
+12-03 00:56:29.355 12071 12147 D DatabaseUtils: sendAppUsageEventData() size=642 in 223/ms
+12-03 00:56:29.406  5198 11112 W GLSUser : [AppCertManager] Exception while requesting key:
+12-03 00:56:29.406  5198 11112 W GLSUser : java.util.concurrent.ExecutionException: avvw: Parse Proto Exception.
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dlnv.s(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dlnv.get(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at oub.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):78)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at otz.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at otu.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at otx.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at lzq.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):14)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:56:29.406  5198 11112 W GLSUser : Caused by: avvw: Parse Proto Exception.
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at avxk.onSucceeded(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at jf.onSucceeded(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at ie.run(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):4)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	... 6 more
+12-03 00:56:29.406  5198 11112 W GLSUser : Caused by: dzfz: Protocol message contained an invalid tag (zero).
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzdb.k(:com.google.android.gms@231818047@23.18.18 (190800-535401451):13)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzha.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):47)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzha.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):45)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzfd.A(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzex.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzcx.d(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzcx.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at dzcx.n(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at avwn.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-03 00:56:29.406  5198 11112 W GLSUser : 	... 9 more
+12-03 00:56:29.410  5198 12094 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService finished executing. cause:4 result: 3 elapsed_millis: 550 uptime_millis: 550 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:56:30.047   831   831 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-03 00:56:30.258 11124 11177 D EGL_emulation: app_time_stats: avg=117.80ms min=2.15ms max=761.24ms count=14
+12-03 00:56:30.303 11124 11124 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.pim.app>
+12-03 00:56:30.326   831   887 D SplashScreenView: Build android.window.SplashScreenView{423b9c3 V.E...... ......ID 0,0-0,0}
+12-03 00:56:30.326   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:56:30.326   831   887 D SplashScreenView: Branding: view: android.view.View{5a1b240 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:56:30.330 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@96b522c in: PAUSED
+12-03 00:56:30.330 11124 11124 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.MainActivity@96b522c
+12-03 00:56:30.338   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:56:30.370 11198 11214 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:56:30.377   831   899 D EGL_emulation: app_time_stats: avg=305.22ms min=9.63ms max=1733.34ms count=7
+12-03 00:56:30.445   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 00:56:30.446   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +122ms
+12-03 00:56:30.455   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:56:30.462  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 00:56:30.462  1601  1972 I AiAiEcho: EchoTargets:
+12-03 00:56:30.462  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 00:56:30.462  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 00:56:30.465   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 00:56:30.467  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 00:56:30.468   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ef93cca
+12-03 00:56:30.468   521  2799 W InputManager-JNI: Input channel object '9365fc Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 00:56:30.469  1716  2469 I A       : Using proto config with mendel
+12-03 00:56:30.469  1716  2469 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-03 00:56:30.471  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=917, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@cc8060c
+12-03 00:56:30.474  1716  2469 I A       : Using proto config with mendel
+12-03 00:56:30.478 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@96b522c in: STOPPED
+12-03 00:56:30.478 11124 11124 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.MainActivity@96b522c
+12-03 00:56:30.486  1716  1716 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil:  query= size=15
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=aurora forecast thursday friday us,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=aurora forecast thursday friday us searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 9c162c03-e6c2-4331-ab10-d460506c6d99
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=college football playoff cfp rankings,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=college football playoff cfp rankings searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 893c5e78-7b5a-4d5a-9364-0d7d5ed0db4e
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=youtube recaps,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=youtube recaps searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 594292bc-bba9-4796-9176-aa9905a9a5e9
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=druski netflix,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=druski netflix searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 0da05d37-09ab-4580-9e5e-6ab800168dd4
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=israeli elections netanyahu,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=israeli elections netanyahu searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 60f2a282-ca9a-4b3c-b693-0dc69ba84868
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=social security retirement age law,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=social security retirement age law searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: cea27dea-12ef-4a1b-8e07-c263f1f27fb4
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nyt connections hints,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=nyt connections hints searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 91e9d7c9-79a9-4a77-a0e3-41779c1a7567
+12-03 00:56:30.515  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ohio election results,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=ohio election results searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 7f1edc9f-9867-424f-b76f-dbf5c1896289
+12-03 00:56:30.516  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ios 27.3 beta 3,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=ios 27.3 beta 3 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 3261bc21-3190-4d93-ba07-f9ec7e6ef14c
+12-03 00:56:30.516  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ny giants news,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=ny giants news searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 1c2be82d-292c-4078-8487-8cf723ff15bb
+12-03 00:56:30.516  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=bath and body works candle day 2026,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=bath and body works candle day 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: c87a3c74-b15f-4a97-9c22-aa8897fa1bf2
+12-03 00:56:30.516  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=apple music replay 2026,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=apple music replay 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: aeec2e48-1987-4885-a18c-aa18f71ba9fa
+12-03 00:56:30.516  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=pope leo sspx,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=pope leo sspx searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 9e53716a-cd9e-4ace-b536-d21eb35df6f0
+12-03 00:56:30.516  1076  1076 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAcAAABBAMBAAAAAAAAAAAAAAAFAwQGBwECCAD/xAAzEAACAQIEBAIHCQEAAAAAAAABAgMEEQAFEiEGEzFBUXEUIjJhgaGxBxYjJVNjgpGyFf/EABgBAAMBAQAAAAAAAAAAAAAAAAECAwQA/8QAHhEAAQQDAAMAAAAAAAAAAAAAAQACAxESITEiQfD/2gAMAwEAAhEDEQA/AIDyh/z4GP62n548lMGme/bUMKxnVw4kvhVgfPC9IBLJP2Ks3TyxivqNIVChblH3HGeHyBnURGw5q/XG9IuqOPfcMQf6xjIl057GP3k+uHvqIC6PpVBeNgwPqnvh03st5Y1gjURrYLe3bHpGsMXHFy50p2UcKTJ3WsQjGnoMtTVTyU7VOuBi/KhuS403NwN+gwnSyL93qtD19IQjEnyFZGqqqDLabmVcsQ1SqrMdDCxNj7I3tfv8cZS7Ak/elWOIycQTlyRw061ELwyrFCSjqVaxXYm++/XA2h/Dz0oT7Mq74m1VknENZmMFLLlQliCrG1SUIdVG4GrULgX7g2xG8uyOSozH0p5Gijchrsh2+WCHB1lF0LmmuroOCy8pgLfhknFXVn2p1JlmWDL4uUHZUZnNyAbXwXzrjhMqpbQtz51jIChbL8TisMvjSsoxKLAuxYgdiTfFcrGlwjIO0Ngb8pqh25qnE44Wo3rs7mGo3jplkQAE6ipWw6bA3674CH7N+IipRJKPQSCTzXA/zhyKKuy6pdnqqijCjlGWKVg1he5Og3tsNreGM7pGWKKrDA4g3qlYGSZPLlVZBM6qwpUItqdnZNKrc+oN9KX7b7Xtc4qTJa7M6pEEdTK2gLqHMJv/AB6n4DBqhnzBs1pg+Y1skTSe3JUzWPrbbE+GG2TcJVlEzR8QxyUUToNDoUk1EdRsTbtucM6RoByTsidYx3aSqDUZtmLxyaVVbK2oFL+V7e/BThykpauX0Gn5asR6i6QNR8AR3wnSZHkEUpMdTXxF5VK8y0vM67DSi6dz1JwxyjJuIqKqhnOVVSvGwYELexHlhRIxw8SnLHsPmF//2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=bourbon whiskey,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=Bourbon whiskey searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 0edec7ba-f171-4d7d-8d3f-c3cc0c67c83f
+12-03 00:56:30.516  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nfl playoff picture,group_id=web462460,response_id=2c2260e0-4a37-4989-9841-e93ce9eeff14,support_query_builder=false,} searchAction=nfl playoff picture searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: e6f84071-2fea-49c7-987c-dfc12163f13a
+12-03 00:56:30.527 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@96b522c in: DESTROYED
+12-03 00:56:30.527 11124 11124 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 00:56:30.528 11124 11142 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@2d2cf0b]
+12-03 00:56:30.528 11124 11124 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@652859a
+12-03 00:56:30.531   521  2945 I ImeTracker: com.google.android.apps.nexuslauncher:43c415b: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:56:30.531   521  2945 I ImeTracker: com.google.android.apps.nexuslauncher:43c415b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:56:30.533  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:56:30.534  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:56:30.535  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 00:56:30.535  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:56:30.535  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:56:30.538   521  2050 W InputManager-JNI: Input channel object '39691fa com.pim.app/com.pim.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:56:30.556 11124 11142 I TestRunner: finished: libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause(com.pim.app.notes.A02A04AcceptanceRedTest)

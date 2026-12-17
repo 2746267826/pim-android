@@ -1,0 +1,4 @@
+V2 Signer: certificate DN: CN=PIM Shell CI, OU=Dev, O=PIM, L=Jinan, ST=Shandong, C=CN
+V2 Signer: certificate SHA-256 digest: 0f0c153f73cf850bb38c3836781a8d6e0b499128f7bd49e379cd9df7f1a7a89d
+V2 Signer: certificate SHA-1 digest: b45d6da5068fd528bad5aff09f61bd41bfa4d437
+V2 Signer: certificate MD5 digest: da8cb4455405e934d7968cfe1ff9274f

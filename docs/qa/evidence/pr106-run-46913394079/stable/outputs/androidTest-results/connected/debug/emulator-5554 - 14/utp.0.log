@@ -1,0 +1,1240 @@
+INFO: Constructing runner from config.
+INFO: Configuring Android Instrumentation driver: android_instrumentation_runtime {
+  instrumentation_info {
+    app_package: "com.pim.app"
+    test_package: "com.pim.app.test"
+    test_runner_class: "androidx.test.runner.AndroidJUnitRunner"
+  }
+  instrumentation_args {
+    args_map {
+      key: "additionalTestOutputDir"
+      value: "/sdcard/Android/media/com.pim.app/additional_test_output"
+    }
+    args_map {
+      key: "notAnnotation"
+      value: "com.pim.app.RequiresDevice"
+    }
+  }
+}
+am_instrument_timeout: 31536000
+
+INFO: Configuring AndroidTestApkInstallerPlugin: apks_to_install {
+  apk_paths: "/home/runner/work/pim-android/pim-android/src/client-android/app/build/outputs/apk/debug/app-debug.apk"
+  install_options {
+  }
+  uninstall_after_test: true
+}
+apks_to_install {
+  apk_paths: "/home/runner/work/pim-android/pim-android/src/client-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+  install_options {
+  }
+  uninstall_after_test: true
+}
+instrumentation_target_package_id: "com.pim.app"
+
+INFO: No installables found in test fixture. Nothing to install.
+INFO: Installing [/home/runner/work/pim-android/pim-android/src/client-android/app/build/outputs/apk/debug/app-debug.apk] on device emulator-5554.
+INFO: Installing [/home/runner/work/pim-android/pim-android/src/client-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk] on device emulator-5554.
+INFO: Start logcat streaming.
+INFO: Running Android Instrumentation driver.
+INFO: Copying files from device to host: /sdcard/Android/media/com.pim.app/additional_test_output to /home/runner/work/pim-android/pim-android/src/client-android/app/build/outputs/connected_android_test_additional_output/debugAndroidTest/connected/emulator-5554 - 14
+INFO: Stop logcat streaming.
+INFO: Uninstalling com.pim.app for device emulator-5554.
+INFO: Uninstalling com.pim.app.test for device emulator-5554.
+INFO: Execute com.pim.app.AndroidInstrumentationSmokeTest.applicationIdMatchesProductionPackage: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_23_1_引导页呈现两类项目: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.总开关可切换: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_21_2_原因消除后红点消失: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_14_4_权限缺失时可见且可点开设置: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_23_4_跳转失败回退文字路径: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_17_2_降频中显示提示: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_23_1_设置页可打开引导页: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_21_1_四类原因都能呈现: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.开启时滑杆可调: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.空文案不点亮红点: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.引导页打开设置回调: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_21_1_健康异常显示文字出口: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_17_3_未降频时无提示: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_26_1_文案为简体中文: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_23_3_手动勾选回调: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.关闭时节奏滑杆不可调: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_21_1_红点点亮并显示原因: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_22_1_分区包含四项内容: PASSED
+INFO: Execute com.pim.app.keepalive.ui.KeepAliveScreenTest.AC_22_2_关闭后界面显示已关闭: PASSED
+INFO: Execute com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest.liveUpdateNotificationIdDiffersFromOngoingNotification: PASSED
+INFO: Execute com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest.liveUpdateNotificationHasPromotableCharacteristics: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: got: <false>, expected: is <true>
+at org.junit.Assume.assumeThat(Assume.java:106)
+at org.junit.Assume.assumeTrue(Assume.java:50)
+at com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest.liveUpdateNotificationHasPromotableCharacteristics(LocationLiveUpdatePlatformTest.kt:23)
+
+org.junit.AssumptionViolatedException: got: <false>, expected: is <true>
+at org.junit.Assume.assumeThat(Assume.java:106)
+at org.junit.Assume.assumeTrue(Assume.java:50)
+at com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest.liveUpdateNotificationHasPromotableCharacteristics(LocationLiveUpdatePlatformTest.kt:23)
+INFO: Execute com.pim.app.mobile.diagnostics.DiagnosticExportE2ETest.fileProviderShareAndStorageFailureAreNonDestructive: PASSED
+INFO: Execute com.pim.app.mobile.diagnostics.DiagnosticExportE2ETest.realRepositoryWritesValidZipAndRedactsSyntheticCredentialMarkers: PASSED
+INFO: Execute com.pim.app.mobile.sync.MobileSyncLegacyClaimTest.cancelLeavesLegacyQueueUnboundAndSubmitsNothing: PASSED
+INFO: Execute com.pim.app.mobile.sync.MobileSyncLegacyClaimTest.legacyDialogShowsOwnerServerCountAndTimeRange: PASSED
+INFO: Execute com.pim.app.mobile.sync.MobileSyncLegacyClaimTest.confirmUsesExactPreviewAndBoundOwnerACannotBeClaimedByB: PASSED
+INFO: Execute com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest.unauthorizedThenOwnerSwitchKeepsQueueAndNeverUsesNewToken: PASSED
+INFO: Execute com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest.fortyHourQueueIsConservedInHalfOpenBoundedBatchesIncludingLastPoint: PASSED
+INFO: Execute com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest.lostResponseReplayReusesBatchIdAndDoesNotDuplicateRows: PASSED
+INFO: Execute com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest.migratedV3QueueNeedsExactClaimAndCancelKeepsRows: PASSED
+INFO: Execute com.pim.app.mute.EventMutePlatformTest.userDndChangesSurviveEventEnd: PASSED
+INFO: Execute com.pim.app.mute.EventMutePlatformTest.vibrateToSilentAlsoSetsInternalRingerSilent: PASSED
+INFO: Execute com.pim.app.mute.EventMutePlatformTest.bypassNotificationStopsVibratingAfterEnteringFromVibrate: PASSED
+INFO: Execute com.pim.app.mute.EventMutePlatformTest.unchangedSessionRestoresOriginalRinger: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.switchingViewsKeepsTheSelectedDateAndShowsMatchingPageLabels: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.monthCellOpensTheSelectedDayView: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.allDayAndTimedEventsAppearOnTheSameLocalDay: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.monthNavigationClampsToTargetMonthEnd: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.datePickerEntryOpensTheDirectDatePicker: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.wideWeekShowsSevenColumns: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.narrowWeekShowsSevenDaySelectorAndSelectedDayEvents: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.dayViewKeepsEditAndDeleteForWritableEvents: PASSED
+INFO: Execute com.pim.app.nativework.NativeCalendarNativeContentTest.todayReturnsToTheCurrentDateWithoutLeavingTheWeekView: PASSED
+INFO: Execute com.pim.app.nativework.NativeTaskStatusFilterUiTest.taskPageShowsMultiSelectStatusChipsAndClearAction: PASSED
+INFO: Execute com.pim.app.notes.InkCardD04Test.brushPanelExposesSelectedColorAndWidthAndRemembersTheChoice: PASSED
+INFO: Execute com.pim.app.notes.InkCardD04Test.eraserStartsWithPartialModeAndWholeStrokeIsAnExplicitChoice: PASSED
+INFO: Execute com.pim.app.notes.InkCardD04Test.noMoveSingleTapEraserKeepsPartialAndWholeStrokeSemantics: PASSED
+INFO: Execute com.pim.app.notes.NativeNoteA01OfflineReadbackTest.offlineLibraryDraftUploadsUnderSameNoteIdAndReadsBackCurrentOnCleanCache: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated A01 QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteA01OfflineReadbackTest.isolatedServerOnly(NativeNoteA01OfflineReadbackTest.kt:79)
+at com.pim.app.notes.NativeNoteA01OfflineReadbackTest.access$isolatedServerOnly(NativeNoteA01OfflineReadbackTest.kt:66)
+at com.pim.app.notes.NativeNoteA01OfflineReadbackTest$rules$1.before(NativeNoteA01OfflineReadbackTest.kt:69)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated A01 QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteA01OfflineReadbackTest.isolatedServerOnly(NativeNoteA01OfflineReadbackTest.kt:79)
+at com.pim.app.notes.NativeNoteA01OfflineReadbackTest.access$isolatedServerOnly(NativeNoteA01OfflineReadbackTest.kt:66)
+at com.pim.app.notes.NativeNoteA01OfflineReadbackTest$rules$1.before(NativeNoteA01OfflineReadbackTest.kt:69)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteAsrTest.failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteAsrTest.syntheticUnknownSliceStaysNeedsAttentionAcrossRefreshAndRunUntilExplicitRecovery: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteAsrTest.localEditorHandoffFromFrozenAEditsBAndReturnsWithoutLosingOriginal: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteAsrTest.lostCreateAcknowledgementKeepsOneServerTaskAndNeverAutoResendsOrCreatesAnother: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteAsrTest.ordinaryAccountUsesPinnedOlderVersionForThreeSegmentsAndTaskSurvivesRebuildAndAccountSwitch: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteAsrTest.stopDuringSecondSyntheticCallKeepsCompletedTextAndDoesNotSendThirdSlice: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note ASR QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteAsrTest.isolatedServerOnly(NativeNoteAsrTest.kt:502)
+at com.pim.app.notes.NativeNoteAsrTest.access$isolatedServerOnly(NativeNoteAsrTest.kt:47)
+at com.pim.app.notes.NativeNoteAsrTest$rules$1.before(NativeNoteAsrTest.kt:52)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteC22ProcessDeathTest.seedRecordingThenLeaveItActiveForARealForceStop: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: C22 phase 'seed' was not requested (got null)
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.requirePhase(NativeNoteC22ProcessDeathTest.kt:71)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.seedRecordingThenLeaveItActiveForARealForceStop(NativeNoteC22ProcessDeathTest.kt:77)
+
+org.junit.AssumptionViolatedException: C22 phase 'seed' was not requested (got null)
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.requirePhase(NativeNoteC22ProcessDeathTest.kt:71)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.seedRecordingThenLeaveItActiveForARealForceStop(NativeNoteC22ProcessDeathTest.kt:77)
+INFO: Execute com.pim.app.notes.NativeNoteC22ProcessDeathTest.realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: C22 phase 'recover' was not requested (got null)
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.requirePhase(NativeNoteC22ProcessDeathTest.kt:71)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue(NativeNoteC22ProcessDeathTest.kt:134)
+
+org.junit.AssumptionViolatedException: C22 phase 'recover' was not requested (got null)
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.requirePhase(NativeNoteC22ProcessDeathTest.kt:71)
+at com.pim.app.notes.NativeNoteC22ProcessDeathTest.realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue(NativeNoteC22ProcessDeathTest.kt:134)
+INFO: Execute com.pim.app.notes.NativeNoteDerivedE2ETest.ordinaryAccountGeneratesBothKindsSavesHumanAndRegeneratesWithoutLosingHuman: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note-derived QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.isolatedServerOnly(NativeNoteDerivedE2ETest.kt:335)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.access$isolatedServerOnly(NativeNoteDerivedE2ETest.kt:95)
+at com.pim.app.notes.NativeNoteDerivedE2ETest$rules$1.before(NativeNoteDerivedE2ETest.kt:101)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note-derived QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.isolatedServerOnly(NativeNoteDerivedE2ETest.kt:335)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.access$isolatedServerOnly(NativeNoteDerivedE2ETest.kt:95)
+at com.pim.app.notes.NativeNoteDerivedE2ETest$rules$1.before(NativeNoteDerivedE2ETest.kt:101)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteDerivedE2ETest.concurrentServerWriteKeepsBothVersionsAndTheLocalDraft: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note-derived QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.isolatedServerOnly(NativeNoteDerivedE2ETest.kt:335)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.access$isolatedServerOnly(NativeNoteDerivedE2ETest.kt:95)
+at com.pim.app.notes.NativeNoteDerivedE2ETest$rules$1.before(NativeNoteDerivedE2ETest.kt:101)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note-derived QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.isolatedServerOnly(NativeNoteDerivedE2ETest.kt:335)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.access$isolatedServerOnly(NativeNoteDerivedE2ETest.kt:95)
+at com.pim.app.notes.NativeNoteDerivedE2ETest$rules$1.before(NativeNoteDerivedE2ETest.kt:101)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteDerivedE2ETest.lostCreateReceiptRequiresExplicitSameTaskRecoveryAndNeverAutoResends: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated note-derived QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.isolatedServerOnly(NativeNoteDerivedE2ETest.kt:335)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.access$isolatedServerOnly(NativeNoteDerivedE2ETest.kt:95)
+at com.pim.app.notes.NativeNoteDerivedE2ETest$rules$1.before(NativeNoteDerivedE2ETest.kt:101)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated note-derived QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.isolatedServerOnly(NativeNoteDerivedE2ETest.kt:335)
+at com.pim.app.notes.NativeNoteDerivedE2ETest.access$isolatedServerOnly(NativeNoteDerivedE2ETest.kt:95)
+at com.pim.app.notes.NativeNoteDerivedE2ETest$rules$1.before(NativeNoteDerivedE2ETest.kt:101)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteMaterialsTest.failedOriginalPhotoPreparationRetriesSameVersionAfterNewerEditing: PASSED
+INFO: Execute com.pim.app.notes.NativeNoteMaterialsTest.duplicateFinishAndActivityRecreationKeepOneVersionAndExportSelectionRemainsPinned: PASSED
+INFO: Execute com.pim.app.notes.NativeNoteUploadTest.ordinaryAccountUploadsAllMixedMaterialBeyondFourMiBWhileEditingNewDraft: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteUploadTest.accountSwitchPausesOldIntentThenOriginalOwnerCanExplicitlyResumeSameVersion: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteUploadTest.recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNoteUploadTest.lostCompletionAcknowledgementReconcilesAfterLeavingEditorWithoutDuplicateCompletion: IGNORED
+org.junit.AssumptionViolatedException: org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+
+org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+at org.junit.Assume.assumeTrue(Assume.java:68)
+at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+INFO: Execute com.pim.app.notes.NativeNotesA01BehaviorTest.anotherActiveNoteOffersChoiceAndKeepsItsSessionOwnership: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesA01BehaviorTest.libraryLaunchCreatesAtMostOneNoteUntilTheScreenReturns: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesA01BehaviorTest.repeatedCreateOpensOneEditorAndNeverStartsRecording: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesA01BehaviorTest.missingSelectionDoesNotBlockCreatingARecoveryNote: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesDocumentTest.imageResultImportsRealBytesAtSavedAnchorAndFailedImageDoesNotAddBlock: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesEditorRecoveryTest.delayedNativeViewHandoffCannotAcceptNewInputOrClearItsPendingStateEarly: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesExperienceTest.documentOwnsTheScreenAndFloatingControlsDoNotCoverTheDocumentEnd: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesRecordingRecoveryUiTest.interruptedRecordingShowsOnNormalLibraryRowAndReopensTheSameNoteAndSession: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesRichEditorTest.richCaretSplitsFormattingAroundNativeInkWithoutChangingOldSchemaOrVectorIdentity: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesRichEditorTest.nativeFormatToolbarStaysInTheViewportAndRealHistoryCanUndoAndRedo: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesRichEditorTest.merelyOpeningPreviewingAndRecreatingDoesNotCanonicalizeExistingMarkdown: PASSED
+INFO: Execute com.pim.app.notes.NativeNotesRichEditorTest.unsupportedSourceRemainsEditableVerbatimAndEditorCannotFetchOrNavigateToRemoteContent: PASSED
+INFO: Execute com.pim.app.notes.NoteA03CleanupTest.ordinaryLibraryHasNoRepeatedHeaderOrResidentUploadList: PASSED
+INFO: Execute com.pim.app.notes.NoteA03CleanupTest.singleNoteFailureOpensOnlyItsAssociatedUploadRecord: PASSED
+INFO: Execute com.pim.app.notes.NoteA03CleanupTest.saveFailureDetailsShowLocalReasonAndRetryWithoutClaimingCloudSync: PASSED
+INFO: Execute com.pim.app.notes.NoteA03CleanupTest.editorCleanupRemovesLocalDraftAndStaleCloudCopy: PASSED
+INFO: Execute com.pim.app.notes.NoteA03CleanupTest.recordingStateStaysInTheBottomDockInsteadOfReplacingSaveStatus: PASSED
+INFO: Execute com.pim.app.notes.NoteA03CleanupTest.saveFailureThenReviewThenLocalSavedIsTheOnlyTopStatusPriority: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.uploadHistoryReadFailureDoesNotClaimThereAreNoUploads: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.emptyLibraryKeepsOnlyUsefulStartingCopy: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.failedUploadCanRetryFromTheNotesOwnHistory: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.loadingLibraryShowsProgressAndBlocksCreation: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.loadingUploadHistoryShowsProgressInsteadOfAnEmptyClaim: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.failedReadOffersRetryInsteadOfAskingForPageReopen: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.conflictNoticeOpensHistoryAndPointsAtExplicitResolution: PASSED
+INFO: Execute com.pim.app.notes.NoteA03StateMatrixTest.searchMissUsesPlainNoteLanguage: PASSED
+INFO: Execute com.pim.app.notes.NoteAsrSourceSemanticsTest.unavailableSourceUsesASeparateSemanticsNode: PASSED
+INFO: Execute com.pim.app.notes.NoteAsrSourceSemanticsTest.sourceCardExposesOneMergedSemanticsNode: PASSED
+INFO: Execute com.pim.app.notes.NoteAsrSourceSemanticsTest.taskListKeepsOneNoticeAndSourceAcrossAsyncHeaderChanges: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.recordingsSheetDistinguishesRecordingAndPausedStates: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.completionSheetReportsSkippedFailedRecordingsAndRetainedMaterials: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.recordingsSheetHidesContinueForDamagedAudioAndShowsItForRecoverableInterruption: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.zeroSampleManualStopIsNotShownAsInterruptedOrContinuable: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.recordingsSheetListsStoppedRecordingsAsSeparateUserNumbersWithIndependentDurations: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.recordingsSheetShowsEmptyManualStopWithoutContinueEntry: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.noteScreenProvidesAnExplicitContinueEntryThatKeepsTheSessionIdentity: PASSED
+INFO: Execute com.pim.app.notes.NoteInterruptedRecordingUiTest.recordingsSheetKeepsOneUserNumberWhenAutomaticResumeAddsInternalSegments: PASSED
+INFO: Execute com.pim.app.notes.NoteProcessingStatusUiTest.panelSeparatesMaterialReceiptAsrAndDerivedStatesAndExposesRefresh: PASSED
+INFO: Execute com.pim.app.notes.NoteStorageFailureRetryUiTest.uploadHistoryReadFailureKeepsJobAndReloadsSameFixedMaterialFromTheDialog: PASSED
+INFO: Execute com.pim.app.notes.NoteStorageFailureRetryUiTest.libraryReadFailureKeepsOriginalNoteAndRetriesFromTheSamePage: PASSED
+INFO: Execute com.pim.app.notes.NoteTaskSuggestionsScreenTest.typingAnIanaZoneBackfillsLegacyEventTimesFromServerAbsoluteValues: PASSED
+INFO: Execute com.pim.app.notes.NoteTaskSuggestionsScreenTest.eventSuggestionShowsIanaFieldsAndConfirmsThroughTheEventDialog: PASSED
+INFO: Execute com.pim.app.notes.NoteTaskSuggestionsScreenTest.dirtyDraftCannotBeDismissedAndTerminalRemoteStatusKeepsLocalDraftVisible: PASSED
+INFO: Execute com.pim.app.notes.NoteTaskSuggestionsScreenTest.confirmedEventShowsTheEventIdWhenTaskIdIsNull: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.conflictDialogOffersOpenOrContinueWithoutStartingAnotherRecording: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.globalNotificationSwitchAndChannelHaveSeparateSettingsActions: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.requestActionNamesOnlyTheMissingPermission: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.requestWaitsForTheCurrentNoteToBeSaved: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.conflictDialogCanReturnToTheRecordingNote: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.missingMicrophoneShowsRequestInEditorAndSettingsEntry: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.interruptedRecordingOffersContinueAndNewRecordingChoices: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.activeRecordingEntryUsesTheOtherNoteTitle: PASSED
+INFO: Execute com.pim.app.notes.RecordingPermissionUiTest.missingNotificationPermissionOffersRequestAndNotificationSettings: PASSED
+INFO: Execute com.pim.app.recording.RecordingCaptureTest.backgroundRecordingWhoKeepsAppendingAfterUnlockIsOneUserRecording: PASSED
+INFO: Execute com.pim.app.recording.RecordingCaptureTest.staleNotificationCommandCannotStopCurrentRecording: PASSED
+INFO: Execute com.pim.app.recording.RecordingCaptureTest.inactiveResumeCannotStartCaptureAndActivityRecreationKeepsTheSameActiveSession: PASSED
+INFO: Execute com.pim.app.recording.RecordingCaptureTest.actualCaptureSurvivesBackgroundAndScreenOffThenFinalizesPlayableWav: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.idleStateShowsStartButton: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.cancelButtonTriggersOnCancelCallback: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.bestLocationAllEightTagsAlwaysPresent: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.locationScreenShowsAllFourSections: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.startButtonTriggersOnStartCallback: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.bestLocationDisplaysAllFields: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.preparingShowsCancelButton: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.openSettingsButtonShownForPrerequisiteErrors: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.openSettingsButtonTriggersOnOpenSettingsCallback: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.terminalStateShowsRestart: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.automaticBusyShowsDisabledStartWithProgressLabel: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.manualVsAutoLabelDisplayed: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.pendingCountsDisplayed: PASSED
+INFO: Execute com.pim.app.ui.location.LocationScreenTest.manualBusyDoesNotShowStartButton: PASSED
+INFO: Execute com.pim.app.ui.root.PimBottomNavigationLayoutTest.navItemsFitWithoutOverlapOnNarrowScreens: PASSED
+INFO: Execute com.pim.app.ui.root.PimRootScreenNavTest.navigationHasFourPrimaryItemsWithCorrectTags: PASSED
+INFO: Execute com.pim.app.ui.root.PimRootScreenNavTest.navigationLabelsAreChinese: PASSED
+INFO: Execute com.pim.app.ui.root.PimRootScreenNavTest.clickingLocationNavShowsLocationPage: PASSED
+INFO: Execute com.pim.app.ui.settings.PolicyTransitionHistorySectionTest.noFailureWarningWhenConsecutiveFailuresAreZero: PASSED
+INFO: Execute com.pim.app.ui.settings.PolicyTransitionHistorySectionTest.expandedHistoryShowsEveryRowInsideTheSameSection: PASSED
+INFO: Execute com.pim.app.ui.settings.PolicyTransitionHistorySectionTest.rowsAreRenderedNewestFirstWithVerbatimFormat: PASSED
+INFO: Execute com.pim.app.ui.settings.PolicyTransitionHistorySectionTest.writeFailureIsShownAtTopOfSectionWithSameTextAsStatusPage: PASSED
+INFO: Execute com.pim.app.ui.settings.PolicyTransitionHistorySectionTest.emptyHistoryShowsVerbatimEmptyStateAndRetentionNote: PASSED
+INFO: Execute com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest.probe3_streamFailureNeverHandsTheTokenToThePage: PASSED
+INFO: Execute com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest.probe1_allowedEmbedFetchIsInterceptedAndOnmessageIsDelivered: PASSED
+INFO: Execute com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest.probe2_upstream302IsDeliveredAsEmpty502: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.meteredSyncConfirmationDialogHiddenWhenNotFlagged: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.emptyHistoryShowsUnknownDurationAndNoRecord: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.statusInformationSectionAppearsWhenInfoExists: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.feedbackSyncSubmitFailedShowsChinese: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.feedbackProbeCheckingShowsChinese: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.syncButtonIdleIsEnabled: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.existingPolicyAndScheduleRowsAreRetained: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.syncButtonRunningIsDisabled: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.exportSwitchTogglesIncludeLocations: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.exportButtonDisabledDuringExport: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.confirmationDialogConfirmTriggersCallback: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.connectionProbeShowsNotCheckedWhenNoEvidenceExists: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.meteredSyncConfirmationDismissTriggersCallback: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.exportProgressShowsWhenExporting: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.syncButtonWaitingAllowsOneTimeNetworkOverride: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.syncPhaseRunningShowsRunningText: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.syncButtonClicksOnceForIdle: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.actionableCriticalIssuesAppearBeforeWarning: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.currentStateAndLastTransitionAreExactlyTwoRows: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.issueActionsAreExplicitAndNonActionableItemsHaveNoButton: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.collectionPermissionsNetworkProbeAndDiagnosticsAreVisible: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.statusInformationSectionIsAbsentWhenNoInfoIssues: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.syncButtonFailedIsEnabled: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.overallAttentionShowsAttentionText: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.syncButtonIdleEnabledEvenWithZeroPendingAndOffline: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.shareButtonTriggersShareWhenFileReady: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.shareButtonRemainsAvailableAfterShareCannotOpen: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.exportButtonTriggersExport: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.confirmationDialogDismissTriggersCallback: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.overallNormalShowsNormalText: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.transportShowsPlaceholdersWithoutHistoryOrSchedule: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.noRawReasonCodeOrProfileLeaksIntoDisplayedText: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.writeFailureAppearsAsWarningInExistingIssuesSection: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.needAttentionSectionContainsOnlyCriticalAndWarning: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.meteredSyncConfirmationDialogShowsWhenFlagged: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.exportFeedbackSurfaceShowsChinese: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.loadingShowsProgressAndDisablesSync: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.overallAbnormalShowsAbnormalText: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.meteredSyncConfirmationConfirmTriggersCallback: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.feedbackProbeCompletedShowsChinese: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.narrowStatusContentKeepsSyncCountsAndActionsVisible: PASSED
+INFO: Execute com.pim.app.ui.status.StatusCenterScreenTest.feedbackProbeFailedShowsChinese: PASSED
+INFO: Execute com.pim.app.ui.status.StatusLivenessScreenTest.livenessBlockShowsAllFourRequiredFacts: PASSED
+INFO: Execute com.pim.app.ui.status.StatusLivenessScreenTest.withoutLocalDataTheBlockSaysNoDataAndNeverShowsFullCoverage: PASSED
+INFO: Execute com.pim.app.ui.status.StatusLivenessScreenTest.droppedReasonsEmptyStateIsExplicit: PASSED
+INFO: Execute com.pim.app.ui.status.StatusLivenessScreenTest.droppedReasonsPageShowsCountsDetailsAndEmptyState: PASSED
+INFO: Execute com.pim.app.ui.status.StatusLivenessScreenTest.staleDataIsLabelledWithItsAge: PASSED
+INFO: Execute com.pim.app.ui.theme.PimThemeComponentsTest.sharedButtonRetainsDisabledAndClickSemantics: PASSED
+INFO: Execute com.pim.app.ui.theme.PimThemeComponentsTest.statusTextWrapsAtLargeFontScaleInNarrowContent: PASSED
+INFO: Execute com.pim.app.ui.theme.PimThemeComponentsTest.factChipKeepsLabelAndValueInOneAccessibleNode: PASSED
+INFO: Execute com.pim.app.ui.theme.PimThemeComponentsTest.oneThemeReplacementUpdatesMultipleRenderedComponents: PASSED
+INFO: Execute com.pim.app.ui.theme.PimThemeComponentsTest.oneDimensionReplacementUpdatesSectionPaddingAndButtonTouchTarget: PASSED
+INFO: Execute com.pim.app.ui.theme.PimThemeComponentsTest.bothPalettesRenderAllStatusTones: PASSED
+INFO: Execute com.pim.app.ui.today.TodayScreenTest.todayStatusBarShowsPendingTotalAndPendingLocationTags: PASSED
+INFO: Execute com.pim.app.ui.today.TodayScreenTest.todayStatusBarDisplaysCountValues: PASSED

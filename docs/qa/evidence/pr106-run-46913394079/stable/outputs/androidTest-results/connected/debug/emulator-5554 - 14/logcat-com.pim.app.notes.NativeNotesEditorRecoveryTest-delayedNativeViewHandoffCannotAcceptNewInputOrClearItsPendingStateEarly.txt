@@ -1,0 +1,179 @@
+12-02 15:50:57.696 10626 10645 I TestRunner: started: delayedNativeViewHandoffCannotAcceptNewInputOrClearItsPendingStateEarly(com.pim.app.notes.NativeNotesEditorRecoveryTest)
+12-02 15:50:57.701 10626 10645 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-02 15:50:57.701 10626 10645 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-02 15:50:57.711 10626 10645 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@d17e890]
+12-02 15:50:57.714 10626 10645 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 15:50:57.728   826   868 D SplashScreenView: Build android.window.SplashScreenView{7d8d0cb V.E...... ......ID 0,0-0,0}
+12-02 15:50:57.728   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:50:57.728   826   868 D SplashScreenView: Branding: view: android.view.View{ef0f0a8 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:50:57.755   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:50:57.759 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@65d023e in: PRE_ON_CREATE
+12-02 15:50:57.759 10626 10626 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 15:50:57.770 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@65d023e in: CREATED
+12-02 15:50:57.770 10626 10626 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.notes.NativeNotesActivity@65d023e
+12-02 15:50:57.777 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@65d023e in: STARTED
+12-02 15:50:57.777 10626 10626 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.notes.NativeNotesActivity@65d023e
+12-02 15:50:57.783 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@65d023e in: RESUMED
+12-02 15:50:57.784 10626 10626 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.notes.NativeNotesActivity@65d023e
+12-02 15:50:57.810 10626 10626 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 15:50:57.934   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 15:50:57.935   519   536 I ActivityTaskManager: Displayed com.pim.app/.notes.NativeNotesActivity for user 0: +217ms
+12-02 15:50:57.942   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@4a247f2
+12-02 15:50:57.943   519  1105 W InputManager-JNI: Input channel object '1e4dec4 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 15:50:57.947  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 15:50:57.947  1083  4667 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b3fe80 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 15:50:57.949  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 15:50:57.950  1666 10385 I PBSessionCacheImpl: Deleted sessionId[7328941691412085] from persistence.
+12-02 15:50:57.950  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:e8cc4c54: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:50:57.951   519   533 I ImeTracker: com.google.android.apps.nexuslauncher:e8cc4c54: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:57.967   519   533 I ImeTracker: com.pim.app:6833543b: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:57.967   519   533 I ImeTracker: com.pim.app:6833543b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:57.969  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:57.970  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:57.970  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:57.971  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:57.976  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:57.981   519  1653 D ConnectivityService: requestNetwork for uid/pid:10194/10626 activeRequest: null callbackRequest: 309 [NetworkRequest [ REQUEST id=310, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-02 15:50:57.982   519   549 I libprocessgroup: Successfully killed process cgroup uid 99026 pid 11711 in 16ms
+12-02 15:50:57.983   519   759 D ConnectivityService: NetReassign [310 : null → 100] [c 0] [a 0] [i 1]
+12-02 15:50:57.983   519   750 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=310, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:57.983   519   750 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=310, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:57.983   519   750 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=310, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:57.983   519   750 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=310, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 15:50:57.986   519   759 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-02 15:50:57.998   977   977 I Zygote  : Process 11711 exited cleanly (0)
+12-02 15:50:58.014   977   977 D Zygote  : Forked child process 11746
+12-02 15:50:58.018 11746 11746 I ocessService0:7: Using CollectorTypeCC GC.
+12-02 15:50:58.020 11746 11746 W ocessService0:7: Unexpected CPU variant for x86: x86_64.
+12-02 15:50:58.020 11746 11746 W ocessService0:7: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-02 15:50:58.025 11746 11746 E ocessService0:7: Not starting debugger since process cannot load the jdwp agent.
+12-02 15:50:58.043 11746 11746 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 99027; state: ENABLED
+12-02 15:50:58.045 11746 11746 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 99027; state: ENABLED
+12-02 15:50:58.050   335   335 D Zygote  : Forked child process 11758
+12-02 15:50:58.055 11746 11746 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-02 15:50:58.056 11746 11746 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:7
+12-02 15:50:58.058 11746 11746 W SystemServiceRegistry: No service published for: virtualdevice
+12-02 15:50:58.058 11746 11746 I cr_ChildProcessService: Creating new ChildProcessService pid=11746
+12-02 15:50:58.058 11758 11758 I ndroid.contacts: Using CollectorTypeCC GC.
+12-02 15:50:58.059 11758 11758 W ndroid.contacts: Unexpected CPU variant for x86: x86_64.
+12-02 15:50:58.059 11758 11758 W ndroid.contacts: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-02 15:50:58.068 11746 11759 I cr_LibraryLoader: Successfully loaded native library
+12-02 15:50:58.068 11746 11759 I cr_CachingUmaRecorder: Flushed 2 samples from 2 histograms.
+12-02 15:50:58.070 11746 11759 W SystemServiceRegistry: No service published for: uimode
+12-02 15:50:58.079   414   426 I adbd    : jdwp connection from 11758
+12-02 15:50:58.083 11758 11758 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10153; state: ENABLED
+12-02 15:50:58.084 11758 11758 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10153; state: ENABLED
+12-02 15:50:58.091 11758 11758 D nativeloader: Configuring clns-6 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/product/app/GoogleContacts/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.contacts
+12-02 15:50:58.092 11758 11758 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-02 15:50:58.093 11758 11758 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-02 15:50:58.112 11758 11758 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-02 15:50:58.112 11758 11758 D nativeloader: Configuring product-clns-7 for unbundled product apk /product/app/GoogleContacts/GoogleContacts.apk. target_sdk_version=34, uses_libraries=, library_path=/product/app/GoogleContacts/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.contacts:/product/lib64:/system/product/lib64
+12-02 15:50:58.115 11758 11758 D nativeloader: InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+12-02 15:50:58.121 11758 11758 V GraphicsEnvironment: Currently set values for:
+12-02 15:50:58.122 11758 11758 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-02 15:50:58.123 11758 11758 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-02 15:50:58.123 11758 11758 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.contacts: false
+12-02 15:50:58.124 11758 11758 V GraphicsEnvironment: com.google.android.contacts is not listed in per-application setting
+12-02 15:50:58.124 11758 11758 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-02 15:50:58.141 11758 11786 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10153; state: ENABLED
+12-02 15:50:58.153  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.people.contactssync.service.START pkg=com.google.android.gms }
+12-02 15:50:58.158  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.people.contactssync.service.START pkg=com.google.android.gms }
+12-02 15:50:58.171 11758 11793 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10153; state: ENABLED
+12-02 15:50:58.175 11758 11793 D CompatibilityChangeReporter: Compat change id reported: 253665015; UID 10153; state: ENABLED
+12-02 15:50:58.224  5283  5628 I PeopleChimeraService: onService. callbacks = avsz@a2aa65b, request = com.google.android.gms.common.internal.GetServiceRequest@83abef8
+12-02 15:50:58.248  1040  1370 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.google.android.contacts:getAllSubInfoList:1
+12-02 15:50:58.258  5283  5628 I PeopleChimeraService: onService. callbacks = avsz@3c59a36, request = com.google.android.gms.common.internal.GetServiceRequest@be34d37
+12-02 15:50:58.274  5283  5628 I PeopleChimeraService: onService. callbacks = avsz@b57d80d, request = com.google.android.gms.common.internal.GetServiceRequest@f4923c2
+12-02 15:50:58.294 11758 11794 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10153; state: ENABLED
+12-02 15:50:58.310 11758 11803 W DynamiteModule: Local module descriptor class for com.google.android.gms.providerinstaller.dynamite not found.
+12-02 15:50:58.312 11758 11796 D CompatibilityChangeReporter: Compat change id reported: 210923482; UID 10153; state: ENABLED
+12-02 15:50:58.347  5175  5560 W ProviderHelper: Unknown dynamite feature providerinstaller.dynamite
+12-02 15:50:58.355 11758 11791 D CompatibilityChangeReporter: Compat change id reported: 263076149; UID 10153; state: ENABLED
+12-02 15:50:58.365 11758 11803 W ProviderInstaller: Failed to load providerinstaller module: No acceptable module com.google.android.gms.providerinstaller.dynamite found. Local version is 0 and remote version is 0.
+12-02 15:50:58.368 11758 11803 D nativeloader: Configuring clns-8 for other apk /system/framework/com.android.media.remotedisplay.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-02 15:50:58.369 11758 11803 D nativeloader: Configuring clns-9 for other apk /system/framework/com.android.location.provider.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-02 15:50:58.369 11758 11803 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-02 15:50:58.369 11758 11803 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-02 15:50:58.372 11758 11803 D nativeloader: Configuring product-clns-10 for unbundled product apk /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms:/product/lib64:/system/product/lib64
+12-02 15:50:58.376  5175  5175 W SystemServiceRegistry: No service published for: persistent_data_block
+12-02 15:50:58.393 11758 11803 V NativeCrypto: Registering com/google/android/gms/org/conscrypt/NativeCrypto's 295 native methods...
+12-02 15:50:58.418  5175  5175 I Wear_Controller: Wearable module requires a companion app to be installed.
+12-02 15:50:58.418  5175  5175 I WearableService: onCreate: Wearable Services not starting. Wear is not available on this device.
+12-02 15:50:58.425 11758 11803 I ProviderInstaller: Installed default security provider GmsCore_OpenSSL
+12-02 15:50:58.431  5175  5217 W WearableService: onGetService: Wear is not available on this device.
+12-02 15:50:58.436 11758 11807 W isg     : Not syncing settings to wear.
+12-02 15:50:58.436 11758 11807 W isg     : jcf: None of the queried APIs are available. Wearable.API: ConnectionResult{statusCode=API_UNAVAILABLE, resolution=null, message=null}
+12-02 15:50:58.436 11758 11807 W isg     : 	at jde.a(PG:4)
+12-02 15:50:58.436 11758 11807 W isg     : 	at jdw.r(PG:4)
+12-02 15:50:58.436 11758 11807 W isg     : 	at jdw.j(PG:5)
+12-02 15:50:58.436 11758 11807 W isg     : 	at jdw.i(PG:1)
+12-02 15:50:58.436 11758 11807 W isg     : 	at sab.s(PG:1)
+12-02 15:50:58.436 11758 11807 W isg     : 	at jfh.a(PG:1)
+12-02 15:50:58.436 11758 11807 W isg     : 	at jfb.d(PG:6)
+12-02 15:50:58.436 11758 11807 W isg     : 	at jfc.handleMessage(PG:38)
+12-02 15:50:58.436 11758 11807 W isg     : 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-02 15:50:58.436 11758 11807 W isg     : 	at android.os.Looper.loopOnce(Looper.java:205)
+12-02 15:50:58.436 11758 11807 W isg     : 	at android.os.Looper.loop(Looper.java:294)
+12-02 15:50:58.436 11758 11807 W isg     : 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-02 15:50:58.583 11758 11792 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-02 15:50:58.583 11758 11792 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-02 15:50:58.606 11758 11792 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.dm': No such file or directory
+12-02 15:50:58.606 11758 11792 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.dm': No such file or directory
+12-02 15:50:58.617 11758 11792 D nativeloader: Configuring clns-11 for other apk . target_sdk_version=34, uses_libraries=ALL, library_path=/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk!/lib/x86_64:/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand
+12-02 15:50:58.622   519  1653 D ConnectivityService: requestNetwork for uid/pid:10153/11758 activeRequest: null callbackRequest: 312 [NetworkRequest [ REQUEST id=313, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10153 RequestorUid: 10153 RequestorPkg: com.google.android.contacts UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-02 15:50:58.624   519   750 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=313, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10153 RequestorUid: 10153 RequestorPkg: com.google.android.contacts UnderlyingNetworks: Null] ]
+12-02 15:50:58.624   519   750 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=313, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10153 RequestorUid: 10153 RequestorPkg: com.google.android.contacts UnderlyingNetworks: Null] ]
+12-02 15:50:58.624   519   750 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=313, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10153 RequestorUid: 10153 RequestorPkg: com.google.android.contacts UnderlyingNetworks: Null] ]
+12-02 15:50:58.624   519   750 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=313, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10153 RequestorUid: 10153 RequestorPkg: com.google.android.contacts UnderlyingNetworks: Null] ]
+12-02 15:50:58.624   519   759 D ConnectivityService: NetReassign [313 : null → 100] [c 0] [a 1] [i 1]
+12-02 15:50:58.628   519   759 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 1]
+12-02 15:50:58.628 11758 11792 I cr_CronetLibraryLoader: Cronet version: 113.0.5672.51, arch: x86_64
+12-02 15:50:58.646   334 11823 I resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10153 0}
+12-02 15:50:58.647   334 11824 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-02 15:50:58.650   334 11825 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-02 15:50:58.663   334 11824 I resolv  : res_nsend: used send_dg 273 terrno: 0
+12-02 15:50:58.664   334 11824 I resolv  : doQuery: rcode=0, ancount=8, return value=273
+12-02 15:50:58.678 11746 11779 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+12-02 15:50:58.679 11746 11779 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+12-02 15:50:58.691   334 11825 I resolv  : res_nsend: used send_dg 425 terrno: 0
+12-02 15:50:58.691   334 11825 I resolv  : doQuery: rcode=0, ancount=8, return value=425
+12-02 15:50:58.820   519   549 I libprocessgroup: Successfully killed process cgroup uid 99027 pid 11746 in 5ms
+12-02 15:50:58.835   977   977 I Zygote  : Process 11746 exited due to signal 9 (Killed)
+12-02 15:50:58.835   826   868 D SplashScreenView: Build android.window.SplashScreenView{5e627b4 V.E...... ......ID 0,0-0,0}
+12-02 15:50:58.835   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:50:58.835   826   868 D SplashScreenView: Branding: view: android.view.View{c4fefdd G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:50:58.843 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@65d023e in: PAUSED
+12-02 15:50:58.844 10626 10626 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.notes.NativeNotesActivity@65d023e
+12-02 15:50:58.855   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:50:58.903 10685 10701 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 15:50:59.037   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 15:50:59.043   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +204ms
+12-02 15:50:59.055   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f4f857f
+12-02 15:50:59.057   519   815 I ImeTracker: com.pim.app.test:63ab96e: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:50:59.057   519   815 I ImeTracker: com.pim.app.test:63ab96e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:50:59.059   519  2221 W InputManager-JNI: Input channel object 'c0087b1 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 15:50:59.059  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:50:59.061  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:50:59.061  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app.test fieldId=0 fieldName=null extras=null}, false)
+12-02 15:50:59.062  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:50:59.062  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:50:59.071   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:50:59.084   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 15:50:59.085  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=833, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@2242736
+12-02 15:50:59.092 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@65d023e in: STOPPED
+12-02 15:50:59.092 10626 10626 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.notes.NativeNotesActivity@65d023e
+12-02 15:50:59.119 10626 10626 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@65d023e in: DESTROYED
+12-02 15:50:59.120  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 15:50:59.123  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 15:50:59.123  1555  2010 I AiAiEcho: EchoTargets:
+12-02 15:50:59.123  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 15:50:59.123  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 15:50:59.123  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 15:50:59.123 10626 10626 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 15:50:59.124 10626 10626 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@25040e1
+12-02 15:50:59.128  1666  2555 I A       : Using proto config with mendel
+12-02 15:50:59.129  1666  2555 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-02 15:50:59.130 10626 10645 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@d17e890]
+12-02 15:50:59.134   519  2221 W InputManager-JNI: Input channel object '791a63a com.pim.app/com.pim.app.notes.NativeNotesActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:50:59.142  1666  2555 I A       : Using proto config with mendel
+12-02 15:50:59.145 10626 10645 I TestRunner: finished: delayedNativeViewHandoffCannotAcceptNewInputOrClearItsPendingStateEarly(com.pim.app.notes.NativeNotesEditorRecoveryTest)

@@ -1,0 +1,425 @@
+12-03 00:40:49.166 11075 11110 I TestRunner: started: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)
+12-03 00:40:49.167   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.167   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.167   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.168   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.168   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.168   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.168   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.169   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.169   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.169   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.169   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.170   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.178 11075 11110 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-03 00:40:49.210   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.211   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.216   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.217   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.217   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.218   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.218   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.219   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.220   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.220   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.220   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.220   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.220   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.221   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.221   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.221   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.222   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.222   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.222   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.223   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.223   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.223   831  1128 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-03 00:40:49.224   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.224   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.225   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.225   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.225   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.225   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.226   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.226   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.226   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.226   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.226   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:49.228   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:40:49.228   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:40:49.234   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-03 00:40:49.425   521   521 D FlashNotifController: requestStartFlashNotification
+12-03 00:40:49.426   521   521 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-03 00:40:49.426   521   521 D FlashNotifController: Flash notification is disabled
+12-03 00:40:49.433  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 00:40:49.433  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 00:40:49.527  1076  1921 D EGL_emulation: app_time_stats: avg=1065.43ms min=20.20ms max=4152.53ms count=4
+12-03 00:40:49.544   831  2872 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:40:49.557   831   831 W TouchableRegionManager: onHeadsUpPinnedModeChanged
+12-03 00:40:49.561   831   831 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-03 00:40:49.561   831   831 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-03 00:40:49.561   831   831 D CentralSurfaces: Received new disable state: enaihbcrso.qingr (unchanged)
+12-03 00:40:49.806   521   551 I libprocessgroup: Successfully killed process cgroup uid 10180 pid 10166 in 0ms
+12-03 00:40:49.818   335   335 I Zygote  : Process 10166 exited due to signal 9 (Killed)
+12-03 00:40:49.828  5198  5250 V NativeCrypto: Read error: ssl=0x7bb4c041ea18: I/O error during system call, Connection reset by peer
+12-03 00:40:49.839   831   899 D EGL_emulation: app_time_stats: avg=103.58ms min=3.36ms max=325.63ms count=10
+12-03 00:40:49.859   335   335 D Zygote  : Forked child process 11611
+12-03 00:40:49.868   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@11b2f01
+12-03 00:40:49.871   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:40:49.872   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@cab81a6
+12-03 00:40:49.872   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@2eaf7e7
+12-03 00:40:49.873   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@93e1f94
+12-03 00:40:49.873   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:40:49.874   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:40:49.874   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@d8aba3d
+12-03 00:40:49.875   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:40:49.875  5198 11049 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1267283]
+12-03 00:40:49.877  5198 11049 V NativeCrypto: SSL shutdown failed: ssl=0x7bb4c041ea18: I/O error during system call, Broken pipe
+12-03 00:40:49.878  5198 11049 E WakeLock: GCM_HB_ALARM release without a matched acquire!
+12-03 00:40:49.878  5198 11049 W WakeLock: GCM_HB_ALARM counter does not exist
+12-03 00:40:49.878   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@fe1232
+12-03 00:40:49.879   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:40:49.879   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:40:49.879   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:40:49.880   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:40:49.880   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:40:49.880   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:40:49.880   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:40:49.880   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:40:49.880   831   831 I QAWController: Re-creating the QAW client to avoid stale.
+12-03 00:40:49.880   831   898 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-03 00:40:49.885   521   764 D ConnectivityService: reportNetworkConnectivity(100, false) by 10131
+12-03 00:40:49.885   992  1952 D NetworkMonitor/100: Forcing reevaluation for UID 10131. Dns signal count: 0
+12-03 00:40:49.886   831   898 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-03 00:40:49.888   831   898 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-03 00:40:49.889   831   898 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-03 00:40:49.889   831   898 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-03 00:40:49.890   831   898 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-03 00:40:49.893   992 11621 D TrafficStats: tagSocket(6) with statsTag=0xffffff81, statsUid=-1
+12-03 00:40:49.904   992 11621 D TrafficStats: tagSocket(6) with statsTag=0xffffff81, statsUid=-1
+12-03 00:40:49.904   334 11624 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10131 0}
+12-03 00:40:49.905   334 11625 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:40:49.906   334 11628 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:40:49.907 11611 11611 I ndroid.settings: Using CollectorTypeCC GC.
+12-03 00:40:49.907  5259 11620 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: vision.ocr:-1
+12-03 00:40:49.909 11611 11611 W ndroid.settings: Unexpected CPU variant for x86: x86_64.
+12-03 00:40:49.909 11611 11611 W ndroid.settings: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 00:40:49.909   334 11629 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:40:49.910   334 11629 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784c6ed94910
+12-03 00:40:49.911   334 11626 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:40:49.920   334 11628 I resolv  : res_nsend: used send_dg 256 terrno: 0
+12-03 00:40:49.920   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.922   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.923   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.923  5198 11617 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService started execution. cause:4 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:40:49.924   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.925   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.926   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.928 11611 11611 E ndroid.settings: Not starting debugger since process cannot load the jdwp agent.
+12-03 00:40:49.930   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.931   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.931   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.932   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.932   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.933   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.933   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.934   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.934   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.935   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.935   992 11621 D NetworkMonitor/100: PROBE_DNS www.google.com 42ms OK 142.251.157.119,142.251.152.119,142.251.150.119,142.251.153.119,142.251.151.119,142.251.155.119,142.251.156.119,142.251.154.119,2001:4860:4826:7700::,2001:4860:482c:7700::,2001:4860:4828:7700::,2001:4860:4827:7700::,2001:4860:482d:7700::,2001:4860:482a:7700::,2001:4860:4829:7700::,2001:4860:482b:7700::
+12-03 00:40:49.939   334 11642 I resolv  : GetAddrInfoHandler::run: {100 983140 100 983140 1073 1}
+12-03 00:40:49.940   334 11644 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:40:49.940   334 11644 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784c6ed94910
+12-03 00:40:49.940   334 11644 I resolv  : doQuery: rcode=0, ancount=8, return value=160
+12-03 00:40:49.942   334 11643 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:40:49.942   334 11643 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d3ed95d90
+12-03 00:40:49.942   334 11643 I resolv  : doQuery: rcode=0, ancount=8, return value=256
+12-03 00:40:49.943   992 11622 D TrafficStats: tagSocket(68) with statsTag=0xffffff81, statsUid=-1
+12-03 00:40:49.943   992 11622 D TrafficStats: tagSocket(68) with statsTag=0xffffff81, statsUid=-1
+12-03 00:40:49.944   334 11645 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:40:49.944   334 11645 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d2ed8c3f0
+12-03 00:40:49.945   992 11621 D TrafficStats: tagSocket(68) with statsTag=0xffffff81, statsUid=-1
+12-03 00:40:49.945   334 11625 I resolv  : res_nsend: used send_dg 91 terrno: 0
+12-03 00:40:49.945   334 11625 I resolv  : doQuery: rcode=0, ancount=2, return value=91
+12-03 00:40:49.947   334 11646 I resolv  : ResNSendHandler::run: 0 / {100 983140 100 983140 1073 1}
+12-03 00:40:49.947   334 11646 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d2ed8c770
+12-03 00:40:49.949   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.949   992   992 D TrafficStats: tagSocket(6) with statsTag=0xffffffff, statsUid=-1
+12-03 00:40:49.951  5259 11620 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr
+12-03 00:40:49.952   334 11626 I resolv  : res_nsend: used send_dg 79 terrno: 0
+12-03 00:40:49.952   334 11626 I resolv  : doQuery: rcode=0, ancount=2, return value=79
+12-03 00:40:49.954  5198  5253 D TrafficStats: tagSocket(-1) with statsTag=0x30000407, statsUid=-1
+12-03 00:40:49.954  5198  5253 I TrafficStats: tagSocketFd(-1, 805307399, -1) failed with errno-9
+12-03 00:40:49.954  5198  5253 D TrafficStats: tagSocket(140) with statsTag=0x30000407, statsUid=-1
+12-03 00:40:49.956   335   335 D Zygote  : Forked child process 11648
+12-03 00:40:49.959   992 11622 D NetworkMonitor/100: PROBE_DNS connectivitycheck.gstatic.com 16ms OK 142.251.150.120,2001:4860:4826:7800::
+12-03 00:40:49.961   334 11649 I resolv  : GetAddrInfoHandler::run: {100 983140 100 983140 1073 1}
+12-03 00:40:49.961   334 11651 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:40:49.961  5259 11620 I GmsDebugLogger: [73] 1801
+12-03 00:40:49.962   334 11651 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d2ed8c770
+12-03 00:40:49.962   334 11651 I resolv  : doQuery: rcode=0, ancount=1, return value=63
+12-03 00:40:49.963   334 11650 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:40:49.963   334 11650 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x784d2ed8c3f0
+12-03 00:40:49.963   334 11650 I resolv  : doQuery: rcode=0, ancount=1, return value=75
+12-03 00:40:49.963   992 11622 D TrafficStats: tagSocket(6) with statsTag=0xffffff81, statsUid=-1
+12-03 00:40:49.965  5259 11620 W ZappDownloader: No successful module downloads for requested features [vision.ocr].
+12-03 00:40:49.965  5259 11620 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-03 00:40:49.971  5259 11620 W ChimeraConfigService: Retry attempt was throttled. [CONTEXT service_id=264 ]
+12-03 00:40:49.971  5259 11620 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-03 00:40:49.972  5259 11618 W Vision  : Request for optional module download of ocr failed. Request again.
+12-03 00:40:49.972  5259 11618 W Vision  : Would have logged:
+12-03 00:40:49.972  5259 11618 W Vision  : # dsae@37884fe7
+12-03 00:40:49.972  5259 11618 I Vision  : Schedule retrying download ocr at 1207380 with backoff 640 seconds
+12-03 00:40:49.982  5198 10807 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService started execution. cause:4 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:40:49.984 11611 11611 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 1000; state: ENABLED
+12-03 00:40:49.984 11611 11611 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 1000; state: ENABLED
+12-03 00:40:49.985  5198 11617 V NFC     : this device does not have NFC support
+12-03 00:40:49.985  5198 11617 W TapAndPay: NfcAdapter is null while obtaining CardEmulation instance. [CONTEXT service_id=79 ]
+12-03 00:40:49.985  5198 11617 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:152)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at cdoy.<init>(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at com.google.android.gms.tapandpay.hce.task.TapAndPayAidRegistrationTaskOperation.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskChimeraService.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at avzs.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:49.985  5198 11617 W TapAndPay: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:40:49.986   335   335 D Zygote  : Forked child process 11654
+12-03 00:40:49.990 11648 11648 I d.configupdater: Using CollectorTypeCC GC.
+12-03 00:40:49.991 11648 11648 W d.configupdater: Unexpected CPU variant for x86: x86_64.
+12-03 00:40:49.991 11648 11648 W d.configupdater: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 00:40:49.992 11654 11654 I id.gms.unstable: Using CollectorTypeCC GC.
+12-03 00:40:49.993 11654 11654 W id.gms.unstable: Unexpected CPU variant for x86: x86_64.
+12-03 00:40:49.993 11654 11654 W id.gms.unstable: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 00:40:49.994 11654 11654 E id.gms.unstable: Not starting debugger since process cannot load the jdwp agent.
+12-03 00:40:49.994 11648 11648 E d.configupdater: Not starting debugger since process cannot load the jdwp agent.
+12-03 00:40:49.998   992 11621 D NetworkMonitor/100: PROBE_HTTPS https://www.google.com/generate_204 time=62ms ret=204 request={Connection=[close], User-Agent=[Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36]} headers={null=[HTTP/1.1 204 No Content], Alt-Svc=[h3=":443"; ma=2592000,h3-29=":443"; ma=2592000], Connection=[close], Content-Length=[0], Cross-Origin-Resource-Policy=[cross-origin], Date=[Thu, 03 Dec 2026 00:40:50 GMT], X-Android-Received-Millis=[1796258449997], X-Android-Response-Source=[NETWORK 204], X-Android-Selected-Protocol=[http/1.1], X-Android-Sent-Millis=[1796258449986]}
+12-03 00:40:49.999   992 11619 D NetworkMonitor/100: isCaptivePortal: isSuccessful()=true isPortal()=false RedirectUrl=null isPartialConnectivity()=false Time=106ms
+12-03 00:40:49.999   992 11622 D NetworkMonitor/100: PROBE_HTTP http://connectivitycheck.gstatic.com/generate_204 time=39ms ret=204 request={Connection=[close], User-Agent=[Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36]} headers={null=[HTTP/1.1 204 No Content], Connection=[close], Content-Length=[0], Cross-Origin-Resource-Policy=[cross-origin], Date=[Thu, 03 Dec 2026 00:40:50 GMT], X-Android-Received-Millis=[1796258449999], X-Android-Response-Source=[NETWORK 204], X-Android-Selected-Protocol=[http/1.1], X-Android-Sent-Millis=[1796258449987]}
+12-03 00:40:50.000   521   764 D ConnectivityService: [100 WIFI] validation passed
+12-03 00:40:50.004  5198 10807 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService finished executing. cause:4 result: 3 elapsed_millis: 60 uptime_millis: 60 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:40:50.007 11611 11611 D CompatibilityChangeReporter: Compat change id reported: 3400644; UID 1000; state: ENABLED
+12-03 00:40:50.010 11611 11611 D nativeloader: Configuring clns-shared-6 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/system_ext/priv-app/SettingsGoogle/lib/x86_64:/system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk!/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user_de/0/com.android.settings:/system_ext/priv-app/SettingsGoogle:/system/lib64:/system_ext/lib64
+12-03 00:40:50.010 11648 11648 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10129; state: ENABLED
+12-03 00:40:50.010 11648 11648 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10129; state: DISABLED
+12-03 00:40:50.011 11611 11611 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-03 00:40:50.011 11611 11611 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-03 00:40:50.018 11648 11648 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-03 00:40:50.018 11648 11648 D nativeloader: Configuring product-clns-6 for unbundled product apk /product/priv-app/ConfigUpdater/ConfigUpdater.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/ConfigUpdater/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.configupdater:/product/lib64:/system/product/lib64
+12-03 00:40:50.019 11648 11648 D nativeloader: InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+12-03 00:40:50.026 11654 11654 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10131; state: ENABLED
+12-03 00:40:50.026 11654 11654 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10131; state: DISABLED
+12-03 00:40:50.029 11611 11611 D nativeloader: Configuring clns-shared-7 for other apk /system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/system_ext/priv-app/SettingsGoogle/lib/x86_64:/system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk!/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user_de/0/com.android.settings:/system_ext/priv-app/SettingsGoogle:/system/lib64:/system_ext/lib64
+12-03 00:40:50.030 11654 11654 D nativeloader: Configuring clns-6 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-03 00:40:50.032 11654 11654 D nativeloader: Configuring clns-7 for other apk /system/framework/com.android.media.remotedisplay.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-03 00:40:50.033 11654 11654 D nativeloader: Configuring clns-8 for other apk /system/framework/com.android.location.provider.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-03 00:40:50.033 11654 11654 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-03 00:40:50.033 11654 11654 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-03 00:40:50.034 11648 11648 V GraphicsEnvironment: Currently set values for:
+12-03 00:40:50.034 11648 11648 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 00:40:50.034 11648 11648 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 00:40:50.035 11611 11611 V GraphicsEnvironment: Currently set values for:
+12-03 00:40:50.035 11611 11611 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 00:40:50.035 11611 11611 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 00:40:50.035 11648 11648 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.configupdater: false
+12-03 00:40:50.035 11648 11648 V GraphicsEnvironment: com.google.android.configupdater is not listed in per-application setting
+12-03 00:40:50.035 11648 11648 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 00:40:50.036 11611 11611 V GraphicsEnvironment: ANGLE GameManagerService for com.android.settings: false
+12-03 00:40:50.036 11611 11611 V GraphicsEnvironment: com.android.settings is not listed in per-application setting
+12-03 00:40:50.036 11611 11611 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 00:40:50.037 11611 11611 V BatteryUsageContentProvider: initialize provider
+12-03 00:40:50.042 11611 11611 D SpaSearchProvider: onCreate
+12-03 00:40:50.042 11611 11611 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 1000; state: ENABLED
+12-03 00:40:50.043 11611 11611 D BatteryStateDatabase: initialize battery states database
+12-03 00:40:50.043 11611 11611 W BatteryUsageContentProvider: create content provider from null
+12-03 00:40:50.045 11611 11611 D SettingsSliceProvider: init
+12-03 00:40:50.045 11611 11611 D SettingsSliceProvider: onCreateSliceProvider
+12-03 00:40:50.050 11611 11611 D SpaEnvironment: reset
+12-03 00:40:50.055 11654 11654 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-03 00:40:50.055 11654 11654 D nativeloader: Configuring product-clns-9 for unbundled product apk /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms:/product/lib64:/system/product/lib64
+12-03 00:40:50.056 11654 11654 D nativeloader: InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+12-03 00:40:50.058 11611 11611 D ActivityEmbeddingUtils: isEmbeddingActivityEnabled = true
+12-03 00:40:50.060 11654 11654 V GraphicsEnvironment: Currently set values for:
+12-03 00:40:50.060 11654 11654 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 00:40:50.060 11654 11654 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 00:40:50.061 11654 11654 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.gms: false
+12-03 00:40:50.061 11654 11654 V GraphicsEnvironment: com.google.android.gms is not listed in per-application setting
+12-03 00:40:50.061 11654 11654 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 00:40:50.063 11611 11611 D PeriodicJobReceiver: refresh periodic job from action=com.android.settings.battery.action.PERIODIC_JOB_UPDATE
+12-03 00:40:50.063 11611 11688 D BatteryUsageDataLoader: loadUsageDataSafely() in the AsyncTask
+12-03 00:40:50.063 11611 11611 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 1000; state: ENABLED
+12-03 00:40:50.070 11611 11611 D CompatibilityChangeReporter: Compat change id reported: 170233598; UID 1000; state: ENABLED
+12-03 00:40:50.070 11611 11611 D PeriodicJobManager: schedule next alarm job at Dec 03, 2026, 01:00:00
+12-03 00:40:50.076   335   335 I Zygote  : Process 10245 exited due to signal 9 (Killed)
+12-03 00:40:50.076   521   551 I libprocessgroup: Successfully killed process cgroup uid 10172 pid 10245 in 5ms
+12-03 00:40:50.079 11611 11688 W DataProcessor: shouldShowBatteryAttributionList(): 0.1
+12-03 00:40:50.079 11611 11688 W BatteryUsageDataLoader: getBatteryEntryList() returns null or empty content
+12-03 00:40:50.080 11654 11654 W ProviderHelper: Unknown dynamite feature providerinstaller.dynamite
+12-03 00:40:50.080 11654 11654 I DynamiteModule: Considering local module com.google.android.gms.providerinstaller.dynamite:1 and remote module com.google.android.gms.providerinstaller.dynamite:0
+12-03 00:40:50.080 11654 11654 I DynamiteModule: Selected local version of com.google.android.gms.providerinstaller.dynamite
+12-03 00:40:50.079 11611 11688 D BatteryUsageDataLoader: getBatteryUsageStats() in 16/ms
+12-03 00:40:50.083 11654 11654 V NativeCrypto: Registering com/google/android/gms/org/conscrypt/NativeCrypto's 295 native methods...
+12-03 00:40:50.089 11654 11654 I ProviderInstaller: Installed default security provider GmsCore_OpenSSL
+12-03 00:40:50.094 11654 11699 I Watchcat: Started
+12-03 00:40:50.095 11654 11654 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10131; state: ENABLED
+12-03 00:40:50.095 11654 11654 I GmsApplication: [gms_startup_benchmark] Static start time (ms): 1207471, Startup latency (ms): 32, Is system user: true
+12-03 00:40:50.095 11654 11699 I GMS_MM_Logger: Start time: 145225
+12-03 00:40:50.095 11654 11699 I GMS_MM_Logger: Started.
+12-03 00:40:50.096 11654 11654 I cuir    : Primes not initialized, returning default (no-op) Primes instance which will ignore all calls. Please call Primes.initialize(...) before using any Primes API.
+12-03 00:40:50.099 11611 11688 D DatabaseUtils: insert() data into database with isFullChargeStart:false
+12-03 00:40:50.102 11611 11688 D DatabaseUtils: sendBatteryEntryData() size=1 in 22/ms
+12-03 00:40:50.104 11611 11706 D AppUsageDataLoader: loadAppUsageDataSafely() in the AsyncTask
+12-03 00:40:50.104 11611 11706 D BatteryUsageContentProvider: getQueryUserId from uri: content://com.android.settings.battery.usage.provider/appUsageLatestTimestamp?userid=0
+12-03 00:40:50.105 11611 11706 D BatteryUsageContentProvider: query app usage latest timestamp 1796258450104 for user 0 in 1/ms
+12-03 00:40:50.105 11611 11706 D DatabaseUtils: getAppUsageStartTimestampOfUser() userId=0 latestTimestamp=Dec 07, 1969, 03:28:36 in 1/ms
+12-03 00:40:50.108 11611 11706 D DataProcessor: getAppUsageEventsForUser(): 0 from 1795737600000 to 1796258450104 in 3/ms
+12-03 00:40:50.108 11611 11706 D DataProcessor: getAppUsageEvents() for all unlocked users in 4/ms
+12-03 00:40:50.111 11648 11648 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10129; state: ENABLED
+12-03 00:40:50.135 11654 11678 W ziparchive: Unable to open '/data/user/0/com.google.android.gms/app_dg_cache/BCD37DA6707F74E3F78AB9C0F65BC34E65B1F2E1/the.dm': No such file or directory
+12-03 00:40:50.148 11654 11678 D nativeloader: Configuring clns-10 for other apk . target_sdk_version=33, uses_libraries=ALL, library_path=, permitted_path=/data:/mnt/expand
+12-03 00:40:50.166 11611 11706 W DataProcessor: Read 546 relevant events (1099 total) from UsageStatsManager
+12-03 00:40:50.166 11611 11706 D AppUsageDataLoader: loadAppUsageData() size=546 in 62/ms
+12-03 00:40:50.174 11654 11678 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-03 00:40:50.174 11654 11678 W libc    : Access denied finding property "service.adb.tls.port"
+12-03 00:40:50.172 11654 11654 W binder:11654_3: type=1400 audit(0.0:368): avc:  denied  { read } for  name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=292 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-03 00:40:50.172 11654 11654 W binder:11654_3: type=1400 audit(0.0:369): avc:  denied  { read } for  name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=60 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-03 00:40:50.189   334 11726 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10131 0}
+12-03 00:40:50.189 11654 11678 D TrafficStats: tagSocket(88) with statsTag=0x1809, statsUid=-1
+12-03 00:40:50.196  5198  6046 W GmsUrlRequestImpl: Content-Type header is overwritten.
+12-03 00:40:50.198   334 11727 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10131 0}
+12-03 00:40:50.198   334 11728 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-03 00:40:50.202   334 11729 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-03 00:40:50.203  5198 10807 D TrafficStats: tagSocket(280) with statsTag=0x30000407, statsUid=-1
+12-03 00:40:50.205  5198 10807 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1767614]
+12-03 00:40:50.206   334 11728 I resolv  : res_nsend: used send_dg 264 terrno: 0
+12-03 00:40:50.206   334 11728 I resolv  : doQuery: rcode=0, ancount=8, return value=264
+12-03 00:40:50.230   334 11729 I resolv  : res_nsend: used send_dg 168 terrno: 0
+12-03 00:40:50.230   334 11729 I resolv  : doQuery: rcode=0, ancount=8, return value=168
+12-03 00:40:50.231  5198  5485 D TrafficStats: tagSocket(212) with statsTag=0x401, statsUid=10131
+12-03 00:40:50.248  5198 11730 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1767656]
+12-03 00:40:50.249  5198 11730 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1767658]
+12-03 00:40:50.298 11611 11706 D DatabaseUtils: insert() app usage events data into database
+12-03 00:40:50.298 11611 11706 D DatabaseUtils: sendAppUsageEventData() size=546 in 132/ms
+12-03 00:40:50.341  5198  6046 W GLSUser : [AppCertManager] Exception while requesting key:
+12-03 00:40:50.341  5198  6046 W GLSUser : java.util.concurrent.ExecutionException: avvw: Parse Proto Exception.
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dlnv.s(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dlnv.get(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at oub.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):78)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at otz.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at otu.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at otx.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at lzq.call(:com.google.android.gms@231818047@23.18.18 (190800-535401451):14)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:40:50.341  5198  6046 W GLSUser : Caused by: avvw: Parse Proto Exception.
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):5)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at avxk.onSucceeded(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at jf.onSucceeded(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at ie.run(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):4)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	... 6 more
+12-03 00:40:50.341  5198  6046 W GLSUser : Caused by: dzfz: Protocol message contained an invalid tag (zero).
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzdb.k(:com.google.android.gms@231818047@23.18.18 (190800-535401451):13)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzha.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):47)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzha.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):45)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzfd.A(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzex.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzcx.d(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzcx.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at dzcx.n(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at avwn.h(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	at avwn.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-03 00:40:50.341  5198  6046 W GLSUser : 	... 9 more
+12-03 00:40:50.344  5198  5250 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService finished executing. cause:4 result: 3 elapsed_millis: 432 uptime_millis: 432 exec_start_elapsed_seconds: 1207 [CONTEXT service_id=218 ]
+12-03 00:40:50.863   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:40:50.867   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:40:50.870   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:40:50.870   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-03 00:40:50.871   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:40:50.876   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:40:50.881   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:40:50.882   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:40:50.885   831   899 D EGL_emulation: app_time_stats: avg=263.02ms min=10.97ms max=983.23ms count=4
+12-03 00:40:50.888   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.889   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 00:40:50.889   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.889   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.890   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.890   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.890   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.890   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.891   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.891   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.891   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.892   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.892   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.892   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.892   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.892   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.892   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:50.910   831   899 D EGL_emulation: app_time_stats: avg=535.51ms min=61.39ms max=1009.62ms count=2
+12-03 00:40:51.041   831   831 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-03 00:40:51.380   521   521 D FlashNotifController: requestStartFlashNotification
+12-03 00:40:51.381   521   521 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-03 00:40:51.381   521   521 D FlashNotifController: Flash notification is disabled
+12-03 00:40:51.383  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 00:40:51.383  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 00:40:51.397  1076  1921 D EGL_emulation: app_time_stats: avg=935.06ms min=369.93ms max=1500.20ms count=2
+12-03 00:40:51.696   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.697   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.697   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.697   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.697   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.697   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.698   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.698   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.698   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.699   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.702   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.702   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.702   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.702   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.703   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.704   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.705   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:40:51.705   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:40:51.707   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:40:51.708   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.708   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.709   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.709   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:40:51.709   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-03 00:40:51.710   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.711   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.711   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.711   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.712   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.718   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.718   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.720   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.720   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.721   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.721   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.721   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.722   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.732   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.732   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.733   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.733   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.733   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.733   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.733   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.733   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.734   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.736   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.737   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.737   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:51.738 11075 11110 I TestRunner: finished: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)

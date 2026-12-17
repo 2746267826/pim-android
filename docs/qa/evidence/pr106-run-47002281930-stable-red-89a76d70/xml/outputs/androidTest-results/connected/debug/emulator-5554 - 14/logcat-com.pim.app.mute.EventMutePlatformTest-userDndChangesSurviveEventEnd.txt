@@ -1,0 +1,350 @@
+12-03 00:40:45.353 11075 11110 I TestRunner: started: userDndChangesSurviveEventEnd(com.pim.app.mute.EventMutePlatformTest)
+12-03 00:40:45.357   521  1818 W InputManager-JNI: Input channel object 'b62ad59 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:40:45.360   521  3085 W InputManager-JNI: Input channel object '82def0f Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 00:40:45.371   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7c9c4b7
+12-03 00:40:45.405  1716  2469 I A       : Using proto config with mendel
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil:  query= size=15
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=aurora forecast thursday friday us,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=aurora forecast thursday friday us searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 04a388c7-35e6-41a2-931e-0945ac31407a
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=college football playoff cfp rankings,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=college football playoff cfp rankings searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 5a8a1ffc-1493-4ade-bab7-c75f04adc49d
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=youtube recaps,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=youtube recaps searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 10611c11-7ecc-4891-b8f1-5ff029b40756
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=druski netflix,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=druski netflix searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 0e1a19b7-da12-4223-81dc-4a31afc724a2
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=israeli elections netanyahu,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=israeli elections netanyahu searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: b2bb8b99-3d20-4371-b002-e4f46052b8d6
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=social security retirement age law,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=social security retirement age law searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: b0ccef40-ff22-44c7-99d8-c77b658d827c
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nyt connections hints,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=nyt connections hints searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 69d3e46f-9f9f-48ca-a29c-20c2dff31a73
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ohio election results,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=ohio election results searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 636c772e-f5ff-42ad-afc9-bc39b8ee12c8
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ios 27.3 beta 3,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=ios 27.3 beta 3 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 1afd4da7-38e7-4e9a-8dff-c3f2d52424e3
+12-03 00:40:45.431  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ny giants news,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=ny giants news searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 3e21c101-748e-4407-b3b4-c3906a8462eb
+12-03 00:40:45.432  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=bath and body works candle day 2026,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=bath and body works candle day 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 2334ad82-d85c-4c40-b2cc-16edf17c6cd6
+12-03 00:40:45.432  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=apple music replay 2026,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=apple music replay 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 2a7022a5-1722-42d7-b597-9bab19aa3b02
+12-03 00:40:45.432  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=pope leo sspx,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=pope leo sspx searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 93f31863-29ca-424e-8b70-1ab4b6f21615
+12-03 00:40:45.432  1076  1076 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAcAAABBAMBAAAAAAAAAAAAAAAFAwQGBwECCAD/xAAzEAACAQIEBAIHCQEAAAAAAAABAgMEEQAFEiEGEzFBUXEUIjJhgaGxBxYjJVNjgpGyFf/EABgBAAMBAQAAAAAAAAAAAAAAAAECAwQA/8QAHhEAAQQDAAMAAAAAAAAAAAAAAQACAxESITEiQfD/2gAMAwEAAhEDEQA/AIDyh/z4GP62n548lMGme/bUMKxnVw4kvhVgfPC9IBLJP2Ks3TyxivqNIVChblH3HGeHyBnURGw5q/XG9IuqOPfcMQf6xjIl057GP3k+uHvqIC6PpVBeNgwPqnvh03st5Y1gjURrYLe3bHpGsMXHFy50p2UcKTJ3WsQjGnoMtTVTyU7VOuBi/KhuS403NwN+gwnSyL93qtD19IQjEnyFZGqqqDLabmVcsQ1SqrMdDCxNj7I3tfv8cZS7Ak/elWOIycQTlyRw061ELwyrFCSjqVaxXYm++/XA2h/Dz0oT7Mq74m1VknENZmMFLLlQliCrG1SUIdVG4GrULgX7g2xG8uyOSozH0p5Gijchrsh2+WCHB1lF0LmmuroOCy8pgLfhknFXVn2p1JlmWDL4uUHZUZnNyAbXwXzrjhMqpbQtz51jIChbL8TisMvjSsoxKLAuxYgdiTfFcrGlwjIO0Ngb8pqh25qnE44Wo3rs7mGo3jplkQAE6ipWw6bA3674CH7N+IipRJKPQSCTzXA/zhyKKuy6pdnqqijCjlGWKVg1he5Og3tsNreGM7pGWKKrDA4g3qlYGSZPLlVZBM6qwpUItqdnZNKrc+oN9KX7b7Xtc4qTJa7M6pEEdTK2gLqHMJv/AB6n4DBqhnzBs1pg+Y1skTSe3JUzWPrbbE+GG2TcJVlEzR8QxyUUToNDoUk1EdRsTbtucM6RoByTsidYx3aSqDUZtmLxyaVVbK2oFL+V7e/BThykpauX0Gn5asR6i6QNR8AR3wnSZHkEUpMdTXxF5VK8y0vM67DSi6dz1JwxyjJuIqKqhnOVVSvGwYELexHlhRIxw8SnLHsPmF//2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=bourbon whiskey,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=Bourbon whiskey searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 6b16908f-81f3-4cd7-8d12-634b6bcb6bea
+12-03 00:40:45.432  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nfl playoff picture,group_id=web462460,response_id=ff5435e1-3169-4251-948c-0a1248e6db4d,support_query_builder=false,} searchAction=nfl playoff picture searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: cc6b3897-b8d6-494e-9968-fbc22aa13b23
+12-03 00:40:45.436 11075 11110 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-03 00:40:45.443  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.443  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.443  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.444  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.445  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.446  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.446  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.446  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.446  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.446  1076  1091 W System  : A resource failed to call release.
+12-03 00:40:45.466   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.466   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.466   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.466   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.466   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.466   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.466   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.467   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.469   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.470   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.470   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.471   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.471   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.477   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:40:45.480   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:40:45.484   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.484   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.484   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.484   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.485   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.485   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.485   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.485   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.486   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.487   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.487   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.489   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.489   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.489   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.489   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.489   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:45.490   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:40:45.491   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:40:45.503   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 00:40:45.687   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=true]
+12-03 00:40:45.688   831  1128 I vol.Events: writeEvent zen_mode_changed alarms
+12-03 00:40:45.689   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.690   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.690   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.690   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.690   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.690   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.690   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.691   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:45.692   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.291   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-03 00:40:46.292   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:40:46.294   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.294   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.294   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.294   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.295   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.299   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:40:46.304   831   899 D EGL_emulation: app_time_stats: avg=142.07ms min=5.25ms max=558.84ms count=8
+12-03 00:40:46.308   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:40:46.309   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.309   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:40:46.309   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.309   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.310   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:46.319   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:40:46.320   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:40:46.326   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:40:46.327   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:40:46.328   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:40:46.329   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:40:46.330   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:40:46.337   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:40:46.505   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=true disallowMedia=true disallowSystem=true disallowRinger=true]
+12-03 00:40:46.505   831  1128 I vol.Events: writeEvent zen_mode_changed no_interruptions
+12-03 00:40:46.506   395  3443 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-03 00:40:46.506   395  3443 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x2
+12-03 00:40:46.506   521   775 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-03 00:40:46.506   395  3443 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-03 00:40:46.506   395  3443 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x40000000
+12-03 00:40:46.506   521   775 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-03 00:40:46.507   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.507   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.508   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.508   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.508   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.509   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.509   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.511   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.512   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.513   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.513   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.514   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.514   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.514   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.515   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.515   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:46.515   831  1128 I vol.Events: writeEvent mute_changed STREAM_ALARM true
+12-03 00:40:46.516   831  1128 I vol.Events: writeEvent mute_changed STREAM_MUSIC true
+12-03 00:40:47.107   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-03 00:40:47.108   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:40:47.109   831  1128 I vol.Events: writeEvent mute_changed STREAM_ALARM false
+12-03 00:40:47.110   831  1128 I vol.Events: writeEvent mute_changed STREAM_MUSIC false
+12-03 00:40:47.115   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:40:47.115   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-03 00:40:47.117   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.117   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.117   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.117   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.117   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.118   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.118   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.118   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.119   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.119   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.119   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.119   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.120   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.120   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:40:47.121   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.121   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.122   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.122   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.122   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.122   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.125   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.125   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.126   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.126   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.126   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.127   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.127   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.127   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.127   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.128   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.128   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.133   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.133   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.133   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:40:47.134   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:40:47.134   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:40:47.134   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:40:47.144   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:40:47.320   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=true]
+12-03 00:40:47.323   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.323   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.323   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.323   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   831  1128 I vol.Events: writeEvent zen_mode_changed alarms
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.324   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.325   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.325   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.325   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.325   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:47.325   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 00:40:47.329   831   899 D EGL_emulation: app_time_stats: avg=112.93ms min=7.22ms max=496.52ms count=9
+12-03 00:40:47.926   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.926   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.926   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-03 00:40:47.927   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:40:47.928   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.929   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.929   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.930   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.930   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.930   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.930   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.931   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.931   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.931   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.931   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.931   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.931   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.931   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.936   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:40:47.936   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:40:47.938   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:40:47.939   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:40:47.939   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.940   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:40:47.940   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.941   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.941   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.942   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.942   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.943   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.943   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.943   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.943   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.944   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.944   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.944   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.944   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.945   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:47.945   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.145   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=true disallowMedia=true disallowSystem=true disallowRinger=true]
+12-03 00:40:48.145   831  1128 I vol.Events: writeEvent zen_mode_changed no_interruptions
+12-03 00:40:48.147   831  1128 I vol.Events: writeEvent mute_changed STREAM_ALARM true
+12-03 00:40:48.147   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.148   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.148   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.149   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.149   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.150   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.150   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.151   395  6144 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-03 00:40:48.151   395  6144 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x2
+12-03 00:40:48.151   521   775 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-03 00:40:48.152   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.152   395  6144 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-03 00:40:48.152   395  6144 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x40000000
+12-03 00:40:48.153   521   775 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-03 00:40:48.153   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.154   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.154   831  1128 I vol.Events: writeEvent mute_changed STREAM_MUSIC true
+12-03 00:40:48.155   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.155   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.156   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.156   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.157   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.157   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 muted
+12-03 00:40:48.750   831  1128 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-03 00:40:48.751   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:40:48.752   831  1128 I vol.Events: writeEvent mute_changed STREAM_ALARM false
+12-03 00:40:48.752   831  1128 I vol.Events: writeEvent mute_changed STREAM_MUSIC false
+12-03 00:40:48.754   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:40:48.756   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.758   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.758   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.758   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.759   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.759   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.759   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.760   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.760   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.760   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.761   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.761   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.761   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.761   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.762   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.762   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.762   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.763   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.763   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.763   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.764   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.765   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.766   395  6144 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:40:48.766 11075 11110 I TestRunner: finished: userDndChangesSurviveEventEnd(com.pim.app.mute.EventMutePlatformTest)

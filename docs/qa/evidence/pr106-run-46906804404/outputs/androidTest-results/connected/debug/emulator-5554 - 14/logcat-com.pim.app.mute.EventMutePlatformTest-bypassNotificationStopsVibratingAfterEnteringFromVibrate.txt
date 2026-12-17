@@ -1,0 +1,73 @@
+12-02 14:58:44.002 10656 10679 I TestRunner: started: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)
+12-02 14:58:44.003   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 14:58:44.004   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 14:58:44.011   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 14:58:44.011   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 14:58:44.043 10656 10679 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-02 14:58:44.063   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 14:58:44.063   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 14:58:44.069   826  1146 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-02 14:58:44.073   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-02 14:58:44.265   519   519 D FlashNotifController: requestStartFlashNotification
+12-02 14:58:44.266   519   519 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-02 14:58:44.267   519   519 D FlashNotifController: Flash notification is disabled
+12-02 14:58:44.273  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 14:58:44.274  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 14:58:44.373  1083  1764 D EGL_emulation: app_time_stats: avg=1080.41ms min=19.76ms max=4165.74ms count=4
+12-02 14:58:44.376   826   880 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-02 14:58:44.395   826  2657 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:58:44.410   826   826 W TouchableRegionManager: onHeadsUpPinnedModeChanged
+12-02 14:58:44.414   826   826 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-02 14:58:44.414   826   826 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-02 14:58:44.415   826   826 D CentralSurfaces: Received new disable state: enaihbcrso.qingr (unchanged)
+12-02 14:58:44.420   826   880 D ControlsListingControllerImpl: Unsubscribing callback
+12-02 14:58:44.804   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@ae6cdd6
+12-02 14:58:44.806   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@810857
+12-02 14:58:44.810   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 14:58:44.810   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 14:58:44.811   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@1c53f44
+12-02 14:58:44.812   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@cdad82d
+12-02 14:58:44.814   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 14:58:44.814   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 14:58:44.816   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 14:58:44.816   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 14:58:44.817   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 14:58:44.817   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 14:58:44.817   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@6d9f162
+12-02 14:58:44.818   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@623d2f3
+12-02 14:58:44.819   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 14:58:44.819   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 14:58:44.819   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 14:58:44.819   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 14:58:44.827   826   883 D EGL_emulation: app_time_stats: avg=125.19ms min=12.44ms max=367.81ms count=10
+12-02 14:58:44.829   826   826 I QAWController: Re-creating the QAW client to avoid stale.
+12-02 14:58:44.832   826   880 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-02 14:58:44.833   826   880 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-02 14:58:44.835   826   880 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-02 14:58:44.840   826   880 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-02 14:58:44.841   826   880 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-02 14:58:44.841   826   880 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-02 14:58:45.798   519   750 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+12-02 14:58:45.801   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 14:58:45.807   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 14:58:45.811   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 14:58:45.812   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 14:58:45.814   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 14:58:45.822   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 14:58:45.825   826   883 D EGL_emulation: app_time_stats: avg=343.67ms min=9.97ms max=991.20ms count=4
+12-02 14:58:45.826   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 14:58:45.829   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 14:58:45.831   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 14:58:45.863   826   883 D EGL_emulation: app_time_stats: avg=1034.80ms min=1034.80ms max=1034.80ms count=1
+12-02 14:58:45.982   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 14:58:46.327   519   519 D FlashNotifController: requestStartFlashNotification
+12-02 14:58:46.327   519   519 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-02 14:58:46.327   519   519 D FlashNotifController: Flash notification is disabled
+12-02 14:58:46.330  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 14:58:46.330  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 14:58:46.337  1083  1764 D EGL_emulation: app_time_stats: avg=981.98ms min=432.43ms max=1531.53ms count=2
+12-02 14:58:46.645   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 14:58:46.647   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 14:58:46.652   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 14:58:46.663   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 14:58:46.670 10656 10679 I TestRunner: finished: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)

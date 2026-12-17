@@ -1,0 +1,191 @@
+11-28 22:57:51.183  8980  8999 I TestRunner: started: existingPolicyAndScheduleRowsAreRetained(com.pim.app.ui.status.StatusCenterScreenTest)
+11-28 22:57:51.187  8980  8999 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@f923d3d]
+11-28 22:57:51.192  1863  2387 I A       : Using proto config with mendel
+11-28 22:57:51.195   517  2808 I ImeTracker: com.google.android.apps.nexuslauncher:806aea82: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+11-28 22:57:51.195   517  2808 I ImeTracker: com.google.android.apps.nexuslauncher:806aea82: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-28 22:57:51.198  8980  8999 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+11-28 22:57:51.199  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+11-28 22:57:51.203  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+11-28 22:57:51.203  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+11-28 22:57:51.204  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+11-28 22:57:51.218  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+11-28 22:57:51.228  1863  2387 I A       : Using proto config with mendel
+11-28 22:57:51.255   403   403 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+11-28 22:57:51.256   827   888 D SplashScreenView: Build android.window.SplashScreenView{1c58c70 V.E...... ......ID 0,0-0,0}
+11-28 22:57:51.256   827   888 D SplashScreenView: Icon: view: null drawable: null size: 0
+11-28 22:57:51.256   827   888 D SplashScreenView: Branding: view: android.view.View{871be9 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+11-28 22:57:51.262  8980  8980 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b4ced71 in: PRE_ON_CREATE
+11-28 22:57:51.262  8980  8980 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+11-28 22:57:51.266  9040  9040 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7e794f0
+11-28 22:57:51.270  8980  8980 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b4ced71 in: CREATED
+11-28 22:57:51.270  8980  8980 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@b4ced71
+11-28 22:57:51.278  8980  8980 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b4ced71 in: STARTED
+11-28 22:57:51.278  8980  8980 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@b4ced71
+11-28 22:57:51.279  8980  8980 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b4ced71 in: RESUMED
+11-28 22:57:51.279  8980  8980 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@b4ced71
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil:  query= size=15
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=appeals court pregnancy accommodations,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=appeals court pregnancy accommodations searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: b24fe555-e94b-4fb2-a615-4059be27dd65
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=spurs vs kings prediction,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=spurs vs kings prediction searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 5c82a6e6-90ab-4aed-a776-1ab514839c1f
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=4 tb,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=4 tb searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 26c72242-015f-46db-b160-61325b272546
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=triple star system,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=triple star system searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 2c84f2ec-b45e-4256-9264-19965770650b
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nyt connections hints,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=nyt connections hints searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 2e7b042a-b832-451a-8d7d-c838e0518106
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=estonian research council gut microbiome study,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=estonian research council gut microbiome study searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 89a49e99-14ed-43b6-8564-b03759adba9b
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=who gets social security nov 25,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=who gets social security nov 25 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 723b2edf-a872-4088-95cc-58790daaaad5
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=sam leavitt neyland stadium comments,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=sam leavitt neyland stadium comments searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 7d388848-1d34-4ad9-9239-6f9d1214f9e6
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=today wordle hints,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=today wordle hints searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 6239b7c8-a5b3-4016-87b1-45076eb8433d
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=costa concordia,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=costa concordia searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 14a689c2-c183-4682-92f8-041a91deb767
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=xbox series x gta 6 60 fps,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=xbox series x gta 6 60 fps searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 6995ca00-6a6c-4a7c-9353-e6232219c88d
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=cruise ship,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=cruise ship searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: ebf2b30b-dcf1-4f81-b6a3-ed579075c893
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAfCAMAAACWJr5WAAAA+VBMVEX///8AAADjGDfrGTns8/JvAAA/AADFycn29vb6+vrU1NTPz8+wsLCZmZno6OiRkZGgAAC4u7uCgoLe3t6IiIgxMTE9PT2np6egoKB2dnbDw8PqAzDe6Odra2vw8PAoKChJSUkeHh5YWFgODg4eAACsAACxio1sdXSPAACIAAAXFxeaECW8qqwAKijGDizhACZ1EyGxZm2otLNeAACnDCbIgolVOTu6ABGMenu2cHbUACC6AACyW2OZQEm1ACTVFjSmmJkAHBh/k5FaZ2aicnZ8DR6VX2QrQkBPAAA2AADBACCMDyKOaGvnAB1jTU+uABRnHCWKABVsXF2I2QCgAAACYUlEQVQ4jY1Ue2PSMBDPNSB9szQtTRsoWxHZQy0yFWXuPR0bTnTf/8N4aSmUvdjvj/aS3C/3yN0RsoDpOTHnzDbJKwHdbcgRhL7HXkNQVxuEWAFAC3asjYSWXV2FypbzIkGk62vbi7rgMOY+R3Dh8V7cQzvRY1U8wShBJzUFPd/MxRrR3SaA31jTNzFGAM/rkbf9LcQ7tTnYRam/h0kgFp7uJ1VnQVg8EY7B4IBS2n+vNj98pDTbGxYaFovAWBF46bwRvqGa/ITS6FCj8jPjRuXWaJlofRktU4QvxPw6ppr2rc2cpmC1xVkEEC9jWCN8H+xK1KcH9YmUMjv6ER9vqctdp2S00ipBO1HeKMbsVE4mksqM3jUWiY+Kn7tGoHJ8dj5UQv1iJC5vTqiWLdLq7ivdcJusESZXtUCb/URJ/sK95HpaWkB0gJNoVTHNG6rR4/bgltLpDBnZb/WI19P6quQDj3TCchGDhu+QXSHtdKCehN6pgkzE6qEZlkNnaSGEusIfdGceTnM57wurUbyzgalFW81OSXAbOXgdvfHtEJFX/KB/xHN9COzCEfIAgJHclm7wdC6PlaD3FjfroD8gOGiCToaeIy6iv7tSbrUxEA+WF1frqsBlXUUss0kmMQmzdt6A0VINdNPmrFltYnZ+ONekqozxP4FRp1DpCL2YFS2oljzho0F6fx85DZKkAJ3qEXH8hGAY8HTzCmiJp0+eaGki9p8fHWawvjZEBwebHz87NHyvski4AEh9+1H+Ktjx8aO7OtHtrkpC+IJuDoDtVpEvcCxr86DE4d2MuWvaG6f3f0inMESmrmdFAAAAAElFTkSuQmCC,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=kansas city chiefs,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=Kansas City Chiefs searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 8040fae7-b02c-4ca4-b8d7-65ad970be49c
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAaAAADAQEBAQAAAAAAAAAAAAAEBQYHAwIA/8QALhAAAgECBAUDAQkAAAAAAAAAAQIDBBEABRIhBhMxQVEUImGBFSMyQnGRkqGx/8QAGgEAAgMBAQAAAAAAAAAAAAAABAUBAgMGAP/EAB4RAAIDAAMAAwAAAAAAAAAAAAECAAMRBCIxBRIh/9oADAMBAAIRAxEAPwDKMERJStH95I6P4tcY4YOynLJszn5UKsSTYaR1OAjOksHX3IATbrg2gy+pzCQRUNNJUS6dRCDt36kDvhtmPDL0seioDxVCOutUIOpCfy3PX+sUfBcdLDC8MU8ivGSUlT2F/AO1/GILgDYHbY1jYpwSDzGiny+remqomilUAtGxBK3F+o/XA2KPj0L9vahq1tAjSamJ929+u9sTmJB2G16VGz440TgnL4HhmfQGAGiOVH+8jYjdhvtsRbbGeRxvNII4kZ3PRVF8Pys1DNHPyCsZj5QqGUFd79Pn2N9QfGPFS34INyrQubK7iargZq2R2DClhvqewZ/ba4+bjGeZPmE0D82oV5IWYsQshRlPX2sNxv26f7gjOErHp25aSMJ11XGwZFvqbxb2m56e0485dlGZOxiFFMWClmW3QBihP8lYfqDjaioAENFN1xJBWB1NRPUzNLUyvLK3V3YknHPDKXKKiNpBNaFoyVZZNitrXv4/Ev7jAM8MtPKYpkKOADY+CLg/UEHGbL9TkecfkJcurD+G6uClzMrVK5iqYnpy6KC0ZcWDAEi+9ri4uLjBVfLQRUlbly1Miv68SCRotiVilW1rk/iYdfk/GBeFZuTxJlgLKsclXCkuq1tHMUm9+237YvKBqabMcmqagQ2elIkZ9NtQqYRv86QfpfF0i7nDsIgjzZKfLHjjIaph1HLpmB0qHFnDDuNgQpuDqcEEGx9ZZxZkkNYXp4ZKen9FyViSPZWNRLJsL7Czjbt03tfB5TLhkVO8pMhBXmTQaRMU1yl1AO91JiF+62I2uAqzKTK4zkh1oIYqtlzcwke3XDTh76fIEg2/NrtjVcgBgtTmuWVOXNR1ss8chEY9bHHqDiLUsepLg7o+k7m3LjO++E+ZS001UGooykIiiSzAAllRQzWBPVgx698UVFQyQPmn2hUQC1PUPTxQvG0c96aoAeO17KCUtbbde6iybiHSa6DRa3oKO9vPp49X1ve/zfFLgPYw+NY6VM//2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=clashing through the snow movie,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=clashing through the snow movie searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 4437cfb6-1a7a-4b7b-976d-2c3e640bf4bf
+11-28 22:57:51.285  1087  1087 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=tasa coffee roasters ice agent,group_id=web430455,response_id=25285ef2-1ddd-468d-926a-a2efc38ae32f,support_query_builder=false,} searchAction=tasa coffee roasters ice agent searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 3e9ce136-b6b7-4e60-9ac3-d04d9c3f8dd4
+11-28 22:57:51.289   827   885 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2485a6a
+11-28 22:57:51.290   517   886 W InputManager-JNI: Input channel object '6d51b52 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+11-28 22:57:51.292   517  2361 W InputManager-JNI: Input channel object 'f38d9ee Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+11-28 22:57:51.314   827   827 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+11-28 22:57:51.335 10824 10845 W android.youtube: Suspending all threads took: 18.318ms
+11-28 22:57:51.351   517   536 W ziparchive: Unable to open '/data/app/~~YuWKkX6SBpEaK4c2L3FQ4A==/com.pim.app-9J5PWTiOpp9AaPTz3VASZg==/base.dm': No such file or directory
+11-28 22:57:51.360   517   536 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +136ms
+11-28 22:57:51.364  8980  8999 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+11-28 22:57:51.371  8980  8980 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+11-28 22:57:51.380   827   885 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@fceff9c
+11-28 22:57:51.381   517  1571 D ConnectivityService: requestNetwork for uid/pid:10139/10824 activeRequest: null callbackRequest: 315 [NetworkRequest [ REQUEST id=316, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+11-28 22:57:51.382   517   759 D ConnectivityService: NetReassign [316 : null → 100] [c 0] [a 1] [i 0]
+11-28 22:57:51.384   517   752 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=316, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+11-28 22:57:51.384   517   752 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=316, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+11-28 22:57:51.384   517   752 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=316, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+11-28 22:57:51.384   517   752 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=316, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+11-28 22:57:51.384   517  1159 W InputManager-JNI: Input channel object 'e3af6b0 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+11-28 22:57:51.385  1087  1146 I ImeTracker: com.google.android.apps.nexuslauncher:9e128c32: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+11-28 22:57:51.386   517  2812 I ImeTracker: com.google.android.apps.nexuslauncher:9e128c32: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-28 22:57:51.391  1087  2197 D OneSearchSuggestProvider: Shut down the binder channel
+11-28 22:57:51.391  1087  1116 I IPCThreadState: oneway function results for code 2 on binder at 0x7d89e6b5bec0 will be dropped but finished with status UNKNOWN_TRANSACTION
+11-28 22:57:51.400  1863  9034 I PBSessionCacheImpl: Deleted sessionId[8195356140216391] from persistence.
+11-28 22:57:51.403  1863  2387 W SearchServiceCore: Abort, client detached.
+11-28 22:57:51.410 10824 10896 W YouTube : Could not register for notifications with InnerTube:
+11-28 22:57:51.410 10824 10896 W YouTube : aali: xud: Precondition check failed.
+11-28 22:57:51.410 10824 10896 W YouTube : 	at zyd.apply(PG:41)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at xbn.u(PG:15)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at xbn.d(PG:11)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at aald.d(PG:18)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at aepi.g(PG:493)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at aepi.j(PG:335)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at aepi.e(PG:15)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at aezu.l(PG:94)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at vbn.a(PG:272)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at agxf.an(PG:31)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at usn.call(PG:197)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at alkv.call(PG:17)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at alnf.a(PG:3)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at alml.run(PG:21)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at alng.run(PG:5)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at alga.run(PG:50)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at qgg.run(PG:604)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at java.lang.Thread.run(Thread.java:1012)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at qig.run(PG:64)
+11-28 22:57:51.410 10824 10896 W YouTube : Caused by: xud: Precondition check failed.
+11-28 22:57:51.410 10824 10896 W YouTube : 	at aaka.e(PG:24)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at xig.e(PG:41)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at xig.d(PG:2)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at uup.run(PG:347)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at azjk.run(PG:27)
+11-28 22:57:51.410 10824 10896 W YouTube : 	at qgx.run(PG:7)
+11-28 22:57:51.410 10824 10896 W YouTube : 	... 4 more
+11-28 22:57:51.410 10824 10896 W YouTube : Caused by: xes
+11-28 22:57:51.410 10824 10896 W YouTube : 	at uup.run(PG:271)
+11-28 22:57:51.410 10824 10896 W YouTube : 	... 6 more
+11-28 22:57:51.495   517  2812 I ImeTracker: com.pim.app:6a445aa1: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+11-28 22:57:51.495   517  2812 I ImeTracker: com.pim.app:6a445aa1: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-28 22:57:51.497  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+11-28 22:57:51.498  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+11-28 22:57:51.498  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+11-28 22:57:51.499  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+11-28 22:57:51.499  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+11-28 22:57:51.507 10824 10881 E IPCThreadState: Binder transaction failure: 1284728/29202/0
+11-28 22:57:51.507 10824 10881 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 520)
+11-28 22:57:51.511   517  2812 E IPCThreadState: Binder transaction failure: 1284756/29202/0
+11-28 22:57:51.512   517   548 I libprocessgroup: Successfully killed process cgroup uid 10131 pid 1579 in 0ms
+11-28 22:57:51.516   336   336 I Zygote  : Process 1579 exited due to signal 9 (Killed)
+11-28 22:57:51.520   336   336 D Zygote  : Forked child process 11785
+11-28 22:57:51.526 11785 11785 I ocess.gservices: Using CollectorTypeCC GC.
+11-28 22:57:51.526 11785 11785 W ocess.gservices: Unexpected CPU variant for x86: x86_64.
+11-28 22:57:51.526 11785 11785 W ocess.gservices: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+11-28 22:57:51.528 11785 11785 E ocess.gservices: Not starting debugger since process cannot load the jdwp agent.
+11-28 22:57:51.543   827   888 D SplashScreenView: Build android.window.SplashScreenView{4accbb9 V.E...... ......ID 0,0-0,0}
+11-28 22:57:51.543   827   888 D SplashScreenView: Icon: view: null drawable: null size: 0
+11-28 22:57:51.543   827   888 D SplashScreenView: Branding: view: android.view.View{dbb4bfe G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+11-28 22:57:51.544  8980  8980 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b4ced71 in: PAUSED
+11-28 22:57:51.544  8980  8980 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@b4ced71
+11-28 22:57:51.549 11785 11785 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10131; state: ENABLED
+11-28 22:57:51.549 11785 11785 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10131; state: ENABLED
+11-28 22:57:51.554   403   403 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+11-28 22:57:51.561 11785 11785 D nativeloader: Configuring clns-shared-6 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/system_ext/priv-app/GoogleServicesFramework/lib/x86_64:/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk!/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gsf:/system_ext/priv-app/GoogleServicesFramework:/system/lib64:/system_ext/lib64
+11-28 22:57:51.578  5130  5130 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.mobstore.service.START pkg=com.google.android.gms }
+11-28 22:57:51.585   517  1822 D ConnectivityService: requestNetwork for uid/pid:10156/10822 activeRequest: null callbackRequest: 317 [NetworkRequest [ REQUEST id=318, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10156 RequestorUid: 10156 RequestorPkg: com.google.android.apps.youtube.music UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+11-28 22:57:51.586   517   752 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=318, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10156 RequestorUid: 10156 RequestorPkg: com.google.android.apps.youtube.music UnderlyingNetworks: Null] ]
+11-28 22:57:51.587   517   759 D ConnectivityService: NetReassign [318 : null → 100] [c 0] [a 0] [i 0]
+11-28 22:57:51.587   517   752 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=318, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10156 RequestorUid: 10156 RequestorPkg: com.google.android.apps.youtube.music UnderlyingNetworks: Null] ]
+11-28 22:57:51.587   517   752 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=318, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10156 RequestorUid: 10156 RequestorPkg: com.google.android.apps.youtube.music UnderlyingNetworks: Null] ]
+11-28 22:57:51.587   517   752 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=318, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10156 RequestorUid: 10156 RequestorPkg: com.google.android.apps.youtube.music UnderlyingNetworks: Null] ]
+11-28 22:57:51.589 11785 11785 D nativeloader: Configuring clns-shared-7 for other apk /system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk. target_sdk_version=34, uses_libraries=, library_path=/system_ext/priv-app/GoogleServicesFramework/lib/x86_64:/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk!/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gsf:/system_ext/priv-app/GoogleServicesFramework:/system/lib64:/system_ext/lib64
+11-28 22:57:51.591 10822 10836 W s.youtube.music: Suspending all threads took: 16.597ms
+11-28 22:57:51.615   827   896 D EGL_emulation: app_time_stats: avg=64.48ms min=3.64ms max=262.37ms count=16
+11-28 22:57:51.615  9040  9057 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+11-28 22:57:51.619 11785 11785 V GraphicsEnvironment: Currently set values for:
+11-28 22:57:51.619 11785 11785 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+11-28 22:57:51.619 11785 11785 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+11-28 22:57:51.620 11785 11785 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.gsf: false
+11-28 22:57:51.620 11785 11785 V GraphicsEnvironment: com.google.android.gsf is not listed in per-application setting
+11-28 22:57:51.621 11785 11785 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: Could not register for notifications with InnerTube:
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: abqx: zvm: Precondition check failed.
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at abqn.apply(Unknown Source:4)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at yyi.r(PG:5)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at yyi.b(PG:2)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at abqp.d(PG:4)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at agsb.c(PG:63)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at agsb.j(PG:38)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at agsb.d(PG:3)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at agrz.run(Unknown Source:2)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at smg.run(PG:2)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.lang.Thread.run(Thread.java:1012)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at snu.run(PG:5)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: Caused by: zvm: Precondition check failed.
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at abpb.e(PG:5)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at zhp.f(PG:1)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at zhp.e(PG:1)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at zgl.run(PG:19)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at aosb.run(PG:3)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at yxr.run(PG:11)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at java.lang.Thread.run(Thread.java:1012)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: Caused by: efc
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	at zgl.run(PG:13)
+11-28 22:57:51.634 10822 11050 W YouTubeMusic: 	... 5 more
+11-28 22:57:51.637 11785 11785 I GservicesProvider: Gservices pushing to system: true; secure/global: true
+11-28 22:57:51.736   517   536 W ziparchive: Unable to open '/data/app/~~1wXdITk94Es8itXze-DBTQ==/com.pim.app.test--D949Fj0IoFLBUIDxeJl7A==/base.dm': No such file or directory
+11-28 22:57:51.737   517   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +198ms
+11-28 22:57:51.749   517  1643 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+11-28 22:57:51.749  1595  1734 I AiAiEcho: Predicting[0]:
+11-28 22:57:51.749  1595  1734 I AiAiEcho: EchoTargets:
+11-28 22:57:51.749  1595  1734 I AiAiEcho: Filtered by AiAi flag check:
+11-28 22:57:51.749  1595  1734 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+11-28 22:57:51.749  1595  1734 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+11-28 22:57:51.751  1087  2197 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=913, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@117348c
+11-28 22:57:51.752  5130  5130 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.gservices.START pkg=com.google.android.gms }
+11-28 22:57:51.752  5130  5130 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.gservices.START pkg=com.google.android.gms }
+11-28 22:57:51.754   403   403 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+11-28 22:57:51.754  8980  8980 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b4ced71 in: STOPPED
+11-28 22:57:51.755  8980  8980 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@b4ced71
+11-28 22:57:51.763  8980  8980 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b4ced71 in: DESTROYED
+11-28 22:57:51.763  8980  8980 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+11-28 22:57:51.776  8980  8980 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@4140eb
+11-28 22:57:51.781  1863  1863 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+11-28 22:57:51.795   517   532 W InputManager-JNI: Input channel object '43f6a12 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+11-28 22:57:51.799  8980  8999 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@f923d3d]
+11-28 22:57:51.803  8980  8999 I TestRunner: finished: existingPolicyAndScheduleRowsAreRetained(com.pim.app.ui.status.StatusCenterScreenTest)

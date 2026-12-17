@@ -1,0 +1,55 @@
+12-03 00:43:35.023 11075 11110 I TestRunner: started: libraryReadFailureKeepsOriginalNoteAndRetriesFromTheSamePage(com.pim.app.notes.NoteStorageFailureRetryUiTest)
+12-03 00:43:35.035 11075 11110 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@db0ee42]
+12-03 00:43:35.037 11075 11110 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 00:43:35.041   831   887 D SplashScreenView: Build android.window.SplashScreenView{1466212 V.E...... ......ID 0,0-0,0}
+12-03 00:43:35.041   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:43:35.041   831   887 D SplashScreenView: Branding: view: android.view.View{8c56de3 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:43:35.055 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@b08f0c0 in: PRE_ON_CREATE
+12-03 00:43:35.055 11075 11075 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 00:43:35.060 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@b08f0c0 in: CREATED
+12-03 00:43:35.061 11075 11075 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.notes.NativeNotesActivity@b08f0c0
+12-03 00:43:35.062   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:43:35.063 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@b08f0c0 in: STARTED
+12-03 00:43:35.063 11075 11075 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.notes.NativeNotesActivity@b08f0c0
+12-03 00:43:35.066   521  1818 D ConnectivityService: requestNetwork for uid/pid:10194/11075 activeRequest: null callbackRequest: 803 [NetworkRequest [ REQUEST id=804, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:43:35.068   521   764 D ConnectivityService: NetReassign [804 : null → 100] [c 0] [a 0] [i 0]
+12-03 00:43:35.070 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@b08f0c0 in: RESUMED
+12-03 00:43:35.070 11075 11075 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.notes.NativeNotesActivity@b08f0c0
+12-03 00:43:35.071   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=804, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:43:35.071   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=804, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:43:35.071   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=804, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:43:35.071   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=804, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:43:35.077 11075 11075 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 00:43:35.139   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 00:43:35.139   521   538 I ActivityTaskManager: Displayed com.pim.app/.notes.NativeNotesActivity for user 0: +100ms
+12-03 00:43:35.149  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 00:43:35.149  1716 10954 I PBSessionCacheImpl: Deleted sessionId[7548844052605825] from persistence.
+12-03 00:43:35.150  1076  1094 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb34046c050 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 00:43:35.151  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:71fd62d7: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 00:43:35.151   521  1514 I ImeTracker: com.google.android.apps.nexuslauncher:71fd62d7: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:43:35.153  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 00:43:35.156   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@a932355
+12-03 00:43:35.157   521  2810 W InputManager-JNI: Input channel object '6354ef6 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 00:43:35.158   521  1818 I ImeTracker: com.pim.app:e0d86002: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:43:35.158   521  1818 I ImeTracker: com.pim.app:e0d86002: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:43:35.159  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:43:35.160  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:43:35.160  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 00:43:35.160  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:43:35.161  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:43:35.200 11075 11119 W PimNoteRead: note-read-failure scope=Refresh reason=没有读取本机存储的权限 attempt=1 noteId=
+12-03 00:43:35.388   831   887 D SplashScreenView: Build android.window.SplashScreenView{cc00f1f V.E...... ......ID 0,0-0,0}
+12-03 00:43:35.388   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:43:35.388   831   887 D SplashScreenView: Branding: view: android.view.View{35c126c G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:43:35.391 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@b08f0c0 in: PAUSED
+12-03 00:43:35.392 11075 11075 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.notes.NativeNotesActivity@b08f0c0
+12-03 00:43:35.396   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:43:35.441 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@b08f0c0 in: STOPPED
+12-03 00:43:35.441 11075 11075 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.notes.NativeNotesActivity@b08f0c0
+12-03 00:43:35.443 11163 11179 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:43:35.449 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@b08f0c0 in: DESTROYED
+12-03 00:43:35.449 11075 11075 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 00:43:35.450 11075 11075 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7efcf0
+12-03 00:43:35.452   521  2641 W InputManager-JNI: Input channel object '98a660b com.pim.app/com.pim.app.notes.NativeNotesActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:43:35.456 11075 11110 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@db0ee42]
+12-03 00:43:35.458 11075 11110 I TestRunner: finished: libraryReadFailureKeepsOriginalNoteAndRetriesFromTheSamePage(com.pim.app.notes.NoteStorageFailureRetryUiTest)

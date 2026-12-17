@@ -1,0 +1,196 @@
+12-03 00:25:39.739 11223 11242 I TestRunner: started: unchangedSessionRestoresOriginalRinger(com.pim.app.mute.EventMutePlatformTest)
+12-03 00:25:39.741   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-03 00:25:39.744   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.747   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.754   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.754   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.754   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.755   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.755   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.755   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.755   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.768 11223 11242 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-03 00:25:39.792   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.793   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.793   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.794   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.794   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.795   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.795   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.796   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.796   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.796   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.797   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.797   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:25:39.803   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.804   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.804   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.805   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.806   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.807   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.807   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.807   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.807   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.808   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.808   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:25:39.809   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.810   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.810   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.810   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.810   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.810   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.810   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.811   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.811   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.811   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.812   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.812   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.813   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.813   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.814   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.814   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:25:39.814   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:25:39.817   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.819   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.819   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.820   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.820   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.820   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.820   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.820   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.820   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.820   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.821   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.821   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.824   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 00:25:40.015   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:25:40.018   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:25:40.020   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:25:40.022   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.024   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:25:40.024   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-03 00:25:40.024   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.025   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.026   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.027   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.029   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.029   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.030   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.030   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.030   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.030   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.030   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.031   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.031   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.032   831   899 D EGL_emulation: app_time_stats: avg=74.28ms min=7.00ms max=461.85ms count=15
+12-03 00:25:40.032   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.033   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.042   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:25:40.042   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:25:40.043   831  1128 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-03 00:25:40.044   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-03 00:25:40.045   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:25:40.047   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:25:40.055   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:25:40.057   831   899 D EGL_emulation: app_time_stats: avg=77.70ms min=11.34ms max=487.16ms count=15
+12-03 00:25:40.062   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.062   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.065   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:25:40.070   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.070   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.071   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.071   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.071   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.071   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.071   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.072   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.072   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.072   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.073   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.073   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.073   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.073   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.075   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.075   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.075   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.076   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.076   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.076   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.076   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.076   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.077   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.077   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.077   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.077   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.077   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.077   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.078   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.078   395   411 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.080   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:25:40.081   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:25:40.084   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 00:25:40.084   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:25:40.278   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:25:40.280   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.280   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.280   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.281   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.281   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.281   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.281   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.282   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.282   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.282   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.282   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.287   831  1128 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-03 00:25:40.287   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.287   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-03 00:25:40.289   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.292   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.292   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.293   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.297   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:25:40.312   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:25:40.343   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.343   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.343   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.344   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.344   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.345   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.345   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.346   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.346   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.346   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.347   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.348   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.353   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.353   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.353   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.353   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.374   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:25:40.374   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:25:40.374   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 00:25:40.375   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:25:40.375   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:25:40.375   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:25:40.546   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:25:40.547   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:25:40.549   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:25:40.553   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:25:40.570   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.571   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.572   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.572   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.572   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.573   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.575   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.576   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.577   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.577   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.577   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.578   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.578   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-03 00:25:40.578   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.578   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.579   395  1830 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:40.579 11223 11242 I TestRunner: finished: unchangedSessionRestoresOriginalRinger(com.pim.app.mute.EventMutePlatformTest)

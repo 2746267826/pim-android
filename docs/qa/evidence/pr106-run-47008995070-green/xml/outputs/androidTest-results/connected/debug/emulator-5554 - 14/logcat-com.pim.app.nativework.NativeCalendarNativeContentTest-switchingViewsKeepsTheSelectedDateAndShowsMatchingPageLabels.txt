@@ -1,0 +1,105 @@
+12-03 01:21:10.443 11224 11243 I TestRunner: started: switchingViewsKeepsTheSelectedDateAndShowsMatchingPageLabels(com.pim.app.nativework.NativeCalendarNativeContentTest)
+12-03 01:21:10.448   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.448   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.449   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.449   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.449   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.449   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.449   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.449   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.451   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.453   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.454 11224 11243 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@ec01c6e]
+12-03 01:21:10.455   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.455   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.466 11224 11243 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 01:21:10.472   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.477   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.477   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.477   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.478   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.478   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.478   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.483   831   887 D SplashScreenView: Build android.window.SplashScreenView{a91e583 V.E...... ......ID 0,0-0,0}
+12-03 01:21:10.483   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 01:21:10.483   831   887 D SplashScreenView: Branding: view: android.view.View{a5ed300 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 01:21:10.488   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.488   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.488   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.488   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.496   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.496   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.496   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 01:21:10.506   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 01:21:10.507 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@bb0d5d2 in: PRE_ON_CREATE
+12-03 01:21:10.507 11224 11224 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 01:21:10.517 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@bb0d5d2 in: CREATED
+12-03 01:21:10.518 11224 11224 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@bb0d5d2
+12-03 01:21:10.519 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@bb0d5d2 in: STARTED
+12-03 01:21:10.519 11224 11224 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@bb0d5d2
+12-03 01:21:10.520 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@bb0d5d2 in: RESUMED
+12-03 01:21:10.521 11224 11224 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@bb0d5d2
+12-03 01:21:10.547  1076  1921 D EGL_emulation: app_time_stats: avg=627.39ms min=315.15ms max=939.63ms count=2
+12-03 01:21:10.571 11224 11270 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 01:21:10.690   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 01:21:10.691   521   538 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +222ms
+12-03 01:21:10.696  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 01:21:10.698  1076  1093 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb340495ba0 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 01:21:10.704  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 01:21:10.705  1716 10923 I PBSessionCacheImpl: Deleted sessionId[7548844052605732] from persistence.
+12-03 01:21:10.710   521  3074 I ImeTracker: com.pim.app:3d707a21: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 01:21:10.710   521  3074 I ImeTracker: com.pim.app:3d707a21: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 01:21:10.714  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 01:21:10.714  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 01:21:10.714  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 01:21:10.714  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 01:21:10.715  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 01:21:10.716   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@49addf5
+12-03 01:21:10.731  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:bcebe8e8: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 01:21:10.731   521   534 W InputManager-JNI: Input channel object '9bd37f0 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 01:21:10.731  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:bcebe8e8: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-03 01:21:10.734 11224 11224 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 01:21:11.317   831   831 W TouchableRegionManager: onHeadsUpPinnedModeChanged
+12-03 01:21:11.397   831   899 D EGL_emulation: app_time_stats: avg=119.18ms min=1.73ms max=926.58ms count=12
+12-03 01:21:11.401   831   899 D EGL_emulation: app_time_stats: avg=75.10ms min=4.25ms max=656.51ms count=19
+12-03 01:21:11.415   831   831 D CentralSurfaces: Received new disable state: enaihbcrso.qingr (unchanged)
+12-03 01:21:11.433   831   831 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@8f34613
+12-03 01:21:11.433   831   831 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@4a0d050
+12-03 01:21:11.434   831   831 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@5d14249
+12-03 01:21:11.434   831   831 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@9c1a74e
+12-03 01:21:11.435   831   831 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@cc2306f
+12-03 01:21:11.435   831   831 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@e4aa17c
+12-03 01:21:11.436   831   898 D ControlsListingControllerImpl: Unsubscribing callback
+12-03 01:21:11.436   831   898 D ControlsListingControllerImpl: Unsubscribing callback
+12-03 01:21:11.436   831   898 D ControlsListingControllerImpl: Unsubscribing callback
+12-03 01:21:11.809   831   887 D SplashScreenView: Build android.window.SplashScreenView{21a2481 V.E...... ......ID 0,0-0,0}
+12-03 01:21:11.809   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 01:21:11.809   831   887 D SplashScreenView: Branding: view: android.view.View{9070926 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 01:21:11.813 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@bb0d5d2 in: PAUSED
+12-03 01:21:11.813 11224 11224 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@bb0d5d2
+12-03 01:21:11.856   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 01:21:11.862 11284 11302 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 01:21:12.039   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 01:21:12.052 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@bb0d5d2 in: STOPPED
+12-03 01:21:12.052 11224 11224 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@bb0d5d2
+12-03 01:21:12.065   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 01:21:12.072  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=857, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@f389ec5
+12-03 01:21:12.085  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 01:21:12.086  1601  1972 I AiAiEcho: EchoTargets:
+12-03 01:21:12.086  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 01:21:12.086  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 01:21:12.086  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 01:21:12.114   521   535 I ImeTracker: com.google.android.apps.nexuslauncher:ea10fc2e: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 01:21:12.114   521   535 I ImeTracker: com.google.android.apps.nexuslauncher:ea10fc2e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 01:21:12.115  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 01:21:12.117  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 01:21:12.117  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 01:21:12.117  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 01:21:12.118  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 01:21:12.118 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@bb0d5d2 in: DESTROYED
+12-03 01:21:12.118 11224 11224 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 01:21:12.119 11224 11224 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@4887064
+12-03 01:21:12.119  1716  1716 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-03 01:21:12.121   521  3074 W InputManager-JNI: Input channel object '49d94a1 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-03 01:21:12.128 11224 11243 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@ec01c6e]
+12-03 01:21:12.128 11224 11243 I TestRunner: finished: switchingViewsKeepsTheSelectedDateAndShowsMatchingPageLabels(com.pim.app.nativework.NativeCalendarNativeContentTest)

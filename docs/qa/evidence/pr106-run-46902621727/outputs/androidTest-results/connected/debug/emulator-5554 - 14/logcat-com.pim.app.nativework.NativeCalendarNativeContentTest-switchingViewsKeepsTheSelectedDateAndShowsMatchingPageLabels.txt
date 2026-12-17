@@ -1,0 +1,512 @@
+12-02 14:35:19.756 10390 10414 I TestRunner: started: switchingViewsKeepsTheSelectedDateAndShowsMatchingPageLabels(com.pim.app.nativework.NativeCalendarNativeContentTest)
+12-02 14:35:19.757 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f629/lottie.json
+12-02 14:35:19.757 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f629/lottie.json)
+12-02 14:35:19.764 10390 10414 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@eb59b0b]
+12-02 14:35:19.770 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107578
+12-02 14:35:19.772 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f62b/lottie.json
+12-02 14:35:19.772 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f62b/lottie.json)
+12-02 14:35:19.775 10390 10414 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 14:35:19.780 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107579
+12-02 14:35:19.783 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107580
+12-02 14:35:19.785 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f635/lottie.json
+12-02 14:35:19.785 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f635/lottie.json)
+12-02 14:35:19.791   826   868 D SplashScreenView: Build android.window.SplashScreenView{cdffe50 V.E...... ......ID 0,0-0,0}
+12-02 14:35:19.791   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:19.791   826   868 D SplashScreenView: Branding: view: android.view.View{cbbd849 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:19.799 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107581
+12-02 14:35:19.822   335   335 I Zygote  : Process 3945 exited due to signal 9 (Killed)
+12-02 14:35:19.822 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fae8/lottie.json
+12-02 14:35:19.822 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fae8/lottie.json)
+12-02 14:35:19.824   519   549 I libprocessgroup: Successfully killed process cgroup uid 10142 pid 3945 in 1ms
+12-02 14:35:19.825   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:19.827 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f635_200d_1f4ab/lottie.json
+12-02 14:35:19.827 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f635_200d_1f4ab/lottie.json)
+12-02 14:35:19.837  1083  1764 D EGL_emulation: app_time_stats: avg=662.55ms min=317.10ms max=1008.01ms count=2
+12-02 14:35:19.839 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@2b281df in: PRE_ON_CREATE
+12-02 14:35:19.839 10390 10390 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 14:35:19.851 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@2b281df in: CREATED
+12-02 14:35:19.851 10390 10390 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@2b281df
+12-02 14:35:19.853 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@2b281df in: STARTED
+12-02 14:35:19.853 10390 10390 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@2b281df
+12-02 14:35:19.854 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@2b281df in: RESUMED
+12-02 14:35:19.854 10390 10390 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@2b281df
+12-02 14:35:19.855 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107583
+12-02 14:35:19.855 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107582
+12-02 14:35:19.868 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f975/lottie.json
+12-02 14:35:19.868 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f975/lottie.json)
+12-02 14:35:19.870 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f976/lottie.json
+12-02 14:35:19.870 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f976/lottie.json)
+12-02 14:35:19.883 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107584
+12-02 14:35:19.883 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107585
+12-02 14:35:19.885 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f922/lottie.json
+12-02 14:35:19.885 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f922/lottie.json)
+12-02 14:35:19.887 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f92e/lottie.json
+12-02 14:35:19.887 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f92e/lottie.json)
+12-02 14:35:19.901 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107586
+12-02 14:35:19.902 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f634/lottie.json
+12-02 14:35:19.902 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f634/lottie.json)
+12-02 14:35:19.908 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107587
+12-02 14:35:19.919 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107588
+12-02 14:35:19.932 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f62a/lottie.json
+12-02 14:35:19.932 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f62a/lottie.json)
+12-02 14:35:19.936 10390 10390 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 14:35:19.948   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 14:35:19.949  1666 10448 I PBSessionCacheImpl: Deleted sessionId[7328941691412061] from persistence.
+12-02 14:35:19.950  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 14:35:19.950  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:d4a4922: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 14:35:19.951   519  2710 I ImeTracker: com.google.android.apps.nexuslauncher:d4a4922: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:19.951  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 14:35:19.952  1083  8282 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b5abe0 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 14:35:19.953 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107589
+12-02 14:35:19.956   519   536 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +164ms
+12-02 14:35:19.968   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5114a8b
+12-02 14:35:19.968   519  2697 W InputManager-JNI: Input channel object 'fa444ec Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 14:35:19.972 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f927/lottie.json
+12-02 14:35:19.972 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f927/lottie.json)
+12-02 14:35:19.974 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f912/lottie.json
+12-02 14:35:19.974 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f912/lottie.json)
+12-02 14:35:19.983 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107591
+12-02 14:35:19.985 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f915/lottie.json
+12-02 14:35:19.985 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f915/lottie.json)
+12-02 14:35:19.985 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107590
+12-02 14:35:19.987 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f637/lottie.json
+12-02 14:35:19.987 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f637/lottie.json)
+12-02 14:35:19.998 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107593
+12-02 14:35:19.999 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f925/lottie.json
+12-02 14:35:19.999 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f925/lottie.json)
+12-02 14:35:20.000 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107592
+12-02 14:35:20.001 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f607/lottie.json
+12-02 14:35:20.001 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f607/lottie.json)
+12-02 14:35:20.008 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107594
+12-02 14:35:20.015 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f920/lottie.json
+12-02 14:35:20.015 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f920/lottie.json)
+12-02 14:35:20.017 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107595
+12-02 14:35:20.019 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f911/lottie.json
+12-02 14:35:20.019 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f911/lottie.json)
+12-02 14:35:20.024 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107596
+12-02 14:35:20.027 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f913/lottie.json
+12-02 14:35:20.027 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f913/lottie.json)
+12-02 14:35:20.031 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107597
+12-02 14:35:20.032 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f60e/lottie.json
+12-02 14:35:20.032 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f60e/lottie.json)
+12-02 14:35:20.036 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107598
+12-02 14:35:20.037 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f978/lottie.json
+12-02 14:35:20.037 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f978/lottie.json)
+12-02 14:35:20.051 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107599
+12-02 14:35:20.051 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107600
+12-02 14:35:20.052 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f921/lottie.json
+12-02 14:35:20.052 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f921/lottie.json)
+12-02 14:35:20.053 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4a9/lottie.json
+12-02 14:35:20.053 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4a9/lottie.json)
+12-02 14:35:20.065 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107601
+12-02 14:35:20.066 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f608/lottie.json
+12-02 14:35:20.066 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f608/lottie.json)
+12-02 14:35:20.069 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107602
+12-02 14:35:20.073 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f47f/lottie.json
+12-02 14:35:20.073 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f47f/lottie.json)
+12-02 14:35:20.075 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107603
+12-02 14:35:20.076 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f47b/lottie.json
+12-02 14:35:20.076 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f47b/lottie.json)
+12-02 14:35:20.086 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107604
+12-02 14:35:20.087 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107605
+12-02 14:35:20.089 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f480/lottie.json
+12-02 14:35:20.089 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f480/lottie.json)
+12-02 14:35:20.093 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f383/lottie.json
+12-02 14:35:20.093 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f383/lottie.json)
+12-02 14:35:20.099 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107606
+12-02 14:35:20.104 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107607
+12-02 14:35:20.106 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f916/lottie.json
+12-02 14:35:20.106 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f916/lottie.json)
+12-02 14:35:20.107 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f47d/lottie.json
+12-02 14:35:20.107 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f47d/lottie.json)
+12-02 14:35:20.115 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107608
+12-02 14:35:20.120 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107609
+12-02 14:35:20.120 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31e/lottie.json
+12-02 14:35:20.120 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31e/lottie.json)
+12-02 14:35:20.123 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31b/lottie.json
+12-02 14:35:20.123 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31b/lottie.json)
+12-02 14:35:20.131 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107610
+12-02 14:35:20.133 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31c/lottie.json
+12-02 14:35:20.133 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31c/lottie.json)
+12-02 14:35:20.136 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107611
+12-02 14:35:20.138 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63a/lottie.json
+12-02 14:35:20.139 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63a/lottie.json)
+12-02 14:35:20.143 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107612
+12-02 14:35:20.145 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f638/lottie.json
+12-02 14:35:20.145 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f638/lottie.json)
+12-02 14:35:20.148 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107613
+12-02 14:35:20.151 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f639/lottie.json
+12-02 14:35:20.151 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f639/lottie.json)
+12-02 14:35:20.155 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107614
+12-02 14:35:20.158 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63b/lottie.json
+12-02 14:35:20.158 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63b/lottie.json)
+12-02 14:35:20.165 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107615
+12-02 14:35:20.168 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107616
+12-02 14:35:20.168 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63c/lottie.json
+12-02 14:35:20.168 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63c/lottie.json)
+12-02 14:35:20.170 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63d/lottie.json
+12-02 14:35:20.170 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63d/lottie.json)
+12-02 14:35:20.179 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107618
+12-02 14:35:20.182 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f640/lottie.json
+12-02 14:35:20.182 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f640/lottie.json)
+12-02 14:35:20.183 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107617
+12-02 14:35:20.184 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63f/lottie.json
+12-02 14:35:20.184 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63f/lottie.json)
+12-02 14:35:20.190   519  1653 I ImeTracker: com.pim.app:610356f5: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:20.190   519  1653 I ImeTracker: com.pim.app:610356f5: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:20.192 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107619
+12-02 14:35:20.196 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63e/lottie.json
+12-02 14:35:20.196 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f63e/lottie.json)
+12-02 14:35:20.196  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:20.198  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:20.198  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:20.198  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:20.198  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:20.203 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107620
+12-02 14:35:20.205 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107621
+12-02 14:35:20.208 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f648/lottie.json
+12-02 14:35:20.208 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f648/lottie.json)
+12-02 14:35:20.211 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f649/lottie.json
+12-02 14:35:20.211 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f649/lottie.json)
+12-02 14:35:20.217 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107622
+12-02 14:35:20.219 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64a/lottie.json
+12-02 14:35:20.219 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64a/lottie.json)
+12-02 14:35:20.221 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107623
+12-02 14:35:20.223 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31f/lottie.json
+12-02 14:35:20.223 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f31f/lottie.json)
+12-02 14:35:20.230 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107624
+12-02 14:35:20.231 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2728/lottie.json
+12-02 14:35:20.231 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2728/lottie.json)
+12-02 14:35:20.235 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107625
+12-02 14:35:20.237 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/26a1/lottie.json
+12-02 14:35:20.237 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/26a1/lottie.json)
+12-02 14:35:20.242 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107626
+12-02 14:35:20.243 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4a5/lottie.json
+12-02 14:35:20.243 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4a5/lottie.json)
+12-02 14:35:20.247 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107627
+12-02 14:35:20.249 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f525/lottie.json
+12-02 14:35:20.249 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f525/lottie.json)
+12-02 14:35:20.252 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107628
+12-02 14:35:20.254 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4af/lottie.json
+12-02 14:35:20.254 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4af/lottie.json)
+12-02 14:35:20.262 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107629
+12-02 14:35:20.263 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f389/lottie.json
+12-02 14:35:20.263 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f389/lottie.json)
+12-02 14:35:20.277 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107631
+12-02 14:35:20.279 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f38a/lottie.json
+12-02 14:35:20.279 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f38a/lottie.json)
+12-02 14:35:20.283 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107630
+12-02 14:35:20.285 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2764_fe0f/lottie.json
+12-02 14:35:20.285 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2764_fe0f/lottie.json)
+12-02 14:35:20.290 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107632
+12-02 14:35:20.294 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9e1/lottie.json
+12-02 14:35:20.294 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9e1/lottie.json)
+12-02 14:35:20.299 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107633
+12-02 14:35:20.302 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49b/lottie.json
+12-02 14:35:20.302 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49b/lottie.json)
+12-02 14:35:20.306 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107634
+12-02 14:35:20.308 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49a/lottie.json
+12-02 14:35:20.308 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49a/lottie.json)
+12-02 14:35:20.313 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107635
+12-02 14:35:20.315 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa75/lottie.json
+12-02 14:35:20.315 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa75/lottie.json)
+12-02 14:35:20.319 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107636
+12-02 14:35:20.321 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f499/lottie.json
+12-02 14:35:20.321 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f499/lottie.json)
+12-02 14:35:20.324 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107637
+12-02 14:35:20.326 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49c/lottie.json
+12-02 14:35:20.326 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49c/lottie.json)
+12-02 14:35:20.331 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107638
+12-02 14:35:20.333 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f90e/lottie.json
+12-02 14:35:20.333 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f90e/lottie.json)
+12-02 14:35:20.336 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107639
+12-02 14:35:20.339 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f5a4/lottie.json
+12-02 14:35:20.339 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f5a4/lottie.json)
+12-02 14:35:20.342 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107640
+12-02 14:35:20.345 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa76/lottie.json
+12-02 14:35:20.345 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa76/lottie.json)
+12-02 14:35:20.353 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107641
+12-02 14:35:20.354 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107642
+12-02 14:35:20.356 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f90d/lottie.json
+12-02 14:35:20.356 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f90d/lottie.json)
+12-02 14:35:20.356 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa77/lottie.json
+12-02 14:35:20.356 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa77/lottie.json)
+12-02 14:35:20.365 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107644
+12-02 14:35:20.370 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f498/lottie.json
+12-02 14:35:20.370 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f498/lottie.json)
+12-02 14:35:20.370 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107643
+12-02 14:35:20.373 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49d/lottie.json
+12-02 14:35:20.373 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49d/lottie.json)
+12-02 14:35:20.379 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107645
+12-02 14:35:20.386 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107646
+12-02 14:35:20.390 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f496/lottie.json
+12-02 14:35:20.390 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f496/lottie.json)
+12-02 14:35:20.405 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107647
+12-02 14:35:20.407 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f497/lottie.json
+12-02 14:35:20.407 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f497/lottie.json)
+12-02 14:35:20.409 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f493/lottie.json
+12-02 14:35:20.409 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f493/lottie.json)
+12-02 14:35:20.419 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107648
+12-02 14:35:20.421 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107649
+12-02 14:35:20.422 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49e/lottie.json
+12-02 14:35:20.422 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49e/lottie.json)
+12-02 14:35:20.424 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f495/lottie.json
+12-02 14:35:20.424 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f495/lottie.json)
+12-02 14:35:20.434 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107651
+12-02 14:35:20.435 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107650
+12-02 14:35:20.436 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f48c/lottie.json
+12-02 14:35:20.436 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f48c/lottie.json)
+12-02 14:35:20.438 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49f/lottie.json
+12-02 14:35:20.438 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f49f/lottie.json)
+12-02 14:35:20.447 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107652
+12-02 14:35:20.447 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107653
+12-02 14:35:20.449 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2763_fe0f/lottie.json
+12-02 14:35:20.449 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2763_fe0f/lottie.json)
+12-02 14:35:20.452 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2764_fe0f_200d_1fa79/lottie.json
+12-02 14:35:20.452 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2764_fe0f_200d_1fa79/lottie.json)
+12-02 14:35:20.459 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107654
+12-02 14:35:20.460 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f494/lottie.json
+12-02 14:35:20.460 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f494/lottie.json)
+12-02 14:35:20.461 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107655
+12-02 14:35:20.464 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2764_fe0f_200d_1f525/lottie.json
+12-02 14:35:20.464 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2764_fe0f_200d_1f525/lottie.json)
+12-02 14:35:20.474 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107656
+12-02 14:35:20.475 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107657
+12-02 14:35:20.480 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f48b/lottie.json
+12-02 14:35:20.480 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f48b/lottie.json)
+12-02 14:35:20.485 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f463/lottie.json
+12-02 14:35:20.485 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f463/lottie.json)
+12-02 14:35:20.490 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107658
+12-02 14:35:20.490 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fac0/lottie.json
+12-02 14:35:20.490 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fac0/lottie.json)
+12-02 14:35:20.494 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107659
+12-02 14:35:20.495 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa78/lottie.json
+12-02 14:35:20.495 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fa78/lottie.json)
+12-02 14:35:20.502 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107660
+12-02 14:35:20.504 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9a0/lottie.json
+12-02 14:35:20.505 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9a0/lottie.json)
+12-02 14:35:20.507 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107661
+12-02 14:35:20.508 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f440/lottie.json
+12-02 14:35:20.508 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f440/lottie.json)
+12-02 14:35:20.516 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107662
+12-02 14:35:20.517 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107663
+12-02 14:35:20.518 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f441_fe0f/lottie.json
+12-02 14:35:20.518 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f441_fe0f/lottie.json)
+12-02 14:35:20.521 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fae6/lottie.json
+12-02 14:35:20.521 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1fae6/lottie.json)
+12-02 14:35:20.528 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107664
+12-02 14:35:20.529 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9bf/lottie.json
+12-02 14:35:20.529 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9bf/lottie.json)
+12-02 14:35:20.534 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107665
+12-02 14:35:20.535 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9be/lottie.json
+12-02 14:35:20.535 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f9be/lottie.json)
+12-02 14:35:20.536   826   826 W TouchableRegionManager: onHeadsUpPinnedModeChanged
+12-02 14:35:20.540 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107666
+12-02 14:35:20.541 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa/lottie.json
+12-02 14:35:20.541 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa/lottie.json)
+12-02 14:35:20.549   826   883 D EGL_emulation: app_time_stats: avg=140.39ms min=11.16ms max=786.83ms count=11
+12-02 14:35:20.550 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107667
+12-02 14:35:20.551 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fb/lottie.json
+12-02 14:35:20.551 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fb/lottie.json)
+12-02 14:35:20.555 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107668
+12-02 14:35:20.558 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fc/lottie.json
+12-02 14:35:20.558 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fc/lottie.json)
+12-02 14:35:20.565   826   883 D EGL_emulation: app_time_stats: avg=77.52ms min=11.62ms max=568.44ms count=20
+12-02 14:35:20.568 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107669
+12-02 14:35:20.572 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fd/lottie.json
+12-02 14:35:20.572 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fd/lottie.json)
+12-02 14:35:20.580 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107670
+12-02 14:35:20.584 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107671
+12-02 14:35:20.585 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fe/lottie.json
+12-02 14:35:20.585 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3fe/lottie.json)
+12-02 14:35:20.588 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3ff/lottie.json
+12-02 14:35:20.588 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4aa_1f3ff/lottie.json)
+12-02 14:35:20.591   826   826 D CentralSurfaces: Received new disable state: enaihbcrso.qingr (unchanged)
+12-02 14:35:20.597 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107672
+12-02 14:35:20.600 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107673
+12-02 14:35:20.603   826   826 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@4c71a45
+12-02 14:35:20.604   826   826 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@925659a
+12-02 14:35:20.604   826   826 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@8fd5ecb
+12-02 14:35:20.604   826   826 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@5ff5abc
+12-02 14:35:20.604   826   826 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@2c566a8
+12-02 14:35:20.605   826   826 D DLObserver: remove listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@14415c1
+12-02 14:35:20.605   826   880 D ControlsListingControllerImpl: Unsubscribing callback
+12-02 14:35:20.605   826   880 D ControlsListingControllerImpl: Unsubscribing callback
+12-02 14:35:20.605   826   880 D ControlsListingControllerImpl: Unsubscribing callback
+12-02 14:35:20.616 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f/lottie.json
+12-02 14:35:20.616 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f/lottie.json)
+12-02 14:35:20.619 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fb/lottie.json
+12-02 14:35:20.619 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fb/lottie.json)
+12-02 14:35:20.628 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107675
+12-02 14:35:20.629 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107674
+12-02 14:35:20.635 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fc/lottie.json
+12-02 14:35:20.635 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fc/lottie.json)
+12-02 14:35:20.639 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fd/lottie.json
+12-02 14:35:20.639 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fd/lottie.json)
+12-02 14:35:20.649 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107677
+12-02 14:35:20.653 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107676
+12-02 14:35:20.656 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fe/lottie.json
+12-02 14:35:20.656 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3fe/lottie.json)
+12-02 14:35:20.660 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3ff/lottie.json
+12-02 14:35:20.660 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44f_1f3ff/lottie.json)
+12-02 14:35:20.667 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107678
+12-02 14:35:20.672 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d/lottie.json
+12-02 14:35:20.672 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d/lottie.json)
+12-02 14:35:20.678 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107679
+12-02 14:35:20.682 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fb/lottie.json
+12-02 14:35:20.682 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fb/lottie.json)
+12-02 14:35:20.685 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107680
+12-02 14:35:20.686 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fc/lottie.json
+12-02 14:35:20.686 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fc/lottie.json)
+12-02 14:35:20.693 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107681
+12-02 14:35:20.695 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fd/lottie.json
+12-02 14:35:20.695 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fd/lottie.json)
+12-02 14:35:20.697 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107682
+12-02 14:35:20.700 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fe/lottie.json
+12-02 14:35:20.700 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3fe/lottie.json)
+12-02 14:35:20.709 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107684
+12-02 14:35:20.711 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107683
+12-02 14:35:20.713 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3ff/lottie.json
+12-02 14:35:20.713 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44d_1f3ff/lottie.json)
+12-02 14:35:20.715 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e/lottie.json
+12-02 14:35:20.715 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e/lottie.json)
+12-02 14:35:20.723 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107685
+12-02 14:35:20.724 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107686
+12-02 14:35:20.726 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fb/lottie.json
+12-02 14:35:20.726 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fb/lottie.json)
+12-02 14:35:20.728 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fc/lottie.json
+12-02 14:35:20.728 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fc/lottie.json)
+12-02 14:35:20.737 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107687
+12-02 14:35:20.738 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fd/lottie.json
+12-02 14:35:20.738 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fd/lottie.json)
+12-02 14:35:20.738 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107688
+12-02 14:35:20.741 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fe/lottie.json
+12-02 14:35:20.741 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3fe/lottie.json)
+12-02 14:35:20.750 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107689
+12-02 14:35:20.752 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107690
+12-02 14:35:20.754 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3ff/lottie.json
+12-02 14:35:20.754 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44e_1f3ff/lottie.json)
+12-02 14:35:20.756 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c/lottie.json
+12-02 14:35:20.756 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c/lottie.json)
+12-02 14:35:20.764 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107691
+12-02 14:35:20.765 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107692
+12-02 14:35:20.767 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fb/lottie.json
+12-02 14:35:20.768 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fb/lottie.json)
+12-02 14:35:20.770 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fc/lottie.json
+12-02 14:35:20.770 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fc/lottie.json)
+12-02 14:35:20.779 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107693
+12-02 14:35:20.781 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fd/lottie.json
+12-02 14:35:20.781 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fd/lottie.json)
+12-02 14:35:20.783 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107694
+12-02 14:35:20.784 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fe/lottie.json
+12-02 14:35:20.785 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3fe/lottie.json)
+12-02 14:35:20.796 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107695
+12-02 14:35:20.796 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107696
+12-02 14:35:20.799 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3ff/lottie.json
+12-02 14:35:20.799 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f64c_1f3ff/lottie.json)
+12-02 14:35:20.800 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b/lottie.json
+12-02 14:35:20.800 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b/lottie.json)
+12-02 14:35:20.813 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107698
+12-02 14:35:20.814 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107697
+12-02 14:35:20.817 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fb/lottie.json
+12-02 14:35:20.817 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fb/lottie.json)
+12-02 14:35:20.818 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fc/lottie.json
+12-02 14:35:20.818 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fc/lottie.json)
+12-02 14:35:20.828 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107699
+12-02 14:35:20.829 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107700
+12-02 14:35:20.831 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fd/lottie.json
+12-02 14:35:20.831 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fd/lottie.json)
+12-02 14:35:20.832 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fe/lottie.json
+12-02 14:35:20.832 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3fe/lottie.json)
+12-02 14:35:20.846   826   868 D SplashScreenView: Build android.window.SplashScreenView{a3706f7 V.E...... ......ID 0,0-0,0}
+12-02 14:35:20.846   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:20.846   826   868 D SplashScreenView: Branding: view: android.view.View{7976964 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:20.847 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107701
+12-02 14:35:20.848 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107702
+12-02 14:35:20.857 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@2b281df in: PAUSED
+12-02 14:35:20.857 10390 10390 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@2b281df
+12-02 14:35:20.892   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:20.895 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3ff/lottie.json
+12-02 14:35:20.895 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f44b_1f3ff/lottie.json)
+12-02 14:35:20.900 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_fe0f/lottie.json
+12-02 14:35:20.900 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_fe0f/lottie.json)
+12-02 14:35:20.907 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107703
+12-02 14:35:20.911 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107704
+12-02 14:35:20.912 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fb/lottie.json
+12-02 14:35:20.912 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fb/lottie.json)
+12-02 14:35:20.915 10454 10472 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:35:20.925 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107705
+12-02 14:35:20.927 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fc/lottie.json
+12-02 14:35:20.927 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fc/lottie.json)
+12-02 14:35:20.935 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fd/lottie.json
+12-02 14:35:20.936 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fd/lottie.json)
+12-02 14:35:20.939 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107706
+12-02 14:35:20.954 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107707
+12-02 14:35:20.977 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fe/lottie.json
+12-02 14:35:20.977 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3fe/lottie.json)
+12-02 14:35:21.039 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3ff/lottie.json
+12-02 14:35:21.039 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/270c_1f3ff/lottie.json)
+12-02 14:35:21.041  5175  5175 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.pseudonymous.service.START pkg=com.google.android.gms }
+12-02 14:35:21.049 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107709
+12-02 14:35:21.053 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e/lottie.json
+12-02 14:35:21.053 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e/lottie.json)
+12-02 14:35:21.054 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107708
+12-02 14:35:21.064 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107710
+12-02 14:35:21.074 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fb/lottie.json
+12-02 14:35:21.074 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fb/lottie.json)
+12-02 14:35:21.074   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 14:35:21.075 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@2b281df in: STOPPED
+12-02 14:35:21.075   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:21.080 10390 10390 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@2b281df
+12-02 14:35:21.083  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=745, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@bb9e93a
+12-02 14:35:21.088 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107711
+12-02 14:35:21.091  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 14:35:21.091  1555  2010 I AiAiEcho: EchoTargets:
+12-02 14:35:21.091  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 14:35:21.091  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 14:35:21.091  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 14:35:21.095 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fc/lottie.json
+12-02 14:35:21.095 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fc/lottie.json)
+12-02 14:35:21.114 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107712
+12-02 14:35:21.115 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fd/lottie.json
+12-02 14:35:21.115 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fd/lottie.json)
+12-02 14:35:21.121  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 14:35:21.122 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fe/lottie.json
+12-02 14:35:21.122 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3fe/lottie.json)
+12-02 14:35:21.132 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107713
+12-02 14:35:21.135  1666  2555 I A       : Using proto config with mendel
+12-02 14:35:21.135  1666  2555 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-02 14:35:21.136 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3ff/lottie.json
+12-02 14:35:21.136 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f91e_1f3ff/lottie.json)
+12-02 14:35:21.136 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107714
+12-02 14:35:21.139 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_fe0f/lottie.json
+12-02 14:35:21.139 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_fe0f/lottie.json)
+12-02 14:35:21.148 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107715
+12-02 14:35:21.156 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fb/lottie.json
+12-02 14:35:21.156 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fb/lottie.json)
+12-02 14:35:21.158 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107716
+12-02 14:35:21.164  1666  2555 I A       : Using proto config with mendel
+12-02 14:35:21.164 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fc/lottie.json
+12-02 14:35:21.164 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fc/lottie.json)
+12-02 14:35:21.170   519   899 I ImeTracker: com.google.android.apps.nexuslauncher:ec29ea22: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:21.170   519   899 I ImeTracker: com.google.android.apps.nexuslauncher:ec29ea22: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:21.174  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:21.180 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107717
+12-02 14:35:21.182 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107718
+12-02 14:35:21.183  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:21.183  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:21.183  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:21.186 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@2b281df in: DESTROYED
+12-02 14:35:21.186  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:21.186 10390 10390 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 14:35:21.187 10390 10390 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@55eba5c
+12-02 14:35:21.191 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fd/lottie.json
+12-02 14:35:21.191 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fd/lottie.json)
+12-02 14:35:21.197   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7259ace
+12-02 14:35:21.199 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fe/lottie.json
+12-02 14:35:21.199   519   899 W InputManager-JNI: Input channel object '8063e33 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:21.199 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/261d_1f3fe/lottie.json)
+12-02 14:35:21.202 10454 10454 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ddb97cc
+12-02 14:35:21.205 10390 10414 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@eb59b0b]
+12-02 14:35:21.206   519  2710 W InputManager-JNI: Input channel object '9686603 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:21.206 10390 10414 I TestRunner: finished: switchingViewsKeepsTheSelectedDateAndShowsMatchingPageLabels(com.pim.app.nativework.NativeCalendarNativeContentTest)

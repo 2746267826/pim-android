@@ -1,0 +1,87 @@
+11-28 22:56:46.954  8980  8999 I TestRunner: started: inactiveResumeCannotStartCaptureAndActivityRecreationKeepsTheSameActiveSession(com.pim.app.recording.RecordingCaptureTest)
+11-28 22:56:46.961  8980  8999 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+11-28 22:56:46.961  8980  8999 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+11-28 22:56:46.962  8980  8999 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@1e20ca1]
+11-28 22:56:46.964  8980  8999 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+11-28 22:56:46.969   827   888 D SplashScreenView: Build android.window.SplashScreenView{d4077d6 V.E...... ......ID 0,0-0,0}
+11-28 22:56:46.969   827   888 D SplashScreenView: Icon: view: null drawable: null size: 0
+11-28 22:56:46.969   827   888 D SplashScreenView: Branding: view: android.view.View{e7a6a57 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+11-28 22:56:46.983  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@94048aa in: PRE_ON_CREATE
+11-28 22:56:46.983  8980  8980 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+11-28 22:56:46.988   403   403 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+11-28 22:56:46.990  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@94048aa in: CREATED
+11-28 22:56:46.990  8980  8980 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.recording.RecordingProbeActivity@94048aa
+11-28 22:56:46.991  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@94048aa in: STARTED
+11-28 22:56:46.991  8980  8980 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@94048aa
+11-28 22:56:46.993  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@94048aa in: RESUMED
+11-28 22:56:46.993  8980  8980 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.recording.RecordingProbeActivity@94048aa
+11-28 22:56:47.012  8980  8980 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+11-28 22:56:47.059   517   536 W ziparchive: Unable to open '/data/app/~~YuWKkX6SBpEaK4c2L3FQ4A==/com.pim.app-9J5PWTiOpp9AaPTz3VASZg==/base.dm': No such file or directory
+11-28 22:56:47.059   517   536 I ActivityTaskManager: Displayed com.pim.app/.recording.RecordingProbeActivity for user 0: +92ms
+11-28 22:56:47.064  1087  2197 D OneSearchSuggestProvider: Shut down the binder channel
+11-28 22:56:47.065  1087  1146 I ImeTracker: com.google.android.apps.nexuslauncher:84bd4ef0: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+11-28 22:56:47.066  1863  9199 I PBSessionCacheImpl: Deleted sessionId[8195356140216358] from persistence.
+11-28 22:56:47.066  1087  7358 I IPCThreadState: oneway function results for code 2 on binder at 0x7d89e6b70ce0 will be dropped but finished with status UNKNOWN_TRANSACTION
+11-28 22:56:47.067   517  1198 I ImeTracker: com.google.android.apps.nexuslauncher:84bd4ef0: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-28 22:56:47.073  1863  2387 W SearchServiceCore: Abort, client detached.
+11-28 22:56:47.079   827   885 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@6243b62
+11-28 22:56:47.080   517  2361 W InputManager-JNI: Input channel object '95ee5fa Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+11-28 22:56:47.084   517  1198 I ImeTracker: com.pim.app:c74e8c9b: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+11-28 22:56:47.084   517  1198 I ImeTracker: com.pim.app:c74e8c9b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-28 22:56:47.085  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+11-28 22:56:47.086  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+11-28 22:56:47.086  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+11-28 22:56:47.086  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+11-28 22:56:47.090  1469  1469 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+11-28 22:56:47.095  1087  1087 W FrameTracker: Missing HWUI jank callback for vsyncId: 137028, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+11-28 22:56:47.095  1087  1087 W FrameTracker: Missing SF jank callback for vsyncId: 137107, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+11-28 22:56:47.095  1087  1087 W FrameTracker: Missing SF jank callback for vsyncId: 137202, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+11-28 22:56:47.534   396 10619 I AudioFlinger: AudioFlinger's thread 0x7ec152cf6bb0 tid=10619 ready to run
+11-28 22:56:47.544   396 10619 D audioserver: FGS Logger Transaction failed
+11-28 22:56:47.544   396 10619 D audioserver: -129
+11-28 22:56:47.544   396 10619 D audioserver: FGS Logger Transaction failed
+11-28 22:56:47.544   396 10619 D audioserver: -129
+11-28 22:56:47.545   341   341 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+11-28 22:56:47.546   396   410 D audioserver: FGS Logger Transaction failed
+11-28 22:56:47.546   396   410 D audioserver: -129
+11-28 22:56:47.590  8980  8980 I ActivityThread: Schedule relaunch activity: com.pim.app.recording.RecordingProbeActivity
+11-28 22:56:47.592  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@94048aa in: PAUSED
+11-28 22:56:47.592  8980  8980 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.recording.RecordingProbeActivity@94048aa
+11-28 22:56:47.593  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@94048aa in: STOPPED
+11-28 22:56:47.593  8980  8980 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.recording.RecordingProbeActivity@94048aa
+11-28 22:56:47.597  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@94048aa in: DESTROYED
+11-28 22:56:47.597  8980  8980 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+11-28 22:56:47.600  8980  8980 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@30c8fc
+11-28 22:56:47.601  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@afed279 in: PRE_ON_CREATE
+11-28 22:56:47.601  8980  8980 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was DESTROYED
+11-28 22:56:47.607  8980  8980 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+11-28 22:56:47.623  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@afed279 in: CREATED
+11-28 22:56:47.624  8980  8980 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.recording.RecordingProbeActivity@afed279
+11-28 22:56:47.625  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@afed279 in: STARTED
+11-28 22:56:47.625  8980  8980 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@afed279
+11-28 22:56:47.627  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@afed279 in: RESUMED
+11-28 22:56:47.627  8980  8980 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.recording.RecordingProbeActivity@afed279
+11-28 22:56:47.663   396 10619 D audioserver: FGS Logger Transaction failed
+11-28 22:56:47.663   396 10619 D audioserver: -129
+11-28 22:56:47.663   341   341 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+11-28 22:56:47.679   396   412 D audioserver: FGS Logger Transaction failed
+11-28 22:56:47.679   396   412 D audioserver: -129
+11-28 22:56:47.708   827   888 D SplashScreenView: Build android.window.SplashScreenView{370c88f V.E...... ......ID 0,0-0,0}
+11-28 22:56:47.708   827   888 D SplashScreenView: Icon: view: null drawable: null size: 0
+11-28 22:56:47.708   827   888 D SplashScreenView: Branding: view: android.view.View{1bb271c G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+11-28 22:56:47.713  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@afed279 in: PAUSED
+11-28 22:56:47.713  8980  8980 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.recording.RecordingProbeActivity@afed279
+11-28 22:56:47.738   403   403 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+11-28 22:56:47.757  9040  9057 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+11-28 22:56:47.880   827   896 D EGL_emulation: app_time_stats: avg=56.82ms min=0.97ms max=779.50ms count=23
+11-28 22:56:47.884   517   536 W ziparchive: Unable to open '/data/app/~~1wXdITk94Es8itXze-DBTQ==/com.pim.app.test--D949Fj0IoFLBUIDxeJl7A==/base.dm': No such file or directory
+11-28 22:56:47.885   517   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +175ms
+11-28 22:56:47.898  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@afed279 in: STOPPED
+11-28 22:56:47.898  8980  8980 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.recording.RecordingProbeActivity@afed279
+11-28 22:56:47.902  8980  8980 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@afed279 in: DESTROYED
+11-28 22:56:47.902  8980  8980 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+11-28 22:56:47.904   403   403 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+11-28 22:56:47.905   517  1198 W InputManager-JNI: Input channel object 'd8b9bd9 com.pim.app/com.pim.app.recording.RecordingProbeActivity (client)' was disposed without first being removed with the input manager!
+11-28 22:56:47.908   827   885 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b82aac6
+11-28 22:56:47.912  8980  8999 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@1e20ca1]
+11-28 22:56:47.913  8980  8999 I TestRunner: finished: inactiveResumeCannotStartCaptureAndActivityRecreationKeepsTheSameActiveSession(com.pim.app.recording.RecordingCaptureTest)

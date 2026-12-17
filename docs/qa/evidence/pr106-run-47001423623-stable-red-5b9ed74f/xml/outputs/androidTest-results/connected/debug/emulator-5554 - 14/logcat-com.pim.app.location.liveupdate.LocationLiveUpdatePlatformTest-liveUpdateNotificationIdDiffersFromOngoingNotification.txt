@@ -1,0 +1,7 @@
+12-03 00:25:22.676 11223 11242 I TestRunner: started: liveUpdateNotificationIdDiffersFromOngoingNotification(com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest)
+12-03 00:25:22.678  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:25:22.680  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:25:22.688  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 00:25:22.688  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:25:22.690  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:25:22.691 11223 11242 I TestRunner: finished: liveUpdateNotificationIdDiffersFromOngoingNotification(com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest)

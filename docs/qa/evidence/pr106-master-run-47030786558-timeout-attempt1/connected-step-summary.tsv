@@ -1,0 +1,18 @@
+1	Set up job	completed	success	2026-12-03T03:51:26Z	2026-12-03T03:51:35Z
+2	Run actions/checkout@v4	completed	success	2026-12-03T03:51:35Z	2026-12-03T03:51:41Z
+3	Run actions/setup-java@v4	completed	success	2026-12-03T03:51:41Z	2026-12-03T03:51:43Z
+4	Run android-actions/setup-android@v3	completed	success	2026-12-03T03:51:43Z	2026-12-03T03:52:25Z
+5	Install Android SDK packages (if missing)	completed	success	2026-12-03T03:52:25Z	2026-12-03T03:52:25Z
+6	Enable KVM	completed	success	2026-12-03T03:52:25Z	2026-12-03T03:52:25Z
+7	Run gradle/actions/setup-gradle@v3	completed	success	2026-12-03T03:52:25Z	2026-12-03T03:52:28Z
+8	AVD cache	completed	success	2026-12-03T03:52:28Z	2026-12-03T03:54:05Z
+9	Create AVD snapshot for caching	completed	skipped	2026-12-03T03:54:05Z	2026-12-03T03:54:05Z
+10	Run stable connected tests (must pass)	completed	cancelled	2026-12-03T03:54:05Z	2026-12-03T04:51:21Z
+11	Run full connected tests (report only)	completed	skipped	2026-12-03T04:51:21Z	2026-12-03T04:51:21Z
+12	Summarize instrumented results	completed	success	2026-12-03T04:51:21Z	2026-12-03T04:51:22Z
+13	Upload instrumented test reports	completed	success	2026-12-03T04:51:22Z	2026-12-03T04:51:26Z
+23	Post AVD cache	completed	skipped	2026-12-03T04:51:26Z	2026-12-03T04:51:26Z
+24	Post Run gradle/actions/setup-gradle@v3	completed	success	2026-12-03T04:51:26Z	2026-12-03T04:53:05Z
+25	Post Run actions/setup-java@v4	completed	success	2026-12-03T04:53:05Z	2026-12-03T04:53:07Z
+26	Post Run actions/checkout@v4	completed	success	2026-12-03T04:53:07Z	2026-12-03T04:53:09Z
+27	Complete job	completed	success	2026-12-03T04:53:09Z	2026-12-03T04:53:10Z

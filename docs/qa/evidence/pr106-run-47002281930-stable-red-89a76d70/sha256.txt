@@ -1,0 +1,2 @@
+699f95febf578f88dc7dcdd27973836935c7a9319f909eb99b09ddd9ff8c61f3  artifact.zip
+5150c70802695572094e77425365ad649151e4a09c5aef60ba3417a471a19a45  xml/outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_app-.xml

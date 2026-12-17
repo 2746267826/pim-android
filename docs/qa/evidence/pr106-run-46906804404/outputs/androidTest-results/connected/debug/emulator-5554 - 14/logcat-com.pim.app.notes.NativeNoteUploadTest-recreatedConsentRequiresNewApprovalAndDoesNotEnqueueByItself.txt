@@ -1,0 +1,46 @@
+12-02 14:59:15.384 10656 10679 I TestRunner: started: recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself(com.pim.app.notes.NativeNoteUploadTest)
+12-02 14:59:15.387  9783  9783 W MediaControlGattService: Feature PLAYER_NAME(BIT 1) support: true
+12-02 14:59:15.387  9783  9783 W MediaControlGattService: Feature PLAYER_NAME(BIT 1) support: true
+12-02 14:59:15.387  9783  9783 W MediaControlGattService: Feature MEDIA_STATE(BIT 17) support: true
+12-02 14:59:15.387  9783  9783 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 1
+12-02 14:59:15.388  9783  9783 D MediaPlayerList: onActiveSessionsChanged: controller: com.google.android.googlequicksearchbox
+12-02 14:59:15.389  9783  9783 I MediaPlayerList: sendMediaUpdate: Creating a one item queue for a player with no queue
+12-02 14:59:15.389  9783  9783 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=32451, actions=2409991, custom actions=[Action:mName='Rewind 10 seconds, mIcon=2131234345, mExtras=null, Action:mName='Fast forward 30 second, mIcon=2131234125, mExtras=null, Action:mName='Skip to next episode, mIcon=2131234405, mExtras=null], active item id=-1, error=null}
+12-02 14:59:15.391 10656 10679 E TestRunner: assumption failed: recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself(com.pim.app.notes.NativeNoteUploadTest)
+12-02 14:59:15.393 10656 10679 E TestRunner: ----- begin exception -----
+12-02 14:59:15.393 10656 10679 E TestRunner: org.junit.AssumptionViolatedException: No isolated upload QA server supplied
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.Assume.assumeTrue(Assume.java:68)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at com.pim.app.notes.NativeNoteUploadTest.isolatedServerOnly(NativeNoteUploadTest.kt:46)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at com.pim.app.notes.NativeNoteUploadTest.access$isolatedServerOnly(NativeNoteUploadTest.kt:33)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at com.pim.app.notes.NativeNoteUploadTest$rules$1.before(NativeNoteUploadTest.kt:36)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-02 14:59:15.393 10656 10679 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-02 14:59:15.395 10656 10679 E TestRunner: ----- end exception -----
+12-02 14:59:15.397 10656 10679 I TestRunner: finished: recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself(com.pim.app.notes.NativeNoteUploadTest)

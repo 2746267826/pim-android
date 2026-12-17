@@ -1,0 +1,63 @@
+12-02 14:58:16.282 10656 10679 I TestRunner: started: 总开关可切换(com.pim.app.keepalive.ui.KeepAliveScreenTest)
+12-02 14:58:16.285 10656 10679 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@b098a9b]
+12-02 14:58:16.286   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:58:16.291 10720 10737 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:58:16.293 10656 10679 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 14:58:16.313   826   868 D SplashScreenView: Build android.window.SplashScreenView{bd0f60a V.E...... ......ID 0,0-0,0}
+12-02 14:58:16.313   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:58:16.313   826   868 D SplashScreenView: Branding: view: android.view.View{8abfe7b G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:58:16.316   134   134 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-02 14:58:16.316 10720 10737 I Gralloc4: mapper 4.x is not supported
+12-02 14:58:16.488   519  1105 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10195 pid=0
+12-02 14:58:16.488   519  1105 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10195 => denied (158 us)
+12-02 14:58:16.488   519  1105 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10195 pid=0
+12-02 14:58:16.488   519  1105 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10195 => denied (15 us)
+12-02 14:58:16.488   519  1105 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10195 pid=0
+12-02 14:58:16.488   519  1105 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10195 => denied (7 us)
+12-02 14:58:16.597 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@55e5c6f in: PRE_ON_CREATE
+12-02 14:58:16.597 10656 10656 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 14:58:16.601 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@55e5c6f in: CREATED
+12-02 14:58:16.602 10656 10656 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@55e5c6f
+12-02 14:58:16.610 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@55e5c6f in: STARTED
+12-02 14:58:16.610 10656 10656 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@55e5c6f
+12-02 14:58:16.611 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@55e5c6f in: RESUMED
+12-02 14:58:16.612 10656 10656 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@55e5c6f
+12-02 14:58:16.627   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b4191e4
+12-02 14:58:16.627   519   815 W InputManager-JNI: Input channel object 'a4eb403 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 14:58:16.643   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 14:58:16.645   519   536 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +345ms
+12-02 14:58:16.647 10720 10720 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@17f2401
+12-02 14:58:16.648   519   949 W InputManager-JNI: Input channel object '736180c com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:58:16.660   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@99068d6
+12-02 14:58:16.661   519  2722 W InputManager-JNI: Input channel object '7a55e2f Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 14:58:16.661   519  2151 I ImeTracker: com.pim.app:b3dab55: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:58:16.662   519  2151 I ImeTracker: com.pim.app:b3dab55: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:58:16.663  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:58:16.664  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:58:16.664  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:58:16.664  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:58:16.664  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:58:16.679 10656 10656 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 14:58:17.364   826   868 D SplashScreenView: Build android.window.SplashScreenView{f7c416a V.E...... ......ID 0,0-0,0}
+12-02 14:58:17.364   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:58:17.364   826   868 D SplashScreenView: Branding: view: android.view.View{5d2565b G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:58:17.376 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@55e5c6f in: PAUSED
+12-02 14:58:17.376 10656 10656 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@55e5c6f
+12-02 14:58:17.386   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:58:17.442   826   883 D EGL_emulation: app_time_stats: avg=331.25ms min=15.95ms max=744.11ms count=4
+12-02 14:58:17.445 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@55e5c6f in: STOPPED
+12-02 14:58:17.448 10720 10737 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:58:17.448 10656 10656 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@55e5c6f
+12-02 14:58:17.484 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@55e5c6f in: DESTROYED
+12-02 14:58:17.485 10656 10656 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 14:58:17.485 10656 10656 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@42e4603
+12-02 14:58:17.614   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 14:58:17.627   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e42080d
+12-02 14:58:17.627   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +251ms
+12-02 14:58:17.630   519   949 W InputManager-JNI: Input channel object 'f13207d com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:58:17.632   519  1839 W InputManager-JNI: Input channel object '848b0cc Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 14:58:17.643   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 14:58:17.647  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=649, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@e8c56ee
+12-02 14:58:17.653   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:58:17.673 10656 10679 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@b098a9b]
+12-02 14:58:17.674 10656 10679 I TestRunner: finished: 总开关可切换(com.pim.app.keepalive.ui.KeepAliveScreenTest)

@@ -1,0 +1,45 @@
+date=2026-12-03T05:26:51Z
+origin_master=bee441936955c32f9c9519dfecc699276a570c49
+pr_state=MERGED
+pr_head=6832b5c89127302c3067dba6f1648e4606b79739
+merge_commit=bee441936955c32f9c9519dfecc699276a570c49
+merge_parents=d86d33143ce9942d38c38225c6055f5efb1406ac 6832b5c89127302c3067dba6f1648e4606b79739
+merge_tree=c47247b5d3c7d7f5abefa4adb78fdcfed01d5638
+qa_tree=c47247b5d3c7d7f5abefa4adb78fdcfed01d5638
+contract_blobs=82a469e2ecb51411b6dd4205e794d202595cd039,44879730cd2f16b7989e231dbf78b62e178cb7e5,c32857ff6059ea5a2f3d3a35e12bdc1122ecfc5a
+pr_run=47023521927 attempt=1 conclusion=success gate=143978631246
+master_run=47030786558 attempt=2 conclusion=success stable_job=144024355307 gate=144030814138
+master_stable_artifact=15687993824 bytes=1566846 sha256=ab298836651b30d30d609582232d64cb7ec1de48229da7ce09b2085921552f63
+master_stable_xml_bytes=37208 sha256=8339a73b6b71121ca57a80824c95409a7481137f8b552706c4b9397d8d3ed26e tests=250 passed=224 skipped=26 failures=0 errors=0
+historical_xml=15677263480,15680470573 tests=250 passed=223 skipped=26 failures=1 errors=0
+not_verified=OPPO/tablet,real-network-reconnect,multi-window,OEM/Chinese-IME,run-instrumented-full,per-file-upload-server-ack
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/apk-zip-sha256.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/artifacts.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/ci-gate.log: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/connected-job.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/connected-job.log: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/connected-step-summary.tsv: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/job-summary.tsv: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/jobs.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/main-apk-list.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/main-apk-sha256.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/main-apk-unzip.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/main-apk.zip: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/run.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/shell-apk-list.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/shell-apk-sha256.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/shell-apk-unzip.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/shell-apk.zip: OK
+docs/qa/evidence/pr106-master-run-47030786558-timeout-attempt1/summary.md: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/apk-artifacts.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/artifact-unzip.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/artifact.zip: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/artifacts.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/attempt-2.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/ci-gate.log: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/connected-job.log: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/job-summary.tsv: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/jobs.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/run.json: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/stable-summary.txt: OK
+docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/summary.md: OK

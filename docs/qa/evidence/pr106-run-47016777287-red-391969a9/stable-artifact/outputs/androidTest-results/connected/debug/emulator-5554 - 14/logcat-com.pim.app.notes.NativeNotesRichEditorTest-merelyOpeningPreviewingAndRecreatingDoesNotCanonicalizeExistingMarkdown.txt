@@ -1,0 +1,138 @@
+12-03 02:20:57.748 11222 11240 I TestRunner: started: merelyOpeningPreviewingAndRecreatingDoesNotCanonicalizeExistingMarkdown(com.pim.app.notes.NativeNotesRichEditorTest)
+12-03 02:20:57.751 11222 11240 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-03 02:20:57.751 11222 11240 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-03 02:20:57.752 11222 11240 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@def33c9]
+12-03 02:20:57.756 11222 11240 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 02:20:57.767   831   887 D SplashScreenView: Build android.window.SplashScreenView{89ab00e V.E...... ......ID 0,0-0,0}
+12-03 02:20:57.767   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 02:20:57.767   831   887 D SplashScreenView: Branding: view: android.view.View{4556a2f G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 02:20:57.776   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 02:20:57.788 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@37380df in: PRE_ON_CREATE
+12-03 02:20:57.788 11222 11222 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 02:20:57.799 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@37380df in: CREATED
+12-03 02:20:57.799 11222 11222 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.notes.NativeNotesActivity@37380df
+12-03 02:20:57.804 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@37380df in: STARTED
+12-03 02:20:57.804 11222 11222 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.notes.NativeNotesActivity@37380df
+12-03 02:20:57.812   521  1744 D ConnectivityService: requestNetwork for uid/pid:10194/11222 activeRequest: null callbackRequest: 732 [NetworkRequest [ REQUEST id=733, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 02:20:57.814 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@37380df in: RESUMED
+12-03 02:20:57.814 11222 11222 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.notes.NativeNotesActivity@37380df
+12-03 02:20:57.819   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=733, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:57.819   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=733, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:57.819   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=733, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:57.819   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=733, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:57.822   521   764 D ConnectivityService: NetReassign [733 : null → 100] [c 4] [a 0] [i 5]
+12-03 02:20:57.841 11222 11222 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 02:20:57.971   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 02:20:57.972   521   538 I ActivityTaskManager: Displayed com.pim.app/.notes.NativeNotesActivity for user 0: +212ms
+12-03 02:20:57.989   521  1744 I ImeTracker: com.pim.app:7e1d053b: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 02:20:57.989   521  1744 I ImeTracker: com.pim.app:7e1d053b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 02:20:57.990  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:88217104: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 02:20:57.991  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 02:20:57.991  1076  9818 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb34046d460 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 02:20:57.993   521  1744 I ImeTracker: com.google.android.apps.nexuslauncher:88217104: onCancelled at PHASE_SERVER_CLIENT_FOCUSED
+12-03 02:20:57.995  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 02:20:57.996  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 02:20:57.996  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 02:20:57.996  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 02:20:57.996  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 02:20:58.004  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 02:20:58.007  1716 10927 I PBSessionCacheImpl: Deleted sessionId[7548844052605783] from persistence.
+12-03 02:20:58.009   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@dad5d41
+12-03 02:20:58.015   521  2249 W InputManager-JNI: Input channel object '3c8bea5 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 02:20:58.144 11222 11222 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-03 02:20:58.144 11222 11222 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-03 02:20:58.179   521   903 D ConnectivityService: requestNetwork for uid/pid:10194/11222 activeRequest: null callbackRequest: 734 [NetworkRequest [ REQUEST id=735, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 02:20:58.180   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=735, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:58.180   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=735, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:58.180   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=735, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:58.181   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=735, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 02:20:58.182   521   764 D ConnectivityService: NetReassign [735 : null → 100] [c 0] [a 1] [i 1]
+12-03 02:20:58.184   521   764 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-03 02:20:58.202   977   977 D Zygote  : Forked child process 13147
+12-03 02:20:58.209 13147 13147 I cessService0:21: Using CollectorTypeCC GC.
+12-03 02:20:58.211 13147 13147 W cessService0:21: Unexpected CPU variant for x86: x86_64.
+12-03 02:20:58.211 13147 13147 W cessService0:21: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 02:20:58.213 13147 13147 E cessService0:21: Not starting debugger since process cannot load the jdwp agent.
+12-03 02:20:58.240 13147 13147 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 99049; state: ENABLED
+12-03 02:20:58.240 13147 13147 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 99049; state: ENABLED
+12-03 02:20:58.250 13147 13147 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-03 02:20:58.252 13147 13147 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:21
+12-03 02:20:58.253 13147 13147 W SystemServiceRegistry: No service published for: virtualdevice
+12-03 02:20:58.254 13147 13147 I cr_ChildProcessService: Creating new ChildProcessService pid=13147
+12-03 02:20:58.263 13147 13159 I cr_LibraryLoader: Successfully loaded native library
+12-03 02:20:58.264 13147 13159 I cr_CachingUmaRecorder: Flushed 2 samples from 2 histograms.
+12-03 02:20:58.266 11222 11222 I ViewInteraction: Performing 'close keyboard' action on view view.getRootView() to equal view
+12-03 02:20:58.268 13147 13159 W SystemServiceRegistry: No service published for: uimode
+12-03 02:20:58.274 11222 11222 D IdlingRegistry: Registering idling resources: [androidx.test.espresso.action.CloseKeyboardAction$CloseKeyboardIdlingResult@5d857d7]
+12-03 02:20:58.277 11222 11222 I ImeTracker: com.pim.app:63ca71df: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 02:20:58.277   521  1744 I ImeTracker: com.pim.app:63ca71df: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 02:20:58.278 11222 11222 W CloseKeyboardAction: Attempting to close soft keyboard, while it is not shown.
+12-03 02:20:58.278 11222 11222 D IdlingRegistry: Unregistering idling resources: [androidx.test.espresso.action.CloseKeyboardAction$CloseKeyboardIdlingResult@5d857d7]
+12-03 02:20:59.154 11222 11267 D EGL_emulation: app_time_stats: avg=106.91ms min=6.76ms max=483.38ms count=11
+12-03 02:20:59.434 11222 11222 I ActivityThread: Schedule relaunch activity: com.pim.app.notes.NativeNotesActivity
+12-03 02:20:59.439 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@37380df in: PAUSED
+12-03 02:20:59.439 11222 11222 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.notes.NativeNotesActivity@37380df
+12-03 02:20:59.444 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@37380df in: STOPPED
+12-03 02:20:59.444 11222 11222 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.notes.NativeNotesActivity@37380df
+12-03 02:20:59.458 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@37380df in: DESTROYED
+12-03 02:20:59.458 11222 11222 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 02:20:59.461 11222 11222 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@cb28fdf
+12-03 02:20:59.464 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@59ea5a1 in: PRE_ON_CREATE
+12-03 02:20:59.464 11222 11222 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was DESTROYED
+12-03 02:20:59.469 11222 11222 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 02:20:59.480 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@59ea5a1 in: CREATED
+12-03 02:20:59.480 11222 11222 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.notes.NativeNotesActivity@59ea5a1
+12-03 02:20:59.481 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@59ea5a1 in: STARTED
+12-03 02:20:59.482 11222 11222 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.notes.NativeNotesActivity@59ea5a1
+12-03 02:20:59.483 11222 11222 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-03 02:20:59.483 11222 11222 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-03 02:20:59.485 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@59ea5a1 in: RESUMED
+12-03 02:20:59.485 11222 11222 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.notes.NativeNotesActivity@59ea5a1
+12-03 02:20:59.652 11222 11222 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@com.pim.app>
+12-03 02:20:59.686   831   887 D SplashScreenView: Build android.window.SplashScreenView{b48fa2b V.E...... ......ID 0,0-0,0}
+12-03 02:20:59.686   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 02:20:59.686   831   887 D SplashScreenView: Branding: view: android.view.View{28dce88 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 02:20:59.698 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@59ea5a1 in: PAUSED
+12-03 02:20:59.698 11222 11222 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.notes.NativeNotesActivity@59ea5a1
+12-03 02:20:59.749   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 02:20:59.798 11280 11296 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 02:20:59.935   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 02:20:59.939   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +252ms
+12-03 02:20:59.948   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 02:20:59.949  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1061, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@d1ec98e
+12-03 02:20:59.960   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 02:20:59.977  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 02:20:59.978  1601  1972 I AiAiEcho: EchoTargets:
+12-03 02:20:59.978  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 02:20:59.980  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 02:20:59.981  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 02:20:59.992  1716  1716 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-03 02:21:00.004 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@59ea5a1 in: STOPPED
+12-03 02:21:00.005 11222 11222 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.notes.NativeNotesActivity@59ea5a1
+12-03 02:21:00.041   831   899 D EGL_emulation: app_time_stats: avg=357.32ms min=12.49ms max=1976.14ms count=7
+12-03 02:21:00.042   521   903 I ImeTracker: com.google.android.apps.nexuslauncher:934cc05: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 02:21:00.042   521   903 I ImeTracker: com.google.android.apps.nexuslauncher:934cc05: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 02:21:00.050  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 02:21:00.051  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 02:21:00.051  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 02:21:00.051  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 02:21:00.053  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 02:21:00.055 11280 11280 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@d149483
+12-03 02:21:00.059  1716  2469 I A       : Using proto config with mendel
+12-03 02:21:00.074   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@41d36d2
+12-03 02:21:00.076  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 02:21:00.076  1601  1972 I AiAiEcho: EchoTargets:
+12-03 02:21:00.076  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 02:21:00.076  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 02:21:00.077  1716  2469 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-03 02:21:00.079  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-03 02:21:00.080   831   831 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-03 02:21:00.080   831   831 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-03 02:21:00.081   521  2641 W InputManager-JNI: Input channel object 'ddbd592 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 02:21:00.088   521  2641 W InputManager-JNI: Input channel object '39c13db com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 02:21:00.091  1716  2469 I A       : Using proto config with mendel
+12-03 02:21:00.104 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@59ea5a1 in: DESTROYED
+12-03 02:21:00.105 11222 11222 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 02:21:00.107 11222 11240 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@def33c9]
+12-03 02:21:00.124   521  2641 W InputManager-JNI: Input channel object 'd4736a0 com.pim.app/com.pim.app.notes.NativeNotesActivity (client)' was disposed without first being removed with the input manager!
+12-03 02:21:00.130 11222 11240 I TestRunner: finished: merelyOpeningPreviewingAndRecreatingDoesNotCanonicalizeExistingMarkdown(com.pim.app.notes.NativeNotesRichEditorTest)

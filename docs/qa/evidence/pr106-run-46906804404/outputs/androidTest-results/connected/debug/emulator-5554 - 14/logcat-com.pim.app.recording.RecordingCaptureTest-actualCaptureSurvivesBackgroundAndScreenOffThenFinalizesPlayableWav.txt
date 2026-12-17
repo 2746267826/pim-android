@@ -1,0 +1,722 @@
+12-02 15:00:16.767 10656 10679 I TestRunner: started: actualCaptureSurvivesBackgroundAndScreenOffThenFinalizesPlayableWav(com.pim.app.recording.RecordingCaptureTest)
+12-02 15:00:16.775  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 15:00:16.782 10656 10679 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-02 15:00:16.782 10656 10679 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-02 15:00:16.783 10656 10679 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@dbf36dd]
+12-02 15:00:16.788 10656 10679 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 15:00:16.810   519   533 I ImeTracker: com.google.android.apps.nexuslauncher:700fe1b6: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:00:16.810   519   533 I ImeTracker: com.google.android.apps.nexuslauncher:700fe1b6: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:16.816  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:16.831   826   868 D SplashScreenView: Build android.window.SplashScreenView{f55ba54 V.E...... ......ID 0,0-0,0}
+12-02 15:00:16.831   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:00:16.831   826   868 D SplashScreenView: Branding: view: android.view.View{73e1dfd G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:00:16.832  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:16.832  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:16.832  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:16.832  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil:  query= size=15
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=social security benefits,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=social security benefits searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 14ce6842-64ee-4e69-97da-84cf2d3ea69a
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=teen of the year voting,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=teen of the year voting searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: bf4199bd-c467-4f18-8ce2-16d36379dcc8
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAbAAACAgMBAAAAAAAAAAAAAAAABwMEAQIIBv/EADIQAAIBBAECBAMFCQAAAAAAAAECAwAEBREhBhIxQVFxImGBEzJSwdEHFSMlM0JiobH/xAAZAQACAwEAAAAAAAAAAAAAAAAABAIDBQb/xAAiEQAABAYCAwAAAAAAAAAAAAAAAQIRAwQSEyFBFDEFYfD/2gAMAwEAAhEDEQA/AHjRRRQAFFJrrXq7OZjqC8xGCvzjbGykMTzRf1JnH3ufFQDxoelUemurOoOls3bQZvJyZPGXMqxSiYlniLHQdSeeCeRvwqFxL0vkWWl01NgPOiiipisFBOhuitZJEijaSV1RFG2ZjoAepNAAgbaNGv8AKZaBxGk13LJ2FjsFnJ9tc+lR5+NZ4o76Z1eOGZSwDbY9reA51zVbP5HHnqvINayR/uyS4Z4pF4ic8d3l693/AGq+OvcbJ1JYm7l/lAuUe4ZQTGujsDQHgSBvjzJpK2uv2NK4i2zYYdJowdFdfBhsVtUVrcwXdulxaTRzQyDaSRsGVh8iKlp0Zo831d1ni+l4wtyxnvXXcdpF99h6n8I+Z+m6UHUnVeY6iPdfzGGzZtJZwkhPr+I+/wBAKoZq+OZzN3f3EhaSZyy8a0v9oA8tDQrDwB2RiTpRsDyroJWURCIlGTqGZGjqWbF0M2dpbXqNbTBe1uQGPbupb/HQWKJaxBVA+Jgp3r3qXHrarcRrdr/BLKGfk9g3yde1T5o2LZCWLG7e3U7+1YHbcc+/NKn4+Hy7mW7bT/aDRTy+PRvp9sKGEzuUwcrXWHuni0/xwN8UUg/yX8/H502+i/2h2PUc6WFzC1nkipIjJ7kl149jeuudH/eqUP2AR2KcBvHnzqOynXH5S3vI3ZWhlEpZNbXRG9fpTszLQ4yTNshSFGUg20P/2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=jason pinnock,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=Jason Pinnock searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 4f697d15-d1cf-47a4-a2e2-a17802d5bd7c
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nettspend shoes,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=nettspend shoes searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: f4b52e3c-5855-41c9-932c-ce426926a110
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=xanthan gum gut inflammation study,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=xanthan gum gut inflammation study searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 2b04669b-d283-437a-84c3-99ae22f4fae5
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAJgMBEQACEQEDEQH/xAAYAAADAQEAAAAAAAAAAAAAAAAEBQYHAv/EAC8QAAIBAwMCBAUDBQAAAAAAAAECAwQFEQASIQZBIjFRgRMjMmGRFBVxBxYzQmL/xAAZAQEAAwEBAAAAAAAAAAAAAAAEAQIDBQD/xAAmEQACAgEEAgEEAwAAAAAAAAABAgARAwQSITETQfBRYXGRIsHx/9oADAMBAAIRAxEAPwBVT2m30nT9tuc1sp5op6aJHIiXdv25LHIIA+/fTkZS20w2Xyi6J/c7mpOnLfFLUxW+CoLrH8OnmjAO4hy2SQduAoJ4Pb11V8gU0P3G6Lc2O8ncKttq6duN3inktcVLE8JVY6lFjVXA7qBtJ578jIzjGgtnbfY6jzjSgagV8t9qtVxqYJLRFIAybfhwDHKJ5YB4yc+410EyqRdQjreQKpiXre1UlBalkhjpknNSmUhjwVRlfHOBnlc+/wBtRv3E8StFTUsLNcoV6Wtgijd5EghVvlHYCoH1HgHuPM8njGdY7BkbaOZRsbAbiIPfquC/3amqjVNClPHkEkAsVDMFwD3517LpMmEURVzfSurnvqGT3GzNbVgV6qSVTub4jR/5GIDHIb2yPXOoGizYxucc/mQdTvevX4iuFYBM8VfTF2Mqx/MdRsAULgg4ORsPH28tX8OTDjBb3MMmVfJvX1XElur1l/bzJNL4mq8GIvzxvw2Pz376lGvqeRgz8CF0FVPFFaqirhmC7oYhJH5CDaFPPbzY/wA86HkBViR+Yhc6Otewaml9LSNbJqqkijDNUSoFfOFVlOefM4PGBg/UNN1GbzbWPdROfShsHmQjjsfe5RSvVbWMUlHHEohLByxK5Yk8g9s8H19NGnOFSLudJPRVMlelTTB7hJLNHIyMVXO9mBHn5E8/Y+h1tqdQHxIldVHgptIC0y8GZffWphZoooYoY5hUZYRrjjBxqMNzJyNtCWdhertVqt6o5lEsCS/DX0ZVOPwcHOe+jZnO6qkLpkKE3R7lVSTtaZ6Soqlp3nlYhIElJUtsO3J7Ajgk8cLq1l6YDj5f5mjcYyrHv+oT/dFvhlowgp5MyAKwyqpk7WJJHh+rIz6e+rkHaSBcIqFjR4iK+08U1NSxUeyqf9QCy0zKSyhHBPGeOce+NC0nlfd5VI+lzq67UIuJabqRXXVBWU9BHUT0U1PC8yrukZTuYIecA5Gee2m6dGRzfVTn+fHkWlP+RhZKVWS3vUS5U06AJI5O4bRwM8efYaXaj+REIzvdfePTTi001JcoIoDM8jOkIQoBEFIw23nzwfx66K+r3OVWqA9fWKTTF03NxDlEcokr66hoZNzlJcylcPuwU4B3Et/OeNUV1r+Pc2OJmQW3E6/XXK2U9LUUZV6CKWYS2uJlDQ/McnbkeNcH04wdbom7k8ff51BZAFOw8xB/VK4wXTpiKponjem/cQNqt44m2P4WU+/IyNa7Nvffz3M8WPZkJimzddpbrDPa1p40lmpVhjqoch0O3ad2fLjnK99c7JpWfKH9WewOo4ZKFcwhuoKOoaOGWtKwiEoXaZCc4P8AqOxzjBPIxnWmHAcdlp7LlZwAsK6Uu9kNXGLhUQKEkKb5JlVcYXx84/6HrjOr5FbaSolA5RgY+nr+nZIKjZfKMM803h/WjDDe2OM4GRg8eutMLGhuEzfNkV22e/l33IbrhrZ+2xrQVdHPJ8cE/AdScbW5OPbTMjIwte4bTDIGpup//9k=,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=gta6,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=GTA6 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 85851be4-f0d2-43e0-a978-bee109ff187a
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=jm smucker uncrustables shortage,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=jm smucker uncrustables shortage searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 3698a06c-05b5-466e-9db7-8a4558134eb1
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAvVBMVEX///8dQooANIT7/P0aQIkPO4cAL4IANoUALYEWPoj29/oAMYOossu2vtMAK4Dn6vFGYJpBXJje4utoe6k7V5VugKx1ha8sTZCgq8fP1OIAJX/Izt5+jbTW2+e9xNfu8PWXo8KMmbtecqQAGntVa6DDAAAAAHUAIH3HACP67O4AE3mgo7/fc32xxdv53uDuur7MHjbloKbYvcrs3eLgf4bJABXQQVPYVmS2r8bWZ3PmqrDNNkny0dXeho/gkpqlrQdZAAAExElEQVRIiYVW22LcJhAFJISQQCCJFboLtNjeuG4aJ3bTJm3//7M6Wm0cO3ESPexlOAxnzlwQQq8+UZZFr698/yjZGJKkaZKbRqpfobPWFrkeW8t5EKPNC9tmP4FHvug5pn4wWc7t4h3lmiT+h+RmSszEOLfVdUZp3XkbMzHljM6v4+si5mFYKC+jtmHEya7mxRJTHPf1K/AFM4x5KdsqYX1i1tqkfZo7VdacNgYv3+IrYkLM+Drk/ThMkxRCdtMwplZi3qs5kOolXhEyzceWMiIrZ+N1dG5c89hVkkFcnRxy8kLhCNO4r8R89FV9a9xwcQfsauWPslgtZvy5WCvVPDby2LXHWgzTIOogN7urxI3oQIyY1Ov6FS+PUlFGiQr1kxtZChBaokivikPcUXstnwjROG0iT5Rtn/MU5RK2NHujcr/4Zki/eHMFx2RMJu1QND9jWl377astw3R7kEuTuMsBfRsKmrauRg5Vw3SxDmudtSPEJ9HqWtr1NM53b+KmXSqPqwSdHSqBKjGGg9hyNdRhU6yoLOGUWnHeYMZ2POhZz91emIv0w5fEVuW5KmAx0YdqNmePN+OczWTCSO0bnsQAYIAzth94orJaTb9lTxKa24MfJbrQF0/4LQTUulU7OTpLaUw2Zw3LeVx0aRShaWOinmpgPKvSXSskA+8SyjjdPJS6MpxMevrtTi3zUv3+9o+oDdpH9ZlbZhSkuD1OvRQr0WAh7eqJmVeNrt7dv//w/uHxA++lzfV+0jihBoQysy0PnUpB75suymTdHhf0eDo9Pl79eW9YA9V1c5YgCkAS4haubrIZQyaywqb20PgRRVen0+nq4eNfhAk0kfF8wLBJoCMk/ajXNE4zlKUxjtkIIqG7v+8+vf18P1IyzO6ScL8Rawckx5FxjGFDRGKMaeN2Md+cPqOSx/bI+r1wwvYxeSR8QzGOCRQH4DHXctzxV/8gw+kh43EfoXlCQk2RmgfkhYYD4ngjCJMoZtMmGPp8ercZID+B54NtiU/DMWgo+9AxmB9cnxNX+CKZwCH69/H0gLKGkhk20EMh8qbOpwP0KSq6BGBs4yG1jKQR9YzeXL073S9QZ3CC5sznTYZWiyqbrt0qDMD0lkt1KxBkbtDov8fT46cyQibxiJE1u7GgJUPBHfw6GAKR356TabwZadJx9fHu/uETpCtbj9fbsKtcu0gJvSJaDKU0AnCvzoJDOGEwG3RXP7tUut7/dtddAGl4sWsfERAWJ/PqkX05EeWlNcZ6zjcMuTS8g6kKOVGx+WaCmksbMbVlFzN3scOYgb/UqOLlXHf7AfOtKs8u6dehVWz4UKrcPcNXe0C+ULofoeKKZ71bM7h2JphYa/nUb+pMqDJalVpkQrMXl4SlLEIYynRg9V6ncvPfrb2cCc8Fcol9QXch1nmoqiRUsyYHIUw9uDo1cgp5jKkLPv1GkIoQyre6LcJcDa451AeY+nNINyOmrPjmQgHKmG5L0Exlb6E9hGtsX7L4bKTfX1kgLlyKsGbD0GjK4KEQrzZgi4v69Zt3puCQeZTp3S+e0MDB8qNrFw5xhNEAuux4JlowEPezt46sNUkP+I0I5rQvTPvLl5RKNCUnaUp42YjvtPkhuR++/vwPz1Fh+RUM+jAAAAAASUVORK5CYII=,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=philadelphia 76ers,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=Philadelphia 76ers searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: a2e59df0-3706-41ca-a626-c2a901bcdb26
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=denzel washington movies,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=denzel washington movies searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 50ae0137-506b-4712-88be-60b850af0577
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAZAAADAQEBAAAAAAAAAAAAAAAEBQYHAwL/xAAvEAACAQMDAgUCBQUAAAAAAAABAgMEBREAEiExQQYTIlFhgaEUMnGR0SMzQrHB/8QAGAEAAwEBAAAAAAAAAAAAAAAAAAEDAgT/xAAhEQACAgIBBAMAAAAAAAAAAAABAgARAyESMkGh4RMiMf/aAAwDAQACEQMRAD8AyLy2ZSwUkL1OOF9s6Z2SiknkaWSOb8Gp2SzLHuCkgkLnHBOnFttb0Bnob9TA0ciK7bJAWjbHDKRnkAkHtzpvZrzBaGNFQU5rLUsY3mVdpaRiGDNgckAAfpruXDxotqZDWdCStso6aKqqorlSzOUVlSNiYyjcEMwPx2Pvomptfm1DqAIpZcPH5noXb3PPUd8jRt6MtX4grZauIAiYoywD8xyQgHdsqF+de76u6getmk8+OCRaFoFVk2AqWB3dm9PTHf41sBFu9wo/snrpTyRrHvhWLagB9WS/XnS1W2MTtznjTGuqFZMLAwA4V3kLkDj6fbvoSJJpUZoo2YIcllX8vzqOUC9Ri42dippIkSWSSEkSx+WTt7Yx76cWe6xWS3VsNdSsaxSmyJ0MZYYABPHHT7jQFx825VdI1pijNTOnripDnJHGcdB39vnTmv8AClW6RT3O7BHwsbpIhJABJxnPP0B5P11Vl+S6jVuHeKq6OkuUtZX01alIsPlvFC2Q0jYGVGOhHvrhWVVcLClNU3JaunqAHEYbLRMp4DEjPQtxnvpnSWW1ySLT4q33sfUQEl3DsFJxjnuOwIPXR03hGjgA2010ZSfUrug+eNqk/bQMRrURcE7kpanieqWGrX0SgLux0IOrG+WS1WyzQRyVk8Dy7ZqqIbWcDBwF6cjPf3J0oHhPzpNtDWyLMqlhFNFhj24PHT9NB1dmudJU0sdzgqYYapvLdnXBJzg4ye3HH/MaTK1bESlQbnPwhVC11U1QNjuv9NkJAOw4JIPvxqztt2tleZhDW0VHJMHwZmclHbGT6sYHA4H76h75bmigQU0IKKfUVQZ0qMexQsxMbf4n3+mqEth+lRdW5s9PFDbZxUiW01c7Js82jf19MAkYI4HvwMa51d8vsMrS0VNTF9qss0zYbHBwRgA8f7PtrHV88f25FYe4ca9H8TJwzD6sP51gZdUR59QKzQanxFULJJUSyQUztUCRBUuhZDjBOFBIz8DoOTpb4q8YVF6t8MSRGqVJFaSSU5DY5IA4bB9+Dj99RkiLEAzESEjjZ0z8nRFnpp5KjCK/l9HPTQrljwqBHcz/2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=dragon age the veilguard,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=Dragon Age: The Veilguard searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 7dac431a-4830-498a-a8d1-696373dab303
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=southern california storm flooding,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=southern california storm flooding searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 95bc7518-7ec7-4416-8e66-374cfbdd8d4e
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=berkshire hathaway warren buffett died,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=berkshire hathaway warren buffett died searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 2d490397-68cb-4321-8756-c2ee27a62e9e
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=alexander the great tomb,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=alexander the great tomb searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: e7c2598d-4c48-4a9f-9700-9ef68bc160cf
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nba injury report today,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=nba injury report today searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 99b6a40e-318d-4b38-b354-ec27a0a4ddb8
+12-02 15:00:16.846  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=kaley cuoco farmyard birthday party,group_id=web382936,response_id=43c238e6-4483-4a8b-b2bf-e994397c3afb,support_query_builder=false,} searchAction=kaley cuoco farmyard birthday party searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 8e4101ff-2109-4bef-9198-c87f7fbf62bb
+12-02 15:00:16.861 10720 10720 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@185dc01
+12-02 15:00:16.866   519  2711 W InputManager-JNI: Input channel object 'fd2b03e com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:00:16.869   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:16.874 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@67c7676 in: PRE_ON_CREATE
+12-02 15:00:16.875 10656 10656 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 15:00:16.892   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@31c7dcf
+12-02 15:00:16.897   519  2711 W InputManager-JNI: Input channel object 'cb7dbbc Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 15:00:16.901 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@67c7676 in: CREATED
+12-02 15:00:16.901 10656 10656 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.recording.RecordingProbeActivity@67c7676
+12-02 15:00:16.907 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@67c7676 in: STARTED
+12-02 15:00:16.907 10656 10656 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@67c7676
+12-02 15:00:16.913 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@67c7676 in: RESUMED
+12-02 15:00:16.914 10656 10656 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.recording.RecordingProbeActivity@67c7676
+12-02 15:00:16.927 10656 10656 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 15:00:16.999   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 15:00:17.001   519   536 I ActivityTaskManager: Displayed com.pim.app/.recording.RecordingProbeActivity for user 0: +206ms
+12-02 15:00:17.005  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 15:00:17.011  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:3e81a33f: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 15:00:17.012   519  2154 I ImeTracker: com.google.android.apps.nexuslauncher:3e81a33f: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:17.013  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 15:00:17.014  1083  1369 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b68020 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 15:00:17.015   519  2659 I ImeTracker: com.pim.app:68f9a1cc: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:00:17.015   519  2659 I ImeTracker: com.pim.app:68f9a1cc: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:17.017  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:17.019  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:17.019  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:17.019  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:17.020  1666 10398 I PBSessionCacheImpl: Deleted sessionId[7328941691412133] from persistence.
+12-02 15:00:17.025  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:17.029   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@87e27c0
+12-02 15:00:17.031   519  2659 W InputManager-JNI: Input channel object '49f8513 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 15:00:17.100   395 12768 I AudioFlinger: AudioFlinger's thread 0x72218f1a0bb0 tid=12768 ready to run
+12-02 15:00:17.106   395 12768 D audioserver: FGS Logger Transaction failed
+12-02 15:00:17.106   395 12768 D audioserver: -129
+12-02 15:00:17.106   395 12768 D audioserver: FGS Logger Transaction failed
+12-02 15:00:17.106   395 12768 D audioserver: -129
+12-02 15:00:17.106   340   511 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-02 15:00:17.111   395  3783 D audioserver: FGS Logger Transaction failed
+12-02 15:00:17.111   395  3783 D audioserver: -129
+12-02 15:00:17.167   826   868 D SplashScreenView: Build android.window.SplashScreenView{4fb72f V.E...... ......ID 0,0-0,0}
+12-02 15:00:17.167   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:00:17.167   826   868 D SplashScreenView: Branding: view: android.view.View{91b813c G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:00:17.174   340 12770 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:17.178 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@67c7676 in: PAUSED
+12-02 15:00:17.179 10656 10656 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.recording.RecordingProbeActivity@67c7676
+12-02 15:00:17.186   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:17.241 10720 10737 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 15:00:17.333  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 15:00:17.358  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 15:00:17.361   340 12770 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:17.364   340 12770 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:17.378   340 12770 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:17.425   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 15:00:17.425   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +259ms
+12-02 15:00:17.430  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 15:00:17.432 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@67c7676 in: STOPPED
+12-02 15:00:17.432 10656 10656 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.recording.RecordingProbeActivity@67c7676
+12-02 15:00:17.450  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 15:00:17.467   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@a5b33e6
+12-02 15:00:17.468   519  2711 I ImeTracker: com.pim.app.test:1eff5dff: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:00:17.475   519   533 W InputManager-JNI: Input channel object '5cd932f Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 15:00:17.475   519  2711 I ImeTracker: com.pim.app.test:1eff5dff: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:17.480  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:17.481  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:17.482  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app.test fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:17.482  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:17.483  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:17.485   519   564 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+12-02 15:00:17.485   519   564 E EGL_emulation: tid 564: eglQueryContext(2146): error 0x3004 (EGL_BAD_ATTRIBUTE)
+12-02 15:00:17.489  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:17.493  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:17.551   826   826 I vol.VolumeDialogImpl: mDialog.dismiss() reason: volume_controller from: com.android.systemui.volume.VolumeDialogImpl$7.onDismissRequested:3
+12-02 15:00:17.585   340 12770 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:17.644   519   564 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-02 15:00:17.647   340 12770 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:17.652   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:17.659   519   564 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-02 15:00:17.663   519   539 I InputManager-JNI: Viewport [0] to add: local:4619827259835644672, isActive: false
+12-02 15:00:17.664   519   540 W SurfaceControl: Invalid layer stack -1
+12-02 15:00:17.665   519   618 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_11' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_10' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_9' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_7' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_6' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_5' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_4' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_3' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Disabling virtio_input_multi_touch_1 (device 4) because the associated viewport is not active
+12-02 15:00:17.666   519   618 I InputReader: Device reconfigured: id=4, name='virtio_input_multi_touch_1', size 32768x32768, orientation 0, mode 0, display id 0
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_2' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.666   519   618 I InputReader: Touch device 'virtio_input_multi_touch_8' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:17.667   398   398 D SurfaceFlinger: Setting power mode 0 on display 4619827259835644672
+12-02 15:00:17.668   398   398 D SurfaceFlinger: Finished setting power mode 0 on display 4619827259835644672
+12-02 15:00:17.670  5175  5175 I NearbyDirect: FastPairDisplayObserver: STATE_ON -> STATE_OFF [CONTEXT service_id=49 ]
+12-02 15:00:17.671  5175  5175 I NearbyDiscovery: FastPairDisplayObserver: STATE_ON -> STATE_OFF [CONTEXT service_id=265 ]
+12-02 15:00:17.674   826   826 D CentralSurfaces: updateQsExpansionEnabled - QS Expand enabled: true
+12-02 15:00:17.676  5175  5258 I Nearby  : [MBleClient] Start ble scanning from NearbyDirect:BluetoothAdapterWrapper, context tag = nearby_messages [CONTEXT service_id=49 ]
+12-02 15:00:17.676  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:17.678  5175  5264 I NearbySharing: Screen is locked [CONTEXT service_id=194 ]
+12-02 15:00:17.678  5175  5264 I NearbySharing: Stopping scanning because the screen is locked. [CONTEXT service_id=194 ]
+12-02 15:00:17.679  5175  5264 I NearbySharing: Failed to stop scanning because we're not scanning. [CONTEXT service_id=194 ]
+12-02 15:00:17.680  5175  5264 I NearbySharing: Can't stop advertising FastInitiation. Not advertising. [CONTEXT service_id=194 ]
+12-02 15:00:17.680  5175  5264 I NearbySharing: Stopping Fast Init advertisement because we're not scanning in the foreground. [CONTEXT service_id=194 ]
+12-02 15:00:17.680  5175  5264 I NearbySharing: Stopping advertising because the screen is locked. [CONTEXT service_id=194 ]
+12-02 15:00:17.682  5175  5264 I NearbySharing: Stopping FastInitiation scanning because the screen is locked. [CONTEXT service_id=194 ]
+12-02 15:00:17.682  5175  5264 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:17.684  9783  9794 D BtGatt.GattService: stopScan() - queue size =3
+12-02 15:00:17.688  9783  9843 D BtGatt.ScanManager: handleScreenOff()
+12-02 15:00:17.688   826   826 D CentralSurfaces: updateQsExpansionEnabled - QS Expand enabled: true
+12-02 15:00:17.691  1497 12622 I DeviceStatusMonitor: DeviceStatusMonitor.handleBroadcast():122 onReceive() : Action = android.intent.action.SCREEN_OFF
+12-02 15:00:17.691  1497 12622 I DeviceStatusMonitor: DeviceStatusMonitor.updateCountryInfo():138 updateCountryInfo(), notifyAnyway = false
+12-02 15:00:17.691  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:17.691  1497  1497 I InputBundle: InputBundle.consumeEvent():919 Skip consuming an event as imeStatus is 0
+12-02 15:00:17.692  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:17.692  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:17.692  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:17.692  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:17.694  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:17.694  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:17.694  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:17.695  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:17.695  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:17.695  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:17.696  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:17.696  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:17.696  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:17.696  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:17.696  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:17.696  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:17.697  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:17.697  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:17.697  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=2
+12-02 15:00:17.698  9783  9794 D BtGatt.GattService: stopScan() - queue size =2
+12-02 15:00:17.699  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=false, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:17.699  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:17.699  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:17.699  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:17.701  9783  9794 D BtGatt.GattService: unregisterScanner() - scannerId=1
+12-02 15:00:17.702  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:1
+12-02 15:00:17.705  5175  5258 I Nearby  : [MBleClient] M hardware scan: 1 clients, scanMode= OPPORTUNISTIC, filters size = 5 [CONTEXT service_id=49 ]
+12-02 15:00:17.705   826   826 I vol.VolumeDialogImpl: mDialog.dismiss() reason: screen_off from: com.android.systemui.volume.VolumeDialogImpl$7.onScreenOff:4
+12-02 15:00:17.705  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:17.707  9783  9794 D BtGatt.GattService: unregisterScanner() - scannerId=3
+12-02 15:00:17.707  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:3
+12-02 15:00:17.707  9783  9849 D BtGatt.GattService: registerScanner() - UUID=605d0b3b-eca9-4d7d-87b5-8bad5c2d1ddb
+12-02 15:00:17.707  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:17.708  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=605d0b3b-eca9-4d7d-87b5-8bad5c2d1ddb, scannerId=1, status=0
+12-02 15:00:17.709  5175  5263 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=1 mScannerId=0
+12-02 15:00:17.710  9783  9794 D BtGatt.GattService: start scan with filters
+12-02 15:00:17.711  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:17.712  9783  9794 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=224, mManufacturerData=[0, 0, 0], mManufacturerDataMask=[0, 0, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fef3-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000feaa-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fea0-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=76, mManufacturerData=[2, 21], mManufacturerDataMask=[-1, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null]])
+12-02 15:00:17.713  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_OFF_FROM_DISPLAY_OBSERVER, intReq=false, scanning=true, scanAllowed=false, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:17.713  9783  9794 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:17.713  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:17.713  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:17.713  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:17.717  5175  5264 I NearbySharing: Stopped scanning for FastInitiation [CONTEXT service_id=194 ]
+12-02 15:00:17.720  5175  5264 I NearbySharing: Cancelling in use notification [CONTEXT service_id=194 ]
+12-02 15:00:17.721  5175  5299 I NearbyDiscovery: FastPairScanner: Stopping scan [CONTEXT service_id=265 ]
+12-02 15:00:17.721  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:17.722  9783  9794 D BtGatt.GattService: stopScan() - queue size =2
+12-02 15:00:17.722  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:17.722  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:17.722  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:17.722  9783  9843 D BtGatt.ScanManager: stop gattClientScanNative
+12-02 15:00:17.722  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:17.722  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:193 unregister_client: Client unregistered
+12-02 15:00:17.722  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:197 unregister_client: Cancelled address rotation alarm
+12-02 15:00:17.723  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:17.724  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=2, status=0, action=0, availableSpace=0
+12-02 15:00:17.724  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 2 status - 0
+12-02 15:00:17.725  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:17.725  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=2, status=0, action=0, availableSpace=0
+12-02 15:00:17.725  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 2 status - 0
+12-02 15:00:17.725  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=1
+12-02 15:00:17.725  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue empty, scan stopped
+12-02 15:00:17.726   826   880 D StylusManager: Stylus InputDevice changed: 4 virtio_input_multi_touch_1
+12-02 15:00:17.726  9783  9794 D BtGatt.GattService: unregisterScanner() - scannerId=2
+12-02 15:00:17.727  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:2
+12-02 15:00:17.727  5175  5299 I NearbyDiscovery: FastPairHandler: Received action android.intent.action.SCREEN_OFF [CONTEXT service_id=265 ]
+12-02 15:00:17.728  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=false, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:17.729  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:17.730  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_OFF, intReq=false, scanning=false, scanAllowed=false, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:17.733  5175  5264 I NearbySharing: Fast Initiation Scanning has stopped [CONTEXT service_id=194 ]
+12-02 15:00:17.734  5175  5264 I NearbySharing: Dismissing HUN as there's no device nearby. [CONTEXT service_id=194 ]
+12-02 15:00:17.734  5175  5264 I NearbySharing: Cancelling in use notification [CONTEXT service_id=194 ]
+12-02 15:00:17.734  5175  5264 I NearbySharing: Screen is already locked, skipping invalidate [CONTEXT service_id=194 ]
+12-02 15:00:17.735  5175  5264 I NearbySharing: Screen is already locked, skipping invalidate [CONTEXT service_id=194 ]
+12-02 15:00:18.354  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 15:00:18.354  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 15:00:18.717   395 12768 D audioserver: FGS Logger Transaction failed
+12-02 15:00:18.717   395 12768 D audioserver: -129
+12-02 15:00:18.718   340   511 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-02 15:00:18.733   395   395 D audioserver: FGS Logger Transaction failed
+12-02 15:00:18.733   395   395 D audioserver: -129
+12-02 15:00:18.760   470  3321 D NuPlayerDriver: NuPlayerDriver(0x79568bda9a50) created, clientPid(10656)
+12-02 15:00:18.761   134   134 I hwservicemanager: getTransport: Cannot find entry android.hardware.media.omx@1.0::IOmx/default in either framework or device VINTF manifest.
+12-02 15:00:18.762   470  3321 D MediaPlayerService: OMX service is not available
+12-02 15:00:18.772   470 12784 D GenericSource: FileSource remote
+12-02 15:00:18.775   465   492 D MediaBufferGroup: creating MemoryDealer
+12-02 15:00:18.778   470 12783 I GenericSource: start
+12-02 15:00:18.783   470 12788 D CCodec  : allocate(c2.android.raw.decoder)
+12-02 15:00:18.784   470 12788 I CCodec  : setting up 'default' as default (vendor) store
+12-02 15:00:18.785   470 12788 I CCodec  : Created component [c2.android.raw.decoder]
+12-02 15:00:18.786   470 12788 D CCodecConfig: read media type: audio/raw
+12-02 15:00:18.787   470 12788 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.max-count.values
+12-02 15:00:18.787   470 12788 D ReflectedParamUpdater: extent() != 1 for single value type: output.subscribed-indices.values
+12-02 15:00:18.788   470 12788 D ReflectedParamUpdater: extent() != 1 for single value type: input.buffers.allocator-ids.values
+12-02 15:00:18.788   470 12788 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.allocator-ids.values
+12-02 15:00:18.789   470 12788 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.allocator-ids.values
+12-02 15:00:18.789   470 12788 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.pool-ids.values
+12-02 15:00:18.789   470 12788 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.pool-ids.values
+12-02 15:00:18.790   470 12788 I CCodecConfig: query failed after returning 8 values (BAD_INDEX)
+12-02 15:00:18.790   470 12788 D CCodecConfig: c2 config diff is Dict {
+12-02 15:00:18.790   470 12788 D CCodecConfig:   c2::u32 coded.bitrate.value = 64000
+12-02 15:00:18.790   470 12788 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 65536
+12-02 15:00:18.790   470 12788 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-02 15:00:18.790   470 12788 D CCodecConfig:   string input.media-type.value = "audio/raw"
+12-02 15:00:18.790   470 12788 D CCodecConfig:   string output.media-type.value = "audio/raw"
+12-02 15:00:18.790   470 12788 D CCodecConfig:   c2::u32 raw.channel-count.value = 2
+12-02 15:00:18.790   470 12788 D CCodecConfig:   c2::u32 raw.pcm-encoding.value = 0
+12-02 15:00:18.790   470 12788 D CCodecConfig:   c2::u32 raw.sample-rate.value = 44100
+12-02 15:00:18.790   470 12788 D CCodecConfig: }
+12-02 15:00:18.794   470 12788 D MediaCodec: flushMediametrics
+12-02 15:00:18.794   470 12788 D CCodec  : [c2.android.raw.decoder] buffers are bound to CCodec for this session
+12-02 15:00:18.795   470 12788 D CCodecConfig: no c2 equivalents for durationUs
+12-02 15:00:18.795   470 12788 D CCodecConfig: no c2 equivalents for bits-per-sample
+12-02 15:00:18.795   470 12788 D CCodecConfig: no c2 equivalents for flags
+12-02 15:00:18.795   470 12788 D CCodecConfig: config failed => CORRUPTED
+12-02 15:00:18.795   470 12788 D CCodecConfig: c2 config diff is   c2::u32 raw.channel-count.value = 1
+12-02 15:00:18.795   470 12788 D CCodecConfig:   c2::u32 raw.sample-rate.value = 16000
+12-02 15:00:18.796   470 12788 W Codec2Client: query -- param skipped: index = 1107298332.
+12-02 15:00:18.796   470 12788 D CCodec  : client requested max input size 32768, which is smaller than what component recommended (65536); overriding with component recommendation.
+12-02 15:00:18.796   470 12788 W CCodec  : This behavior is subject to change. It is recommended that app developers double check whether the requested max input size is in reasonable range.
+12-02 15:00:18.796   470 12788 D CCodec  : encoding statistics level = 0
+12-02 15:00:18.796   470 12788 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t android._codec-pcm-encoding = 2
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t bitrate = 64000
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t channel-count = 1
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t max-input-size = 65536
+12-02 15:00:18.796   470 12788 D CCodec  :   string mime = "audio/raw"
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t pcm-encoding = 2
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t sample-rate = 16000
+12-02 15:00:18.796   470 12788 D CCodec  : }
+12-02 15:00:18.796   470 12788 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t android._codec-pcm-encoding = 2
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t channel-count = 1
+12-02 15:00:18.796   470 12788 D CCodec  :   string mime = "audio/raw"
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t pcm-encoding = 2
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t sample-rate = 16000
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t channel-mask = 0
+12-02 15:00:18.796   470 12788 D CCodec  :   int32_t android._config-pcm-encoding = 2
+12-02 15:00:18.796   470 12788 D CCodec  : }
+12-02 15:00:18.797   470 12788 I CCodecConfig: query failed after returning 8 values (BAD_INDEX)
+12-02 15:00:18.797   470 12788 I MediaCodec: MediaCodec will operate in async mode
+12-02 15:00:18.797   470 12787 D MediaCodec: keep callback message for reclaim
+12-02 15:00:18.798   470 12788 W Codec2Client: query -- param skipped: index = 1342179345.
+12-02 15:00:18.798   470 12788 W Codec2Client: query -- param skipped: index = 2415921170.
+12-02 15:00:18.798   470 12788 D CCodecBufferChannel: [c2.android.raw.decoder#409] Created input block pool with allocatorID 16 => poolID 18 - OK (0)
+12-02 15:00:18.800   470  8617 D BufferPoolAccessor2.0: bufferpool2 0x79569bdad098 : 0(0 size) total buffers - 0(0 size) used buffers - 0/5 (recycle/alloc) - 2/4 (fetch/transfer)
+12-02 15:00:18.800   470  8617 D BufferPoolAccessor2.0: Destruction - bufferpool2 0x79569bdad098 cached: 0/0M, 0/0% in use; allocs: 5, 0% recycled; transfers: 4, 50% unfetched
+12-02 15:00:18.800   470 12788 I CCodecBufferChannel: [c2.android.raw.decoder#409] Created output block pool with allocatorID 16 => poolID 27 - OK
+12-02 15:00:18.800   470 12788 D CCodecBufferChannel: [c2.android.raw.decoder#409] Configured output block pool ids 27 => OK
+12-02 15:00:18.801   477 12789 D SimpleC2Component: Using output block pool with poolID 27 => got 27 - 0
+12-02 15:00:18.803   470 12788 D CCodecBufferChannel: [c2.android.raw.decoder#409] buffers after EOS ignored (0 us)
+12-02 15:00:18.805   470 12788 D CCodecBufferChannel: [c2.android.raw.decoder#409] buffers after EOS ignored (0 us)
+12-02 15:00:18.805   470 12788 D CCodecBufferChannel: [c2.android.raw.decoder#409] buffers after EOS ignored (0 us)
+12-02 15:00:18.809   395   395 D AudioFlinger: Client defaulted notificationFrames to 4163 for frameCount 8326
+12-02 15:00:18.810   395   395 D AF::TrackHandle: OpPlayAudio: track:64 usage:1 not muted
+12-02 15:00:18.815   395   395 D audioserver: FGS Logger Transaction failed
+12-02 15:00:18.815   395   395 D audioserver: -129
+12-02 15:00:18.817   470 12786 D AudioTrack: getTimestamp_l(40): device stall time corrected using current time 1161484906000
+12-02 15:00:18.839   395   503 D AudioFlinger: mixer(0x722191d27930) throttle end: throttle time(33)
+12-02 15:00:18.841 10656 10679 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-02 15:00:18.841 10656 10679 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-02 15:00:18.842   470  3321 D NuPlayerDriver: reset(0x79568bda9a50) at state 5
+12-02 15:00:18.854   477   477 I hw-BpHwBinder: onLastStrongRef automatically unlinking death recipients
+12-02 15:00:18.854   470 12788 I hw-BpHwBinder: onLastStrongRef automatically unlinking death recipients
+12-02 15:00:18.855   477   866 D BufferPoolAccessor2.0: Destruction - bufferpool2 0x7b79bf4915c8 cached: 0/0M, 0/0% in use; allocs: 0, 0% recycled; transfers: 0, 0% unfetched
+12-02 15:00:18.856   470 12788 D MediaCodec: flushMediametrics
+12-02 15:00:18.857   470 12783 D NuPlayerDriver: notifyResetComplete(0x79568bda9a50)
+12-02 15:00:18.858   470 12783 D AudioTrack: stop(40): called with 0 frames delivered
+12-02 15:00:18.876   826   826 D CentralSurfaces: mShouldDelayWakeUpAnimation CLEARED
+12-02 15:00:18.877   826   826 D CentralSurfaces: updateQsExpansionEnabled - QS Expand enabled: true
+12-02 15:00:18.893   519   539 I InputManager-JNI: Viewport [0] to add: local:4619827259835644672, isActive: true
+12-02 15:00:18.893   519   618 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO
+12-02 15:00:18.895   398   398 D SurfaceFlinger: Setting power mode 2 on display 4619827259835644672
+12-02 15:00:18.896   398   398 D SurfaceFlinger: Finished setting power mode 2 on display 4619827259835644672
+12-02 15:00:18.896   519   618 I InputReader: Touch device 'virtio_input_multi_touch_11' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.897   519   618 I InputReader: Touch device 'virtio_input_multi_touch_10' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.897   519   618 I InputReader: Touch device 'virtio_input_multi_touch_9' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.897   519   618 I InputReader: Touch device 'virtio_input_multi_touch_7' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.898   519   618 I InputReader: Touch device 'virtio_input_multi_touch_6' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.898   519   618 I InputReader: Touch device 'virtio_input_multi_touch_5' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.898   519   618 I InputReader: Touch device 'virtio_input_multi_touch_4' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.899   519   618 I InputReader: Touch device 'virtio_input_multi_touch_3' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.899   519   618 I InputReader: Device reconfigured: id=4, name='virtio_input_multi_touch_1', size 320x640, orientation 0, mode 1, display id 0
+12-02 15:00:18.900   519   618 I InputReader: Touch device 'virtio_input_multi_touch_2' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.900   519   618 I InputReader: Touch device 'virtio_input_multi_touch_8' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:18.901  5175  5175 I NearbyDirect: FastPairDisplayObserver: STATE_OFF -> STATE_ON [CONTEXT service_id=49 ]
+12-02 15:00:18.907  9783  9843 D BtGatt.ScanManager: handleScreenOn()
+12-02 15:00:18.910  5175  5258 I Nearby  : [MBleClient] Start ble scanning from NearbyDirect:BluetoothAdapterWrapper, context tag = nearby_messages [CONTEXT service_id=49 ]
+12-02 15:00:18.926  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 15:00:18.927  1555  2010 I AiAiEcho: EchoTargets:
+12-02 15:00:18.927  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 15:00:18.928   826   880 D StylusManager: Stylus InputDevice changed: 4 virtio_input_multi_touch_1
+12-02 15:00:18.929  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 15:00:18.929  5175  5175 I NearbyDiscovery: FastPairDisplayObserver: STATE_OFF -> STATE_ON [CONTEXT service_id=265 ]
+12-02 15:00:18.929  5175  5264 I NearbySharing: Screen is unlocked [CONTEXT service_id=194 ]
+12-02 15:00:18.931  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-02 15:00:18.932  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:18.933  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:18.934  5175  5264 I NearbySharing: Stopping scanning because Nearby Sharing is disabled. [CONTEXT service_id=194 ]
+12-02 15:00:18.934  5175  5264 I NearbySharing: Failed to stop scanning because we're not scanning. [CONTEXT service_id=194 ]
+12-02 15:00:18.934  5175  5264 I NearbySharing: Can't stop advertising FastInitiation. Not advertising. [CONTEXT service_id=194 ]
+12-02 15:00:18.934  5175  5264 I NearbySharing: Stopping Fast Init advertisement because we're not scanning in the foreground. [CONTEXT service_id=194 ]
+12-02 15:00:18.935  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:18.935  5175  5264 I NearbySharing: Stopping advertising because Nearby Sharing is disabled. [CONTEXT service_id=194 ]
+12-02 15:00:18.938  9783  9849 D BtGatt.GattService: stopScan() - queue size =1
+12-02 15:00:18.940  9783  9849 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:18.940  9783  9849 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:18.942  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:18.942  9783  9843 D BtGatt.ScanManager: stop gattClientScanNative
+12-02 15:00:18.943  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:18.943  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:18.944  9783  9843 W bt_shim_scanner: packages/modules/Bluetooth/system/main/shim/le_scanning_manager.cc:190 Scan: Invalid state: start:0, current scan state: 0
+12-02 15:00:18.944  9783  9843 W BtGatt.ScanManager: There is no scan radio to stop
+12-02 15:00:18.945   826   902 D KeyguardService: setOccluded(false)
+12-02 15:00:18.946   826   826 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 15:00:18.946   826   902 D KeyguardViewMediator: setOccluded(false)
+12-02 15:00:18.949   519  2154 I ImeTracker: com.pim.app.test:30f7c297: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR
+12-02 15:00:18.949   519  2154 I ImeTracker: com.pim.app.test:30f7c297: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:18.949  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app.test fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:18.950  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:18.950   826   826 D KeyguardViewMediator: handleSetOccluded(false)
+12-02 15:00:18.951  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:18.952  9783  9849 D BtGatt.GattService: unregisterScanner() - scannerId=1
+12-02 15:00:18.953   395   503 D audioserver: FGS Logger Transaction failed
+12-02 15:00:18.953   395   503 D audioserver: -129
+12-02 15:00:18.955  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:1
+12-02 15:00:18.959   826   883 D EGL_emulation: app_time_stats: avg=168.37ms min=1.42ms max=1270.03ms count=13
+12-02 15:00:18.963  5175  5258 I Nearby  : [MBleClient] M hardware scan: 1 clients, scanMode= LOW_LATENCY, filters size = 5 [CONTEXT service_id=49 ]
+12-02 15:00:18.963  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:18.967  9783  9849 D BtGatt.GattService: registerScanner() - UUID=a0d8965c-1386-4eb7-8d05-d27c9fefc5cc
+12-02 15:00:18.968  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_ON_FROM_DISPLAY_OBSERVER, intReq=false, scanning=false, scanAllowed=true, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:18.969   519   519 D FastPairService: onReceive: ACTION_SCREEN_ON
+12-02 15:00:18.969   395   503 D audioserver: FGS Logger Transaction failed
+12-02 15:00:18.969   395   503 D audioserver: -129
+12-02 15:00:18.969  5175  5667 I NearbyMediums: BluetoothAdapter's name was not set by Nearby Connections, ignoring call to restore default scan mode. [CONTEXT service_id=54 ]
+12-02 15:00:18.969   519   519 V FastPairService: invalidateScan: scan is disabled
+12-02 15:00:18.969   519   519 E NearbyManager: Cannot stop scan with this callback because it is never registered.
+12-02 15:00:18.971  5175  5264 I NearbySharing: Starting scanning for Fast Initiation. [CONTEXT service_id=194 ]
+12-02 15:00:18.972  5175  5264 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:18.972  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:18.972  5175  5299 I NearbyDiscovery: FastPairScanner: Start scanning internally in LOW_LATENCY_SCANNING [CONTEXT service_id=265 ]
+12-02 15:00:18.972  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:18.973  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:18.974  9783  9849 D BtGatt.GattService: registerScanner() - UUID=7b646dd2-735b-4fd1-bafb-3f75ccbba810
+12-02 15:00:18.974  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=a0d8965c-1386-4eb7-8d05-d27c9fefc5cc, scannerId=1, status=0
+12-02 15:00:18.974  5175  5263 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=1 mScannerId=0
+12-02 15:00:18.974  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:18.975  1497 12641 I DeviceStatusMonitor: DeviceStatusMonitor.handleBroadcast():122 onReceive() : Action = android.intent.action.SCREEN_ON
+12-02 15:00:18.975  1497 12641 I DeviceStatusMonitor: DeviceStatusMonitor.updateCountryInfo():138 updateCountryInfo(), notifyAnyway = false
+12-02 15:00:18.976  9783  9849 D BtGatt.GattService: registerScanner() - UUID=e922f61f-17b8-49b3-bc54-ce362dbfc922
+12-02 15:00:18.976  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:18.977  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=7b646dd2-735b-4fd1-bafb-3f75ccbba810, scannerId=2, status=0
+12-02 15:00:18.977  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=e922f61f-17b8-49b3-bc54-ce362dbfc922, scannerId=3, status=0
+12-02 15:00:18.977  5175  5186 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=2 mScannerId=0
+12-02 15:00:18.978  5175  5667 I NearbyMediums: BluetoothAdapter's name was not set by Nearby Connections, ignoring call to restore device name [CONTEXT service_id=54 ]
+12-02 15:00:18.978  9783  9849 D BtGatt.GattService: start scan with filters
+12-02 15:00:18.979  9783  9849 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fe2c-0000-1000-8000-00805f9b34fb, mServiceData=[-4, 18, -114], mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fe2c-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=9, mAdvertisingData=[95, 66, 75, 79, 0], mAdvertisingDataMask=[-1, -1, -1, -1, 0], mTransportBlockFilter=null]])
+12-02 15:00:18.981  9783  9849 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:18.981  9783  9849 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:18.981  9783  9849 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:18.982  9783  9849 D BtGatt.GattService: start scan with filters
+12-02 15:00:18.982  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:18.982  9783  9849 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=224, mManufacturerData=[0, 0, 0], mManufacturerDataMask=[0, 0, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fef3-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000feaa-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fea0-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=76, mManufacturerData=[2, 21], mManufacturerDataMask=[-1, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null]])
+12-02 15:00:18.983  5175  5483 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=3 mScannerId=0
+12-02 15:00:18.983  5175  5264 I NearbySharing: Started scanning for FastInitiation with mode: SCAN_MODE_OPPORTUNISTIC [CONTEXT service_id=194 ]
+12-02 15:00:18.985  9783  9849 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:18.985  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:18.985  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(268)] ScanFilterEnable in shim layer
+12-02 15:00:18.985  9783  9831 D BtGatt.GattService: onScanFilterEnableDisabled() - clientIf=1, status=0, action=1
+12-02 15:00:18.985  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.987  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:18.987  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:18.987  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.988  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:18.988  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:18.988  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:18.988  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.989  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:18.989  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:18.989  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.989  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:18.990  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:18.990  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:18.990  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:18.990  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.990  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:18.991  9783  9849 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:18.991  9783  9849 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:18.991  9783  9898 D BtGatt.GattService: start scan with filters
+12-02 15:00:18.992  9783  9898 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fff6-0000-1000-8000-00805f9b34fb, mServiceData=[0], mServiceDataMask=[0], mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fe2c-0000-1000-8000-00805f9b34fb, mServiceData=[0], mServiceDataMask=[0], mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null]])
+12-02 15:00:18.992  9783  9898 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:18.992  9783  9898 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:18.992  9783  9898 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:18.993  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:18.993  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.994  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:18.994  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:18.994  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:18.994  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.994  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:18.995  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:18.995  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.995  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:18.995  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:18.997  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:18.997  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:18.998  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:19.003  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:19.007  5175  5264 I NearbySharing: Fast Initiation Scanning has started [CONTEXT service_id=194 ]
+12-02 15:00:19.008  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:19.008  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:19.008  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:19.009  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:19.009  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:19.009  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:19.009  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:19.009  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:19.010  9783  9843 D BtGatt.ScanManager: start gattClientScanNative from startRegularScan()
+12-02 15:00:19.011  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer started
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:19.011  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=2
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:175 register_client: Scheduled address rotation for first client registered
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:178 register_client: Client registered
+12-02 15:00:19.011  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:193 unregister_client: Client unregistered
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:197 unregister_client: Cancelled address rotation alarm
+12-02 15:00:19.011  9783  9843 D BtGatt.ScanManager: Start gattClientScanNative with old scanMode -1 new scanMode 2 ( in MS: 100 / 100, in scan unit: 160 / 160 ) [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:19.011  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(346)] SetScanParameters in shim layer
+12-02 15:00:19.011  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer started
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:175 register_client: Scheduled address rotation for first client registered
+12-02 15:00:19.011  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:178 register_client: Client registered
+12-02 15:00:19.011  9783  9843 D BtGatt.ScanManager: apply scan timeout (300000)to scannerId 1
+12-02 15:00:19.012  9783  9831 D BtGatt.GattService: onScanParamSetupCompleted : 0
+12-02 15:00:19.012  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:19.013  5175  5245 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-02 15:00:19.014  5175  5245 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-02 15:00:19.016  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:19.017  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(268)] ScanFilterEnable in shim layer
+12-02 15:00:19.017  9783  9831 D BtGatt.GattService: onScanFilterEnableDisabled() - clientIf=3, status=0, action=1
+12-02 15:00:19.017  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:19.018  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:19.018  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=3, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:19.018  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:19.019  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference
+12-02 15:00:19.019  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:19.019  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:19.019  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:19.019  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:19.020  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:19.020  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=3, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:19.020  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:19.022  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:19.022  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:19.022  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:19.022  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:19.023  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:19.023  4726  4813 I BugleRcsEngine: [66] bqvv.c: Connected state: [1], networkType: [WIFI]
+12-02 15:00:19.024  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=3
+12-02 15:00:19.024  9783  9843 D BtGatt.ScanManager: apply scan timeout (300000)to scannerId 3
+12-02 15:00:19.024  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:19.027  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 15:00:19.027  1555  2010 I AiAiEcho: EchoTargets:
+12-02 15:00:19.027  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 15:00:19.027  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 15:00:19.028  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-02 15:00:19.029  4726  4996 I BugleRcsEngine: [82] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 15:00:19.029  5175  5299 I NearbyDiscovery: FastPairScanner: Starting LOW_LATENCY_SCANNING scan for 6 seconds [CONTEXT service_id=265 ]
+12-02 15:00:19.032  5175  5299 I NearbyDiscovery: FastPairHandler: Received action android.intent.action.SCREEN_ON [CONTEXT service_id=265 ]
+12-02 15:00:19.033   826   826 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 15:00:19.034  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:19.034  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:19.035  5175  5264 I NearbySharing: Dismissing HUN as there's no device nearby. [CONTEXT service_id=194 ]
+12-02 15:00:19.035  5175  5264 I NearbySharing: Cancelling in use notification [CONTEXT service_id=194 ]
+12-02 15:00:19.036  5175  5264 I NearbySharing: Screen is already unlocked, skipping invalidate [CONTEXT service_id=194 ]
+12-02 15:00:19.036  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_ON, intReq=false, scanning=true, scanAllowed=true, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:19.037  5175  5264 I NearbySharing: Screen is already unlocked, skipping invalidate [CONTEXT service_id=194 ]
+12-02 15:00:19.374  1562  1562 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.USER_PRESENT flg=0x24200010 }
+12-02 15:00:20.344   826   826 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-02 15:00:20.353   826   883 D EGL_emulation: app_time_stats: avg=1394.09ms min=1394.09ms max=1394.09ms count=1
+12-02 15:00:21.854   340  8614 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 295936
+12-02 15:00:22.181  1497  1583 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.shutdownVoiceInternal():95 shutdownVoiceInternal()
+12-02 15:00:22.237   826   883 D EGL_emulation: app_time_stats: avg=3454.05ms min=3306.61ms max=3601.49ms count=2
+12-02 15:00:23.799   470  8610 D BufferPoolAccessor2.0: bufferpool2 0x79569bdade78 : 0(0 size) total buffers - 0(0 size) used buffers - 1/7 (recycle/alloc) - 2/4 (fetch/transfer)
+12-02 15:00:23.799   470  8610 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 1
+12-02 15:00:23.800   477   824 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 0
+12-02 15:00:24.799   470  8610 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 0
+12-02 15:00:24.908  5175  5258 I Nearby  : [MBleClient] Start ble scanning from NearbyDirect:BluetoothAdapterWrapper, context tag = nearby_messages [CONTEXT service_id=49 ]
+12-02 15:00:24.908  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:24.910  9783  9849 D BtGatt.GattService: stopScan() - queue size =3
+12-02 15:00:24.911  9783  9849 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:24.911  9783  9849 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:24.912  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:24.912  9783  9849 D BtGatt.GattService: unregisterScanner() - scannerId=1
+12-02 15:00:24.912  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:1
+12-02 15:00:24.913  5175  5258 I Nearby  : [MBleClient] M hardware scan: 1 clients, scanMode= OPPORTUNISTIC, filters size = 5 [CONTEXT service_id=49 ]
+12-02 15:00:24.913  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:24.913  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:24.913  9783  9849 D BtGatt.GattService: registerScanner() - UUID=ef31c5a8-3d70-414f-afdb-a37394e86c9b
+12-02 15:00:24.914  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:24.914  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:24.914  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:24.915  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:24.915  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:24.915  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:24.915  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=ef31c5a8-3d70-414f-afdb-a37394e86c9b, scannerId=1, status=0
+12-02 15:00:24.915  5175  5483 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=1 mScannerId=0
+12-02 15:00:24.916  9783  9898 D BtGatt.GattService: start scan with filters
+12-02 15:00:24.916  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:24.916  9783  9898 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=224, mManufacturerData=[0, 0, 0], mManufacturerDataMask=[0, 0, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fef3-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000feaa-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fea0-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=76, mManufacturerData=[2, 21], mManufacturerDataMask=[-1, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null]])
+12-02 15:00:24.917  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:24.917  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:24.917  9783  9898 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:24.917  9783  9898 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:24.917  9783  9898 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:24.917  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:24.918  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:24.918  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:24.919  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:24.919  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:24.919  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:24.919  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=2
+12-02 15:00:24.920  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:25.008  5175  5264 I NearbySharing: FastInitiation warming period has ended [CONTEXT service_id=194 ]
+12-02 15:00:25.009   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 15:00:25.058  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:25.059  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:25.059  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=INTERNAL_DOWNGRADE_SCAN, intReq=true, scanning=true, scanAllowed=true, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:25.059  5175  5299 I NearbyDiscovery: FastPairScanner: Stopping scan [CONTEXT service_id=265 ]
+12-02 15:00:25.059  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:25.061  9783  9898 D BtGatt.GattService: stopScan() - queue size =3
+12-02 15:00:25.061  9783  9898 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:25.061  9783  9898 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:25.061  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:25.061  9783  9843 D BtGatt.ScanManager: stop gattClientScanNative
+12-02 15:00:25.062  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:25.062  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:193 unregister_client: Client unregistered
+12-02 15:00:25.062  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:197 unregister_client: Cancelled address rotation alarm
+12-02 15:00:25.062  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:25.062  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:25.062  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:25.062  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:25.062  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:25.062  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:25.062  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=2
+12-02 15:00:25.062  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue empty, scan stopped
+12-02 15:00:25.063  9783  9898 D BtGatt.GattService: unregisterScanner() - scannerId=3
+12-02 15:00:25.064  9783  9898 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:3
+12-02 15:00:25.064  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:25.064  5175  5299 I NearbyDiscovery: FastPairScanner: Start scanning internally in LOW_POWER_SCANNING [CONTEXT service_id=265 ]
+12-02 15:00:25.064  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:25.065  9783  9849 D BtGatt.GattService: registerScanner() - UUID=05486409-d79a-41ed-bb75-eed58a17211f
+12-02 15:00:25.065  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:25.066  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=05486409-d79a-41ed-bb75-eed58a17211f, scannerId=3, status=0
+12-02 15:00:25.066  5175  5483 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=3 mScannerId=0
+12-02 15:00:25.066  9783  9849 D BtGatt.GattService: start scan with filters
+12-02 15:00:25.067  9783  9849 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fff6-0000-1000-8000-00805f9b34fb, mServiceData=[0], mServiceDataMask=[0], mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fe2c-0000-1000-8000-00805f9b34fb, mServiceData=[0], mServiceDataMask=[0], mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null]])
+12-02 15:00:25.068  9783  9849 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp 1 scanModeUsed 1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:25.068  9783  9849 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:25.068  9783  9849 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:25.068  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:25.068  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(268)] ScanFilterEnable in shim layer
+12-02 15:00:25.069  5175  5299 I NearbyDiscovery: FastPairScanner: Starting LOW_POWER_SCANNING scanning [CONTEXT service_id=265 ]
+12-02 15:00:25.069  9783  9831 D BtGatt.GattService: onScanFilterEnableDisabled() - clientIf=3, status=0, action=1
+12-02 15:00:25.069  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:25.069  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:25.069  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=3, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:25.070  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:25.070  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:25.070  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:25.070  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:25.070  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:25.070  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:25.070  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=3, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:25.070  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:25.070  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:25.070  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:25.070  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:25.071  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:25.071  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:25.071  9783  9843 D BtGatt.ScanManager: start gattClientScanNative from startRegularScan()
+12-02 15:00:25.071  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer started
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:175 register_client: Scheduled address rotation for first client registered
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:178 register_client: Client registered
+12-02 15:00:25.071  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=3
+12-02 15:00:25.071  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:25.071  9783  9843 D BtGatt.ScanManager: Start gattClientScanNative with old scanMode -1 new scanMode 1 ( in MS: 730 / 183, in scan unit: 1168 / 292 ) [ScanClient scanModeApp 1 scanModeUsed 1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:25.071  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(346)] SetScanParameters in shim layer
+12-02 15:00:25.071  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer started
+12-02 15:00:25.071  9783  9843 D BtGatt.ScanManager: apply scan timeout (300000)to scannerId 3
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:193 unregister_client: Client unregistered
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:197 unregister_client: Cancelled address rotation alarm
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:175 register_client: Scheduled address rotation for first client registered
+12-02 15:00:25.071  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:178 register_client: Client registered
+12-02 15:00:25.072  9783  9831 D BtGatt.GattService: onScanParamSetupCompleted : 0
+12-02 15:00:28.014   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 15:00:28.658  5283  5283 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.auth.cryptauth.cryptauthservice.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-02 15:00:29.384  1666  2555 I WorkerManager: dispose()
+12-02 15:00:29.384  1666  2555 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-02 15:00:30.343   826   826 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-02 15:00:33.246   519  2154 D WifiNl80211Manager: Scan result ready event
+12-02 15:00:33.247   519  2154 D WifiNative: Scan result ready event
+12-02 15:00:37.024   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 15:00:40.343   826   826 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-02 15:00:45.204 10204 10227 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-02 15:00:45.209  5283 12819 I Authzen : [DeviceStateSyncManager] The server is in sync with current state. Nothing to do
+12-02 15:00:46.039   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 15:00:49.044   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 15:00:50.343   826   826 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-02 15:00:52.049   826   826 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-02 15:00:53.246   519  2154 D WifiNl80211Manager: Scan result ready event
+12-02 15:00:53.247   519  2154 D WifiNative: Scan result ready event
+12-02 15:01:00.003  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 15:01:00.004  1555  2010 I AiAiEcho: EchoTargets:
+12-02 15:01:00.004  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 15:01:00.004  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 15:01:00.004  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-02 15:01:00.022   826   826 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 15:01:00.024   826   883 D EGL_emulation: app_time_stats: avg=39670.49ms min=39670.49ms max=39670.49ms count=1
+12-02 15:01:00.344   826   826 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-02 15:01:03.966 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@67c7676 in: DESTROYED
+12-02 15:01:03.967 10656 10656 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 15:01:03.968 10656 10656 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@1c69ac6
+12-02 15:01:03.973   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 15:01:03.979  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1025, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@24883a
+12-02 15:01:03.984 11733 11741 D StrictMode: StrictMode policy violation: android.os.strictmode.SqliteObjectLeakedViolation: Finalizing a Cursor that has not been deactivated or closed. database = /data/user/0/com.android.providers.contacts/databases/contacts2.db, table = raw_contacts, query = SELECT contacts_view._id AS _id, contacts_view.display_name AS display_name, contacts_view.photo_thumb_uri AS photo_thumb_uri, data1 AS number, data2 AS type, data3 AS label, contacts_view.lookup AS lookup FROM raw_contacts JOIN view_contacts as contacts_view ON (contacts_view._id = raw_contacts.contact_id) JOIN (SELECT data_id,normalized_number FROM phone_lookup WHERE (phone_lookup.min_match = '7654321')) AS lookup ON lookup.data_id=data._id JOIN data ON data.raw_contact_id=raw_contacts._id WHERE (PHONE_NUMBERS_EQUAL(data.data1, '+15551234567', 0, 7)) ORDER BY  length(lookup.normalized_number) DESC
+12-02 15:01:03.984 11733 11741 D StrictMode: 	at android.os.StrictMode.onSqliteObjectLeaked(StrictMode.java:2222)
+12-02 15:01:03.984 11733 11741 D StrictMode: 	at android.database.sqlite.SQLiteCursor.finalize(SQLiteCursor.java:282)
+12-02 15:01:03.984 11733 11741 D StrictMode: 	at java.lang.Daemons$FinalizerDaemon.doFinalize(Daemons.java:339)
+12-02 15:01:03.984 11733 11741 D StrictMode: 	at java.lang.Daemons$FinalizerDaemon.processReference(Daemons.java:324)
+12-02 15:01:03.984 11733 11741 D StrictMode: 	at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:300)
+12-02 15:01:03.984 11733 11741 D StrictMode: 	at java.lang.Daemons$Daemon.run(Daemons.java:145)
+12-02 15:01:03.984 11733 11741 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 15:01:03.986   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:01:03.997 11733 11741 D StrictMode: StrictMode policy violation: android.os.strictmode.LeakedClosableViolation: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.os.StrictMode$AndroidCloseGuardReporter.report(StrictMode.java:1994)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at dalvik.system.CloseGuard.warnIfOpen(CloseGuard.java:336)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.AbstractCursor.finalize(AbstractCursor.java:531)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.sqlite.SQLiteCursor.finalize(SQLiteCursor.java:291)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at java.lang.Daemons$FinalizerDaemon.doFinalize(Daemons.java:339)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at java.lang.Daemons$FinalizerDaemon.processReference(Daemons.java:324)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:300)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at java.lang.Daemons$Daemon.run(Daemons.java:145)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 15:01:03.997 11733 11741 D StrictMode: Caused by: java.lang.Throwable: Explicit termination method 'AbstractCursor.close' not called
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.AbstractCursor.<init>(AbstractCursor.java:227)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.AbstractWindowedCursor.<init>(AbstractWindowedCursor.java:39)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.sqlite.SQLiteCursor.<init>(SQLiteCursor.java:98)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:52)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1714)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:592)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.doQuery(ContactsProvider2.java:7543)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.queryLocal(ContactsProvider2.java:7249)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.queryCorpLookupIfNecessary(ContactsProvider2.java:7728)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.queryLookupEnterprise(ContactsProvider2.java:7867)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.queryPhoneLookupEnterprise(ContactsProvider2.java:7838)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.queryLocal(ContactsProvider2.java:7172)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.queryDirectoryIfNecessary(ContactsProvider2.java:5883)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.queryInternal(ContactsProvider2.java:5728)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at com.android.providers.contacts.ContactsProvider2.query(ContactsProvider2.java:5673)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1692)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.content.ContentProvider$Transport.query(ContentProvider.java:292)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.content.ContentProviderNative.onTransact(ContentProviderNative.java:107)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.os.Binder.execTransactInternal(Binder.java:1339)
+12-02 15:01:03.997 11733 11741 D StrictMode: 	at android.os.Binder.execTransact(Binder.java:1275)
+12-02 15:01:03.998   519  2697 W InputManager-JNI: Input channel object '8acb3f1 com.pim.app/com.pim.app.recording.RecordingProbeActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:01:04.008  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 15:01:04.014  1666  2384 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-02 15:01:04.018 10656 10679 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@dbf36dd]
+12-02 15:01:04.027 10656 10679 I TestRunner: finished: actualCaptureSurvivesBackgroundAndScreenOffThenFinalizesPlayableWav(com.pim.app.recording.RecordingCaptureTest)

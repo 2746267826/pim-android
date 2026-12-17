@@ -1,0 +1,65 @@
+12-03 02:18:17.546 11222 11240 I TestRunner: started: vibrateToSilentAlsoSetsInternalRingerSilent(com.pim.app.mute.EventMutePlatformTest)
+12-03 02:18:17.546   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.546   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.546   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.549   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.549   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.549   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.549   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.561   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.561   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.561   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.561   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.563 11222 11240 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-03 02:18:17.600   831  1128 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-03 02:18:17.605   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.605   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.606   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.606   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.606   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.607   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.607   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.607   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.608   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.608   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.609   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.609   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.610   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.610   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.610   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.610   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.620   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 02:18:17.622   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 02:18:17.623   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-03 02:18:17.627   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 02:18:17.631   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.631   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.632   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.632   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.632   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.632   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.633   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.633   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.634   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.635   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.638   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.638   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.641   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.641   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.642   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.642   395  3443 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.644   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 02:18:17.645   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 02:18:17.646   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 02:18:17.646   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 02:18:17.646   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 02:18:17.654   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 02:18:17.654   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 02:18:17.960   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 02:18:17.962   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 02:18:17.971   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.975   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.976   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.977   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.979   395  1663 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 02:18:17.980 11222 11240 I TestRunner: finished: vibrateToSilentAlsoSetsInternalRingerSilent(com.pim.app.mute.EventMutePlatformTest)

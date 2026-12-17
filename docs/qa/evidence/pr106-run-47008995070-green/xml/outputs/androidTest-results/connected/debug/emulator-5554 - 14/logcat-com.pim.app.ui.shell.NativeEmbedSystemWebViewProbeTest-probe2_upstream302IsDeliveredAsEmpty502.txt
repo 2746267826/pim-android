@@ -1,0 +1,60 @@
+12-03 01:24:51.640 11224 11243 I TestRunner: started: probe2_upstream302IsDeliveredAsEmpty502(com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest)
+12-03 01:24:51.647 11224 11243 D TrafficStats: tagSocket(106) with statsTag=0xffffffff, statsUid=-1
+12-03 01:24:51.656   521  2643 D ConnectivityService: requestNetwork for uid/pid:10194/11224 activeRequest: null callbackRequest: 840 [NetworkRequest [ REQUEST id=841, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 01:24:51.657   521   764 D ConnectivityService: NetReassign [841 : null → 100] [c 0] [a 0] [i 1]
+12-03 01:24:51.657   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=841, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 01:24:51.657   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=841, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 01:24:51.657   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=841, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 01:24:51.657   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=841, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 01:24:51.659   521   764 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-03 01:24:51.661   521   551 I libprocessgroup: Successfully killed process cgroup uid 10139 pid 10414 in 0ms
+12-03 01:24:51.664   977   977 I Zygote  : Process 14497 exited cleanly (0)
+12-03 01:24:51.666   521  2641 E IPCThreadState: Binder transaction failure: 1699007/29189/-3
+12-03 01:24:51.667   134   134 W lowmemorykiller: Failed to open /proc/14497/oom_score_adj; errno=2: process 14497 might have been killed
+12-03 01:24:51.676   335   335 I Zygote  : Process 10414 exited due to signal 9 (Killed)
+12-03 01:24:51.678   521   764 D ConnectivityService: releasing NetworkRequest [ REQUEST id=461, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ] (release request)
+12-03 01:24:51.678   521   764 D ConnectivityService: releasing NetworkRequest [ REQUEST id=463, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ] (release request)
+12-03 01:24:51.684   521   551 I libprocessgroup: Successfully killed process cgroup uid 99061 pid 14497 in 0ms
+12-03 01:24:51.688 11224 11945 W PimWebView: embed-proxy skip origin=http://127.0.0.1:53279 path=/embed/android/today
+12-03 01:24:51.694   521   764 D ConnectivityService: releasing NetworkRequest [ REQUEST id=468, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ] (release request)
+12-03 01:24:51.694   521   764 D ConnectivityService: releasing NetworkRequest [ REQUEST id=470, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ] (release request)
+12-03 01:24:51.695 10801 10801 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 1
+12-03 01:24:51.695 10801 10801 D MediaPlayerList: onActiveSessionsChanged: controller: com.google.android.googlequicksearchbox
+12-03 01:24:51.696 11224 14525 D TrafficStats: tagSocket(156) with statsTag=0xffffffff, statsUid=-1
+12-03 01:24:51.697 10801 10801 I MediaPlayerList: sendMediaUpdate: Creating a one item queue for a player with no queue
+12-03 01:24:51.698 10801 10801 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=38545, actions=2409991, custom actions=[Action:mName='Rewind 10 seconds, mIcon=2131234345, mExtras=null, Action:mName='Fast forward 30 second, mIcon=2131234125, mExtras=null, Action:mName='Skip to next episode, mIcon=2131234405, mExtras=null], active item id=-1, error=null}
+12-03 01:24:51.698 10801 10801 D AvrcpTargetJni: sendMediaUpdateNative
+12-03 01:24:51.698 10801 10801 I bt_stack: [INFO:avrcp_service.cc(515)] virtual void bluetooth::avrcp::AvrcpService::SendMediaUpdate(bool, bool, bool) track_changed=0 :  play_state=0 :  queue=0
+12-03 01:24:51.698 10801 10801 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 1
+12-03 01:24:51.698 10801 10801 D MediaPlayerList: onActiveSessionsChanged: controller: com.google.android.googlequicksearchbox
+12-03 01:24:51.700   977   977 D Zygote  : Forked child process 14529
+12-03 01:24:51.702   334 14530 I resolv  : GetHostByAddrHandler::run: {100 100 100 983140 10194 0}
+12-03 01:24:51.702 10801 10801 I MediaPlayerList: sendMediaUpdate: Creating a one item queue for a player with no queue
+12-03 01:24:51.702 10801 10801 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=38545, actions=2409991, custom actions=[Action:mName='Rewind 10 seconds, mIcon=2131234345, mExtras=null, Action:mName='Fast forward 30 second, mIcon=2131234125, mExtras=null, Action:mName='Skip to next episode, mIcon=2131234405, mExtras=null], active item id=-1, error=null}
+12-03 01:24:51.706 10801 10801 W MediaControlGattService: Feature PLAYER_NAME(BIT 1) support: true
+12-03 01:24:51.706 10801 10801 W MediaControlGattService: Feature PLAYER_NAME(BIT 1) support: true
+12-03 01:24:51.706 10801 10801 W MediaControlGattService: Feature MEDIA_STATE(BIT 17) support: true
+12-03 01:24:51.710 14529 14529 I cessService0:34: Using CollectorTypeCC GC.
+12-03 01:24:51.710 14529 14529 W cessService0:34: Unexpected CPU variant for x86: x86_64.
+12-03 01:24:51.710 14529 14529 W cessService0:34: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 01:24:51.713 14529 14529 E cessService0:34: Not starting debugger since process cannot load the jdwp agent.
+12-03 01:24:51.734 14529 14529 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 99062; state: ENABLED
+12-03 01:24:51.734 14529 14529 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 99062; state: ENABLED
+12-03 01:24:51.737 14529 14529 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-03 01:24:51.738 14529 14529 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:34
+12-03 01:24:51.740 14529 14529 W SystemServiceRegistry: No service published for: virtualdevice
+12-03 01:24:51.740 14529 14529 I cr_ChildProcessService: Creating new ChildProcessService pid=14529
+12-03 01:24:51.746 14529 14542 I cr_LibraryLoader: Successfully loaded native library
+12-03 01:24:51.746 14529 14542 I cr_CachingUmaRecorder: Flushed 2 samples from 2 histograms.
+12-03 01:24:51.748 14529 14542 W SystemServiceRegistry: No service published for: uimode
+12-03 01:24:51.793 11224 11945 D TrafficStats: tagSocket(132) with statsTag=0xffffffff, statsUid=-1
+12-03 01:24:51.794 11224 14525 D TrafficStats: tagSocket(133) with statsTag=0xffffffff, statsUid=-1
+12-03 01:24:51.809   334 14554 I resolv  : GetHostByAddrHandler::run: {100 100 100 983140 10194 0}
+12-03 01:24:51.812 11224 11945 W PimWebView: embed-proxy status_not_deliverable origin=http://127.0.0.1:53279 path=/api/v1/mobile/location/analytics/overview
+12-03 01:24:51.815 11224 11224 W PimWebView: SubresourceHttpError http://127.0.0.1:53279/api/v1/mobile/location/analytics/overview 502 Bad Gateway
+12-03 01:24:51.819 11224 11945 W PimWebView: embed-proxy skip origin=http://127.0.0.1:53279 path=/favicon.ico
+12-03 01:24:51.821   334 14555 I resolv  : GetHostByAddrHandler::run: {100 100 100 983140 10194 0}
+12-03 01:24:51.823 11224 11224 W PimWebView: SubresourceHttpError http://127.0.0.1:53279/favicon.ico 404 Client Error
+12-03 01:24:52.005   831   831 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-03 01:24:52.077 11224 11243 I EmbedProbe: probe2 status=502 bodyLength=0 error=
+12-03 01:24:52.081 11224 11243 I TestRunner: finished: probe2_upstream302IsDeliveredAsEmpty502(com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest)

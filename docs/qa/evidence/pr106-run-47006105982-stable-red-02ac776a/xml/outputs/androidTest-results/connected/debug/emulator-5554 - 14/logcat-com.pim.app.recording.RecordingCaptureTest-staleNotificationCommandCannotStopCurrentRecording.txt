@@ -1,0 +1,264 @@
+12-03 00:58:35.802 11124 11142 I TestRunner: started: staleNotificationCommandCannotStopCurrentRecording(com.pim.app.recording.RecordingCaptureTest)
+12-03 00:58:35.803 11124 11142 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-03 00:58:35.803 11124 11142 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-03 00:58:35.812   521  2641 I ImeTracker: com.google.android.apps.nexuslauncher:e086dc35: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:58:35.813   521  2641 I ImeTracker: com.google.android.apps.nexuslauncher:e086dc35: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:58:35.813  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:58:35.816  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:58:35.817  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 00:58:35.817  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:58:35.817  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:58:35.824 13931 13983 W .apps.messaging: Accessing hidden field Ljava/util/Collections$SynchronizedCollection;->mutex:Ljava/lang/Object; (max-target-o, reflection, denied)
+12-03 00:58:35.824 11124 11142 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@94e921]
+12-03 00:58:35.828 11124 11142 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 00:58:35.833  1605  1605 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.USER_PRESENT flg=0x24200010 }
+12-03 00:58:35.834 11198 11198 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@52962ae
+12-03 00:58:35.835   521  2050 W InputManager-JNI: Input channel object '7530eab com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:58:35.837 13931 13983 W .apps.messaging: Accessing hidden method Ljava/util/Collections$SynchronizedSet;-><init>(Ljava/util/Set;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+12-03 00:58:35.837 13931 13983 W .apps.messaging: Accessing hidden method Ljava/util/Collections$SynchronizedCollection;-><init>(Ljava/util/Collection;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+12-03 00:58:35.843  1076  1076 D SearchTargetUtil:  query= size=15
+12-03 00:58:35.844  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=aurora forecast thursday friday us,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=aurora forecast thursday friday us searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: c9758939-ca0f-46af-b0ba-207e91933393
+12-03 00:58:35.844  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=college football playoff cfp rankings,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=college football playoff cfp rankings searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: dadcc701-be13-471f-84ec-0172cb292ce1
+12-03 00:58:35.844  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=youtube recaps,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=youtube recaps searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 968b3265-144c-4195-8e4d-5d5e3d8774b6
+12-03 00:58:35.844  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=druski netflix,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=druski netflix searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 60d40b0a-6f24-45d2-9d36-590bb42f58b1
+12-03 00:58:35.845  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=israeli elections netanyahu,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=israeli elections netanyahu searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 025cb223-567a-46e0-b05a-3518350fe9c6
+12-03 00:58:35.845  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=social security retirement age law,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=social security retirement age law searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 9a686a04-f950-45f7-a562-1a3485af53cc
+12-03 00:58:35.845  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nyt connections hints,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=nyt connections hints searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 4da5dbe4-3ca0-4552-a2a3-81defafa9c8e
+12-03 00:58:35.845  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ohio election results,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=ohio election results searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 53d71e61-2711-4560-b3e9-79986f4a308e
+12-03 00:58:35.845  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ios 27.3 beta 3,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=ios 27.3 beta 3 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: cd72faa8-d86b-4a61-bcb0-a7d3c73276c5
+12-03 00:58:35.846  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ny giants news,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=ny giants news searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 5b69016f-e57d-406d-b96b-4280c6f5085c
+12-03 00:58:35.846  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=bath and body works candle day 2026,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=bath and body works candle day 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 59073986-8e36-47d1-b8d5-8e1d9fda246d
+12-03 00:58:35.846  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=apple music replay 2026,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=apple music replay 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 9368d6a1-8326-42f0-a3ad-ad5020268a46
+12-03 00:58:35.846  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=pope leo sspx,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=pope leo sspx searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 10b08a44-18c7-4b77-a2db-3386c2446521
+12-03 00:58:35.846  1076  1076 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAcAAABBAMBAAAAAAAAAAAAAAAFAwQGBwECCAD/xAAzEAACAQIEBAIHCQEAAAAAAAABAgMEEQAFEiEGEzFBUXEUIjJhgaGxBxYjJVNjgpGyFf/EABgBAAMBAQAAAAAAAAAAAAAAAAECAwQA/8QAHhEAAQQDAAMAAAAAAAAAAAAAAQACAxESITEiQfD/2gAMAwEAAhEDEQA/AIDyh/z4GP62n548lMGme/bUMKxnVw4kvhVgfPC9IBLJP2Ks3TyxivqNIVChblH3HGeHyBnURGw5q/XG9IuqOPfcMQf6xjIl057GP3k+uHvqIC6PpVBeNgwPqnvh03st5Y1gjURrYLe3bHpGsMXHFy50p2UcKTJ3WsQjGnoMtTVTyU7VOuBi/KhuS403NwN+gwnSyL93qtD19IQjEnyFZGqqqDLabmVcsQ1SqrMdDCxNj7I3tfv8cZS7Ak/elWOIycQTlyRw061ELwyrFCSjqVaxXYm++/XA2h/Dz0oT7Mq74m1VknENZmMFLLlQliCrG1SUIdVG4GrULgX7g2xG8uyOSozH0p5Gijchrsh2+WCHB1lF0LmmuroOCy8pgLfhknFXVn2p1JlmWDL4uUHZUZnNyAbXwXzrjhMqpbQtz51jIChbL8TisMvjSsoxKLAuxYgdiTfFcrGlwjIO0Ngb8pqh25qnE44Wo3rs7mGo3jplkQAE6ipWw6bA3674CH7N+IipRJKPQSCTzXA/zhyKKuy6pdnqqijCjlGWKVg1he5Og3tsNreGM7pGWKKrDA4g3qlYGSZPLlVZBM6qwpUItqdnZNKrc+oN9KX7b7Xtc4qTJa7M6pEEdTK2gLqHMJv/AB6n4DBqhnzBs1pg+Y1skTSe3JUzWPrbbE+GG2TcJVlEzR8QxyUUToNDoUk1EdRsTbtucM6RoByTsidYx3aSqDUZtmLxyaVVbK2oFL+V7e/BThykpauX0Gn5asR6i6QNR8AR3wnSZHkEUpMdTXxF5VK8y0vM67DSi6dz1JwxyjJuIqKqhnOVVSvGwYELexHlhRIxw8SnLHsPmF//2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=bourbon whiskey,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=Bourbon whiskey searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 7b5ed7cf-df0d-4876-b52d-5e05b94ef117
+12-03 00:58:35.846  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nfl playoff picture,group_id=web462460,response_id=716f8ff7-6037-478c-8425-eee699273f8f,support_query_builder=false,} searchAction=nfl playoff picture searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 36a2decb-4ffc-4473-a898-50e3b6e99c27
+12-03 00:58:35.853  1716  2380 I BistoSettingsListener: listener created
+12-03 00:58:35.860   831   887 D SplashScreenView: Build android.window.SplashScreenView{2523ae1 V.E...... ......ID 0,0-0,0}
+12-03 00:58:35.860   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:58:35.860   831   887 D SplashScreenView: Branding: view: android.view.View{5f9d006 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:58:35.862 13931 13931 I cjbs    : SslGuard completed installation.
+12-03 00:58:35.864 13931 13931 I Bugle   : BugleApplicationBase: Bugle version: messages.android_20230529_03_rc01_alldpi.x86_64.phone
+12-03 00:58:35.865 13931 13931 I Bugle   : DarkModeManager: setDarkMode: -1
+12-03 00:58:35.874 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@fd9a32a in: PRE_ON_CREATE
+12-03 00:58:35.874 11124 11124 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 00:58:35.887 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@fd9a32a in: CREATED
+12-03 00:58:35.887 11124 11124 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.recording.RecordingProbeActivity@fd9a32a
+12-03 00:58:35.890 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@fd9a32a in: STARTED
+12-03 00:58:35.890 11124 11124 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@fd9a32a
+12-03 00:58:35.893 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@fd9a32a in: RESUMED
+12-03 00:58:35.894 11124 11124 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.recording.RecordingProbeActivity@fd9a32a
+12-03 00:58:35.898 11124 11124 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 00:58:35.915  4786  4935 I BugleRcsEngine: [86] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 00:58:35.920 13931 13988 W BugleDatabase: DatabaseWrapperSlowdown: ****Database Slowdown applied with pre/post slowdown times (milliseconds) of: 0 0
+12-03 00:58:35.928 13931 13988 I Bugle   : Initializing EmojiCompat
+12-03 00:58:35.928 13931 13988 I CarrierServices: [54] bqbp.b: Initializing Carrier Services Library.
+12-03 00:58:35.940  5198  5514 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-03 00:58:35.940  5198  5514 I FontLog : Query [Noto Color Emoji Compat] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-03 00:58:35.945  5198  5514 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-03 00:58:35.945  5198  5514 I FontLog : Pulling font file for id = 20, cache size = 6 [CONTEXT service_id=132 ]
+12-03 00:58:35.947  5198  5514 I FontLog : Pulling font file for id = 20, cache size = 6 [CONTEXT service_id=132 ]
+12-03 00:58:35.947   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 00:58:35.949   521   538 I ActivityTaskManager: Displayed com.pim.app/.recording.RecordingProbeActivity for user 0: +94ms
+12-03 00:58:35.950  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 00:58:35.950  1076  9818 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb340464880 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 00:58:35.956   521   534 I ImeTracker: com.pim.app:35a5f863: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:58:35.956   521   534 I ImeTracker: com.pim.app:35a5f863: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:58:35.959  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:58:35.959  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:58:35.960  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 00:58:35.960  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:58:35.960  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:58:35.965   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ef47c60
+12-03 00:58:35.966   521  1744 W InputManager-JNI: Input channel object '598f647 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 00:58:35.967 13931 13991 I Bugle   : DatabaseHelperBasic: sqlite version is 3.39.2
+12-03 00:58:35.976  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:53c32f07: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 00:58:35.977  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:53c32f07: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-03 00:58:35.980  1716 10980 I PBSessionCacheImpl: Deleted sessionId[7548844052605839] from persistence.
+12-03 00:58:35.981  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 00:58:35.985 13931 13988 I CarrierServices: [54] bqbp.a: Initializing Carrier Services Logging.
+12-03 00:58:35.986 13931 13988 I LogSaver: LogSaver new instance with filename: carrier_services
+12-03 00:58:35.994 13931 13988 I BugleBackup: Registering preference change listener for "bugle".
+12-03 00:58:35.995 13931 13991 D CompatibilityChangeReporter: Compat change id reported: 247079863; UID 10130; state: ENABLED
+12-03 00:58:35.998 13931 13991 W BugleRcs: couldn't get package info for carrier services package with name com.google.android.ims
+12-03 00:58:35.998 13931 13991 W BugleRcs: android.content.pm.PackageManager$NameNotFoundException: com.google.android.ims
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at beuw.<init>(PG:6)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at beuw.a(PG:1)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at atgv.d(PG:5)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at aaqb.run(PG:2)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at cnpl.run(PG:1)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at ctfw.a(PG:1)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at ctet.run(PG:4)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at ctfx.run(PG:1)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at bxfd.run(PG:1)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at bxef.run(PG:2)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:58:35.998 13931 13991 W BugleRcs: 	at bxfj.run(PG:5)
+12-03 00:58:36.004   395 14002 I AudioFlinger: AudioFlinger's thread 0x72d6cb525bb0 tid=14002 ready to run
+12-03 00:58:36.012   395 14002 D audioserver: FGS Logger Transaction failed
+12-03 00:58:36.012   395 14002 D audioserver: -129
+12-03 00:58:36.012   395 14002 D audioserver: FGS Logger Transaction failed
+12-03 00:58:36.012   395 14002 D audioserver: -129
+12-03 00:58:36.013   343   367 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-03 00:58:36.014   395  1830 D audioserver: FGS Logger Transaction failed
+12-03 00:58:36.014   395  1830 D audioserver: -129
+12-03 00:58:36.016 13931 13991 I Bugle   : TelephonyManagerFactory: Returning per-subscription TelephonyManager (>= N) subscription{id:1}
+12-03 00:58:36.052  5198 11112 W BpBinder: Large outgoing transaction of 379924 bytes, interface descriptor , code 4
+12-03 00:58:36.061 13931 13931 D CompatibilityChangeReporter: Compat change id reported: 119147584; UID 10130; state: ENABLED
+12-03 00:58:36.079 13931 13991 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-03 00:58:36.081 13931 13988 W BugleRcsEngine: [54] bpxc.w: Unable to send diagnostic log
+12-03 00:58:36.081 13931 13980 I BugleRcsEngine: [48] bptz.run: SystemBindingManager: SystemBinding enabled: true
+12-03 00:58:36.081 13931 13991 I BugleTransport: onBuglePhenotypeFlagChanged: kicking off updateActiveTransport
+12-03 00:58:36.082 13931 13980 I BugleRcsEngine: [48] bpua.b: System Binding updated
+12-03 00:58:36.082 13931 13988 W BugleRcsEngine: [54] bpxc.w: Unable to send diagnostic log
+12-03 00:58:36.085 13931 13988 I BugleRcsEngine: [54] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 00:58:36.085 13931 13992 I BugleRcsEngine: [56] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 00:58:36.087 13931 13992 W BugleAction: Failed to get msisdn from Bugle
+12-03 00:58:36.087 13931 13991 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10130; state: ENABLED
+12-03 00:58:36.087 13931 13984 W BugleRcsEngine: [50] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-03 00:58:36.087 13931 13984 I BugleRcsEngine: [50] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 00:58:36.088 13931 13984 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability configuration availability and enabled status: simId: redacted-pii:sim_id[chars:20,last3:897], SipConnectionType: DUAL_REG, isConfigurationAvailableAndEnabled: false
+12-03 00:58:36.088 13931 13984 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateRcsAvailability, currentAvailability: 1, newAvailability: 9, hint: NO_HINT
+12-03 00:58:36.088 13931 13992 W BugleAction: Failed to get msisdn from RcsProfileService
+12-03 00:58:36.088 13931 13992 W BugleAction: cksi: Jibe SDK Service not available. Is the Jibe SDK service running? Did you call connect() and wait for the notification before calling an API function?
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at cksa.b(PG:2)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.g(PG:1)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.getMsisdn(PG:3)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at awsw.aj(PG:17)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at awsw.z(PG:2)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at aule.k(PG:1)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at aulc.call(Unknown Source:2)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at cnsg.a(PG:1)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at cnpm.a(PG:3)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at ctfv.a(PG:1)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at ctet.run(PG:4)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at ctfx.run(PG:1)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at bxfd.run(PG:1)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at bxef.run(PG:2)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:58:36.088 13931 13992 W BugleAction: 	at bxfj.run(PG:5)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: cpwb: FULL
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at bdvp.a(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at bgit.<init>(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:58:36.091 13931 13992 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-03 00:58:36.091 13931 13992 I Bugle   : TelephonyManagerFactory: Returning per-subscription TelephonyManager (>= N) subscription{id:-1}
+12-03 00:58:36.092 13931 13992 I BugleBackup: Registering preference change listener for "buglesub_-1".
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: cpwb: FULL
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at bgit.<init>(PG:2)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:58:36.092 13931 13992 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-03 00:58:36.092 13931 14010 I BugleTransport: isChatAvailable: RcsAvailability is DISABLED_SIM_ABSENT (RCS is disabled due to SIM absent)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: cpwb: FULL
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at awsw.ai(PG:18)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 00:58:36.093 13931 13992 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-03 00:58:36.093 13931 13992 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-03 00:58:36.093 13931 13992 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-03 00:58:36.093 13931 13992 W Bugle   : SubscriptionUtilsAsOfLMR1: getSelfRawNumber: subInfo is null for subscription{id:-1}
+12-03 00:58:36.095 13931 13992 I BugleBackup: Registering preference change listener for "buglesub_1".
+12-03 00:58:36.095 13931 13992 W BugleAction: No default number, returning empty msisdn
+12-03 00:58:36.096 13931 14010 I BugleTransport: updateActiveTransport: refreshing chat transport
+12-03 00:58:36.097 13931 14010 I BugleTransport: Tachygram is disabled because the RCS Configuration is empty [CONTEXT ratelimit_period="5 SECONDS" ]
+12-03 00:58:36.097 13931 14010 I BugleTransport: Enabled chat transport is TRANSPORT_RCS [CONTEXT group_by="TRANSPORT_RCS" ratelimit_period="5 SECONDS" ]
+12-03 00:58:36.097 13931 14010 I BugleTransport: refreshChatTransport: isChatAvailable: false, enabledTransport: 1, configuration: <empty>
+12-03 00:58:36.103 13931 13992 I RcsClientLib: Connecting RcsEngineLifecycleService
+12-03 00:58:36.103 13931 13992 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-03 00:58:36.103 13931 13992 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-03 00:58:36.105 13931 13992 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleService connected
+12-03 00:58:36.106  4786  4909 I BugleRcsEngine: [72] RcsEngineImpl.triggerStopRcsStack: RcsEngineImpl[DUAL_REG]:[a239923c-7326]: triggerStopRcsStack for msisdn:redacted-pii:phone_number[chars:0,last2:]
+12-03 00:58:36.106  4786  4935 I BugleRcsEngine: [86] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[a239923c-7326]>Handler: handleMessage processing message:[STOP_RCS_STACK] with [non-null]:RcsEngineImpl reference
+12-03 00:58:36.107  4786  4935 I BugleRcsEngine: [86] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[a239923c-7326]>Handler: RCS engine STOP RCS stack
+12-03 00:58:36.107  4786  4935 W BugleRcsEngine: [86] RcsEngineImpl.e: RcsEngineImpl[DUAL_REG]:[a239923c-7326]: imsModule is null, shutdown not required
+12-03 00:58:36.107  4786  4935 I BugleRcsEngine: [86] RcsEngineImpl.stopRcsStackInternal: RcsEngineImpl[DUAL_REG]:[a239923c-7326]: skipping imsModule.stop
+12-03 00:58:36.107  4786  4935 I BugleRcsEngine: [86] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[a239923c-7326]>Handler: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference
+12-03 00:58:36.108 13931 13999 I RcsClientLib: Disconnecting RcsEngineLifecycleService
+12-03 00:58:36.109  4786  4935 I BugleRcsEngine: [86] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 00:58:36.204  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 00:58:36.204  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 00:58:36.232  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 00:58:36.232  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 00:58:36.457   831   899 D EGL_emulation: app_time_stats: avg=78.66ms min=13.19ms max=226.22ms count=13
+12-03 00:58:36.466   395 14002 D audioserver: FGS Logger Transaction failed
+12-03 00:58:36.466   395 14002 D audioserver: -129
+12-03 00:58:36.466   343  1257 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-03 00:58:36.482   395   411 D audioserver: FGS Logger Transaction failed
+12-03 00:58:36.482   395   411 D audioserver: -129
+12-03 00:58:36.517   831   887 D SplashScreenView: Build android.window.SplashScreenView{bcb294 V.E...... ......ID 0,0-0,0}
+12-03 00:58:36.517   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:58:36.517   831   887 D SplashScreenView: Branding: view: android.view.View{139513d G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:58:36.519 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@fd9a32a in: PAUSED
+12-03 00:58:36.520 11124 11124 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.recording.RecordingProbeActivity@fd9a32a
+12-03 00:58:36.538   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:58:36.551 11198 11214 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:58:36.666   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 00:58:36.666  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1281, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@d834896
+12-03 00:58:36.670  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 00:58:36.670  1601  1972 I AiAiEcho: EchoTargets:
+12-03 00:58:36.670  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 00:58:36.670  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 00:58:36.671 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@fd9a32a in: STOPPED
+12-03 00:58:36.671 11124 11124 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.recording.RecordingProbeActivity@fd9a32a
+12-03 00:58:36.674  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 00:58:36.679 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@fd9a32a in: DESTROYED
+12-03 00:58:36.679 11124 11124 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 00:58:36.680 11124 11142 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@94e921]
+12-03 00:58:36.681 11124 11124 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@36acbba
+12-03 00:58:36.683   521  2641 W InputManager-JNI: Input channel object '4c6da0d com.pim.app/com.pim.app.recording.RecordingProbeActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:58:36.686 11124 11142 I TestRunner: finished: staleNotificationCommandCannotStopCurrentRecording(com.pim.app.recording.RecordingCaptureTest)

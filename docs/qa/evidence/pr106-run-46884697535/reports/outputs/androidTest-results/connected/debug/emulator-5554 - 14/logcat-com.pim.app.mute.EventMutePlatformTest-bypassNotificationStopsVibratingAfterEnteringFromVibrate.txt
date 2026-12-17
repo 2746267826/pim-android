@@ -1,0 +1,70 @@
+12-02 12:57:58.157 10446 10465 I TestRunner: started: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)
+12-02 12:57:58.181 10446 10465 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-02 12:57:58.212   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 12:57:58.212   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 12:57:58.214   826  1146 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-02 12:57:58.219   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-02 12:57:58.414   519   519 D FlashNotifController: requestStartFlashNotification
+12-02 12:57:58.414   519   519 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-02 12:57:58.414   519   519 D FlashNotifController: Flash notification is disabled
+12-02 12:57:58.419  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 12:57:58.419  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 12:57:58.556  1083  1764 D EGL_emulation: app_time_stats: avg=1091.84ms min=8.12ms max=4294.42ms count=4
+12-02 12:57:58.573   826  2657 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 12:57:58.589   826   826 W TouchableRegionManager: onHeadsUpPinnedModeChanged
+12-02 12:57:58.593   826   826 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-02 12:57:58.593   826   826 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-02 12:57:58.594   826   826 D CentralSurfaces: Received new disable state: enaihbcrso.qingr (unchanged)
+12-02 12:57:59.044   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@f2df6f6
+12-02 12:57:59.044   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@154af7
+12-02 12:57:59.045   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@7f25d64
+12-02 12:57:59.045   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@9fe6bcd
+12-02 12:57:59.045   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@3ba8c82
+12-02 12:57:59.046   826   826 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@bc99f93
+12-02 12:57:59.046   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 12:57:59.047   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 12:57:59.047   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 12:57:59.048   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 12:57:59.048   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 12:57:59.048   826   826 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-02 12:57:59.050   826   826 I QAWController: Re-creating the QAW client to avoid stale.
+12-02 12:57:59.066   826   880 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-02 12:57:59.074   826   880 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-02 12:57:59.076   826   880 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-02 12:57:59.076   826   880 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-02 12:57:59.078   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 12:57:59.078   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 12:57:59.078   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 12:57:59.078   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 12:57:59.078   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 12:57:59.078   826   826 D DLObserver: onDockEvent mDockState = 0
+12-02 12:57:59.080   826   880 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-02 12:57:59.081   826   880 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-02 12:58:00.003  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 12:58:00.003  1555  2010 I AiAiEcho: EchoTargets:
+12-02 12:58:00.003  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 12:58:00.003  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 12:58:00.004  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-02 12:58:00.021   826   826 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 12:58:00.023   826   883 D EGL_emulation: app_time_stats: avg=345.81ms min=30.37ms max=931.27ms count=4
+12-02 12:58:00.045   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 12:58:00.047   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 12:58:00.047   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 12:58:00.049   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 12:58:00.051   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 12:58:00.053   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 12:58:00.053   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 12:58:00.057   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 12:58:00.057   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 12:58:00.096   826   883 D EGL_emulation: app_time_stats: avg=277.13ms min=10.85ms max=1007.44ms count=7
+12-02 12:58:00.556   519   519 D FlashNotifController: requestStartFlashNotification
+12-02 12:58:00.556   519   519 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-02 12:58:00.556   519   519 D FlashNotifController: Flash notification is disabled
+12-02 12:58:00.558  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 12:58:00.558  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 12:58:00.572  1083  1764 D EGL_emulation: app_time_stats: avg=1007.91ms min=505.63ms max=1510.18ms count=2
+12-02 12:58:00.887   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 12:58:00.893   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 12:58:00.914   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 12:58:00.914   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 12:58:00.931 10446 10465 I TestRunner: finished: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)

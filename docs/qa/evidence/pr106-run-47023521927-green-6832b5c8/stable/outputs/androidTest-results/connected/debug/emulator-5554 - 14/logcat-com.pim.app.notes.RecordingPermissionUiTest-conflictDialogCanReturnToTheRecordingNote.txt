@@ -1,0 +1,59 @@
+12-03 03:10:45.211 11221 11240 I TestRunner: started: conflictDialogCanReturnToTheRecordingNote(com.pim.app.notes.RecordingPermissionUiTest)
+12-03 03:10:45.303 11221 11240 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@e466ba6]
+12-03 03:10:45.313 11221 11240 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 03:10:45.314   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 03:10:45.316   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +236ms
+12-03 03:10:45.329   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ac53d69
+12-03 03:10:45.331   521  2799 W InputManager-JNI: Input channel object '2af2d19 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 03:10:45.332   831   887 D SplashScreenView: Build android.window.SplashScreenView{f614e V.E...... ......ID 0,0-0,0}
+12-03 03:10:45.332   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 03:10:45.332   831   887 D SplashScreenView: Branding: view: android.view.View{686626f G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 03:10:45.338   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 03:10:45.345 11221 11221 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b687f8a in: PRE_ON_CREATE
+12-03 03:10:45.346 11221 11221 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 03:10:45.352 11221 11221 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b687f8a in: CREATED
+12-03 03:10:45.352 11221 11221 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@b687f8a
+12-03 03:10:45.354 11221 11221 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b687f8a in: STARTED
+12-03 03:10:45.354 11221 11221 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@b687f8a
+12-03 03:10:45.357 11221 11221 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b687f8a in: RESUMED
+12-03 03:10:45.358 11221 11221 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@b687f8a
+12-03 03:10:45.411   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 03:10:45.412   521   538 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +90ms
+12-03 03:10:45.416 11280 11280 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b4f09ad
+12-03 03:10:45.417   521   534 W InputManager-JNI: Input channel object 'cf42853 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 03:10:45.430   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@484445a
+12-03 03:10:45.431   521  2640 W InputManager-JNI: Input channel object '78cdb84 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 03:10:45.433   521  3085 I ImeTracker: com.pim.app:d765abdb: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 03:10:45.433   521  3085 I ImeTracker: com.pim.app:d765abdb: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 03:10:45.434  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 03:10:45.434  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 03:10:45.434  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 03:10:45.434  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 03:10:45.435  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 03:10:45.447 11221 11221 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 03:10:45.460 11221 11221 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-03 03:10:45.460 11221 11221 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-03 03:10:45.506   521  2640 I ImeTracker: com.pim.app:4f541176: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 03:10:45.507   521  2640 I ImeTracker: com.pim.app:4f541176: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 03:10:45.509  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 03:10:45.510  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 03:10:45.510  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 03:10:45.510  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 03:10:45.510  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 03:10:45.583   831   887 D SplashScreenView: Build android.window.SplashScreenView{8ded7dc V.E...... ......ID 0,0-0,0}
+12-03 03:10:45.583   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 03:10:45.583   831   887 D SplashScreenView: Branding: view: android.view.View{ccf20e5 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 03:10:45.599 11221 11221 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b687f8a in: PAUSED
+12-03 03:10:45.600 11221 11221 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@b687f8a
+12-03 03:10:45.604   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 03:10:45.653 11221 11221 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b687f8a in: STOPPED
+12-03 03:10:45.655 11221 11221 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@b687f8a
+12-03 03:10:45.657 11221 11221 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@c2d77f1
+12-03 03:10:45.665   521   534 W InputManager-JNI: Input channel object 'de53e8b com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-03 03:10:45.669 11221 11221 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@b687f8a in: DESTROYED
+12-03 03:10:45.670 11221 11221 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 03:10:45.672 11221 11221 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@d22935c
+12-03 03:10:45.675   521  2945 W InputManager-JNI: Input channel object '931ea87 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-03 03:10:45.677 11280 11298 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 03:10:45.681 11221 11240 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@e466ba6]
+12-03 03:10:45.682 11221 11240 I TestRunner: finished: conflictDialogCanReturnToTheRecordingNote(com.pim.app.notes.RecordingPermissionUiTest)

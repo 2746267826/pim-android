@@ -1,0 +1,9 @@
+run=47006105982 attempt=1 event=pull_request head=02ac776a9326166dc35dbb771741f66c598351f2
+stable job=143911667827 failure
+artifact=15671453891
+zip_bytes=1538588 zip_sha256=849f0a98c0efe429943e953070ef95458bb3cd6bff57acdd6c46ba0d89c6fc70
+xml_tests=249 passed=222 skipped=26 failures=1 errors=0
+failure=NoteA03StorageRecoveryUiTest.libraryReloadKeepsNewerInMemoryRevisionAndSaveFailureUntilLocalRetrySucceeds
+stack=awaitEditor NoteA03StorageRecoveryUiTest.kt:266 (after enabled card + performClick; no NativeNotesActivity start in logcat)
+849f0a98c0efe429943e953070ef95458bb3cd6bff57acdd6c46ba0d89c6fc70  artifact.zip
+1d670eed819f39cc628e787e48841820d8f119aee79c55cc083c2e0f115474c8  xml/outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_app-.xml

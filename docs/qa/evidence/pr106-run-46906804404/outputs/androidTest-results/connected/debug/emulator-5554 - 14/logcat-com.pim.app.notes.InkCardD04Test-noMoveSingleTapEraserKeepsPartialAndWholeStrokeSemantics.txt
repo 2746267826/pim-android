@@ -1,0 +1,55 @@
+12-02 14:59:00.747 10656 10679 I TestRunner: started: noMoveSingleTapEraserKeepsPartialAndWholeStrokeSemantics(com.pim.app.notes.InkCardD04Test)
+12-02 14:59:00.755 10656 10679 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@3f50502]
+12-02 14:59:00.760 10656 10679 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 14:59:00.776   826   868 D SplashScreenView: Build android.window.SplashScreenView{cabcb8a V.E...... ......ID 0,0-0,0}
+12-02 14:59:00.776   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:59:00.776   826   868 D SplashScreenView: Branding: view: android.view.View{3e5e5fb G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:59:00.786   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:59:00.793 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@be91a26 in: PRE_ON_CREATE
+12-02 14:59:00.795 10656 10656 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 14:59:00.804 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@be91a26 in: CREATED
+12-02 14:59:00.807 10656 10656 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@be91a26
+12-02 14:59:00.809 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@be91a26 in: STARTED
+12-02 14:59:00.811 10656 10656 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@be91a26
+12-02 14:59:00.812 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@be91a26 in: RESUMED
+12-02 14:59:00.813 10656 10656 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@be91a26
+12-02 14:59:00.879   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 14:59:00.880   519   536 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +112ms
+12-02 14:59:00.889   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2981aad
+12-02 14:59:00.889   519  1725 W InputManager-JNI: Input channel object '4c77dd1 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 14:59:00.894   519   588 I ImeTracker: com.pim.app:1b14ec02: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:59:00.894   519   588 I ImeTracker: com.pim.app:1b14ec02: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:59:00.895  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:59:00.896  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:59:00.896  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:59:00.896  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:59:00.896  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:59:00.900 10656 10656 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 14:59:00.901  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:53c62ba6: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 14:59:00.901   519  2153 I ImeTracker: com.google.android.apps.nexuslauncher:53c62ba6: onCancelled at PHASE_SERVER_CLIENT_FOCUSED
+12-02 14:59:00.907  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 14:59:00.908  1666 10398 I PBSessionCacheImpl: Deleted sessionId[7328941691412074] from persistence.
+12-02 14:59:00.908  1083  8970 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b3d7e0 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 14:59:00.910  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 14:59:00.978 10656 10662 I com.pim.app: Compiler allocated 4965KB to compile void com.pim.app.notes.NoteDocumentBlocksKt.InkCard(java.lang.String, com.pim.app.notes.InkData, boolean, kotlin.jvm.functions.Function1, androidx.compose.runtime.Composer, int)
+12-02 14:59:01.513   826   868 D SplashScreenView: Build android.window.SplashScreenView{aec9cb7 V.E...... ......ID 0,0-0,0}
+12-02 14:59:01.513   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:59:01.513   826   868 D SplashScreenView: Branding: view: android.view.View{b08ac24 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:59:01.519 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@be91a26 in: PAUSED
+12-02 14:59:01.524 10656 10656 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@be91a26
+12-02 14:59:01.536   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:59:01.594 10720 10737 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:59:01.603   826   883 D EGL_emulation: app_time_stats: avg=151.30ms min=5.65ms max=670.41ms count=8
+12-02 14:59:01.608 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@be91a26 in: STOPPED
+12-02 14:59:01.610 10656 10656 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@be91a26
+12-02 14:59:01.733   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 14:59:01.735   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +224ms
+12-02 14:59:01.747 10656 10656 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@be91a26 in: DESTROYED
+12-02 14:59:01.748 10656 10656 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 14:59:01.749 10656 10656 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5eb7498
+12-02 14:59:01.750   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@afec78e
+12-02 14:59:01.752   519  1725 W InputManager-JNI: Input channel object 'd2f727a Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 14:59:01.760   519  1943 W InputManager-JNI: Input channel object '80759c2 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:59:01.768 10656 10679 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@3f50502]
+12-02 14:59:01.769   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:59:01.775 10656 10679 I TestRunner: finished: noMoveSingleTapEraserKeepsPartialAndWholeStrokeSemantics(com.pim.app.notes.InkCardD04Test)

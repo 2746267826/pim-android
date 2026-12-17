@@ -1,0 +1,73 @@
+12-02 12:58:31.129 10446 10465 I TestRunner: started: libraryLaunchCreatesAtMostOneNoteUntilTheScreenReturns(com.pim.app.notes.NativeNotesA01BehaviorTest)
+12-02 12:58:31.143   519   549 I libprocessgroup: Successfully killed process cgroup uid 99023 pid 11348 in 6ms
+12-02 12:58:31.158   977   977 I Zygote  : Process 11348 exited due to signal 9 (Killed)
+12-02 12:58:31.163 10446 10465 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@d3db9d3]
+12-02 12:58:31.167 10446 10465 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 12:58:31.173   826   868 D SplashScreenView: Build android.window.SplashScreenView{9bba1c5 V.E...... ......ID 0,0-0,0}
+12-02 12:58:31.173   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 12:58:31.173   826   868 D SplashScreenView: Branding: view: android.view.View{38c171a G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 12:58:31.184   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 12:58:31.187 10446 10446 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@72f3979 in: PRE_ON_CREATE
+12-02 12:58:31.187 10446 10446 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 12:58:31.194 10446 10446 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@72f3979 in: CREATED
+12-02 12:58:31.194 10446 10446 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.notes.NativeNotesActivity@72f3979
+12-02 12:58:31.196 10446 10446 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@72f3979 in: STARTED
+12-02 12:58:31.197 10446 10446 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.notes.NativeNotesActivity@72f3979
+12-02 12:58:31.200 10446 10446 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@72f3979 in: RESUMED
+12-02 12:58:31.200 10446 10446 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.notes.NativeNotesActivity@72f3979
+12-02 12:58:31.209 10446 10446 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 12:58:31.260   826   883 D EGL_emulation: app_time_stats: avg=101.89ms min=6.39ms max=285.90ms count=10
+12-02 12:58:31.364   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 12:58:31.364   519   536 I ActivityTaskManager: Displayed com.pim.app/.notes.NativeNotesActivity for user 0: +194ms
+12-02 12:58:31.370   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@9936ad4
+12-02 12:58:31.371   519  2154 W InputManager-JNI: Input channel object '6620828 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 12:58:31.375  1666 10197 I PBSessionCacheImpl: Deleted sessionId[7328941691412082] from persistence.
+12-02 12:58:31.377  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 12:58:31.382  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:1747d23: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 12:58:31.383  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 12:58:31.383   519  1105 I ImeTracker: com.pim.app:6925f787: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 12:58:31.383   519  1105 I ImeTracker: com.pim.app:6925f787: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 12:58:31.387  1083  2129 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b60e50 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 12:58:31.390  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 12:58:31.391  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 12:58:31.392  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 12:58:31.392  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 12:58:31.394  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 12:58:31.397   519  1943 I ImeTracker: com.google.android.apps.nexuslauncher:1747d23: onCancelled at PHASE_SERVER_CLIENT_FOCUSED
+12-02 12:58:31.405 10446 10465 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-02 12:58:31.427   826   868 D SplashScreenView: Build android.window.SplashScreenView{8ea0607 V.E...... ......ID 0,0-0,0}
+12-02 12:58:31.427   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 12:58:31.427   826   868 D SplashScreenView: Branding: view: android.view.View{9e4e334 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 12:58:31.432 10446 10446 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@72f3979 in: PAUSED
+12-02 12:58:31.433 10446 10446 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.notes.NativeNotesActivity@72f3979
+12-02 12:58:31.451   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 12:58:31.497 10502 10520 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 12:58:31.690   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 12:58:31.692   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +267ms
+12-02 12:58:31.717   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 12:58:31.737 10446 10446 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@72f3979 in: STOPPED
+12-02 12:58:31.738 10446 10446 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.notes.NativeNotesActivity@72f3979
+12-02 12:58:31.759  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 12:58:31.762   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 12:58:31.763  1555  2010 I AiAiEcho: EchoTargets:
+12-02 12:58:31.763  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 12:58:31.764  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 12:58:31.764  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=821, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@bc9f09c
+12-02 12:58:31.771  1666  2555 I A       : Using proto config with mendel
+12-02 12:58:31.774  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 12:58:31.778  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 12:58:31.783  1666  2555 I A       : Using proto config with mendel
+12-02 12:58:31.797 10446 10446 D LifecycleMonitor: Lifecycle status change: com.pim.app.notes.NativeNotesActivity@72f3979 in: DESTROYED
+12-02 12:58:31.798 10446 10446 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 12:58:31.800 10446 10465 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@d3db9d3]
+12-02 12:58:31.802 10446 10446 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@266cac8
+12-02 12:58:31.811   519   900 I ImeTracker: com.google.android.apps.nexuslauncher:639b9be4: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 12:58:31.811   519   900 I ImeTracker: com.google.android.apps.nexuslauncher:639b9be4: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 12:58:31.814   519  2670 W InputManager-JNI: Input channel object '29ea372 com.pim.app/com.pim.app.notes.NativeNotesActivity (client)' was disposed without first being removed with the input manager!
+12-02 12:58:31.820  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 12:58:31.821  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 12:58:31.821  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-02 12:58:31.821  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 12:58:31.823  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 12:58:31.833 10502 10502 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ff5f495
+12-02 12:58:31.836 10446 10465 I TestRunner: finished: libraryLaunchCreatesAtMostOneNoteUntilTheScreenReturns(com.pim.app.notes.NativeNotesA01BehaviorTest)

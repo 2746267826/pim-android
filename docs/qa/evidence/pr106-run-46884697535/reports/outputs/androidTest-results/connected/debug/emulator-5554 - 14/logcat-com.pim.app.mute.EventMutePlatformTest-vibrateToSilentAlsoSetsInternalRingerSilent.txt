@@ -1,0 +1,18 @@
+12-02 12:57:57.724 10446 10465 I TestRunner: started: vibrateToSilentAlsoSetsInternalRingerSilent(com.pim.app.mute.EventMutePlatformTest)
+12-02 12:57:57.763 10446 10465 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-02 12:57:57.784   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 12:57:57.785   826  1146 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-02 12:57:57.790   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 12:57:57.796   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 12:57:57.797   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 12:57:57.805   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 12:57:57.810   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 12:57:57.811   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 12:57:57.814   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 12:57:57.815   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 12:57:58.134   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 12:57:58.134   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 12:57:58.138   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 12:57:58.139   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 12:57:58.148   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 12:57:58.155 10446 10465 I TestRunner: finished: vibrateToSilentAlsoSetsInternalRingerSilent(com.pim.app.mute.EventMutePlatformTest)

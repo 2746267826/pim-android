@@ -1,0 +1,176 @@
+12-03 00:25:37.070 11223 11242 I TestRunner: started: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)
+12-03 00:25:37.072   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.072   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.072   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.072   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.072   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.073   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.073   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.073   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.073   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.073   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.073   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.074   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.074   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.074   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.074   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.074   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.074   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.074   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.075   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.075   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.075   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.075   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.075   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.075   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.075   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.081   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-03 00:25:37.098 11223 11242 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-03 00:25:37.122   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.122   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.123   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.123   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.123   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.123   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.123   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.127   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.128   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.128   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.128   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.128   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.128   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.129   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.129   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.129   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:37.132   831  1128 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-03 00:25:37.138   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:25:37.139   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-03 00:25:37.140   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:25:37.338   521   521 D FlashNotifController: requestStartFlashNotification
+12-03 00:25:37.338   521   521 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-03 00:25:37.338   521   521 D FlashNotifController: Flash notification is disabled
+12-03 00:25:37.345  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 00:25:37.345  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 00:25:37.464  1076  1921 D EGL_emulation: app_time_stats: avg=1101.63ms min=14.13ms max=4320.90ms count=4
+12-03 00:25:37.478   831  2872 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:25:37.497   831   831 W TouchableRegionManager: onHeadsUpPinnedModeChanged
+12-03 00:25:37.501   831   831 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-03 00:25:37.501   831   831 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-03 00:25:37.502   831   831 D CentralSurfaces: Received new disable state: enaihbcrso.qingr (unchanged)
+12-03 00:25:37.878   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@2ce34ab
+12-03 00:25:37.879   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@d1ab708
+12-03 00:25:37.879   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:25:37.884   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:25:37.885   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:25:37.885   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:25:37.886   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@548ea1
+12-03 00:25:37.887   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@8fbf8c6
+12-03 00:25:37.887   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@8397087
+12-03 00:25:37.887   831   831 D DLObserver: add listener: com.android.systemui.dock.DockManagerExtensionsKt$retrieveIsDocked$1$callback$1@283bb4
+12-03 00:25:37.888   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:25:37.888   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:25:37.888   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:25:37.888   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:25:37.888   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:25:37.888   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:25:37.889   831   831 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-03 00:25:37.889   831   831 D DLObserver: onDockEvent mDockState = 0
+12-03 00:25:37.889   831   831 I QAWController: Re-creating the QAW client to avoid stale.
+12-03 00:25:37.892   831   898 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-03 00:25:37.892   831   898 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-03 00:25:37.893   831   898 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-03 00:25:37.894   831   898 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+12-03 00:25:37.894   831   898 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-03 00:25:37.894   831   898 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-03 00:25:38.868   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:25:38.869   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:25:38.869   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:25:38.871   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-03 00:25:38.876   831  1128 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-03 00:25:38.876   831  1128 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-03 00:25:38.878   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-03 00:25:38.879   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-03 00:25:38.879   831  1128 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-03 00:25:38.881   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.881   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.882   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.882   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.882   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.882   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.883   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.883   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.883   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.883   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.884   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.884   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.884   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.885   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.885   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.886   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:38.891   831   899 D EGL_emulation: app_time_stats: avg=257.45ms min=6.50ms max=981.89ms count=4
+12-03 00:25:38.908   831   899 D EGL_emulation: app_time_stats: avg=265.18ms min=9.20ms max=1001.58ms count=7
+12-03 00:25:39.374   521   521 D FlashNotifController: requestStartFlashNotification
+12-03 00:25:39.374   521   521 I FlashNotifController: startFlashNotification: type=1, tag=android
+12-03 00:25:39.374   521   521 D FlashNotifController: Flash notification is disabled
+12-03 00:25:39.376  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 00:25:39.376  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 00:25:39.384  1076  1921 D EGL_emulation: app_time_stats: avg=959.82ms min=427.46ms max=1492.18ms count=2
+12-03 00:25:39.689   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.689   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.690   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.690   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.691   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.692   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.693   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.694   831  1128 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-03 00:25:39.695   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.695   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.696   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.697   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.698   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.700   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.700   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.700   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.701   395  7071 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.702   831  1128 I vol.Events: writeEvent zen_mode_changed off
+12-03 00:25:39.708   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.709   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.709   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.710   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.710   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.711   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.712   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.713   831  1128 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-03 00:25:39.714   831  1128 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-03 00:25:39.718   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.719   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.721   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.722   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.722   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.722   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.723   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.723   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.723   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.724   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.728   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.728   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.728   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.729   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.729   395   983 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-03 00:25:39.738 11223 11242 I TestRunner: finished: bypassNotificationStopsVibratingAfterEnteringFromVibrate(com.pim.app.mute.EventMutePlatformTest)

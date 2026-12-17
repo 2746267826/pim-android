@@ -1,0 +1,989 @@
+12-02 14:35:05.889 10390 10414 I TestRunner: started: legacyDialogShowsOwnerServerCountAndTimeRange(com.pim.app.mobile.sync.MobileSyncLegacyClaimTest)
+12-02 14:35:05.893  1666  1666 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=24, right=0, bottom=0}
+12-02 14:35:05.894 10390 10414 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@dd85392]
+12-02 14:35:05.895  1666  1666 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=24, right=0, bottom=0}
+12-02 14:35:05.899  1666  2555 I A       : Using proto config with mendel
+12-02 14:35:05.907 10390 10414 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 14:35:05.922 10255 10694 D nativeloader: Configuring product-clns-10 for unbundled product apk /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms:/product/lib64:/system/product/lib64
+12-02 14:35:05.929 10255 10693 W BugleAction: Failed to get msisdn from Bugle
+12-02 14:35:05.929 10255 10693 W BugleAction: Failed to get msisdn from RcsProfileService
+12-02 14:35:05.929 10255 10693 W BugleAction: cksi: Jibe SDK Service not available. Is the Jibe SDK service running? Did you call connect() and wait for the notification before calling an API function?
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at cksa.b(PG:2)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.g(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.getMsisdn(PG:3)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at awsw.aj(PG:17)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at awsw.u(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at aule.g(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at aule.d(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at aops.e(PG:2)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at aopo.run(PG:4)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at cnpl.run(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at ctfw.a(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at ctet.run(PG:4)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at ctfx.run(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at bxfd.run(PG:1)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at bxef.run(PG:2)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:05.929 10255 10693 W BugleAction: 	at bxfj.run(PG:5)
+12-02 14:35:05.932   519   899 D ConnectivityService: requestNetwork for uid/pid:10129/10255 activeRequest: null callbackRequest: 274 [NetworkRequest [ REQUEST id=275, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bdvp.a(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bgit.<init>(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at awsw.u(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aule.g(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aule.d(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aops.e(PG:2)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aopo.run(PG:4)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at cnpl.run(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at ctfw.a(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bgit.<init>(PG:2)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at awsw.u(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aule.g(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aule.d(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aops.e(PG:2)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at aopo.run(PG:4)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at cnpl.run(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at ctfw.a(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:05.933 10255 10693 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:05.934   519   759 D ConnectivityService: NetReassign [275 : null → 100] [c 0] [a 1] [i 0]
+12-02 14:35:05.935   519   750 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=275, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:05.935   519   750 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=275, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:05.935   519   750 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=275, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:05.935   519   750 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=275, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:05.936 10255 10694 V NativeCrypto: Registering com/google/android/gms/org/conscrypt/NativeCrypto's 295 native methods...
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at awsw.ai(PG:18)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at awsw.u(PG:1)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at aule.g(PG:1)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at aule.d(PG:1)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at aops.e(PG:2)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at aopo.run(PG:4)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at cnpl.run(PG:1)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at ctfw.a(PG:1)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:05.939 10255 10693 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:05.940 10255 10693 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-02 14:35:05.940 10255 10693 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-02 14:35:05.940 10255 10693 W Bugle   : SubscriptionUtilsAsOfLMR1: getSelfRawNumber: subInfo is null for subscription{id:-1}
+12-02 14:35:05.956 10255 10694 I ProviderInstaller: Installed default security provider GmsCore_OpenSSL
+12-02 14:35:05.956   519  2710 I ImeTracker: com.google.android.apps.nexuslauncher:4f7525c6: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:05.957   519  2710 I ImeTracker: com.google.android.apps.nexuslauncher:4f7525c6: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:05.957  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:05.958  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:05.958  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:05.958  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:05.958  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:05.965   826   868 D SplashScreenView: Build android.window.SplashScreenView{58ed4c3 V.E...... ......ID 0,0-0,0}
+12-02 14:35:05.965   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:05.965   826   868 D SplashScreenView: Branding: view: android.view.View{4763140 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:05.968   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2edd4dc
+12-02 14:35:05.969   519   588 W InputManager-JNI: Input channel object '970a191 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 14:35:05.973  1083  1083 D SearchTargetUtil:  query= size=15
+12-02 14:35:05.973  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=social security benefits,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=social security benefits searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 278df12d-626f-436f-991d-09d1d486648e
+12-02 14:35:05.973  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=teen of the year voting,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=teen of the year voting searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 0e6746e7-0b3c-419f-9bdf-c727ac7d26f5
+12-02 14:35:05.973  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAbAAACAgMBAAAAAAAAAAAAAAAABwMEAQIIBv/EADIQAAIBBAECBAMFCQAAAAAAAAECAwAEBREhBhIxQVFxImGBEzJSwdEHFSMlM0JiobH/xAAZAQACAwEAAAAAAAAAAAAAAAAABAIDBQb/xAAiEQAABAYCAwAAAAAAAAAAAAAAAQIRAwQSEyFBFDEFYfD/2gAMAwEAAhEDEQA/AHjRRRQAFFJrrXq7OZjqC8xGCvzjbGykMTzRf1JnH3ufFQDxoelUemurOoOls3bQZvJyZPGXMqxSiYlniLHQdSeeCeRvwqFxL0vkWWl01NgPOiiipisFBOhuitZJEijaSV1RFG2ZjoAepNAAgbaNGv8AKZaBxGk13LJ2FjsFnJ9tc+lR5+NZ4o76Z1eOGZSwDbY9reA51zVbP5HHnqvINayR/uyS4Z4pF4ic8d3l693/AGq+OvcbJ1JYm7l/lAuUe4ZQTGujsDQHgSBvjzJpK2uv2NK4i2zYYdJowdFdfBhsVtUVrcwXdulxaTRzQyDaSRsGVh8iKlp0Zo831d1ni+l4wtyxnvXXcdpF99h6n8I+Z+m6UHUnVeY6iPdfzGGzZtJZwkhPr+I+/wBAKoZq+OZzN3f3EhaSZyy8a0v9oA8tDQrDwB2RiTpRsDyroJWURCIlGTqGZGjqWbF0M2dpbXqNbTBe1uQGPbupb/HQWKJaxBVA+Jgp3r3qXHrarcRrdr/BLKGfk9g3yde1T5o2LZCWLG7e3U7+1YHbcc+/NKn4+Hy7mW7bT/aDRTy+PRvp9sKGEzuUwcrXWHuni0/xwN8UUg/yX8/H502+i/2h2PUc6WFzC1nkipIjJ7kl149jeuudH/eqUP2AR2KcBvHnzqOynXH5S3vI3ZWhlEpZNbXRG9fpTszLQ4yTNshSFGUg20P/2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=jason pinnock,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=Jason Pinnock searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: c82e4ed2-b68a-4149-a854-13e7e727fd7c
+12-02 14:35:05.973  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nettspend shoes,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=nettspend shoes searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: d023eadd-aad6-4268-ac2f-b3c5b8c5e951
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=xanthan gum gut inflammation study,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=xanthan gum gut inflammation study searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: a5aa84d5-dff1-4aff-8049-f32aa72bf69b
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAJgMBEQACEQEDEQH/xAAYAAADAQEAAAAAAAAAAAAAAAAEBQYHAv/EAC8QAAIBAwMCBAUDBQAAAAAAAAECAwQFEQASIQZBIjFRgRMjMmGRFBVxBxYzQmL/xAAZAQEAAwEBAAAAAAAAAAAAAAAEAQIDBQD/xAAmEQACAgEEAgEEAwAAAAAAAAABAgARAwQSITETQfBRYXGRIsHx/9oADAMBAAIRAxEAPwBVT2m30nT9tuc1sp5op6aJHIiXdv25LHIIA+/fTkZS20w2Xyi6J/c7mpOnLfFLUxW+CoLrH8OnmjAO4hy2SQduAoJ4Pb11V8gU0P3G6Lc2O8ncKttq6duN3inktcVLE8JVY6lFjVXA7qBtJ578jIzjGgtnbfY6jzjSgagV8t9qtVxqYJLRFIAybfhwDHKJ5YB4yc+410EyqRdQjreQKpiXre1UlBalkhjpknNSmUhjwVRlfHOBnlc+/wBtRv3E8StFTUsLNcoV6Wtgijd5EghVvlHYCoH1HgHuPM8njGdY7BkbaOZRsbAbiIPfquC/3amqjVNClPHkEkAsVDMFwD3517LpMmEURVzfSurnvqGT3GzNbVgV6qSVTub4jR/5GIDHIb2yPXOoGizYxucc/mQdTvevX4iuFYBM8VfTF2Mqx/MdRsAULgg4ORsPH28tX8OTDjBb3MMmVfJvX1XElur1l/bzJNL4mq8GIvzxvw2Pz376lGvqeRgz8CF0FVPFFaqirhmC7oYhJH5CDaFPPbzY/wA86HkBViR+Yhc6Otewaml9LSNbJqqkijDNUSoFfOFVlOefM4PGBg/UNN1GbzbWPdROfShsHmQjjsfe5RSvVbWMUlHHEohLByxK5Yk8g9s8H19NGnOFSLudJPRVMlelTTB7hJLNHIyMVXO9mBHn5E8/Y+h1tqdQHxIldVHgptIC0y8GZffWphZoooYoY5hUZYRrjjBxqMNzJyNtCWdhertVqt6o5lEsCS/DX0ZVOPwcHOe+jZnO6qkLpkKE3R7lVSTtaZ6Soqlp3nlYhIElJUtsO3J7Ajgk8cLq1l6YDj5f5mjcYyrHv+oT/dFvhlowgp5MyAKwyqpk7WJJHh+rIz6e+rkHaSBcIqFjR4iK+08U1NSxUeyqf9QCy0zKSyhHBPGeOce+NC0nlfd5VI+lzq67UIuJabqRXXVBWU9BHUT0U1PC8yrukZTuYIecA5Gee2m6dGRzfVTn+fHkWlP+RhZKVWS3vUS5U06AJI5O4bRwM8efYaXaj+REIzvdfePTTi001JcoIoDM8jOkIQoBEFIw23nzwfx66K+r3OVWqA9fWKTTF03NxDlEcokr66hoZNzlJcylcPuwU4B3Et/OeNUV1r+Pc2OJmQW3E6/XXK2U9LUUZV6CKWYS2uJlDQ/McnbkeNcH04wdbom7k8ff51BZAFOw8xB/VK4wXTpiKponjem/cQNqt44m2P4WU+/IyNa7Nvffz3M8WPZkJimzddpbrDPa1p40lmpVhjqoch0O3ad2fLjnK99c7JpWfKH9WewOo4ZKFcwhuoKOoaOGWtKwiEoXaZCc4P8AqOxzjBPIxnWmHAcdlp7LlZwAsK6Uu9kNXGLhUQKEkKb5JlVcYXx84/6HrjOr5FbaSolA5RgY+nr+nZIKjZfKMM803h/WjDDe2OM4GRg8eutMLGhuEzfNkV22e/l33IbrhrZ+2xrQVdHPJ8cE/AdScbW5OPbTMjIwte4bTDIGpup//9k=,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=gta6,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=GTA6 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 7ae742fa-9c6e-426a-9004-fa3ab6076f0a
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=jm smucker uncrustables shortage,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=jm smucker uncrustables shortage searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 04e5e576-e51b-4b50-99c3-dffe3d52fd1f
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAvVBMVEX///8dQooANIT7/P0aQIkPO4cAL4IANoUALYEWPoj29/oAMYOossu2vtMAK4Dn6vFGYJpBXJje4utoe6k7V5VugKx1ha8sTZCgq8fP1OIAJX/Izt5+jbTW2+e9xNfu8PWXo8KMmbtecqQAGntVa6DDAAAAAHUAIH3HACP67O4AE3mgo7/fc32xxdv53uDuur7MHjbloKbYvcrs3eLgf4bJABXQQVPYVmS2r8bWZ3PmqrDNNkny0dXeho/gkpqlrQdZAAAExElEQVRIiYVW22LcJhAFJISQQCCJFboLtNjeuG4aJ3bTJm3//7M6Wm0cO3ESPexlOAxnzlwQQq8+UZZFr698/yjZGJKkaZKbRqpfobPWFrkeW8t5EKPNC9tmP4FHvug5pn4wWc7t4h3lmiT+h+RmSszEOLfVdUZp3XkbMzHljM6v4+si5mFYKC+jtmHEya7mxRJTHPf1K/AFM4x5KdsqYX1i1tqkfZo7VdacNgYv3+IrYkLM+Drk/ThMkxRCdtMwplZi3qs5kOolXhEyzceWMiIrZ+N1dG5c89hVkkFcnRxy8kLhCNO4r8R89FV9a9xwcQfsauWPslgtZvy5WCvVPDby2LXHWgzTIOogN7urxI3oQIyY1Ov6FS+PUlFGiQr1kxtZChBaokivikPcUXstnwjROG0iT5Rtn/MU5RK2NHujcr/4Zki/eHMFx2RMJu1QND9jWl377astw3R7kEuTuMsBfRsKmrauRg5Vw3SxDmudtSPEJ9HqWtr1NM53b+KmXSqPqwSdHSqBKjGGg9hyNdRhU6yoLOGUWnHeYMZ2POhZz91emIv0w5fEVuW5KmAx0YdqNmePN+OczWTCSO0bnsQAYIAzth94orJaTb9lTxKa24MfJbrQF0/4LQTUulU7OTpLaUw2Zw3LeVx0aRShaWOinmpgPKvSXSskA+8SyjjdPJS6MpxMevrtTi3zUv3+9o+oDdpH9ZlbZhSkuD1OvRQr0WAh7eqJmVeNrt7dv//w/uHxA++lzfV+0jihBoQysy0PnUpB75suymTdHhf0eDo9Pl79eW9YA9V1c5YgCkAS4haubrIZQyaywqb20PgRRVen0+nq4eNfhAk0kfF8wLBJoCMk/ajXNE4zlKUxjtkIIqG7v+8+vf18P1IyzO6ScL8Rawckx5FxjGFDRGKMaeN2Md+cPqOSx/bI+r1wwvYxeSR8QzGOCRQH4DHXctzxV/8gw+kh43EfoXlCQk2RmgfkhYYD4ngjCJMoZtMmGPp8ercZID+B54NtiU/DMWgo+9AxmB9cnxNX+CKZwCH69/H0gLKGkhk20EMh8qbOpwP0KSq6BGBs4yG1jKQR9YzeXL073S9QZ3CC5sznTYZWiyqbrt0qDMD0lkt1KxBkbtDov8fT46cyQibxiJE1u7GgJUPBHfw6GAKR356TabwZadJx9fHu/uETpCtbj9fbsKtcu0gJvSJaDKU0AnCvzoJDOGEwG3RXP7tUut7/dtddAGl4sWsfERAWJ/PqkX05EeWlNcZ6zjcMuTS8g6kKOVGx+WaCmksbMbVlFzN3scOYgb/UqOLlXHf7AfOtKs8u6dehVWz4UKrcPcNXe0C+ULofoeKKZ71bM7h2JphYa/nUb+pMqDJalVpkQrMXl4SlLEIYynRg9V6ncvPfrb2cCc8Fcol9QXch1nmoqiRUsyYHIUw9uDo1cgp5jKkLPv1GkIoQyre6LcJcDa451AeY+nNINyOmrPjmQgHKmG5L0Exlb6E9hGtsX7L4bKTfX1kgLlyKsGbD0GjK4KEQrzZgi4v69Zt3puCQeZTp3S+e0MDB8qNrFw5xhNEAuux4JlowEPezt46sNUkP+I0I5rQvTPvLl5RKNCUnaUp42YjvtPkhuR++/vwPz1Fh+RUM+jAAAAAASUVORK5CYII=,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=philadelphia 76ers,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=Philadelphia 76ers searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: e7c61911-9d43-4013-aba3-a60a82e6d5ae
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=denzel washington movies,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=denzel washington movies searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 22216c56-15fe-4c0c-b269-cd0e3b797fcd
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAZAAADAQEBAAAAAAAAAAAAAAAEBQYHAwL/xAAvEAACAQMDAgUCBQUAAAAAAAABAgMEBREAEiExQQYTIlFhgaEUMnGR0SMzQrHB/8QAGAEAAwEBAAAAAAAAAAAAAAAAAAEDAgT/xAAhEQACAgIBBAMAAAAAAAAAAAABAgARAyESMkGh4RMiMf/aAAwDAQACEQMRAD8AyLy2ZSwUkL1OOF9s6Z2SiknkaWSOb8Gp2SzLHuCkgkLnHBOnFttb0Bnob9TA0ciK7bJAWjbHDKRnkAkHtzpvZrzBaGNFQU5rLUsY3mVdpaRiGDNgckAAfpruXDxotqZDWdCStso6aKqqorlSzOUVlSNiYyjcEMwPx2Pvomptfm1DqAIpZcPH5noXb3PPUd8jRt6MtX4grZauIAiYoywD8xyQgHdsqF+de76u6getmk8+OCRaFoFVk2AqWB3dm9PTHf41sBFu9wo/snrpTyRrHvhWLagB9WS/XnS1W2MTtznjTGuqFZMLAwA4V3kLkDj6fbvoSJJpUZoo2YIcllX8vzqOUC9Ri42dippIkSWSSEkSx+WTt7Yx76cWe6xWS3VsNdSsaxSmyJ0MZYYABPHHT7jQFx825VdI1pijNTOnripDnJHGcdB39vnTmv8AClW6RT3O7BHwsbpIhJABJxnPP0B5P11Vl+S6jVuHeKq6OkuUtZX01alIsPlvFC2Q0jYGVGOhHvrhWVVcLClNU3JaunqAHEYbLRMp4DEjPQtxnvpnSWW1ySLT4q33sfUQEl3DsFJxjnuOwIPXR03hGjgA2010ZSfUrug+eNqk/bQMRrURcE7kpanieqWGrX0SgLux0IOrG+WS1WyzQRyVk8Dy7ZqqIbWcDBwF6cjPf3J0oHhPzpNtDWyLMqlhFNFhj24PHT9NB1dmudJU0sdzgqYYapvLdnXBJzg4ye3HH/MaTK1bESlQbnPwhVC11U1QNjuv9NkJAOw4JIPvxqztt2tleZhDW0VHJMHwZmclHbGT6sYHA4H76h75bmigQU0IKKfUVQZ0qMexQsxMbf4n3+mqEth+lRdW5s9PFDbZxUiW01c7Js82jf19MAkYI4HvwMa51d8vsMrS0VNTF9qss0zYbHBwRgA8f7PtrHV88f25FYe4ca9H8TJwzD6sP51gZdUR59QKzQanxFULJJUSyQUztUCRBUuhZDjBOFBIz8DoOTpb4q8YVF6t8MSRGqVJFaSSU5DY5IA4bB9+Dj99RkiLEAzESEjjZ0z8nRFnpp5KjCK/l9HPTQrljwqBHcz/2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=dragon age the veilguard,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=Dragon Age: The Veilguard searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 1051fa17-6faa-4a1c-b863-221b3262ac84
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=southern california storm flooding,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=southern california storm flooding searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 057d288a-3087-41c6-a4fc-7526479e0f09
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=berkshire hathaway warren buffett died,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=berkshire hathaway warren buffett died searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 3b8d2fd0-5050-4ed9-a40e-6950e1a1d3f5
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=alexander the great tomb,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=alexander the great tomb searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: e47774eb-4e82-4afe-9b39-2b1519a29ce6
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nba injury report today,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=nba injury report today searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: e81bae0e-2fa2-4f22-ad6a-3e769a303845
+12-02 14:35:05.974  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=kaley cuoco farmyard birthday party,group_id=web382936,response_id=6e2acccb-3b26-47e0-a78c-d60c0043cc29,support_query_builder=false,} searchAction=kaley cuoco farmyard birthday party searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 158f4f08-8e31-4610-a4a0-d1dc3594be05
+12-02 14:35:05.989 10454 10454 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@a754c9f
+12-02 14:35:05.992   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:05.998  1083  1095 W System  : A resource failed to call release.
+12-02 14:35:06.007   519   588 W InputManager-JNI: Input channel object 'ff7bba6 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:06.009 10255 10369 D StrictMode: StrictMode policy violation: android.os.strictmode.CustomViolation: gcore.dynamite
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onCustomSlowCall(StrictMode.java:1633)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.os.StrictMode.noteSlowCall(StrictMode.java:2735)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at aciz.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.gms.chimera.container.GmsModuleChimeraProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):10)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1596)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):9)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1692)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at hfr.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentProvider$Transport.query(ContentProvider.java:292)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentProviderNative.onTransact(ContentProviderNative.java:107)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.os.Binder.execTransactInternal(Binder.java:1339)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.os.Binder.execTransact(Binder.java:1275)
+12-02 14:35:06.009 10255 10369 D StrictMode: # via Binder call with stack:
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.os.StrictMode.readAndHandleBinderCallViolations(StrictMode.java:2538)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.os.Parcel.readExceptionCode(Parcel.java:3002)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:139)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentProviderProxy.query(ContentProviderNative.java:495)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentResolver.query(ContentResolver.java:1229)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentResolver.query(ContentResolver.java:1161)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at android.content.ContentResolver.query(ContentResolver.java:1117)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.e(PG:10)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.b(PG:12)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at bnzi.b(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at bnzj.a(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.d(PG:8)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at boxj.b(PG:12)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.tryToInstallCronetProvider(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.isEnabled(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:5)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:2)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zrs.c(PG:125)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zrs.b(PG:265)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zrz.c(Unknown Source:5390)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zrz.b(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zfb.b(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zfa.get(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at cpdm.get(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zfb.a(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zse.e(PG:70)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at zse.b(PG:32)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at btcl.a(PG:11)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at ctbg.d(PG:2)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.009 10255 10369 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.018  5175  5264 W BpBinder: Large outgoing transaction of 379860 bytes, interface descriptor , code 4
+12-02 14:35:06.025 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5d623b6 in: PRE_ON_CREATE
+12-02 14:35:06.025 10390 10390 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 14:35:06.031 10255 10693 W BugleAction: No default number, returning empty msisdn
+12-02 14:35:06.032 10255 10693 W BugleEtouffee: E2eeStartupTask: Skip prekey checking because MSISDN is empty.
+12-02 14:35:06.046 10255 10270 D CompatibilityChangeReporter: Compat change id reported: 150939131; UID 10129; state: ENABLED
+12-02 14:35:06.051 10255 10356 I Bugle   : RcsAvailabilityUtilForProvisioningEngineV2: onCsLibPhenotypeUpdated
+12-02 14:35:06.051 10255 10335 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10129; state: ENABLED
+12-02 14:35:06.058 10255 10369 D StrictMode: StrictMode policy violation: android.os.strictmode.DiskReadViolation
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1666)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.io.UnixFileSystem.getBooleanAttributes(UnixFileSystem.java:282)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.io.File.isDirectory(File.java:843)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.makeDexElements(DexPathList.java:376)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.<init>(DexPathList.java:166)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:160)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:105)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.PathClassLoader.<init>(PathClassLoader.java:71)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:106)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:56)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.b(PG:17)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bnzi.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bnzj.a(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.d(PG:8)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at boxj.b(PG:12)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.tryToInstallCronetProvider(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.isEnabled(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:5)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:2)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrs.c(PG:125)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrs.b(PG:265)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrz.c(Unknown Source:5390)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrz.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zfb.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zfa.get(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at cpdm.get(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zfb.a(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zse.e(PG:70)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zse.b(PG:32)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at btcl.a(PG:11)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at ctbg.d(PG:2)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.058 10255 10369 D StrictMode: StrictMode policy violation: android.os.strictmode.DiskReadViolation
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1666)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.io.UnixFileSystem.getBooleanAttributes(UnixFileSystem.java:282)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.io.File.isFile(File.java:876)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.makeDexElements(DexPathList.java:380)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.<init>(DexPathList.java:166)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:160)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:105)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.PathClassLoader.<init>(PathClassLoader.java:71)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:106)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:56)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.b(PG:17)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bnzi.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bnzj.a(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.d(PG:8)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at boxj.b(PG:12)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.tryToInstallCronetProvider(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.isEnabled(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:5)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:2)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrs.c(PG:125)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrs.b(PG:265)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrz.c(Unknown Source:5390)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zrz.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zfb.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zfa.get(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at cpdm.get(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zfb.a(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zse.e(PG:70)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at zse.b(PG:32)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at btcl.a(PG:11)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at ctbg.d(PG:2)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.058 10255 10369 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.061 10255 10335 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+12-02 14:35:06.064 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5d623b6 in: CREATED
+12-02 14:35:06.064 10390 10390 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@5d623b6
+12-02 14:35:06.065 10255 10369 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-02 14:35:06.065 10255 10369 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-02 14:35:06.067 10255 10369 D StrictMode: StrictMode policy violation: android.os.strictmode.DiskReadViolation
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1666)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.io.UnixFileSystem.getBooleanAttributes(UnixFileSystem.java:282)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.io.File.isDirectory(File.java:843)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DexPathList$Element.<init>(DexPathList.java:681)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.makeDexElements(DexPathList.java:412)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.<init>(DexPathList.java:166)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:160)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:105)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.PathClassLoader.<init>(PathClassLoader.java:71)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:106)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:56)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.b(PG:17)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bnzi.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bnzj.a(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.d(PG:8)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at boxj.b(PG:12)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.tryToInstallCronetProvider(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.isEnabled(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:5)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrs.c(PG:125)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrs.b(PG:265)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrz.c(Unknown Source:5390)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrz.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfb.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfa.get(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at cpdm.get(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfb.a(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zse.e(PG:70)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zse.b(PG:32)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at btcl.a(PG:11)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at ctbg.d(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.067 10255 10369 D StrictMode: StrictMode policy violation: android.os.strictmode.DiskReadViolation
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1666)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at libcore.io.BlockGuardOs.stat(BlockGuardOs.java:419)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at libcore.io.ForwardingOs.stat(ForwardingOs.java:846)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at android.app.ActivityThread$AndroidOs.stat(ActivityThread.java:8077)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.splitPaths(DexPathList.java:319)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.<init>(DexPathList.java:181)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:160)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:105)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.PathClassLoader.<init>(PathClassLoader.java:71)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:106)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:56)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.b(PG:17)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bnzi.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bnzj.a(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.d(PG:8)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at boxj.b(PG:12)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.tryToInstallCronetProvider(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.isEnabled(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:5)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrs.c(PG:125)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrs.b(PG:265)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrz.c(Unknown Source:5390)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrz.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfb.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfa.get(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at cpdm.get(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfb.a(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zse.e(PG:70)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zse.b(PG:32)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at btcl.a(PG:11)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at ctbg.d(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.067 10255 10369 D StrictMode: StrictMode policy violation: android.os.strictmode.DiskReadViolation
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1666)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.io.UnixFileSystem.getBooleanAttributes(UnixFileSystem.java:282)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.io.File.isDirectory(File.java:843)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.makePathElements(DexPathList.java:507)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DexPathList.<init>(DexPathList.java:182)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:160)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.BaseDexClassLoader.<init>(BaseDexClassLoader.java:105)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.PathClassLoader.<init>(PathClassLoader.java:71)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:106)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at dalvik.system.DelegateLastClassLoader.<init>(DelegateLastClassLoader.java:56)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.b(PG:17)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bnzi.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bnzj.a(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.dynamite.DynamiteModule.d(PG:8)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at boxj.b(PG:12)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.tryToInstallCronetProvider(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at com.google.android.gms.net.PlayServicesCronetProvider.isEnabled(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:5)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrs.c(PG:125)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrs.b(PG:265)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrz.c(Unknown Source:5390)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zrz.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfb.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfa.get(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at cpdm.get(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zfb.a(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zse.e(PG:70)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at zse.b(PG:32)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at btcl.a(PG:11)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at ctbg.d(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.067 10255 10369 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.068 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5d623b6 in: STARTED
+12-02 14:35:06.068 10390 10390 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@5d623b6
+12-02 14:35:06.070 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5d623b6 in: RESUMED
+12-02 14:35:06.070 10390 10390 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@5d623b6
+12-02 14:35:06.071 10255 10356 I BugleRcsEngine: [53] bptz.run: SystemBindingManager: SystemBinding enabled: true
+12-02 14:35:06.075 10255 10369 I .apps.messaging: Waiting for a blocking GC ClassLinker
+12-02 14:35:06.086 10255 10363 W BugleRcsEngine: [55] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.088 10255 10356 I BugleRcsEngine: [53] bpua.b: System Binding updated
+12-02 14:35:06.089 10255 10366 D StrictMode: StrictMode policy violation: android.os.strictmode.DiskReadViolation
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1666)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.ActivityThread$AndroidOs.access(ActivityThread.java:8054)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.io.UnixFileSystem.checkAccess(UnixFileSystem.java:313)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.io.File.exists(File.java:813)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.ContextImpl.ensurePrivateDirExists(ContextImpl.java:790)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.ContextImpl.ensurePrivateDirExists(ContextImpl.java:781)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.ContextImpl.getPreferencesDir(ContextImpl.java:737)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.ContextImpl.getSharedPreferencesPath(ContextImpl.java:962)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.ContextImpl.getSharedPreferences(ContextImpl.java:583)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.content.ContextWrapper.getSharedPreferences(ContextWrapper.java:221)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at zrs.d(PG:93)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at zrs.b(PG:264)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at daqh.b(PG:1)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at cfbk.f(PG:1)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at cfbk.e(PG:24)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at cfbk.a(PG:1)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bzrh.apply(PG:18)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at ctbh.d(PG:2)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.089 10255 10366 D StrictMode: StrictMode policy violation: android.os.strictmode.DiskReadViolation
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1666)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.SharedPreferencesImpl.awaitLoadedLocked(SharedPreferencesImpl.java:275)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at android.app.SharedPreferencesImpl.getString(SharedPreferencesImpl.java:301)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at cfbk.f(PG:1)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at cfbk.e(PG:24)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at cfbk.a(PG:1)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bzrh.apply(PG:18)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at ctbh.d(PG:2)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at ctbi.run(PG:9)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxfd.run(PG:1)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxho.run(PG:3)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxei.run(PG:2)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.089 10255 10366 D StrictMode: 	at bxfj.run(PG:5)
+12-02 14:35:06.101 10255 10367 W BugleRcsEngine: [59] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.104   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 14:35:06.104   519   536 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +161ms
+12-02 14:35:06.107 10255 10693 I BugleNetwork: FirebaseRegistrationStartupTask: Enabling Firebase component
+12-02 14:35:06.112   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@6fffa1f
+12-02 14:35:06.112   519  2151 W InputManager-JNI: Input channel object '25fa025 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 14:35:06.115  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 14:35:06.115  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:1726a24c: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 14:35:06.115  1666 10450 I PBSessionCacheImpl: Deleted sessionId[7328941691412055] from persistence.
+12-02 14:35:06.116  1083  8282 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b6d2a0 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 14:35:06.116   519  1839 I ImeTracker: com.google.android.apps.nexuslauncher:1726a24c: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:06.117  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 14:35:06.122   519  2151 I ImeTracker: com.pim.app:26779169: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:06.123   519  2151 I ImeTracker: com.pim.app:26779169: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:06.127  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:06.128  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:06.128  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:06.128  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:06.130  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:06.134 10255 10369 I .apps.messaging: WaitForGcToComplete blocked ClassLinker on Background for 58.550ms
+12-02 14:35:06.136 10255 10369 I DynamiteModule: Considering local module com.google.android.gms.cronet_dynamite:0 and remote module com.google.android.gms.cronet_dynamite:2411
+12-02 14:35:06.136 10255 10369 I DynamiteModule: Selected remote version of com.google.android.gms.cronet_dynamite, version >= 2411
+12-02 14:35:06.136 10255 10369 V DynamiteModule: Dynamite loader version >= 2, using loadModule2NoCrashUtils
+12-02 14:35:06.138 10255 10366 I BugleWearable: Wear Companion app is not installed on phone. Skipping sync to wear devices. [CONTEXT class_name="SyncDataToWearableAppHandler" ]
+12-02 14:35:06.151 10390 10390 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 14:35:06.157 10255 10568 V ClearcutMetricXmitter: Transmission is done.
+12-02 14:35:06.158 10255 10369 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.dm': No such file or directory
+12-02 14:35:06.158 10255 10369 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.dm': No such file or directory
+12-02 14:35:06.164 10255 10369 D nativeloader: Configuring clns-11 for other apk . target_sdk_version=34, uses_libraries=ALL, library_path=/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk!/lib/x86_64:/data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand
+12-02 14:35:06.166 10255 10352 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-02 14:35:06.168 10255 10352 I BugleTransport: onBuglePhenotypeFlagChanged: kicking off updateActiveTransport
+12-02 14:35:06.168 10255 10691 W BugleRcsEngine: [80] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.171 10255 10369 I cr_CronetLibraryLoader: Cronet version: 113.0.5672.51, arch: x86_64
+12-02 14:35:06.173 10255 10367 W BugleAction: Failed to get msisdn from Bugle
+12-02 14:35:06.173 10255 10367 W BugleAction: Failed to get msisdn from RcsProfileService
+12-02 14:35:06.173 10255 10367 W BugleAction: cksi: Jibe SDK Service not available. Is the Jibe SDK service running? Did you call connect() and wait for the notification before calling an API function?
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at cksa.b(PG:2)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.g(PG:1)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.getMsisdn(PG:3)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at awsw.aj(PG:17)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at awsw.z(PG:2)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at aule.k(PG:1)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at cnsg.a(PG:1)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at cnpm.a(PG:3)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at ctfv.a(PG:1)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at ctet.run(PG:4)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at ctfx.run(PG:1)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at bxfd.run(PG:1)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at bxef.run(PG:2)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.173 10255 10367 W BugleAction: 	at bxfj.run(PG:5)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bdvp.a(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bgit.<init>(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bgit.<init>(PG:2)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.173 10255 10367 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:06.181 10390 10390 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-02 14:35:06.181 10390 10390 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-02 14:35:06.182 10255 10365 I BugleTransport: isChatAvailable: RcsAvailability is CARRIER_SETUP_PENDING (Carrier RCS is not set up)
+12-02 14:35:06.185   519  2151 D ConnectivityService: requestNetwork for uid/pid:10129/10255 activeRequest: null callbackRequest: 276 [NetworkRequest [ REQUEST id=277, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-02 14:35:06.186   519   759 D ConnectivityService: NetReassign [277 : null → 100] [c 0] [a 0] [i 1]
+12-02 14:35:06.191 10255 10350 I BugleRcsEngine: [48] bptz.run: SystemBindingManager: SystemBinding enabled: true
+12-02 14:35:06.191   519   750 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=277, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:06.192   519   750 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=277, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:06.192   519   750 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=277, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:06.192   519   750 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=277, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10129 RequestorUid: 10129 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]
+12-02 14:35:06.193 10255 10350 I BugleRcsEngine: [48] bpua.b: System Binding updated
+12-02 14:35:06.193 10255 10365 W BugleRcsEngine: [57] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.202   519   759 D ConnectivityService: NetReassign [no changes] [c 1] [a 6] [i 2]
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at awsw.ai(PG:18)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.205 10255 10367 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:06.208  5175  5175 I Wear_Controller: Wearable module requires a companion app to be installed.
+12-02 14:35:06.208  5175  5175 I WearableService: onCreate: Wearable Services not starting. Wear is not available on this device.
+12-02 14:35:06.219  5175  5186 W WearableService: onGetService: Wear is not available on this device.
+12-02 14:35:06.205 10255 10367 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-02 14:35:06.224 10255 10367 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-02 14:35:06.224 10255 10367 W Bugle   : SubscriptionUtilsAsOfLMR1: getSelfRawNumber: subInfo is null for subscription{id:-1}
+12-02 14:35:06.224   334 10723 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10129 0}
+12-02 14:35:06.226   334 10725 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-02 14:35:06.228   334 10725 I resolv  : res_nsend: used send_dg 273 terrno: 0
+12-02 14:35:06.228   334 10725 I resolv  : doQuery: rcode=0, ancount=8, return value=273
+12-02 14:35:06.234   334 10724 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10129 0}
+12-02 14:35:06.234   334 10726 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-02 14:35:06.234   334 10728 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-02 14:35:06.236 10255 10367 W BugleAction: No default number, returning empty msisdn
+12-02 14:35:06.236 10255 10691 I BugleTransport: updateActiveTransport: refreshing chat transport
+12-02 14:35:06.237 10255 10691 I BugleTransport: Tachygram is disabled because the RCS Configuration is empty [CONTEXT ratelimit_period="5 SECONDS" ]
+12-02 14:35:06.238   334 10728 I resolv  : res_nsend: used send_dg 183 terrno: 0
+12-02 14:35:06.239   334 10728 I resolv  : doQuery: rcode=0, ancount=8, return value=183
+12-02 14:35:06.239   334 10726 I resolv  : res_nsend: used send_dg 177 terrno: 0
+12-02 14:35:06.239   334 10726 I resolv  : doQuery: rcode=0, ancount=8, return value=177
+12-02 14:35:06.240   334 10727 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-02 14:35:06.242 10255 10691 I BugleTransport: Enabled chat transport is TRANSPORT_RCS [CONTEXT group_by="TRANSPORT_RCS" ratelimit_period="5 SECONDS" ]
+12-02 14:35:06.243 10255 10691 I BugleTransport: refreshChatTransport: isChatAvailable: false, enabledTransport: 1, configuration: <empty>
+12-02 14:35:06.246 10255 10691 I RcsClientLib: Connecting RcsEngineLifecycleService
+12-02 14:35:06.250 10255 10691 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-02 14:35:06.250 10255 10363 D ProfileInstaller: Installing profile for com.google.android.apps.messaging
+12-02 14:35:06.251 10255 10691 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-02 14:35:06.255 10255 10691 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleService connected
+12-02 14:35:06.255 10255 10363 I BugleRcsProvisioning: RcsProvisioningTrigger: Schedule provisioning on app startup
+12-02 14:35:06.255 10255 10363 I BugleRcsProvisioning: scheduleProvisioning using legacy code path
+12-02 14:35:06.255 10255 10363 W BugleRcsEngine: [55] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.255 10255 10363 I BugleRcsProvisioning: RcsProvisioningTrigger: DR is active, initializing DR provisioning. DUAL_REG
+12-02 14:35:06.258  4726  4779 I BugleRcsEngine: [54] RcsEngineImpl.triggerStopRcsStack: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]: triggerStopRcsStack for msisdn:redacted-pii:phone_number[chars:0,last2:]
+12-02 14:35:06.258  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: handleMessage processing message:[STOP_RCS_STACK] with [non-null]:RcsEngineImpl reference
+12-02 14:35:06.258  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: RCS engine STOP RCS stack
+12-02 14:35:06.258  4726  4996 W BugleRcsEngine: [82] RcsEngineImpl.e: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]: imsModule is null, shutdown not required
+12-02 14:35:06.258  4726  4996 I BugleRcsEngine: [82] RcsEngineImpl.stopRcsStackInternal: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]: skipping imsModule.stop
+12-02 14:35:06.258  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference
+12-02 14:35:06.259 10255 10366 I RcsClientLib: Disconnecting RcsEngineLifecycleService
+12-02 14:35:06.264 10255 10367 W BugleRcsEngine: [59] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.264 10255 10693 I BugleNetwork: Startup: registering tachyon.
+12-02 14:35:06.267 10255 10367 I BugleRcsEngine: [59] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.268 10255 10693 I BugleNetwork: Startup: registering tachyon for phone.
+12-02 14:35:06.268 10255 10693 I BugleNetwork: Profile service is not connected at startup task.
+12-02 14:35:06.269 10255 10693 I Bugle   : VerifiedSmsEnabledCheckerImpl: VSMS is disabled via Phenotype flag.
+12-02 14:35:06.270 10255 10367 I BugleRcsEngine: [59] zzo.l: Scheduled provisioning task with 0 seconds delay, KEEP policy, trigger is APP_STARTUP, workerId is ef9b9f65-97e3-4710-99b2-ce0a913eb996
+12-02 14:35:06.273 10255 10350 I Bugle   : VerifiedSmsStartupTask: Checking if Verified SMS tasks should be enqueued. feature supported: false, feature enabled: false, eligible / has registered key: false, C11N: false
+12-02 14:35:06.273 10255 10350 I Bugle   : VerifiedSmsStartupTask: Not enqueuing VSMS periodic task, VSMS is disabled or not supported.
+12-02 14:35:06.273 10255 10366 I Bugle   : VerifiedSmsStartupTask: Not calling C11N to get phone numbers.
+12-02 14:35:06.278  4726  4996 I BugleRcsEngine: [82] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.278   334 10727 I resolv  : res_nsend: used send_dg 279 terrno: 0
+12-02 14:35:06.278   334 10727 I resolv  : doQuery: rcode=0, ancount=8, return value=279
+12-02 14:35:06.300 10255 10352 I BugleMDD: MddBackgroundStartupTask: Scheduled MDD periodic tasks.
+12-02 14:35:06.306 10255 10363 D MddListenableWorkerFactory: createWorker for class: com.google.android.apps.messaging.rcsprovisioning.RcsProvisioningListenableWorker
+12-02 14:35:06.311 10255 10255 I BugleRcsWorker: [seqId=1][workId=ef9b9f65-97e3-4710-99b2-ce0a913eb996] RCS provisioning task has started
+12-02 14:35:06.320 10255 10693 I BugleRcsEngine: [82] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.322 10255 10693 I BugleRcsWorker: [seqId=1][workId=ef9b9f65-97e3-4710-99b2-ce0a913eb996] Starting StateMachine, trigger is APP_STARTUP
+12-02 14:35:06.322 10255 10693 I BugleRcsEngine: [82] brfq.d: (PEv2-SM-Bugle-140395182): start PEv2, trigger is APP_STARTUP, workerId is ef9b9f65-97e3-4710-99b2-ce0a913eb996 [null]
+12-02 14:35:06.331   519  2151 I ImeTracker: com.pim.app:abbaa1e1: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:06.331   519  2151 I ImeTracker: com.pim.app:abbaa1e1: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:06.332  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:06.333  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:06.333  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:06.333  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:06.333  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:06.338 10255 10693 I BugleRcsEngine: [82] broo.g: Created new RcsProvisioningProtoDataStorage for sim redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.339 10255 10693 I BugleRcsEngine: [82] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.339 10255 10693 I BugleRcsEngine: [82] brfq.d: (PEv2-SM-Bugle-140395182): start [null]
+12-02 14:35:06.340 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Enter EnabledState [null]
+12-02 14:35:06.348 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.351 10255 10732 I BugleRcsEngine: [99] brds.c: Sending ProvisioningEvent to Bugle [Send Provisioning Session ID (18)], redacted-pii:[chars:65]
+12-02 14:35:06.351 10255 10732 I BugleRcsEngine: [99] bsgz.b: EngineBroadcaster: Broadcasting provisioning intent com.google.android.ims.provisioning.engine.provisioningEventAction to Bugle with extras redacted-pii:[chars:223] from source PROVISIONING_EVENT
+12-02 14:35:06.358 10255 10691 I BugleRcsProvisioning: RcsProvisioningEventReceiver: Received ProvisioningEvent: Send Provisioning Session ID
+12-02 14:35:06.362 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Start a new provisioning session [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.363 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.364 10255 10732 I BugleRcsEngine: [99] brjv.b: RcsAvailabilityManager: Calculating Rcs Availability
+12-02 14:35:06.365 10255 10366 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.receiver.RcsProvisioningEventReceiver@1ab1c28
+12-02 14:35:06.366 10255 10732 I BugleRcsEngine: [99] brnl.C: Bugle is default SMS app: true
+12-02 14:35:06.366 10255 10732 I BugleRcsEngine: [99] brjv.b: Bugle has minimum required RCS permissions: true
+12-02 14:35:06.367 10255 10732 I BugleRcsEngine: [99] brnl.B: Rcs is enabled from user settings: true
+12-02 14:35:06.367 10255 10732 I BugleRcsEngine: [99] brox.b: Using config server URL from bqas
+12-02 14:35:06.368 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.369 10390 10414 I UiAutomation: Initialized for user 0 on display 0
+12-02 14:35:06.369 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.372 10255 10732 I BugleRcsEngine: [99] brjv.b: Config state is not ACCEPTED, provisioning still in progress
+12-02 14:35:06.372 10255 10732 I BugleRcsEngine: [99] brjv.b: RcsAvailabilityManager: Updating Rcs Availability to CARRIER_SETUP_PENDING (Carrier RCS is not set up), sim id changed: false
+12-02 14:35:06.372 10255 10732 I BugleRcsEngine: [99] brox.b: Using config server URL from bqas
+12-02 14:35:06.373 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.373 10255 10732 I BugleRcsEngine: [99] brds.c: Sending ProvisioningEvent to Bugle [Availability updated (12)], redacted-pii:[chars:145]
+12-02 14:35:06.373 10255 10732 I BugleRcsEngine: [99] bsgz.b: EngineBroadcaster: Broadcasting provisioning intent com.google.android.ims.provisioning.engine.provisioningEventAction to Bugle with extras redacted-pii:[chars:303] from source PROVISIONING_EVENT
+12-02 14:35:06.374 10390 10734 V UiAutomation: Init UiAutomation@3b5910f[id=2, displayId=0, flags=0]
+12-02 14:35:06.380  1555  7764 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-02 14:35:06.380  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 14:35:06.380  1555  2010 I AiAiEcho: EchoTargets:
+12-02 14:35:06.380  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 14:35:06.381  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 14:35:06.382  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 14:35:06.382  1555  2010 I AiAiEcho: EchoTargets:
+12-02 14:35:06.382  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 14:35:06.384  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 14:35:06.387  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 14:35:06.387  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-02 14:35:06.391   826   826 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 14:35:06.479  1666  2199 I A       : NGA disabled since it's running Panthera and at least one a11y feature is on.
+12-02 14:35:06.479  1666  2199 I A       : Nga state changed to NgaStateDetails{state=DISABLED, isSpecialExperience=false}
+12-02 14:35:06.482   134   134 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-02 14:35:06.483 10360 10388 I Gralloc4: mapper 4.x is not supported
+12-02 14:35:06.486 10255 10732 I BugleRcsEngine: [99] brjv.b: Sending ProvisioningEvent Internal [Availability updated (12)], redacted-pii:[chars:145]
+12-02 14:35:06.495 10255 10693 I BugleRcsProvisioning: RcsProvisioningEventReceiver: Received ProvisioningEvent: Availability updated
+12-02 14:35:06.495 10255 10693 I BugleRcsProvisioning: RcsProvisioningEventReceiver: Bugle receives rcs availability update to: 10
+12-02 14:35:06.501  1562  1993 I A       : Unsubscribed to apa or classic variant change.
+12-02 14:35:06.501  1562  4022 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+12-02 14:35:06.506 10255 10718 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@7e60b63
+12-02 14:35:06.507  1562  4022 I A       : [Memory] eligibility: StashEligibility{4}
+12-02 14:35:06.508 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.509 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): transitionViaMessage, srcState=EnabledState, destState = CheckPreconditionsState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.509 10255 10732 I BugleRcsEngine: [99] brds.c: Sending ProvisioningEvent to Bugle [Update provisioning status (11)], redacted-pii:[chars:85]
+12-02 14:35:06.509 10255 10732 I BugleRcsEngine: [99] bsgz.b: EngineBroadcaster: Broadcasting provisioning intent com.google.android.ims.provisioning.engine.provisioningEventAction to Bugle with extras redacted-pii:[chars:243] from source PROVISIONING_EVENT
+12-02 14:35:06.510 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): EnabledState: Transition to check preconditions [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.510 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): transitionTo: destState=CheckPreconditionsState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.510 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): onTransitionRequested EnabledState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.510 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Enter CheckPreconditionsState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.525 10360 10739 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-02 14:35:06.526 10360 10739 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-02 14:35:06.527 10360 10739 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-02 14:35:06.536 10255 10693 W BugleRcsEngine: [82] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.536 10255 10693 I BugleRcsEngine: [82] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.536 10255 10693 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability configuration availability and enabled status: simId: redacted-pii:sim_id[chars:20,last3:897], SipConnectionType: DUAL_REG, isConfigurationAvailableAndEnabled: false
+12-02 14:35:06.537 10255 10693 I BugleRcsEngine: [82] brox.b: Using config server URL from bqas
+12-02 14:35:06.537 10255 10693 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability subscription{id:1}, simId: redacted-pii:sim_id[chars:20,last3:897], sipConnectionType: DUAL_REG, isRcsAvailable: false
+12-02 14:35:06.537 10255 10693 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateRcsAvailability, currentAvailability: 10, newAvailability: 10, hint: NO_HINT
+12-02 14:35:06.537 10255 10369 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.receiver.RcsProvisioningEventReceiver@cf2258c
+12-02 14:35:06.542 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.542 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Battery optimization is not required. [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): transitionViaMessage, srcState=CheckPreconditionsState, destState = ReadyState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): CheckPreconditionsState: Transition to ready [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): transitionTo: destState=ReadyState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): onTransitionRequested CheckPreconditionsState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Exit CheckPreconditionsState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Exit EnabledState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.543 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.543 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Enter InProgressState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.545 10360 10739 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:35:06.557 10255 10690 I BugleRcsProvisioning: RcsProvisioningTrigger: onRcsAvailabilityUpdate : availability is updated to Carrier RCS is not set up, lastAvailability is null, simId hash = -751375855754712610, simId = redacted-pii:sim_id[chars:20,last3:897], isPev3Enabled = true
+12-02 14:35:06.564 10255 10693 I BugleRcsProvisioning: RcsProvisioningEventReceiver: Received ProvisioningEvent: Update provisioning status
+12-02 14:35:06.565 10255 10369 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.receiver.RcsProvisioningEventReceiver@84759ec
+12-02 14:35:06.568 10255 10350 W BugleRcsEngine: [48] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.574 10255 10693 I BugleRcsProvisioning: RcsProvisioningTrigger: onMobileConfigurationUpdated
+12-02 14:35:06.575 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.576 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Enter ReadyState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.577 10255 10693 I BugleRcsProvisioning: RcsProvisioningTrigger: updateRcsAvailability : hint = MOBILE_CONFIGURATION_UPDATE
+12-02 14:35:06.583 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.583 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.584 10255 10265 I .apps.messaging: Background concurrent copying GC freed 73368(3713KB) AllocSpace objects, 15(520KB) LOS objects, 49% free, 9172KB/17MB, paused 2.949ms,23us total 270.830ms
+12-02 14:35:06.587 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): transitionViaMessage, srcState=ReadyState, destState = RequestWithImsiState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.587 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): ReadyState: Transition to request with imsi [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.587 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): transitionTo: destState=RequestWithImsiState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.588 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): onTransitionRequested ReadyState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.588 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Exit ReadyState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.588 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.589 10255 10732 I BugleRcsEngine: [99] brfq.d: (PEv2-SM-Bugle-140395182): Enter RequestWithImsiState [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.591 10255 10732 W BugleRcsEngine: [99] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.592 10255 10732 I BugleRcsEngine: [99] brnl.A: ProvisioningConsent from user settings: false
+12-02 14:35:06.593 10255 10732 I BugleRcsEngine: [99] brox.b: Using config server URL from bqas
+12-02 14:35:06.594 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.594 10255 10732 I BugleRcsEngine: [99] brnl.A: ProvisioningConsent from user settings: false
+12-02 14:35:06.595 10255 10690 I BugleRcsEngine: [79] brle.i: RcsProvisioningManager: Receive onRcsAvailabilityUpdate, SIM = redacted-pii:sim_id[chars:20,last3:897], availability = RcsAvailability{mAvailability=CARRIER_SETUP_PENDING (Carrier RCS is not set up)}
+12-02 14:35:06.596 10255 10690 I BugleRcsEngine: [79] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.605 10255 10365 I BugleTransport: onRcsAvailabilityUpdate: kicking off updateActiveTransport for simId:redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.606 10255 10367 I BugleTransport: isChatAvailable: RcsAvailability is CARRIER_SETUP_PENDING (Carrier RCS is not set up)
+12-02 14:35:06.606 10255 10694 D MddListenableWorkerFactory: createWorker for class: com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker
+12-02 14:35:06.606 10255 10693 I Bugle   : RcsAvailabilityUtilForProvisioningEngineV2: updateAvailabilityAsync, hint: MOBILE_CONFIGURATION_UPDATE
+12-02 14:35:06.606 10255 10693 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateAvailabilityAsync: scheduling updateRcsAvailability call, hint: MOBILE_CONFIGURATION_UPDATE, enableWelcomePopupWithoutGoogleTos: false, reshowSuccessPopup: false
+12-02 14:35:06.607 10255 10693 I BugleRcsProvisioning: scheduleProvisioning using legacy code path
+12-02 14:35:06.611 10255 10732 I BugleRcsEngine: [99] brnl.A: ProvisioningConsent from user settings: false
+12-02 14:35:06.612 10255 10367 W BugleRcsEngine: [59] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.612 10255 10363 W BugleAction: Failed to get msisdn from Bugle
+12-02 14:35:06.613 10255 10255 D MddPeriodicWorker: PeriodicWorker: startWork
+12-02 14:35:06.613 10255 10363 W BugleAction: Failed to get msisdn from RcsProfileService
+12-02 14:35:06.613 10255 10363 W BugleAction: cksi: Jibe SDK Service not available. Is the Jibe SDK service running? Did you call connect() and wait for the notification before calling an API function?
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at cksa.b(PG:2)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.g(PG:1)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.getMsisdn(PG:3)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at awsw.aj(PG:17)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at awsw.z(PG:2)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at aule.k(PG:1)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at cnsg.a(PG:1)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at cnpm.a(PG:3)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at ctfv.a(PG:1)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at ctet.run(PG:4)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at ctfx.run(PG:1)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at bxfd.run(PG:1)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at bxef.run(PG:2)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.613 10255 10363 W BugleAction: 	at bxfj.run(PG:5)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at bdvp.a(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at bgit.<init>(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.614 10255 10363 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at bgit.<init>(PG:2)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.618 10255 10363 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: cpwb: FULL
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at awsw.ai(PG:18)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:06.620 10255 10363 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-02 14:35:06.625 10255 10363 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-02 14:35:06.627 10255 10363 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-02 14:35:06.627 10255 10363 W Bugle   : SubscriptionUtilsAsOfLMR1: getSelfRawNumber: subInfo is null for subscription{id:-1}
+12-02 14:35:06.627 10255 10693 W BugleRcsEngine: [82] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.627 10255 10693 I BugleRcsProvisioning: RcsProvisioningTrigger: DR is active, initializing DR provisioning. DUAL_REG
+12-02 14:35:06.627 10255 10369 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.mobileconfiguration.receiver.BugleMobileConfigurationBroadcastReceiver@739a1bd
+12-02 14:35:06.629 10255 10350 W BugleRcsEngine: [48] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.629 10255 10365 I BugleRcsEngine: [57] brku.a: RcsProvisioningManager: AvailabilityObserver.onUpdate : Notify RcsAvailabilityListener bbob@dac21a onRcsAvailabilityUpdate, SIM = redacted-pii:sim_id[chars:20,last3:897], availability = 10
+12-02 14:35:06.633 10255 10695 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=56352b7f-8bb1-4746-a2a6-09806104bd62, tags={ com.google.android.libraries.communications.mobileconfiguration.sync.SyncWorker, SYNC } ]
+12-02 14:35:06.633 10255 10732 I BugleRcsEngine: [99] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.633 10255 10367 I BugleRcsEngine: [59] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.633 10255 10690 I BugleRcsProvisioning: RcsProvisioningTrigger: onRcsAvailabilityUpdate : isPreviousDisabled = true, isCurrentDisabled = false, config[simId:redacted-pii:sim_id[chars:20,last3:897]] = [Type: 0, Version: 0, Validity: 0, Last updated: 0, Remaining validity: 0, Reconfiguration requested: false, Messaging technology: SIMPLE_IM, rcsVolteSingleRegistration: false], hasToken: false, isValidAndUpdated: false
+12-02 14:35:06.633 10255 10732 W BugleRcsEngine: [99] brfq.e: (PEv2-SM-Bugle-140395182): Could not retrieve MSISDN from configuration. Configuration is empty. [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.634 10255 10732 W BugleRcsEngine: [99] brfq.e: (PEv2-SM-Bugle-140395182): Skipping adding Tachyon identity key to request. Null/empty RCS msisdn from configuration for sim ID: 89860318640220133897. [c428f57c-0a42-4ba3-bba7-6bb4a287b5f6]
+12-02 14:35:06.634 10255 10367 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability configuration availability and enabled status: simId: redacted-pii:sim_id[chars:20,last3:897], SipConnectionType: DUAL_REG, isConfigurationAvailableAndEnabled: false
+12-02 14:35:06.636   826   868 D SplashScreenView: Build android.window.SplashScreenView{9134fa0 V.E...... ......ID 0,0-0,0}
+12-02 14:35:06.636   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:06.636   826   868 D SplashScreenView: Branding: view: android.view.View{53bd759 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:06.638 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5d623b6 in: PAUSED
+12-02 14:35:06.638 10390 10390 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@5d623b6
+12-02 14:35:06.647 10255 10732 I BugleRcsEngine: [99] brnl.A: ProvisioningConsent from user settings: false
+12-02 14:35:06.657 10255 10367 I BugleRcsEngine: [59] brox.b: Using config server URL from bqas
+12-02 14:35:06.658 10255 10690 I BugleRcsProvisioning: RcsProvisioningTrigger: Schedule KEEP provision when trigger configuration not valid
+12-02 14:35:06.662 10255 10367 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability subscription{id:1}, simId: redacted-pii:sim_id[chars:20,last3:897], sipConnectionType: DUAL_REG, isRcsAvailable: false
+12-02 14:35:06.662 10255 10367 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateRcsAvailability, currentAvailability: 10, newAvailability: 10, hint: MOBILE_CONFIGURATION_UPDATE
+12-02 14:35:06.662 10255 10387 I BugleRcsProvisioning: RcsProvisioningTrigger: onRcsAvailabilityUpdate : availability is updated to Carrier RCS is not set up, lastAvailability is Carrier RCS is not set up, simId hash = -751375855754712610, simId = redacted-pii:sim_id[chars:20,last3:897], isPev3Enabled = true
+12-02 14:35:06.665 10255 10690 I BugleRcsProvisioning: scheduleProvisioning using legacy code path
+12-02 14:35:06.665 10255 10690 W BugleRcsEngine: [79] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.665 10255 10695 I WM-WorkerWrapper: Setting status to enqueued for 9cf0b490-76c1-4b50-af59-4a3b77c3cfb5
+12-02 14:35:06.667 10255 10694 W BugleRcsEngine: [83] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.673 10255 10694 I BugleRcsEngine: [83] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.673 10255 10363 W BugleAction: No default number, returning empty msisdn
+12-02 14:35:06.673 10255 10693 I BugleTransport: updateActiveTransport: refreshing chat transport
+12-02 14:35:06.673 10255 10694 I BugleRcsEngine: [83] zzo.l: Scheduled provisioning task with 0 seconds delay, KEEP policy, trigger is MOBILE_CONFIGURATION_UPDATE, workerId is 80d4550d-783e-4d2d-a4d7-b65e8c09d1b2
+12-02 14:35:06.674 10255 10690 I BugleRcsProvisioning: RcsProvisioningTrigger: DR is active, initializing DR provisioning. DUAL_REG
+12-02 14:35:06.674 10255 10693 I BugleTransport: refreshChatTransport: isChatAvailable: false, enabledTransport: 1, configuration: <empty>
+12-02 14:35:06.674 10255 10694 W BugleRcsEngine: [83] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:06.682 10255 10695 D MddListenableWorkerFactory: createWorker for class: com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker
+12-02 14:35:06.683 10255 10694 I BugleRcsEngine: [83] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.684 10255 10694 I BugleRcsEngine: [83] zzo.l: Scheduled provisioning task with 0 seconds delay, KEEP policy, trigger is UNDEFINED_TRIGGER_EVENT, workerId is 0bbe54d6-1453-4453-86c9-5fb50a276569
+12-02 14:35:06.689 10255 10255 D MddPeriodicWorker: PeriodicWorker: startWork
+12-02 14:35:06.691 10255 10693 I RcsClientLib: Connecting RcsEngineLifecycleService
+12-02 14:35:06.691 10255 10693 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-02 14:35:06.695 10255 10693 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-02 14:35:06.703 10255 10694 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleService connected
+12-02 14:35:06.706 10454 10472 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:35:06.713   826   883 D EGL_emulation: app_time_stats: avg=110.86ms min=10.14ms max=539.30ms count=12
+12-02 14:35:06.723  9681 10747 I DynamiteModule: Considering local module com.google.android.gms.googlecertificates:7 and remote module com.google.android.gms.googlecertificates:7
+12-02 14:35:06.723  9681 10747 I DynamiteModule: Selected local version of com.google.android.gms.googlecertificates
+12-02 14:35:06.724  4726  4779 I BugleRcsEngine: [54] RcsEngineImpl.triggerStopRcsStack: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]: triggerStopRcsStack for msisdn:redacted-pii:phone_number[chars:0,last2:]
+12-02 14:35:06.724  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: handleMessage processing message:[STOP_RCS_STACK] with [non-null]:RcsEngineImpl reference
+12-02 14:35:06.724  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: RCS engine STOP RCS stack
+12-02 14:35:06.724  4726  4996 W BugleRcsEngine: [82] RcsEngineImpl.e: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]: imsModule is null, shutdown not required
+12-02 14:35:06.724  4726  4996 I BugleRcsEngine: [82] RcsEngineImpl.stopRcsStackInternal: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]: skipping imsModule.stop
+12-02 14:35:06.724  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference
+12-02 14:35:06.732  4726  4996 I BugleRcsEngine: [82] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:06.734 10255 10369 I RcsClientLib: Disconnecting RcsEngineLifecycleService
+12-02 14:35:06.750  9681 10748 I GMS_MM_Logger: Memory Metric Logging not allowed. Stopping.
+12-02 14:35:06.751 10255 10694 D MddListenableWorkerFactory: createWorker for class: com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker
+12-02 14:35:06.758 10255 10255 D MddPeriodicWorker: PeriodicWorker: startWork
+12-02 14:35:06.808 10255 10350 W BugleRcsEngine: [48] bpxc.w: Unable to send diagnostic log
+12-02 14:35:06.840   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 14:35:06.841 10255 10352 W MDD     : MDDManager Clearing MDD since FilesMetadata failed or needs migration.
+12-02 14:35:06.842   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +210ms
+12-02 14:35:06.851   519  2711 I ImeTracker: com.pim.app.test:36d9f795: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:06.853   334 10752 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10132 0}
+12-02 14:35:06.854   519  2711 I ImeTracker: com.pim.app.test:36d9f795: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:06.854  9681  9693 D TrafficStats: tagSocket(85) with statsTag=0x1809, statsUid=-1
+12-02 14:35:06.857  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:06.858   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@afed11b
+12-02 14:35:06.861  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:06.861  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app.test fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:06.862  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:06.863 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5d623b6 in: STOPPED
+12-02 14:35:06.864 10390 10390 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@5d623b6
+12-02 14:35:06.865  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:06.867   519   899 W InputManager-JNI: Input channel object '1f1b846 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 14:35:06.871 10390 10390 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@cf95ad1
+12-02 14:35:06.875   519   897 W InputManager-JNI: Input channel object '79f9639 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:06.875   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:06.885 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5d623b6 in: DESTROYED
+12-02 14:35:06.885 10390 10390 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 14:35:06.886 10390 10390 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b9dba9a
+12-02 14:35:06.888   519  1839 W InputManager-JNI: Input channel object 'c92094d com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:06.896 10390 10414 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@dd85392]
+12-02 14:35:06.897 10390 10414 I TestRunner: finished: legacyDialogShowsOwnerServerCountAndTimeRange(com.pim.app.mobile.sync.MobileSyncLegacyClaimTest)

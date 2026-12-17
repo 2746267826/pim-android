@@ -1,0 +1,1088 @@
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	﻿2026-12-02T22:23:08.8549817Z Current runner version: '2.338.2'
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8599855Z ##[group]Runner Image Provisioner
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8600822Z Hosted Compute Agent
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8601590Z Version: 20261111.635
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8602238Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8602952Z Build Date: 2026-11-11T01:49:01Z
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8603708Z Worker ID: {ab93576f-8ddf-47c1-a672-cf9b199b23a2}
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8604442Z Region: eastus
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8605064Z Cloud: Azure
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8605610Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8607504Z ##[group]Operating System
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8608244Z Ubuntu
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8608772Z 26.04.1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8609398Z LTS
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8610228Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8610788Z ##[group]Runner Image
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8611454Z Image: ubuntu-26.04
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8612027Z Version: 20261122.9.1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8613373Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8614910Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8615933Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8617105Z ##[group]GITHUB_TOKEN Permissions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8619386Z Contents: read
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8620536Z Metadata: read
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8621408Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8623819Z Secret source: Actions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8624836Z Cache mode: write
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.8626062Z Prepare workflow directory
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.9032653Z Prepare all required actions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:08.9103842Z Getting action download info
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:09.2171857Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:09.3158791Z Download action repository 'actions/setup-java@v4' (SHA:cf277c60eb25467037889841efdb72551f06f6c3)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:09.4935977Z Download action repository 'android-actions/setup-android@v3' (SHA:9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:09.5890886Z Download action repository 'gradle/actions@v3' (SHA:d9c87d481d55275bb5441eef3fe0e46805f9ef70)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:09.9144027Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.0316838Z Download action repository 'reactivecircus/android-emulator-runner@v2' (SHA:a421e43855164a8197daf9d8d40fe71c6996bb0d)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.1807927Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.5321475Z Uses: 2746267826/pim-android/.github/workflows/android-instrumented.yml@refs/pull/106/merge (d1c4a5eb8ffe1a033942dbbf39fd1c6ca8f658ae)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.5327570Z ##[group] Inputs
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.5328540Z   mode: stable
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.5329434Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.5330868Z Complete job name: Connected tests (stable) / Connected tests (API 34)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6500482Z ##[group]Run actions/checkout@v4
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6502027Z with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6502943Z   repository: 2746267826/pim-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6512744Z   token: ***
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6513609Z   ssh-strict: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6514508Z   ssh-user: git
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6515416Z   persist-credentials: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6516406Z   clean: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6517323Z   sparse-checkout-cone-mode: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6518401Z   fetch-depth: 1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6519272Z   fetch-tags: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6520284Z   show-progress: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6521189Z   lfs: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6522016Z   submodules: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6522953Z   set-safe-directory: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6524006Z   allow-unsafe-pr-checkout: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.6525344Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9542264Z Syncing repository: 2746267826/pim-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9545768Z ##[group]Getting Git version info
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9548143Z Working directory is '/home/runner/work/pim-android/pim-android'
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9551626Z [command]/usr/bin/git version
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9556664Z git version 2.56.1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9611877Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9635445Z Temporarily overriding HOME='/home/runner/work/_temp/0d17b084-7976-43d5-8b1e-5ca257e64823' before making global git config changes
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9640791Z Adding repository directory to the temporary git global config as a safe directory
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9645196Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/pim-android/pim-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9670168Z Deleting the contents of '/home/runner/work/pim-android/pim-android'
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9674138Z ##[group]Initializing the repository
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9679262Z [command]/usr/bin/git init /home/runner/work/pim-android/pim-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9793571Z hint: Using 'master' as the name for the initial branch. This default branch name
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9797371Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9801069Z hint: to use in all of your new repositories, which will suppress this warning,
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9803780Z hint: call:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9805195Z hint:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9806989Z hint: 	git config --global init.defaultBranch <name>
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9809179Z hint:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9811713Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9815086Z hint: 'development'. The just-created branch can be renamed via this command:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9817775Z hint:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9819271Z hint: 	git branch -m <name>
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9821162Z hint:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9823408Z hint: Disable this message with "git config set advice.defaultBranchName false"
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9827208Z Initialized empty Git repository in /home/runner/work/pim-android/pim-android/.git/
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9834100Z [command]/usr/bin/git remote add origin https://github.com/2746267826/pim-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9921324Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9923714Z ##[group]Disabling automatic garbage collection
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9926347Z [command]/usr/bin/git config --local gc.auto 0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9951129Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9952548Z ##[group]Setting up auth
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:10.9959868Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.0004952Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.0496033Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.0543394Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.0848083Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.0887520Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.1173185Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.1214131Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.1215691Z ##[group]Fetching the repository
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.1224385Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +d1c4a5eb8ffe1a033942dbbf39fd1c6ca8f658ae:refs/remotes/pull/106/merge
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7322953Z From https://github.com/2746267826/pim-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7324327Z  * [new ref]         d1c4a5eb8ffe1a033942dbbf39fd1c6ca8f658ae -> pull/106/merge
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7338132Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7338831Z ##[group]Determining the checkout info
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7339485Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7340108Z [command]/usr/bin/git sparse-checkout disable
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7397491Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7428118Z ##[group]Checking out the ref
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.7432649Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/106/merge
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8143724Z Note: switching to 'refs/remotes/pull/106/merge'.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8144195Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8144485Z You are in 'detached HEAD' state. You can look around, make experimental
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8145050Z changes and commit them, and you can discard any commits you make in this
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8145606Z state without impacting any branches by switching back to a branch.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8145946Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8146184Z If you want to create a new branch to retain commits you create, you may
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8146710Z do so (now or later) by using -c with the switch command. Example:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8147049Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8147185Z   git switch -c <new-branch-name>
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8147400Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8147533Z Or undo this operation with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8147723Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8147838Z   git switch -
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8147997Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8148252Z Turn off this advice by setting config variable advice.detachedHead to false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8148632Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8149013Z HEAD is now at d1c4a5e Merge e0f1c6830ba5ae0f42f950bf45692a7e9534b2a0 into 3223cc1656a64fc996da536059dc0aa90bfe36d4
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8155972Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8211195Z [command]/usr/bin/git log -1 --format=%H
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8239852Z d1c4a5eb8ffe1a033942dbbf39fd1c6ca8f658ae
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8607556Z ##[group]Run actions/setup-java@v4
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8607925Z with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8608192Z   distribution: temurin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8608470Z   java-version: 21
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8608735Z   java-package: jdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8608999Z   check-latest: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8609260Z   server-id: github
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8609789Z   server-username: GITHUB_ACTOR
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8610170Z   server-password: GITHUB_TOKEN
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8610477Z   overwrite-settings: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8610766Z   job-status: success
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8613590Z   token: ***
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:11.8613863Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0408316Z ##[warning]setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0416040Z ##[group]Installed distributions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0517753Z Resolved Java 21.0.13+2 from tool-cache
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0518211Z Setting Java 21.0.13+2 as the default
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0528453Z (node:2387) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0529419Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0532217Z Creating toolchains.xml for JDK version 21 from temurin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0609300Z Writing to /home/runner/.m2/toolchains.xml
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0610040Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0610350Z Java configuration:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0610763Z   Distribution: temurin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0611227Z   Version: 21.0.13+2
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0611856Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0612272Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0612772Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0630504Z Creating settings.xml with server-id: github
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0658370Z Writing to /home/runner/.m2/settings.xml
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0923857Z ##[group]Run android-actions/setup-android@v3
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0924742Z with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0925364Z   log-accepted-android-sdk-licenses: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0926039Z   cmdline-tools-version: 12266719
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0926636Z   accept-android-sdk-licenses: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0927146Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0927731Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0928647Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.0929325Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.2658393Z Found preinstalled sdkmanager in /usr/local/lib/android/sdk/cmdline-tools/latest with following source.properties:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.2660150Z Pkg.Revision=20.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.2660888Z Pkg.Path=cmdline-tools;20.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.2661632Z Pkg.Desc=Android SDK Command-line Tools
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.2662103Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.2662445Z Wrong version in preinstalled sdkmanager
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:12.2664031Z Downloading commandline tools from https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:13.2967451Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/4acc3fb3-240a-4a47-a439-1f130b782717
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:14.0884916Z Accepting Android SDK licenses
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0262479Z ##[group]Run if [ ! -d "$ANDROID_HOME/platforms/android-36.1" ]; then
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0263033Z ^[[36;1mif [ ! -d "$ANDROID_HOME/platforms/android-36.1" ]; then^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0263505Z ^[[36;1m  sdkmanager "platforms;android-36.1" "build-tools;36.1.0"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0263852Z ^[[36;1mfi^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0299105Z shell: /usr/bin/bash -e {0}
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0299375Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0299876Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0300381Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0300781Z   ANDROID_HOME: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0301077Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0301354Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0412818Z ##[group]Run echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0413688Z ^[[36;1mecho 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0414269Z ^[[36;1msudo udevadm control --reload-rules^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0414634Z ^[[36;1msudo udevadm trigger --name-match=kvm^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0414922Z ^[[36;1mls -l /dev/kvm^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0444798Z shell: /usr/bin/bash -e {0}
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0445059Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0445364Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0445849Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0446259Z   ANDROID_HOME: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0446565Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0446875Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.0587107Z KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1149040Z crw-rw-rw- 1 root kvm 10, 232 Dec  2 22:23 /dev/kvm
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1325393Z ##[group]Run gradle/actions/setup-gradle@v3
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1325727Z with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1325968Z   cache-disabled: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1326230Z   cache-read-only: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1326470Z   cache-write-only: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1326713Z   cache-overwrite-existing: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1327029Z   gradle-home-cache-includes: caches
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	notifications
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1327354Z   gradle-home-cache-cleanup: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1327610Z   add-job-summary: always
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1327851Z   add-job-summary-as-pr-comment: never
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1328133Z   dependency-graph: disabled
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1328412Z   dependency-graph-continue-on-failure: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1328711Z   build-scan-publish: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1328955Z   validate-wrappers: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1329193Z   generate-job-summary: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1329451Z   gradle-home-cache-strict-match: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1330046Z   workflow-job-context: null
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1332767Z   github-token: ***
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1332977Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1333275Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1333757Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1334348Z   ANDROID_HOME: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1334643Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.1334918Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.3341686Z (node:2530) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.3343300Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.4777962Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.4781183Z ##[group]Restore Gradle state from cache
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.5907269Z ##[warning]Failed to restore gradle-home-v1|Linux|connected[b8a35c2f917259958c9abe8f2ff1b5ff]-d1c4a5eb8ffe1a033942dbbf39fd1c6ca8f658ae: Error: Cache service responded with 400
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.5976396Z Gradle User Home cache not found. Will initialize empty.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.5977439Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6170137Z ##[group]Run actions/cache@v4
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6170437Z with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6170656Z   path: ~/.android/avd/*
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	~/.android/adb*
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6170951Z   key: avd-Linux-api34-x86_64-google_apis
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6171231Z   enableCrossOsArchive: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6171496Z   fail-on-cache-miss: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6171729Z   lookup-only: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6171937Z   save-always: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6172144Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6172439Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6172923Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6173318Z   ANDROID_HOME: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6173611Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6173922Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6174229Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6174556Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6174995Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6175479Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6175807Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.6176065Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.7281489Z (node:2577) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:20.7282629Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:25.7525133Z Attempt 1 of 5 failed with error: Request timeout: /twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL. Retrying request in 3000 ms...
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:28.7963773Z Cache hit for: avd-Linux-api34-x86_64-google_apis
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:28.8075000Z (node:2577) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:29.8495589Z Received 201326592 of 2341487702 (8.6%), 191.4 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:30.8490559Z Received 415236096 of 2341487702 (17.7%), 197.2 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:31.8500752Z Received 633339904 of 2341487702 (27.0%), 200.7 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:32.8555304Z Received 826277888 of 2341487702 (35.3%), 196.3 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:33.8547044Z Received 1086324736 of 2341487702 (46.4%), 206.6 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:34.8552099Z Received 1342177280 of 2341487702 (57.3%), 212.8 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:35.8603657Z Received 1581252608 of 2341487702 (67.5%), 214.8 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:36.8611955Z Received 1824522240 of 2341487702 (77.9%), 217.0 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:37.8624372Z Received 2055208960 of 2341487702 (87.8%), 217.2 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:38.8632960Z Received 2277507072 of 2341487702 (97.3%), 216.7 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:39.2618341Z Received 2341487702 of 2341487702 (100.0%), 214.3 MBs/sec
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:39.2621462Z Cache Size: ~2233 MB (2341487702 B)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:39.2760619Z [command]/usr/bin/tar -xf /home/runner/work/_temp/121e9907-224b-4f06-bdd5-cdfa65ab8c3e/cache.tzst -P -C /home/runner/work/pim-android/pim-android --use-compress-program unzstd
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:47.7485788Z Cache restored successfully
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.2599242Z Cache restored from key: avd-Linux-api34-x86_64-google_apis
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3613562Z ##[group]Run reactivecircus/android-emulator-runner@v2
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3613933Z with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3614136Z   api-level: 34
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3614348Z   target: google_apis
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3614560Z   arch: x86_64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3614767Z   force-avd-creation: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3615234Z   emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3615715Z   disable-animations: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3615964Z   working-directory: src/client-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3616671Z   script: ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.pim.app.RequiresDevice
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3617369Z   cores: 2
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3617553Z   avd-name: test
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3617762Z   emulator-boot-timeout: 600
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3617997Z   emulator-port: 5554
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3618222Z   disable-spellchecker: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3618511Z   disable-linux-hw-accel: auto
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3618765Z   enable-hw-keyboard: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3618989Z   channel: stable
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3619185Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3619475Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3620192Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3620589Z   ANDROID_HOME: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3620881Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3621189Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3621501Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3621790Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3622214Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3622701Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3623036Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.3623294Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4338422Z ##[group]Configure emulator
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4340989Z API level: 34
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4341458Z System image API level: 34
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4341913Z target: google_apis
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4342609Z CPU architecture: x86_64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4343046Z Hardware profile: 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4343529Z Cores: 2
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4344089Z RAM size: 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4344748Z Heap size: 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4345707Z SD card path or size: 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4346757Z Disk size: 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4348494Z AVD name: test
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4348933Z force avd creation: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4349397Z Emulator boot timeout: 600
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4350020Z emulator port: 5554
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4350902Z emulator options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4351751Z disable animations: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4352209Z disable spellchecker: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4352756Z disable Linux hardware acceleration: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4353314Z enable hardware keyboard: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4353866Z custom working directory: src/client-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4354381Z Channel: 0 (stable)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4355823Z Script:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4357128Z ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.pim.app.RequiresDevice
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4358044Z Pre emulator launch script:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4358658Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4359223Z ##[group]Install Android SDK
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:49.4405014Z [command]/usr/bin/sh -c \yes | sdkmanager --licenses > /dev/null
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:53.3079902Z Installing latest build tools, platform tools, and platform.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:53.3100232Z [command]/usr/bin/sh -c \sdkmanager --install 'build-tools;37.0.0' platform-tools 'platforms;android-34'> /dev/null
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:55.3483670Z Installing latest emulator.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:23:55.3500761Z [command]/usr/bin/sh -c \sdkmanager --install emulator --channel=0 > /dev/null
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:03.7852541Z Installing system images.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:03.7871900Z [command]/usr/bin/sh -c \sdkmanager --install 'system-images;android-34;google_apis;x86_64' --channel=0 > /dev/null
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4491982Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4493852Z ##[group]Create AVD
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4518239Z [command]/usr/bin/sh -c \printf 'hw.cpu.ncore=2\n' >> /home/runner/.android/avd/test.avd/config.ini
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4544106Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4545751Z ##[group]Launch Emulator
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4546321Z Starting emulator.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4561667Z [command]/usr/bin/sh -c \/usr/local/lib/android/sdk/emulator/emulator -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none &
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4679876Z INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4680405Z INFO         | Graphics backend: gfxstream
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.4681043Z INFO         | Found systemPath /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64/
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5250937Z INFO         | Increasing RAM size to 2560MB
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5251590Z ##############################################################################
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5252459Z ##                        WARNING - ACTION REQUIRED                         ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5253642Z ##  Consider using the '-metrics-collection' flag to help improve the       ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5254652Z ##  emulator by sending anonymized usage data. Or use the '-no-metrics'     ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5255462Z ##  flag to bypass this warning and turn off the metrics collection.        ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5256503Z ##  In a future release this warning will turn into a one-time blocking     ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5257476Z ##  prompt to ask for explicit user input regarding metrics collection.     ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5258328Z ##                                                                          ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5259146Z ##  Please see '-help-metrics-collection' for more details. You can use     ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5260267Z ##  '-metrics-to-file' or '-metrics-to-console' flags to see what type of   ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5261048Z ##  data is being collected by emulator as part of usage statistics.        ##
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5261552Z ##############################################################################
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5261969Z INFO         | Guest GLES Driver: Auto (ext controls)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5262553Z INFO         | emuglConfig_init: vulkan_mode_selected:swiftshader gles_mode_selected:swiftshader
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5263085Z INFO         | Checking system compatibility:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5263467Z INFO         |   Checking: hasSufficientDiskSpace
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5263924Z INFO         |      Ok: Disk space requirements to run avd: `test` are met
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5264373Z INFO         |   Checking: hasSufficientHwGpu
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5264818Z INFO         |      Ok: Hardware GPU compatibility checks are not required
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5265246Z INFO         |   Checking: hasSufficientSystem
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5265667Z INFO         |      Ok: System requirements to run avd: `test` are met
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.5266822Z WARNING      | Feature QuickbootFileBacked is disabled due to stability issues, if you really want that, the environment variable ANDROID_EMU_FORCE_QUICKBOOT_FILE_BACKED need to set to 1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8055617Z ERROR        | Unable to connect to adb daemon on port: 5037
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8058451Z INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 2928
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8059484Z INFO         | Initializing gfxstream backend
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8072442Z INFO         | startOpenglesRendererImpl: gpu info
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8073130Z INFO         | 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8076454Z INFO         | initIcdPaths: ICD set to 'swiftshader', using Swiftshader ICD
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8078803Z INFO         | Setting ICD filenames for the loader = /usr/local/lib/android/sdk/emulator/lib64/vulkan/vk_swiftshader_icd.json
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8081092Z INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8082810Z INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so.1]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8083909Z INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8084690Z INFO         | Added library: /usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8137835Z INFO         | Selecting Vulkan device: SwiftShader Device (Subzero), Version: 1.3.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8139110Z INFO         | Using Vulkan externalMemoryMode: OpaqueFd for VkEmulation
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8710509Z INFO         | Format VK_FORMAT_G10X6_B10X6R10X6_2PLANE_422_UNORM_3PACK16 does not support YCbCr sampler conversion
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8743442Z INFO         | SharedLibrary::open for [libX11]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8746887Z WARNING      | Could not open libX11.so, try libX11.so.6
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8747791Z INFO         | SharedLibrary::open for [libX11.so.6]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8748392Z INFO         | SharedLibrary::open for [libX11-xcb]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8749026Z WARNING      | Could not open libX11-xcb.so, try libX11-xcb.so.1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8749939Z INFO         | SharedLibrary::open for [libX11-xcb.so.1]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8809374Z INFO         | queryConfigs: Host EGL config 0x10 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8811183Z INFO         | queryConfigs: Host EGL config 0x11 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8812590Z INFO         | queryConfigs: Host EGL config 0x12 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8814356Z INFO         | queryConfigs: Host EGL config 0x13 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8816087Z INFO         | queryConfigs: Host EGL config 0x14 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8817658Z INFO         | queryConfigs: Host EGL config 0x15 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8818994Z INFO         | queryConfigs: Host EGL config 0x17 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8820271Z INFO         | queryConfigs: Host EGL config 0x18 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8821326Z INFO         | queryConfigs: Host EGL config 0x19 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8822384Z INFO         | queryConfigs: Host EGL config 0x1a was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8823645Z INFO         | queryConfigs: Host EGL config 0x1b was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8824463Z INFO         | queryConfigs: Host EGL config 0x1c was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8825273Z INFO         | queryConfigs: Host EGL config 0x1d was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8826044Z INFO         | queryConfigs: Host EGL config 0x1e was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8826639Z INFO         | queryConfigs: Host EGL config 0x1f was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8827220Z INFO         | queryConfigs: Host EGL config 0x21 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8827744Z INFO         | queryConfigs: Host EGL config 0x22 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8828320Z INFO         | queryConfigs: Host EGL config 0x23 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8888727Z INFO         | queryConfigs: Host EGL config 0x24 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8889717Z INFO         | queryConfigs: Host EGL config 0x25 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8890475Z INFO         | queryConfigs: Host EGL config 0x26 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8891342Z INFO         | queryConfigs: Host EGL config 0x27 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8892237Z INFO         | queryConfigs: Host EGL config 0x28 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8893422Z INFO         | queryConfigs: Host EGL config 0x29 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8894172Z INFO         | queryConfigs: Host EGL config 0x2a was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8894917Z INFO         | queryConfigs: Host EGL config 0x2b was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8895683Z INFO         | queryConfigs: Host EGL config 0x2c was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8909838Z INFO         | queryConfigs: Host EGL config 0x2d was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8910547Z INFO         | queryConfigs: Host EGL config 0x2e was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8911371Z INFO         | queryConfigs: Host EGL config 0x2f was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8912154Z INFO         | queryConfigs: Host EGL config 0x30 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8912912Z INFO         | queryConfigs: Host EGL config 0x31 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8913663Z INFO         | queryConfigs: Host EGL config 0x32 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8914415Z INFO         | queryConfigs: Host EGL config 0x33 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8915130Z INFO         | queryConfigs: Host EGL config 0x35 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8915559Z INFO         | queryConfigs: Host EGL config 0x36 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8916003Z INFO         | queryConfigs: Host EGL config 0x37 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8916423Z INFO         | queryConfigs: Host EGL config 0x38 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8916848Z INFO         | queryConfigs: Host EGL config 0x39 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8917305Z INFO         | queryConfigs: Host EGL config 0x3a was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8917718Z INFO         | queryConfigs: Host EGL config 0x3b was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8918132Z INFO         | queryConfigs: Host EGL config 0x3c was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8918551Z INFO         | queryConfigs: Host EGL config 0x3d was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8918967Z INFO         | queryConfigs: Host EGL config 0x3f was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8919389Z INFO         | queryConfigs: Host EGL config 0x40 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8920068Z INFO         | queryConfigs: Host EGL config 0x41 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8920511Z INFO         | queryConfigs: Host EGL config 0x42 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8920940Z INFO         | queryConfigs: Host EGL config 0x43 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8921378Z INFO         | queryConfigs: Host EGL config 0x44 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8921818Z INFO         | queryConfigs: Host EGL config 0x45 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8922249Z INFO         | queryConfigs: Host EGL config 0x46 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8922664Z INFO         | queryConfigs: Host EGL config 0x47 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8923096Z INFO         | queryConfigs: Host EGL config 0x48 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8923516Z INFO         | queryConfigs: Host EGL config 0x49 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8923943Z INFO         | queryConfigs: Host EGL config 0x4a was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8924364Z INFO         | queryConfigs: Host EGL config 0x4b was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8924793Z INFO         | queryConfigs: Host EGL config 0x1 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8925222Z INFO         | queryConfigs: Host EGL config 0x2 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8925638Z INFO         | queryConfigs: Host EGL config 0x3 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8926051Z INFO         | queryConfigs: Host EGL config 0x5 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8926476Z INFO         | queryConfigs: Host EGL config 0x6 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8926892Z INFO         | queryConfigs: Host EGL config 0x7 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8927305Z INFO         | queryConfigs: Host EGL config 0x8 was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8927733Z INFO         | queryConfigs: Host EGL config 0xa was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8928173Z INFO         | queryConfigs: Host EGL config 0xb was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8928626Z INFO         | queryConfigs: Host EGL config 0xc was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8929048Z INFO         | queryConfigs: Host EGL config 0xd was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8929904Z INFO         | queryConfigs: Host EGL config 0xe was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8930338Z INFO         | queryConfigs: Host EGL config 0xf was not added
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8930744Z INFO         | Initializing VkEmulation features:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8931132Z INFO         |     glInteropSupported: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8931627Z INFO         |     useDeferredCommands: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8932023Z INFO         |     createResourceWithRequirements: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8932411Z INFO         |     useVulkanComposition: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8932785Z INFO         |     useVulkanNativeSwapchain: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8933158Z INFO         |     enable guestRenderDoc: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8933517Z INFO         |     enable Ycbcr emulation: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8933862Z INFO         |     guestVulkanOnly: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8934224Z INFO         |     useDedicatedAllocations: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8934618Z INFO         |     guestVulkanMaxApiVersion: 1.3.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8935023Z INFO         |     enableProtectedMemoryEmulation: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8936455Z INFO         |     VulkanDisableShaderFloatControls2: disabled ((vk_util::extensionSupported(mDeviceInfo.extensions, VK_KHR_SHADER_FLOAT_CONTROLS_2_EXTENSION_NAME) || mDeviceInfo.physdevProps.apiVersion >= VK_API_VERSION_1_4) && mDeviceInfo.physdevProps.vendorID == 0x1010)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8937664Z INFO         | Graphics Adapter Vendor Google (Google Inc.)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8938219Z INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8938844Z INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8941755Z INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8943853Z INFO         | Graphics Device Extensions N/A
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.8944253Z INFO         | Disabling sparse binding feature support
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9011418Z INFO         | Sending adb public key [QAAAAL8XhYPBJ7U4G2dHqh2+D2GUMB6QLsxzhhjoGtkVXjdbwZELY0K6XSjAHfcPuljoRwIme7+RyaJLsIrG5qOF/tDpTV7+YW+HeKsUg1AiCa0BD+vdQpmnEr0msnzmNCvkFipCccJUs3j1uiNMCMmpK/pC4aBshWQYcLes7Lwzd2GLsWfpCR0GCNiWSDLRuyBPf67ZEcT6HJkuoSi4GZz1xaIFmHpuL89uICUDRf1CoAN1hnFRkc39h3/ND7IXGUtOj+krIqVZhGzzW8eNHv1Nr2TJiTOvYQfcLS3sknArZMFEKlDY6JcJ8LhvrARQaFcitzSzchlCcKhQlbctPCTfN4IpRK/YCIznfKKHZhT7RefMk4un1sbU5ICM1q5+AoZXij+bqz0yF/zDQHApzXgh3+TBa192rWatWBOHO/8e4gGHXreELDrKwATbIKGTbXITMcbWW0cD7xqqaOccS+qXBX/+iUZV4EJWIJK7u+awgLhn6GmVd6zcvYMFHgypbQ1xjUDyTMj3wPo1+gQGFmG/bMmfHclLJdCmy41BBlyFgBTEerHy4L0zzx8mS19Cb4Z3/JpZwouEnrPXfhzMgdv0f527VKm/K7YCYQRm5FLlYKxPj7lOnom/SYmjuBZnugTfmmmTGx13j2/DZDu4QaYzDMl2uuehqtX+4JbUjSYWkCSLZ/9yDQEAAQA= runner@unknown]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9015399Z INFO         | Userspace boot properties:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9016016Z INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9016533Z INFO         |   androidboot.dalvik.vm.heapsize=576m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9016948Z INFO         |   androidboot.debug.hwui.renderer=skiagl
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9017357Z INFO         |   androidboot.debug.sf.nobootanimation=1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9017739Z INFO         |   androidboot.hardware=ranchu
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9018129Z INFO         |   androidboot.hardware.gltransport=pipe
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9018532Z INFO         |   androidboot.hardware.vulkan=ranchu
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9018894Z INFO         |   androidboot.logcat=*:V
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9019749Z INFO         |   androidboot.opengles.version=196608
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9020146Z INFO         |   androidboot.qemu=1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9024288Z INFO         |   androidboot.qemu.adb.pubkey=QAAAAL8XhYPBJ7U4G2dHqh2+D2GUMB6QLsxzhhjoGtkVXjdbwZELY0K6XSjAHfcPuljoRwIme7+RyaJLsIrG5qOF/tDpTV7+YW+HeKsUg1AiCa0BD+vdQpmnEr0msnzmNCvkFipCccJUs3j1uiNMCMmpK/pC4aBshWQYcLes7Lwzd2GLsWfpCR0GCNiWSDLRuyBPf67ZEcT6HJkuoSi4GZz1xaIFmHpuL89uICUDRf1CoAN1hnFRkc39h3/ND7IXGUtOj+krIqVZhGzzW8eNHv1Nr2TJiTOvYQfcLS3sknArZMFEKlDY6JcJ8LhvrARQaFcitzSzchlCcKhQlbctPCTfN4IpRK/YCIznfKKHZhT7RefMk4un1sbU5ICM1q5+AoZXij+bqz0yF/zDQHApzXgh3+TBa192rWatWBOHO/8e4gGHXreELDrKwATbIKGTbXITMcbWW0cD7xqqaOccS+qXBX/+iUZV4EJWIJK7u+awgLhn6GmVd6zcvYMFHgypbQ1xjUDyTMj3wPo1+gQGFmG/bMmfHclLJdCmy41BBlyFgBTEerHy4L0zzx8mS19Cb4Z3/JpZwouEnrPXfhzMgdv0f527VKm/K7YCYQRm5FLlYKxPj7lOnom/SYmjuBZnugTfmmmTGx13j2/DZDu4QaYzDMl2uuehqtX+4JbUjSYWkCSLZ/9yDQEAAQA= runner@unknown
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9028251Z INFO         |   androidboot.qemu.avd_name=test
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9028684Z INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9029107Z INFO         |   androidboot.qemu.camera_protocol_ver=1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9029752Z INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9030244Z INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9030714Z INFO         |   androidboot.qemu.gltransport.name=pipe
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9031114Z INFO         |   androidboot.qemu.hwcodec.avcdec=2
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9031515Z INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9031899Z INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9032391Z INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9032854Z INFO         |   androidboot.qemu.skin=320x640
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9033216Z INFO         |   androidboot.qemu.virtiowifi=1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9033564Z INFO         |   androidboot.qemu.vsync=60
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9033946Z INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9034585Z INFO         |   androidboot.vbmeta.digest=451e57ed688ff746d2c636d52169ade253e2bc5bb30a5c3ff23679ca15d3bcd3
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9035160Z INFO         |   androidboot.vbmeta.hash_alg=sha256
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9035528Z INFO         |   androidboot.vbmeta.size=6656
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9035896Z INFO         |   androidboot.veritymode=enforcing
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9194525Z WARNING: cannnot unmap ptr 0x7c625ca01000 as it is in the protected range from 0x7c61bca00000 to 0x7c625cc00000
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:30.9447807Z INFO         | Monitoring duration of emulator setup.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:31.9523651Z INFO         | Activated packet streamer for bluetooth emulation
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:31.9524772Z INFO         | Successfully initialized netsim WiFi
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:31.9584177Z INFO         | Setting display: 0 configuration to: 320x640, dpi: 160x160 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:31.9585196Z INFO         | setDisplayActiveConfig: id:0, 320x640
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:31.9586216Z INFO         | emulatorSetupEnvironment: Environment scene is not required
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:31.9664952Z INFO         | Loading snapshot 'default_boot'...
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:31.9674404Z WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:32.0258517Z WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0825177Z WARNING      | Failed to create process resource for puid 1.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0826579Z WARNING      | Failed to create process resource for puid 2.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0827884Z WARNING      | Failed to create process resource for puid 3.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0836388Z WARNING      | Failed to create process resource for puid 4.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0840209Z WARNING      | Failed to create process resource for puid 6.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0847995Z WARNING      | Failed to create process resource for puid 12.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0849688Z WARNING      | Failed to create process resource for puid 7.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0859056Z WARNING      | Failed to create process resource for puid 8.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0862559Z WARNING      | Failed to create process resource for puid 9.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0875335Z WARNING      | Failed to create process resource for puid 11.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.0944280Z WARNING      | Failed to create process resource for puid 17.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:33.1584192Z INFO         | Successfully loaded snapshot 'default_boot' using 1191 ms
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:40.4606520Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell getprop sys.boot_completed
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:40.4635655Z * daemon not running; starting now at tcp:5037
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:40.5567817Z * daemon started successfully
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:40.5573320Z adb: device offline
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:40.5580034Z The process '/usr/local/lib/android/sdk/platform-tools/adb' failed with exit code 1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.5624618Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell getprop sys.boot_completed
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.5828304Z 1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.5834945Z Emulator booted.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.5848408Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell input keyevent 82
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.6174600Z Disabling animations.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.6193576Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put global window_animation_scale 0.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.6611351Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put global transition_animation_scale 0.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.6901801Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell settings put global animator_duration_scale 0.0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.7149109Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.7191879Z [command]/usr/bin/sh -c ./gradlew :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.pim.app.RequiresDevice
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:42.9286697Z Downloading https://services.gradle.org/distributions/gradle-8.14-bin.zip
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:44.3402589Z .............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%..............100%
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6847908Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6852995Z Welcome to Gradle 8.14!
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6853360Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6853710Z Here are the highlights of this release:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6854491Z  - Java 24 support
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6855121Z  - GraalVM Native Image toolchain selection
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6864599Z  - Enhancements to test reporting
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6865235Z  - Build Authoring improvements
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6865573Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6866075Z For more details see https://docs.gradle.org/8.14/release-notes.html
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.6866604Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:45.8853502Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:24:47.3847474Z Daemon will be stopped at the end of the build 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:47.1843394Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:47.1859256Z > Configure project :
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:47.1871439Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/build.gradle.kts:397:13: Variable 'parameters' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:49.2850135Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:49.2883305Z > Configure project :app
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:49.2907850Z Passing custom test runner argument android.testInstrumentationRunnerArguments.notAnnotation from gradle.properties or command line is not compatible with configuration caching. Please specify this argument using android gradle dsl.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:51.1840992Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/build.gradle.kts:44:29: 'exec(Action<in ExecSpec!>!): ExecResult!' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:55.5853983Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:55.5855923Z > Task :app:checkKotlinGradlePluginConfigurationErrors
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:58.3841775Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:58.3843013Z > Task :app:buildNoteEditor
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:58.3844699Z npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:59.1836472Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:59.1838481Z added 88 packages in 3s
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:59.5836400Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:59.5837164Z > pim-offline-note-editor@0.1.0 test
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:59.5837706Z > node --test
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:25:59.5837885Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4864678Z ✔ loading, selection, read-only and theme-neutral updates do not publish canonicalized source (71.231772ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4865666Z ✔ headings, bold, lists, tables, tasks and code survive a Markdown round trip (47.834349ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4866566Z ✔ formatted caret produces two valid fragments without slicing through bold markers (23.894648ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4867491Z ✔ a caret inside a nested list preserves both sides as independently editable Markdown (23.624265ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4868540Z ✔ HTML, scripts, Markdown images and extended references request source editing instead of lossy conversion (3.387505ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4869851Z ✔ paste uses visible plain Markdown, refuses unsupported payloads and does not import clipboard HTML (11.966018ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4870906Z ✔ link clicks and dropped attachments are consumed without native navigation or file import (9.5455ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.4871805Z ✔ edits use the mature history implementation and undo restores the original content (11.491446ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5846597Z ✔ host keeps exact initial source, ignores delayed echoes, separates native epochs and commits DOM changes before freeze (306.872232ms)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5849419Z ℹ tests 9
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5850315Z ℹ suites 0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5850646Z ℹ pass 9
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5850878Z ℹ fail 0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5851096Z ℹ cancelled 0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5851329Z ℹ skipped 0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5851587Z ℹ todo 0
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.5851860Z ℹ duration_ms 793.436197
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.6836950Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.6882145Z > pim-offline-note-editor@0.1.0 build
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.6910271Z > node build.mjs
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.6911018Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:00.7838483Z Built offline editor and 39 dependency notices: /home/runner/work/pim-android/pim-android/src/client-android/app/build/generated/note-editor-assets/note-editor
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:02.6838157Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:02.6841405Z > Task :app:verifyContractEndpoints
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:02.6852313Z > Task :app:preBuild
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:02.6853076Z > Task :app:preDebugBuild
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:02.6853642Z > Task :app:generateDebugBuildConfig
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.2838725Z > Task :core:verifyContractEndpoints
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.2841380Z > Task :core:preBuild
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.2841874Z > Task :core:preDebugBuild
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.3865502Z > Task :core:writeDebugAarMetadata
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.6855064Z > Task :features:calendar:verifyContractEndpoints
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.6880947Z > Task :features:calendar:preBuild
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.6908043Z > Task :features:calendar:preDebugBuild
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.6939794Z > Task :features:calendar:writeDebugAarMetadata
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:03.6940939Z > Task :core:processDebugNavigationResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:14.6868305Z > Task :features:calendar:processDebugNavigationResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:14.7839107Z > Task :app:checkDebugAarMetadata
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:14.7841086Z > Task :app:processDebugNavigationResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.0840188Z > Task :app:generateDebugResValues
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.0843470Z > Task :app:compileDebugNavigationResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.0844176Z > Task :core:generateDebugResValues
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.0844767Z > Task :core:generateDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.1842011Z > Task :core:packageDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.1846708Z > Task :features:calendar:generateDebugResValues
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.1847382Z > Task :features:calendar:generateDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.1850456Z > Task :features:calendar:packageDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.2842894Z > Task :app:mapDebugSourceSetPaths
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:15.2844828Z > Task :app:generateDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:16.0844138Z > Task :app:packageDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:16.7841943Z > Task :app:mergeDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.0868476Z > Task :app:createDebugCompatibleScreenManifests
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.0869977Z > Task :app:extractDeepLinksDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.0870658Z > Task :core:extractDeepLinksDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.1837705Z > Task :features:calendar:extractDeepLinksDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.1838450Z > Task :core:compileDebugLibraryResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.1839093Z > Task :app:parseDebugLocalResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.1840122Z > Task :features:calendar:processDebugManifest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:17.7854915Z > Task :core:processDebugManifest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.2850831Z > Task :core:parseDebugLocalResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.6841373Z > Task :app:processDebugMainManifest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.7840830Z > Task :app:processDebugManifest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.8841935Z > Task :app:processDebugManifestForPackage
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.8844074Z > Task :features:calendar:compileDebugLibraryResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.8844998Z > Task :core:checkKotlinGradlePluginConfigurationErrors
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.8845858Z > Task :features:calendar:parseDebugLocalResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:18.8846575Z > Task :core:generateDebugRFile
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:20.1850842Z > Task :core:javaPreCompileDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:20.1851523Z > Task :features:calendar:generateDebugRFile
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:26.2838295Z > Task :features:calendar:checkKotlinGradlePluginConfigurationErrors
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:26.3854884Z > Task :features:calendar:javaPreCompileDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.3853502Z > Task :app:processDebugResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9838732Z > Task :app:javaPreCompileDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9855539Z > Task :app:mergeDebugShaders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9856592Z > Task :app:compileDebugShaders NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9857462Z > Task :app:generateDebugAssets UP-TO-DATE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9858273Z > Task :core:mergeDebugShaders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9859063Z > Task :core:compileDebugShaders NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9860239Z > Task :core:generateDebugAssets UP-TO-DATE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9861064Z > Task :core:mergeDebugAssets
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9861832Z > Task :features:calendar:mergeDebugShaders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9862756Z > Task :features:calendar:compileDebugShaders NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:27.9863765Z > Task :features:calendar:generateDebugAssets UP-TO-DATE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:28.0849730Z > Task :features:calendar:mergeDebugAssets
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:28.1851412Z > Task :app:mergeDebugAssets
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:28.2892764Z > Task :app:desugarDebugFileDependencies
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:30.1840757Z > Task :app:compressDebugAssets
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:30.8839086Z > Task :app:mergeDebugJniLibFolders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:30.8860353Z > Task :core:mergeDebugJniLibFolders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:30.8890332Z > Task :core:mergeDebugNativeLibs NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:30.9840195Z > Task :app:checkDebugDuplicateClasses
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:30.9860426Z > Task :core:copyDebugJniLibsProjectOnly
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:30.9888907Z > Task :features:calendar:mergeDebugJniLibFolders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:26:50.1850699Z > Task :core:kaptGenerateStubsDebugKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:27:00.9860628Z > Task :app:mergeExtDexDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:38.1910807Z > Task :features:calendar:mergeDebugNativeLibs NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:38.1933519Z > Task :features:calendar:copyDebugJniLibsProjectOnly
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:41.6840737Z > Task :app:validateSigningDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:42.1845785Z > Task :app:mergeDebugNativeLibs NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:42.1887676Z > Task :app:stripDebugDebugSymbols NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:42.1920466Z > Task :app:writeDebugAppMetadata
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:42.2846298Z > Task :app:writeDebugSigningConfigVersions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:42.2870456Z > Task :app:preDebugAndroidTestBuild SKIPPED
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.0872074Z > Task :app:processDebugAndroidTestManifest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.0901594Z > Task :app:generateDebugAndroidTestBuildConfig
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.1871790Z > Task :app:checkDebugAndroidTestAarMetadata
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.1890233Z > Task :app:processDebugAndroidTestNavigationResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.1971303Z > Task :app:compileDebugAndroidTestNavigationResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.2020698Z > Task :app:generateDebugAndroidTestResValues
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.2839180Z > Task :app:mapDebugAndroidTestSourceSetPaths
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:45.2872276Z > Task :app:generateDebugAndroidTestResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:46.5850798Z > Task :app:javaPreCompileDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:46.6839009Z > Task :app:mergeDebugAndroidTestShaders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:46.6860380Z > Task :app:compileDebugAndroidTestShaders NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:46.6890321Z > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:46.8862227Z > Task :app:mergeDebugAndroidTestResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:46.9870695Z > Task :app:mergeDebugAndroidTestAssets
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:47.5860719Z > Task :app:processDebugAndroidTestResources
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:47.5890502Z > Task :app:desugarDebugAndroidTestFileDependencies
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:47.6885227Z > Task :app:compressDebugAndroidTestAssets
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:48.0860979Z > Task :app:checkDebugAndroidTestDuplicateClasses
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:48.0890497Z > Task :app:mergeDebugAndroidTestJniLibFolders
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:53.6859059Z > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:53.6860553Z > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:53.6927655Z > Task :app:validateSigningDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:53.6950704Z > Task :app:writeDebugAndroidTestSigningConfigVersions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:28:55.3859933Z > Task :app:mergeExtDexDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:00.7860972Z > Task :core:kaptDebugKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:26.0864607Z > Task :core:compileDebugKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:36.5840952Z > Task :core:compileDebugJavaWithJavac
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:37.1850761Z > Task :core:processDebugJavaRes
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:37.5860834Z > Task :core:transformDebugClassesWithAsm
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:37.7882827Z > Task :core:bundleLibRuntimeToJarDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:37.7910391Z > Task :core:bundleLibCompileToJarDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:38.1899223Z > Task :core:bundleLibRuntimeToDirDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:42.4857140Z > Task :features:calendar:kaptGenerateStubsDebugKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:42.4900512Z > Task :features:calendar:kaptDebugKotlin SKIPPED
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:42.4920671Z > Task :features:calendar:compileDebugKotlin NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:42.4999788Z > Task :features:calendar:compileDebugJavaWithJavac NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:42.5862891Z > Task :features:calendar:bundleLibCompileToJarDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:42.5894931Z > Task :features:calendar:bundleLibRuntimeToJarDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:48.0840957Z > Task :features:calendar:processDebugJavaRes NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:48.1854402Z > Task :features:calendar:bundleLibRuntimeToDirDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:48.1880482Z > Task :app:mergeLibDexDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:29:48.8920931Z > Task :app:mergeLibDexDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:30:12.5840099Z > Task :app:kaptGenerateStubsDebugKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:30:40.3841279Z > Task :app:kaptDebugKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:31:10.3856278Z > Task :app:compileDebugKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3893895Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/CrashForensics.kt:108:37 'getter for id: Long' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3931442Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/ForensicContext.kt:302:72 'MOVE_TO_FOREGROUND: Int' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3935192Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/ProcessExitReasonReader.kt:81:32 Unnecessary safe call on a non-null receiver of type (Mutable)List<ApplicationExitInfo!>
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3939136Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/forensics/ProcessExitReasonReader.kt:97:15 Elvis operator (?:) always returns the left operand of non-nullable type List<HistoricalExitRecord>
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3943114Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/keepalive/GuidanceDetector.kt:81:34 Parameter 'completedKeys' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3946602Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/keepalive/WakeExecutionChain.kt:100:63 Parameter 'now' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3950070Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/acquisition/LocationAcquisitionCoordinator.kt:818:9 Parameter 'triggerType' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3954168Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/acquisition/LocationPrerequisiteChecker.kt:27:13 Variable 'fineLocation' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3957585Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/service/ForegroundLocationService.kt:372:34 Parameter 'settings' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3961596Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/service/ForegroundLocationService.kt:742:31 Parameter '_startId' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3964835Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/service/ForegroundLocationService.kt:1040:37 Parameter 'mode' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3968054Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/location/sprint/LocationSprintWindow.kt:50:20 Parameter 'accepted' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3971381Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/diagnostics/DiagnosticExportRepository.kt:474:34 Variable 'logClearFailed' initializer is redundant
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3973263Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/diagnostics/UsageTerminalLifecycleRepository.kt:150:34 Variable 'lastError' initializer is redundant
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3975387Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/sync/MobileSyncCoordinator.kt:265:60 Elvis operator (?:) always returns the left operand of non-nullable type Long?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3977196Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/sync/MobileSyncCoordinator.kt:266:59 Elvis operator (?:) always returns the left operand of non-nullable type Long?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3978929Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/usage/AppMetadataCollector.kt:60:58 Unnecessary safe call on a non-null receiver of type CharSequence
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3981715Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/usage/UsageEventCollector.kt:233:31 'MOVE_TO_FOREGROUND: Int' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3984722Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/mobile/usage/UsageEventCollector.kt:234:31 'MOVE_TO_BACKGROUND: Int' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3987753Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchRepository.kt:256:26 Variable 'totalCount' initializer is redundant
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3990799Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchRepository.kt:257:26 Variable 'totalPages' initializer is redundant
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3993901Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchScreen.kt:2181:93 Elvis operator (?:) always returns the left operand of non-nullable type String
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.3997557Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/nativework/NativeWorkbenchScreen.kt:2182:89 Elvis operator (?:) always returns the left operand of non-nullable type String
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4002534Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NativeNotesActivity.kt:146:28 'setter for statusBarColor: Int' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4005592Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NativeNotesActivity.kt:147:28 'setter for navigationBarColor: Int' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4008597Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NativeNotesScreen.kt:259:88 Parameter 'unavailable' is never used, could be renamed to _
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4011567Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:633:19 Variable 'result' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4014169Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:650:19 Variable 'result' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4016743Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:661:23 Variable 'result' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4019395Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteArtifactRepository.kt:732:27 Variable 'accepted' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4022406Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteLocalSearch.kt:184:17 Name shadowed: fields
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4025258Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/NoteSearchBindingStore.kt:119:57 Unnecessary safe call on a non-null receiver of type LocalNoteBinding?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4028368Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/notes/OfflineMarkdownView.kt:81:13 'setter for databaseEnabled: Boolean' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4031807Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:42:55 Unnecessary safe call on a non-null receiver of type Intent?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4034762Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:69:36 Unnecessary safe call on a non-null receiver of type Intent?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4037712Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:126:33 There is more than one label with such a name in this scope
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4040859Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:128:26 There is more than one label with such a name in this scope
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4044383Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:133:25 The value 'false' assigned to 'var pendingContinue: Boolean defined in com.pim.app.recording.RecordingService.capture' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4048381Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:135:25 The value 'false' assigned to 'var automaticContinue: Boolean defined in com.pim.app.recording.RecordingService.capture' is never used
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4052518Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:140:36 Unnecessary safe call on a non-null receiver of type PcmInput?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4055515Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:142:30 There is more than one label with such a name in this scope
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4058869Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:151:40 Elvis operator (?:) always returns the left operand of non-nullable type PcmInput?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4062126Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:229:28 Unnecessary safe call on a non-null receiver of type PcmInput?
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4065069Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:232:54 There is more than one label with such a name in this scope
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4067975Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:237:29 There is more than one label with such a name in this scope
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4071109Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/recording/RecordingService.kt:239:22 There is more than one label with such a name in this scope
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4074270Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:270:47 Elvis operator (?:) always returns the left operand of non-nullable type Int
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4077608Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:271:47 Elvis operator (?:) always returns the left operand of non-nullable type Int
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4081182Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:444:53 Elvis operator (?:) always returns the left operand of non-nullable type Int
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4084614Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/schedule/ScheduleWindowRepository.kt:444:88 Elvis operator (?:) always returns the left operand of non-nullable type Int
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4088408Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/status/ConnectionProbeService.kt:306:52 The corresponding parameter in the supertype 'Callback' is named 'e'. This may cause problems when calling this function with named arguments.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4092949Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/status/ConnectionProbeService.kt:311:34 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4096515Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/status/StatusDisplayText.kt:40:9 Duplicate label in when
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:39.4099433Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/main/java/com/pim/app/ui/shell/PimWebViewScreen.kt:361:38 'setter for databaseEnabled: Boolean' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:49.4840214Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:49.4842042Z > Task :app:compileDebugJavaWithJavac
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:50.7837276Z > Task :app:hiltAggregateDepsDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:54.9837895Z > Task :app:hiltJavaCompileDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:55.1840644Z > Task :app:processDebugJavaRes
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:56.8844445Z > Task :app:transformDebugClassesWithAsm
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:58.8861063Z > Task :app:mergeDebugJavaResource
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:32:58.9850764Z > Task :app:bundleDebugClassesToCompileJar
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:26.8880682Z > Task :app:dexBuilderDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:36.4870613Z > Task :app:mergeDebugGlobalSynthetics
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:39.9872941Z > Task :app:mergeProjectDexDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:42.9872679Z > Task :app:packageDebug
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:43.0862078Z > Task :app:createDebugApkListingFileRedirect
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:49.4861334Z > Task :app:kaptGenerateStubsDebugAndroidTestKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:52.3838382Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:52.3842441Z > Task :app:kaptDebugAndroidTestKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:33:52.3845641Z warning: The following options were not recognized by any processor: '[dagger.fastInit, dagger.hilt.android.internal.disableAndroidSuperclassValidation, dagger.hilt.android.internal.projectType, dagger.hilt.internal.useAggregatingRootProcessor, room.schemaLocation, kapt.kotlin.generated]'
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:22.6850162Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:22.6861227Z > Task :app:compileDebugAndroidTestKotlin
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7845024Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/location/highspeed/HighSpeedProductionPlatformTest.kt:8:25 'Criteria' is deprecated. Deprecated in Java
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7851772Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:167:41 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7861635Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:168:51 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7864317Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:169:55 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7868042Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:171:83 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7872422Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:173:93 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7875562Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:187:73 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7877500Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:194:77 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7879383Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/mobile/diagnostics/DiagnosticExportE2ETest.kt:195:51 Unnecessary non-null assertion (!!) on a non-null receiver of type File
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7883409Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/notes/A02A04AcceptanceRedTest.kt:1508:13 Name shadowed: id
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7886181Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/notes/NativeNoteDerivedE2ETest.kt:618:23 Variable 'current' initializer is redundant
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:25.7890121Z w: file:///home/runner/work/pim-android/pim-android/src/client-android/app/src/androidTest/java/com/pim/app/notes/NoteArtifactScreenTest.kt:85:38 'withSelectedCandidate(String): NoteArtifactEditorUiState' is deprecated. Local selection is not a server-confirmed head; refresh metadata after select
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:28.0846394Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:28.0854733Z > Task :app:compileDebugAndroidTestJavaWithJavac
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:28.6837733Z > Task :app:hiltAggregateDepsDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:28.6839414Z > Task :app:hiltJavaCompileDebugAndroidTest NO-SOURCE
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:28.7839395Z > Task :app:processDebugAndroidTestJavaRes
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:29.1840892Z > Task :app:mergeDebugAndroidTestJavaResource
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:29.3845982Z > Task :app:transformDebugAndroidTestClassesWithAsm
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:32.7838345Z > Task :app:dexBuilderDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:32.7841284Z > Task :app:mergeDebugAndroidTestGlobalSynthetics
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:33.1851256Z > Task :app:mergeProjectDexDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:34.6838038Z > Task :app:packageDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:34.6839019Z > Task :app:createDebugAndroidTestApkListingFileRedirect
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:34:40.0840918Z [EmulatorConsole]: Failed to start Emulator console for 5554
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:00.5839320Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:00.5871323Z > Task :app:connectedDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:00.5900461Z Starting 248 tests on emulator-5554 - 14
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:06.3108303Z ERROR        | Failed to find ColorBuffer: 169
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:06.3112445Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:10.5836129Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:10.5838088Z emulator-5554 - 14 Tests 12/248 completed. (0 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:15.5872829Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:15.5875274Z > Task :app:connectedDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:15.5876481Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:15.5878813Z com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest > liveUpdateNotificationHasPromotableCharacteristics[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:20.5835807Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:20.5837839Z emulator-5554 - 14 Tests 28/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:30.5836145Z emulator-5554 - 14 Tests 34/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:38.3936715Z ERROR        | Failed to find ColorBuffer: 976
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:38.3937560Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:40.5837478Z emulator-5554 - 14 Tests 43/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:35:50.5844656Z emulator-5554 - 14 Tests 47/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:36:00.5844757Z emulator-5554 - 14 Tests 49/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:36:10.5836429Z emulator-5554 - 14 Tests 54/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:36:20.5837094Z emulator-5554 - 14 Tests 57/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:36:20.6497136Z ERROR        | Failed to find ColorBuffer: 1712
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:36:20.6498216Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:36:22.4068151Z ERROR        | Failed to find ColorBuffer: 1745
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:36:22.4069932Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:10.1374656Z ERROR        | Failed to find ColorBuffer: 1889
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:10.1390154Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:10.5880783Z emulator-5554 - 14 Tests 61/248 completed. (1 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4850090Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4854235Z > Task :app:connectedDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4854636Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4856351Z com.pim.app.notes.A04SearchIsolatedAcceptanceTest > realSearchReturnsSameWordIdentityThroughAuthenticatedRequest[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4857503Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4858531Z com.pim.app.notes.A04SearchIsolatedAcceptanceTest > anotherAccountNeverReceivesTheFirstAccountsSearchResult[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4859171Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:19.4860306Z com.pim.app.notes.A04SearchIsolatedAcceptanceTest > sameWordThreeSortOrdersUsePublishedApiForOneAccount[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:20.5844785Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:20.5845939Z emulator-5554 - 14 Tests 74/248 completed. (4 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:24.1814487Z ERROR        | Failed to find ColorBuffer: 2180
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:24.1816206Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.4854417Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.4871063Z > Task :app:connectedDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.4872308Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.4874441Z com.pim.app.notes.NativeNoteA01OfflineReadbackTest > offlineLibraryDraftUploadsUnderSameNoteIdAndReadsBackCurrentOnCleanCache[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5835959Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5839118Z com.pim.app.notes.NativeNoteAsrTest > failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5840632Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5846999Z com.pim.app.notes.NativeNoteAsrTest > syntheticUnknownSliceStaysNeedsAttentionAcrossRefreshAndRunUntilExplicitRecovery[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5848573Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5850512Z com.pim.app.notes.NativeNoteAsrTest > localEditorHandoffFromFrozenAEditsBAndReturnsWithoutLosingOriginal[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5852284Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5854130Z com.pim.app.notes.NativeNoteAsrTest > lostCreateAcknowledgementKeepsOneServerTaskAndNeverAutoResendsOrCreatesAnother[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5855563Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.5857178Z com.pim.app.notes.NativeNoteAsrTest > ordinaryAccountUsesPinnedOlderVersionForThreeSegmentsAndTaskSurvivesRebuildAndAccountSwitch[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.6860346Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:27.6862528Z com.pim.app.notes.NativeNoteAsrTest > stopDuringSecondSyntheticCallKeepsCompletedTextAndDoesNotSendThirdSlice[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:28.3846175Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:28.3848283Z com.pim.app.notes.NativeNoteC22ProcessDeathTest > seedRecordingThenLeaveItActiveForARealForceStop[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0860192Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0884045Z com.pim.app.notes.NativeNoteC22ProcessDeathTest > realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0885256Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0886640Z com.pim.app.notes.NativeNoteDerivedE2ETest > ordinaryAccountGeneratesBothKindsSavesHumanAndRegeneratesWithoutLosingHuman[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0888130Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0890102Z com.pim.app.notes.NativeNoteDerivedE2ETest > concurrentServerWriteKeepsBothVersionsAndTheLocalDraft[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0891498Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:29.0893327Z com.pim.app.notes.NativeNoteDerivedE2ETest > lostCreateReceiptRequiresExplicitSameTaskRecoveryAndNeverAutoResends[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:30.5851180Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:30.5852258Z emulator-5554 - 14 Tests 104/248 completed. (16 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:30.8256840Z ERROR        | Failed to find ColorBuffer: 2376
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:30.8257765Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:34.8118046Z ERROR        | Failed to find ColorBuffer: 2427
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:34.8119320Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:36.2179783Z ERROR        | Failed to find ColorBuffer: 2439
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:36.2200873Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:36.8827273Z ERROR        | Failed to find ColorBuffer: 2445
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:36.8828122Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3839064Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3840056Z > Task :app:connectedDebugAndroidTest
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3871874Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3905861Z com.pim.app.notes.NativeNoteUploadTest > processedRecordingAdvancesOnlyTheTwoTaskClocks[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3916081Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3917510Z com.pim.app.notes.NativeNoteUploadTest > recoverableFailureShowsReasonAndInPlaceRetry[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3918505Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.3920139Z com.pim.app.notes.NativeNoteUploadTest > sameNoteFailureOpensAssociatedUploadHistoryAndRetriesTheSameJob[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4870727Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4874206Z com.pim.app.notes.NativeNoteUploadTest > ordinaryAccountUploadsAllMixedMaterialBeyondFourMiBWhileEditingNewDraft[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4875711Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4877948Z com.pim.app.notes.NativeNoteUploadTest > accountSwitchPausesOldIntentThenOriginalOwnerCanExplicitlyResumeSameVersion[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4879361Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4881031Z com.pim.app.notes.NativeNoteUploadTest > heldCompletionForOlderVersionLeavesNewerDraftPending[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4882309Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4883916Z com.pim.app.notes.NativeNoteUploadTest > savedRecordingKeepsBothClocksAndAudioAcrossSameVersionRetry[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4885474Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4887104Z com.pim.app.notes.NativeNoteUploadTest > pausedFailureResumesSameJobAndVersionAndReadsBackCurrent[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4888480Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4890401Z com.pim.app.notes.NativeNoteUploadTest > recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4891759Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:37.4893421Z com.pim.app.notes.NativeNoteUploadTest > lostCompletionAcknowledgementReconcilesAfterLeavingEditorWithoutDuplicateCompletion[emulator-5554 - 14] ^[[33mSKIPPED ^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:40.5842058Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:40.5881124Z emulator-5554 - 14 Tests 128/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:48.2451944Z ERROR        | Failed to find ColorBuffer: 2728
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:48.2453000Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:49.8924984Z ERROR        | Failed to find ColorBuffer: 2770
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:49.8926159Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:37:50.5838847Z emulator-5554 - 14 Tests 135/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:00.5838801Z emulator-5554 - 14 Tests 143/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:01.0414087Z ERROR        | Failed to find ColorBuffer: 3085
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:01.0416379Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:02.7477867Z ERROR        | Failed to find ColorBuffer: 3152
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:02.7478985Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:05.4174719Z ERROR        | Failed to find ColorBuffer: 3269
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:05.4176777Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:10.5844585Z emulator-5554 - 14 Tests 156/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:20.5835999Z emulator-5554 - 14 Tests 158/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:20.7813674Z ERROR        | Failed to find ColorBuffer: 3596
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:20.7814774Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:24.9463614Z ERROR        | Failed to find ColorBuffer: 3697
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:24.9465818Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:30.5837952Z emulator-5554 - 14 Tests 167/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:35.9290556Z ERROR        | Failed to find ColorBuffer: 4177
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:35.9291382Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:40.5836918Z emulator-5554 - 14 Tests 179/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:38:50.5836039Z emulator-5554 - 14 Tests 191/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:39:00.5836339Z emulator-5554 - 14 Tests 192/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:39:38.3900226Z ERROR        | Failed to find ColorBuffer: 4709
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:39:38.3901393Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:39:40.5836203Z emulator-5554 - 14 Tests 196/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:39:44.2787506Z ERROR        | Failed to find ColorBuffer: 5037
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:39:44.2788970Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:39:50.5847757Z emulator-5554 - 14 Tests 211/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:00.5837133Z emulator-5554 - 14 Tests 228/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:05.9934867Z ERROR        | Failed to find ColorBuffer: 5970
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:05.9936375Z ERROR        | Failed to bind to texture: invalid color buffer.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:10.5842991Z emulator-5554 - 14 Tests 244/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:20.5853904Z emulator-5554 - 14 Tests 259/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:30.5837337Z emulator-5554 - 14 Tests 274/248 completed. (26 skipped) (0 failed)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:31.0870788Z Finished 274 tests on emulator-5554 - 14
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4837548Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4862554Z [Incubating] Problems report is available at: file:///home/runner/work/pim-android/pim-android/src/client-android/build/reports/problems/problems-report.html
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4870570Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4871388Z Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4872181Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4873245Z You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4874197Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4875427Z For more on this, please refer to https://docs.gradle.org/8.14/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4876718Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4890156Z BUILD SUCCESSFUL in 15m 49s
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.4994518Z 128 actionable tasks: 128 executed
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.8626127Z ##[group]Terminate Emulator
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.8643909Z [command]/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 emu kill
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.8700530Z OK: killing emulator, bye bye
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.8702099Z OK
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.8703745Z INFO         | Wait for emulator (pid 2928) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.8704569Z 
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:32.8704910Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1496977Z ##[group]Run set -uo pipefail
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1497479Z ^[[36;1mset -uo pipefail^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1497864Z ^[[36;1mMODE="stable"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1498218Z ^[[36;1m{^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1498622Z ^[[36;1m  echo "### Connected (instrumented) — 模式：${MODE}"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1499149Z ^[[36;1m  echo ""^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1499664Z ^[[36;1m  echo "| 通道 | 结果 |"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1500080Z ^[[36;1m  echo "| --- | --- |"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1500700Z ^[[36;1m  echo "| stable（排除 @RequiresDevice，必须绿） | \`success\` |"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1501157Z ^[[36;1m  echo "| full（全部用例，报告模式） | \`skipped\` |"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1501458Z ^[[36;1m  echo ""^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1501786Z ^[[36;1m  echo "完整报告见 \`instrumented-test-reports-*\` artifact。"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1502207Z ^[[36;1m  if [ "$MODE" = "stable" ] && [ "success" = "failure" ]; then^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1502538Z ^[[36;1m    echo ""^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1503066Z ^[[36;1m    echo "> ❌ stable 通道失败：这就是门禁要拦住的信号。修好它，或标注 \`@RequiresDevice\` 并在 PR 里写明理由。"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1503701Z ^[[36;1m  fi^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1504039Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1882346Z shell: /usr/bin/bash -e {0}
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1882787Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1883301Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1884145Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1884837Z   ANDROID_HOME: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1885331Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1885865Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1886392Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1887213Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1887950Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1888821Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1889376Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1890049Z   ANDROID_AVD_HOME: /home/runner/.android/avd
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.1890509Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2060161Z ##[group]Run actions/upload-artifact@v4
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2060668Z with:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2061042Z   name: instrumented-test-reports-46984377646
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2062032Z   path: src/client-android/app/build/reports/androidTests/
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	src/client-android/app/build/outputs/androidTest-results/
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2062975Z   retention-days: 14
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2063336Z   if-no-files-found: warn
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2063719Z   compression-level: 6
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2064085Z   overwrite: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2064456Z   include-hidden-files: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2064839Z env:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2065316Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2066149Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2066829Z   ANDROID_HOME: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2067328Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2067903Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2068425Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2068908Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2069836Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2070694Z   DEVELOCITY_AUTO_INJECTION_CUSTOM_VALUE: gradle-actions
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2071140Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2071448Z   ANDROID_AVD_HOME: /home/runner/.android/avd
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.2071745Z ##[endgroup]
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.4425645Z (node:5283) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.4427356Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.5906468Z Multiple search paths detected. Calculating the least common ancestor of all paths
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.5910590Z The least common ancestor is /home/runner/work/pim-android/pim-android/src/client-android/app/build. This will be the root directory of the artifact
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.5911949Z With the provided path, there will be 330 files uploaded
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.5935405Z Artifact name is valid!
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.5935828Z Root directory input is valid!
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:53.7987929Z Beginning upload of artifact content to blob storage
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.1329003Z (node:5283) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.2564081Z Uploaded bytes 1527614
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.2744955Z Finished uploading artifact content to blob storage!
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.2746248Z SHA256 digest of uploaded artifact zip is b66c259723d28f424985949355590ba3d9a0b9e696f56618cb9e58aca03c53ac
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.2748291Z Finalizing artifact upload
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.6949097Z Artifact instrumented-test-reports-46984377646.zip successfully finalized. Artifact ID 15662691471
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.6951983Z Artifact instrumented-test-reports-46984377646 has been successfully uploaded! Final size is 1527614 bytes. Artifact ID is 15662691471
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.6956579Z Artifact download URL: https://github.com/2746267826/pim-android/actions/runs/46984377646/artifacts/15662691471
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.7180828Z Post job cleanup.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.8377445Z Cache hit occurred on the primary key avd-Linux-api34-x86_64-google_apis, not saving cache.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.8380317Z (node:5297) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.8381919Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:54.8545118Z Post job cleanup.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.0597372Z In post-action step
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.0606560Z Cache is read-only: will not save state for use in subsequent builds.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.0608808Z (node:5305) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.0610869Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.0617503Z Generating Job Summary
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.0641307Z Completed post-action step
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.0791177Z Post job cleanup.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.2339676Z (node:5317) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.2340772Z (Use `node --trace-deprecation ...` to show where the warning was created)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.2598152Z Post job cleanup.
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.3563364Z [command]/usr/bin/git version
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.3614907Z git version 2.56.1
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.3655520Z Temporarily overriding HOME='/home/runner/work/_temp/de0b54cb-6c5e-4f9d-9b7d-4bf12f71dfae' before making global git config changes
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.3657173Z Adding repository directory to the temporary git global config as a safe directory
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.3661237Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/pim-android/pim-android
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.3709099Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.3755018Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.4145521Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.4195123Z http.https://github.com/.extraheader
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.4197126Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.4285419Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.4596416Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.4645673Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.5205008Z Cleaning up orphan processes
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.5760438Z Terminate orphan process: pid (3089) (adb)
+Connected tests (stable) / Connected tests (API 34)	UNKNOWN STEP	2026-12-02T22:40:55.5888735Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4, actions/checkout@v4, actions/setup-java@v4, actions/upload-artifact@v4, android-actions/setup-android@v3, gradle/actions/setup-gradle@v3. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,0 +1,204 @@
+12-03 00:57:19.733 11124 11142 I TestRunner: started: seedRecordingThenLeaveItActiveForARealForceStop(com.pim.app.notes.NativeNoteC22ProcessDeathTest)
+12-03 00:57:19.738 11124 11142 I UiAutomationShellCmd: Requesting permission: pm grant com.pim.app android.permission.RECORD_AUDIO
+12-03 00:57:19.738 11124 11142 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-03 00:57:19.745  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:57:19.745  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:57:19.745  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 00:57:19.745  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:57:19.746  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:57:19.747 11198 11198 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@50ed572
+12-03 00:57:19.752   521  2780 W InputManager-JNI: Input channel object 'a24726 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:57:19.780 11124 11142 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-03 00:57:19.781 11124 11142 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@fd75c0c]
+12-03 00:57:19.782  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.782  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.783  1076  1091 W System  : A resource failed to call release.
+12-03 00:57:19.784 11124 11142 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 00:57:19.792   831   887 D SplashScreenView: Build android.window.SplashScreenView{b4b2db9 V.E...... ......ID 0,0-0,0}
+12-03 00:57:19.792   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:57:19.792   831   887 D SplashScreenView: Branding: view: android.view.View{d0705fe G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:57:19.801 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@a837e09 in: PRE_ON_CREATE
+12-03 00:57:19.801 11124 11124 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 00:57:19.814 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@a837e09 in: CREATED
+12-03 00:57:19.815 11124 11124 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.MainActivity@a837e09
+12-03 00:57:19.817 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@a837e09 in: STARTED
+12-03 00:57:19.817 11124 11124 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.MainActivity@a837e09
+12-03 00:57:19.818 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@a837e09 in: RESUMED
+12-03 00:57:19.818 11124 11124 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.MainActivity@a837e09
+12-03 00:57:19.821   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:57:19.834 11124 11124 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 00:57:19.854   521  3059 D ConnectivityService: requestNetwork for uid/pid:10194/11124 activeRequest: null callbackRequest: 661 [NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:57:19.857   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.857   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.857   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.857   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.858   521   764 D ConnectivityService: NetReassign [662 : null → 100] [c 0] [a 0] [i 4]
+12-03 00:57:19.876   521  3059 D ConnectivityService: requestNetwork for uid/pid:10194/11124 activeRequest: null callbackRequest: 663 [NetworkRequest [ REQUEST id=664, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:57:19.877   521   764 D ConnectivityService: NetReassign [664 : null → 100] [c 0] [a 1] [i 0]
+12-03 00:57:19.877   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=664, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.877   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=664, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.877   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=664, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.877   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=664, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:57:19.915   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 00:57:19.915   521   538 I ActivityTaskManager: Displayed com.pim.app/.MainActivity for user 0: +128ms
+12-03 00:57:19.924   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@1454298
+12-03 00:57:19.925  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 00:57:19.926  1076  8887 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb340467880 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 00:57:19.926   521  2643 W InputManager-JNI: Input channel object '1f4554b Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 00:57:19.926  1716 10980 I PBSessionCacheImpl: Deleted sessionId[7548844052605771] from persistence.
+12-03 00:57:19.927  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 00:57:19.929  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:30093e1a: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 00:57:19.930   521   593 I ImeTracker: com.google.android.apps.nexuslauncher:30093e1a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:57:19.930   521  2643 I ImeTracker: com.pim.app:61bccfe0: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:57:19.930   521  2643 I ImeTracker: com.pim.app:61bccfe0: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:57:19.931  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:57:19.931  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:57:19.931  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 00:57:19.931  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:57:19.931  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:57:19.947 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@a837e09 in: PAUSED
+12-03 00:57:19.947 11124 11124 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.MainActivity@a837e09
+12-03 00:57:19.949   521   551 I libprocessgroup: Successfully killed process cgroup uid 10153 pid 10207 in 0ms
+12-03 00:57:19.955   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:57:19.963   831   887 D SplashScreenView: Build android.window.SplashScreenView{22d337 V.E...... ......ID 0,0-0,0}
+12-03 00:57:19.963   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:57:19.963   831   887 D SplashScreenView: Branding: view: android.view.View{eb8e0a4 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:57:19.963   335   335 I Zygote  : Process 10207 exited due to signal 9 (Killed)
+12-03 00:57:19.969   521   764 D ConnectivityService: releasing NetworkRequest [ REQUEST id=461, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10153 RequestorUid: 10153 RequestorPkg: com.google.android.contacts UnderlyingNetworks: Null] ] (release request)
+12-03 00:57:20.001 11198 11214 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:57:20.126 11124 11156 I WM-WorkerWrapper: Worker result FAILURE for Work [ id=e4973ec0-e6bf-4be3-8cef-166c20646f34, tags={ com.pim.app.mobile.sync.MobileSyncWorker } ]
+12-03 00:57:20.136   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 00:57:20.136  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1013, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@5ac3df5
+12-03 00:57:20.138   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:57:20.152 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@a837e09 in: STOPPED
+12-03 00:57:20.152  1716  1716 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-03 00:57:20.152 11124 11124 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.MainActivity@a837e09
+12-03 00:57:20.154  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 00:57:20.158  1601  1972 I AiAiEcho: EchoTargets:
+12-03 00:57:20.158  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 00:57:20.158  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 00:57:20.160  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 00:57:20.178  1716  2469 I A       : Using proto config with mendel
+12-03 00:57:20.181  1716  2469 I A       : Using proto config with mendel
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil:  query= size=15
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=aurora forecast thursday friday us,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=aurora forecast thursday friday us searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 0b12da96-1a0b-4d40-82d2-6999a028328b
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=college football playoff cfp rankings,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=college football playoff cfp rankings searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 4bc1b41d-2248-4328-bfff-a9194ccfbee5
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=youtube recaps,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=youtube recaps searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 74203572-2b43-4062-830b-851f888a73a9
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=druski netflix,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=druski netflix searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: a8c07483-754b-42bd-a4ef-e24bfbe0e426
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=israeli elections netanyahu,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=israeli elections netanyahu searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 1499a442-20e8-4583-99ea-4a72cc0369d2
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=social security retirement age law,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=social security retirement age law searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 63e120db-5a5c-4d41-b521-7ce780b2d69a
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nyt connections hints,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=nyt connections hints searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: e824a55d-62ff-4193-8d99-8800a769f73e
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ohio election results,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=ohio election results searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 49bbb25a-c8d6-4dbc-b62c-efc7542a398a
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ios 27.3 beta 3,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=ios 27.3 beta 3 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: f7ebc5db-cec3-42af-ac3b-ccf1d678e91f
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=ny giants news,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=ny giants news searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 45e59397-309d-4997-861e-7df7c5db8c7f
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=bath and body works candle day 2026,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=bath and body works candle day 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 882da3c1-a26e-4124-ab16-dea28291d70a
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=apple music replay 2026,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=apple music replay 2026 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 750c2d97-9957-4359-985c-84d1544c686d
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=pope leo sspx,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=pope leo sspx searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: ca9968d3-86d9-4181-ba95-8d2dc55a1c96
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAcAAABBAMBAAAAAAAAAAAAAAAFAwQGBwECCAD/xAAzEAACAQIEBAIHCQEAAAAAAAABAgMEEQAFEiEGEzFBUXEUIjJhgaGxBxYjJVNjgpGyFf/EABgBAAMBAQAAAAAAAAAAAAAAAAECAwQA/8QAHhEAAQQDAAMAAAAAAAAAAAAAAQACAxESITEiQfD/2gAMAwEAAhEDEQA/AIDyh/z4GP62n548lMGme/bUMKxnVw4kvhVgfPC9IBLJP2Ks3TyxivqNIVChblH3HGeHyBnURGw5q/XG9IuqOPfcMQf6xjIl057GP3k+uHvqIC6PpVBeNgwPqnvh03st5Y1gjURrYLe3bHpGsMXHFy50p2UcKTJ3WsQjGnoMtTVTyU7VOuBi/KhuS403NwN+gwnSyL93qtD19IQjEnyFZGqqqDLabmVcsQ1SqrMdDCxNj7I3tfv8cZS7Ak/elWOIycQTlyRw061ELwyrFCSjqVaxXYm++/XA2h/Dz0oT7Mq74m1VknENZmMFLLlQliCrG1SUIdVG4GrULgX7g2xG8uyOSozH0p5Gijchrsh2+WCHB1lF0LmmuroOCy8pgLfhknFXVn2p1JlmWDL4uUHZUZnNyAbXwXzrjhMqpbQtz51jIChbL8TisMvjSsoxKLAuxYgdiTfFcrGlwjIO0Ngb8pqh25qnE44Wo3rs7mGo3jplkQAE6ipWw6bA3674CH7N+IipRJKPQSCTzXA/zhyKKuy6pdnqqijCjlGWKVg1he5Og3tsNreGM7pGWKKrDA4g3qlYGSZPLlVZBM6qwpUItqdnZNKrc+oN9KX7b7Xtc4qTJa7M6pEEdTK2gLqHMJv/AB6n4DBqhnzBs1pg+Y1skTSe3JUzWPrbbE+GG2TcJVlEzR8QxyUUToNDoUk1EdRsTbtucM6RoByTsidYx3aSqDUZtmLxyaVVbK2oFL+V7e/BThykpauX0Gn5asR6i6QNR8AR3wnSZHkEUpMdTXxF5VK8y0vM67DSi6dz1JwxyjJuIqKqhnOVVSvGwYELexHlhRIxw8SnLHsPmF//2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=bourbon whiskey,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=Bourbon whiskey searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 9ff94a5c-8410-4180-903c-e64c7127cb20
+12-03 00:57:20.193  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nfl playoff picture,group_id=web462460,response_id=499c4729-cdef-42f0-9f6b-1250a4cf1184,support_query_builder=false,} searchAction=nfl playoff picture searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 21ee14e8-5427-490d-96e9-0bd7974b42c2
+12-03 00:57:20.197   521  2799 I ImeTracker: com.google.android.apps.nexuslauncher:bfaa2d54: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:57:20.198   521  2799 I ImeTracker: com.google.android.apps.nexuslauncher:bfaa2d54: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:57:20.198  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:57:20.199  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:57:20.199  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 00:57:20.199  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:57:20.199  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:57:20.202 11124 11124 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@a837e09 in: DESTROYED
+12-03 00:57:20.202 11124 11124 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 00:57:20.203 11124 11142 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@fd75c0c]
+12-03 00:57:20.203 11124 11124 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@44d4ef7
+12-03 00:57:20.207   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@c01ce0d
+12-03 00:57:20.207   521  1097 W InputManager-JNI: Input channel object '4404acd Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 00:57:20.212   521  2799 W InputManager-JNI: Input channel object 'd21a679 com.pim.app/com.pim.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:57:20.216 11198 11198 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@35e6b6e
+12-03 00:57:20.217   521  1744 W InputManager-JNI: Input channel object '425c50b com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:57:20.218 11124 11142 E TestRunner: assumption failed: seedRecordingThenLeaveItActiveForARealForceStop(com.pim.app.notes.NativeNoteC22ProcessDeathTest)
+12-03 00:57:20.220 11124 11142 E TestRunner: ----- begin exception -----
+12-03 00:57:20.220 11124 11142 E TestRunner: org.junit.AssumptionViolatedException: C22 phase 'seed' was not requested (got null)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.Assume.assumeTrue(Assume.java:68)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at com.pim.app.notes.NativeNoteC22ProcessDeathTest.requirePhase(NativeNoteC22ProcessDeathTest.kt:71)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at com.pim.app.notes.NativeNoteC22ProcessDeathTest.seedRecordingThenLeaveItActiveForARealForceStop(NativeNoteC22ProcessDeathTest.kt:77)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at java.lang.reflect.Method.invoke(Native Method)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:272)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:271)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.withDisposableContent(ComposeUiTest.android.kt:491)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1$1.invoke(ComposeUiTest.android.kt:323)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withComposeIdlingResource(ComposeUiTest.android.kt:375)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withComposeIdlingResource(ComposeUiTest.android.kt:228)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(ComposeUiTest.android.kt:322)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withWindowRecomposer(ComposeUiTest.android.kt:349)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withWindowRecomposer(ComposeUiTest.android.kt:228)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt:321)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withTestCoroutines(ComposeUiTest.android.kt:362)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withTestCoroutines(ComposeUiTest.android.kt:228)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1.invoke(ComposeUiTest.android.kt:320)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.junit4.EspressoLink.withStrategy(EspressoLink.android.kt:66)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(ComposeUiTest.android.kt:319)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.junit4.IdlingResourceRegistry.withRegistry(IdlingResourceRegistry.jvm.kt:157)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt:318)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.junit4.ComposeRootRegistry.withRegistry(ComposeRootRegistry.android.kt:146)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:317)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:271)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.test.rule.GrantPermissionRule$RequestPermissionStatement.evaluate(GrantPermissionRule.java:136)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-03 00:57:20.220 11124 11142 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-03 00:57:20.220 11124 11142 E TestRunner: ----- end exception -----
+12-03 00:57:20.228 11124 11142 I TestRunner: finished: seedRecordingThenLeaveItActiveForARealForceStop(com.pim.app.notes.NativeNoteC22ProcessDeathTest)

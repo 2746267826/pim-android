@@ -1,0 +1,130 @@
+12-02 14:35:05.326 10390 10414 I TestRunner: started: cancelLeavesLegacyQueueUnboundAndSubmitsNothing(com.pim.app.mobile.sync.MobileSyncLegacyClaimTest)
+12-02 14:35:05.329 10390 10414 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@b2402bb]
+12-02 14:35:05.331 10390 10414 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 14:35:05.345   826   868 D SplashScreenView: Build android.window.SplashScreenView{a47e0e4 V.E...... ......ID 0,0-0,0}
+12-02 14:35:05.345   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:05.345   826   868 D SplashScreenView: Branding: view: android.view.View{b78694d G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:05.351 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@f555a8f in: PRE_ON_CREATE
+12-02 14:35:05.351 10390 10390 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 14:35:05.355 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@f555a8f in: CREATED
+12-02 14:35:05.355 10390 10390 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@f555a8f
+12-02 14:35:05.356 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@f555a8f in: STARTED
+12-02 14:35:05.356 10390 10390 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@f555a8f
+12-02 14:35:05.357 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@f555a8f in: RESUMED
+12-02 14:35:05.358 10390 10390 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@f555a8f
+12-02 14:35:05.359   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:05.383   826   883 D EGL_emulation: app_time_stats: avg=512.53ms min=13.28ms max=1812.52ms count=4
+12-02 14:35:05.396   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 14:35:05.398   519   536 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +62ms
+12-02 14:35:05.414   519  1839 I ImeTracker: com.pim.app:9b6e36a8: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:05.415   519  1839 I ImeTracker: com.pim.app:9b6e36a8: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:05.417  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:05.417   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b142750
+12-02 14:35:05.419 10390 10390 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 14:35:05.420   519   899 W InputManager-JNI: Input channel object 'b5ff86 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 14:35:05.420  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:05.420  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:05.421  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:05.421  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:05.434  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 14:35:05.434  1083  6940 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b3e860 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 14:35:05.435  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 14:35:05.441  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:310f21f3: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 14:35:05.441  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:310f21f3: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-02 14:35:05.447 10390 10390 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-02 14:35:05.447 10390 10390 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-02 14:35:05.448  1666 10450 I PBSessionCacheImpl: Deleted sessionId[7328941691412054] from persistence.
+12-02 14:35:05.527   519  1827 I ImeTracker: com.pim.app:b72d50e1: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:05.527   519  1827 I ImeTracker: com.pim.app:b72d50e1: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:05.530  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:05.530  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:05.530  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:05.531  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:05.531  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:05.550 10390 10390 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@1fdf621
+12-02 14:35:05.555   519  1827 W InputManager-JNI: Input channel object 'a5148d4 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:05.577   519  2151 I ImeTracker: com.pim.app:a1168597: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:05.577   519  2151 I ImeTracker: com.pim.app:a1168597: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:05.580  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:05.580  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:05.581  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:05.581  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:05.581  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:05.591 10255 10387 I Bugle   : BugleStartup: Registering SIM change receiver...
+12-02 14:35:05.592 10255 10387 I Bugle   : BugleStartup: Updating app config...
+12-02 14:35:05.595 10255 10387 I Bugle   : BugleStartup: Done with SIM change receiver & app config.
+12-02 14:35:05.595 10255 10387 I Bugle   : BugleStartup: Handling shared prefs upgrade & Load MMS Configuration...
+12-02 14:35:05.600   826   868 D SplashScreenView: Build android.window.SplashScreenView{ee8922d V.E...... ......ID 0,0-0,0}
+12-02 14:35:05.600   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:05.600   826   868 D SplashScreenView: Branding: view: android.view.View{15e2362 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:05.605 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@f555a8f in: PAUSED
+12-02 14:35:05.605 10390 10390 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@f555a8f
+12-02 14:35:05.609   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:05.635 10255 10363 W Bugle   : BuglePhoneNumberUtils: canonicalizeMccMnc: invalid mccmnc. mcc: null, mnc: null
+12-02 14:35:05.646 10255 10687 I BugleRcsEngine: [78] bscg.c: do not delay first event
+12-02 14:35:05.651 10255 10356 I BugleRcsEngine: [53] bscg.c: SIM state event delay enabled: attempts 0, maxAttempts 3, delaySeconds 90 MSIM delayseconds 90, effective delay seconds 90
+12-02 14:35:05.651 10255 10356 I BugleRcsEngine: [53] bscg.c: posted simEventProcessTask to handler with delay 90
+12-02 14:35:05.651 10255 10356 I BugleRcsEngine: [53] bscd.d: (Sim): delay SIM event: android.intent.action.SIM_STATE_CHANGED, LOADED
+12-02 14:35:05.651 10255 10363 I Bugle   : BugleStartup: Initializing RCS availability...
+12-02 14:35:05.655 10255 10687 I BugleRcsEngine: [78] bscd.o: (Sim): Processing an intent
+12-02 14:35:05.656 10255 10687 I BugleRcsEngine: [78] bscd.z: (Sim): SIM state LOADED
+12-02 14:35:05.656 10255 10363 I Bugle   : RcsAvailabilityUtilForProvisioningEngineV2: updateAvailabilityAsync, hint: NO_HINT
+12-02 14:35:05.656 10255 10363 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateAvailabilityAsync: scheduling updateRcsAvailability call, hint: NO_HINT, enableWelcomePopupWithoutGoogleTos: false, reshowSuccessPopup: false
+12-02 14:35:05.656 10255 10363 I Bugle   : BugleStartup: Done with RCS availability.
+12-02 14:35:05.656 10255 10363 I Bugle   : BugleStartup: Done initializing with enabled individual init failures.
+12-02 14:35:05.657 10255 10687 I BugleRcsEngine: [78] bscd.z: (Sim): SIM changed: false. current id: redacted-pii:sim_id[chars:20,last3:897]; stored id: redacted-pii:sim_id[chars:20,last3:897]; isFiDevice: false; subId: 1; slotIndex: 0
+12-02 14:35:05.668 10454 10472 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:35:05.679 10255 10687 I BugleRcsEngine: [78] bscd.z: (Sim): Skipping writing subId because this is main bugle process.
+12-02 14:35:05.680 10255 10687 I BugleRcsEngine: [78] bscd.z: (Sim): Updated SIM info: currentSimId: redacted-pii:sim_id[chars:20,last3:897]; imsi: redacted-pii:imsi[chars:15]; rawMsisdn: redacted-pii:phone_number[chars:12,last2:67]; formattedMsisdn: redacted-pii:phone_number[chars:0,last2:]; mccmnc: redacted-pii:sim_operator[chars:6]; gid1: redacted-pii:sim_gid[chars:0]; isFiDevice: false; subId: 1; slotIndex: 0
+12-02 14:35:05.681 10255 10365 W BugleRcsEngine: [57] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:05.682 10255 10687 I BugleRcsEngine: [78] bscd.I: (Sim): Broadcasting Intent { act=com.google.android.ims.SIM_LOADED (has extras) }
+12-02 14:35:05.685 10255 10255 I Bugle   : SimChangeReceiver: action: com.google.android.ims.SIM_LOADED
+12-02 14:35:05.687 10255 10365 I BugleRcsEngine: [57] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:05.687 10255 10365 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability configuration availability and enabled status: simId: redacted-pii:sim_id[chars:20,last3:897], SipConnectionType: DUAL_REG, isConfigurationAvailableAndEnabled: false
+12-02 14:35:05.687 10255 10365 I BugleRcsEngine: [57] brox.b: Using config server URL from bqas
+12-02 14:35:05.687 10255 10365 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability subscription{id:1}, simId: redacted-pii:sim_id[chars:20,last3:897], sipConnectionType: DUAL_REG, isRcsAvailable: false
+12-02 14:35:05.687 10255 10365 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateRcsAvailability, currentAvailability: 9, newAvailability: 10, hint: NO_HINT
+12-02 14:35:05.771 10255 10387 I Bugle   : RcsAvailabilityUtilForProvisioningEngineV2: updateAvailabilityAsync, hint: NO_HINT
+12-02 14:35:05.771 10255 10387 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateAvailabilityAsync: scheduling updateRcsAvailability call, hint: NO_HINT, enableWelcomePopupWithoutGoogleTos: false, reshowSuccessPopup: false
+12-02 14:35:05.775 10255 10368 W BugleRcsEngine: [60] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-02 14:35:05.776 10255 10368 I BugleRcsEngine: [60] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 14:35:05.776 10255 10368 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability configuration availability and enabled status: simId: redacted-pii:sim_id[chars:20,last3:897], SipConnectionType: DUAL_REG, isConfigurationAvailableAndEnabled: false
+12-02 14:35:05.776 10255 10368 I BugleRcsEngine: [60] brox.b: Using config server URL from bqas
+12-02 14:35:05.776 10255 10368 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability subscription{id:1}, simId: redacted-pii:sim_id[chars:20,last3:897], sipConnectionType: DUAL_REG, isRcsAvailable: false
+12-02 14:35:05.776 10255 10368 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateRcsAvailability, currentAvailability: 10, newAvailability: 10, hint: NO_HINT
+12-02 14:35:05.791 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@f555a8f in: STOPPED
+12-02 14:35:05.791 10390 10390 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@f555a8f
+12-02 14:35:05.792   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:05.794   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 14:35:05.795  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=717, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@fe1a28c
+12-02 14:35:05.799  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 14:35:05.800  1555  2010 I AiAiEcho: EchoTargets:
+12-02 14:35:05.800  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 14:35:05.800  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 14:35:05.803  1666  1666 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=24, right=0, bottom=0}
+12-02 14:35:05.803  1666  1666 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=24, right=0, bottom=0}
+12-02 14:35:05.807 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@f555a8f in: DESTROYED
+12-02 14:35:05.807 10390 10390 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 14:35:05.807 10390 10390 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@9d1394c
+12-02 14:35:05.817  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 14:35:05.826  5175  5175 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.pseudonymous.service.START pkg=com.google.android.gms }
+12-02 14:35:05.826  5175  5175 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.pseudonymous.service.START pkg=com.google.android.gms }
+12-02 14:35:05.847  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 14:35:05.849 10255 10695 I BugleJobs: Starts to observe table change.
+12-02 14:35:05.853 10255 10694 W DynamiteModule: Local module descriptor class for com.google.android.gms.providerinstaller.dynamite not found.
+12-02 14:35:05.853 10255 10350 I BugleJobs: Icing index repair service is not scheduled. [CONTEXT class_name="IcingMonitoringUtils" ]
+12-02 14:35:05.859 10255 10369 I Forking : Starting analysis.
+12-02 14:35:05.860 10255 10369 I Misthreading: Starting analysis.
+12-02 14:35:05.865  5175  5560 W ProviderHelper: Unknown dynamite feature providerinstaller.dynamite
+12-02 14:35:05.866 10255 10694 I DynamiteModule: Considering local module com.google.android.gms.providerinstaller.dynamite:0 and remote module com.google.android.gms.providerinstaller.dynamite:0
+12-02 14:35:05.866 10255 10694 W ProviderInstaller: Failed to load providerinstaller module: No acceptable module com.google.android.gms.providerinstaller.dynamite found. Local version is 0 and remote version is 0.
+12-02 14:35:05.866 10255 10255 W BugleRcsEngine: [2] bpxk.i: Unable to send RCS extension log
+12-02 14:35:05.871   519  1827 W InputManager-JNI: Input channel object 'e2c29e3 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:05.873 10255 10694 D nativeloader: Configuring clns-8 for other apk /system/framework/com.android.media.remotedisplay.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-02 14:35:05.874 10255 10694 D nativeloader: Configuring clns-9 for other apk /system/framework/com.android.location.provider.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-02 14:35:05.875 10255 10694 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-02 14:35:05.875 10255 10694 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-02 14:35:05.882  1666  2555 I A       : Using proto config with mendel
+12-02 14:35:05.882  1666  2555 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-02 14:35:05.886 10390 10414 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@b2402bb]
+12-02 14:35:05.888 10390 10414 I TestRunner: finished: cancelLeavesLegacyQueueUnboundAndSubmitsNothing(com.pim.app.mobile.sync.MobileSyncLegacyClaimTest)

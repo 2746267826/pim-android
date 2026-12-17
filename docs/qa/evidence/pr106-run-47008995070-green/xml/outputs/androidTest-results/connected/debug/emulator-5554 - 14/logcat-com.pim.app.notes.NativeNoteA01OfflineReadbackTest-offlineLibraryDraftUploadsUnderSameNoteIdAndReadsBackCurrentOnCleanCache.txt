@@ -1,0 +1,49 @@
+12-03 01:22:26.718 11224 11243 I TestRunner: started: offlineLibraryDraftUploadsUnderSameNoteIdAndReadsBackCurrentOnCleanCache(com.pim.app.notes.NativeNoteA01OfflineReadbackTest)
+12-03 01:22:26.721  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 01:22:26.727 11224 11243 E TestRunner: assumption failed: offlineLibraryDraftUploadsUnderSameNoteIdAndReadsBackCurrentOnCleanCache(com.pim.app.notes.NativeNoteA01OfflineReadbackTest)
+12-03 01:22:26.732  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 01:22:26.732  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-03 01:22:26.734  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 01:22:26.737  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 01:22:26.752 11224 11243 E TestRunner: ----- begin exception -----
+12-03 01:22:26.752 11224 11243 E TestRunner: org.junit.AssumptionViolatedException: No isolated A01 QA server supplied
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.Assume.assumeTrue(Assume.java:68)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at com.pim.app.notes.NativeNoteA01OfflineReadbackTest.isolatedServerOnly(NativeNoteA01OfflineReadbackTest.kt:79)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at com.pim.app.notes.NativeNoteA01OfflineReadbackTest.access$isolatedServerOnly(NativeNoteA01OfflineReadbackTest.kt:66)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at com.pim.app.notes.NativeNoteA01OfflineReadbackTest$rules$1.before(NativeNoteA01OfflineReadbackTest.kt:69)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:50)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-03 01:22:26.752 11224 11243 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-03 01:22:26.753 11224 11243 E TestRunner: ----- end exception -----
+12-03 01:22:26.753 11284 11284 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@97c3640
+12-03 01:22:26.755   521  2799 W InputManager-JNI: Input channel object 'd8f5400 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 01:22:26.765  1076  1076 D SearchTargetUtil:  query= size=15
+12-03 01:22:26.765  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=aurora forecast thursday friday us,group_id=web462460,response_id=f5058a42-fd65-41cf-8c4c-2947f2e86c73,support_query_builder=false,} searchAction=aurora forecast thursday friday us searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: dcaab2ff-7205-442b-a8fe-7522a52f1846
+12-03 01:22:26.765  1076  1076 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=college football playoff cfp rankings,group_id=web462460,response_id=f5058a42-fd65-41cf-8c4c-2947f2e86c73,support_query_builder=false,} searchAction=college football playoff cfp rankings searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 5254eca0-22a6-47cf-b449-2a21e0fd891c
+12-03 01:22:26.766 11224 11243 I TestRunner: finished: offlineLibraryDraftUploadsUnderSameNoteIdAndReadsBackCurrentOnCleanCache(com.pim.app.notes.NativeNoteA01OfflineReadbackTest)

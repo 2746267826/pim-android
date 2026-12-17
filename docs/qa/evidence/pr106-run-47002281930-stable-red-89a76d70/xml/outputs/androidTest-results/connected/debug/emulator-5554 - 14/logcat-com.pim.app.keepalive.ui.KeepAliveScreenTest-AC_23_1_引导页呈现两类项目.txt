@@ -1,0 +1,215 @@
+12-03 00:40:23.415 11075 11110 I TestRunner: started: AC_23_1_引导页呈现两类项目(com.pim.app.keepalive.ui.KeepAliveScreenTest)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: enableTracing failed. You may need to upgrade your androidx.tracing:tracing version
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: java.lang.NoSuchMethodError: No static method forceEnableAppTracing()V in class Landroidx/tracing/Trace; or its super classes (declaration of 'androidx.tracing.Trace' appears in /data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.apk!classes22.dex)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.platform.tracing.AndroidXTracer.enableTracing(AndroidXTracer.java:57)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.platform.tracing.Tracing.<init>(Tracing.java:53)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.platform.tracing.Tracing.<clinit>(Tracing.java:49)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.base.BaseLayerModule.providesTracing(BaseLayerModule.java:190)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.base.BaseLayerModule_ProvidesTracingFactory.providesTracing(BaseLayerModule_ProvidesTracingFactory.java:41)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.base.BaseLayerModule_ProvidesTracingFactory.get(BaseLayerModule_ProvidesTracingFactory.java:33)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.base.BaseLayerModule_ProvidesTracingFactory.get(BaseLayerModule_ProvidesTracingFactory.java:11)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.core.internal.deps.dagger.internal.DoubleCheck.get(DoubleCheck.java:47)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.base.IdlingResourceRegistry_Factory.get(IdlingResourceRegistry_Factory.java:38)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.base.IdlingResourceRegistry_Factory.get(IdlingResourceRegistry_Factory.java:12)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.core.internal.deps.dagger.internal.DoubleCheck.get(DoubleCheck.java:47)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.DaggerBaseLayerComponent$BaseLayerComponentImpl.idlingResourceRegistry(DaggerBaseLayerComponent.java:279)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.espresso.Espresso.<clinit>(Espresso.java:64)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.compose.ui.test.junit4.EspressoLink_androidKt.runEspressoOnIdle(EspressoLink.android.kt:92)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.compose.ui.test.junit4.EspressoLink.runUntilIdle(EspressoLink.android.kt:79)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:316)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:271)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-03 00:40:23.431 11075 11110 E AndroidXTracer: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-03 00:40:23.434 11075 11110 I Tracing : Tracer added: class androidx.test.platform.tracing.AndroidXTracer
+12-03 00:40:23.447 11075 11075 W com.pim.app: Accessing hidden method Landroid/os/MessageQueue;->next()Landroid/os/Message; (unsupported, reflection, allowed)
+12-03 00:40:23.448 11075 11075 W com.pim.app: Accessing hidden field Landroid/os/MessageQueue;->mMessages:Landroid/os/Message; (unsupported, reflection, allowed)
+12-03 00:40:23.454 11075 11075 W com.pim.app: Accessing hidden method Landroid/os/Message;->recycleUnchecked()V (unsupported, reflection, allowed)
+12-03 00:40:23.458 11075 11110 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@8e38731]
+12-03 00:40:23.468 11075 11110 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 00:40:23.509   831   887 D SplashScreenView: Build android.window.SplashScreenView{bfaa2a7 V.E...... ......ID 0,0-0,0}
+12-03 00:40:23.509   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:40:23.509   831   887 D SplashScreenView: Branding: view: android.view.View{b705354 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:40:23.546   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:40:23.584  1076  1921 D EGL_emulation: app_time_stats: avg=1334.51ms min=237.07ms max=2431.94ms count=2
+12-03 00:40:23.625 11075 11147 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-03 00:40:23.628 11075 11075 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@aa92226 in: PRE_ON_CREATE
+12-03 00:40:23.641 11075 11075 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 00:40:23.655 11075 11147 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-03 00:40:23.755 11075 11147 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-03 00:40:23.771   831   899 D EGL_emulation: app_time_stats: avg=23754.18ms min=23754.18ms max=23754.18ms count=1
+12-03 00:40:23.776   831   831 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-03 00:40:23.788 11075 11075 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@aa92226 in: CREATED
+12-03 00:40:23.788 11075 11075 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@aa92226
+12-03 00:40:23.790 11075 11075 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@aa92226 in: STARTED
+12-03 00:40:23.790 11075 11075 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@aa92226
+12-03 00:40:23.792 11075 11075 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@aa92226 in: RESUMED
+12-03 00:40:23.792 11075 11075 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@aa92226
+12-03 00:40:23.795 11075 11075 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10194; state: DISABLED
+12-03 00:40:23.797 11075 11075 W OpenGLRenderer: Unknown dataspace 0
+12-03 00:40:23.818   399  1073 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10194 pid=0
+12-03 00:40:23.818   399  1073 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10194 => denied (236 us)
+12-03 00:40:23.818   399   620 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10194 pid=11075
+12-03 00:40:23.818   399  1073 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10194 pid=0
+12-03 00:40:23.818   399   620 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10194 => denied (106 us)
+12-03 00:40:23.818   399  1073 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10194 => denied (66 us)
+12-03 00:40:23.818   399   620 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10194 pid=11075
+12-03 00:40:23.818   399   620 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10194 => denied (62 us)
+12-03 00:40:23.818   399   620 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10194 pid=11075
+12-03 00:40:23.818   399   620 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10194 => denied (55 us)
+12-03 00:40:23.819   399  1073 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10194 pid=0
+12-03 00:40:23.819   399  1073 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10194 => denied (1097 us)
+12-03 00:40:23.836 11075 11144 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:40:23.851   136   136 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-03 00:40:23.851 11075 11144 I Gralloc4: mapper 4.x is not supported
+12-03 00:40:24.042   521  2641 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10194 pid=0
+12-03 00:40:24.050 10778 10778 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-03 00:40:24.051  1039  1039 D CarrierSvcBindHelper: onPackageModified: com.pim.app
+12-03 00:40:24.052 10778 10778 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-03 00:40:24.054  1039  1039 D CarrierSvcBindHelper: No carrier app for: 0
+12-03 00:40:24.054   521  2641 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10194 => denied (12638 us)
+12-03 00:40:24.055   521  2641 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10194 pid=0
+12-03 00:40:24.055   521  2641 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10194 => denied (80 us)
+12-03 00:40:24.055   521  2641 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10194 pid=0
+12-03 00:40:24.056   521  2641 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10194 => denied (360 us)
+12-03 00:40:24.062  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 00:40:24.064  1076  1392 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb340493ce0 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 00:40:24.064   521   623 I InputReader: Reconfiguring input devices, changes=KEYBOARD_LAYOUTS
+12-03 00:40:24.066   831   831 D ControlsListingControllerImpl: ServiceConfig reloaded, count: 0
+12-03 00:40:24.070  1716 10952 I PBSessionCacheImpl: Deleted sessionId[7548844052605704] from persistence.
+12-03 00:40:24.073   831   898 D StylusManager: Stylus InputDevice changed: 14 virtio_input_multi_touch_11
+12-03 00:40:24.082  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 00:40:24.084   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 00:40:24.086   521   538 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +595ms
+12-03 00:40:24.093   832 10930 I PermissionControllerServiceImpl: Updating user sensitive for uid 10194
+12-03 00:40:24.116  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:c0ac87b6: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 00:40:24.118   521   612 I RoleService: Granting default roles...
+12-03 00:40:24.121   831   898 D StylusManager: Stylus InputDevice changed: 13 virtio_input_multi_touch_10
+12-03 00:40:24.122   521  3085 D ConnectivityService: requestNetwork for uid/pid:10194/11075 activeRequest: null callbackRequest: 483 [NetworkRequest [ REQUEST id=484, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:40:24.127   521   764 D ConnectivityService: NetReassign [484 : null → 100] [c 0] [a 1] [i 0]
+12-03 00:40:24.127   831   898 D StylusManager: Stylus InputDevice changed: 7 virtio_input_multi_touch_4
+12-03 00:40:24.151   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=484, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:40:24.152  1039  1365 D ImsResolver: maybeAddedImsService, packageName: com.pim.app
+12-03 00:40:24.153   521  1338 I ImeTracker: com.google.android.apps.nexuslauncher:c0ac87b6: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:40:24.153   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=484, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:40:24.153   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=484, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:40:24.153   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=484, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:40:24.154   831   898 D StylusManager: Stylus InputDevice changed: 4 virtio_input_multi_touch_1
+12-03 00:40:24.154   831   898 D StylusManager: Stylus InputDevice changed: 9 virtio_input_multi_touch_6
+12-03 00:40:24.155   831   898 D StylusManager: Stylus InputDevice changed: 6 virtio_input_multi_touch_3
+12-03 00:40:24.156   831   898 D StylusManager: Stylus InputDevice changed: 8 virtio_input_multi_touch_5
+12-03 00:40:24.156   831   898 D StylusManager: Stylus InputDevice changed: 11 virtio_input_multi_touch_8
+12-03 00:40:24.157   831   898 D StylusManager: Stylus InputDevice changed: 5 virtio_input_multi_touch_2
+12-03 00:40:24.158   831   898 D StylusManager: Stylus InputDevice changed: 10 virtio_input_multi_touch_7
+12-03 00:40:24.158   831   898 D StylusManager: Stylus InputDevice changed: 12 virtio_input_multi_touch_9
+12-03 00:40:24.160   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@aa4c243
+12-03 00:40:24.169   521  2254 W InputManager-JNI: Input channel object 'ca041b1 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 00:40:24.173  1601  1601 I AiAiEcho: AppFetcherImpl onPackageChanged com.pim.app.
+12-03 00:40:24.185  1601 10956 I AiAiEcho: AppIndexer Package:[com.pim.app] UserProfile:[0] Enabled:[true].
+12-03 00:40:24.185  1601 10956 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.pim.app], userId:[0], reason:[package is updated.].
+12-03 00:40:24.222   832 10933 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-03 00:40:24.224   832 10933 I Role    : com.google.android.gms not qualified for android.app.role.SYSTEM_CALL_STREAMING due to missing RequiredComponent{mIntentFilterData=IntentFilterData{mAction='android.telecom.CallStreamingService', mCategories='[]', mDataScheme='null', mDataType='null'}, mMinTargetSdkVersion=1, mFlags='0', mPermission='android.permission.BIND_CALL_STREAMING_SERVICE', mQueryFlags=0, mMetaData=[]}
+12-03 00:40:24.227   521   530 I system_server: Background young concurrent copying GC freed 797315(29MB) AllocSpace objects, 10(448KB) LOS objects, 45% free, 28MB/52MB, paused 80us,65us total 297.140ms
+12-03 00:40:24.227   832 10933 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
+12-03 00:40:24.228   832 10933 W Role    : Default holder doesn't have required signing certificate: com.google.android.apps.work.clouddpc:23962F4B43B9857638EA66F4D419518EAE282491ACDA4B94707BD59003C45E58
+12-03 00:40:24.267 11075 11075 D CompatibilityChangeReporter: Compat change id reported: 171228096; UID 10194; state: ENABLED
+12-03 00:40:24.404   521  1338 I ImeTracker: com.pim.app:537b04d9: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:40:24.404   521  1338 I ImeTracker: com.pim.app:537b04d9: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:40:24.410  5198  5514 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-03 00:40:24.411  5198  5514 I FontLog : Query [emojicompat-emoji-font] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-03 00:40:24.411  5198  5514 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-03 00:40:24.415  5198  5324 I FontLog : Pulling font file for id = 15, cache size = 5 [CONTEXT service_id=132 ]
+12-03 00:40:24.416  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:40:24.417  5198  5324 I FontLog : Pulling font file for id = 15, cache size = 5 [CONTEXT service_id=132 ]
+12-03 00:40:24.418  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:40:24.421  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 00:40:24.421  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:40:24.426  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:40:24.491 11075 11123 I WM-WorkerWrapper: Worker result FAILURE for Work [ id=88a7eb39-f06b-4c34-9e67-480e2ac709b5, tags={ com.pim.app.mobile.sync.MobileSyncWorker } ]
+12-03 00:40:24.608  5198 11040 I Fitness : OnPackageChangedOperation got intent: Intent { act=android.intent.action.PACKAGE_CHANGED dat=package: flg=0x45000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) } [CONTEXT service_id=17 ]
+12-03 00:40:24.620  1716 10953 W A       : [Download] response code: 400
+12-03 00:40:24.623  5198  6046 W ChimeraUtils: Module com.google.android.gms.nearby_en missing resource null(0)
+12-03 00:40:24.626  5198  6046 W ChimeraUtils: Module com.google.android.gms.nearby_en missing resource null(0)
+12-03 00:40:24.628  5198 11041 I Fitness : FitCleanupIntentOperation received Intent android.intent.action.PACKAGE_CHANGED [CONTEXT service_id=17 ]
+12-03 00:40:24.639  5259  6452 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-03 00:40:24.641  5259  6452 I Icing   : Indexing done com.google.android.gms-apps
+12-03 00:40:24.886 11075 11098 I OpenGLRenderer: Davey! duration=797ms; Flags=0, FrameTimelineVsyncId=141494, IntendedVsync=1181470727503, Vsync=1181737394159, InputEventId=0, HandleInputStart=1181742575313, AnimationStart=1181742577316, PerformTraversalsStart=1181742578237, DrawStart=1181801438288, FrameDeadline=1181487394169, FrameInterval=1181742473431, FrameStartTime=16666666, SyncQueued=1181806226274, SyncStart=1181806270529, IssueDrawCommandsStart=1181806319412, SwapBuffers=1182210935815, FrameCompleted=1182268726750, DequeueBufferDuration=3255, QueueBufferDuration=755367, GpuCompleted=1182268645629, SwapBuffersCompleted=1182268726750, DisplayPresentTime=0, CommandSubmissionCompleted=1182210935815,
+12-03 00:40:25.037   831   887 D SplashScreenView: Build android.window.SplashScreenView{2fbfaa4 V.E...... ......ID 0,0-0,0}
+12-03 00:40:25.037   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:40:25.037   831   887 D SplashScreenView: Branding: view: android.view.View{a7fe00d G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:40:25.045 11075 11075 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@aa92226 in: PAUSED
+12-03 00:40:25.045 11075 11075 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@aa92226
+12-03 00:40:25.054   335   335 D Zygote  : Forked child process 11163
+12-03 00:40:25.075 11163 11163 I om.pim.app.test: Late-enabling -Xcheck:jni
+12-03 00:40:25.079   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:40:25.193 11163 11163 I om.pim.app.test: Using CollectorTypeCC GC.
+12-03 00:40:25.195 11163 11163 W om.pim.app.test: Unexpected CPU variant for x86: x86_64.
+12-03 00:40:25.195 11163 11163 W om.pim.app.test: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-03 00:40:25.202   831   899 D EGL_emulation: app_time_stats: avg=355.53ms min=1.56ms max=984.80ms count=4
+12-03 00:40:25.223   415   425 I adbd    : jdwp connection from 11163
+12-03 00:40:25.259 11163 11163 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10195; state: ENABLED
+12-03 00:40:25.260 11163 11163 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10195; state: ENABLED
+12-03 00:40:25.277 11163 11163 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.test.base.jar
+12-03 00:40:25.280 11163 11163 D nativeloader: Configuring clns-6 for other apk /system/framework/android.test.mock.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.pim.app.test
+12-03 00:40:25.284 11163 11163 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.test.base.jar
+12-03 00:40:25.291 11163 11163 D nativeloader: Configuring clns-7 for other apk /system/framework/android.test.runner.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.pim.app.test
+12-03 00:40:25.298 11163 11163 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 00:40:25.299 11163 11163 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 00:40:25.329 11163 11163 D nativeloader: Configuring clns-8 for other apk /data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.pim.app.test
+12-03 00:40:25.334 11163 11163 V GraphicsEnvironment: Currently set values for:
+12-03 00:40:25.334 11163 11163 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 00:40:25.334 11163 11163 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 00:40:25.335 11163 11163 V GraphicsEnvironment: ANGLE GameManagerService for com.pim.app.test: false
+12-03 00:40:25.335 11163 11163 V GraphicsEnvironment: com.pim.app.test is not listed in per-application setting
+12-03 00:40:25.335 11163 11163 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 00:40:25.356 11163 11181 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-03 00:40:25.357 11163 11181 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-03 00:40:25.358 11163 11163 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10195; state: DISABLED
+12-03 00:40:25.359 11163 11163 W OpenGLRenderer: Unknown dataspace 0
+12-03 00:40:25.360 11163 11181 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-03 00:40:25.370 11075 11075 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@aa92226 in: STOPPED
+12-03 00:40:25.371 11075 11075 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@aa92226
+12-03 00:40:25.374   399  1073 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10195 pid=11163
+12-03 00:40:25.374   399  1073 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10195 => denied (133 us)
+12-03 00:40:25.374   399  1073 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10195 pid=11163
+12-03 00:40:25.374   399   632 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10195 pid=0
+12-03 00:40:25.374   399  1073 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10195 => denied (68 us)
+12-03 00:40:25.374   399   632 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10195 => denied (517 us)
+12-03 00:40:25.375   399  1073 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10195 pid=11163
+12-03 00:40:25.375   399   632 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10195 pid=0
+12-03 00:40:25.375   399   632 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10195 => denied (315 us)
+12-03 00:40:25.375   399  1073 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10195 => denied (327 us)
+12-03 00:40:25.379   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:40:25.393 11163 11179 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:40:25.408 11075 11075 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@aa92226 in: DESTROYED
+12-03 00:40:25.409 11075 11075 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 00:40:25.410 11075 11075 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5bf009
+12-03 00:40:25.419   521  1338 W InputManager-JNI: Input channel object '7aca9cc com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:40:25.419   136   136 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-03 00:40:25.419 11163 11179 I Gralloc4: mapper 4.x is not supported
+12-03 00:40:25.449 11075 11110 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@8e38731]
+12-03 00:40:25.458 11075 11110 I TestRunner: finished: AC_23_1_引导页呈现两类项目(com.pim.app.keepalive.ui.KeepAliveScreenTest)

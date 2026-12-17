@@ -1,0 +1,2 @@
+12-02 12:57:27.440 10446 10465 I TestRunner: started: applicationIdMatchesProductionPackage(com.pim.app.AndroidInstrumentationSmokeTest)
+12-02 12:57:27.442 10446 10465 I TestRunner: finished: applicationIdMatchesProductionPackage(com.pim.app.AndroidInstrumentationSmokeTest)

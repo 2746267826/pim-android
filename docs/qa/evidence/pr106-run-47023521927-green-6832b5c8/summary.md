@@ -1,0 +1,23 @@
+# PR #106 final GREEN — AtomicFile window closed (head 6832b5c8)
+
+- Run 47023521927, event pull_request, attempt 1, head 6832b5c89127302c3067dba6f1648e4606b79739, conclusion success.
+- refs/pull/106/merge 575373d13bd42fa3dde108c1dcc6bb57694803d2; parents d86d3314 + 6832b5c8; tree c47247b5d3c7d7f5abefa4adb78fdcfed01d5638 (== head tree).
+- Jobs: resolve-version 143970790519 success; Contract codegen freshness 143970841544 success; Contract freshness 143970841628 success; build-android 143970841768 success (testDebugUnitTest BUILD SUCCESSFUL in 6m08s); build-shell 143970841914 success; Connected tests (stable) 143970842186 success; release 143976805287 skipped; CI Gate 143978631246 success.
+- Stable artifact 15680784760: 1545827 bytes, sha256 6491c455211dee843eb6ecbcf9c78414d16eb252187e3231a43da2a5f12ff0b6.
+- XML: 37215 bytes, sha256 627121c9fe2643c2d0718f05462890b97bd7730e29564a32b26df95cc11c5759
+  - tests=250 failures=0 errors=0 skipped=26 passed=224, time=304.631s, timestamp=2026-12-03T03:12:30, device "emulator-5554 - 14".
+- Named PASS:
+  - NoteA03StorageRecoveryUiTest.atomicReplacementWindowIsReportedAndSamePageRetryCommitsNewRevision 5.070s
+  - NoteA03StorageRecoveryUiTest.samePageRereadKeepsCheckpointRevisionPublishedAfterItsDiskSnapshot 1.941s
+  - NoteA03StorageRecoveryUiTest.cloudReadFailureAfterLandingDoesNotOpenEditorAndSamePageRetryOpensRestoredTarget 7.612s
+  - NoteA03StorageRecoveryUiTest.singleUnreadableManifestOffersSamePageRetryAndRecoversOriginalBytesAndMaterials 2.545s
+  - NoteA03StorageRecoveryUiTest.libraryReloadKeepsNewerInMemoryRevisionAndSaveFailureUntilLocalRetrySucceeds 4.122s
+  - NoteStorageFailureRetryUiTest.libraryReadFailureKeepsOriginalNoteAndRetriesFromTheSamePage 0.909s
+  - NoteStorageFailureRetryUiTest.firstReadFailureKeepsTheLibraryClosedAndRecoversTheOriginalNoteOnTheSamePage 0.859s
+  - NoteStorageFailureRetryUiTest.uploadHistoryReadFailureKeepsJobAndReloadsSameFixedMaterialFromTheDialog 1.212s
+  - NoteA03StateMatrixTest 8/8 (failedUploadCanRetryFromTheNotesOwnHistory 0.809s; conflictNoticeOpensHistoryAndPointsAtExplicitResolution 0.782s)
+  - NoteA03CleanupTest 11/11
+  - A10ListStateAcceptanceTest 3/3 (secondRefreshFailureKeepsLongListOrderAndVisibleAnchor 1.866s; searchMissKeepsTheTypedConditionAndRestoresOnClear 1.647s)
+  - A02A04AcceptanceRedTest.libraryShowsCreatedAndEditedTimesAndBothSortChoices 1.437s
+- APK: pim-android-v26.12.1724-pr.106-575373d-vc101724.apk 15545600 bytes sha256 f6994a72f077fbd5d2ad28cae262dfeaf9a887228665e6df7b9cc32bd334f660
+- Shell APK: pim-shell-android-v26.12.1724-pr.106-575373d-vc101724.apk 2551226 bytes sha256 f90c6ad6a85443789cc33ddea7cebf0b29edc8186a1ee66a0abf179b3faa9f0b

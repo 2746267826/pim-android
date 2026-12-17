@@ -1,0 +1,470 @@
+12-02 14:35:23.013 10390 10414 I TestRunner: started: monthNavigationClampsToTargetMonthEnd(com.pim.app.nativework.NativeCalendarNativeContentTest)
+12-02 14:35:23.016 10390 10414 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@1932d9e]
+12-02 14:35:23.018 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2696_fe0f/lottie.json
+12-02 14:35:23.018 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2696_fe0f/lottie.json)
+12-02 14:35:23.026 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107865
+12-02 14:35:23.031 10390 10414 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 14:35:23.033 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4a1/lottie.json
+12-02 14:35:23.033 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4a1/lottie.json)
+12-02 14:35:23.033 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107866
+12-02 14:35:23.047 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107867
+12-02 14:35:23.047 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f393/lottie.json
+12-02 14:35:23.047 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f393/lottie.json)
+12-02 14:35:23.049   826   868 D SplashScreenView: Build android.window.SplashScreenView{522bba4 V.E...... ......ID 0,0-0,0}
+12-02 14:35:23.049   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:23.049   826   868 D SplashScreenView: Branding: view: android.view.View{9ce0d0d G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:23.051 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2602_fe0f/lottie.json
+12-02 14:35:23.051 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2602_fe0f/lottie.json)
+12-02 14:35:23.074 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107868
+12-02 14:35:23.075   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:23.080 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107869
+12-02 14:35:23.091 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5e02002 in: PRE_ON_CREATE
+12-02 14:35:23.091 10390 10390 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 14:35:23.100 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5e02002 in: CREATED
+12-02 14:35:23.101 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2699_fe0f/lottie.json
+12-02 14:35:23.101 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2699_fe0f/lottie.json)
+12-02 14:35:23.102 10390 10390 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@5e02002
+12-02 14:35:23.103 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5e02002 in: STARTED
+12-02 14:35:23.104 10390 10390 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@5e02002
+12-02 14:35:23.105 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5e02002 in: RESUMED
+12-02 14:35:23.105 10390 10390 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@5e02002
+12-02 14:35:23.116 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/270f_fe0f/lottie.json
+12-02 14:35:23.116 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/270f_fe0f/lottie.json)
+12-02 14:35:23.129 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107871
+12-02 14:35:23.135 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107870
+12-02 14:35:23.136 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/23f0/lottie.json
+12-02 14:35:23.136 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/23f0/lottie.json)
+12-02 14:35:23.140 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6ce_fe0f/lottie.json
+12-02 14:35:23.140 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6ce_fe0f/lottie.json)
+12-02 14:35:23.145   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 14:35:23.148   519   536 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +107ms
+12-02 14:35:23.151 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107872
+12-02 14:35:23.153 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107873
+12-02 14:35:23.154  1083  2142 D OneSearchSuggestProvider: Shut down the binder channel
+12-02 14:35:23.155  1083  1135 I ImeTracker: com.google.android.apps.nexuslauncher:479d231a: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-02 14:35:23.155   519   899 I ImeTracker: com.google.android.apps.nexuslauncher:479d231a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:23.156  1083  1387 I IPCThreadState: oneway function results for code 2 on binder at 0x7fcf65b5f320 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-02 14:35:23.158  1666  2555 W SearchServiceCore: Abort, client detached.
+12-02 14:35:23.162   519   598 I ImeTracker: com.pim.app:5a422114: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:23.162   519   598 I ImeTracker: com.pim.app:5a422114: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:23.162  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:23.163  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:23.163  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:23.163  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:23.165  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:23.166 10390 10390 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 14:35:23.166  1666 10449 I PBSessionCacheImpl: Deleted sessionId[7328941691412064] from persistence.
+12-02 14:35:23.171 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f514/lottie.json
+12-02 14:35:23.171 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f514/lottie.json)
+12-02 14:35:23.174 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f52e/lottie.json
+12-02 14:35:23.174 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f52e/lottie.json)
+12-02 14:35:23.180 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107874
+12-02 14:35:23.184 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2648/lottie.json
+12-02 14:35:23.184 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2648/lottie.json)
+12-02 14:35:23.191   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@25392f
+12-02 14:35:23.193 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107876
+12-02 14:35:23.196   519  1653 W InputManager-JNI: Input channel object 'ac5121f Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 14:35:23.197 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107875
+12-02 14:35:23.199 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2649/lottie.json
+12-02 14:35:23.199 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2649/lottie.json)
+12-02 14:35:23.205 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264a/lottie.json
+12-02 14:35:23.205 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264a/lottie.json)
+12-02 14:35:23.205   826   883 D EGL_emulation: app_time_stats: avg=146.62ms min=5.24ms max=777.03ms count=7
+12-02 14:35:23.215 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107877
+12-02 14:35:23.216 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107878
+12-02 14:35:23.218 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264b/lottie.json
+12-02 14:35:23.218 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264b/lottie.json)
+12-02 14:35:23.222 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264c/lottie.json
+12-02 14:35:23.222 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264c/lottie.json)
+12-02 14:35:23.229 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107879
+12-02 14:35:23.235 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107880
+12-02 14:35:23.237 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264d/lottie.json
+12-02 14:35:23.237 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264d/lottie.json)
+12-02 14:35:23.237 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264e/lottie.json
+12-02 14:35:23.237 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264e/lottie.json)
+12-02 14:35:23.251 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107881
+12-02 14:35:23.252 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264f/lottie.json
+12-02 14:35:23.252 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264f/lottie.json)
+12-02 14:35:23.263 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107882
+12-02 14:35:23.264 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107883
+12-02 14:35:23.270 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2650/lottie.json
+12-02 14:35:23.270 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2650/lottie.json)
+12-02 14:35:23.272 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2651/lottie.json
+12-02 14:35:23.272 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2651/lottie.json)
+12-02 14:35:23.282 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107885
+12-02 14:35:23.286 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107884
+12-02 14:35:23.287 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2652/lottie.json
+12-02 14:35:23.287 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2652/lottie.json)
+12-02 14:35:23.289 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2653/lottie.json
+12-02 14:35:23.289 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2653/lottie.json)
+12-02 14:35:23.297 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107886
+12-02 14:35:23.299 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107887
+12-02 14:35:23.300 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/26ce/lottie.json
+12-02 14:35:23.300 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/26ce/lottie.json)
+12-02 14:35:23.302 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2757/lottie.json
+12-02 14:35:23.302 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2757/lottie.json)
+12-02 14:35:23.311 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107888
+12-02 14:35:23.313 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2753/lottie.json
+12-02 14:35:23.313 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2753/lottie.json)
+12-02 14:35:23.315 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107889
+12-02 14:35:23.316 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2049_fe0f/lottie.json
+12-02 14:35:23.316 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2049_fe0f/lottie.json)
+12-02 14:35:23.324 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107890
+12-02 14:35:23.327 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/203c_fe0f/lottie.json
+12-02 14:35:23.327 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/203c_fe0f/lottie.json)
+12-02 14:35:23.329 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107891
+12-02 14:35:23.332 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/274c/lottie.json
+12-02 14:35:23.332 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/274c/lottie.json)
+12-02 14:35:23.336 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107892
+12-02 14:35:23.337 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f198/lottie.json
+12-02 14:35:23.337 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f198/lottie.json)
+12-02 14:35:23.342 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107893
+12-02 14:35:23.345 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4f4/lottie.json
+12-02 14:35:23.345 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4f4/lottie.json)
+12-02 14:35:23.351 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107894
+12-02 14:35:23.354 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107895
+12-02 14:35:23.355 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2705/lottie.json
+12-02 14:35:23.355 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2705/lottie.json)
+12-02 14:35:23.357 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f195/lottie.json
+12-02 14:35:23.357 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f195/lottie.json)
+12-02 14:35:23.364 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107896
+12-02 14:35:23.367 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f193/lottie.json
+12-02 14:35:23.367 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f193/lottie.json)
+12-02 14:35:23.368 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107897
+12-02 14:35:23.370 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f199/lottie.json
+12-02 14:35:23.370 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f199/lottie.json)
+12-02 14:35:23.378 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107898
+12-02 14:35:23.381 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f192/lottie.json
+12-02 14:35:23.381 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f192/lottie.json)
+12-02 14:35:23.382 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107899
+12-02 14:35:23.383 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6ae/lottie.json
+12-02 14:35:23.383 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6ae/lottie.json)
+12-02 14:35:23.394 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107900
+12-02 14:35:23.396 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3b6/lottie.json
+12-02 14:35:23.396 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3b6/lottie.json)
+12-02 14:35:23.397 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107901
+12-02 14:35:23.398 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2795/lottie.json
+12-02 14:35:23.398 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2795/lottie.json)
+12-02 14:35:23.407 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107902
+12-02 14:35:23.410 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107903
+12-02 14:35:23.411 10255 10693 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3c1/lottie.json
+12-02 14:35:23.411 10255 10693 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3c1/lottie.json)
+12-02 14:35:23.414 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6a9/lottie.json
+12-02 14:35:23.414 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6a9/lottie.json)
+12-02 14:35:23.422 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107904
+12-02 14:35:23.425 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107905
+12-02 14:35:23.434 10255 10352 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f4/lottie.json
+12-02 14:35:23.434 10255 10352 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f4/lottie.json)
+12-02 14:35:23.438 10255 10695 D cevx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f3_fe0f/lottie.json
+12-02 14:35:23.438 10255 10695 V cevx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f3_fe0f/lottie.json)
+12-02 14:35:23.444 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107906
+12-02 14:35:23.450 10255 10693 D cevx    : Starting download: https://www.gstatic.com/messages/emoji/animated_emoji/animated_emojis_mapping.json_1742470951863
+12-02 14:35:23.450 10255 10693 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/emoji/animated_emoji/animated_emojis_mapping.json_1742470951863)
+12-02 14:35:23.452 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107907
+12-02 14:35:23.456 10255 10352 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/smart_suggestion_reranker_models/smart_suggestion_reranker_models/tff_suggestion_triggering_2022_03_30d_train_s1.0c1.0.10_examples_optimized_checkpoint_03570.tflite_1651164981810
+12-02 14:35:23.456 10255 10352 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_suggestion_reranker_models/smart_suggestion_reranker_models/tff_suggestion_triggering_2022_03_30d_train_s1.0c1.0.10_examples_optimized_checkpoint_03570.tflite_1651164981810)
+12-02 14:35:23.469 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107908
+12-02 14:35:23.471 10255 10695 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/birthday_suggestion/CuratedBirthdaySuggestionList.pb_1644248717638
+12-02 14:35:23.471 10255 10695 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/birthday_suggestion/CuratedBirthdaySuggestionList.pb_1644248717638)
+12-02 14:35:23.479 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107474_db989a6348a79f88359bcaf1740203754be6f8d3
+12-02 14:35:23.489 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107492_8c4f9a5469b22fd2c9db484174d189afb553cac4
+12-02 14:35:23.490 10255 10693 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/birthday_suggestion/BirthdaySuggestionsConfig.pb_1644437564314
+12-02 14:35:23.490 10255 10693 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/birthday_suggestion/BirthdaySuggestionsConfig.pb_1644437564314)
+12-02 14:35:23.502 10255 10695 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/model_based_provider_configs_pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820
+12-02 14:35:23.502 10255 10695 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/model_based_provider_configs_pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820)
+12-02 14:35:23.508 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107493
+12-02 14:35:23.509 10255 10352 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/regex_patterns.pb_1623954250394
+12-02 14:35:23.509 10255 10352 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/regex_patterns.pb_1623954250394)
+12-02 14:35:23.522 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107461
+12-02 14:35:23.528 10255 10693 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/ScriptedReply_android.far_1674236595521
+12-02 14:35:23.528 10255 10693 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/ScriptedReply_android.far_1674236595521)
+12-02 14:35:23.535 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107462
+12-02 14:35:23.536 10255 10695 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820
+12-02 14:35:23.536 10255 10695 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820)
+12-02 14:35:23.544 10255 10693 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107463
+12-02 14:35:23.546 10255 10352 D cevx    : Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/scripted_reply_templates.pb_1594412191210
+12-02 14:35:23.546 10255 10352 V cevx    : Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/scripted_reply_templates.pb_1594412191210)
+12-02 14:35:23.553 10255 10695 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107464
+12-02 14:35:23.572 10255 10352 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1796222107465
+12-02 14:35:23.578 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.578 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.578 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.578 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E ctbc    : RuntimeException while executing runnable ctdz{cnpz@f9a8901} with executor MoreExecutors.directExecutor()
+12-02 14:35:23.579 10255 10694 E ctbc    : java.lang.NullPointerException: Attempt to read from field 'java.lang.String cayk.b' on a null object reference in method 'void ccdw.b(java.lang.Object)'
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdw.b(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpz.b(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdz.run(PG:6)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdd.execute(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.o(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.b(PG:5)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cteg.r(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnsl.k(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdy.a(PG:15)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at atyv.a(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeo.o(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeb.a(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpq.a(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbg.d(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbi.run(PG:9)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctfm.run(PG:4)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfd.run(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxef.run(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfj.run(PG:5)
+12-02 14:35:23.579 10255 10694 E ctbc    : RuntimeException while executing runnable ctdz{cnpz@54ae1e7} with executor MoreExecutors.directExecutor()
+12-02 14:35:23.579 10255 10694 E ctbc    : java.lang.NullPointerException: Attempt to read from field 'java.lang.String cayk.b' on a null object reference in method 'void ccdw.b(java.lang.Object)'
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdw.b(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpz.b(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdz.run(PG:6)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdd.execute(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.o(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.b(PG:5)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cteg.r(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnsl.k(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdy.a(PG:15)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at atyv.a(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeo.o(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeb.a(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpq.a(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbg.d(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbi.run(PG:9)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctfm.run(PG:4)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfd.run(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxef.run(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfj.run(PG:5)
+12-02 14:35:23.579 10255 10694 E ctbc    : RuntimeException while executing runnable ctdz{cnpz@da5b43d} with executor MoreExecutors.directExecutor()
+12-02 14:35:23.579 10255 10694 E ctbc    : java.lang.NullPointerException: Attempt to read from field 'java.lang.String cayk.b' on a null object reference in method 'void ccdw.b(java.lang.Object)'
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdw.b(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpz.b(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdz.run(PG:6)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdd.execute(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.o(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.b(PG:5)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cteg.r(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnsl.k(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdy.a(PG:15)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at atyv.a(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeo.o(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeb.a(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpq.a(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbg.d(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbi.run(PG:9)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctfm.run(PG:4)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfd.run(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxef.run(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfj.run(PG:5)
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.579 10255 10694 E ctbc    : RuntimeException while executing runnable ctdz{cnpz@3d9b583} with executor MoreExecutors.directExecutor()
+12-02 14:35:23.579 10255 10694 E ctbc    : java.lang.NullPointerException: Attempt to read from field 'java.lang.String cayk.b' on a null object reference in method 'void ccdw.b(java.lang.Object)'
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdw.b(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpz.b(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdz.run(PG:6)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctdd.execute(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.o(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbc.b(PG:5)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cteg.r(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnsl.k(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ccdy.a(PG:15)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at atyv.a(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeo.o(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cbeb.a(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at cnpq.a(PG:3)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbg.d(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctbi.run(PG:9)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at ctfm.run(PG:4)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfd.run(PG:1)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxef.run(PG:2)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.579 10255 10694 E ctbc    : 	at bxfj.run(PG:5)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.580 10255 10694 E ctbc    : RuntimeException while executing runnable ctdz{cnpz@23e5739} with executor MoreExecutors.directExecutor()
+12-02 14:35:23.580 10255 10694 E ctbc    : java.lang.NullPointerException: Attempt to read from field 'java.lang.String cayk.b' on a null object reference in method 'void ccdw.b(java.lang.Object)'
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ccdw.b(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnpz.b(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctdz.run(PG:6)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctdd.execute(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbc.o(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbc.b(PG:5)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cteg.r(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnsl.k(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ccdy.a(PG:15)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at atyv.a(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cbeo.o(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cbeb.a(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnpq.a(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbg.d(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbi.run(PG:9)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctfm.run(PG:4)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxfd.run(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxef.run(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxfj.run(PG:5)
+12-02 14:35:23.580 10255 10694 E ctbc    : RuntimeException while executing runnable ctdz{cnpz@3f826df} with executor MoreExecutors.directExecutor()
+12-02 14:35:23.580 10255 10694 E ctbc    : java.lang.NullPointerException: Attempt to read from field 'java.lang.String cayk.b' on a null object reference in method 'void ccdw.b(java.lang.Object)'
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ccdw.b(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnpz.b(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctdz.run(PG:6)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctdd.execute(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbc.o(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbc.b(PG:5)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cteg.r(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnsl.k(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ccdy.a(PG:15)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at atyv.a(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cbeo.o(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cbeb.a(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnpq.a(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbg.d(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbi.run(PG:9)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctfm.run(PG:4)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxfd.run(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxef.run(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxfj.run(PG:5)
+12-02 14:35:23.580 10255 10694 E ctbc    : RuntimeException while executing runnable ctdz{cnpz@3242df5} with executor MoreExecutors.directExecutor()
+12-02 14:35:23.580 10255 10694 E ctbc    : java.lang.NullPointerException: Attempt to read from field 'java.lang.String cayk.b' on a null object reference in method 'void ccdw.b(java.lang.Object)'
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ccdw.b(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnpz.b(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctdz.run(PG:6)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctdd.execute(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbc.o(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbc.b(PG:5)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cteg.r(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnsl.k(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ccdy.a(PG:15)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at atyv.a(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cbeo.o(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cbeb.a(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at cnpq.a(PG:3)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbg.d(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctbi.run(PG:9)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at ctfm.run(PG:4)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxfd.run(PG:1)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxef.run(PG:2)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.580 10255 10694 E ctbc    : 	at bxfj.run(PG:5)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.580 10255 10694 E MDD     : FileGroupManager: Trying to add expired group webref-model-local-index.
+12-02 14:35:23.580 10255 10694 W MDD     : MDDManager class cbkc
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: Failed to add file group
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: cbkc
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at cbqx.a(PG:90)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at cnpq.a(PG:3)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at ctbg.d(PG:2)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at ctbi.run(PG:9)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at ctfm.run(PG:4)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at bxfd.run(PG:1)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at bxef.run(PG:2)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at java.lang.Thread.run(Thread.java:1012)
+12-02 14:35:23.580 10255 10694 E PhFileGroupPop: 	at bxfj.run(PG:5)
+12-02 14:35:23.581 10255 10694 D PhFileGroupPop: Added file groups smart_actions_grammars
+12-02 14:35:23.582 10255 10694 D PhFileGroupPop: Added file groups smart_actions_ml_models
+12-02 14:35:23.582 10255 10694 D PhFileGroupPop: Added file groups text_classifier
+12-02 14:35:23.583 10255 10694 D PhFileGroupPop: Added file groups smart_actions_emotive_models
+12-02 14:35:23.588   334 11102 I resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10129 0}
+12-02 14:35:23.589   334 11104 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-02 14:35:23.589   334 11104 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7ddab4a0ddd0
+12-02 14:35:23.589   334 11104 I resolv  : doQuery: rcode=0, ancount=8, return value=161
+12-02 14:35:23.589 10255 10694 D PhFileGroupPop: Added file groups smarts_expressive_content_scoped_v1
+12-02 14:35:23.590 10255 10694 D PhFileGroupPop: Added file groups smart_actions_sensitive_classifier_models
+12-02 14:35:23.590 10255 10694 D PhFileGroupPop: Added file groups scripted_reply
+12-02 14:35:23.590 10255 10694 D PhFileGroupPop: Added file groups multitask_experiment
+12-02 14:35:23.591 10255 10694 D PhFileGroupPop: Added file groups spam_verdict_enforcement_policy_config
+12-02 14:35:23.591   334 11103 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-02 14:35:23.591   334 11103 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7dda94a151d0
+12-02 14:35:23.591   334 11103 I resolv  : doQuery: rcode=0, ancount=8, return value=257
+12-02 14:35:23.591 10255 11101 D TrafficStats: tagSocket(157) with statsTag=0xffffffff, statsUid=-1
+12-02 14:35:23.592 10255 10694 D PhFileGroupPop: Added file groups smart_suggestion_reranker_models
+12-02 14:35:23.593 10255 10694 D PhFileGroupPop: Added file groups supersort_us_grammars
+12-02 14:35:23.593 10255 10694 D PhFileGroupPop: Added file groups nudge
+12-02 14:35:23.593 10255 10694 D PhFileGroupPop: Added file groups calendar_appointment_grammar
+12-02 14:35:23.593 10255 10694 D PhFileGroupPop: Added file groups birthday_suggestion
+12-02 14:35:23.593 10255 10694 D PhFileGroupPop: Added file groups birthday_grammars
+12-02 14:35:23.596 10255 10694 D PhFileGroupPop: Added file groups animated_emoji
+12-02 14:35:23.840   826   868 D SplashScreenView: Build android.window.SplashScreenView{4ccdc04 V.E...... ......ID 0,0-0,0}
+12-02 14:35:23.840   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 14:35:23.840   826   868 D SplashScreenView: Branding: view: android.view.View{55b15ed G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 14:35:23.847 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5e02002 in: PAUSED
+12-02 14:35:23.848 10390 10390 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@5e02002
+12-02 14:35:23.859   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:23.889 10454 10472 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 14:35:24.007   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 14:35:24.014   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +169ms
+12-02 14:35:24.021   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 14:35:24.023  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=757, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@17e994b
+12-02 14:35:24.025   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 14:35:24.041  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 14:35:24.041  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 14:35:24.041  1555  2010 I AiAiEcho: EchoTargets:
+12-02 14:35:24.041  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 14:35:24.041  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 14:35:24.041  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 14:35:24.051  1666  2555 I A       : Using proto config with mendel
+12-02 14:35:24.068 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5e02002 in: STOPPED
+12-02 14:35:24.069 10390 10390 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@5e02002
+12-02 14:35:24.070   519  1653 I ImeTracker: com.google.android.apps.nexuslauncher:8ca69db4: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 14:35:24.071   519  1653 I ImeTracker: com.google.android.apps.nexuslauncher:8ca69db4: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 14:35:24.072  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 14:35:24.072  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 14:35:24.073  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.google.android.apps.nexuslauncher fieldId=0 fieldName=null extras=null}, false)
+12-02 14:35:24.073  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 14:35:24.073  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 14:35:24.081  1666  2555 I A       : Using proto config with mendel
+12-02 14:35:24.089 10454 10454 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b958978
+12-02 14:35:24.095   519  2710 W InputManager-JNI: Input channel object '85b9ea6 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:24.096   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ad6fb0f
+12-02 14:35:24.098   519  1105 W InputManager-JNI: Input channel object 'c8fa0c9 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil:  query= size=15
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=social security benefits,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=social security benefits searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 049acba7-7dc4-4c6b-a49b-304ecc918e89
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=teen of the year voting,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=teen of the year voting searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: d08910c3-1f3f-4df0-99ff-114fe6286f30
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAbAAACAgMBAAAAAAAAAAAAAAAABwMEAQIIBv/EADIQAAIBBAECBAMFCQAAAAAAAAECAwAEBREhBhIxQVFxImGBEzJSwdEHFSMlM0JiobH/xAAZAQACAwEAAAAAAAAAAAAAAAAABAIDBQb/xAAiEQAABAYCAwAAAAAAAAAAAAAAAQIRAwQSEyFBFDEFYfD/2gAMAwEAAhEDEQA/AHjRRRQAFFJrrXq7OZjqC8xGCvzjbGykMTzRf1JnH3ufFQDxoelUemurOoOls3bQZvJyZPGXMqxSiYlniLHQdSeeCeRvwqFxL0vkWWl01NgPOiiipisFBOhuitZJEijaSV1RFG2ZjoAepNAAgbaNGv8AKZaBxGk13LJ2FjsFnJ9tc+lR5+NZ4o76Z1eOGZSwDbY9reA51zVbP5HHnqvINayR/uyS4Z4pF4ic8d3l693/AGq+OvcbJ1JYm7l/lAuUe4ZQTGujsDQHgSBvjzJpK2uv2NK4i2zYYdJowdFdfBhsVtUVrcwXdulxaTRzQyDaSRsGVh8iKlp0Zo831d1ni+l4wtyxnvXXcdpF99h6n8I+Z+m6UHUnVeY6iPdfzGGzZtJZwkhPr+I+/wBAKoZq+OZzN3f3EhaSZyy8a0v9oA8tDQrDwB2RiTpRsDyroJWURCIlGTqGZGjqWbF0M2dpbXqNbTBe1uQGPbupb/HQWKJaxBVA+Jgp3r3qXHrarcRrdr/BLKGfk9g3yde1T5o2LZCWLG7e3U7+1YHbcc+/NKn4+Hy7mW7bT/aDRTy+PRvp9sKGEzuUwcrXWHuni0/xwN8UUg/yX8/H502+i/2h2PUc6WFzC1nkipIjJ7kl149jeuudH/eqUP2AR2KcBvHnzqOynXH5S3vI3ZWhlEpZNbXRG9fpTszLQ4yTNshSFGUg20P/2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=jason pinnock,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=Jason Pinnock searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 853f0e24-cfe2-46ce-9ad0-e3e6f4b36a6b
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nettspend shoes,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=nettspend shoes searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 54294557-3353-46ef-83c9-7b7c65e7bc3e
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=xanthan gum gut inflammation study,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=xanthan gum gut inflammation study searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 5bbc73bc-f58d-4d4c-8f15-1567de8edb4c
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAJgMBEQACEQEDEQH/xAAYAAADAQEAAAAAAAAAAAAAAAAEBQYHAv/EAC8QAAIBAwMCBAUDBQAAAAAAAAECAwQFEQASIQZBIjFRgRMjMmGRFBVxBxYzQmL/xAAZAQEAAwEBAAAAAAAAAAAAAAAEAQIDBQD/xAAmEQACAgEEAgEEAwAAAAAAAAABAgARAwQSITETQfBRYXGRIsHx/9oADAMBAAIRAxEAPwBVT2m30nT9tuc1sp5op6aJHIiXdv25LHIIA+/fTkZS20w2Xyi6J/c7mpOnLfFLUxW+CoLrH8OnmjAO4hy2SQduAoJ4Pb11V8gU0P3G6Lc2O8ncKttq6duN3inktcVLE8JVY6lFjVXA7qBtJ578jIzjGgtnbfY6jzjSgagV8t9qtVxqYJLRFIAybfhwDHKJ5YB4yc+410EyqRdQjreQKpiXre1UlBalkhjpknNSmUhjwVRlfHOBnlc+/wBtRv3E8StFTUsLNcoV6Wtgijd5EghVvlHYCoH1HgHuPM8njGdY7BkbaOZRsbAbiIPfquC/3amqjVNClPHkEkAsVDMFwD3517LpMmEURVzfSurnvqGT3GzNbVgV6qSVTub4jR/5GIDHIb2yPXOoGizYxucc/mQdTvevX4iuFYBM8VfTF2Mqx/MdRsAULgg4ORsPH28tX8OTDjBb3MMmVfJvX1XElur1l/bzJNL4mq8GIvzxvw2Pz376lGvqeRgz8CF0FVPFFaqirhmC7oYhJH5CDaFPPbzY/wA86HkBViR+Yhc6Otewaml9LSNbJqqkijDNUSoFfOFVlOefM4PGBg/UNN1GbzbWPdROfShsHmQjjsfe5RSvVbWMUlHHEohLByxK5Yk8g9s8H19NGnOFSLudJPRVMlelTTB7hJLNHIyMVXO9mBHn5E8/Y+h1tqdQHxIldVHgptIC0y8GZffWphZoooYoY5hUZYRrjjBxqMNzJyNtCWdhertVqt6o5lEsCS/DX0ZVOPwcHOe+jZnO6qkLpkKE3R7lVSTtaZ6Soqlp3nlYhIElJUtsO3J7Ajgk8cLq1l6YDj5f5mjcYyrHv+oT/dFvhlowgp5MyAKwyqpk7WJJHh+rIz6e+rkHaSBcIqFjR4iK+08U1NSxUeyqf9QCy0zKSyhHBPGeOce+NC0nlfd5VI+lzq67UIuJabqRXXVBWU9BHUT0U1PC8yrukZTuYIecA5Gee2m6dGRzfVTn+fHkWlP+RhZKVWS3vUS5U06AJI5O4bRwM8efYaXaj+REIzvdfePTTi001JcoIoDM8jOkIQoBEFIw23nzwfx66K+r3OVWqA9fWKTTF03NxDlEcokr66hoZNzlJcylcPuwU4B3Et/OeNUV1r+Pc2OJmQW3E6/XXK2U9LUUZV6CKWYS2uJlDQ/McnbkeNcH04wdbom7k8ff51BZAFOw8xB/VK4wXTpiKponjem/cQNqt44m2P4WU+/IyNa7Nvffz3M8WPZkJimzddpbrDPa1p40lmpVhjqoch0O3ad2fLjnK99c7JpWfKH9WewOo4ZKFcwhuoKOoaOGWtKwiEoXaZCc4P8AqOxzjBPIxnWmHAcdlp7LlZwAsK6Uu9kNXGLhUQKEkKb5JlVcYXx84/6HrjOr5FbaSolA5RgY+nr+nZIKjZfKMM803h/WjDDe2OM4GRg8eutMLGhuEzfNkV22e/l33IbrhrZ+2xrQVdHPJ8cE/AdScbW5OPbTMjIwte4bTDIGpup//9k=,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=gta6,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=GTA6 searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: f9166fd6-07d8-47da-9048-e6c9561c3bbb
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=jm smucker uncrustables shortage,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=jm smucker uncrustables shortage searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: adad1ae6-84de-4e95-bdd7-1785b50e298b
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAvVBMVEX///8dQooANIT7/P0aQIkPO4cAL4IANoUALYEWPoj29/oAMYOossu2vtMAK4Dn6vFGYJpBXJje4utoe6k7V5VugKx1ha8sTZCgq8fP1OIAJX/Izt5+jbTW2+e9xNfu8PWXo8KMmbtecqQAGntVa6DDAAAAAHUAIH3HACP67O4AE3mgo7/fc32xxdv53uDuur7MHjbloKbYvcrs3eLgf4bJABXQQVPYVmS2r8bWZ3PmqrDNNkny0dXeho/gkpqlrQdZAAAExElEQVRIiYVW22LcJhAFJISQQCCJFboLtNjeuG4aJ3bTJm3//7M6Wm0cO3ESPexlOAxnzlwQQq8+UZZFr698/yjZGJKkaZKbRqpfobPWFrkeW8t5EKPNC9tmP4FHvug5pn4wWc7t4h3lmiT+h+RmSszEOLfVdUZp3XkbMzHljM6v4+si5mFYKC+jtmHEya7mxRJTHPf1K/AFM4x5KdsqYX1i1tqkfZo7VdacNgYv3+IrYkLM+Drk/ThMkxRCdtMwplZi3qs5kOolXhEyzceWMiIrZ+N1dG5c89hVkkFcnRxy8kLhCNO4r8R89FV9a9xwcQfsauWPslgtZvy5WCvVPDby2LXHWgzTIOogN7urxI3oQIyY1Ov6FS+PUlFGiQr1kxtZChBaokivikPcUXstnwjROG0iT5Rtn/MU5RK2NHujcr/4Zki/eHMFx2RMJu1QND9jWl377astw3R7kEuTuMsBfRsKmrauRg5Vw3SxDmudtSPEJ9HqWtr1NM53b+KmXSqPqwSdHSqBKjGGg9hyNdRhU6yoLOGUWnHeYMZ2POhZz91emIv0w5fEVuW5KmAx0YdqNmePN+OczWTCSO0bnsQAYIAzth94orJaTb9lTxKa24MfJbrQF0/4LQTUulU7OTpLaUw2Zw3LeVx0aRShaWOinmpgPKvSXSskA+8SyjjdPJS6MpxMevrtTi3zUv3+9o+oDdpH9ZlbZhSkuD1OvRQr0WAh7eqJmVeNrt7dv//w/uHxA++lzfV+0jihBoQysy0PnUpB75suymTdHhf0eDo9Pl79eW9YA9V1c5YgCkAS4haubrIZQyaywqb20PgRRVen0+nq4eNfhAk0kfF8wLBJoCMk/ajXNE4zlKUxjtkIIqG7v+8+vf18P1IyzO6ScL8Rawckx5FxjGFDRGKMaeN2Md+cPqOSx/bI+r1wwvYxeSR8QzGOCRQH4DHXctzxV/8gw+kh43EfoXlCQk2RmgfkhYYD4ngjCJMoZtMmGPp8ercZID+B54NtiU/DMWgo+9AxmB9cnxNX+CKZwCH69/H0gLKGkhk20EMh8qbOpwP0KSq6BGBs4yG1jKQR9YzeXL073S9QZ3CC5sznTYZWiyqbrt0qDMD0lkt1KxBkbtDov8fT46cyQibxiJE1u7GgJUPBHfw6GAKR356TabwZadJx9fHu/uETpCtbj9fbsKtcu0gJvSJaDKU0AnCvzoJDOGEwG3RXP7tUut7/dtddAGl4sWsfERAWJ/PqkX05EeWlNcZ6zjcMuTS8g6kKOVGx+WaCmksbMbVlFzN3scOYgb/UqOLlXHf7AfOtKs8u6dehVWz4UKrcPcNXe0C+ULofoeKKZ71bM7h2JphYa/nUb+pMqDJalVpkQrMXl4SlLEIYynRg9V6ncvPfrb2cCc8Fcol9QXch1nmoqiRUsyYHIUw9uDo1cgp5jKkLPv1GkIoQyre6LcJcDa451AeY+nNINyOmrPjmQgHKmG5L0Exlb6E9hGtsX7L4bKTfX1kgLlyKsGbD0GjK4KEQrzZgi4v69Zt3puCQeZTp3S+e0MDB8qNrFw5xhNEAuux4JlowEPezt46sNUkP+I0I5rQvTPvLl5RKNCUnaUp42YjvtPkhuR++/vwPz1Fh+RUM+jAAAAAASUVORK5CYII=,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=philadelphia 76ers,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=Philadelphia 76ers searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 8bab7d0d-a186-494b-860a-2f3919d15f8c
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=denzel washington movies,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=denzel washington movies searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: f14244b1-878c-4923-9315-b5af9381ba8c
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=extra_tall_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{bitmap_url=data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIADAAMAMBIgACEQEDEQH/xAAZAAADAQEBAAAAAAAAAAAAAAAEBQYHAwL/xAAvEAACAQMDAgUCBQUAAAAAAAABAgMEBREAEiExQQYTIlFhgaEUMnGR0SMzQrHB/8QAGAEAAwEBAAAAAAAAAAAAAAAAAAEDAgT/xAAhEQACAgIBBAMAAAAAAAAAAAABAgARAyESMkGh4RMiMf/aAAwDAQACEQMRAD8AyLy2ZSwUkL1OOF9s6Z2SiknkaWSOb8Gp2SzLHuCkgkLnHBOnFttb0Bnob9TA0ciK7bJAWjbHDKRnkAkHtzpvZrzBaGNFQU5rLUsY3mVdpaRiGDNgckAAfpruXDxotqZDWdCStso6aKqqorlSzOUVlSNiYyjcEMwPx2Pvomptfm1DqAIpZcPH5noXb3PPUd8jRt6MtX4grZauIAiYoywD8xyQgHdsqF+de76u6getmk8+OCRaFoFVk2AqWB3dm9PTHf41sBFu9wo/snrpTyRrHvhWLagB9WS/XnS1W2MTtznjTGuqFZMLAwA4V3kLkDj6fbvoSJJpUZoo2YIcllX8vzqOUC9Ri42dippIkSWSSEkSx+WTt7Yx76cWe6xWS3VsNdSsaxSmyJ0MZYYABPHHT7jQFx825VdI1pijNTOnripDnJHGcdB39vnTmv8AClW6RT3O7BHwsbpIhJABJxnPP0B5P11Vl+S6jVuHeKq6OkuUtZX01alIsPlvFC2Q0jYGVGOhHvrhWVVcLClNU3JaunqAHEYbLRMp4DEjPQtxnvpnSWW1ySLT4q33sfUQEl3DsFJxjnuOwIPXR03hGjgA2010ZSfUrug+eNqk/bQMRrURcE7kpanieqWGrX0SgLux0IOrG+WS1WyzQRyVk8Dy7ZqqIbWcDBwF6cjPf3J0oHhPzpNtDWyLMqlhFNFhj24PHT9NB1dmudJU0sdzgqYYapvLdnXBJzg4ye3HH/MaTK1bESlQbnPwhVC11U1QNjuv9NkJAOw4JIPvxqztt2tleZhDW0VHJMHwZmclHbGT6sYHA4H76h75bmigQU0IKKfUVQZ0qMexQsxMbf4n3+mqEth+lRdW5s9PFDbZxUiW01c7Js82jf19MAkYI4HvwMa51d8vsMrS0VNTF9qss0zYbHBwRgA8f7PtrHV88f25FYe4ca9H8TJwzD6sP51gZdUR59QKzQanxFULJJUSyQUztUCRBUuhZDjBOFBIz8DoOTpb4q8YVF6t8MSRGqVJFaSSU5DY5IA4bB9+Dj99RkiLEAzESEjjZ0z8nRFnpp5KjCK/l9HPTQrljwqBHcz/2Q==,suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=true,is_personal=false,suggest_raw_text=dragon age the veilguard,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=Dragon Age: The Veilguard searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: a3227bef-6a0b-4778-9a10-0d03d4034842
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=southern california storm flooding,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=southern california storm flooding searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 7a949fd1-fbd6-4618-af5b-733d45f17d7d
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=berkshire hathaway warren buffett died,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=berkshire hathaway warren buffett died searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: ae5b909b-d1a0-483d-92e6-c72175c6304f
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=alexander the great tomb,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=alexander the great tomb searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: cf4151af-7dd2-40cc-9a7a-ef35b71ce77a
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=nba injury report today,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=nba injury report today searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 9e2a4cbe-0915-4f75-b769-42964fa6f0e0
+12-02 14:35:24.119  1083  1083 D SearchTargetUtil: layoutType=short_icon_row resultType=131072 packageName=com.google.android.googlequicksearchbox extras=Bundle{suggestion_type=33,suggest_truncate_start=false,is_answer=false,is_entity=false,is_personal=false,suggest_raw_text=kaley cuoco farmyard birthday party,group_id=web382936,response_id=364e905d-eb15-4d8d-9b6a-1e00d8b0baaf,support_query_builder=false,} searchAction=kaley cuoco farmyard birthday party searchActionExtras=Bundle{learn_more_url=https://support.google.com/websearch/answer/106230?hl=106230,suggestion_action_text=Report this,should_start_for_result=true,allow_pinning=true,skip_logging_in_target_handler=false,suggestion_action_rpc=2,}ParentID: null targetID: 42e90651-c03f-4376-9e2e-ffb20c07ad79
+12-02 14:35:24.130 10255 10352 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=f2d6f79a-f7e5-4960-ba08-4c056179f160, tags={ com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker, MDD.WIFI.CHARGING.PERIODIC.TASK } ]
+12-02 14:35:24.144 10390 10390 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@5e02002 in: DESTROYED
+12-02 14:35:24.145 10390 10390 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 14:35:24.145 10390 10390 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2be4f14
+12-02 14:35:24.148   519  2154 W InputManager-JNI: Input channel object 'd5c8bed com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-02 14:35:24.154 10390 10414 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@1932d9e]
+12-02 14:35:24.155 10390 10414 I TestRunner: finished: monthNavigationClampsToTargetMonthEnd(com.pim.app.nativework.NativeCalendarNativeContentTest)

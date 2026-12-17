@@ -1,0 +1,260 @@
+12-03 02:22:06.257 11222 11240 I TestRunner: started: staleNotificationCommandCannotStopCurrentRecording(com.pim.app.recording.RecordingCaptureTest)
+12-03 02:22:06.268 11222 11240 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-03 02:22:06.268 11222 11240 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-03 02:22:06.271 11222 11240 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@838fb09]
+12-03 02:22:06.374 11222 11240 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 02:22:06.411   831   887 D SplashScreenView: Build android.window.SplashScreenView{bd54a59 V.E...... ......ID 0,0-0,0}
+12-03 02:22:06.411   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 02:22:06.411   831   887 D SplashScreenView: Branding: view: android.view.View{4df61e G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 02:22:06.451   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 02:22:06.478   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 02:22:06.480   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +403ms
+12-03 02:22:06.505 14060 14060 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-03 02:22:06.505 14060 14060 D nativeloader: Configuring product-clns-7 for unbundled product apk /product/priv-app/PrebuiltBugle/PrebuiltBugle.apk. target_sdk_version=34, uses_libraries=, library_path=/product/priv-app/PrebuiltBugle/lib/x86_64:/product/priv-app/PrebuiltBugle/PrebuiltBugle.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.apps.messaging:/product/lib64:/system/product/lib64
+12-03 02:22:06.518 14060 14060 D nativeloader: InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+12-03 02:22:06.520 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@7766872 in: PRE_ON_CREATE
+12-03 02:22:06.520 11222 11222 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 02:22:06.533   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@740743b
+12-03 02:22:06.536 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@7766872 in: CREATED
+12-03 02:22:06.536   521  2945 W InputManager-JNI: Input channel object '5e3dd7b Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 02:22:06.537 11222 11222 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.recording.RecordingProbeActivity@7766872
+12-03 02:22:06.539 14060 14060 V GraphicsEnvironment: Currently set values for:
+12-03 02:22:06.539 14060 14060 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-03 02:22:06.539 14060 14060 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-03 02:22:06.539 14060 14060 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.apps.messaging: false
+12-03 02:22:06.539 14060 14060 V GraphicsEnvironment: com.google.android.apps.messaging is not listed in per-application setting
+12-03 02:22:06.539 14060 14060 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-03 02:22:06.540 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@7766872 in: STARTED
+12-03 02:22:06.540 11222 11222 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@7766872
+12-03 02:22:06.542 14060 14060 I MultiDex: Installing application
+12-03 02:22:06.542 14060 14060 I MultiDex: VM with version 2.1.0 has multidex support
+12-03 02:22:06.542 14060 14060 I MultiDex: VM has multidex support, MultiDex support library is disabled.
+12-03 02:22:06.547 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@7766872 in: RESUMED
+12-03 02:22:06.548 11222 11222 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.recording.RecordingProbeActivity@7766872
+12-03 02:22:06.556 14060 14060 D CompatibilityChangeReporter: Compat change id reported: 3400644; UID 10130; state: ENABLED
+12-03 02:22:06.558 11222 11222 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 02:22:06.588 14060 14104 W .apps.messaging: Accessing hidden field Ljava/util/Collections$SynchronizedCollection;->mutex:Ljava/lang/Object; (max-target-o, reflection, denied)
+12-03 02:22:06.588 14060 14104 W .apps.messaging: Accessing hidden method Ljava/util/Collections$SynchronizedSet;-><init>(Ljava/util/Set;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+12-03 02:22:06.588 14060 14104 W .apps.messaging: Accessing hidden method Ljava/util/Collections$SynchronizedCollection;-><init>(Ljava/util/Collection;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+12-03 02:22:06.636   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 02:22:06.642 14060 14060 I cjbs    : SslGuard completed installation.
+12-03 02:22:06.647 11280 11280 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@251a60d
+12-03 02:22:06.652 14060 14060 I Bugle   : BugleApplicationBase: Bugle version: messages.android_20230529_03_rc01_alldpi.x86_64.phone
+12-03 02:22:06.652 14060 14060 I Bugle   : DarkModeManager: setDarkMode: -1
+12-03 02:22:06.666   521   538 I ActivityTaskManager: Displayed com.pim.app/.recording.RecordingProbeActivity for user 0: +240ms
+12-03 02:22:06.667   521  1818 W InputManager-JNI: Input channel object 'e679d12 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 02:22:06.668   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@85fb1b8
+12-03 02:22:06.674   521  2640 I ImeTracker: com.pim.app:3d8d8b46: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 02:22:06.684   521  2640 I ImeTracker: com.pim.app:3d8d8b46: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 02:22:06.685  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 02:22:06.686  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 02:22:06.686  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 02:22:06.686  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 02:22:06.687  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 02:22:06.692   521  2945 W InputManager-JNI: Input channel object '8d3ef09 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 02:22:06.733  4786  4935 I BugleRcsEngine: [86] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 02:22:06.753   395 14120 I AudioFlinger: AudioFlinger's thread 0x72d6cb525bb0 tid=14120 ready to run
+12-03 02:22:06.770   395 14120 D audioserver: FGS Logger Transaction failed
+12-03 02:22:06.770   395 14120 D audioserver: -129
+12-03 02:22:06.770   395 14120 D audioserver: FGS Logger Transaction failed
+12-03 02:22:06.771   395 14120 D audioserver: -129
+12-03 02:22:06.772   343   367 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-03 02:22:06.773   395  3443 D audioserver: FGS Logger Transaction failed
+12-03 02:22:06.774   395  3443 D audioserver: -129
+12-03 02:22:06.790 14060 14112 W BugleDatabase: DatabaseWrapperSlowdown: ****Database Slowdown applied with pre/post slowdown times (milliseconds) of: 0 0
+12-03 02:22:06.807 14060 14112 I Bugle   : Initializing EmojiCompat
+12-03 02:22:06.808 14060 14112 I CarrierServices: [54] bqbp.b: Initializing Carrier Services Library.
+12-03 02:22:06.822  5198  5273 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-03 02:22:06.823  5198  5273 I FontLog : Query [Noto Color Emoji Compat] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-03 02:22:06.824  5198  5273 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-03 02:22:06.833  5198  5209 I FontLog : Pulling font file for id = 20, cache size = 6 [CONTEXT service_id=132 ]
+12-03 02:22:06.835  5198  5209 I FontLog : Pulling font file for id = 20, cache size = 6 [CONTEXT service_id=132 ]
+12-03 02:22:06.867 14060 14112 I CarrierServices: [54] bqbp.a: Initializing Carrier Services Logging.
+12-03 02:22:06.868 14060 14113 I Bugle   : DatabaseHelperBasic: sqlite version is 3.39.2
+12-03 02:22:06.881 14060 14112 I LogSaver: LogSaver new instance with filename: carrier_services
+12-03 02:22:06.885 14060 14112 I BugleBackup: Registering preference change listener for "bugle".
+12-03 02:22:06.887 14060 14116 D CompatibilityChangeReporter: Compat change id reported: 247079863; UID 10130; state: ENABLED
+12-03 02:22:06.893 14060 14116 W BugleRcs: couldn't get package info for carrier services package with name com.google.android.ims
+12-03 02:22:06.894 14060 14116 W BugleRcs: android.content.pm.PackageManager$NameNotFoundException: com.google.android.ims
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at beuw.<init>(PG:6)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at beuw.a(PG:1)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at atgv.d(PG:5)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at aaqb.run(PG:2)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at cnpl.run(PG:1)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at ctfw.a(PG:1)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at ctet.run(PG:4)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at ctfx.run(PG:1)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at bxfd.run(PG:1)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at bxef.run(PG:2)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 02:22:06.894 14060 14116 W BugleRcs: 	at bxfj.run(PG:5)
+12-03 02:22:06.908 14060 14116 I Bugle   : TelephonyManagerFactory: Returning per-subscription TelephonyManager (>= N) subscription{id:1}
+12-03 02:22:06.942  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 02:22:06.942  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 02:22:06.952  5198  5518 W BpBinder: Large outgoing transaction of 379924 bytes, interface descriptor , code 4
+12-03 02:22:06.959 14060 14060 D CompatibilityChangeReporter: Compat change id reported: 119147584; UID 10130; state: ENABLED
+12-03 02:22:06.964   831   899 D EGL_emulation: app_time_stats: avg=245.64ms min=10.77ms max=504.96ms count=5
+12-03 02:22:06.997 14060 14116 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-03 02:22:06.999 14060 14113 W BugleRcsEngine: [55] bpxc.w: Unable to send diagnostic log
+12-03 02:22:07.001 14060 14106 I BugleRcsEngine: [49] bptz.run: SystemBindingManager: SystemBinding enabled: true
+12-03 02:22:07.001 14060 14106 I BugleRcsEngine: [49] bpua.b: System Binding updated
+12-03 02:22:07.002 14060 14116 I BugleTransport: onBuglePhenotypeFlagChanged: kicking off updateActiveTransport
+12-03 02:22:07.002 14060 14112 W BugleRcsEngine: [54] bpxc.w: Unable to send diagnostic log
+12-03 02:22:07.008  1601  2132 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-03 02:22:07.008  1601  2132 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-03 02:22:07.013 14060 14116 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10130; state: ENABLED
+12-03 02:22:07.013 14060 14117 W BugleRcsEngine: [59] brcu.d: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-03 02:22:07.014 14060 14117 I BugleRcsEngine: [59] brnl.e: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 02:22:07.014 14060 14113 I BugleRcsEngine: [55] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 02:22:07.015 14060 14112 I BugleRcsEngine: [54] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 02:22:07.019 14060 14113 W BugleAction: Failed to get msisdn from Bugle
+12-03 02:22:07.020 14060 14117 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: RcsAvailability configuration availability and enabled status: simId: redacted-pii:sim_id[chars:20,last3:897], SipConnectionType: DUAL_REG, isConfigurationAvailableAndEnabled: false
+12-03 02:22:07.020 14060 14117 I BugleRcsProvisioning: RcsAvailabilityUpdaterLocal: updateRcsAvailability, currentAvailability: 1, newAvailability: 9, hint: NO_HINT
+12-03 02:22:07.021 14060 14113 W BugleAction: Failed to get msisdn from RcsProfileService
+12-03 02:22:07.021 14060 14113 W BugleAction: cksi: Jibe SDK Service not available. Is the Jibe SDK service running? Did you call connect() and wait for the notification before calling an API function?
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at cksa.b(PG:2)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.g(PG:1)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at com.google.android.rcs.client.profile.RcsProfileService.getMsisdn(PG:3)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at awsw.aj(PG:17)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at awsw.z(PG:2)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at aule.k(PG:1)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at aulc.call(Unknown Source:2)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at cnsg.a(PG:1)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at cnpm.a(PG:3)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at ctfv.a(PG:1)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at ctet.run(PG:4)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at ctfx.run(PG:1)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at bxfd.run(PG:1)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at bxef.run(PG:2)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 02:22:07.021 14060 14113 W BugleAction: 	at bxfj.run(PG:5)
+12-03 02:22:07.022 14060 14112 I BugleTransport: isChatAvailable: RcsAvailability is DISABLED_SIM_ABSENT (RCS is disabled due to SIM absent)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: cpwb: FULL
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at bdvp.a(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at bgit.<init>(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 02:22:07.026 14060 14113 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-03 02:22:07.038 14060 14113 I Bugle   : TelephonyManagerFactory: Returning per-subscription TelephonyManager (>= N) subscription{id:-1}
+12-03 02:22:07.039 14060 14113 I BugleBackup: Registering preference change listener for "buglesub_-1".
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: cpwb: FULL
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at bgit.<init>(PG:2)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at bgiu.a(PG:1)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at awsw.ai(PG:3)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 02:22:07.040 14060 14113 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: Bugle: SubscriptionMetadataUtils get: unexpected subId = -2, replacing with -1
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: cpwb: FULL
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at bdsy.h(PG:6)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at awsw.ai(PG:18)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at awsw.aj(PG:25)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at awsw.z(PG:2)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at aule.k(PG:1)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at aulc.call(Unknown Source:2)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at cnsg.a(PG:1)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at cnpm.a(PG:3)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at ctfv.a(PG:1)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at ctet.run(PG:4)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at ctfx.run(PG:1)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at bxfd.run(PG:1)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at bxef.run(PG:2)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at java.lang.Thread.run(Thread.java:1012)
+12-03 02:22:07.050 14060 14113 W SubscriptionMetadataUti: 	at bxfj.run(PG:5)
+12-03 02:22:07.050   343 14122 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-03 02:22:07.051 14060 14113 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-03 02:22:07.051 14060 14113 I Bugle   : SubscriptionUtilsAsOfLMR1: getActiveSubscriptionInfo(): empty sub info for subscription{id:-1}
+12-03 02:22:07.051 14060 14113 W Bugle   : SubscriptionUtilsAsOfLMR1: getSelfRawNumber: subInfo is null for subscription{id:-1}
+12-03 02:22:07.054 14060 14113 I BugleBackup: Registering preference change listener for "buglesub_1".
+12-03 02:22:07.057 14060 14113 W BugleAction: No default number, returning empty msisdn
+12-03 02:22:07.059 14060 14112 I BugleTransport: updateActiveTransport: refreshing chat transport
+12-03 02:22:07.063 14060 14112 I BugleTransport: Tachygram is disabled because the RCS Configuration is empty [CONTEXT ratelimit_period="5 SECONDS" ]
+12-03 02:22:07.068 14060 14112 I BugleTransport: Enabled chat transport is TRANSPORT_RCS [CONTEXT group_by="TRANSPORT_RCS" ratelimit_period="5 SECONDS" ]
+12-03 02:22:07.069 14060 14112 I BugleTransport: refreshChatTransport: isChatAvailable: false, enabledTransport: 1, configuration: <empty>
+12-03 02:22:07.090 14060 14112 I RcsClientLib: Connecting RcsEngineLifecycleService
+12-03 02:22:07.091 14060 14112 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-03 02:22:07.093 14060 14112 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-03 02:22:07.096 14060 14112 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleService connected
+12-03 02:22:07.098  4786  4909 I BugleRcsEngine: [72] RcsEngineImpl.triggerStopRcsStack: RcsEngineImpl[DUAL_REG]:[a239923c-7326]: triggerStopRcsStack for msisdn:redacted-pii:phone_number[chars:0,last2:]
+12-03 02:22:07.098  4786  4935 I BugleRcsEngine: [86] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[a239923c-7326]>Handler: handleMessage processing message:[STOP_RCS_STACK] with [non-null]:RcsEngineImpl reference
+12-03 02:22:07.099  4786  4935 I BugleRcsEngine: [86] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[a239923c-7326]>Handler: RCS engine STOP RCS stack
+12-03 02:22:07.099  4786  4935 W BugleRcsEngine: [86] RcsEngineImpl.e: RcsEngineImpl[DUAL_REG]:[a239923c-7326]: imsModule is null, shutdown not required
+12-03 02:22:07.099  4786  4935 I BugleRcsEngine: [86] RcsEngineImpl.stopRcsStackInternal: RcsEngineImpl[DUAL_REG]:[a239923c-7326]: skipping imsModule.stop
+12-03 02:22:07.099  4786  4935 I BugleRcsEngine: [86] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[a239923c-7326]>Handler: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference
+12-03 02:22:07.101 14060 14124 I RcsClientLib: Disconnecting RcsEngineLifecycleService
+12-03 02:22:07.103  4786  4935 I BugleRcsEngine: [86] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-03 02:22:07.285   395 14120 D audioserver: FGS Logger Transaction failed
+12-03 02:22:07.285   395 14120 D audioserver: -129
+12-03 02:22:07.286   343  1257 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-03 02:22:07.303   395  7071 D audioserver: FGS Logger Transaction failed
+12-03 02:22:07.303   395  7071 D audioserver: -129
+12-03 02:22:07.373   831   887 D SplashScreenView: Build android.window.SplashScreenView{2e82c50 V.E...... ......ID 0,0-0,0}
+12-03 02:22:07.373   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 02:22:07.373   831   887 D SplashScreenView: Branding: view: android.view.View{3b6e49 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 02:22:07.382 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@7766872 in: PAUSED
+12-03 02:22:07.383 11222 11222 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.recording.RecordingProbeActivity@7766872
+12-03 02:22:07.410   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 02:22:07.427 11280 11296 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 02:22:07.676   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 02:22:07.684   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +304ms
+12-03 02:22:07.721   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 02:22:07.730   831   851 I ndroid.systemui: Background young concurrent copying GC freed 66587(4083KB) AllocSpace objects, 0(0B) LOS objects, 12% free, 26MB/30MB, paused 6.435ms,75us total 334.170ms
+12-03 02:22:07.739   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 02:22:07.749  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1265, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@8aee2a7
+12-03 02:22:07.757  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 02:22:07.759  1601  1972 I AiAiEcho: EchoTargets:
+12-03 02:22:07.759  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 02:22:07.761 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@7766872 in: STOPPED
+12-03 02:22:07.761 11222 11222 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.recording.RecordingProbeActivity@7766872
+12-03 02:22:07.770  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 02:22:07.771  1716  1716 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-03 02:22:07.772  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 02:22:07.780  1716  2469 I A       : Using proto config with mendel
+12-03 02:22:07.780  1716  2469 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+12-03 02:22:07.788 11222 11222 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@7766872 in: DESTROYED
+12-03 02:22:07.789 11222 11222 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 02:22:07.790 11222 11240 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@838fb09]
+12-03 02:22:07.792 11222 11222 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@89e96bd
+12-03 02:22:07.802  1716  2469 I A       : Using proto config with mendel
+12-03 02:22:07.819   521  1097 W InputManager-JNI: Input channel object 'ba3b7ca com.pim.app/com.pim.app.recording.RecordingProbeActivity (client)' was disposed without first being removed with the input manager!
+12-03 02:22:07.822 11222 11240 I TestRunner: finished: staleNotificationCommandCannotStopCurrentRecording(com.pim.app.recording.RecordingCaptureTest)

@@ -1,0 +1,90 @@
+CI Gate	Set up job	﻿2026-12-03T04:53:16.0589183Z Current runner version: '2.338.2'
+CI Gate	Set up job	2026-12-03T04:53:16.0613112Z ##[group]Runner Image Provisioner
+CI Gate	Set up job	2026-12-03T04:53:16.0614191Z Hosted Compute Agent
+CI Gate	Set up job	2026-12-03T04:53:16.0615052Z Version: 20261111.635
+CI Gate	Set up job	2026-12-03T04:53:16.0615710Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+CI Gate	Set up job	2026-12-03T04:53:16.0616434Z Build Date: 2026-11-11T01:49:01Z
+CI Gate	Set up job	2026-12-03T04:53:16.0617253Z Worker ID: {151ecb01-7da7-494f-89e9-442e9278fc1a}
+CI Gate	Set up job	2026-12-03T04:53:16.0617978Z Region: southcentralus
+CI Gate	Set up job	2026-12-03T04:53:16.0618609Z Cloud: Azure
+CI Gate	Set up job	2026-12-03T04:53:16.0619167Z ##[endgroup]
+CI Gate	Set up job	2026-12-03T04:53:16.0620632Z ##[group]Operating System
+CI Gate	Set up job	2026-12-03T04:53:16.0621425Z Ubuntu
+CI Gate	Set up job	2026-12-03T04:53:16.0621942Z 26.04.1
+CI Gate	Set up job	2026-12-03T04:53:16.0622493Z LTS
+CI Gate	Set up job	2026-12-03T04:53:16.0623036Z ##[endgroup]
+CI Gate	Set up job	2026-12-03T04:53:16.0623600Z ##[group]Runner Image
+CI Gate	Set up job	2026-12-03T04:53:16.0624272Z Image: ubuntu-26.04
+CI Gate	Set up job	2026-12-03T04:53:16.0625153Z Version: 20261129.15.1
+CI Gate	Set up job	2026-12-03T04:53:16.0626237Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+CI Gate	Set up job	2026-12-03T04:53:16.0628059Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+CI Gate	Set up job	2026-12-03T04:53:16.0630075Z ##[endgroup]
+CI Gate	Set up job	2026-12-03T04:53:16.0632032Z ##[group]GITHUB_TOKEN Permissions
+CI Gate	Set up job	2026-12-03T04:53:16.0635457Z Contents: read
+CI Gate	Set up job	2026-12-03T04:53:16.0636095Z Metadata: read
+CI Gate	Set up job	2026-12-03T04:53:16.0636800Z ##[endgroup]
+CI Gate	Set up job	2026-12-03T04:53:16.0639244Z Secret source: Actions
+CI Gate	Set up job	2026-12-03T04:53:16.0640229Z Cache mode: write
+CI Gate	Set up job	2026-12-03T04:53:16.0641723Z Prepare workflow directory
+CI Gate	Set up job	2026-12-03T04:53:16.0974250Z Prepare all required actions
+CI Gate	Set up job	2026-12-03T04:53:16.1091658Z Complete job name: CI Gate
+CI Gate	Evaluate required jobs	﻿2026-12-03T04:53:16.2741417Z ##[group]Run set -uo pipefail
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2742602Z ^[[36;1mset -uo pipefail^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2743505Z ^[[36;1mfail=0^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2744657Z ^[[36;1mcheck () {^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2745600Z ^[[36;1m  local label="$1" result="$2"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2746725Z ^[[36;1m  if [ "$result" = "success" ]; then^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2747919Z ^[[36;1m    echo "✅ $label — success"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2748965Z ^[[36;1m  else^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2749891Z ^[[36;1m    echo "❌ $label — ${result:-<missing>}"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2750973Z ^[[36;1m    fail=1^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2751744Z ^[[36;1m  fi^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2752483Z ^[[36;1m}^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2753330Z ^[[36;1mcheck "resolve-version" "$R_RESOLVE"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2754781Z ^[[36;1mcheck "build-android" "$R_APK"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2755989Z ^[[36;1mcheck "build-shell-android" "$R_SHELL"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2757191Z ^[[36;1mcheck "contract-freshness" "$R_FRESHNESS"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2758428Z ^[[36;1mcheck "contract-codegen" "$R_CODEGEN"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2759691Z ^[[36;1m^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2760729Z ^[[36;1m# connected-android 只在 PR 上是必需项：master push 时该 job 不运行^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2762142Z ^[[36;1m# （PR 阶段已在同一份代码上跑过 146 个用例，没必要每次合并后再烧 20 分钟模拟器）。^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2763539Z ^[[36;1m# push 下 skipped 可接受，但 failure/cancelled 仍然要红 —— 不允许"跑挂了当没跑"。^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2765136Z ^[[36;1mif [ "$EVENT_NAME" = "pull_request" ]; then^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2766330Z ^[[36;1m  check "connected-android" "$R_CONNECTED"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2767443Z ^[[36;1melse^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2768221Z ^[[36;1m  case "$R_CONNECTED" in^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2769208Z ^[[36;1m    success|skipped)^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2770565Z ^[[36;1m      echo "✅ connected-android — $R_CONNECTED（$EVENT_NAME 事件不要求运行）" ;;^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2771965Z ^[[36;1m    *)^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2773456Z ^[[36;1m      echo "❌ connected-android — ${R_CONNECTED:-<missing>}（$EVENT_NAME 事件不要求运行，但非 success/skipped 仍判红）"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2775559Z ^[[36;1m      fail=1 ;;^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2776596Z ^[[36;1m  esac^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2777413Z ^[[36;1mfi^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2778146Z ^[[36;1m^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2778922Z ^[[36;1mif [ "$fail" -ne 0 ]; then^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2779896Z ^[[36;1m  echo ""^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2780873Z ^[[36;1m  echo "::error::CI Gate 未通过：存在失败或未产生结果的必需 job。"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2782575Z ^[[36;1m  exit 1^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2783359Z ^[[36;1mfi^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2784115Z ^[[36;1mecho ""^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.2785205Z ^[[36;1mecho "CI Gate 通过：所有必需 job 均成功。"^[[0m
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3263796Z shell: /usr/bin/bash -e {0}
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3265905Z env:
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3266694Z   R_RESOLVE: success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3267499Z   R_APK: success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3268269Z   R_SHELL: success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3269045Z   R_FRESHNESS: success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3269862Z   R_CODEGEN: success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3270675Z   R_CONNECTED: cancelled
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3271566Z   EVENT_NAME: push
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3272415Z ##[endgroup]
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3585497Z ✅ resolve-version — success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3586344Z ✅ build-android — success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3586938Z ✅ build-shell-android — success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3587531Z ✅ contract-freshness — success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3588108Z ✅ contract-codegen — success
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3588927Z ❌ connected-android — cancelled（push 事件不要求运行，但非 success/skipped 仍判红）
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3589492Z 
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3617832Z ##[error]CI Gate 未通过：存在失败或未产生结果的必需 job。
+CI Gate	Evaluate required jobs	2026-12-03T04:53:16.3635556Z ##[error]Process completed with exit code 1.
+CI Gate	Complete job	﻿2026-12-03T04:53:16.3789317Z Cleaning up orphan processes

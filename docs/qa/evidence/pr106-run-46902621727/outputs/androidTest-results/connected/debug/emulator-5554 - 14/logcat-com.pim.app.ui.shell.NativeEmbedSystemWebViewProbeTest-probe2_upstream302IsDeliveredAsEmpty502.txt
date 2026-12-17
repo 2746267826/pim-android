@@ -1,0 +1,42 @@
+12-02 14:37:20.708 10390 10414 I TestRunner: started: probe2_upstream302IsDeliveredAsEmpty502(com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest)
+12-02 14:37:20.717   519   549 I libprocessgroup: Successfully killed process cgroup uid 10150 pid 9647 in 0ms
+12-02 14:37:20.717   335   335 I Zygote  : Process 9647 exited due to signal 9 (Killed)
+12-02 14:37:20.718 10390 10414 D TrafficStats: tagSocket(107) with statsTag=0xffffffff, statsUid=-1
+12-02 14:37:20.724   977   977 I Zygote  : Process 12734 exited cleanly (0)
+12-02 14:37:20.728   519  1725 E IPCThreadState: Binder transaction failure: 1457868/29189/-3
+12-02 14:37:20.729   132   132 W lowmemorykiller: Failed to open /proc/12734/oom_score_adj; errno=2: process 12734 might have been killed
+12-02 14:37:20.729   519   549 I libprocessgroup: Successfully killed process cgroup uid 99038 pid 12734 in 0ms
+12-02 14:37:20.733   519  2221 D ConnectivityService: requestNetwork for uid/pid:10194/10390 activeRequest: null callbackRequest: 357 [NetworkRequest [ REQUEST id=358, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-02 14:37:20.734   519   750 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=358, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 14:37:20.734   519   750 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=358, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 14:37:20.734   519   750 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=358, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 14:37:20.736   519   759 D ConnectivityService: NetReassign [358 : null → 100] [c 1] [a 0] [i 2]
+12-02 14:37:20.736   519   759 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-02 14:37:20.736   519   750 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=358, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-02 14:37:20.747   977   977 D Zygote  : Forked child process 12764
+12-02 14:37:20.747 10390 11255 W PimWebView: embed-proxy skip origin=http://127.0.0.1:41105 path=/embed/android/today
+12-02 14:37:20.749 10390 12763 D TrafficStats: tagSocket(230) with statsTag=0xffffffff, statsUid=-1
+12-02 14:37:20.751 12764 12764 I cessService0:19: Using CollectorTypeCC GC.
+12-02 14:37:20.752 12764 12764 W cessService0:19: Unexpected CPU variant for x86: x86_64.
+12-02 14:37:20.752 12764 12764 W cessService0:19: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-02 14:37:20.753 12764 12764 E cessService0:19: Not starting debugger since process cannot load the jdwp agent.
+12-02 14:37:20.756   334 12775 I resolv  : GetHostByAddrHandler::run: {100 100 100 983140 10194 0}
+12-02 14:37:20.764 12764 12764 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 99039; state: ENABLED
+12-02 14:37:20.764 12764 12764 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 99039; state: ENABLED
+12-02 14:37:20.768 12764 12764 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-02 14:37:20.768 12764 12764 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:19
+12-02 14:37:20.769 12764 12764 W SystemServiceRegistry: No service published for: virtualdevice
+12-02 14:37:20.770 12764 12764 I cr_ChildProcessService: Creating new ChildProcessService pid=12764
+12-02 14:37:20.774 12764 12778 I cr_LibraryLoader: Successfully loaded native library
+12-02 14:37:20.775 12764 12778 I cr_CachingUmaRecorder: Flushed 2 samples from 2 histograms.
+12-02 14:37:20.777 12764 12778 W SystemServiceRegistry: No service published for: uimode
+12-02 14:37:20.818 10390 11255 D TrafficStats: tagSocket(137) with statsTag=0xffffffff, statsUid=-1
+12-02 14:37:20.819 10390 12763 D TrafficStats: tagSocket(141) with statsTag=0xffffffff, statsUid=-1
+12-02 14:37:20.827 10390 11256 W PimWebView: embed-proxy skip origin=http://127.0.0.1:41105 path=/favicon.ico
+12-02 14:37:20.830   334 12790 I resolv  : GetHostByAddrHandler::run: {100 100 100 983140 10194 0}
+12-02 14:37:20.832 10390 10390 W PimWebView: SubresourceHttpError http://127.0.0.1:41105/favicon.ico 404 Client Error
+12-02 14:37:20.837   334 12791 I resolv  : GetHostByAddrHandler::run: {100 100 100 983140 10194 0}
+12-02 14:37:20.839 10390 11255 W PimWebView: embed-proxy status_not_deliverable origin=http://127.0.0.1:41105 path=/api/v1/mobile/location/analytics/overview
+12-02 14:37:20.840 10390 10390 W PimWebView: SubresourceHttpError http://127.0.0.1:41105/api/v1/mobile/location/analytics/overview 502 Bad Gateway
+12-02 14:37:21.107 10390 10414 I EmbedProbe: probe2 status=502 bodyLength=0 error=
+12-02 14:37:21.109 10390 10414 I TestRunner: finished: probe2_upstream302IsDeliveredAsEmpty502(com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest)

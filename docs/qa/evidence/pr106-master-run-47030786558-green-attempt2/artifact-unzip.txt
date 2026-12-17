@@ -1,0 +1,334 @@
+Archive:  docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/artifact.zip
+    testing: reports/androidTests/connected/debug/com.pim.app.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.AndroidInstrumentationSmokeTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.keepalive.ui.KeepAliveScreenTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.keepalive.ui.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.location.liveupdate.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.mobile.diagnostics.DiagnosticExportE2ETest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.mobile.diagnostics.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.mobile.sync.MobileSyncLegacyClaimTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.mobile.sync.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.mute.EventMutePlatformTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.mute.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.nativework.NativeCalendarNativeContentTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.nativework.NativeTaskStatusFilterUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.nativework.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A02A04AcceptanceRedTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A02A04EditTimeAcceptanceRedTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A02A04TimeFieldSerializationTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A02ListReadRetryAcceptanceTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A02RowRecordingDurationTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A04OfflineSearchUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A04SearchIsolatedAcceptanceTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.A10ListStateAcceptanceTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.InkCardD04Test.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNoteA01OfflineReadbackTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNoteAsrTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNoteC22ProcessDeathTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNoteDerivedE2ETest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNoteMaterialsTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNoteUploadTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNotesA01BehaviorTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNotesDocumentTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNotesEditorRecoveryTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNotesExperienceTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNotesRecordingRecoveryUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NativeNotesRichEditorTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteA03CleanupTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteA03StateMatrixTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteA03StorageRecoveryUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteAsrSourceSemanticsTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteProcessingStatusUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteInterruptedRecordingUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteStorageFailureRetryUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.NoteTaskSuggestionsScreenTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.RecordingPermissionUiTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.notes.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.recording.RecordingCaptureTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.recording.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.location.LocationScreenTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.location.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.root.PimBottomNavigationLayoutTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.root.PimRootScreenNavTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.root.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.settings.PolicyTransitionHistorySectionTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.settings.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.shell.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.status.StatusCenterScreenTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.status.StatusLivenessScreenTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.status.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.theme.PimThemeComponentsTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.theme.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.today.TodayScreenTest.html   OK
+    testing: reports/androidTests/connected/debug/com.pim.app.ui.today.html   OK
+    testing: reports/androidTests/connected/debug/css/base-style.css   OK
+    testing: reports/androidTests/connected/debug/css/style.css   OK
+    testing: reports/androidTests/connected/debug/index.html   OK
+    testing: reports/androidTests/connected/debug/js/report.js   OK
+    testing: outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_app-.xml   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/aapt.1.ok.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/aapt.2.ok.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/cpuinfo   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/device-info.pb   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.AndroidInstrumentationSmokeTest-applicationIdMatchesProductionPackage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_14_4_权限缺失时可见且可点开设置.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_17_2_降频中显示提示.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_17_3_未降频时无提示.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_21_1_健康异常显示文字出口.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_21_1_四类原因都能呈现.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_21_2_原因消除后红点消失.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_21_1_红点点亮并显示原因.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_22_1_分区包含四项内容.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_22_2_关闭后界面显示已关闭.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_23_1_引导页呈现两类项目.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_23_1_设置页可打开引导页.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_23_3_手动勾选回调.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_23_4_跳转失败回退文字路径.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-AC_26_1_文案为简体中文.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-关闭时节奏滑杆不可调.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-开启时滑杆可调.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-引导页打开设置回调.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-总开关可切换.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.keepalive.ui.KeepAliveScreenTest-空文案不点亮红点.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest-liveUpdateNotificationHasPromotableCharacteristics.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.location.liveupdate.LocationLiveUpdatePlatformTest-liveUpdateNotificationIdDiffersFromOngoingNotification.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.diagnostics.DiagnosticExportE2ETest-fileProviderShareAndStorageFailureAreNonDestructive.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.diagnostics.DiagnosticExportE2ETest-realRepositoryWritesValidZipAndRedactsSyntheticCredentialMarkers.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.sync.MobileSyncLegacyClaimTest-cancelLeavesLegacyQueueUnboundAndSubmitsNothing.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.sync.MobileSyncLegacyClaimTest-confirmUsesExactPreviewAndBoundOwnerACannotBeClaimedByB.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.sync.MobileSyncLegacyClaimTest-legacyDialogShowsOwnerServerCountAndTimeRange.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest-fortyHourQueueIsConservedInHalfOpenBoundedBatchesIncludingLastPoint.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest-lostResponseReplayReusesBatchIdAndDoesNotDuplicateRows.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest-migratedV3QueueNeedsExactClaimAndCancelKeepsRows.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mobile.sync.MobileSyncUpgradeE2ETest-unauthorizedThenOwnerSwitchKeepsQueueAndNeverUsesNewToken.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mute.EventMutePlatformTest-bypassNotificationStopsVibratingAfterEnteringFromVibrate.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mute.EventMutePlatformTest-unchangedSessionRestoresOriginalRinger.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mute.EventMutePlatformTest-userDndChangesSurviveEventEnd.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.mute.EventMutePlatformTest-vibrateToSilentAlsoSetsInternalRingerSilent.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-allDayAndTimedEventsAppearOnTheSameLocalDay.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-datePickerEntryOpensTheDirectDatePicker.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-dayViewKeepsEditAndDeleteForWritableEvents.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-monthNavigationClampsToTargetMonthEnd.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-monthCellOpensTheSelectedDayView.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-narrowWeekShowsSevenDaySelectorAndSelectedDayEvents.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-switchingViewsKeepsTheSelectedDateAndShowsMatchingPageLabels.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-todayReturnsToTheCurrentDateWithoutLeavingTheWeekView.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeCalendarNativeContentTest-wideWeekShowsSevenColumns.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.nativework.NativeTaskStatusFilterUiTest-taskPageShowsMultiSelectStatusChipsAndClearAction.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryClearsSearchResultsWhenTheAccountChanges.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryFullTextSearchKeepsWordAcrossSortsPagesAndBack.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryAccumulatesRecordingDurationAcrossSessionsAndKeepsItOnPause.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryKeepsNoRecordingDistinctFromUnreadableNote.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryLoadFailureOffersInPlaceRetry.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryOpensFullTextSearchFromTheNoteList.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryRestoresServerOnlySearchHitBeforeOpeningTheDeclaredBodyBlock.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryStacksSyncLineAboveStatusLineAndKeepsRecordingVisible.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-libraryShowsCreatedAndEditedTimesAndBothSortChoices.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-noteSearchRefreshesLoadedPagesWhenAReadHitStopsMatching.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04AcceptanceRedTest-readingUpdatesTheOriginalBodyHitAndKeepsItsContextAfterDeletion.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04EditTimeAcceptanceRedTest-libraryMarksFirstNoteMaterialSaveAsLastEditWithoutChangingCreation.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04TimeFieldSerializationTest-bodyEditAndRecordingUploadKeepSeparateClocksInObservedFields.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02A04EditTimeAcceptanceRedTest-libraryShowsUnknownEditTimeForLegacyNotesAndSortsByCreation.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02ListReadRetryAcceptanceTest-firstListReadFailureIsNotAnEmptyLibraryAndRetryRecoversTheListInPlace.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02ListReadRetryAcceptanceTest-refreshFailureKeepsVisibleRowsAndPositionThenRetryRestoresCompleteOrderOnce.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02ListReadRetryAcceptanceTest-singleDamagedRowRetriesInPlaceKeepingIdentityAndOrder.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02RowRecordingDurationTest-libraryRowDistinguishesNoRecordingFromUnreadableAndMeasured.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02RowRecordingDurationTest-libraryRowGrowsWhileRecordingFreezesOnPauseAndContinuesAfterResume.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02RowRecordingDurationTest-libraryRowKeepsTheSameSummaryAfterScrollingAwayAndBack.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A02RowRecordingDurationTest-libraryRowSumsThisNotesSessionsAt65SecondsAndIgnoresOtherNotesAfterReopen.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A04OfflineSearchUiTest-offlineStateShowsExactBannerAndPendingSyncBadge.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A04SearchIsolatedAcceptanceTest-anotherAccountNeverReceivesTheFirstAccountsSearchResult.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A04SearchIsolatedAcceptanceTest-realSearchReturnsSameWordIdentityThroughAuthenticatedRequest.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A04SearchIsolatedAcceptanceTest-sameWordThreeSortOrdersUsePublishedApiForOneAccount.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A10ListStateAcceptanceTest-emptyLibraryShowsStartingPointAndCreatesThroughTheProductionEntry.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A10ListStateAcceptanceTest-secondRefreshFailureKeepsLongListOrderAndVisibleAnchor.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.A10ListStateAcceptanceTest-searchMissKeepsTheTypedConditionAndRestoresOnClear.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.InkCardD04Test-brushPanelExposesSelectedColorAndWidthAndRemembersTheChoice.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.InkCardD04Test-eraserStartsWithPartialModeAndWholeStrokeIsAnExplicitChoice.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.InkCardD04Test-noMoveSingleTapEraserKeepsPartialAndWholeStrokeSemantics.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteA01OfflineReadbackTest-offlineLibraryDraftUploadsUnderSameNoteIdAndReadsBackCurrentOnCleanCache.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteAsrTest-failureRecoverySelectsOnlyFailedSegmentAndKeepsSuccessfulTranscripts.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteAsrTest-localEditorHandoffFromFrozenAEditsBAndReturnsWithoutLosingOriginal.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteAsrTest-ordinaryAccountUsesPinnedOlderVersionForThreeSegmentsAndTaskSurvivesRebuildAndAccountSwitch.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteAsrTest-lostCreateAcknowledgementKeepsOneServerTaskAndNeverAutoResendsOrCreatesAnother.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteAsrTest-stopDuringSecondSyntheticCallKeepsCompletedTextAndDoesNotSendThirdSlice.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteAsrTest-syntheticUnknownSliceStaysNeedsAttentionAcrossRefreshAndRunUntilExplicitRecovery.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteC22ProcessDeathTest-realProcessStopRecoversTheSameNoteSessionAudioAndCanContinue.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteC22ProcessDeathTest-seedRecordingThenLeaveItActiveForARealForceStop.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteDerivedE2ETest-concurrentServerWriteKeepsBothVersionsAndTheLocalDraft.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteDerivedE2ETest-lostCreateReceiptRequiresExplicitSameTaskRecoveryAndNeverAutoResends.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteDerivedE2ETest-ordinaryAccountGeneratesBothKindsSavesHumanAndRegeneratesWithoutLosingHuman.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteMaterialsTest-duplicateFinishAndActivityRecreationKeepOneVersionAndExportSelectionRemainsPinned.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteMaterialsTest-failedOriginalPhotoPreparationRetriesSameVersionAfterNewerEditing.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-heldCompletionForOlderVersionLeavesNewerDraftPending.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-accountSwitchPausesOldIntentThenOriginalOwnerCanExplicitlyResumeSameVersion.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-lostCompletionAcknowledgementReconcilesAfterLeavingEditorWithoutDuplicateCompletion.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-ordinaryAccountUploadsAllMixedMaterialBeyondFourMiBWhileEditingNewDraft.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-processedRecordingAdvancesOnlyTheTwoTaskClocks.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-pausedFailureResumesSameJobAndVersionAndReadsBackCurrent.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-recoverableFailureShowsReasonAndInPlaceRetry.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-recreatedConsentRequiresNewApprovalAndDoesNotEnqueueByItself.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-sameNoteFailureOpensAssociatedUploadHistoryAndRetriesTheSameJob.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNoteUploadTest-savedRecordingKeepsBothClocksAndAudioAcrossSameVersionRetry.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesA01BehaviorTest-anotherActiveNoteOffersChoiceAndKeepsItsSessionOwnership.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesA01BehaviorTest-libraryLaunchCreatesAtMostOneNoteUntilTheScreenReturns.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesA01BehaviorTest-missingSelectionDoesNotBlockCreatingARecoveryNote.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesA01BehaviorTest-repeatedCreateOpensOneEditorAndNeverStartsRecording.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesEditorRecoveryTest-delayedNativeViewHandoffCannotAcceptNewInputOrClearItsPendingStateEarly.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesDocumentTest-imageResultImportsRealBytesAtSavedAnchorAndFailedImageDoesNotAddBlock.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesExperienceTest-documentOwnsTheScreenAndFloatingControlsDoNotCoverTheDocumentEnd.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesRecordingRecoveryUiTest-interruptedRecordingShowsOnNormalLibraryRowAndReopensTheSameNoteAndSession.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesRichEditorTest-merelyOpeningPreviewingAndRecreatingDoesNotCanonicalizeExistingMarkdown.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesRichEditorTest-nativeFormatToolbarStaysInTheViewportAndRealHistoryCanUndoAndRedo.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesRichEditorTest-richCaretSplitsFormattingAroundNativeInkWithoutChangingOldSchemaOrVectorIdentity.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NativeNotesRichEditorTest-unsupportedSourceRemainsEditableVerbatimAndEditorCannotFetchOrNavigateToRemoteContent.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-editorCleanupRemovesLocalDraftAndStaleCloudCopy.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-emptyLibraryOffersTheStartingPointAndCreates.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-loadingLibraryShowsExplicitProgressAndKeepsCreationDisabled.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-loadingUploadHistoryShowsProgressInsteadOfAnEmptyClaim.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-ordinaryLibraryHasNoRepeatedHeaderOrResidentUploadList.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-recordingStateStaysInTheBottomDockInsteadOfReplacingSaveStatus.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-saveFailureDetailsShowLocalReasonAndRetryWithoutClaimingCloudSync.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-saveFailureThenReviewThenLocalSavedIsTheOnlyTopStatusPriority.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-singleNoteFailureOpensOnlyItsAssociatedUploadRecord.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-searchMissKeepsTheTypedConditionAndUsesPlainCopy.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03CleanupTest-syncDetailOpensOnlyTheAssociatedUploadAndRetriesTheSameJob.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-conflictNoticeOpensHistoryAndPointsAtExplicitResolution.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-failedReadOffersRetryInsteadOfAskingForPageReopen.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-failedUploadCanRetryFromTheNotesOwnHistory.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-emptyLibraryKeepsOnlyUsefulStartingCopy.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-loadingLibraryShowsProgressAndBlocksCreation.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-loadingUploadHistoryShowsProgressInsteadOfAnEmptyClaim.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-searchMissUsesPlainNoteLanguage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StateMatrixTest-uploadHistoryReadFailureDoesNotClaimThereAreNoUploads.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StorageRecoveryUiTest-atomicReplacementWindowIsReportedAndSamePageRetryCommitsNewRevision.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StorageRecoveryUiTest-cloudReadFailureAfterLandingDoesNotOpenEditorAndSamePageRetryOpensRestoredTarget.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StorageRecoveryUiTest-libraryReloadKeepsNewerInMemoryRevisionAndSaveFailureUntilLocalRetrySucceeds.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StorageRecoveryUiTest-samePageRereadKeepsCheckpointRevisionPublishedAfterItsDiskSnapshot.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteA03StorageRecoveryUiTest-singleUnreadableManifestOffersSamePageRetryAndRecoversOriginalBytesAndMaterials.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteAsrSourceSemanticsTest-sourceCardExposesOneMergedSemanticsNode.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteAsrSourceSemanticsTest-taskListKeepsOneNoticeAndSourceAcrossAsyncHeaderChanges.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteAsrSourceSemanticsTest-transcriptSearchSelectsTheBoundTaskAndShowsTheMatchingSegmentExcerpt.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-completionSheetReportsSkippedFailedRecordingsAndRetainedMaterials.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-noteScreenProvidesAnExplicitContinueEntryThatKeepsTheSessionIdentity.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteAsrSourceSemanticsTest-unavailableSourceUsesASeparateSemanticsNode.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-recordingsSheetDistinguishesRecordingAndPausedStates.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-recordingsSheetHidesContinueForDamagedAudioAndShowsItForRecoverableInterruption.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-recordingsSheetKeepsOneUserNumberWhenAutomaticResumeAddsInternalSegments.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-recordingsSheetListsStoppedRecordingsAsSeparateUserNumbersWithIndependentDurations.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-recordingsSheetShowsEmptyManualStopWithoutContinueEntry.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteInterruptedRecordingUiTest-zeroSampleManualStopIsNotShownAsInterruptedOrContinuable.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteProcessingStatusUiTest-panelSeparatesMaterialReceiptAsrAndDerivedStatesAndExposesRefresh.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteStorageFailureRetryUiTest-firstReadFailureKeepsTheLibraryClosedAndRecoversTheOriginalNoteOnTheSamePage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteStorageFailureRetryUiTest-libraryReadFailureKeepsOriginalNoteAndRetriesFromTheSamePage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteStorageFailureRetryUiTest-uploadHistoryReadFailureKeepsJobAndReloadsSameFixedMaterialFromTheDialog.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteTaskSuggestionsScreenTest-confirmedEventShowsTheEventIdWhenTaskIdIsNull.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteTaskSuggestionsScreenTest-dirtyDraftCannotBeDismissedAndTerminalRemoteStatusKeepsLocalDraftVisible.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteTaskSuggestionsScreenTest-eventSuggestionShowsIanaFieldsAndConfirmsThroughTheEventDialog.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.NoteTaskSuggestionsScreenTest-typingAnIanaZoneBackfillsLegacyEventTimesFromServerAbsoluteValues.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-activeRecordingEntryUsesTheOtherNoteTitle.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-conflictDialogCanReturnToTheRecordingNote.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-conflictDialogOffersOpenOrContinueWithoutStartingAnotherRecording.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-globalNotificationSwitchAndChannelHaveSeparateSettingsActions.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-interruptedRecordingOffersContinueAndNewRecordingChoices.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-missingMicrophoneShowsRequestInEditorAndSettingsEntry.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-missingNotificationPermissionOffersRequestAndNotificationSettings.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-requestActionNamesOnlyTheMissingPermission.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.notes.RecordingPermissionUiTest-requestWaitsForTheCurrentNoteToBeSaved.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.recording.RecordingCaptureTest-actualCaptureSurvivesBackgroundAndScreenOffThenFinalizesPlayableWav.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.recording.RecordingCaptureTest-backgroundRecordingWhoKeepsAppendingAfterUnlockIsOneUserRecording.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.recording.RecordingCaptureTest-inactiveResumeCannotStartCaptureAndActivityRecreationKeepsTheSameActiveSession.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.recording.RecordingCaptureTest-staleNotificationCommandCannotStopCurrentRecording.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-automaticBusyShowsDisabledStartWithProgressLabel.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-bestLocationAllEightTagsAlwaysPresent.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-bestLocationDisplaysAllFields.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-cancelButtonTriggersOnCancelCallback.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-idleStateShowsStartButton.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-locationScreenShowsAllFourSections.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-manualBusyDoesNotShowStartButton.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-manualVsAutoLabelDisplayed.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-openSettingsButtonShownForPrerequisiteErrors.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-openSettingsButtonTriggersOnOpenSettingsCallback.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-pendingCountsDisplayed.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-preparingShowsCancelButton.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-startButtonTriggersOnStartCallback.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.location.LocationScreenTest-terminalStateShowsRestart.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.root.PimBottomNavigationLayoutTest-navItemsFitWithoutOverlapOnNarrowScreens.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.root.PimRootScreenNavTest-clickingLocationNavShowsLocationPage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.root.PimRootScreenNavTest-navigationHasFourPrimaryItemsWithCorrectTags.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.root.PimRootScreenNavTest-navigationLabelsAreChinese.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.settings.PolicyTransitionHistorySectionTest-emptyHistoryShowsVerbatimEmptyStateAndRetentionNote.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.settings.PolicyTransitionHistorySectionTest-expandedHistoryShowsEveryRowInsideTheSameSection.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.settings.PolicyTransitionHistorySectionTest-noFailureWarningWhenConsecutiveFailuresAreZero.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.settings.PolicyTransitionHistorySectionTest-rowsAreRenderedNewestFirstWithVerbatimFormat.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.settings.PolicyTransitionHistorySectionTest-writeFailureIsShownAtTopOfSectionWithSameTextAsStatusPage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest-probe1_allowedEmbedFetchIsInterceptedAndOnmessageIsDelivered.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest-probe2_upstream302IsDeliveredAsEmpty502.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.shell.NativeEmbedSystemWebViewProbeTest-probe3_streamFailureNeverHandsTheTokenToThePage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-collectionPermissionsNetworkProbeAndDiagnosticsAreVisible.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-actionableCriticalIssuesAppearBeforeWarning.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-confirmationDialogConfirmTriggersCallback.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-confirmationDialogDismissTriggersCallback.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-connectionProbeShowsNotCheckedWhenNoEvidenceExists.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-currentStateAndLastTransitionAreExactlyTwoRows.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-emptyHistoryShowsUnknownDurationAndNoRecord.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-existingPolicyAndScheduleRowsAreRetained.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-exportButtonDisabledDuringExport.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-exportButtonTriggersExport.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-exportFeedbackSurfaceShowsChinese.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-exportProgressShowsWhenExporting.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-exportSwitchTogglesIncludeLocations.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-feedbackProbeCheckingShowsChinese.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-feedbackProbeCompletedShowsChinese.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-feedbackProbeFailedShowsChinese.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-feedbackSyncSubmitFailedShowsChinese.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-issueActionsAreExplicitAndNonActionableItemsHaveNoButton.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-loadingShowsProgressAndDisablesSync.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-meteredSyncConfirmationConfirmTriggersCallback.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-meteredSyncConfirmationDialogHiddenWhenNotFlagged.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-meteredSyncConfirmationDialogShowsWhenFlagged.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-meteredSyncConfirmationDismissTriggersCallback.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-narrowStatusContentKeepsSyncCountsAndActionsVisible.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-needAttentionSectionContainsOnlyCriticalAndWarning.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-noRawReasonCodeOrProfileLeaksIntoDisplayedText.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-overallAbnormalShowsAbnormalText.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-overallAttentionShowsAttentionText.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-overallNormalShowsNormalText.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-shareButtonRemainsAvailableAfterShareCannotOpen.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-shareButtonTriggersShareWhenFileReady.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-statusInformationSectionAppearsWhenInfoExists.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-statusInformationSectionIsAbsentWhenNoInfoIssues.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-syncButtonClicksOnceForIdle.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-syncButtonFailedIsEnabled.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-syncButtonIdleEnabledEvenWithZeroPendingAndOffline.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-syncButtonIdleIsEnabled.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-syncButtonRunningIsDisabled.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-syncButtonWaitingAllowsOneTimeNetworkOverride.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-syncPhaseRunningShowsRunningText.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-transportShowsPlaceholdersWithoutHistoryOrSchedule.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusCenterScreenTest-writeFailureAppearsAsWarningInExistingIssuesSection.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusLivenessScreenTest-droppedReasonsEmptyStateIsExplicit.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusLivenessScreenTest-droppedReasonsPageShowsCountsDetailsAndEmptyState.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusLivenessScreenTest-livenessBlockShowsAllFourRequiredFacts.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusLivenessScreenTest-staleDataIsLabelledWithItsAge.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.status.StatusLivenessScreenTest-withoutLocalDataTheBlockSaysNoDataAndNeverShowsFullCoverage.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.theme.PimThemeComponentsTest-bothPalettesRenderAllStatusTones.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.theme.PimThemeComponentsTest-factChipKeepsLabelAndValueInOneAccessibleNode.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.theme.PimThemeComponentsTest-oneDimensionReplacementUpdatesSectionPaddingAndButtonTouchTarget.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.theme.PimThemeComponentsTest-sharedButtonRetainsDisabledAndClickSemantics.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.theme.PimThemeComponentsTest-oneThemeReplacementUpdatesMultipleRenderedComponents.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.theme.PimThemeComponentsTest-statusTextWrapsAtLargeFontScaleInNarrowContent.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.today.TodayScreenTest-todayStatusBarDisplaysCountValues.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/logcat-com.pim.app.ui.today.TodayScreenTest-todayStatusBarShowsPendingTotalAndPendingLocationTags.txt   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/meminfo   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/profiling/emulator-5554_profile.pb   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/test-result.pb   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/test-result.textproto   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/testlog/test-results.log   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/utp.0.log   OK
+    testing: outputs/androidTest-results/connected/debug/emulator-5554 - 14/utp.0.log.lck   OK
+    testing: outputs/androidTest-results/connected/debug/test-result.pb   OK
+No errors detected in compressed data of docs/qa/evidence/pr106-master-run-47030786558-green-attempt2/artifact.zip.

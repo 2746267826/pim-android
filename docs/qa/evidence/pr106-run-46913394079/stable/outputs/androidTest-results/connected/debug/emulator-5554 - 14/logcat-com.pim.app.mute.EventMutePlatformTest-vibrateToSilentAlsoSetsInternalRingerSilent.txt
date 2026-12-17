@@ -1,0 +1,19 @@
+12-02 15:50:19.985 10626 10645 I TestRunner: started: vibrateToSilentAlsoSetsInternalRingerSilent(com.pim.app.mute.EventMutePlatformTest)
+12-02 15:50:19.998 10626 10645 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-02 15:50:20.036   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:20.038   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:20.039   826  1146 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-02 15:50:20.050   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:20.052   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:20.056   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:20.063   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:20.071   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:20.071   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:20.087   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:20.390   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:20.391   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:20.402   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:20.402   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:20.403   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:20.408   826   883 D EGL_emulation: app_time_stats: avg=104.07ms min=8.98ms max=616.93ms count=12
+12-02 15:50:20.411 10626 10645 I TestRunner: finished: vibrateToSilentAlsoSetsInternalRingerSilent(com.pim.app.mute.EventMutePlatformTest)

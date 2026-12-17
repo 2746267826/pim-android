@@ -1,0 +1,80 @@
+12-02 15:50:16.584 10626 10645 I TestRunner: started: userDndChangesSurviveEventEnd(com.pim.app.mute.EventMutePlatformTest)
+12-02 15:50:16.623 10626 10645 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-02 15:50:16.646   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:16.648   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:16.660   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:16.660   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:16.671   826   883 D EGL_emulation: app_time_stats: avg=139.27ms min=4.00ms max=633.02ms count=8
+12-02 15:50:16.673   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:16.860   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=true]
+12-02 15:50:16.863   826  1146 I vol.Events: writeEvent zen_mode_changed alarms
+12-02 15:50:17.466   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-02 15:50:17.467   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:17.470   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:17.479   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:17.479   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:17.488   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:17.488   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:17.492   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:17.497   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:17.497   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:17.507   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:17.698   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=true disallowMedia=true disallowSystem=true disallowRinger=true]
+12-02 15:50:17.701   826  1146 I vol.Events: writeEvent zen_mode_changed no_interruptions
+12-02 15:50:17.702   826  1146 I vol.Events: writeEvent mute_changed STREAM_ALARM true
+12-02 15:50:17.702   826  1146 I vol.Events: writeEvent mute_changed STREAM_MUSIC true
+12-02 15:50:17.706   395   395 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-02 15:50:17.706   395   395 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x2
+12-02 15:50:17.706   519   770 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-02 15:50:17.707   395   395 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-02 15:50:17.707   395   395 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x40000000
+12-02 15:50:17.708   519   770 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-02 15:50:17.711   826   883 D EGL_emulation: app_time_stats: avg=104.08ms min=10.00ms max=600.32ms count=10
+12-02 15:50:18.304   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-02 15:50:18.307   826  1146 I vol.Events: writeEvent mute_changed STREAM_ALARM false
+12-02 15:50:18.308   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:18.310   826  1146 I vol.Events: writeEvent mute_changed STREAM_MUSIC false
+12-02 15:50:18.311   826  1146 I vol.Events: writeEvent external_ringer_mode_changed vibrate
+12-02 15:50:18.311   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-02 15:50:18.312   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:18.318   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:18.319   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:18.319   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:18.320   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:18.321   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:18.335   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:18.351   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:18.381   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:18.531   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=true]
+12-02 15:50:18.532   826  1146 I vol.Events: writeEvent zen_mode_changed alarms
+12-02 15:50:19.136   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-02 15:50:19.139   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:19.153   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:19.155   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed vibrate
+12-02 15:50:19.157   826  1146 I vol.Events: writeEvent zen_mode_changed important_interruptions
+12-02 15:50:19.158   826   883 D EGL_emulation: app_time_stats: avg=234.69ms min=1.32ms max=668.39ms count=6
+12-02 15:50:19.161   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:19.161   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:19.162   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING true
+12-02 15:50:19.162   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM true
+12-02 15:50:19.179   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed silent
+12-02 15:50:19.179   826  1146 I vol.Events: writeEvent external_ringer_mode_changed silent
+12-02 15:50:19.357   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=true disallowMedia=true disallowSystem=true disallowRinger=true]
+12-02 15:50:19.359   826  1146 I vol.Events: writeEvent zen_mode_changed no_interruptions
+12-02 15:50:19.360   826  1146 I vol.Events: writeEvent mute_changed STREAM_ALARM true
+12-02 15:50:19.362   395   395 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-02 15:50:19.363   395   395 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x2
+12-02 15:50:19.363   519   770 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-02 15:50:19.364   395   395 D APM_AudioPolicyManager: setVolumeCurveIndex: wrong index 0 min=1 max=7
+12-02 15:50:19.364   395   395 E APM_AudioPolicyManager: setVolumeIndexForAttributes failed to set curve index for group 2 device 0x40000000
+12-02 15:50:19.364   519   770 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setStreamVolumeIndex: -22
+12-02 15:50:19.365   826  1146 I vol.Events: writeEvent mute_changed STREAM_MUSIC true
+12-02 15:50:19.962   826  1146 I vol.Events: writeEvent zen_mode_config_changed [disallowAlarms=false disallowMedia=false disallowSystem=true disallowRinger=false]
+12-02 15:50:19.963   826  1146 I vol.Events: writeEvent zen_mode_changed off
+12-02 15:50:19.967   826  1146 I vol.Events: writeEvent external_ringer_mode_changed normal
+12-02 15:50:19.971   826  1146 I vol.Events: writeEvent mute_changed STREAM_ALARM false
+12-02 15:50:19.971   826  1146 I vol.Events: writeEvent mute_changed STREAM_MUSIC false
+12-02 15:50:19.972   826  1146 I vol.Events: writeEvent mute_changed STREAM_RING false
+12-02 15:50:19.972   826  1146 I vol.Events: writeEvent mute_changed STREAM_SYSTEM false
+12-02 15:50:19.973   826  1146 I vol.Events: writeEvent internal_ringer_mode_changed normal
+12-02 15:50:19.984 10626 10645 I TestRunner: finished: userDndChangesSurviveEventEnd(com.pim.app.mute.EventMutePlatformTest)

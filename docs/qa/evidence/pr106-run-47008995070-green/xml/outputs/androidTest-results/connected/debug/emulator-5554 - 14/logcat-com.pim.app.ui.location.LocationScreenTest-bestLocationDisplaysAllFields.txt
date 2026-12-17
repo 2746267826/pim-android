@@ -1,0 +1,62 @@
+12-03 01:24:39.870 11224 11243 I TestRunner: started: bestLocationDisplaysAllFields(com.pim.app.ui.location.LocationScreenTest)
+12-03 01:24:39.874 11224 11243 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@9745fe0]
+12-03 01:24:39.888 11224 11243 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 01:24:39.913   831   887 D SplashScreenView: Build android.window.SplashScreenView{c9cbdfc V.E...... ......ID 0,0-0,0}
+12-03 01:24:39.913   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 01:24:39.913   831   887 D SplashScreenView: Branding: view: android.view.View{d87dc85 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 01:24:39.992   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 01:24:39.999   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 01:24:40.000   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +237ms
+12-03 01:24:40.019 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@48d1ea4 in: PRE_ON_CREATE
+12-03 01:24:40.020 11224 11224 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 01:24:40.033 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@48d1ea4 in: CREATED
+12-03 01:24:40.034 11224 11224 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=androidx.activity.ComponentActivity@48d1ea4
+12-03 01:24:40.036 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@48d1ea4 in: STARTED
+12-03 01:24:40.036 11224 11224 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=androidx.activity.ComponentActivity@48d1ea4
+12-03 01:24:40.037 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@48d1ea4 in: RESUMED
+12-03 01:24:40.038 11224 11224 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=androidx.activity.ComponentActivity@48d1ea4
+12-03 01:24:40.055   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@1d51b2b
+12-03 01:24:40.063   521  1338 W InputManager-JNI: Input channel object '38c4858 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-03 01:24:40.082   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 01:24:40.083   521   538 I ActivityTaskManager: Displayed com.pim.app/androidx.activity.ComponentActivity for user 0: +191ms
+12-03 01:24:40.085 11284 11284 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@920b26d
+12-03 01:24:40.086   521   592 W InputManager-JNI: Input channel object '84e7788 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-03 01:24:40.095 11224 11243 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-03 01:24:40.098   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@3b48aa6
+12-03 01:24:40.099   521   592 I ImeTracker: com.pim.app:3121ca6e: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 01:24:40.099   521   592 I ImeTracker: com.pim.app:3121ca6e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 01:24:40.101   521  2945 W InputManager-JNI: Input channel object '9b52893 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 01:24:40.102  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 01:24:40.103  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 01:24:40.103  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 01:24:40.103  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 01:24:40.104  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 01:24:40.109 11224 11224 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 01:24:40.188 11224 11231 I com.pim.app: Background concurrent copying GC freed 528023(22MB) AllocSpace objects, 41(1600KB) LOS objects, 38% free, 38MB/62MB, paused 76us,95us total 166.631ms
+12-03 01:24:40.410   831   887 D SplashScreenView: Build android.window.SplashScreenView{d258e3a V.E...... ......ID 0,0-0,0}
+12-03 01:24:40.410   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 01:24:40.410   831   887 D SplashScreenView: Branding: view: android.view.View{52f6aeb G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 01:24:40.414 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@48d1ea4 in: PAUSED
+12-03 01:24:40.415 11224 11224 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=androidx.activity.ComponentActivity@48d1ea4
+12-03 01:24:40.422   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 01:24:40.459 11284 11302 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 01:24:40.646   521   538 W ziparchive: Unable to open '/data/app/~~YfF2r9yE6GBc9oQbu53G-Q==/com.pim.app.test-UfOGdzB_LqJm2qA7hv90Kg==/base.dm': No such file or directory
+12-03 01:24:40.646   521   538 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +241ms
+12-03 01:24:40.656   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 01:24:40.661 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@48d1ea4 in: STOPPED
+12-03 01:24:40.662 11224 11224 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=androidx.activity.ComponentActivity@48d1ea4
+12-03 01:24:40.664 11224 11224 D LifecycleMonitor: Lifecycle status change: androidx.activity.ComponentActivity@48d1ea4 in: DESTROYED
+12-03 01:24:40.664 11224 11224 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 01:24:40.664 11224 11224 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@c0a68e6
+12-03 01:24:40.666   521  2249 W InputManager-JNI: Input channel object 'bbe7e00 com.pim.app/androidx.activity.ComponentActivity (client)' was disposed without first being removed with the input manager!
+12-03 01:24:40.673  1716  2469 I A       : Using proto config with mendel
+12-03 01:24:40.676  1716  2469 I A       : Using proto config with mendel
+12-03 01:24:40.677   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 01:24:40.678  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1289, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@b2be03e
+12-03 01:24:40.682  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 01:24:40.682  1601  1972 I AiAiEcho: EchoTargets:
+12-03 01:24:40.682  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 01:24:40.682  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 01:24:40.683  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 01:24:40.683 11224 11243 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@9745fe0]
+12-03 01:24:40.684 11224 11243 I TestRunner: finished: bestLocationDisplaysAllFields(com.pim.app.ui.location.LocationScreenTest)

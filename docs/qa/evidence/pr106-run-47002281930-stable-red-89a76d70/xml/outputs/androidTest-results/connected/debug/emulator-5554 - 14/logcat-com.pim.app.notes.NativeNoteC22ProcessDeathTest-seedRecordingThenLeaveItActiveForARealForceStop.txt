@@ -1,0 +1,138 @@
+12-03 00:42:22.092 11075 11110 I TestRunner: started: seedRecordingThenLeaveItActiveForARealForceStop(com.pim.app.notes.NativeNoteC22ProcessDeathTest)
+12-03 00:42:22.096 11075 11110 I UiAutomationShellCmd: Requesting permission: pm grant com.pim.app android.permission.RECORD_AUDIO
+12-03 00:42:22.096 11075 11110 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-03 00:42:22.119 11075 11110 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-03 00:42:22.120 11075 11110 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@88cdbb7]
+12-03 00:42:22.122   521  2799 D TelephonyManager: requestModemActivityInfo: Sending result to app: ModemActivityInfo{ mTimestamp=1299530 mSleepTimeMs=0 mIdleTimeMs=1299524 mActivityStatsTechSpecificInfo=[{mRat=UNKNOWN,mFrequencyRange=UNKNOWN,mTxTimeMs[]=[0, 0, 0, 0, 0],mRxTimeMs=0}]}
+12-03 00:42:22.123 11075 11110 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-03 00:42:22.128   831   887 D SplashScreenView: Build android.window.SplashScreenView{6ae2e26 V.E...... ......ID 0,0-0,0}
+12-03 00:42:22.128   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:42:22.128   831   887 D SplashScreenView: Branding: view: android.view.View{19d6a67 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:42:22.151   334   355 I netd    : tetherGetStats() -> {[]} <0.34ms>
+12-03 00:42:22.154 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@12cdaa8 in: PRE_ON_CREATE
+12-03 00:42:22.154 11075 11075 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-03 00:42:22.162 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@12cdaa8 in: CREATED
+12-03 00:42:22.162 11075 11075 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.MainActivity@12cdaa8
+12-03 00:42:22.162   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:42:22.165 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@12cdaa8 in: STARTED
+12-03 00:42:22.165 11075 11075 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.MainActivity@12cdaa8
+12-03 00:42:22.177 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@12cdaa8 in: RESUMED
+12-03 00:42:22.178 11075 11075 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.MainActivity@12cdaa8
+12-03 00:42:22.193 11075 11075 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-03 00:42:22.225   521   903 D ConnectivityService: requestNetwork for uid/pid:10194/11075 activeRequest: null callbackRequest: 659 [NetworkRequest [ REQUEST id=660, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:42:22.226   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=660, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.226   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=660, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.226   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=660, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.226   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=660, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.227   521   764 D ConnectivityService: NetReassign [660 : null → 100] [c 0] [a 1] [i 1]
+12-03 00:42:22.255   831   899 D EGL_emulation: app_time_stats: avg=125.44ms min=15.10ms max=516.49ms count=8
+12-03 00:42:22.264   521   903 D ConnectivityService: requestNetwork for uid/pid:10194/11075 activeRequest: null callbackRequest: 661 [NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-03 00:42:22.266   521   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.266   521   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.266   521   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.266   521   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=662, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10194 RequestorUid: 10194 RequestorPkg: com.pim.app UnderlyingNetworks: Null] ]
+12-03 00:42:22.266   521   764 D ConnectivityService: NetReassign [662 : null → 100] [c 0] [a 0] [i 1]
+12-03 00:42:22.308   521   538 W ziparchive: Unable to open '/data/app/~~Au_1CpojMbMA3vUZp_KZqw==/com.pim.app-0-NpbBY6hfNOqCvKf0BE8A==/base.dm': No such file or directory
+12-03 00:42:22.309   521   538 I ActivityTaskManager: Displayed com.pim.app/.MainActivity for user 0: +183ms
+12-03 00:42:22.317   831   883 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@8e89bb9
+12-03 00:42:22.319   521  2799 W InputManager-JNI: Input channel object '8c742b3 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-03 00:42:22.323  1076  1129 I ImeTracker: com.google.android.apps.nexuslauncher:30093e1a: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-03 00:42:22.323   521  1338 I ImeTracker: com.google.android.apps.nexuslauncher:30093e1a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:42:22.324  1716 10953 I PBSessionCacheImpl: Deleted sessionId[7548844052605771] from persistence.
+12-03 00:42:22.324  1076  2010 D OneSearchSuggestProvider: Shut down the binder channel
+12-03 00:42:22.325  1076  9749 I IPCThreadState: oneway function results for code 2 on binder at 0x7bb340484680 will be dropped but finished with status UNKNOWN_TRANSACTION
+12-03 00:42:22.327  1716  2469 W SearchServiceCore: Abort, client detached.
+12-03 00:42:22.338   521   903 I ImeTracker: com.pim.app:352c024a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-03 00:42:22.339   521   903 I ImeTracker: com.pim.app:352c024a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-03 00:42:22.341  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-03 00:42:22.347  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-03 00:42:22.347  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-03 00:42:22.347  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-03 00:42:22.357  1519  1519 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-03 00:42:22.366   831   887 D SplashScreenView: Build android.window.SplashScreenView{9bf27e0 V.E...... ......ID 0,0-0,0}
+12-03 00:42:22.366   831   887 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-03 00:42:22.366   831   887 D SplashScreenView: Branding: view: android.view.View{bca6a99 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-03 00:42:22.382 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@12cdaa8 in: PAUSED
+12-03 00:42:22.383 11075 11075 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.MainActivity@12cdaa8
+12-03 00:42:22.396   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:42:22.428 11075 11138 I WM-WorkerWrapper: Worker result FAILURE for Work [ id=f9176319-3b7a-464f-89d7-8e7f7dae453d, tags={ com.pim.app.mobile.sync.MobileSyncWorker } ]
+12-03 00:42:22.444 11163 11179 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-03 00:42:22.446   399   399 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-03 00:42:22.590   521  1618 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-03 00:42:22.591 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@12cdaa8 in: STOPPED
+12-03 00:42:22.591 11075 11075 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.MainActivity@12cdaa8
+12-03 00:42:22.595  1076  2010 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1013, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@4ff3a5b
+12-03 00:42:22.603  1601  1972 I AiAiEcho: Predicting[0]:
+12-03 00:42:22.603  1601  1972 I AiAiEcho: EchoTargets:
+12-03 00:42:22.603  1601  1972 I AiAiEcho: Filtered by AiAi flag check:
+12-03 00:42:22.603  1601  1972 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-03 00:42:22.603  1601  1972 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-03 00:42:22.615 11075 11075 D LifecycleMonitor: Lifecycle status change: com.pim.app.MainActivity@12cdaa8 in: DESTROYED
+12-03 00:42:22.616 11075 11075 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-03 00:42:22.617 11075 11110 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@88cdbb7]
+12-03 00:42:22.617 11075 11075 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@1e09777
+12-03 00:42:22.619   521  2799 W InputManager-JNI: Input channel object '90f346 com.pim.app/com.pim.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-03 00:42:22.628 11075 11110 E TestRunner: assumption failed: seedRecordingThenLeaveItActiveForARealForceStop(com.pim.app.notes.NativeNoteC22ProcessDeathTest)
+12-03 00:42:22.632  1716  1716 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-03 00:42:22.635 11075 11110 E TestRunner: ----- begin exception -----
+12-03 00:42:22.635 11075 11110 E TestRunner: org.junit.AssumptionViolatedException: C22 phase 'seed' was not requested (got null)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.Assume.assumeTrue(Assume.java:68)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at com.pim.app.notes.NativeNoteC22ProcessDeathTest.requirePhase(NativeNoteC22ProcessDeathTest.kt:71)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at com.pim.app.notes.NativeNoteC22ProcessDeathTest.seedRecordingThenLeaveItActiveForARealForceStop(NativeNoteC22ProcessDeathTest.kt:77)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at java.lang.reflect.Method.invoke(Native Method)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:272)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:271)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.withDisposableContent(ComposeUiTest.android.kt:491)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1$1.invoke(ComposeUiTest.android.kt:323)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withComposeIdlingResource(ComposeUiTest.android.kt:375)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withComposeIdlingResource(ComposeUiTest.android.kt:228)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(ComposeUiTest.android.kt:322)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withWindowRecomposer(ComposeUiTest.android.kt:349)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withWindowRecomposer(ComposeUiTest.android.kt:228)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt:321)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withTestCoroutines(ComposeUiTest.android.kt:362)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withTestCoroutines(ComposeUiTest.android.kt:228)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1.invoke(ComposeUiTest.android.kt:320)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.junit4.EspressoLink.withStrategy(EspressoLink.android.kt:66)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(ComposeUiTest.android.kt:319)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.junit4.IdlingResourceRegistry.withRegistry(IdlingResourceRegistry.jvm.kt:157)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt:318)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.junit4.ComposeRootRegistry.withRegistry(ComposeRootRegistry.android.kt:146)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:317)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:271)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at androidx.test.rule.GrantPermissionRule$RequestPermissionStatement.evaluate(GrantPermissionRule.java:136)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.rules.RunRules.evaluate(RunRules.java:20)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 00:42:22.635 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-03 00:42:22.637 11075 11110 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-03 00:42:22.637 11075 11110 E TestRunner: ----- end exception -----
+12-03 00:42:22.639 11075 11110 I TestRunner: finished: seedRecordingThenLeaveItActiveForARealForceStop(com.pim.app.notes.NativeNoteC22ProcessDeathTest)

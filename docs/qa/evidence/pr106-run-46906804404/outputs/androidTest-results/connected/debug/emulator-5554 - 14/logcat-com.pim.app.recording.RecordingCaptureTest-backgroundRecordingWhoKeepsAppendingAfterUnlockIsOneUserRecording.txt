@@ -1,0 +1,455 @@
+12-02 15:00:10.849 10656 10679 I TestRunner: started: backgroundRecordingWhoKeepsAppendingAfterUnlockIsOneUserRecording(com.pim.app.recording.RecordingCaptureTest)
+12-02 15:00:10.858 10656 10679 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-02 15:00:10.858 10656 10679 I GrantPermissionCallable: Permission: android.permission.POST_NOTIFICATIONS is already granted!
+12-02 15:00:10.866 10656 10679 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@e8fdee6]
+12-02 15:00:10.924 10656 10679 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-02 15:00:10.957   826   868 D SplashScreenView: Build android.window.SplashScreenView{1934d3e V.E...... ......ID 0,0-0,0}
+12-02 15:00:10.957   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:00:10.957   826   868 D SplashScreenView: Branding: view: android.view.View{934f79f G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:00:11.024   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 15:00:11.026   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +289ms
+12-02 15:00:11.036   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:11.042   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@629b578
+12-02 15:00:11.044   519  1725 W InputManager-JNI: Input channel object '1bc85c5 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 15:00:11.046 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: PRE_ON_CREATE
+12-02 15:00:11.049 10656 10656 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-02 15:00:11.065 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: CREATED
+12-02 15:00:11.065 10656 10656 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:11.066 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: STARTED
+12-02 15:00:11.067 10656 10656 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:11.068 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: RESUMED
+12-02 15:00:11.069 10656 10656 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:11.080 10656 10656 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-02 15:00:11.145   519   536 W ziparchive: Unable to open '/data/app/~~fJs3QqQ3bfpk6ym704_MWg==/com.pim.app-tiJDvveb17gDKk0eU0NqeA==/base.dm': No such file or directory
+12-02 15:00:11.146   519   536 I ActivityTaskManager: Displayed com.pim.app/.recording.RecordingProbeActivity for user 0: +192ms
+12-02 15:00:11.158 10720 10720 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@1258c6a
+12-02 15:00:11.160   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7f2ff4a
+12-02 15:00:11.161   519   900 W InputManager-JNI: Input channel object 'a236a35 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:00:11.162   519  2154 W InputManager-JNI: Input channel object 'f73c846 Splash Screen com.pim.app (client)' was disposed without first being removed with the input manager!
+12-02 15:00:11.162   519  2722 I ImeTracker: com.pim.app:a84982b8: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:00:11.163   519  2722 I ImeTracker: com.pim.app:a84982b8: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:11.164  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:11.165  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:11.165  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:11.165  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:11.179  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:11.278   395   410 W ServiceManagerCppClient: Permission failure: android.permission.CALL_AUDIO_INTERCEPTION from uid=10194 pid=10656
+12-02 15:00:11.278   395   410 D PermissionCache: checking android.permission.CALL_AUDIO_INTERCEPTION for uid=10194 => denied (236 us)
+12-02 15:00:11.286   395 12606 I AudioFlinger: AudioFlinger's thread 0x72218f1a0bb0 tid=12606 ready to run
+12-02 15:00:11.299   395 12606 D audioserver: FGS Logger Transaction failed
+12-02 15:00:11.299   395 12606 D audioserver: -129
+12-02 15:00:11.299   395 12606 D audioserver: FGS Logger Transaction failed
+12-02 15:00:11.299   395 12606 D audioserver: -129
+12-02 15:00:11.299   340   357 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-02 15:00:11.300   395   410 D audioserver: FGS Logger Transaction failed
+12-02 15:00:11.301   395   410 D audioserver: -129
+12-02 15:00:11.366   826   868 D SplashScreenView: Build android.window.SplashScreenView{ad38172 V.E...... ......ID 0,0-0,0}
+12-02 15:00:11.366   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:00:11.366   826   868 D SplashScreenView: Branding: view: android.view.View{dab09c3 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:00:11.370 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: PAUSED
+12-02 15:00:11.372 10656 10656 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:11.386   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:11.478   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.539 10720 10737 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 15:00:11.549  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 15:00:11.550  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 15:00:11.551   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.555   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.565   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.571   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.610   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.614   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.619   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.635   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.651   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.667   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.683   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.698   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.715   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.724   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 15:00:11.725   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +360ms
+12-02 15:00:11.740   519   815 I ImeTracker: com.pim.app.test:110a1359: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:00:11.740   519   815 I ImeTracker: com.pim.app.test:110a1359: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:11.752  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:11.754  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:11.754  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app.test fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:11.754  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:11.754  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:11.769   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.778   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.795   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.811   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.827   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.840 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: STOPPED
+12-02 15:00:11.841 10656 10656 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:11.842   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.844 10656 10656 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.pim.app>
+12-02 15:00:11.875   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.891   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.907   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.923   340 12610 D android.hardware.audio@7.1-impl.ranchu: TinyalsaSource::read:143 pcm_readi was late delivering frames, inserting 16000 us of silence
+12-02 15:00:11.926   826   883 D EGL_emulation: app_time_stats: avg=117.94ms min=1.38ms max=355.83ms count=8
+12-02 15:00:11.954  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:11.955  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:11.963   826   867 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5442be
+12-02 15:00:11.965   519  2154 W InputManager-JNI: Input channel object '5a74551 Splash Screen com.pim.app.test (client)' was disposed without first being removed with the input manager!
+12-02 15:00:11.980   519   564 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+12-02 15:00:11.980   519   564 E EGL_emulation: tid 564: eglQueryContext(2146): error 0x3004 (EGL_BAD_ATTRIBUTE)
+12-02 15:00:12.016   826   826 I vol.VolumeDialogImpl: mDialog.dismiss() reason: volume_controller from: com.android.systemui.volume.VolumeDialogImpl$7.onDismissRequested:3
+12-02 15:00:12.203   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:12.207   519   564 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+12-02 15:00:12.211   519   564 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+12-02 15:00:12.215   826   826 D CentralSurfaces: updateQsExpansionEnabled - QS Expand enabled: true
+12-02 15:00:12.215   398   398 D SurfaceFlinger: Setting power mode 0 on display 4619827259835644672
+12-02 15:00:12.216   519   539 I InputManager-JNI: Viewport [0] to add: local:4619827259835644672, isActive: false
+12-02 15:00:12.218   519   540 W SurfaceControl: Invalid layer stack -1
+12-02 15:00:12.221   398   398 D SurfaceFlinger: Finished setting power mode 0 on display 4619827259835644672
+12-02 15:00:12.222   519   618 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO
+12-02 15:00:12.222   519   618 I InputReader: Touch device 'virtio_input_multi_touch_11' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.223   519   618 I InputReader: Touch device 'virtio_input_multi_touch_10' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.223   519   618 I InputReader: Touch device 'virtio_input_multi_touch_9' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.224   519   618 I InputReader: Touch device 'virtio_input_multi_touch_7' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.224   519   618 I InputReader: Touch device 'virtio_input_multi_touch_6' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.224   519   618 I InputReader: Touch device 'virtio_input_multi_touch_5' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.224   519   618 I InputReader: Touch device 'virtio_input_multi_touch_4' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.224   519   618 I InputReader: Touch device 'virtio_input_multi_touch_3' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.224   519   618 I InputReader: Disabling virtio_input_multi_touch_1 (device 4) because the associated viewport is not active
+12-02 15:00:12.224   519   618 I InputReader: Device reconfigured: id=4, name='virtio_input_multi_touch_1', size 32768x32768, orientation 0, mode 0, display id 0
+12-02 15:00:12.229   519   618 I InputReader: Touch device 'virtio_input_multi_touch_2' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.229   519   618 I InputReader: Touch device 'virtio_input_multi_touch_8' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:12.235  9783  9843 D BtGatt.ScanManager: handleScreenOff()
+12-02 15:00:12.237  1497  1583 I ProtoXDBBufferWrapper: ProtoXDBBufferWrapper.flushToStorage():153 Flushed 6 data item(s) to storage.
+12-02 15:00:12.240  5175  5175 I NearbyDirect: FastPairDisplayObserver: STATE_ON -> STATE_OFF [CONTEXT service_id=49 ]
+12-02 15:00:12.244  5175  5175 I NearbyDiscovery: FastPairDisplayObserver: STATE_ON -> STATE_OFF [CONTEXT service_id=265 ]
+12-02 15:00:12.245  5175  5667 I NearbySharing: Screen is locked [CONTEXT service_id=194 ]
+12-02 15:00:12.245  5175  5667 I NearbySharing: Stopping scanning because the screen is locked. [CONTEXT service_id=194 ]
+12-02 15:00:12.245  5175  5667 I NearbySharing: Failed to stop scanning because we're not scanning. [CONTEXT service_id=194 ]
+12-02 15:00:12.249  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=false, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:12.251  5175  5667 I NearbySharing: Can't stop advertising FastInitiation. Not advertising. [CONTEXT service_id=194 ]
+12-02 15:00:12.251  5175  5667 I NearbySharing: Stopping Fast Init advertisement because we're not scanning in the foreground. [CONTEXT service_id=194 ]
+12-02 15:00:12.251  5175  5667 I NearbySharing: Stopping advertising because the screen is locked. [CONTEXT service_id=194 ]
+12-02 15:00:12.251  5175  5667 I NearbySharing: Stopping FastInitiation scanning because the screen is locked. [CONTEXT service_id=194 ]
+12-02 15:00:12.251  5175  5667 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:12.251  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:12.252  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_OFF_FROM_DISPLAY_OBSERVER, intReq=false, scanning=true, scanAllowed=false, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:12.252  5175  5299 I NearbyDiscovery: FastPairScanner: Stopping scan [CONTEXT service_id=265 ]
+12-02 15:00:12.252  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:12.255   826   826 D CentralSurfaces: updateQsExpansionEnabled - QS Expand enabled: true
+12-02 15:00:12.260  9783  9794 D BtGatt.GattService: stopScan() - queue size =3
+12-02 15:00:12.263  1497 12622 I DeviceStatusMonitor: DeviceStatusMonitor.handleBroadcast():122 onReceive() : Action = android.intent.action.SCREEN_OFF
+12-02 15:00:12.264  1497 12622 I DeviceStatusMonitor: DeviceStatusMonitor.updateCountryInfo():138 updateCountryInfo(), notifyAnyway = false
+12-02 15:00:12.264  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:12.264  1497  1497 I InputBundle: InputBundle.consumeEvent():919 Skip consuming an event as imeStatus is 0
+12-02 15:00:12.268   826   826 I vol.VolumeDialogImpl: mDialog.dismiss() reason: screen_off from: com.android.systemui.volume.VolumeDialogImpl$7.onScreenOff:4
+12-02 15:00:12.273  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:12.274  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:12.275  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:12.286  9783  9794 D BtGatt.GattService: stopScan() - queue size =2
+12-02 15:00:12.286   826   880 D StylusManager: Stylus InputDevice changed: 4 virtio_input_multi_touch_1
+12-02 15:00:12.291  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:12.291  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:12.291  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp 1 scanModeUsed 0 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:12.291  9783  9843 D BtGatt.ScanManager: stop gattClientScanNative
+12-02 15:00:12.291  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:12.292  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:193 unregister_client: Client unregistered
+12-02 15:00:12.292  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:197 unregister_client: Cancelled address rotation alarm
+12-02 15:00:12.295  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:12.296  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:12.296  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:12.296  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:12.296  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=3, status=0, action=0, availableSpace=0
+12-02 15:00:12.296  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 3 status - 0
+12-02 15:00:12.296  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=1
+12-02 15:00:12.296  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue empty, scan stopped
+12-02 15:00:12.299  9783  9794 D BtGatt.GattService: unregisterScanner() - scannerId=2
+12-02 15:00:12.300  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:2
+12-02 15:00:12.302  5175  5667 I NearbySharing: Stopped scanning for FastInitiation [CONTEXT service_id=194 ]
+12-02 15:00:12.302  5175  5667 I NearbySharing: Cancelling in use notification [CONTEXT service_id=194 ]
+12-02 15:00:12.304  5175  5667 I NearbySharing: Fast Initiation Scanning has stopped [CONTEXT service_id=194 ]
+12-02 15:00:12.304  5175  5667 I NearbySharing: Dismissing HUN as there's no device nearby. [CONTEXT service_id=194 ]
+12-02 15:00:12.304  5175  5667 I NearbySharing: Cancelling in use notification [CONTEXT service_id=194 ]
+12-02 15:00:12.304  9783  9794 D BtGatt.GattService: unregisterScanner() - scannerId=3
+12-02 15:00:12.304  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:3
+12-02 15:00:12.305  5175  5299 I NearbyDiscovery: FastPairHandler: Received action android.intent.action.SCREEN_OFF [CONTEXT service_id=265 ]
+12-02 15:00:12.305  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=false, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:12.307  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:12.309  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_OFF, intReq=false, scanning=false, scanAllowed=false, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:12.309  5175  5667 I NearbySharing: Screen is already locked, skipping invalidate [CONTEXT service_id=194 ]
+12-02 15:00:12.546  1555  2040 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-02 15:00:12.546  1555  2040 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-02 15:00:13.174   826   826 D CentralSurfaces: mShouldDelayWakeUpAnimation CLEARED
+12-02 15:00:13.176   826   826 D CentralSurfaces: updateQsExpansionEnabled - QS Expand enabled: true
+12-02 15:00:13.185   519   519 D FastPairService: onReceive: ACTION_SCREEN_ON
+12-02 15:00:13.187   519   519 V FastPairService: invalidateScan: scan is disabled
+12-02 15:00:13.187   519   519 E NearbyManager: Cannot stop scan with this callback because it is never registered.
+12-02 15:00:13.203  1497 12641 I DeviceStatusMonitor: DeviceStatusMonitor.handleBroadcast():122 onReceive() : Action = android.intent.action.SCREEN_ON
+12-02 15:00:13.203  1497 12641 I DeviceStatusMonitor: DeviceStatusMonitor.updateCountryInfo():138 updateCountryInfo(), notifyAnyway = false
+12-02 15:00:13.206   398   398 D SurfaceFlinger: Setting power mode 2 on display 4619827259835644672
+12-02 15:00:13.207   398   398 D SurfaceFlinger: Finished setting power mode 2 on display 4619827259835644672
+12-02 15:00:13.210   519   539 I InputManager-JNI: Viewport [0] to add: local:4619827259835644672, isActive: true
+12-02 15:00:13.217   519   618 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO
+12-02 15:00:13.218   519   618 I InputReader: Touch device 'virtio_input_multi_touch_11' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.218   519   618 I InputReader: Touch device 'virtio_input_multi_touch_10' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.218   519   618 I InputReader: Touch device 'virtio_input_multi_touch_9' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.218   519   618 I InputReader: Touch device 'virtio_input_multi_touch_7' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.219   519   618 I InputReader: Touch device 'virtio_input_multi_touch_6' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.219   519   618 I InputReader: Touch device 'virtio_input_multi_touch_5' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.219   519   618 I InputReader: Touch device 'virtio_input_multi_touch_4' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.219   385   385 E RanchuHwc: getLayer Unknown layer:2070
+12-02 15:00:13.220   385   385 E RanchuHwc: getLayer Unknown layer:2069
+12-02 15:00:13.221   398   398 E HWComposer: getDeviceCompositionChanges: presentOrValidate failed for display 4619827259835644672: BadLayer (3)
+12-02 15:00:13.221   398   398 E CompositionEngine: chooseCompositionStrategy failed for EMU_display_0: -2147483648 (Unknown error -2147483648)
+12-02 15:00:13.224   519   618 I InputReader: Touch device 'virtio_input_multi_touch_3' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.225  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 15:00:13.225  1555  2010 I AiAiEcho: EchoTargets:
+12-02 15:00:13.225  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 15:00:13.225  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 15:00:13.225  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-02 15:00:13.226   519   618 I InputReader: Device reconfigured: id=4, name='virtio_input_multi_touch_1', size 320x640, orientation 0, mode 1, display id 0
+12-02 15:00:13.226  9783  9843 D BtGatt.ScanManager: handleScreenOn()
+12-02 15:00:13.227   519   618 I InputReader: Touch device 'virtio_input_multi_touch_2' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.227   519   618 I InputReader: Touch device 'virtio_input_multi_touch_8' could not query the properties of its associated display.  The device will be inoperable until the display size becomes available.
+12-02 15:00:13.240   826   826 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 15:00:13.242  5175  5175 I NearbyDirect: FastPairDisplayObserver: STATE_OFF -> STATE_ON [CONTEXT service_id=49 ]
+12-02 15:00:13.243   519  2710 D WifiNl80211Manager: Scan result ready event
+12-02 15:00:13.243   519  2710 D WifiNative: Scan result ready event
+12-02 15:00:13.245  5175  5258 I Nearby  : [MBleClient] Start ble scanning from NearbyDirect:BluetoothAdapterWrapper, context tag = nearby_messages [CONTEXT service_id=49 ]
+12-02 15:00:13.245  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:13.245  5175  5667 I NearbySharing: Screen is unlocked [CONTEXT service_id=194 ]
+12-02 15:00:13.247   826   883 D EGL_emulation: app_time_stats: avg=216.48ms min=6.37ms max=1077.44ms count=6
+12-02 15:00:13.247  5175  5175 I NearbyDiscovery: FastPairDisplayObserver: STATE_OFF -> STATE_ON [CONTEXT service_id=265 ]
+12-02 15:00:13.248   826   880 D StylusManager: Stylus InputDevice changed: 4 virtio_input_multi_touch_1
+12-02 15:00:13.250  9783  9794 D BtGatt.GattService: stopScan() - queue size =1
+12-02 15:00:13.250  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:13.250  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:13.251  9783  9843 D BtGatt.ScanManager: handling stopping scan  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:13.251  9783  9843 D BtGatt.ScanManager: stop gattClientScanNative
+12-02 15:00:13.251  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:13.251  9783  9843 W bt_shim_scanner: packages/modules/Bluetooth/system/main/shim/le_scanning_manager.cc:190 Scan: Invalid state: start:0, current scan state: 0
+12-02 15:00:13.251  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:13.252  9783  9843 W BtGatt.ScanManager: There is no scan radio to stop
+12-02 15:00:13.258  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:13.258  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 15:00:13.258  1555  2010 I AiAiEcho: EchoTargets:
+12-02 15:00:13.258  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 15:00:13.258  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 15:00:13.258  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-02 15:00:13.259   519   900 I ImeTracker: com.pim.app.test:1a1f8c6d: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR
+12-02 15:00:13.259  9783  9794 D BtGatt.GattService: unregisterScanner() - scannerId=1
+12-02 15:00:13.259  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(162)] Unregister in shim layer, scanner_id:1
+12-02 15:00:13.260  5175  5258 I Nearby  : [MBleClient] M hardware scan: 1 clients, scanMode= LOW_LATENCY, filters size = 5 [CONTEXT service_id=49 ]
+12-02 15:00:13.260  5175  5258 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:13.261  9783  9794 D BtGatt.GattService: registerScanner() - UUID=21e6365f-64d3-42e9-a0fc-cd6adb6e2be2
+12-02 15:00:13.261  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:13.262   519   900 I ImeTracker: com.pim.app.test:1a1f8c6d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:13.263  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app.test fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:13.263  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:13.263  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:13.265   826   826 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 15:00:13.266  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=21e6365f-64d3-42e9-a0fc-cd6adb6e2be2, scannerId=1, status=0
+12-02 15:00:13.266  5175  5667 I NearbySharing: Stopping scanning because Nearby Sharing is disabled. [CONTEXT service_id=194 ]
+12-02 15:00:13.267  5175  5667 I NearbySharing: Failed to stop scanning because we're not scanning. [CONTEXT service_id=194 ]
+12-02 15:00:13.267  5175  5667 I NearbySharing: Can't stop advertising FastInitiation. Not advertising. [CONTEXT service_id=194 ]
+12-02 15:00:13.267  5175  5667 I NearbySharing: Stopping Fast Init advertisement because we're not scanning in the foreground. [CONTEXT service_id=194 ]
+12-02 15:00:13.267  5175  5667 I NearbySharing: Stopping advertising because Nearby Sharing is disabled. [CONTEXT service_id=194 ]
+12-02 15:00:13.267  5175  5560 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=1 mScannerId=0
+12-02 15:00:13.268  9783  9794 D BtGatt.GattService: start scan with filters
+12-02 15:00:13.268  9783  9794 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=224, mManufacturerData=[0, 0, 0], mManufacturerDataMask=[0, 0, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fef3-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000feaa-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fea0-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=76, mManufacturerData=[2, 21], mManufacturerDataMask=[-1, -1], mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null]])
+12-02 15:00:13.275  9783  9794 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:13.275  9783  9794 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:13.275  9783  9794 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:13.275  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:13.275  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(268)] ScanFilterEnable in shim layer
+12-02 15:00:13.276  9783  9831 D BtGatt.GattService: onScanFilterEnableDisabled() - clientIf=1, status=0, action=1
+12-02 15:00:13.276  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.276  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:13.278  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:13.278  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.279  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:13.279  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:13.279  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:13.279  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.280  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:13.280  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:13.280  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:13.280  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.280  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:13.280  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:13.281  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_ON_FROM_DISPLAY_OBSERVER, intReq=false, scanning=false, scanAllowed=true, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:13.281  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:13.281  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.288  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:13.292  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:13.292 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: RESTARTED
+12-02 15:00:13.293 10656 10656 V ActivityScenario: Update currentActivityStage to RESTARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:13.293 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: STARTED
+12-02 15:00:13.293 10656 10656 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:13.296  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:13.303   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:13.303  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:13.303  5175  5299 I NearbyDiscovery: FastPairScanner: Start scanning internally in LOW_LATENCY_SCANNING [CONTEXT service_id=265 ]
+12-02 15:00:13.303  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:13.305  9783  9794 D BtGatt.GattService: registerScanner() - UUID=52399724-6a90-486c-af06-f59b85400ea6
+12-02 15:00:13.305  9783  9794 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:13.306  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:13.313 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: RESUMED
+12-02 15:00:13.314 10656 10656 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:13.322  4726  4996 I BugleRcsEngine: [82] brqh.handleMessage: RcsEngineImpl[DUAL_REG]:[36365b6f-1735]>Handler: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference
+12-02 15:00:13.324  4726  4813 I BugleRcsEngine: [66] bqvv.c: Connected state: [1], networkType: [WIFI]
+12-02 15:00:13.325  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:13.325  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.325  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=52399724-6a90-486c-af06-f59b85400ea6, scannerId=2, status=0
+12-02 15:00:13.326  5175  5560 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=2 mScannerId=0
+12-02 15:00:13.326  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:13.326  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:13.327  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:13.327  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.327  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:13.327  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:13.328  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.328  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:13.328  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:13.328  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:13.328  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.328  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:13.328  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=1, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:13.328  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.328  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:13.328  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:13.328  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=1, status=0, action=0, availableSpace=0
+12-02 15:00:13.328  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 1 status - 0
+12-02 15:00:13.328  9783  9843 D BtGatt.ScanManager: start gattClientScanNative from startRegularScan()
+12-02 15:00:13.328  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer started
+12-02 15:00:13.328  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:13.328  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:175 register_client: Scheduled address rotation for first client registered
+12-02 15:00:13.328  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:178 register_client: Client registered
+12-02 15:00:13.328  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=1
+12-02 15:00:13.328  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer stopped
+12-02 15:00:13.328  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:193 unregister_client: Client unregistered
+12-02 15:00:13.328  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:197 unregister_client: Cancelled address rotation alarm
+12-02 15:00:13.328  9783  9843 D BtGatt.ScanManager: Start gattClientScanNative with old scanMode -1 new scanMode 2 ( in MS: 100 / 100, in scan unit: 160 / 160 ) [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:13.328  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(346)] SetScanParameters in shim layer
+12-02 15:00:13.329  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(168)] Scan in shim layer started
+12-02 15:00:13.329  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:588 stop_scan: Scanning already stopped, return!
+12-02 15:00:13.329  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:175 register_client: Scheduled address rotation for first client registered
+12-02 15:00:13.329  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_address_manager.cc:178 register_client: Client registered
+12-02 15:00:13.329  9783  9843 D BtGatt.ScanManager: apply scan timeout (300000)to scannerId 1
+12-02 15:00:13.329  9783  9831 D BtGatt.GattService: onScanParamSetupCompleted : 0
+12-02 15:00:13.338  5175  5570 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-02 15:00:13.338  5175  5570 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-02 15:00:13.340  9783  9849 D BtGatt.GattService: start scan with filters
+12-02 15:00:13.351  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:13.352  9783  9849 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fff6-0000-1000-8000-00805f9b34fb, mServiceData=[0], mServiceDataMask=[0], mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fe2c-0000-1000-8000-00805f9b34fb, mServiceData=[0], mServiceDataMask=[0], mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null]])
+12-02 15:00:13.353  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:13.363  5175  5667 I NearbySharing: Starting scanning for Fast Initiation. [CONTEXT service_id=194 ]
+12-02 15:00:13.364  5175  5667 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:13.366  9783  9849 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp 2 scanModeUsed 2 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:13.366  9783  9849 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:13.366  9783  9849 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:13.366  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:13.367  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(268)] ScanFilterEnable in shim layer
+12-02 15:00:13.367  9783  9831 D BtGatt.GattService: onScanFilterEnableDisabled() - clientIf=2, status=0, action=1
+12-02 15:00:13.367  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 2 status - 0
+12-02 15:00:13.367  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:13.367  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=2, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:13.367  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 2 status - 0
+12-02 15:00:13.367  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:13.367  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:13.367  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=2, status=0, action=0, availableSpace=0
+12-02 15:00:13.367  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 2 status - 0
+12-02 15:00:13.367  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(243)] ScanFilterAdd in shim layer
+12-02 15:00:13.367  9783  9831 D BtGatt.GattService: onScanFilterConfig() - clientIf=2, action = 0 status = 0, filterType=0, availableSpace=0
+12-02 15:00:13.367  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 2 status - 0
+12-02 15:00:13.367  9783  9843 D BtGatt.ScanManager: configureFilterParamter 500 10000 1 0
+12-02 15:00:13.367  9783  9843 I bt_stack: [INFO:le_scanning_manager.cc(204)] ScanFilterParamSetup in shim layer
+12-02 15:00:13.367  9783  9831 D BtGatt.GattService: onScanFilterParamsConfigured() - clientIf=2, status=0, action=0, availableSpace=0
+12-02 15:00:13.367  9783  9831 D BtGatt.ScanManager: callback done for scannerId - 2 status - 0
+12-02 15:00:13.367  9783  9843 D BtGatt.ScanManager: configureRegularScanParams() - queue=2
+12-02 15:00:13.367  9783  9843 D BtGatt.ScanManager: apply scan timeout (300000)to scannerId 2
+12-02 15:00:13.368  9783  9849 D BtGatt.GattService: registerScanner() - UUID=6c10e510-977d-4504-a952-0bc632ef500f
+12-02 15:00:13.368  9783  9849 I bt_stack: [INFO:le_scanning_manager.cc(155)] RegisterScanner in shim layer
+12-02 15:00:13.375  9783  9831 D BtGatt.GattService: onScannerRegistered() - UUID=6c10e510-977d-4504-a952-0bc632ef500f, scannerId=3, status=0
+12-02 15:00:13.375  5175  5560 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=3 mScannerId=0
+12-02 15:00:13.377  9783  9849 D BtGatt.GattService: start scan with filters
+12-02 15:00:13.379  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:13.380  9783  9849 D BtGatt.GattService: enforcePrivilegedPermissionIfNeeded([BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=null, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=0000fe2c-0000-1000-8000-00805f9b34fb, mServiceData=[-4, 18, -114], mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=-1, mAdvertisingData=null, mAdvertisingDataMask=null, mTransportBlockFilter=null], BluetoothLeScanFilter [mDeviceName=null, mDeviceAddress=null, mUuid=0000fe2c-0000-1000-8000-00805f9b34fb, mUuidMask=null, mServiceSolicitationUuid=null, mServiceSolicitationUuidMask=null, mServiceDataUuid=null, mServiceData=null, mServiceDataMask=null, mManufacturerId=-1, mManufacturerData=null, mManufacturerDataMask=null, mAdvertisingDataType=9, mAdvertisingData=[95, 66, 75, 79, 0], mAdvertisingDataMask=[-1, -1, -1, -1, 0], mTransportBlockFilter=null]])
+12-02 15:00:13.391  5175  5299 I NearbyDiscovery: FastPairScanner: Starting LOW_LATENCY_SCANNING scan for 6 seconds [CONTEXT service_id=265 ]
+12-02 15:00:13.394  9783  9827 I bluetooth: packages/modules/Bluetooth/system/gd/hci/le_scanning_manager.cc:1369 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER, status UNKNOWN_CONNECTION
+12-02 15:00:13.398  9783  9849 D BtGatt.ScanManager: startScan()  [ScanClient scanModeApp -1 scanModeUsed -1 [appScanStats com.google.uid.shared:10132]]
+12-02 15:00:13.399  9783  9849 D ActivityAttributionService: notifyActivityAttributionInfo UID=1002 packageName=com.google.android.bluetooth deviceAddress=no_active_device_address
+12-02 15:00:13.399  9783  9849 I bt_btif : packages/modules/Bluetooth/system/btif/src/bluetooth.cc:829 get_profile_interface: get_profile_interface: id = activity_attribution
+12-02 15:00:13.399  9783  9843 D BtGatt.ScanManager: handling starting scan
+12-02 15:00:13.399  5175  5667 I NearbySharing: Started scanning for FastInitiation with mode: SCAN_MODE_OPPORTUNISTIC [CONTEXT service_id=194 ]
+12-02 15:00:13.405 10204 10269 I BugleRcsEngine: [81] bscf.run: delay time out, reset attempts 1 and process SIM event
+12-02 15:00:13.412   519   815 I ImeTracker: com.pim.app:36630733: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-02 15:00:13.412   519   815 I ImeTracker: com.pim.app:36630733: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-02 15:00:13.413  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227
+12-02 15:00:13.414  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 15:00:13.414  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.pim.app fieldId=0 fieldName=null extras=null}, false)
+12-02 15:00:13.414  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 15:00:13.414  1497  1497 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
+12-02 15:00:13.419  5175  5667 I NearbySharing: Fast Initiation Scanning has started [CONTEXT service_id=194 ]
+12-02 15:00:13.425   395 12606 D audioserver: FGS Logger Transaction failed
+12-02 15:00:13.425   395 12606 D audioserver: -129
+12-02 15:00:13.426   340   357 E android.hardware.audio@7.1-impl.ranchu: updateSinkMetadata:364 failure: Result::NOT_SUPPORTED
+12-02 15:00:13.464   395   410 D audioserver: FGS Logger Transaction failed
+12-02 15:00:13.464   395   410 D audioserver: -129
+12-02 15:00:13.474  5283  5283 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.auth.cryptauth.cryptauthservice.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-02 15:00:13.474  5283  5283 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.auth.cryptauth.cryptauthservice.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-02 15:00:13.476 10720 10720 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@13a27e6
+12-02 15:00:13.477   519  2153 W InputManager-JNI: Input channel object '2fc4d89 com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:00:13.499 10204 10269 W BugleRcsEngine: [81] bscd.a: (Sim): process intent: android.intent.action.SIM_STATE_CHANGED
+12-02 15:00:13.501 10204 10204 I BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_EXECUTE_QUEUED_CountryCodeDetectorAction elapsedRealTime: 1156168 currentTimeMillis: 1796223613501
+12-02 15:00:13.501 10204 10204 I BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_EXECUTE_QUEUED_SelfParticipantsRefreshAction elapsedRealTime: 1156169 currentTimeMillis: 1796223613501
+12-02 15:00:13.509  4726  4996 I BugleRcsEngine: [82] brnl.h: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-02 15:00:13.516 10204 10269 I BugleRcsEngine: [81] bscd.o: (Sim): Processing an intent
+12-02 15:00:13.517 10204 10269 I BugleRcsEngine: [81] bscd.z: (Sim): Ignoring duplicate SIM state: LOADED
+12-02 15:00:13.517  5175  5667 I NearbySharing: Dismissing HUN as there's no device nearby. [CONTEXT service_id=194 ]
+12-02 15:00:13.517  5175  5667 I NearbySharing: Cancelling in use notification [CONTEXT service_id=194 ]
+12-02 15:00:13.519  5175  5299 I NearbyDiscovery: FastPairHandler: Received action android.intent.action.SCREEN_ON [CONTEXT service_id=265 ]
+12-02 15:00:13.519  5175  5299 I NearbyDiscovery: FastPairScanner: isScreenOn=true, scanWithScreenOff=false, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-02 15:00:13.519  5175  5299 D BluetoothAdapter: isLeEnabled(): ON
+12-02 15:00:13.520  5175  5299 I NearbyDiscovery: FastPairScanner: eventType=SCREEN_ON, intReq=false, scanning=true, scanAllowed=true, bleEnabled=true, bleScanAvailable=false, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-02 15:00:13.521  5175  5264 I NearbyMediums: BluetoothAdapter's name was not set by Nearby Connections, ignoring call to restore default scan mode. [CONTEXT service_id=54 ]
+12-02 15:00:13.525  5175  5667 I NearbySharing: Screen is already unlocked, skipping invalidate [CONTEXT service_id=194 ]
+12-02 15:00:13.526 10204 12665 I BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_BACKGROUND_QUEUED_CountryCodeDetectorAction elapsedRealTime: 1156193 currentTimeMillis: 1796223613526
+12-02 15:00:13.526 10204 12665 I BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_BACKGROUND_QUEUED_SelfParticipantsRefreshAction elapsedRealTime: 1156194 currentTimeMillis: 1796223613526
+12-02 15:00:13.527  5175  5667 I NearbySharing: Screen is already unlocked, skipping invalidate [CONTEXT service_id=194 ]
+12-02 15:00:13.530  5175  5264 I NearbyMediums: BluetoothAdapter's name was not set by Nearby Connections, ignoring call to restore device name [CONTEXT service_id=54 ]
+12-02 15:00:13.541   826   868 D SplashScreenView: Build android.window.SplashScreenView{d0be073 V.E...... ......ID 0,0-0,0}
+12-02 15:00:13.541   826   868 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-02 15:00:13.541   826   868 D SplashScreenView: Branding: view: android.view.View{863cb30 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-02 15:00:13.543 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: PAUSED
+12-02 15:00:13.543 10656 10656 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:13.569   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:13.574 10204 12670 I Bugle   : CountryCodeDetector: updateMainDeviceCountry from default subscription network country. detected country: us
+12-02 15:00:13.574 10204 12670 I BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_RESPONSE_QUEUED_CountryCodeDetectorAction elapsedRealTime: 1156241 currentTimeMillis: 1796223613574
+12-02 15:00:13.577 10204 12670 I BugleDataModel: ParticipantRefresh: ContactContentObserver created
+12-02 15:00:13.578 10204 12670 I BugleDataModel: ParticipantFullRefresh: Start participant refresh. refreshMode: SELF_ONLY
+12-02 15:00:13.579 10204 10243 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of bdxy@1fc32d7
+12-02 15:00:13.584 10204 12670 I BugleDataModel: SubscriptionsTracker#refreshSelfParticipantList([1])
+12-02 15:00:13.623 10720 10737 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-02 15:00:13.731  1562  1562 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.USER_PRESENT flg=0x24200010 }
+12-02 15:00:13.800   519   536 W ziparchive: Unable to open '/data/app/~~f4p3VB-wHKlPjMVnE8ce2Q==/com.pim.app.test-7LYAq4NZfcTlzZpo59HpeA==/base.dm': No such file or directory
+12-02 15:00:13.802   519   536 I ActivityTaskManager: Displayed com.pim.app.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +270ms
+12-02 15:00:13.808 10204 12670 I Bugle   : CountryCodeDetector: updateMainDeviceCountry from default subscription network country. detected country: us
+12-02 15:00:13.812  1666  2382 I BistoSettingsListener: listener created
+12-02 15:00:13.818   519  1584 W AppSearchIcing: icing-search-engine.cc:283: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-02 15:00:13.819   398   398 I BpBinder: onLastStrongRef automatically unlinking death recipients:
+12-02 15:00:13.819  1083  2142 D OneSearchSuggestProvider: Created the binder channel successfully for end point service =com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService , mChannel=z1{delegate=s1{logId=1013, target=directaddress:///AndroidComponentAddress%5BIntent%20%7B%20act=grpc.io.action.BIND%20cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService%20%7D%5D}} , mOneSearchConnection=X1.T@9a5c7b2
+12-02 15:00:13.822 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: STOPPED
+12-02 15:00:13.822 10656 10656 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=com.pim.app.recording.RecordingProbeActivity@25b2b58
+12-02 15:00:13.835  1666  1666 I A       : Created gRPC endpoint to "search" for service class com.google.android.apps.search.googleapp.search.suggest.plugins.onesearch.server.OneSearchSuggestService
+12-02 15:00:13.844 10656 10656 D LifecycleMonitor: Lifecycle status change: com.pim.app.recording.RecordingProbeActivity@25b2b58 in: DESTROYED
+12-02 15:00:13.845 10656 10656 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-02 15:00:13.847  1555  2010 I AiAiEcho: Predicting[0]:
+12-02 15:00:13.847  1555  2010 I AiAiEcho: EchoTargets:
+12-02 15:00:13.847  1555  2010 I AiAiEcho: Filtered by AiAi flag check:
+12-02 15:00:13.847  1555  2010 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-02 15:00:13.848  1555  2010 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-02 15:00:13.854 10656 10679 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.junit4.EspressoLink@e8fdee6]
+12-02 15:00:13.855 10656 10656 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@d334f9e
+12-02 15:00:13.872  1666  2555 I A       : Using proto config with mendel
+12-02 15:00:13.873  1666  2555 I A       : Using proto config with mendel
+12-02 15:00:13.884   519  2660 W InputManager-JNI: Input channel object 'd4881da com.pim.app/com.pim.app.recording.RecordingProbeActivity (client)' was disposed without first being removed with the input manager!
+12-02 15:00:13.897 10656 10679 I TestRunner: finished: backgroundRecordingWhoKeepsAppendingAfterUnlockIsOneUserRecording(com.pim.app.recording.RecordingCaptureTest)

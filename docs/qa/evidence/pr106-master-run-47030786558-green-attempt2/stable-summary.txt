@@ -1,0 +1,16 @@
+artifact_id=15687993824
+artifact_name=instrumented-test-reports-47030786558
+artifact_bytes=1566846
+artifact_sha256=ab298836651b30d30d609582232d64cb7ec1de48229da7ce09b2085921552f63
+xml_path=extracted/outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 14-_app-.xml
+xml_bytes=37208
+xml_sha256=8339a73b6b71121ca57a80824c95409a7481137f8b552706c4b9397d8d3ed26e
+tests=250
+passed=224
+skipped=26
+failures=0
+errors=0
+time=314.122
+timestamp=2026-12-03T05:17:17
+named_pass=com.pim.app.notes.A10ListStateAcceptanceTest#secondRefreshFailureKeepsLongListOrderAndVisibleAnchor time=1.691
+named_pass=com.pim.app.notes.NoteA03StorageRecoveryUiTest#atomicReplacementWindowIsReportedAndSamePageRetryCommitsNewRevision time=4.76

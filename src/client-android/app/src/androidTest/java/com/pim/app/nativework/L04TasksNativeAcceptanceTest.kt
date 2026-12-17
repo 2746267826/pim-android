@@ -678,8 +678,16 @@ class L04TasksNativeAcceptanceTest {
         condition: () -> Boolean,
     ) = compose.awaitCondition(description, timeoutMs, condition)
 
-    private fun awaitTextDisplayed(text: String, substring: Boolean = false) =
-        compose.awaitTextDisplayed(text, substring)
+    private fun awaitTextDisplayed(text: String, substring: Boolean = false) {
+        try {
+            compose.awaitTextDisplayed(text, substring)
+        } catch (failure: AssertionError) {
+            throw AssertionError(
+                "text displayed: $text | ${uiProbeDump()} | ${recordedGetsDump()}",
+                failure,
+            )
+        }
+    }
 
     private fun awaitDialogOpen() = compose.awaitDialogOpen()
 

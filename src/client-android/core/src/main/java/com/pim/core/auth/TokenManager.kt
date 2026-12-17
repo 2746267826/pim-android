@@ -114,6 +114,11 @@ class TokenManager(
      */
     fun sessionIdentityGeneration(): Long = synchronized(lock) { identityGeneration.value }
 
+    /** A late login must not replace a session chosen while its request was in flight. */
+    internal fun saveLoginIfCurrent(generation: Long, save: () -> Boolean): Boolean? = synchronized(lock) {
+        if (identityGeneration.value == generation) save() else null
+    }
+
     override fun save(
         accessToken: String,
         refreshToken: String,

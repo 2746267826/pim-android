@@ -74,6 +74,36 @@ class ServerBoundLoginCoordinatorTest {
     }
 
     @Test
+    fun delayedLoginCannotReplaceAccountChosenWhileTransportWasBusy() = runBlocking {
+        val tokens = tokenManager()
+        val settings = ServerSettingsStore(context, tokens)
+        settings.setBaseUrl(SERVER_A_URL)
+        val bob = "22222222-2222-4222-8222-222222222222"
+        val transport = ServerBoundLoginTransport { server, _ ->
+            assertTrue(tokens.saveOwned("new-access", "new-refresh", Long.MAX_VALUE, server, bob, "Bob"))
+            successfulResponse()
+        }
+        val result = ServerBoundLoginCoordinator(settings, tokens, transport).login("alice", "secret")
+        assertEquals(ServerBoundLoginResult.StaleServer, result)
+        assertEquals(bob, tokens.snapshot().ownerId)
+    }
+
+    @Test
+    fun changingServerAndComingBackStillInvalidatesThePreviousLogin() = runBlocking {
+        val tokens = tokenManager()
+        val settings = ServerSettingsStore(context, tokens)
+        settings.setBaseUrl(SERVER_A_URL)
+        val transport = ServerBoundLoginTransport { _, _ ->
+            settings.setBaseUrl(SERVER_B_URL)
+            settings.setBaseUrl(SERVER_A_URL)
+            successfulResponse()
+        }
+        val result = ServerBoundLoginCoordinator(settings, tokens, transport).login("alice", "secret")
+        assertEquals(ServerBoundLoginResult.StaleServer, result)
+        assertNull(tokens.snapshot().tokens)
+    }
+
+    @Test
     fun responseIsSavedWhenCapturedServerRemainsCurrent() = runBlocking {
         val tokenManager = tokenManager()
         val settings = ServerSettingsStore(context, tokenManager)

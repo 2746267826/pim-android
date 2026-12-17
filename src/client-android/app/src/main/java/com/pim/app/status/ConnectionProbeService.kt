@@ -32,9 +32,13 @@ class ConnectionProbeService(
     private val probeMutex = Mutex()
 
     override suspend fun probe(serverUrl: String): ConnectionProbeResult =
-        probeMutex.withLock { probeLocked(serverUrl) }
+        probeMutex.withLock { probeLocked(serverUrl, nativeOnly = false) }
 
-    private suspend fun probeLocked(serverUrl: String): ConnectionProbeResult {
+    /** Native sign-in needs the anonymous API capability check only. */
+    suspend fun probeNativeServer(serverUrl: String): ConnectionProbeResult =
+        probeMutex.withLock { probeLocked(serverUrl, nativeOnly = true) }
+
+    private suspend fun probeLocked(serverUrl: String, nativeOnly: Boolean): ConnectionProbeResult {
         val progress = ProbeProgress(checkedAtUtcMillis = wallClockMillis())
         val urlStartedAt = monotonicNanos()
         val endpoints = try {
@@ -86,6 +90,8 @@ class ConnectionProbeService(
                 safeMessage = "服务器缺少移动端逐项确认能力"
             )
         }
+
+        if (nativeOnly) return progress.result(outcome = ConnectionProbeOutcome.Reachable)
 
         if (!tokenSource.currentAccessToken(serverUrl).isNullOrBlank()) {
             execute(

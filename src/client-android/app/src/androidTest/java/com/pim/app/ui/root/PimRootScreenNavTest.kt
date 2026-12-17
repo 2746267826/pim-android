@@ -93,7 +93,9 @@ class PimRootScreenNavTest {
 
         pressBack()
 
-        composeTestRule.onNodeWithTag("pim-more-status").assertIsDisplayed()
+        composeTestRule.onNodeWithText("全局搜索、原生工作台、文件、日程、定位、轨迹和设备状态")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pim-more-status").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -106,7 +108,9 @@ class PimRootScreenNavTest {
 
         pressBack()
 
-        composeTestRule.onNodeWithTag("pim-more-files").assertIsDisplayed()
+        composeTestRule.onNodeWithText("全局搜索、原生工作台、文件、日程、定位、轨迹和设备状态")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pim-more-files").performScrollTo().assertIsDisplayed()
     }
 }
 

@@ -177,9 +177,9 @@ class AppMaintenanceDualServerTest {
         // 再进入维护页核对 A 版本与下载入口——先证明 A 状态真实存在。
         awaitUpdateStatus(UpdateStatus.UpdateAvailable, "A 检查终态")
         openMaintenancePage()
-        compose.onNodeWithTag("maintenance-latest-version").assertIsDisplayed()
-        compose.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
-        compose.onNodeWithTag("maintenance-open-download").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-latest-version").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("最新版本：2999.01.9999").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-open-download").performScrollTo().assertIsDisplayed()
 
         // 返回设置页正式改地址并保存（真实输入框路径）：A 完整地址 → B 完整地址（不同端口）。
         compose.onNodeWithTag("maintenance-back").performClick()
@@ -202,7 +202,7 @@ class AppMaintenanceDualServerTest {
             version = null, url = null, trustedAt = null, hasUpdate = false)
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
-        compose.onNodeWithTag("maintenance-status-failed").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-status-failed").performScrollTo().assertIsDisplayed()
 
         // 实收证据：A 恰好收到建立可信结果的那 1 次、B 收到失败检查至少 1 次，
         // 且两台都是真实的 /api/client/shell/latest（计数在各自 Dispatcher 内累加）。
@@ -251,8 +251,8 @@ class AppMaintenanceDualServerTest {
         assertHolds("释放 A 后 B 仍检查中", checking = true, status = UpdateStatus.Checking,
             version = null, url = null, trustedAt = null, hasUpdate = false)
         assertNull("释放 A 后不得残留 A 错误", viewModel.updateState.value.error)
-        compose.onNodeWithTag("maintenance-check-update").assertIsNotEnabled()
-        compose.onNodeWithTag("maintenance-checking").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-check-update").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("maintenance-checking").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
         viewModel.observeUpdateResultHandledForTest(null)
@@ -265,7 +265,7 @@ class AppMaintenanceDualServerTest {
         val currentVersion = viewModel.state.value.appVersion
         awaitTerminalB(currentVersion)
         openMaintenancePage()
-        compose.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-status-up-to-date").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
 
         // 实收证据：A 恰好 1 次、B 至少 1 次，路径均为真实的 /api/client/shell/latest。

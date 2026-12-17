@@ -118,7 +118,7 @@ class SettingsNavigationTest {
             compose.onNodeWithTag(entry.detailTag).assertIsDisplayed()
             compose.onNodeWithTag("settings-detail-title").assertTextEquals(entry.title)
             entry.contentTag?.let { compose.onNodeWithTag(it).assertExists() }
-            entry.contentText?.let { compose.onNodeWithText(it, substring = true).assertExists() }
+            entry.contentText?.let { compose.onNodeWithText(it, substring = false).assertExists() }
             if (entry.title == "应用维护") {
                 compose.onNodeWithTag("maintenance-reset-defaults").performScrollTo().performClick()
                 compose.onNodeWithText("确定恢复采集、网络和日志的默认设置吗？服务器地址和登录状态将保留。")

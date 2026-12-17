@@ -3,7 +3,7 @@ package com.pim.app.nativework
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -615,7 +615,7 @@ class L04TasksNativeAcceptanceTest {
 
         compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
         awaitTextDisplayed("共 90 项，已加载 90 项", substring = true)
-        compose.onNodeWithTag("native-task-load-more").assertDoesNotExist()
+        compose.onAllNodesWithTag("native-task-load-more").assertCountEquals(0)
         assertTrue(
             "the invalidated second-page request must be followed by a fresh first-page read",
             taskListGets().takeLast(2).map { it.query["page"]?.singleOrNull() } == listOf("2", "1"),

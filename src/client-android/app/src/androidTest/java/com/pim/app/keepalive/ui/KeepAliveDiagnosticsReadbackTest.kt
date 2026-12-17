@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -104,6 +105,11 @@ class KeepAliveDiagnosticsReadbackTest {
                 guidance, checker, health, logs)
             activity.setContent { PimTheme { SettingsScreen(keepAliveViewModel = model) } }
         }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("settings-entry-background-running")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-entry-background-running").performScrollTo().performClick()
     }
 
     @After fun tearDown() {

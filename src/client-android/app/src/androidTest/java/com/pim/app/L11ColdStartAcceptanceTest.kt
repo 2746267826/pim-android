@@ -15,6 +15,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -187,7 +188,7 @@ class L11ColdStartAcceptanceTest {
             compose.onAllNodes(androidx.compose.ui.test.hasTestTag("settings-appearance"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("settings-appearance").performClick()
+        compose.onNodeWithTag("settings-appearance").performScrollTo().performClick()
         compose.onNodeWithTag("appearance-root").assertIsDisplayed()
     }
 

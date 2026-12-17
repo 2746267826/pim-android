@@ -1,10 +1,10 @@
 package com.pim.app.ui.settings
 
-import com.pim.app.BuildConfig
-
+import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -21,20 +21,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -42,7 +42,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -55,11 +54,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -68,25 +68,29 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.pim.app.keepalive.ui.ColorOsGuidanceScreen
+import com.pim.app.keepalive.ui.KeepAliveSection
+import com.pim.app.keepalive.ui.KeepAliveSectionReadState
+import com.pim.app.keepalive.ui.KeepAliveSectionState
+import com.pim.app.keepalive.ui.KeepAliveViewModel
+import com.pim.app.mute.ui.EventMuteSection
+import com.pim.app.mute.ui.EventMuteSectionState
+import com.pim.app.mute.ui.EventMuteViewModel
 import com.pim.app.settings.TrackingPresetCatalog
-import com.pim.app.status.StatusDisplayText
 import com.pim.app.status.CollectionPermissionAccess
 import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.PolicyTransitionDisplay
+import com.pim.app.status.StatusDisplayText
 import com.pim.app.status.StatusPermissionNavigator
-import com.pim.app.ui.permissions.DND_ACCESS_ISSUE_CODE
-import com.pim.app.ui.status.formatPolicyTransition
-import com.pim.app.keepalive.ui.ColorOsGuidanceScreen
-import com.pim.app.keepalive.ui.KeepAliveSection
-import com.pim.app.mute.ui.EventMuteSection
-import com.pim.app.mute.ui.EventMuteViewModel
-import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.ui.components.PimSection
+import com.pim.app.ui.permissions.DND_ACCESS_ISSUE_CODE
 import com.pim.app.ui.permissions.permissionSettingRows
+import com.pim.app.ui.status.StatusCenterScreen
+import com.pim.app.ui.status.formatPolicyTransition
 import com.pim.app.ui.status.repeatConnectionProbePolling
 import com.pim.app.ui.theme.AppearanceMode
 import kotlinx.coroutines.CancellationException
@@ -94,6 +98,39 @@ import timber.log.Timber
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+internal enum class SettingsPage(val key: String, val title: String) {
+    Home("home", "设置"),
+    RuntimeStatus("runtime-status", "运行状态"),
+    LocationCollection("location-collection", "位置采集"),
+    SyncNetwork("sync-network", "同步与网络"),
+    BackgroundRunning("background-running", "后台运行"),
+    EventMute("event-mute", "日程静音"),
+    Permissions("permissions", "权限"),
+    LogsDiagnostics("logs-diagnostics", "日志与诊断"),
+    AccountServer("account-server", "账号与服务器"),
+    AiAsr("ai-asr", "AI 与 ASR"),
+    DataSources("data-sources", "数据来源"),
+    LocalModels("local-models", "本机模型与处理"),
+    Appearance("appearance", "外观"),
+    Maintenance("maintenance", "应用维护");
+
+    val entryTag: String
+        get() = when (this) {
+            Appearance -> "settings-appearance"
+            Maintenance -> "settings-app-maintenance"
+            Home -> "settings-root"
+            else -> "settings-entry-" + key
+        }
+
+    val detailTag: String
+        get() = "settings-detail-" + key
+
+    companion object {
+        fun fromKey(key: String): SettingsPage = entries.firstOrNull { it.key == key } ?: Home
+        val homeEntries = entries.filter { it != Home }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -113,6 +150,7 @@ fun SettingsScreen(
     eventMuteViewModel: EventMuteViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val keepAliveState by keepAliveViewModel.sectionState.collectAsStateWithLifecycle()
     val guidanceState by keepAliveViewModel.guidanceState.collectAsStateWithLifecycle()
     val eventMuteState by eventMuteViewModel.sectionState.collectAsStateWithLifecycle()
@@ -122,26 +160,51 @@ fun SettingsScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
-    var showAppearance by rememberSaveable { mutableStateOf(false) }
-    // WO-L12-DEVICE-UPDATE：设置列表进入「应用维护」二级页（与外观同款页面模式）；
-    // 检查任务挂在 ViewModel 上，离开维护页后继续，返回恢复同一结果。
-    var showMaintenance by rememberSaveable { mutableStateOf(false) }
+    var openPolicyHistoryOnDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var pageKey by rememberSaveable { mutableStateOf(SettingsPage.Home.key) }
+    val page = SettingsPage.fromKey(pageKey)
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scrollState = rememberScrollState()
+    val detailScrollState = rememberSaveable(
+        pageKey,
+        saver = ScrollState.Saver,
+    ) {
+        ScrollState(0)
+    }
+    val homeScrollState = rememberScrollState()
     val policyHistoryRequester = remember { BringIntoViewRequester() }
 
-    BackHandler(enabled = showAppearance) { showAppearance = false }
-    BackHandler(enabled = showMaintenance) { showMaintenance = false }
+    BackHandler(
+        enabled = page != SettingsPage.Home ||
+            showGuidance ||
+            showResetDialog ||
+            state.showClearDiagnosticsConfirmation,
+    ) {
+        when {
+            showGuidance -> showGuidance = false
+            showResetDialog -> showResetDialog = false
+            state.showClearDiagnosticsConfirmation -> {
+                if (!state.isBusy) viewModel.dismissClearDiagnosticsConfirmation()
+            }
+            page != SettingsPage.Home -> pageKey = SettingsPage.Home.key
+        }
+    }
 
     // REQ-3（D-10）：从状态页告警的动作按钮进来时，把「策略切换历史」板块滚进视野。
-    LaunchedEffect(scrollToPolicyTransitionHistory) {
-        if (scrollToPolicyTransitionHistory) {
-            // 等首帧：requester 要挂到节点上之后才能 bringIntoView。
+    LaunchedEffect(scrollToPolicyTransitionHistory, openPolicyHistoryOnDiagnostics) {
+        if (scrollToPolicyTransitionHistory || openPolicyHistoryOnDiagnostics) {
+            pageKey = SettingsPage.LogsDiagnostics.key
+        }
+    }
+    LaunchedEffect(scrollToPolicyTransitionHistory, openPolicyHistoryOnDiagnostics, page) {
+        if ((scrollToPolicyTransitionHistory || openPolicyHistoryOnDiagnostics) &&
+            page == SettingsPage.LogsDiagnostics
+        ) {
             withFrameNanos { }
             withFrameNanos { }
             runCatching { policyHistoryRequester.bringIntoView() }
-            onPolicyTransitionHistoryScrolled()
+            if (scrollToPolicyTransitionHistory) onPolicyTransitionHistoryScrolled()
+            if (openPolicyHistoryOnDiagnostics) openPolicyHistoryOnDiagnostics = false
         }
     }
 
@@ -193,26 +256,6 @@ fun SettingsScreen(
         return
     }
 
-    if (showAppearance) {
-        AppearanceScreen(
-            appearance = appearance,
-            saveError = appearanceSaveError,
-            onSelect = onAppearanceChange,
-            onBack = { showAppearance = false },
-            modifier = modifier,
-        )
-        return
-    }
-
-    if (showMaintenance) {
-        AppMaintenanceScreen(
-            viewModel = viewModel,
-            onBack = { showMaintenance = false },
-            modifier = modifier,
-        )
-        return
-    }
-
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
@@ -232,6 +275,53 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+
+    if (page == SettingsPage.Appearance) {
+        AppearanceScreen(
+            appearance = appearance,
+            saveError = appearanceSaveError,
+            onSelect = onAppearanceChange,
+            onBack = { pageKey = SettingsPage.Home.key },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (page == SettingsPage.Maintenance) {
+        AppMaintenanceScreen(
+            viewModel = viewModel,
+            onBack = { pageKey = SettingsPage.Home.key },
+            modifier = modifier,
+            onResetDefaults = { showResetDialog = true },
+        )
+        return
+    }
+
+    if (page == SettingsPage.RuntimeStatus) {
+        RuntimeStatusSettingsPage(
+            onBack = { pageKey = SettingsPage.Home.key },
+            onOpenDiagnostics = {
+                openPolicyHistoryOnDiagnostics = true
+                pageKey = SettingsPage.LogsDiagnostics.key
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (page == SettingsPage.Home) {
+        SettingsHomeList(
+            state = state,
+            appearance = appearance,
+            keepAliveState = keepAliveState,
+            eventMuteState = eventMuteState,
+            updateState = updateState,
+            scrollState = homeScrollState,
+            onOpen = { pageKey = it.key },
+            modifier = modifier,
+        )
+        return
     }
 
     if (state.showClearDiagnosticsConfirmation) {
@@ -272,43 +362,28 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .testTag("settings-root")
-            .verticalScroll(scrollState)
+            .testTag(page.detailTag)
+            .verticalScroll(detailScrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("设置", style = MaterialTheme.typography.titleLarge)
-
-        PimSection("外观") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showAppearance = true }
-                    .testTag("settings-appearance")
-                    .padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("外观")
-                    Text(
-                        text = appearance.appearanceLabel(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    Icons.Default.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        TextButton(
+            onClick = { pageKey = SettingsPage.Home.key },
+            modifier = Modifier.testTag("settings-detail-back"),
+        ) {
+            Text("返回设置")
         }
+        Text(
+            text = page.title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.testTag("settings-detail-title"),
+        )
 
-        PimSection("API 地址") {
+        if (page == SettingsPage.AccountServer) PimSection("API 地址") {
             OutlinedTextField(
                 value = state.apiAddress,
                 onValueChange = viewModel::updateApiAddress,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("settings-api-address-field"),
                 label = { Text("API 地址") },
                 placeholder = { Text("https://pim.example.com/api/v1/") },
                 singleLine = true,
@@ -347,7 +422,7 @@ fun SettingsScreen(
             }
         }
 
-        PimSection("账号") {
+        if (page == SettingsPage.AccountServer) PimSection("账号") {
             if (state.isLoggedIn) {
                 Text("当前状态：已登录", color = MaterialTheme.colorScheme.primary)
                 OutlinedButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth()) {
@@ -387,7 +462,7 @@ fun SettingsScreen(
             state.loginStatus?.let { Text(it) }
         }
 
-        PimSection("持续采集") {
+        if (page == SettingsPage.LocationCollection) PimSection("持续采集") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -407,7 +482,7 @@ fun SettingsScreen(
             state.collectionStatus?.let { Text(it) }
         }
 
-        PimSection("高频冲刺") {
+        if (page == SettingsPage.LocationCollection) PimSection("高频冲刺") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -435,7 +510,7 @@ fun SettingsScreen(
             )
         }
 
-        PimSection("采集预设") {
+        if (page == SettingsPage.LocationCollection) PimSection("采集预设") {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -450,7 +525,7 @@ fun SettingsScreen(
             }
         }
 
-        PimSection("高级参数") {
+        if (page == SettingsPage.LocationCollection) PimSection("高级参数") {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable { advancedExpanded = !advancedExpanded },
                 verticalAlignment = Alignment.CenterVertically
@@ -524,7 +599,7 @@ fun SettingsScreen(
             }
         }
 
-        PimSection("网络") {
+        if (page == SettingsPage.SyncNetwork) PimSection("网络") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -536,9 +611,14 @@ fun SettingsScreen(
                     onCheckedChange = viewModel::setSyncOnUnmeteredOnly
                 )
             }
+            Text(
+                text = "此开关只作用于位置和使用情况采集上传。笔记与文件在有网络时自动同步，录音材料保留在本机并在有网络时上传。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
-        PimSection("日志") {
+        if (page == SettingsPage.LogsDiagnostics) PimSection("日志") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -571,7 +651,7 @@ fun SettingsScreen(
             }
         }
 
-        PimSection("诊断") {
+        if (page == SettingsPage.LogsDiagnostics) PimSection("诊断") {
             if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 OutlinedButton(onClick = {
                     context.startActivity(Intent().setClassName(context.packageName, "com.pim.app.recording.RecordingProbeActivity"))
@@ -617,13 +697,13 @@ fun SettingsScreen(
         }
 
         // WO-ANDROID-POLICY-TRANSITION-20260928 REQ-5：位置在「诊断」板块**之后**（D-3 / AC-5.6）。
-        PolicyTransitionHistorySection(
+        if (page == SettingsPage.LogsDiagnostics) PolicyTransitionHistorySection(
             state = state,
             onExpandPolicyHistory = viewModel::expandPolicyTransitionHistory,
             modifier = Modifier.bringIntoViewRequester(policyHistoryRequester)
         )
 
-        KeepAliveSection(
+        if (page == SettingsPage.BackgroundRunning) KeepAliveSection(
             state = keepAliveState,
             onRetry = keepAliveViewModel::refresh,
             onToggleEnabled = keepAliveViewModel::setEnabled,
@@ -639,7 +719,7 @@ fun SettingsScreen(
         // 工单 04（E3.4）：日程静音的设备级开关与权限状态，紧跟在保活分区之后。
         // 与保活分区的关系：保活负责「进程活着 + 闹钟准时」，本分区负责「要不要按日程静音」，
         // 两个开关互不联动（关闭本分区不影响保活，反之亦然）。
-        EventMuteSection(
+        if (page == SettingsPage.EventMute) EventMuteSection(
             state = eventMuteState,
             onToggleFollowRule = eventMuteViewModel::setFollowRuleEnabled,
             onOpenDoNotDisturbSettings = {
@@ -653,7 +733,7 @@ fun SettingsScreen(
             onRefreshPlan = eventMuteViewModel::refreshPlan
         )
 
-        SettingsPermissionSection(
+        if (page == SettingsPage.Permissions) SettingsPermissionSection(
             permissions = state.permissions,
             failedIssueCode = failedPermissionIssue,
             onOpenPermission = { issueCode, access ->
@@ -661,102 +741,145 @@ fun SettingsScreen(
             }
         )
 
-        PimSection("恢复默认") {
-            OutlinedButton(
-                onClick = { showResetDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Restore, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text("恢复默认设置")
+
+        if (page == SettingsPage.AiAsr || page == SettingsPage.DataSources || page == SettingsPage.LocalModels) {
+            PimSection("当前状态") {
+                Text(
+                    when (page) {
+                        SettingsPage.AiAsr -> "当前 Android 原生设置尚未接入服务器共享模型、个人处理偏好和 ASR 路由配置。"
+                        SettingsPage.DataSources -> "当前 Android 原生设置尚未接入 Microsoft 与 Google Drive 的账号授权流程。"
+                        else -> "当前 Android 原生设置尚未接入本机模型、ASR 运行时和处理状态管理。"
+                    }
+                )
             }
         }
 
-        PimSection("关于 PIM") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("关于 PIM")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${BuildConfig.DISPLAY_VERSION} (${state.appVersion})")
-                    IconButton(onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("PIM version", "PIM ${BuildConfig.DISPLAY_VERSION} / ${state.appVersion} sha=${state.gitSha}"))
-                    }) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = "复制版本信息")
-                    }
-                }
-            }
-            // WO-L12-DEVICE-UPDATE：检查更新收敛到「应用维护」页（保留当前版本与上次
-            // 可信结果、可合并重复请求）；这里只放入口并显示紧凑终态，失败不打断当前操作。
-            val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    }
+}
+
+@Composable
+private fun SettingsHomeList(
+    state: SettingsUiState,
+    appearance: AppearanceMode,
+    keepAliveState: KeepAliveSectionState,
+    eventMuteState: EventMuteSectionState,
+    updateState: UpdateUiState,
+    scrollState: ScrollState,
+    onOpen: (SettingsPage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(scrollState)
+            .padding(16.dp)
+            .testTag("settings-root"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("设置", style = MaterialTheme.typography.titleLarge)
+        SettingsPage.homeEntries.forEachIndexed { index, page ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { showMaintenance = true }
-                    .testTag("settings-app-maintenance")
-                    .padding(vertical = 10.dp),
+                    .clickable { onOpen(page) }
+                    .padding(vertical = 12.dp)
+                    .testTag(page.entryTag),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Icon(page.settingsIcon(), contentDescription = page.title, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
-                    Text("应用维护")
+                    Text(page.title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = when (updateState.status) {
-                            UpdateStatus.Checking -> "正在检查更新…"
-                            UpdateStatus.UpToDate -> "已是最新版本"
-                            UpdateStatus.UpdateAvailable -> "发现新版 v${updateState.latestVersion}"
-                            UpdateStatus.NoApplicableRelease -> "暂未获取到适用版本"
-                            UpdateStatus.Failed -> "检查失败，可进入查看上次可信结果"
-                            UpdateStatus.NotChecked -> "查看版本与检查更新"
-                        },
+                        settingsEntrySummary(page, state, appearance, keepAliveState, eventMuteState, updateState),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("settings-maintenance-subtitle"),
                     )
                 }
-                Icon(
-                    Icons.Default.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
             }
-            state.latestVersion?.let {
-                Text(
-                    text = "最新版本：$it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            state.updateCheckedAt?.let {
-                Text(
-                    text = "检查时间：$it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            state.updateError?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            // 终态文案只认显式状态：无适用发布（latestVersion 为空）不得显示成「已是最新」。
-            if (updateState.status == UpdateStatus.UpToDate) {
-                Text(
-                    text = "已是最新版本",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            if (index < SettingsPage.homeEntries.lastIndex) Divider()
         }
-
-        // 原「发现新版」Snackbar 下载入口已收敛到应用维护页：下载动作只在维护页
-        // 显式点击后发起，避免设置页后台自动检查结果直接跳浏览器；失败/检查中同样
-        // 不打断设置页的其他操作（自动检查失败不打断当前操作）。
     }
+}
+
+private fun SettingsPage.settingsIcon(): ImageVector = when (this) {
+    SettingsPage.RuntimeStatus, SettingsPage.LogsDiagnostics, SettingsPage.AiAsr -> Icons.Default.Info
+    SettingsPage.LocationCollection -> Icons.Default.LocationOn
+    SettingsPage.SyncNetwork, SettingsPage.DataSources -> Icons.Default.CloudSync
+    SettingsPage.EventMute -> Icons.Default.Notifications
+    SettingsPage.Permissions -> Icons.Default.Security
+    else -> Icons.Default.Settings
+}
+
+@Composable
+private fun RuntimeStatusSettingsPage(
+    onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag(SettingsPage.RuntimeStatus.detailTag),
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.testTag("settings-runtime-back")) {
+            Text("返回设置")
+        }
+        Text(
+            text = SettingsPage.RuntimeStatus.title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("settings-detail-title"),
+        )
+        StatusCenterScreen(
+            modifier = Modifier.weight(1f),
+            onOpenSettings = onBack,
+            onOpenPolicyTransitionHistory = onOpenDiagnostics,
+        )
+    }
+}
+
+private fun settingsEntrySummary(
+    page: SettingsPage,
+    state: SettingsUiState,
+    appearance: AppearanceMode,
+    keepAliveState: KeepAliveSectionState,
+    eventMuteState: EventMuteSectionState,
+    updateState: UpdateUiState,
+): String = when (page) {
+    SettingsPage.RuntimeStatus -> "查看服务连接、采集与同步状态"
+    SettingsPage.LocationCollection -> if (state.continuousCollectionEnabled) "持续采集已开启" else "持续采集已关闭"
+    SettingsPage.SyncNetwork -> if (state.syncOnUnmeteredOnly) "采集上传仅限非流量网络" else "采集上传使用可用网络"
+    SettingsPage.BackgroundRunning -> when (keepAliveState.readState) {
+        KeepAliveSectionReadState.Loading -> "正在读取后台运行状态"
+        KeepAliveSectionReadState.Failed -> "后台运行状态暂时无法读取"
+        KeepAliveSectionReadState.Loaded -> if (keepAliveState.enabled) "保活已开启" else "保活已关闭"
+    }
+    SettingsPage.EventMute -> if (eventMuteState.followRuleEnabled) "按日程自动静音已开启" else "按日程自动静音已关闭"
+    SettingsPage.Permissions -> {
+        val rows = permissionSettingRows(state.permissions)
+        val granted = rows.count { it.granted }
+        if (rows.isEmpty()) "查看采集所需权限" else granted.toString() + "/" + rows.size + " 项已授权"
+    }
+    SettingsPage.LogsDiagnostics -> if (state.verboseLoggingEnabled) "详细日志已开启" else "日志、诊断和策略历史"
+    SettingsPage.AccountServer -> if (state.isLoggedIn) "已登录 · " + state.apiAddress else state.apiAddress
+    SettingsPage.AiAsr -> "当前版本尚未接入 Android 原生配置"
+    SettingsPage.DataSources -> "当前版本尚未接入 Microsoft 与 Google Drive 账号授权"
+    SettingsPage.LocalModels -> "当前版本尚未接入本机模型与处理状态管理"
+    SettingsPage.Appearance -> appearance.appearanceLabel()
+    SettingsPage.Maintenance -> when (updateState.status) {
+        UpdateStatus.Checking -> "正在检查更新…"
+        UpdateStatus.UpToDate -> "已是最新版本"
+        UpdateStatus.UpdateAvailable -> "发现新版 v" + updateState.latestVersion
+        UpdateStatus.NoApplicableRelease -> "暂未获取到适用版本"
+        UpdateStatus.Failed -> "检查失败，可进入查看上次可信结果"
+        UpdateStatus.NotChecked -> "查看版本与检查更新"
+    }
+    SettingsPage.Home -> ""
 }
 
 @Composable

@@ -10,8 +10,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -329,6 +327,10 @@ class AppMaintenanceDualServerTest {
     private fun openMaintenancePage() {
         // 已在维护页时直接返回；否则从设置列表点入。
         if (compose.onAllNodesWithTag("maintenance-root").fetchSemanticsNodes().isNotEmpty()) return
+        if (compose.onAllNodesWithTag("settings-detail-back").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("settings-detail-back").performClick()
+            compose.waitForIdle()
+        }
         // 底部导航进入设置（如当前在其它目的地）。
         runCatching { compose.onNodeWithTag("pim-nav-settings").performClick() }
         compose.waitForIdle()
@@ -343,15 +345,8 @@ class AppMaintenanceDualServerTest {
             compose.onNodeWithTag("maintenance-back").performClick()
             compose.waitForIdle()
         }
-        // 真实输入框（无 testTag）：以可编辑语义精确定位（标签文本会与区段标题重复匹配两个节点，
-        // 故用 hasSetTextAction + 可编辑文本筛选唯一输入框）→ 清空后输入新地址 → 点「保存」。
-        // 地址框当前值即已确认基址（隔离服务 URL），以该值唯一辨识；同页其它框值各异。
-        // 保存前地址框显示的仍是 A 的完整地址（初始化绑定 A），以该值唯一辨识输入框。
-        val field = compose.onNode(
-            hasSetTextAction() and
-                androidx.compose.ui.test.hasText(serverA.url("/api/v1/").toString()) and
-                hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settings-root"))
-        ).performScrollTo()
+        compose.onNodeWithTag("settings-entry-account-server").performScrollTo().performClick()
+        val field = compose.onNodeWithTag("settings-api-address-field").performScrollTo()
         // 不走 performClick+逐字输入：点击会唤起软键盘并遮住下方「保存」按钮，
         // 后续坐标点击落到键盘上，地址始终未保存（实测状态无重置）。
         // 与同仓登录用例同款：文本替换写值 → 收起键盘 → 再点保存。

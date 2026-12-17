@@ -46,7 +46,6 @@ class RunningStateRestorerTest {
     fun setup() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         app = ApplicationProvider.getApplicationContext()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         prefs = context.getSharedPreferences("restorer_test", Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
         store = TrackingSettingsStore(prefs)
@@ -61,14 +60,8 @@ class RunningStateRestorerTest {
     }
 
     private fun createRestorer(
-        cancelLegacySyncWork: () -> Unit = {
-            val ctx = ApplicationProvider.getApplicationContext<Context>()
-            MobileSyncScheduler(ctx, store).cancelOldWork()
-        },
-        ensurePeriodicSync: () -> Unit = {
-            val ctx = ApplicationProvider.getApplicationContext<Context>()
-            MobileSyncScheduler(ctx, store).ensurePeriodic()
-        },
+        cancelLegacySyncWork: () -> Unit = {},
+        ensurePeriodicSync: () -> Unit = {},
         isServiceRunning: () -> Boolean = { ForegroundLocationService.isRunning() },
         startCollection: () -> Unit = {
             val ctx = ApplicationProvider.getApplicationContext<Context>()
@@ -92,8 +85,11 @@ class RunningStateRestorerTest {
 
     @Test
     fun `collection disabled schedules periodic work and does not start service`() = runTest {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
         store.setContinuousCollectionEnabled(false)
-        val restorer = createRestorer()
+        val restorer = createRestorer(
+            ensurePeriodicSync = { MobileSyncScheduler(app, store).ensurePeriodic() },
+        )
         drainStartedServices()
 
         val result = restorer.ensureRunningState()
@@ -147,8 +143,11 @@ class RunningStateRestorerTest {
 
     @Test
     fun `repeated ensureRunningState leaves single periodic work`() = runTest {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
         store.setContinuousCollectionEnabled(false)
-        val restorer = createRestorer()
+        val restorer = createRestorer(
+            ensurePeriodicSync = { MobileSyncScheduler(app, store).ensurePeriodic() },
+        )
 
         restorer.ensureRunningState()
         restorer.ensureRunningState()

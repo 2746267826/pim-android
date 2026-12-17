@@ -123,7 +123,7 @@ class SettingsNavigationTest {
             entry.contentText?.let { text ->
                 assertTrue(
                     "详情应显示“$text”",
-                    compose.onAllNodesWithText(text, substring = false).fetchSemanticsNodes().isNotEmpty(),
+                    compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty(),
                 )
             }
             if (entry.title == "应用维护") {

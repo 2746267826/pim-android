@@ -2266,11 +2266,11 @@ private fun TaskEditorDialog(
                 if (validation == null && parsedPriority != null) {
                     onSave(
                         NativeTaskDraft(
-                            title = title.trim(),
-                            description = description.trim(),
+                            title = if (title == task?.title) title else title.trim(),
+                            description = if (description == task?.description) description else description.trim(),
                             priority = parsedPriority,
-                            due = parsedDue,
-                            dtStart = parsedStart,
+                            due = if (due == toDateTimeInput(task?.due)) task?.due else parsedDue,
+                            dtStart = if (start == toDateTimeInput(task?.dtStart)) task?.dtStart else parsedStart,
                             taskBookId = taskBookId,
                         )
                     )

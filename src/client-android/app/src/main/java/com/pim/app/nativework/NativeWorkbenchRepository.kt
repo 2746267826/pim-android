@@ -360,7 +360,12 @@ class NativeWorkbenchRepository @Inject constructor(
     suspend fun updateTask(task: TaskResponse, draft: NativeTaskDraft): TaskResponse {
         require(draft.title.isNotBlank()) { "任务标题不能为空" }
         require(draft.priority in taskPriorityRange) { TASK_PRIORITY_ERROR }
-        val result = api.updateTask(task.id, taskUpdateRequest(task, draft))
+        val priorityOnly = draft.priority != task.priority &&
+            draft.title == task.title && draft.description == task.description.orEmpty() &&
+            draft.due == task.due && draft.dtStart == task.dtStart && draft.taskBookId == task.taskBookId
+        // Do not resubmit status or scheduling fields from a stale row when only priority changed.
+        val request = if (priorityOnly) UpdateTaskRequest(priority = draft.priority) else taskUpdateRequest(task, draft)
+        val result = api.updateTask(task.id, request)
         return requireSuccess(result.code, result.data, result.message, "修改任务")
     }
 

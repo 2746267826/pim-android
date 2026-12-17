@@ -221,6 +221,33 @@ class NativeWorkbenchRepositoryTest {
     }
 
     @Test
+    fun taskPriorityOnlyEditDoesNotResubmitSnapshotFields() = runBlocking {
+        val original = task()
+        var request: UpdateTaskRequest? = null
+        val api = fakeApi { method, args ->
+            check(method == "updateTask")
+            assertEquals(original.id, args[0])
+            request = args[1] as UpdateTaskRequest
+            TaskResponseApiResponse(0, original.copy(priority = 9), "ok", "now")
+        }
+
+        val saved = NativeWorkbenchRepository(api).updateTask(
+            original,
+            NativeTaskDraft(
+                title = original.title,
+                description = original.description.orEmpty(),
+                priority = 9,
+                due = original.due,
+                dtStart = original.dtStart,
+                taskBookId = original.taskBookId,
+            ),
+        )
+
+        assertEquals(UpdateTaskRequest(priority = 9), request)
+        assertEquals(9, saved.priority)
+    }
+
+    @Test
     fun updateTaskReusesCompleteReplacementPayload() = runBlocking {
         var request: UpdateTaskRequest? = null
         val original = task()

@@ -278,14 +278,13 @@ class L04TasksNativeAcceptanceTest {
         assertEquals("cancelled edit must not send an update", 0, taskPutsFor(DESIGN_ID).size)
         awaitTextDisplayed(DESIGN_TITLE)
 
-        // Real edit: title, description, priority and task book change, while
+        // Real edit: title, description and task book change, while
         // the server row keeps the same id, status and due value.
         clickVisibleNodeWithText("编辑")
         awaitDialogOpen()
         setDialogField(TITLE_FIELD, "设计任务页已修订")
         setDialogField(DESCRIPTION_FIELD, "修订后的设计说明")
         assertEquals("4", dialogFieldText(PRIORITY_FIELD))
-        setDialogField(PRIORITY_FIELD, "9")
         compose.onNodeWithText("生活任务本").performClick()
         compose.onNodeWithText("保存").performClick()
 
@@ -296,7 +295,7 @@ class L04TasksNativeAcceptanceTest {
         val sent = JSONObject(puts.single().body)
         assertEquals("设计任务页已修订", sent.getString("title"))
         assertEquals("修订后的设计说明", sent.getString("description"))
-        assertEquals(9, sent.getInt("priority"))
+        assertEquals(4, sent.getInt("priority"))
         assertEquals(BOOK_B, sent.getString("taskBookId"))
         assertEquals("NEEDS-ACTION", sent.getString("status"))
         assertEquals(DESIGN_DUE, sent.getString("due"))
@@ -306,7 +305,7 @@ class L04TasksNativeAcceptanceTest {
         val row = reread.getJSONObject(0)
         assertEquals(DESIGN_ID, row.getString("id"))
         assertEquals("修订后的设计说明", row.getString("description"))
-        assertEquals(9, row.getInt("priority"))
+        assertEquals(4, row.getInt("priority"))
         assertEquals(BOOK_B, row.getString("taskBookId"))
         assertEquals(DESIGN_DUE, row.getString("due"))
 
@@ -318,6 +317,35 @@ class L04TasksNativeAcceptanceTest {
             requestsSnapshot().dropWhile { it !== puts.single() }.drop(1)
                 .any { it.method == "GET" && it.path == TASKS_PATH },
         )
+    }
+
+    @Test
+    fun priorityOnlyEditSendsPriorityNineAndRereadsTheSameTask() {
+        openTasksSection()
+        awaitTextDisplayed(DESIGN_TITLE)
+        searchTasks(DESIGN_TITLE)
+        awaitUiCondition("search isolates the task being edited") {
+            noVisibleNodeWithText(ORGANIZE_TITLE) && nodeCountWithText("共 1 项", substring = true) > 0
+        }
+        clickVisibleNodeWithText("编辑")
+        awaitDialogOpen()
+        assertEquals("4", dialogFieldText(PRIORITY_FIELD))
+        setDialogField(PRIORITY_FIELD, "9")
+        compose.onNodeWithText("保存").performClick()
+
+        awaitTextDisplayed("任务已保存")
+        awaitNoDialog()
+        val sent = JSONObject(taskPutsFor(DESIGN_ID).single().body)
+        assertEquals(1, sent.length())
+        assertEquals(9, sent.getInt("priority"))
+        val row = readerSearchTasks(DESIGN_TITLE).getJSONObject(0)
+        assertEquals(DESIGN_ID, row.getString("id"))
+        assertEquals(9, row.getInt("priority"))
+        assertEquals(DESIGN_DUE, row.getString("due"))
+        assertEquals("NEEDS-ACTION", row.getString("status"))
+        clickVisibleNodeWithText("编辑")
+        awaitDialogOpen()
+        assertEquals("9", dialogFieldText(PRIORITY_FIELD))
     }
 
     @Test

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.pim.app.files.FilesScreen
 import com.pim.app.ui.location.LocationScreen
 import com.pim.app.nativework.NativeWorkbenchScreen
 import com.pim.app.search.GlobalSearchScreen
@@ -94,6 +95,7 @@ fun PimRootScreen(
                     onOpenStatusCenter = ::openStatus,
                     onOpenSettings = { selected = PimDestination.Settings },
                 )
+                PimDestination.Files -> FilesScreen(modifier = modifier)
                 PimDestination.Location -> LocationScreen(
                     modifier = modifier,
                     onOpenSettings = { selected = PimDestination.Settings }
@@ -169,7 +171,7 @@ private fun PimMoreScreen(onSelected: (PimDestination) -> Unit) {
     val d = PimTheme.dimensions
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceMedium)) {
         Text("更多", style = MaterialTheme.typography.headlineMedium)
-        Text("全局搜索、原生工作台、日程、定位、轨迹和设备状态", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("全局搜索、原生工作台、文件、日程、定位、轨迹和设备状态", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PimDestination.more.forEach { destination ->
             OutlinedCard(onClick = { onSelected(destination) }, modifier = Modifier.fillMaxWidth().testTag("pim-more-${destination.name.lowercase()}")) {
                 Row(Modifier.padding(d.spaceLarge), verticalAlignment = Alignment.CenterVertically,

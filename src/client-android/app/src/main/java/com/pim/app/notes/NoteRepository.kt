@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.pim.app.nativework.quicknotes.isLegacyQuickNoteHtml
 import com.pim.core.contract.QuickNoteDetailDto
+import com.pim.core.network.BoundUploadSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.InputStream
@@ -39,7 +40,23 @@ data class NotesState(
     val refreshFailure: NoteLibraryLoadFailure? = null,
     /** Every actual read failure, retained across successful retries (A10 可追溯). */
     val readFailures: List<NoteLibraryReadFailureRecord> = emptyList(),
+    /** Absent means a legacy, unbound note. A present but unreadable marker fails closed. */
+    val ownerBindings: Map<String, BoundUploadSession?> = emptyMap(),
 )
+
+internal fun NotesState.visibleTo(owner: BoundUploadSession?): NotesState {
+    val hidden = ownerBindings.filterValues { it == null || it != owner }.keys
+    if (hidden.isEmpty()) return this
+    return copy(
+        entries = entries.filterNot { it.id in hidden },
+        documents = documents - hidden,
+        savedRevisions = savedRevisions - hidden,
+        editHistory = editHistory - hidden,
+        historyUnavailable = historyUnavailable - hidden,
+        errors = errors - hidden,
+        saveProblems = saveProblems - hidden,
+    )
+}
 
 data class NoteHistoryAvailability(
     val canUndo: Boolean = false,
@@ -57,6 +74,7 @@ enum class NoteHistoryUnavailableReason {
 class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     private val notesRoot = File(context.noBackupFilesDir, "notes")
     private val store = NoteFileStore(notesRoot)
+    private val bindings = NoteSearchBindingStore(context)
     private val editHistory = NoteEditHistoryStore(File(notesRoot, ".edit-history"))
     private val migrationLinks = LegacyQuickNoteMigrationStore(File(context.noBackupFilesDir, "legacy-quicknote-migrations"))
     private val histories = mutableMapOf<String, NoteEditHistory>()
@@ -87,6 +105,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private data class LoadedNotes(
         val entries: List<NoteEntry>,
+        val ownerBindings: Map<String, BoundUploadSession?>,
         val documents: Map<String, NoteDocument>,
         val histories: Map<String, NoteEditHistory>,
         val historyUnavailable: Map<String, NoteHistoryUnavailableReason>,
@@ -313,6 +332,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
         return LoadedNotes(
             entries = entries,
+            ownerBindings = entries.map { it.id }.filter(bindings::hasMarker).associateWith(bindings::read),
             documents = documents,
             histories = restoredHistories,
             historyUnavailable = unavailableHistories,
@@ -430,6 +450,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         mutableState.value = NotesState(
             loaded = true,
             entries = entries,
+            ownerBindings = old.ownerBindings.filterKeys { it in documents } + loaded.ownerBindings,
             documents = documents,
             savedRevisions = savedRevisions,
             editHistory = documents.mapValues { (id, _) ->
@@ -462,12 +483,15 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         internal const val READ_FAILURE_LOG_TAG = "PimNoteRead"
     }
 
-    @Synchronized fun create(): String {
+    fun create(): String = create(newNoteId(), null)
+
+    @Synchronized internal fun create(id: String, owner: BoundUploadSession?): String {
         check(state.value.loaded)
+        check(state.value.entries.none { it.id == id }) { "Cannot overwrite an existing note" }
         // 创建与首次编辑取同一个时刻，避免“最后编辑”早于“创建”的倒置。
-        val created = NoteDocument.create()
+        val created = NoteDocument.create(id)
         val note = created.withLastEditedAt(created.createdAtMillis ?: System.currentTimeMillis())
-        publish(note)
+        publish(note, recordHistory = true, owner = owner)
         return note.id
     }
 
@@ -701,7 +725,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
     }
 
     @Synchronized
-    private fun publish(note: NoteDocument, recordHistory: Boolean) {
+    private fun publish(note: NoteDocument, recordHistory: Boolean, owner: BoundUploadSession? = null) {
         val old = state.value
         if (recordHistory) {
             val previous = old.documents[note.id]
@@ -738,6 +762,7 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
         }
         mutableState.value = old.copy(
             entries = entries,
+            ownerBindings = if (owner == null) old.ownerBindings else old.ownerBindings + (note.id to owner),
             documents = old.documents + (note.id to note),
             editHistory = old.editHistory + (note.id to (availability ?: NoteHistoryAvailability())),
             historyUnavailable = unavailable,

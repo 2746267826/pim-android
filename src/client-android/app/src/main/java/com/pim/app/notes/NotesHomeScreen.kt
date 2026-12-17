@@ -80,7 +80,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it, withDismissAction = true); model.dismissMessage(it) } }
     Surface(modifier) {
       Box(Modifier.fillMaxSize()) {
-        NoteLibraryScreen(notes, null, recordings, busy,
+        NoteLibraryScreen(notes.visibleTo(target?.binding), null, recordings, busy,
             onCreate = {
                 if (!launchingNote) {
                     model.createForLibraryLaunch()?.let { id ->

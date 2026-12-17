@@ -197,7 +197,7 @@ class NativeNotesActivity : ComponentActivity() {
                 }
             }
             PimAppTheme(appearance = appearance) {
-                NativeNotesScreen(notes, selected, recording, playback, busy, message, recordingPermissions, materials,
+                NativeNotesScreen(notes.visibleTo(uploadTarget?.binding), selected, recording, playback, busy, message, recordingPermissions, materials,
                     onCreate = { model.create() }, onOpen = { id ->
                         if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false)) finish() else model.open(id)
                     },
@@ -501,15 +501,8 @@ class NativeNotesActivity : ComponentActivity() {
         )
         when (decision) {
             RecordingStartDecision.WaitForDocument -> Unit
-            is RecordingStartDecision.Start -> if (recordingRequests.complete(request.noteId)) {
-                val continuing = decision.sessionId?.let { sessionId ->
-                    interruptedSession(sessionId, decision.noteId) ?: run {
-                        model.tell("这条录音已无法继续；原材料仍保留，请从「本篇录音」重新选择")
-                        return
-                    }
-                }
-                startRecording(decision.noteId, continuing)
-            }
+            is RecordingStartDecision.Confirm ->
+                if (recordingRequests.complete(decision.noteId)) model.tell(decision.message)
             is RecordingStartDecision.Stop ->
                 if (recordingRequests.complete(request.noteId)) model.tell(decision.message)
         }

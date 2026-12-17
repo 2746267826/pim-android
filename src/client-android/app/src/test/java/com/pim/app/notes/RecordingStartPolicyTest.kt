@@ -23,12 +23,14 @@ class RecordingStartPolicyTest {
         )
     }
 
-    @Test fun initializedDocumentStartsExactlyOnceForTheRequestedNote() {
+    @Test fun permissionReturnOnlyAsksForConfirmationOnceOnTheRequestedNote() {
         val gate = RecordingRequestGate()
         gate.begin("note-a")
         gate.onPermissionResult()
 
-        assertEquals(RecordingStartDecision.Start("note-a"), decide())
+        val decision = decide() as RecordingStartDecision.Confirm
+        assertEquals("note-a", decision.noteId)
+        assertTrue(decision.message.contains("再点「开始录音」"))
         assertTrue(gate.complete("note-a"))
         assertNull(gate.pending())
         assertNull(gate.onPermissionResult())
@@ -40,7 +42,7 @@ class RecordingStartPolicyTest {
 
         assertEquals(RecordingStartDecision.WaitForDocument, decide(notesLoaded = false, documentLoaded = false))
         assertEquals("note-a", gate.pending()?.noteId)
-        assertEquals(RecordingStartDecision.Start("note-a"), decide())
+        assertEquals(RecordingStartDecision.Confirm("note-a"), decide())
         assertTrue(gate.complete("note-a"))
     }
 
@@ -81,7 +83,7 @@ class RecordingStartPolicyTest {
 
     @Test fun continuationTargetSurvivesTheDocumentWaitWithoutBecomingANewRecording() {
         assertEquals(
-            RecordingStartDecision.Start("note-a", "session-a"),
+            RecordingStartDecision.Confirm("note-a", "session-a"),
             decide(requestedSessionId = "session-a", recordingsLoaded = true),
         )
         assertEquals(

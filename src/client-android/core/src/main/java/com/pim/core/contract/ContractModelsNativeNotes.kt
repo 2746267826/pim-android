@@ -426,19 +426,11 @@ data class NoteDerivedMutationDtoApiResponse(
     val timestamp: String,
 )
 
-@Serializable
-data class NoteDerivedStepDto(
-    val attempts: List<NoteDerivedAttemptDto>,
-    val key: String,
-    val kind: NoteDerivedStepKind,
-    val status: String,
-)
-
 /**
- * 契约枚举 `NoteDerivedStepKind`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ * 契约枚举 `NoteDerivedStepDisplayKind`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
  */
 @Serializable
-enum class NoteDerivedStepKind {
+enum class NoteDerivedStepDisplayKind {
     @SerialName("ImageEvidence")
     IMAGEEVIDENCE,
     @SerialName("RecordSynthesis")
@@ -446,6 +438,15 @@ enum class NoteDerivedStepKind {
     @SerialName("AnalysisSynthesis")
     ANALYSISSYNTHESIS,
 }
+
+@Serializable
+data class NoteDerivedStepDto(
+    val attempts: List<NoteDerivedAttemptDto>,
+    val dependsOn: List<String>,
+    val key: String,
+    val kind: NoteDerivedStepDisplayKind,
+    val status: String,
+)
 
 @Serializable
 data class NoteDerivedStepsDto(

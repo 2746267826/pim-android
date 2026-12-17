@@ -1398,6 +1398,14 @@
         ],
         "type": "object"
       },
+      "NoteDerivedStepDisplayKind": {
+        "enum": [
+          "ImageEvidence",
+          "RecordSynthesis",
+          "AnalysisSynthesis"
+        ],
+        "type": "string"
+      },
       "NoteDerivedStepDto": {
         "additionalProperties": false,
         "properties": {
@@ -1407,11 +1415,17 @@
             },
             "type": "array"
           },
+          "dependsOn": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "key": {
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/NoteDerivedStepKind"
+            "$ref": "#/components/schemas/NoteDerivedStepDisplayKind"
           },
           "status": {
             "type": "string"
@@ -1419,19 +1433,12 @@
         },
         "required": [
           "attempts",
+          "dependsOn",
           "key",
           "kind",
           "status"
         ],
         "type": "object"
-      },
-      "NoteDerivedStepKind": {
-        "enum": [
-          "ImageEvidence",
-          "RecordSynthesis",
-          "AnalysisSynthesis"
-        ],
-        "type": "string"
       },
       "NoteDerivedStepsDto": {
         "additionalProperties": false,

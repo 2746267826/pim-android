@@ -596,8 +596,8 @@ class L04TasksNativeAcceptanceTest {
                 it.query["page"] == listOf("3")
         }
         assertEquals(listOf("100"), thirdPageRequest.query["pageSize"])
-        compose.onNodeWithTag("native-task-list").performScrollToKey("bulk-task-101")
-        compose.onNodeWithText("批量任务101").assertIsDisplayed()
+        compose.onNodeWithTag("native-task-list").performScrollToKey("bulk-task-201")
+        compose.onNodeWithText("批量任务201").assertIsDisplayed()
         compose.onNodeWithTag("native-task-list").performScrollToKey("task-summary")
         compose.onNodeWithText("共 201 项，已加载 201 项", substring = true).assertIsDisplayed()
     }

@@ -253,7 +253,7 @@ class NativeWorkbenchViewModel @Inject constructor(
             try {
                 when (_state.value.section) {
                     NativeWorkbenchSection.Today -> {
-                        val tasks = binding.repository.loadTasks()
+                        val tasks = binding.repository.loadTasks(loadAllPages = false)
                         val events = binding.repository.loadEvents(LocalDate.now())
                         val calendars = binding.repository.loadCalendars()
                         var usageError: String? = null
@@ -1429,7 +1429,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         try {
             when (_state.value.section) {
                 NativeWorkbenchSection.Today -> {
-                    val tasks = binding.repository.loadTasks()
+                    val tasks = binding.repository.loadTasks(loadAllPages = false)
                     val events = binding.repository.loadEvents(LocalDate.now())
                     var usageError: String? = null
                     val mobileSummary = try {

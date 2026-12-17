@@ -32,10 +32,14 @@ import javax.inject.Singleton
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+internal const val DEFAULT_TASK_PRIORITY = 5
+internal val taskPriorityRange = 1..9
+internal const val TASK_PRIORITY_ERROR = "优先级需为 1-9"
+
 data class NativeTaskDraft(
     val title: String,
     val description: String = "",
-    val priority: Int = 3,
+    val priority: Int = DEFAULT_TASK_PRIORITY,
     val due: String? = null,
     val dtStart: String? = null,
     val taskBookId: String? = null,
@@ -230,16 +234,32 @@ class NativeWorkbenchRepository @Inject constructor(
     suspend fun loadTasks(
         search: String? = null,
         statuses: Iterable<String> = emptyList(),
+        loadAllPages: Boolean = true,
     ): NativeTaskPage {
-        val statusFilter = NativeTaskStatusFilter.normalize(statuses)
-        val result = api.getTasksPaged(
-            search = search?.trim()?.takeIf { it.isNotEmpty() },
-            status = statusFilter.takeIf { it.isNotEmpty() },
-            page = 1,
-            pageSize = 100,
-        )
-        val page = requireSuccess(result.code, result.data, result.message, "读取任务")
-        return NativeTaskPage(page.items, page.totalCount, page.totalPages)
+        val statusFilter = NativeTaskStatusFilter.normalize(statuses).takeIf { it.isNotEmpty() }
+        val normalizedSearch = search?.trim()?.takeIf { it.isNotEmpty() }
+        val items = linkedMapOf<String, TaskResponse>()
+        var pageNumber = 1
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val result = api.getTasksPaged(
+                search = normalizedSearch,
+                status = statusFilter,
+                page = pageNumber,
+                pageSize = PAGE_SIZE,
+            )
+            val page = requireSuccess(result.code, result.data, result.message, "读取任务")
+            if (page.page != pageNumber || page.totalPages < 0 || page.totalCount < 0 ||
+                (loadAllPages && pageNumber < page.totalPages && page.items.isEmpty())
+            ) {
+                throw NativeWorkbenchRequestException("读取任务：服务端分页回执无效")
+            }
+            for (task in page.items) items[task.id] = task
+            if (!loadAllPages || pageNumber >= page.totalPages) {
+                return NativeTaskPage(items.values.toList(), page.totalCount, page.totalPages)
+            }
+            pageNumber++
+        }
     }
 
     suspend fun loadTaskBooks(): List<TaskBookDto> {
@@ -322,6 +342,7 @@ class NativeWorkbenchRepository @Inject constructor(
 
     suspend fun createTask(draft: NativeTaskDraft): TaskResponse {
         require(draft.title.isNotBlank()) { "任务标题不能为空" }
+        require(draft.priority in taskPriorityRange) { TASK_PRIORITY_ERROR }
         val result = api.createTask(
             CreateTaskRequest(
                 description = draft.description.ifBlank { null },
@@ -338,6 +359,7 @@ class NativeWorkbenchRepository @Inject constructor(
 
     suspend fun updateTask(task: TaskResponse, draft: NativeTaskDraft): TaskResponse {
         require(draft.title.isNotBlank()) { "任务标题不能为空" }
+        require(draft.priority in taskPriorityRange) { TASK_PRIORITY_ERROR }
         val result = api.updateTask(task.id, taskUpdateRequest(task, draft))
         return requireSuccess(result.code, result.data, result.message, "修改任务")
     }

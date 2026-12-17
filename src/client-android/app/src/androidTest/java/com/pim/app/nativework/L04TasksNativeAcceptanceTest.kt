@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,13 +68,10 @@ import org.junit.runner.RunWith
  * task fields re-read through the page, and an independent HTTP readback of
  * the same synthetic store.
  *
- * Known baseline gaps recorded by these cases (not hidden):
- * - The repository only ever requests page=1&pageSize=100 for tasks, so tasks
- *   beyond the first page are unreachable from the page (bounded first-page
- *   case below). Full filtering/sorting/paging remains unimplemented here.
- * - The task editor dialog accepts priority 1-5 only, while the L04
- *   confirmation records priority 1-9; the create case records the actual
- *   rejection of 9 and then saves with 5.
+ * This slice verifies complete task-page reads using the existing page-size
+ * contract, stable-ID merging, and the confirmed priority range/default.
+ * Full filtering/sorting controls, task-book lifecycle, scheduling, timers,
+ * checklists and recycle/restore remain outside this slice.
  *
  * NOT-VERIFIED here: the formal isolated API service (covered separately by
  * [L04TasksIsolatedTimerAcceptanceTest] when the calendar QA host argument is
@@ -169,7 +167,7 @@ class L04TasksNativeAcceptanceTest {
         awaitTextDisplayed(DESIGN_TITLE)
         compose.onNodeWithText(ORGANIZE_TITLE).assertIsDisplayed()
         compose.onNodeWithText("设计说明：任务页布局", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("共 2 项，本轮最多读取 100 项 · 任务本 2 个", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("共 2 项，已加载 2 项 · 任务本 2 个", substring = true).assertIsDisplayed()
 
         val listGetsBefore = taskListGets().size
         searchTasks("设计任务页")
@@ -209,15 +207,13 @@ class L04TasksNativeAcceptanceTest {
         setDialogField(TITLE_FIELD, "新任务验收标题")
         setDialogField(DESCRIPTION_FIELD, "新任务描述内容")
 
-        // Recorded baseline gap: the confirmation allows priority 1-9, but the
-        // current dialog rejects 9 locally and sends no request.
-        setDialogField(PRIORITY_FIELD, "9")
+        assertEquals("5", dialogFieldText(PRIORITY_FIELD))
+        setDialogField(PRIORITY_FIELD, "10")
         compose.onNodeWithText("保存").performClick()
-        awaitTextDisplayed("优先级需为 1-5")
-        assertEquals("no create request may be sent for rejected priority", 0, taskCreatePosts().size)
-        assertEquals("9", dialogFieldText(PRIORITY_FIELD))
-
-        setDialogField(PRIORITY_FIELD, "5")
+        awaitTextDisplayed("优先级需为 1-9")
+        assertEquals("invalid priority must not trigger a POST", 0, taskCreatePosts().size)
+        assertEquals("10", dialogFieldText(PRIORITY_FIELD))
+        setDialogField(PRIORITY_FIELD, "1")
         compose.onNodeWithText("工作任务本").performClick()
         compose.onNodeWithText("保存").performClick()
 
@@ -228,7 +224,7 @@ class L04TasksNativeAcceptanceTest {
         val sent = JSONObject(posts.single().body)
         assertEquals("新任务验收标题", sent.getString("title"))
         assertEquals("新任务描述内容", sent.getString("description"))
-        assertEquals(5, sent.getInt("priority"))
+        assertEquals(1, sent.getInt("priority"))
         assertEquals("NEEDS-ACTION", sent.getString("status"))
         assertEquals(BOOK_A, sent.getString("taskBookId"))
 
@@ -240,7 +236,7 @@ class L04TasksNativeAcceptanceTest {
         val createdRow = created.getJSONObject(0)
         assertEquals("新任务验收标题", createdRow.getString("title"))
         assertEquals("新任务描述内容", createdRow.getString("description"))
-        assertEquals(5, createdRow.getInt("priority"))
+        assertEquals(1, createdRow.getInt("priority"))
         assertEquals(BOOK_A, createdRow.getString("taskBookId"))
         assertEquals("NEEDS-ACTION", createdRow.getString("status"))
 
@@ -288,7 +284,8 @@ class L04TasksNativeAcceptanceTest {
         awaitDialogOpen()
         setDialogField(TITLE_FIELD, "设计任务页已修订")
         setDialogField(DESCRIPTION_FIELD, "修订后的设计说明")
-        setDialogField(PRIORITY_FIELD, "5")
+        assertEquals("4", dialogFieldText(PRIORITY_FIELD))
+        setDialogField(PRIORITY_FIELD, "9")
         compose.onNodeWithText("生活任务本").performClick()
         compose.onNodeWithText("保存").performClick()
 
@@ -299,7 +296,7 @@ class L04TasksNativeAcceptanceTest {
         val sent = JSONObject(puts.single().body)
         assertEquals("设计任务页已修订", sent.getString("title"))
         assertEquals("修订后的设计说明", sent.getString("description"))
-        assertEquals(5, sent.getInt("priority"))
+        assertEquals(9, sent.getInt("priority"))
         assertEquals(BOOK_B, sent.getString("taskBookId"))
         assertEquals("NEEDS-ACTION", sent.getString("status"))
         assertEquals(DESIGN_DUE, sent.getString("due"))
@@ -309,7 +306,7 @@ class L04TasksNativeAcceptanceTest {
         val row = reread.getJSONObject(0)
         assertEquals(DESIGN_ID, row.getString("id"))
         assertEquals("修订后的设计说明", row.getString("description"))
-        assertEquals(5, row.getInt("priority"))
+        assertEquals(9, row.getInt("priority"))
         assertEquals(BOOK_B, row.getString("taskBookId"))
         assertEquals(DESIGN_DUE, row.getString("due"))
 
@@ -522,29 +519,18 @@ class L04TasksNativeAcceptanceTest {
     }
 
     @Test
-    fun taskListRequestIsBoundedToFirstPageOfOneHundred() {
+    fun taskListLoadsAndDisplaysTheTaskOnTheSecondPage() {
         seedBulkTasks()
         openTasksSection()
-        awaitTextDisplayed("共 101 项，本轮最多读取 100 项", substring = true)
+        awaitTextDisplayed("共 101 项，已加载 101 项", substring = true)
         compose.onNodeWithText("批量任务001").assertIsDisplayed()
 
-        awaitCondition("first bundled page request recorded") {
-            taskListGets().any { it.query["page"]?.singleOrNull() == "1" && it.query["pageSize"]?.singleOrNull() == "100" }
-        }
-        assertTrue(
-            "the client must never ask for the second page: ${taskListGets()}",
-            taskListGets().none { it.query["page"]?.singleOrNull() == "2" },
-        )
-        assertTrue(
-            "the 101st task is beyond the composed first page",
-            compose.onAllNodesWithText("批量任务101").fetchSemanticsNodes().isEmpty(),
-        )
-        // The synthetic service does hold the 101st task on page 2; the page
-        // simply never requests it.
-        val pageTwo = readerGet("calendar/tasks?page=2&pageSize=100").getJSONObject("data")
-        assertEquals(101, pageTwo.getInt("totalCount"))
-        assertEquals(2, pageTwo.getInt("totalPages"))
-        assertEquals("批量任务101", pageTwo.getJSONArray("items").getJSONObject(0).getString("title"))
+        val listGets = taskListGets()
+        assertTrue(listGets.any { it.query["page"] == listOf("1") && it.query["pageSize"] == listOf("100") })
+        assertTrue(listGets.any { it.query["page"] == listOf("2") && it.query["pageSize"] == listOf("100") })
+        assertTrue(listGets.none { it.query["page"] == listOf("3") })
+        compose.onNodeWithTag("native-task-list").performScrollToKey("bulk-task-101")
+        awaitTextDisplayed("批量任务101")
     }
 
     // ---- page driving helpers -------------------------------------------------

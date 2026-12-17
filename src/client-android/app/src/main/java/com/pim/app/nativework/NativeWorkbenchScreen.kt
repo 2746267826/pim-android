@@ -831,13 +831,13 @@ private fun TasksNativeContent(
             onClear = viewModel::clearTaskStatuses,
         )
         LazyColumn(
-            Modifier.weight(1f),
+            Modifier.weight(1f).testTag("native-task-list"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 Text(
-                    "共 ${state.taskTotal} 项，本轮最多读取 100 项 · 任务本 ${state.taskBooks.size} 个" +
+                    "共 ${state.taskTotal} 项，已加载 ${state.tasks.size} 项 · 任务本 ${state.taskBooks.size} 个" +
                         if (state.taskStatuses.isEmpty()) "" else
                             " · 状态 ${state.taskStatuses.joinToString("、") { NativeTaskStatusFilter.label(it) }}",
                     style = MaterialTheme.typography.bodySmall
@@ -2190,7 +2190,7 @@ private fun TaskEditorDialog(
 ) {
     var title by remember(editorSession, task?.id) { mutableStateOf(task?.title.orEmpty()) }
     var description by remember(editorSession, task?.id) { mutableStateOf(task?.description.orEmpty()) }
-    var priority by remember(editorSession, task?.id) { mutableStateOf((task?.priority ?: 3).toString()) }
+    var priority by remember(editorSession, task?.id) { mutableStateOf((task?.priority ?: DEFAULT_TASK_PRIORITY).toString()) }
     var due by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.due)) }
     var start by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.dtStart)) }
     var taskBookId by remember(editorSession, task?.id) { mutableStateOf(task?.taskBookId) }
@@ -2221,8 +2221,8 @@ private fun TaskEditorDialog(
                 )
                 OutlinedTextField(
                     priority,
-                    { priority = it.filter(Char::isDigit).take(2) },
-                    label = { Text("优先级（1-5）") },
+                    { priority = it },
+                    label = { Text("优先级（1-9）") },
                     singleLine = true,
                     enabled = !isSaving && editorSessionCurrent,
                 )
@@ -2258,17 +2258,17 @@ private fun TaskEditorDialog(
                 val parsedStart = normalizeDateTimeInput(start)
                 validation = when {
                     title.isBlank() -> "标题不能为空"
-                    parsedPriority == null || parsedPriority !in 1..5 -> "优先级需为 1-5"
+                    parsedPriority == null || parsedPriority !in taskPriorityRange -> TASK_PRIORITY_ERROR
                     due.isNotBlank() && parsedDue == null -> "截止时间格式无效"
                     start.isNotBlank() && parsedStart == null -> "开始时间格式无效"
                     else -> null
                 }
-                if (validation == null) {
+                if (validation == null && parsedPriority != null) {
                     onSave(
                         NativeTaskDraft(
                             title = title.trim(),
                             description = description.trim(),
-                            priority = parsedPriority ?: 3,
+                            priority = parsedPriority,
                             due = parsedDue,
                             dtStart = parsedStart,
                             taskBookId = taskBookId,
@@ -2302,7 +2302,7 @@ internal fun taskEditorHasChanges(
     taskBookId: String?,
 ): Boolean = title != task?.title.orEmpty() ||
     description != task?.description.orEmpty() ||
-    priority != (task?.priority ?: 3).toString() ||
+    priority != (task?.priority ?: DEFAULT_TASK_PRIORITY).toString() ||
     due != toDateTimeInput(task?.due) ||
     start != toDateTimeInput(task?.dtStart) ||
     taskBookId != task?.taskBookId

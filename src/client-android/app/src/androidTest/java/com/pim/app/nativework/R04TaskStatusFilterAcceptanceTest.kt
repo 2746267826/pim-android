@@ -163,7 +163,7 @@ class R04TaskStatusFilterAcceptanceTest {
         awaitTextDisplayed(TITLE_NEEDS)
         awaitUiCondition("unfiltered page shows all four seeded tasks") {
             nodeCountWithText("共 4 项", substring = true) > 0 &&
-                displayedTextIndexes(TITLE_PROCESS).isNotEmpty() &&
+                displayedTextIndexes(TITLE_PROCESS).isNotEmpty()
         }
 
         // The last two cards sit below the LazyColumn fold; scroll the real

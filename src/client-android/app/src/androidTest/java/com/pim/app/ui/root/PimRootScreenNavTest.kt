@@ -95,6 +95,19 @@ class PimRootScreenNavTest {
 
         composeTestRule.onNodeWithTag("pim-more-status").assertIsDisplayed()
     }
+
+    @Test
+    fun filesPageIsReachableFromMoreAndBackReturnsToMore() {
+        composeTestRule.onNodeWithTag("pim-nav-more").performClick()
+        composeTestRule.onNodeWithTag("pim-more-files").performScrollTo().performClick()
+
+        composeTestRule.onNodeWithTag("files-screen").assertIsDisplayed()
+        composeTestRule.onNodeWithText("文件").assertIsDisplayed()
+
+        pressBack()
+
+        composeTestRule.onNodeWithTag("pim-more-files").assertIsDisplayed()
+    }
 }
 
 class PimBottomNavigationLayoutTest {

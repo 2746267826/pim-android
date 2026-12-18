@@ -39,14 +39,14 @@ class AndroidV2ScreenContentTest {
     }
 
     @Test
-    fun mainTodayUsesSharedNativeBusinessBodyAndExplicitLegacyEntry() {
+    fun mainTodayUsesSharedNativeBusinessBodyWithoutWebView() {
         val today = readSource("ui", "today", "TodayScreen.kt")
         assertTrue("Today sync and collection status must remain visible", today.contains("TodayStatusBar("))
-        assertTrue("Native Today business body must be the default", today.contains("NativeWorkbenchTodaySection("))
+        assertTrue("Today must use the shared native business body", today.contains("NativeWorkbenchTodaySection("))
         assertTrue("Today must restore the shared workbench section", today.contains("workbenchViewModel.enterToday()"))
-        assertTrue("Legacy Today must require an explicit user toggle", today.contains("if (showLegacyToday)"))
-        assertTrue("Legacy Today entry must be clearly labeled", today.contains("打开旧版完整今日"))
-        assertTrue("Legacy Today must retain its existing embed route", today.contains("/embed/android/today"))
+        assertFalse("Today must not create a WebView", today.contains("PimWebViewScreen"))
+        assertFalse("Today must not use the retired embed route", today.contains("/embed/android/today"))
+        assertFalse("Today must not keep a legacy display mode", today.contains("showLegacyToday"))
 
         val workbench = readSource("nativework", "NativeWorkbenchScreen.kt")
         assertTrue("Today body should have a stable test tag", workbench.contains("today-native-business-content"))
@@ -62,7 +62,7 @@ class AndroidV2ScreenContentTest {
 
     @Test
     fun screensExposeApprovedInformationArchitecture() {
-        assertContains("ui/today/TodayScreen.kt", listOf("syncButtonLabel", "syncButtonShowSpinner", "待传总数", "定位待传", "上传中", "已确认", "本轮拒绝", "死信保留", "服务器版本不支持嵌入页面", "打开设置"))
+        assertContains("ui/today/TodayScreen.kt", listOf("syncButtonLabel", "syncButtonShowSpinner", "待传总数", "定位待传", "上传中", "已确认", "本轮拒绝", "死信保留", "today-local-status"))
         assertContains("ui/tracks/TracksScreen.kt", listOf("PimWebViewScreen", "/embed/android/tracks", "viewModel.bridge", "此服务器不支持旧版轨迹页", "打开设置", "embedSupported"))
         assertContains(
             "ui/settings/SettingsScreen.kt",

@@ -16,14 +16,8 @@ class TodayCollectionHealthMapperTest {
 
     @Test
     fun `mapper marks permissions as loading until the status snapshot is ready`() {
-        val loading = TodayStatusMapper.fromStatus(
-            baseState(isLoading = true),
-            TodayPageReport.EMPTY,
-        )
-        val ready = TodayStatusMapper.fromStatus(
-            baseState(isLoading = false),
-            TodayPageReport.EMPTY,
-        )
+        val loading = TodayStatusMapper.fromStatus(baseState(isLoading = true))
+        val ready = TodayStatusMapper.fromStatus(baseState(isLoading = false))
 
         assertEquals(true, loading.localPermissionsChecking)
         assertEquals(0, loading.missingLocalPermissionCount)
@@ -46,7 +40,7 @@ class TodayCollectionHealthMapperTest {
             ),
         )
 
-        val ui = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val ui = TodayStatusMapper.fromStatus(state)
         val summary = TodayLocalStatusSummary.from(ui, keepAliveAlert = null)
 
         assertEquals(2, ui.missingLocalPermissionCount)
@@ -84,7 +78,7 @@ class TodayCollectionHealthMapperTest {
             ),
         )
 
-        val ui = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val ui = TodayStatusMapper.fromStatus(state)
         val summary = TodayLocalStatusSummary.from(ui, keepAliveAlert = null)
 
         assertEquals(1, ui.missingLocalPermissionCount)
@@ -92,29 +86,20 @@ class TodayCollectionHealthMapperTest {
     }
 
     @Test
-    fun `server switch drops stale page errors but keeps local permission health`() {
-        val oldServer = "https://old.example/api/v1/"
-        val newServer = "https://new.example/api/v1/"
-        val staleReport = TodayPageReportEnvelope(
-            serverIdentity = oldServer,
-            report = TodayPageReport(error = "old access-secret"),
-        )
-        val resolved = resolveReportFromEnvelope(staleReport, newServer)
-        val state = baseState(isLoading = false).copy(
-            snapshot = baseState(isLoading = false).snapshot.copy(
+    fun `an empty upload queue still shows local permission gaps`() {
+        val base = baseState(isLoading = false)
+        val state = base.copy(
+            snapshot = base.snapshot.copy(
+                service = ForegroundServiceSnapshot(true, true),
                 permissions = allGranted().copy(backgroundLocationGranted = false),
             ),
         )
 
-        val ui = TodayStatusMapper.fromStatus(
-            state = state,
-            pageReport = resolved,
-            currentServerIdentity = newServer,
-        )
+        val ui = TodayStatusMapper.fromStatus(state)
         val summary = TodayLocalStatusSummary.from(ui, keepAliveAlert = null)
 
+        assertEquals("暂无待上传数据", ui.statusTitle)
         assertEquals(1, ui.missingLocalPermissionCount)
-        assertFalse(ui.statusTitle.contains("old access-secret"))
         assertEquals("本机状态 · 1 项待处理", summary.label)
     }
 

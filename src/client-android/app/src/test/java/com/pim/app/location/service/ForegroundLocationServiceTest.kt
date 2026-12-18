@@ -1447,6 +1447,10 @@ class ForegroundLocationServiceTest {
         assertEquals(fix.latitude, harness.coordinator.streamState.value.latestFix!!.latitude, 0.0)
         assertTrue(harness.coordinator.isAutomaticStreamActive())
         service.onDestroy()
+        assertFalse(
+            "unexpected service destruction must stop its automatic stream",
+            harness.coordinator.isAutomaticStreamActive()
+        )
     }
 
     @Test
@@ -2922,7 +2926,7 @@ class ForegroundLocationServiceTest {
         harness.runner.emitStreamCandidate(
             freshFastSnapshot(0L)
         )
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L, registrationCount = 2)
 
         assertEquals(2_500L, harness.runner.lastStreamRequest!!.intervalMillis)
         service.onDestroy()
@@ -2950,7 +2954,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L, registrationCount = 2)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3002,7 +3006,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L, registrationCount = 2)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3037,11 +3041,12 @@ class ForegroundLocationServiceTest {
         idleUntil { !ForegroundLocationService.runtimeState.value.highSpeedActive }
         assertFalse(ForegroundLocationService.runtimeState.value.highSpeedActive)
         assertEquals(30_000L, ForegroundLocationService.runtimeState.value.requestIntervalMillis)
+        idleUntil { harness.runner.streamCount.get() >= 3 }
 
         // Recovery window: high-speed locations re-enter without waiting for normal 180s cadence.
         shadowOf(Looper.getMainLooper()).idleFor(2_500L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(80_000L, base).copy(timeMillis = base + 95_000L))
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L, registrationCount = 4)
         repeat(12) { index ->
             shadowOf(Looper.getMainLooper()).idleFor(2_500L, TimeUnit.MILLISECONDS)
             harness.runner.emitStreamCandidate(freshFastSnapshot(82_500L + index * 2_500L, base).copy(
@@ -3074,7 +3079,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L, registrationCount = 2)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3113,7 +3118,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L, registrationCount = 2)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3136,6 +3141,17 @@ class ForegroundLocationServiceTest {
             speedMetersPerSecond = 9f,
             elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
         )
+
+    private fun awaitStreamRegistration(
+        harness: CoordinatorHarness,
+        intervalMillis: Long,
+        registrationCount: Int
+    ) {
+        idleUntil {
+            harness.coordinator.streamState.value.requestIntervalMillis == intervalMillis &&
+                harness.runner.streamCount.get() >= registrationCount
+        }
+    }
 
     @Test
     @LooperMode(LooperMode.Mode.PAUSED)

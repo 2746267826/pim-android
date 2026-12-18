@@ -232,6 +232,12 @@ class ForegroundLocationService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        // Capture ownership before cancelling the scope. Cancellation makes the
+        // automatic loop inactive immediately, but an unexpected service
+        // destruction still has to stop the stream this instance owns.
+        val ownsForegroundLifecycle = ownedManualSessionId != null ||
+            automaticLoopJob?.isActive == true ||
+            explicitTeardown
         scope.cancel()
         // Foreground-notification cleanup is an ownership decision: only an
         // instance that engaged its own foreground lifecycle (an active
@@ -239,9 +245,6 @@ class ForegroundLocationService : Service() {
         // may remove the shared 7101 notification. Sync-only and Busy-adopted
         // instances never own another session's 7101 and must not cancel an
         // automatic session they did not start.
-        val ownsForegroundLifecycle = ownedManualSessionId != null ||
-            automaticLoopJob?.isActive == true ||
-            explicitTeardown
         if (!isPausing && ownsForegroundLifecycle) {
             stopCollection()
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager

@@ -4,14 +4,22 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.lifecycleScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,10 +35,13 @@ import com.pim.app.settings.TrackingSettingsStore
 import com.pim.app.status.ConnectionProbeStore
 import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.StatusCenterState
+import com.pim.app.ui.status.DiagnosticExportController
+import com.pim.app.ui.status.DiagnosticExportFeedback
 import com.pim.app.ui.status.DiagnosticExportUiState
 import com.pim.app.ui.status.StatusCenterContent
 import com.pim.app.ui.theme.PimTheme
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -218,29 +229,69 @@ class Q05DiagnosticExportAcceptanceTest {
                 )
             )
 
-            val unconfirmed = newRepository(
+            val logFiles = setOf("logs/mobile-2099-01-02.jsonl", "logs/mobile-2099-01-03.jsonl")
+            for (path in logFiles) {
+                val file = File(isolatedContext.filesDir, path)
+                file.parentFile?.mkdirs()
+                file.writeText("""{"message":"q05-synthetic","token":"$ACCESS_MARKER"}""" + "\n")
+            }
+            val clock = AtomicLong(EXPORT_NOW)
+            val repository = newRepository(
                 repositoryContext = isolatedContext,
                 db = db,
                 logs = logs,
-                redactor = redactor
-            ).export(includeRecentLocations = false)
+                redactor = redactor,
+                nowMillis = clock::get
+            )
+            val requests = mutableListOf<Boolean>()
+            val shares = mutableListOf<File>()
+            val controller = showExportScreen(onShare = { shares += it }) { includeLocations ->
+                requests += includeLocations
+                repository.export(includeLocations)
+            }
+            composeRule.onNodeWithText("诊断包内容清单").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("定位点丢弃明细（不含坐标）").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag(OPTION).performScrollTo().assertIsOff()
+            val defaults = previewPaths()
+            assertTrue(LOG_PATTERN in defaults)
+            assertFalse("locations.jsonl" in defaults)
+            assertNoPrivateValues()
+            assertTrue(requests.isEmpty())
 
-            ZipFile(unconfirmed.file).use { zip ->
+            composeRule.onNodeWithTag(GENERATE).performScrollTo().performClick()
+            composeRule.onNodeWithTag(CONFIRM).assertDoesNotExist()
+            shareReadyArchive(controller)
+            assertEquals(listOf(false), requests)
+            ZipFile(shares.single()).use { zip ->
+                zip.assertMatchesPreview(defaults, logFiles)
                 assertFalse(zip.entryNames().contains("locations.jsonl"))
                 val manifest = JSONObject(zip.readEntry("manifest.json")!!)
                 assertFalse(manifest.getBoolean("includeRecentLocations"))
                 assertEquals(0, manifest.getInt("coordinateCount"))
             }
 
-            val confirmed = newRepository(
-                repositoryContext = isolatedContext,
-                db = db,
-                logs = logs,
-                redactor = redactor,
-                nowMillis = EXPORT_NOW + 1L
-            ).export(includeRecentLocations = true)
+            clock.incrementAndGet()
+            composeRule.onNodeWithTag(OPTION).performScrollTo().performClick().assertIsOn()
+            composeRule.onNodeWithTag(SHARE).assertDoesNotExist()
+            val selected = previewPaths()
+            assertEquals(defaults + "locations.jsonl", selected)
+            composeRule.onNodeWithTag(GENERATE).performScrollTo().performClick()
+            composeRule.onNodeWithTag(CONFIRM).assertIsDisplayed()
+            assertNoPrivateValues()
+            composeRule.onNodeWithTag("status-diagnostics-export-confirm-cancel").performClick()
+            composeRule.onNodeWithTag(CONFIRM).assertDoesNotExist()
+            composeRule.onNodeWithTag(SHARE).assertDoesNotExist()
+            assertEquals(listOf(false), requests)
+            val exportDir = File(isolatedContext.filesDir, "diagnostics/exports")
+            assertEquals(shares, exportDir.listFiles()!!.toList())
 
-            ZipFile(confirmed.file).use { zip ->
+            composeRule.onNodeWithTag(GENERATE).performScrollTo().performClick()
+            composeRule.onNodeWithTag("status-diagnostics-export-confirm-accept").performClick()
+            shareReadyArchive(controller)
+            assertEquals(listOf(false, true), requests)
+            assertEquals(2, shares.size)
+            ZipFile(shares.last()).use { zip ->
+                zip.assertMatchesPreview(selected, logFiles)
                 val locations = zip.readEntry("locations.jsonl")!!
                     .lineSequence()
                     .filter { it.isNotBlank() }
@@ -248,6 +299,8 @@ class Q05DiagnosticExportAcceptanceTest {
                     .toList()
                 assertEquals(1, locations.size)
                 assertEquals("q05-recent", locations[0].getString("source"))
+                assertEquals(31.2304, locations[0].getDouble("latitude"), 0.0)
+                assertEquals(121.4737, locations[0].getDouble("longitude"), 0.0)
                 val manifest = JSONObject(zip.readEntry("manifest.json")!!)
                 assertTrue(manifest.getBoolean("includeRecentLocations"))
                 assertEquals(1, manifest.getInt("coordinateCount"))
@@ -257,6 +310,48 @@ class Q05DiagnosticExportAcceptanceTest {
                 )
                 assertEquals(EXPORT_NOW + 1L, manifest.getLong("coordinateRangeEndUtc"))
             }
+            composeRule.onNodeWithTag(OPTION).performScrollTo().performClick().assertIsOff()
+            assertEquals(defaults, previewPaths())
+            composeRule.onNodeWithTag(SHARE).assertDoesNotExist()
+            assertNoPrivateValues()
+        } finally {
+            db.close()
+            root.deleteOwnedTree()
+        }
+    }
+
+    @Test
+    fun q05StorageFailureKeepsPreviewAndAllowsRetryWithoutSharingFailedExport() {
+        val root = isolatedRoot()
+        val isolatedContext = IsolatedFilesContext(context, root)
+        val db = openDatabase()
+        try {
+            val tracking = newTrackingStore(isolatedContext, "q05-storage")
+            val freeBytes = AtomicLong(0L)
+            val repository = newRepository(
+                repositoryContext = isolatedContext,
+                db = db,
+                logs = StructuredLogRepository(isolatedContext, tracking),
+                redactor = DiagnosticRedactor(),
+                availableBytes = freeBytes::get
+            )
+            val shares = mutableListOf<File>()
+            val controller = showExportScreen(onShare = { shares += it }, export = repository::export)
+            val defaults = previewPaths()
+            composeRule.onNodeWithTag(GENERATE).performScrollTo().performClick()
+            composeRule.waitUntil(15_000) {
+                controller.state.value.feedback == DiagnosticExportFeedback.InsufficientStorage
+            }
+            composeRule.onNodeWithText("存储空间不足，无法生成诊断包").performScrollTo().assertIsDisplayed()
+            assertEquals(defaults, previewPaths())
+            composeRule.onNodeWithTag(SHARE).assertDoesNotExist()
+            assertTrue(File(isolatedContext.filesDir, "diagnostics/exports").listFiles().isNullOrEmpty())
+            assertNoPrivateValues()
+
+            freeBytes.set(Long.MAX_VALUE / 4)
+            composeRule.onNodeWithTag(GENERATE).performScrollTo().assertIsEnabled().performClick()
+            shareReadyArchive(controller)
+            ZipFile(shares.single()).use { it.assertMatchesPreview(defaults, emptySet()) }
         } finally {
             db.close()
             root.deleteOwnedTree()
@@ -313,6 +408,67 @@ class Q05DiagnosticExportAcceptanceTest {
         composeRule.onNodeWithTag("status-diagnostics-export-confirm").assertDoesNotExist()
     }
 
+    private fun showExportScreen(
+        onShare: (File) -> Unit,
+        export: suspend (Boolean) -> DiagnosticExportResult
+    ): DiagnosticExportController {
+        val controller = DiagnosticExportController(composeRule.activity.lifecycleScope, export)
+        val initial = StatusCenterState.empty()
+        val diagnostics = initial.snapshot.diagnostics.copy(
+            lastLogMessage = "token=$ACCESS_MARKER GraphEventId=Q05-PRIVATE-EVENT",
+            recentLogMessages = listOf("latitude=31.2304 longitude=121.4737")
+        )
+        val state = initial.copy(isLoading = false, snapshot = initial.snapshot.copy(diagnostics = diagnostics))
+        composeRule.setContent {
+            val exportState by controller.state.collectAsState()
+            PimTheme {
+                StatusCenterContent(
+                    state = state,
+                    sprintSummary = SprintSummary(true, 0, SprintCountDisplay.Value(0)),
+                    exportState = exportState,
+                    onSetIncludeRecentLocations = controller::setIncludeRecentLocations,
+                    onRequestDiagnosticExport = controller::requestDiagnosticExport,
+                    onConfirmLocationExport = controller::confirmLocationExport,
+                    onDismissLocationConfirmation = controller::dismissLocationConfirmation,
+                    onShareDiagnostic = onShare
+                )
+            }
+        }
+        return controller
+    }
+
+    private fun previewPaths(): Set<String> {
+        val paths = composeRule.onAllNodesWithTag("status-diagnostics-export-entry", useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text }
+        assertEquals(paths.size, paths.toSet().size)
+        return paths.toSet()
+    }
+
+    private fun assertNoPrivateValues() {
+        for (marker in PRIVATE_MARKERS) {
+            composeRule.onNodeWithText(marker, substring = true, useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
+    private fun shareReadyArchive(controller: DiagnosticExportController) {
+        composeRule.waitUntil(15_000) { controller.state.value.exportedFile != null }
+        composeRule.onNodeWithTag(SHARE).performScrollTo().assertIsDisplayed().performClick()
+    }
+
+    private fun ZipFile.assertMatchesPreview(preview: Set<String>, logFiles: Set<String>) {
+        val actual = entries().asSequence().map { it.name }.sorted().toList()
+        assertEquals((preview - LOG_PATTERN + logFiles).sorted(), actual)
+        val listed = JSONObject(readEntry("manifest.json")!!).getJSONArray("entries")
+        assertEquals(actual, (0 until listed.length()).map { listed.getString(it) })
+        for (name in actual) {
+            val content = readEntry(name)!!
+            assertFalse("credential in $name", content.contains(ACCESS_MARKER))
+            if (name != "locations.jsonl") {
+                assertFalse("private value in $name", PRIVATE_MARKERS.any { content.contains(it) })
+            }
+        }
+    }
+
     private fun newRepository(
         repositoryContext: Context,
         db: AppDatabase,
@@ -321,9 +477,10 @@ class Q05DiagnosticExportAcceptanceTest {
         crashStore: CrashTraceStore? = null,
         appVersion: DiagnosticAppVersion = DiagnosticAppVersion("9.9.9-q05", 909L),
         runtimeState: ForegroundLocationRuntimeState = ForegroundLocationRuntimeState(),
-        nowMillis: Long = EXPORT_NOW
+        nowMillis: () -> Long = { EXPORT_NOW },
+        availableBytes: () -> Long = { Long.MAX_VALUE / 4 }
     ): DiagnosticExportRepository {
-        val suffix = "${nowMillis}_${System.nanoTime()}"
+        val suffix = "${nowMillis()}_${System.nanoTime()}"
         val tracking = newTrackingStore(repositoryContext, "q05-repo-$suffix")
         val probe = ConnectionProbeStore(
             repositoryContext.getSharedPreferences(
@@ -351,8 +508,8 @@ class Q05DiagnosticExportAcceptanceTest {
             },
             serviceRunning = { false },
             dispatcher = Dispatchers.IO,
-            nowMillis = { nowMillis },
-            availableBytes = { Long.MAX_VALUE / 4 },
+            nowMillis = nowMillis,
+            availableBytes = availableBytes,
             runtimeSnapshot = { runtimeState },
             crashTraceStore = crashStore,
             appVersionSnapshot = { appVersion }
@@ -407,10 +564,15 @@ class Q05DiagnosticExportAcceptanceTest {
 
     private fun ZipFile.readEntry(name: String): String? {
         val entry = getEntry(name) ?: return null
-        return getInputStream(entry).reader(Charsets.UTF_8).readText()
+        return getInputStream(entry).reader(Charsets.UTF_8).use { it.readText() }
     }
 
     companion object {
+        private const val OPTION = "status-diagnostics-export-option"
+        private const val GENERATE = "status-diagnostics-export-button"
+        private const val CONFIRM = "status-diagnostics-export-confirm"
+        private const val SHARE = "status-diagnostics-export-share"
+        private const val LOG_PATTERN = "logs/mobile-YYYY-MM-DD.jsonl"
         private const val EXPORT_NOW = 1_900_200_000_000L
         private const val BEARER_MARKER = "Q05SYNTHETICBEARER7f3e"
         private const val COOKIE_MARKER = "Q05SYNTHETICCOOKIE52d1"
@@ -418,6 +580,7 @@ class Q05DiagnosticExportAcceptanceTest {
         private const val JWT_MARKER = "Q05SYNTHETICJWT9b2d"
         private const val AUTHORIZATION_MARKER = "Q05SYNTHETICAUTH8e4a"
         private const val ACCESS_MARKER = "Q05SYNTHETICTOKEN6c1f"
+        private val PRIVATE_MARKERS = listOf(ACCESS_MARKER, "Q05-PRIVATE-EVENT", "31.2304", "121.4737")
         private const val PASSWORD_MARKER = "Q05SYNTHETICPASSWORD4a7d"
         private val SECRET_MARKERS = listOf(
             BEARER_MARKER,

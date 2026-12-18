@@ -30,6 +30,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -169,6 +170,69 @@ internal fun beginDiagnosticExport(
     )
 }
 
+internal class DiagnosticExportController(
+    private val scope: CoroutineScope,
+    private val export: suspend (Boolean) -> DiagnosticExportResult
+) {
+    private val _state = MutableStateFlow(DiagnosticExportUiState())
+    val state: StateFlow<DiagnosticExportUiState> = _state.asStateFlow()
+
+    fun setIncludeRecentLocations(include: Boolean) {
+        val current = _state.value
+        if (current.isExporting || current.includeRecentLocations == include) return
+        // An earlier ZIP may contain coordinates that the current selection excludes.
+        _state.value = DiagnosticExportUiState(includeRecentLocations = include)
+    }
+
+    fun requestDiagnosticExport() {
+        val current = _state.value
+        if (current.isExporting) return
+        if (current.includeRecentLocations) {
+            _state.value = current.copy(showLocationConfirmation = true)
+        } else {
+            performExport()
+        }
+    }
+
+    fun confirmLocationExport() {
+        val current = _state.value
+        if (!current.showLocationConfirmation || !current.includeRecentLocations) return
+        performExport()
+    }
+
+    fun dismissLocationConfirmation() {
+        _state.value = _state.value.copy(showLocationConfirmation = false)
+    }
+
+    fun reportShareResult(opened: Boolean) {
+        if (_state.value.exportedFile == null) return
+        _state.value = _state.value.copy(
+            feedback = if (opened) DiagnosticExportFeedback.ShareOpened
+            else DiagnosticExportFeedback.ShareUnavailable
+        )
+    }
+
+    private fun performExport() {
+        val started = beginDiagnosticExport(_state.value) ?: return
+        _state.value = started
+        scope.launch {
+            runExportWithFeedback(
+                includeRecentLocations = started.includeRecentLocations,
+                export = { export(started.includeRecentLocations) },
+                onState = { result ->
+                    _state.value = started.copy(
+                        isExporting = result.isExporting,
+                        feedback = result.feedback,
+                        exportedFile = result.exportedFile,
+                        coordinateCount = result.coordinateCount,
+                        partialSummary = result.partialSummary
+                    )
+                }
+            )
+        }
+    }
+}
+
 internal class ManualSyncController(
     private val requiresConfirmation: () -> Boolean,
     private val submit: (Boolean) -> Unit
@@ -204,7 +268,7 @@ class StatusCenterViewModel @Inject constructor(
     private val connectionProbeService: ConnectionProbeService,
     private val connectionProbeStore: ConnectionProbeStore,
     private val acceptedSignal: StatusAcceptedSignal,
-    private val diagnosticOperations: DiagnosticOperations,
+    diagnosticOperations: DiagnosticOperations,
     private val trackingSettingsStore: TrackingSettingsStore,
     private val forensicLivenessRepository: ForensicLivenessRepository,
     private val sprintSummaryRepository: com.pim.app.location.sprint.LocationSprintSummaryRepository
@@ -342,65 +406,14 @@ class StatusCenterViewModel @Inject constructor(
     val legacyOutboxClaimPrompt: StateFlow<UsageOutboxRecoveryPreview?> =
         legacyOutboxClaimController.prompt
 
-    private val _exportState = MutableStateFlow(DiagnosticExportUiState())
-    val exportState: StateFlow<DiagnosticExportUiState> = _exportState.asStateFlow()
+    private val exportController = DiagnosticExportController(viewModelScope, diagnosticOperations::export)
+    val exportState = exportController.state
 
-    fun setIncludeRecentLocations(include: Boolean) {
-        if (_exportState.value.isExporting) return
-        _exportState.value = _exportState.value.copy(
-            includeRecentLocations = include,
-            showLocationConfirmation = if (include) {
-                _exportState.value.showLocationConfirmation
-            } else false
-        )
-    }
-
-    fun requestDiagnosticExport() {
-        val current = _exportState.value
-        if (current.isExporting) return
-        if (current.includeRecentLocations) {
-            _exportState.value = current.copy(showLocationConfirmation = true)
-        } else {
-            performExport(includeRecentLocations = false)
-        }
-    }
-
-    fun confirmLocationExport() {
-        _exportState.value = _exportState.value.copy(showLocationConfirmation = false)
-        performExport(includeRecentLocations = true)
-    }
-
-    fun dismissLocationConfirmation() {
-        _exportState.value = _exportState.value.copy(showLocationConfirmation = false)
-    }
-
-    fun reportShareResult(opened: Boolean) {
-        if (_exportState.value.exportedFile == null) return
-        _exportState.value = _exportState.value.copy(
-            feedback = if (opened) DiagnosticExportFeedback.ShareOpened
-            else DiagnosticExportFeedback.ShareUnavailable
-        )
-    }
-
-    private fun performExport(includeRecentLocations: Boolean) {
-        val started = beginDiagnosticExport(_exportState.value) ?: return
-        _exportState.value = started
-        viewModelScope.launch {
-            runExportWithFeedback(
-                includeRecentLocations = includeRecentLocations,
-                export = { diagnosticOperations.export(includeRecentLocations) },
-                onState = { state ->
-                    _exportState.value = _exportState.value.copy(
-                        isExporting = state.isExporting,
-                        feedback = state.feedback,
-                        exportedFile = state.exportedFile,
-                        coordinateCount = state.coordinateCount,
-                        partialSummary = state.partialSummary
-                    )
-                }
-            )
-        }
-    }
+    fun setIncludeRecentLocations(include: Boolean) = exportController.setIncludeRecentLocations(include)
+    fun requestDiagnosticExport() = exportController.requestDiagnosticExport()
+    fun confirmLocationExport() = exportController.confirmLocationExport()
+    fun dismissLocationConfirmation() = exportController.dismissLocationConfirmation()
+    fun reportShareResult(opened: Boolean) = exportController.reportShareResult(opened)
 
     fun onIssueAction(issue: StatusIssue): StatusActionTarget {
         repository.requestRefresh()

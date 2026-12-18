@@ -96,11 +96,6 @@ private data class OmittedLogFile(
     val reason: String
 )
 
-private data class LogFileWriteResult(
-    val readBytes: Long,
-    val file: LogFileExport
-)
-
 private data class LogSegmentWriteResult(
     val readBytes: Long,
     val representedBytes: Long,
@@ -287,13 +282,13 @@ class DiagnosticExportRepository internal constructor(
             val spoolDir = File(exportDir, "${tmpFile.name}.spool")
 
             try {
-                val fixedCoreEntries = linkedMapOf<String, String>()
-                fixedCoreEntries["status.json"] = buildStatus(exportNow, dao).toString()
-                fixedCoreEntries["settings.json"] = buildSettings().toString()
-                fixedCoreEntries["database-counts.json"] = buildDatabaseCounts(dao).toString()
-                fixedCoreEntries["sync-history.json"] = buildSyncHistory(dao).toString()
-                fixedCoreEntries["usage-terminal-lifecycle.json"] =
-                    buildUsageTerminalLifecycle(dao).toString()
+                val fixedCoreEntries = linkedMapOf(
+                    DiagnosticExportItem.Status.path to buildStatus(exportNow, dao).toString(),
+                    DiagnosticExportItem.Settings.path to buildSettings().toString(),
+                    DiagnosticExportItem.DatabaseCounts.path to buildDatabaseCounts(dao).toString(),
+                    DiagnosticExportItem.SyncHistory.path to buildSyncHistory(dao).toString(),
+                    DiagnosticExportItem.UsageLifecycle.path to buildUsageTerminalLifecycle(dao).toString()
+                )
                 val crashTraceContent = try {
                     crashTraceStore?.readForExport().orEmpty()
                 } catch (e: CancellationException) {
@@ -305,7 +300,7 @@ class DiagnosticExportRepository internal constructor(
                     )
                     ""
                 }
-                fixedCoreEntries["crash-traces.jsonl"] = crashTraceContent
+                fixedCoreEntries[DiagnosticExportItem.CrashTraces.path] = crashTraceContent
 
                 val logRefs = structuredLogRepository.snapshotFileRefs()
                 val logFileIdentities = logRefs.associate { ref ->
@@ -331,31 +326,27 @@ class DiagnosticExportRepository internal constructor(
                 )
 
                 val logSummary = LogExportSummary()
-                val writtenNames = linkedSetOf<String>()
                 var coordinateCount = 0
-                BufferedOutputStream(tmpFile.outputStream()).use { bos ->
+                val expectedNames = BufferedOutputStream(tmpFile.outputStream()).use { bos ->
                     ZipOutputStream(bos).use { zos ->
                         for ((name, content) in fixedCoreEntries) {
                             writeRedactedEntry(zos, name, content)
-                            writtenNames.add(name)
                         }
 
                         for (entry in spooledCoreEntries) {
                             currentCoroutineContext().ensureActive()
                             writeSpooledEntry(zos, entry)
-                            writtenNames.add(entry.entryName)
-                            when (entry.entryName) {
-                                "locations.jsonl" -> coordinateCount = entry.rowCount
+                            if (entry.entryName == DiagnosticExportItem.RecentLocations.path) {
+                                coordinateCount = entry.rowCount
                             }
                         }
                         val droppedLocationCount = spooledCoreEntries
-                            .first { it.entryName == "dropped-locations.jsonl" }
+                            .first { it.entryName == DiagnosticExportItem.DroppedLocations.path }
                             .rowCount
                         val forensicEventCount = spooledCoreEntries
-                            .first { it.entryName == "forensics.jsonl" }
+                            .first { it.entryName == DiagnosticExportItem.Forensics.path }
                             .rowCount
 
-                        var totalReadBytes = 0L
                         val logBudgets = allocateLogBudgets(logRefs)
                         for ((index, ref) in logRefs.withIndex()) {
                             val entryName = "logs/${ref.fileName}"
@@ -370,17 +361,9 @@ class DiagnosticExportRepository internal constructor(
                             }
 
                             val logFile = File(context.filesDir, "logs/${ref.fileName}")
-                            val result = try {
-                                writeLogEntry(
-                                    zos = zos,
-                                    file = logFile,
-                                    entryName = entryName,
-                                    originalBytes = ref.lengthBytes,
-                                    readBudget = readBudget,
-                                    snapshotFileIdentity = logFileIdentities[ref.fileName]
-                                )
-                            } catch (e: CancellationException) {
-                                throw e
+                            // A rotated file must be omitted before putNextEntry creates a ZIP member.
+                            val input = try {
+                                logFile.inputStream()
                             } catch (_: FileNotFoundException) {
                                 logSummary.omitFile(
                                     ref,
@@ -388,15 +371,28 @@ class DiagnosticExportRepository internal constructor(
                                 )
                                 continue
                             }
-                            totalReadBytes += result.readBytes
-                            logSummary.add(result.file)
-                            writtenNames.add(entryName)
+                            val result = input.use {
+                                writeLogEntry(
+                                    zos = zos,
+                                    file = logFile,
+                                    input = it,
+                                    entryName = entryName,
+                                    originalBytes = ref.lengthBytes,
+                                    readBudget = readBudget,
+                                    snapshotFileIdentity = logFileIdentities[ref.fileName]
+                                )
+                            }
+                            logSummary.add(result)
                         }
 
                         val summary = logSummary.toSummary(
                             maxLineBytes = maxLogLineBytes,
                             maxFileBytes = maxLogFileBytes,
                             maxTotalBytes = maxLogTotalBytes
+                        )
+                        val names = buildExpectedEntrySet(
+                            validatedLogEntryNames = summary.files.map { it.name },
+                            includeRecentLocations = includeRecentLocations
                         )
                         val manifest = buildManifest(
                             includeRecentLocations = includeRecentLocations,
@@ -405,15 +401,14 @@ class DiagnosticExportRepository internal constructor(
                             droppedLocationCount = droppedLocationCount,
                             forensicEventCount = forensicEventCount,
                             crashTraceContent = crashTraceContent,
-                            entries = writtenNames + "manifest.json",
+                            entries = names,
                             logExport = summary
                         ).toString()
-                        writeRedactedEntry(zos, "manifest.json", manifest)
-                        writtenNames.add("manifest.json")
+                        writeRedactedEntry(zos, DiagnosticExportItem.Manifest.path, manifest)
+                        names
                     }
                 }
 
-                val expectedNames = writtenNames.toSet()
                 ZipFile(tmpFile).use { zip ->
                     val actualNames = mutableSetOf<String>()
                     for (entry in zip.entries().asSequence()) {
@@ -620,11 +615,12 @@ class DiagnosticExportRepository internal constructor(
     private suspend fun writeLogEntry(
         zos: ZipOutputStream,
         file: File,
+        input: InputStream,
         entryName: String,
         originalBytes: Long,
         readBudget: Long,
         snapshotFileIdentity: String?
-    ): LogFileWriteResult {
+    ): LogFileExport {
         val reasons = linkedSetOf<String>()
         val sampled = originalBytes > readBudget
         if (sampled) {
@@ -652,7 +648,7 @@ class DiagnosticExportRepository internal constructor(
                 val result = writeLogSegment(
                     zos = zos,
                     entryName = entryName,
-                    input = file.inputStream(),
+                    input = input,
                     readLimit = originalBytes,
                     trailingOmissionReason = "snapshot-boundary"
                 )
@@ -678,7 +674,7 @@ class DiagnosticExportRepository internal constructor(
                 val head = writeLogSegment(
                     zos = zos,
                     entryName = entryName,
-                    input = file.inputStream(),
+                    input = input,
                     readLimit = headBudget,
                     trailingOmissionReason = "sample-boundary"
                 )
@@ -782,10 +778,7 @@ class DiagnosticExportRepository internal constructor(
         if (summary.suppressedBytes > 0L && summary.reasons.isEmpty()) {
             reasons.add("incomplete-line")
         }
-        return LogFileWriteResult(
-            readBytes = actualReadBytes,
-            file = summary.copy(reasons = reasons.toSet())
-        )
+        return summary.copy(reasons = reasons.toSet())
     }
 
     private suspend fun writeLogSegment(
@@ -1156,24 +1149,17 @@ class DiagnosticExportRepository internal constructor(
         private val EXPORT_FILE_PATTERN = Regex("""^pim-diagnostics-\d+\.zip(?:\.tmp)?$""")
         private val CORE_SPOOL_PATTERN =
             Regex("""^pim-diagnostics-\d+\.zip\.tmp\.spool$""")
-        private val CORE_ENTRIES = setOf(
-            "manifest.json", "status.json", "settings.json",
-            "database-counts.json", "sync-history.json", "usage-terminal-lifecycle.json",
-            "crash-traces.jsonl",
-            // REQ-9 / REQ-1~REQ-4：取证两件套随包导出（丢弃明细 + 死因台账）。
-            "dropped-locations.jsonl", "forensics.jsonl"
-        )
 
         private fun buildExpectedEntrySet(
             validatedLogEntryNames: List<String>,
             includeRecentLocations: Boolean
-        ): Set<String> {
-            val result = CORE_ENTRIES.toMutableSet()
-            result.addAll(validatedLogEntryNames)
-            if (includeRecentLocations) {
-                result.add("locations.jsonl")
+        ): Set<String> = buildSet {
+            for (item in DiagnosticExportItem.included(includeRecentLocations)) {
+                when (item) {
+                    DiagnosticExportItem.Logs -> addAll(validatedLogEntryNames)
+                    else -> add(item.path)
+                }
             }
-            return result
         }
 
         internal fun isValidLogName(name: String): Boolean =
@@ -1329,8 +1315,8 @@ class DiagnosticExportRepository internal constructor(
             db.withTransaction {
                 val entries = mutableListOf<SpooledCoreEntry>()
                 entries += spoolCoreJsonLines(
-                    file = File(spoolDir, "dropped-locations.jsonl"),
-                    entryName = "dropped-locations.jsonl",
+                    spoolDir = spoolDir,
+                    entryName = DiagnosticExportItem.DroppedLocations.path,
                     readPage = { afterTimeUtc, afterId, limit ->
                         dao.diagnosticDroppedDetailPage(afterTimeUtc, afterId, limit)
                     },
@@ -1351,8 +1337,8 @@ class DiagnosticExportRepository internal constructor(
 
                 val forensicDao = db.forensicEventDao()
                 entries += spoolCoreJsonLines(
-                    file = File(spoolDir, "forensics.jsonl"),
-                    entryName = "forensics.jsonl",
+                    spoolDir = spoolDir,
+                    entryName = DiagnosticExportItem.Forensics.path,
                     readPage = { afterTimeUtc, afterId, limit ->
                         forensicDao.eventsInRangePage(
                             fromUtc = 0L,
@@ -1376,8 +1362,8 @@ class DiagnosticExportRepository internal constructor(
 
                 if (includeRecentLocations) {
                     entries += spoolCoreJsonLines(
-                        file = File(spoolDir, "locations.jsonl"),
-                        entryName = "locations.jsonl",
+                        spoolDir = spoolDir,
+                        entryName = DiagnosticExportItem.RecentLocations.path,
                         readPage = { afterTimeUtc, afterId, limit ->
                             dao.diagnosticLocationPage(
                                 from = exportNow - 24L * 3600_000L,
@@ -1411,13 +1397,14 @@ class DiagnosticExportRepository internal constructor(
      * one page plus one row and its redacted JSON encoding; no row is truncated.
      */
     private suspend fun <T> spoolCoreJsonLines(
-        file: File,
+        spoolDir: File,
         entryName: String,
         readPage: suspend (afterTimeUtc: Long, afterId: Long, limit: Int) -> List<T>,
         timestampOf: (T) -> Long,
         idOf: (T) -> Long,
         toJson: (T) -> JSONObject
     ): SpooledCoreEntry {
+        val file = File(spoolDir, entryName)
         var afterTimeUtc = Long.MIN_VALUE
         var afterId = Long.MIN_VALUE
         var rowCount = 0

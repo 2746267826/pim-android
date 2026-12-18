@@ -112,8 +112,11 @@ data class NoteDocument(val source: JsonObject) {
         (source[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
 
     companion object {
-        fun create() = NoteDocument(buildJsonObject {
-            put("schemaVersion", 1); put("id", newNoteId()); put("title", "未命名记录")
+        fun create() = create(newNoteId())
+
+        internal fun create(id: String) = NoteDocument(buildJsonObject {
+            require(validNoteId(id))
+            put("schemaVersion", 1); put("id", id); put("title", "未命名记录")
             put("revision", 0); put("createdAtMillis", System.currentTimeMillis())
             put("blocks", JsonArray(listOf(markdownBlock(""))))
         })

@@ -831,13 +831,13 @@ private fun TasksNativeContent(
             onClear = viewModel::clearTaskStatuses,
         )
         LazyColumn(
-            Modifier.weight(1f),
+            Modifier.weight(1f).testTag("native-task-list"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
+            item(key = "task-summary") {
                 Text(
-                    "共 ${state.taskTotal} 项，本轮最多读取 100 项 · 任务本 ${state.taskBooks.size} 个" +
+                    "共 ${state.taskTotal} 项，已加载 ${state.tasks.size} 项 · 任务本 ${state.taskBooks.size} 个" +
                         if (state.taskStatuses.isEmpty()) "" else
                             " · 状态 ${state.taskStatuses.joinToString("、") { NativeTaskStatusFilter.label(it) }}",
                     style = MaterialTheme.typography.bodySmall
@@ -866,6 +866,45 @@ private fun TasksNativeContent(
                     onStop = { viewModel.stopTaskTimer(task) },
                     onDelete = { onDeleteTask(task) },
                 )
+            }
+            if (state.taskLoadMoreError != null) {
+                item {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "加载更多失败：${state.taskLoadMoreError}",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(
+                            onClick = viewModel::loadMoreTasks,
+                            modifier = Modifier.testTag("native-task-load-more-retry"),
+                            enabled = state.busyAction == null,
+                        ) { Text("重试") }
+                    }
+                }
+            }
+            if (state.taskLoadingMore) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("正在加载更多…", Modifier.padding(start = 8.dp))
+                    }
+                }
+            } else if (state.taskLoadMoreError == null && state.taskLoadedPage in 1 until state.taskTotalPages) {
+                item {
+                    TextButton(
+                        onClick = viewModel::loadMoreTasks,
+                        modifier = Modifier.fillMaxWidth().testTag("native-task-load-more"),
+                        enabled = state.busyAction == null,
+                    ) {
+                        val remaining = (state.taskTotal - state.tasks.size).coerceAtLeast(0)
+                        Text("加载更多 · 余 $remaining 项")
+                    }
+                }
             }
         }
     }
@@ -2190,7 +2229,7 @@ private fun TaskEditorDialog(
 ) {
     var title by remember(editorSession, task?.id) { mutableStateOf(task?.title.orEmpty()) }
     var description by remember(editorSession, task?.id) { mutableStateOf(task?.description.orEmpty()) }
-    var priority by remember(editorSession, task?.id) { mutableStateOf((task?.priority ?: 3).toString()) }
+    var priority by remember(editorSession, task?.id) { mutableStateOf((task?.priority ?: DEFAULT_TASK_PRIORITY).toString()) }
     var due by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.due)) }
     var start by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.dtStart)) }
     var taskBookId by remember(editorSession, task?.id) { mutableStateOf(task?.taskBookId) }
@@ -2221,8 +2260,8 @@ private fun TaskEditorDialog(
                 )
                 OutlinedTextField(
                     priority,
-                    { priority = it.filter(Char::isDigit).take(2) },
-                    label = { Text("优先级（1-5）") },
+                    { priority = it },
+                    label = { Text("优先级（1-9）") },
                     singleLine = true,
                     enabled = !isSaving && editorSessionCurrent,
                 )
@@ -2258,19 +2297,19 @@ private fun TaskEditorDialog(
                 val parsedStart = normalizeDateTimeInput(start)
                 validation = when {
                     title.isBlank() -> "标题不能为空"
-                    parsedPriority == null || parsedPriority !in 1..5 -> "优先级需为 1-5"
+                    parsedPriority == null || parsedPriority !in taskPriorityRange -> TASK_PRIORITY_ERROR
                     due.isNotBlank() && parsedDue == null -> "截止时间格式无效"
                     start.isNotBlank() && parsedStart == null -> "开始时间格式无效"
                     else -> null
                 }
-                if (validation == null) {
+                if (validation == null && parsedPriority != null) {
                     onSave(
                         NativeTaskDraft(
-                            title = title.trim(),
-                            description = description.trim(),
-                            priority = parsedPriority ?: 3,
-                            due = parsedDue,
-                            dtStart = parsedStart,
+                            title = if (title == task?.title) title else title.trim(),
+                            description = if (description == task?.description) description else description.trim(),
+                            priority = parsedPriority,
+                            due = if (due == toDateTimeInput(task?.due)) task?.due else parsedDue,
+                            dtStart = if (start == toDateTimeInput(task?.dtStart)) task?.dtStart else parsedStart,
                             taskBookId = taskBookId,
                         )
                     )
@@ -2302,7 +2341,7 @@ internal fun taskEditorHasChanges(
     taskBookId: String?,
 ): Boolean = title != task?.title.orEmpty() ||
     description != task?.description.orEmpty() ||
-    priority != (task?.priority ?: 3).toString() ||
+    priority != (task?.priority ?: DEFAULT_TASK_PRIORITY).toString() ||
     due != toDateTimeInput(task?.due) ||
     start != toDateTimeInput(task?.dtStart) ||
     taskBookId != task?.taskBookId

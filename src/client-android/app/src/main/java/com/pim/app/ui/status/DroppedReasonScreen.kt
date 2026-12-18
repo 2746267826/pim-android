@@ -124,6 +124,8 @@ internal fun DroppedReasonScreen(
 internal fun droppedReasonLabel(reason: String): String = when (reason) {
     "missing-horizontal-accuracy" -> "缺少水平准确度"
     "horizontal-accuracy-too-low" -> "水平准确度不达标"
+    "untrusted-location-source" -> "定位来源不可信"
+    "passive-untrusted-location-source" -> "被动定位来源不可信"
     "altitude-missing-timeout" -> "等待高度超时"
     PassiveLocationContract.REASON_ACCURACY_TOO_LOW -> "被动定位精度不达标"
     PassiveLocationContract.REASON_MISSING_ACCURACY -> "被动定位缺少水平精度"

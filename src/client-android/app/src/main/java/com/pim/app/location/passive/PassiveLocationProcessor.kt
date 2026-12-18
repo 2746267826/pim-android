@@ -14,7 +14,12 @@ data class PassiveFix(
     val horizontalAccuracyMeters: Float?,
     val altitudeMeters: Double?,
     val provider: String,
-    val recordedAtMillis: Long
+    val recordedAtMillis: Long,
+    /**
+     * 平台 mock 标记。被动源当前无平台标记可贯通（`PassiveLocationSource` 不在
+     * 本单写位内），默认 false；不得按 provider 字符串推断 mock。
+     */
+    val isMock: Boolean = false
 )
 
 /** 被动点经质量门收下后的结果（`source` 由 REQ-14 规则 6 固定为 passive）。 */
@@ -102,6 +107,7 @@ class PassiveLocationProcessor(
                 // AC-14.2 / AC-14.6：不达标必须留下记录（原因编码带 passive- 前缀）。
                 val reason = when (decision.reason) {
                     "missing-horizontal-accuracy" -> PassiveLocationContract.REASON_MISSING_ACCURACY
+                    "untrusted-location-source" -> "passive-untrusted-location-source"
                     else -> PassiveLocationContract.REASON_ACCURACY_TOO_LOW
                 }
                 recordDrop(raw, reason, duplicate = false)
@@ -226,7 +232,8 @@ class PassiveLocationProcessor(
         recordedAtMillis = recordedAtMillis,
         policyMode = PASSIVE_POLICY_MODE,
         scheduleLowFrequency = false,
-        motionSignal = PASSIVE_MOTION_SIGNAL
+        motionSignal = PASSIVE_MOTION_SIGNAL,
+        isMock = isMock
     )
 
     companion object {

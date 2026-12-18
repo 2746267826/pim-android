@@ -320,6 +320,65 @@ class NativeWorkbenchViewModelSessionTest {
     }
 
     @Test
+    fun firstTaskRefreshAfterAccountSwitchAppliesTheNewOwnerResponse() = runTest {
+        val mainDispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(mainDispatcher)
+        try {
+            fun tasksApi(id: String, title: String): ApiService = Proxy.newProxyInstance(
+                ApiService::class.java.classLoader,
+                arrayOf(ApiService::class.java),
+            ) { _, method, _ ->
+                when (method.name) {
+                    "getTasksPaged" -> TaskResponsePagedResultApiResponse(
+                        code = 0,
+                        data = TaskResponsePagedResult(
+                            items = listOf(task(id, title)),
+                            page = 1,
+                            pageSize = 100,
+                            totalCount = 1,
+                            totalPages = 1,
+                        ),
+                        message = "ok",
+                        timestamp = "now",
+                    )
+                    "getTaskBooks" -> TaskBookDtoIReadOnlyListApiResponse(0, emptyList(), "ok", "now")
+                    else -> error("Unexpected task-list API call " + method.name)
+                }
+            } as ApiService
+
+            val ownerAApi = tasksApi("owner-a-task", "Owner A task")
+            val ownerBApi = tasksApi("owner-b-task", "Owner B task")
+            val transport = object : NativeWorkbenchTransport {
+                var current = session(ownerA, generation = 1L)
+
+                override fun currentSession() = current
+                override fun isCurrent(session: NativeWorkbenchSession) = current == session
+                override fun apiFor(session: NativeWorkbenchSession) =
+                    if (session.binding.ownerId == ownerA) ownerAApi else ownerBApi
+            }
+            val viewModel = NativeWorkbenchViewModel(
+                repository = NativeWorkbenchRepository(ownerAApi),
+                legacyQuickNotes = LegacyQuickNoteRepository(ownerAApi),
+                transport = transport,
+            )
+
+            viewModel.selectSection(NativeWorkbenchSection.Tasks)
+            runCurrent()
+            assertEquals(listOf("owner-a-task"), viewModel.state.value.tasks.map { it.id })
+
+            transport.current = session(ownerB, generation = 2L)
+            viewModel.refresh()
+            runCurrent()
+
+            assertEquals(listOf("owner-b-task"), viewModel.state.value.tasks.map { it.id })
+            assertEquals(false, viewModel.state.value.loading)
+            assertEquals(null, viewModel.state.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun taskAndEventDraftsCapturedForOldSessionCannotSubmitAfterRefresh() = runTest {
         val mainDispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(mainDispatcher)

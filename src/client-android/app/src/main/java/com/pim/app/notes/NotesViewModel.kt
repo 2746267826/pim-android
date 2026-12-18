@@ -58,7 +58,7 @@ class NotesViewModel @Inject constructor(
     private val mutableBusy = MutableStateFlow(false)
     val busy = mutableBusy.asStateFlow()
     private val libraryLaunches = NoteLibraryLaunchGate {
-        if (busy.value) null else notes.create()
+        if (busy.value) null else createLocalNote()
     }
     private val mutableCompletion = MutableStateFlow<NoteCompletion?>(null)
     val completion = mutableCompletion.asStateFlow()
@@ -585,13 +585,12 @@ class NotesViewModel @Inject constructor(
         if (busy.value) return null
         val selected = selectedId.value
         if (selected != null && notes.state.value.documents.containsKey(selected)) return null
-        val id = notes.create()
-        bindCreatedNote(id)
+        val id = createLocalNote() ?: return null
         open(id)
         return id
     }
 
-    fun createForLibraryLaunch(): String? = libraryLaunches.launch()?.also(::bindCreatedNote)
+    fun createForLibraryLaunch(): String? = libraryLaunches.launch()
 
     fun finishLibraryLaunch() = libraryLaunches.finish()
 
@@ -600,9 +599,11 @@ class NotesViewModel @Inject constructor(
      * signed out stay unbound and are excluded from every account's offline cache until an
      * upload job or restore supplies an unambiguous owner/server proof.
      */
-    private fun bindCreatedNote(noteId: String) {
-        val target = noteSearch.target() ?: return
-        runCatching { searchBindings.bind(noteId, target.binding) }
+    private fun createLocalNote(): String? = try {
+        notes.create(newNoteId(), noteSearch.target()?.binding)
+    } catch (error: Exception) {
+        tell(noteSaveProblemText(error))
+        null
     }
 
     fun openLegacyQuickNoteMigration() { viewModelScope.launch { legacyQuickNoteMigration.open() } }

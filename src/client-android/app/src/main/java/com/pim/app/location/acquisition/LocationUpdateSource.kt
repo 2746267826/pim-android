@@ -138,7 +138,8 @@ class FusedLocationUpdateSource @Inject constructor(
             speedMetersPerSecond = if (hasSpeed()) speed else null,
             bearingDegrees = if (hasBearing()) bearing else null,
             timeMillis = time,
-            elapsedRealtimeNanos = elapsedRealtimeNanos
+            elapsedRealtimeNanos = elapsedRealtimeNanos,
+            isMock = isFromMockProvider
         )
     }
 }

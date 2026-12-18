@@ -10,8 +10,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -179,12 +177,12 @@ class AppMaintenanceDualServerTest {
         // 再进入维护页核对 A 版本与下载入口——先证明 A 状态真实存在。
         awaitUpdateStatus(UpdateStatus.UpdateAvailable, "A 检查终态")
         openMaintenancePage()
-        compose.onNodeWithTag("maintenance-latest-version").assertIsDisplayed()
-        compose.onNodeWithText("最新版本：2999.01.9999").assertIsDisplayed()
-        compose.onNodeWithTag("maintenance-open-download").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-latest-version").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("最新版本：2999.01.9999").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-open-download").performScrollTo().assertIsDisplayed()
 
         // 返回设置页正式改地址并保存（真实输入框路径）：A 完整地址 → B 完整地址（不同端口）。
-        compose.onNodeWithTag("maintenance-back").performClick()
+        compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
         switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
         // 保存后必须已重置：页面状态回到未检查，A 可信结果不得残留。
@@ -204,7 +202,7 @@ class AppMaintenanceDualServerTest {
             version = null, url = null, trustedAt = null, hasUpdate = false)
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
-        compose.onNodeWithTag("maintenance-status-failed").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-status-failed").performScrollTo().assertIsDisplayed()
 
         // 实收证据：A 恰好收到建立可信结果的那 1 次、B 收到失败检查至少 1 次，
         // 且两台都是真实的 /api/client/shell/latest（计数在各自 Dispatcher 内累加）。
@@ -232,7 +230,7 @@ class AppMaintenanceDualServerTest {
         // 正式切服（真实输入框 + 保存）：A 完整地址 → B 完整地址（不同端口）。
         // 保存后重置必须先到（NotChecked），A 仍挂起未释放。
         openMaintenancePage()
-        compose.onNodeWithTag("maintenance-back").performClick()
+        compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
         switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
@@ -253,8 +251,8 @@ class AppMaintenanceDualServerTest {
         assertHolds("释放 A 后 B 仍检查中", checking = true, status = UpdateStatus.Checking,
             version = null, url = null, trustedAt = null, hasUpdate = false)
         assertNull("释放 A 后不得残留 A 错误", viewModel.updateState.value.error)
-        compose.onNodeWithTag("maintenance-check-update").assertIsNotEnabled()
-        compose.onNodeWithTag("maintenance-checking").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-check-update").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("maintenance-checking").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("maintenance-latest-version").assertDoesNotExist()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
         viewModel.observeUpdateResultHandledForTest(null)
@@ -267,7 +265,7 @@ class AppMaintenanceDualServerTest {
         val currentVersion = viewModel.state.value.appVersion
         awaitTerminalB(currentVersion)
         openMaintenancePage()
-        compose.onNodeWithTag("maintenance-status-up-to-date").assertIsDisplayed()
+        compose.onNodeWithTag("maintenance-status-up-to-date").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("maintenance-open-download").assertDoesNotExist()
 
         // 实收证据：A 恰好 1 次、B 至少 1 次，路径均为真实的 /api/client/shell/latest。
@@ -329,6 +327,10 @@ class AppMaintenanceDualServerTest {
     private fun openMaintenancePage() {
         // 已在维护页时直接返回；否则从设置列表点入。
         if (compose.onAllNodesWithTag("maintenance-root").fetchSemanticsNodes().isNotEmpty()) return
+        if (compose.onAllNodesWithTag("settings-detail-back").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("settings-detail-back").performClick()
+            compose.waitForIdle()
+        }
         // 底部导航进入设置（如当前在其它目的地）。
         runCatching { compose.onNodeWithTag("pim-nav-settings").performClick() }
         compose.waitForIdle()
@@ -340,18 +342,11 @@ class AppMaintenanceDualServerTest {
     private fun switchServerViaSettingsForm(newUrl: String) {
         // 返回设置列表（若在维护页先回退）。
         if (compose.onAllNodesWithTag("maintenance-root").fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithTag("maintenance-back").performClick()
+            compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
             compose.waitForIdle()
         }
-        // 真实输入框（无 testTag）：以可编辑语义精确定位（标签文本会与区段标题重复匹配两个节点，
-        // 故用 hasSetTextAction + 可编辑文本筛选唯一输入框）→ 清空后输入新地址 → 点「保存」。
-        // 地址框当前值即已确认基址（隔离服务 URL），以该值唯一辨识；同页其它框值各异。
-        // 保存前地址框显示的仍是 A 的完整地址（初始化绑定 A），以该值唯一辨识输入框。
-        val field = compose.onNode(
-            hasSetTextAction() and
-                androidx.compose.ui.test.hasText(serverA.url("/api/v1/").toString()) and
-                hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settings-root"))
-        ).performScrollTo()
+        compose.onNodeWithTag("settings-entry-account-server").performScrollTo().performClick()
+        val field = compose.onNodeWithTag("settings-api-address-field").performScrollTo()
         // 不走 performClick+逐字输入：点击会唤起软键盘并遮住下方「保存」按钮，
         // 后续坐标点击落到键盘上，地址始终未保存（实测状态无重置）。
         // 与同仓登录用例同款：文本替换写值 → 收起键盘 → 再点保存。

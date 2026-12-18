@@ -113,6 +113,13 @@ class TokenManagerTest {
         val secondOwnerGeneration = manager.sessionIdentityGeneration()
         assertTrue(secondOwnerGeneration > serverSwitchGeneration)
 
+        var staleCommitRan = false
+        assertFalse(manager.runIfIdentityGeneration(initialGeneration) {
+            staleCommitRan = true
+            true
+        })
+        assertFalse(staleCommitRan)
+
         assertTrue(manager.clear())
         assertTrue(manager.sessionIdentityGeneration() > secondOwnerGeneration)
     }

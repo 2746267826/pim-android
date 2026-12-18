@@ -530,6 +530,10 @@ class LocationAcquisitionCoordinator @Inject constructor(
          */
         /** @return true 表示这条确实更优（调用方据此更新会话展示的「最佳位置」）。 */
         fun updateBestIfBetter(fix: RawLocationFix, snapshot: LocationSnapshot): Boolean {
+            // 模拟点永不参与「本轮最好一条」比较：它已被质量门 Drop，若先成为
+            // bestFix 会在会话收尾时经 low-quality 兜底入队，并挡住后续可信点。
+            // 质量门判定与 Drop 记录在调用方独立执行，不受本早退影响。
+            if (fix.isMock) return false
             while (true) {
                 val current = bestFix.get()
                 if (!isBetterFix(fix, current)) return false
@@ -829,7 +833,8 @@ class LocationAcquisitionCoordinator @Inject constructor(
         motionSignal = context?.motionSignal ?: "Unknown",
         speedMetersPerSecond = speedMetersPerSecond,
         bearingDegrees = bearingDegrees,
-        elapsedRealtimeNanos = elapsedRealtimeNanos
+        elapsedRealtimeNanos = elapsedRealtimeNanos,
+        isMock = isMock
     )
 
     private fun RawLocationFix.toSnapshot(): LocationSnapshot = LocationSnapshot(
@@ -842,7 +847,8 @@ class LocationAcquisitionCoordinator @Inject constructor(
         speedMetersPerSecond = speedMetersPerSecond,
         bearingDegrees = bearingDegrees,
         timeMillis = recordedAtMillis,
-        elapsedRealtimeNanos = elapsedRealtimeNanos
+        elapsedRealtimeNanos = elapsedRealtimeNanos,
+        isMock = isMock
     )
 
     private companion object {

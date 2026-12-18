@@ -17,6 +17,16 @@ data class AuthSessionSnapshot(
 
 interface AuthSessionStore {
     fun snapshot(): AuthSessionSnapshot
+
+    /** Monotonic identity epoch used to reject work captured for an earlier account or server. */
+    fun sessionIdentityGeneration(): Long = 0L
+
+    /** Implementations with concurrent identity changes must serialize this check and commit. */
+    fun runIfIdentityGeneration(expected: Long, commit: () -> Boolean): Boolean {
+        if (sessionIdentityGeneration() != expected) return false
+        return commit()
+    }
+
     fun save(
         accessToken: String,
         refreshToken: String,

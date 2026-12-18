@@ -65,6 +65,10 @@ class NoteSearchBindingStore internal constructor(private val root: File) {
 
     fun read(noteId: String): BoundUploadSession? = readRecord(noteId)?.binding
 
+    internal fun allows(noteId: String, owner: BoundUploadSession): Boolean = synchronized(lock) {
+        !hasMarker(noteId) || read(noteId) == owner
+    }
+
     fun noteIds(): Set<String> = synchronized(lock) {
         if (!root.isDirectory) return@synchronized emptySet()
         root.listFiles().orEmpty().asSequence()

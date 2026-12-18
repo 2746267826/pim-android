@@ -87,6 +87,18 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notes.QuickNoteWidgetProvider"
+            android:exported="false"
+            android:label="@string/quick_note_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_note_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".recovery.StartupRecoveryReceiver"
             android:exported="false">
             <intent-filter>
@@ -143,6 +155,17 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <service
+            android:name=".notes.QuickNoteTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_quick_note"
+            android:label="@string/quick_note_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -151,7 +174,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Static shortcuts clear their first activity's task. Keep the editor and the
+             in-flight login in the app task, outside that single-use task. -->
+        <activity
+            android:name=".notes.QuickNoteShortcutActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity
+            android:name=".notes.QuickNoteEntryActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="uiMode"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".notes.NativeNotesActivity"

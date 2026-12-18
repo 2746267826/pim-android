@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="pim_new_note"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/quick_note_label">
+        <intent
+            android:action="com.pim.app.action.CREATE_NOTE"
+            android:targetPackage="com.pim.app"
+            android:targetClass="com.pim.app.notes.QuickNoteShortcutActivity" />
+    </shortcut>
+</shortcuts>

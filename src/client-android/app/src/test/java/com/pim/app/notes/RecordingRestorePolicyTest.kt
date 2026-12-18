@@ -14,7 +14,7 @@ import org.junit.Test
 class RecordingRestorePolicyTest {
     private val ready = RecordingPermissions()
 
-    @Test fun grantedPermissionRecoversTheRestoredRequestExactlyOnce() {
+    @Test fun grantedPermissionAfterRecreationRequiresManualConfirmationExactlyOnce() {
         val gate = gateWaitingForPermission()
         assertEquals(
             RecordingRestoreDecision.RetryOnce,
@@ -24,7 +24,7 @@ class RecordingRestorePolicyTest {
         assertNotNull(gate.claimRestoredPermissionWait())
         assertNull(gate.claimRestoredPermissionWait())
         assertEquals(RecordingRequestPhase.AwaitingDocument, gate.pending()?.phase)
-        assertEquals(RecordingStartDecision.Start("note-a"), startDecision())
+        assertEquals(RecordingStartDecision.Confirm("note-a"), startDecision())
 
         assertTrue(gate.complete("note-a"))
         assertNull(gate.pending())

@@ -84,6 +84,18 @@ class ConnectionProbeServiceTest {
     }
 
     @Test
+    fun nativeSignInChecksAnonymousApiCapabilitiesWithoutRequiringWebOrExistingLogin() = runTest {
+        enqueueVersion(capabilities = listOf("mobileItemResultsV1"))
+        val result = service.probeNativeServer(serverUrl)
+        assertEquals(ConnectionProbeOutcome.Reachable, result.outcome)
+        assertEquals(ConnectionProbeStage.Version, result.lastCompletedStage)
+        assertEquals(1, server.requestCount)
+        assertEquals("/api/version", server.takeRequest().path)
+        assertEquals(listOf(AuthMode.Anonymous), anonymousModes)
+        assertTrue(authenticatedModes.isEmpty())
+    }
+
+    @Test
     fun allSuccessfulStagesWithFutureCapabilitiesAreReachableInExactOrder() = runTest {
         enqueueVersion(capabilities = listOf("mobileItemResultsV1", "androidEmbedV1"))
         enqueueJson(200, """{"code":0,"message":"OK","data":{"status":"Healthy"}}""")

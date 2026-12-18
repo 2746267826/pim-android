@@ -7,8 +7,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.pim.app.TestPimApp
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.app.settings.TrackingSettings
 import com.pim.app.settings.TrackingSettingsStore
 import kotlinx.coroutines.runBlocking
@@ -23,11 +23,13 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class MobileSyncSchedulerTest {
+    @get:org.junit.Rule
+    val workManagerRule = WorkManagerTestRule()
 
     @Before
     fun setup() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
         context.getSharedPreferences("scheduler_test", Context.MODE_PRIVATE)
             .edit().clear().commit()
     }

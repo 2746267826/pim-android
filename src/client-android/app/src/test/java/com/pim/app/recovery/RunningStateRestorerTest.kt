@@ -8,8 +8,8 @@ import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.pim.app.TestPimApp
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.location.service.ForegroundLocationService
 import com.pim.app.mobile.logs.StructuredLogRepository
@@ -36,44 +36,18 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class RunningStateRestorerTest {
-
     @get:org.junit.Rule
-    val uncaughtTrace = object : org.junit.rules.TestWatcher() {
-        override fun failed(error: Throwable, description: org.junit.runner.Description) {
-            val visited = java.util.Collections.newSetFromMap(
-                java.util.IdentityHashMap<Throwable, Boolean>()
-            )
-
-            fun dump(problem: Throwable, relation: String) {
-                if (!visited.add(problem)) return
-                System.out.println(
-                    "P04_TRACE $relation ${problem.javaClass.name}: ${problem.message}"
-                )
-                problem.stackTrace.take(70).forEach { frame ->
-                    System.out.println("P04_TRACE $relation $frame")
-                }
-                problem.suppressed.forEachIndexed { index, child ->
-                    dump(child, "$relation/suppressed-$index")
-                }
-                problem.cause?.let { cause -> dump(cause, "$relation/cause") }
-            }
-
-            dump(error, description.methodName)
-            System.out.flush()
-        }
-    }
+    val workManagerRule = WorkManagerTestRule()
 
     private lateinit var app: Application
     private lateinit var prefs: android.content.SharedPreferences
     private lateinit var store: TrackingSettingsStore
     private lateinit var logRepo: StructuredLogRepository
-    private var workManagerInitialized = false
 
     @Before
     fun setup() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         app = ApplicationProvider.getApplicationContext()
-        closeExistingWorkDatabaseIfInitialized()
         prefs = context.getSharedPreferences("restorer_test", Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
         store = TrackingSettingsStore(prefs)
@@ -84,29 +58,7 @@ class RunningStateRestorerTest {
     @After
     fun tearDown() {
         drainStartedServices()
-        if (workManagerInitialized) {
-            WorkManagerTestInitHelper.closeWorkDatabase()
-            workManagerInitialized = false
-        }
         File(app.filesDir, "logs").deleteRecursively()
-    }
-
-    private fun initializeTestWorkManager() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(app)
-        workManagerInitialized = true
-    }
-
-    private fun closeExistingWorkDatabaseIfInitialized() {
-        try {
-            WorkManager.getInstance(app)
-        } catch (_: IllegalStateException) {
-            return
-        }
-        // WorkManager is a process-global delegate in Robolectric. Close a
-        // database left by an earlier test class before this class installs its
-        // own delegate, so its executor cannot report a late SQLite failure to
-        // the next runTest invocation.
-        WorkManagerTestInitHelper.closeWorkDatabase()
     }
 
     private fun createRestorer(
@@ -135,7 +87,7 @@ class RunningStateRestorerTest {
 
     @Test
     fun `collection disabled schedules periodic work and does not start service`() = runTest {
-        initializeTestWorkManager()
+        workManagerRule.initialize(app)
         store.setContinuousCollectionEnabled(false)
         val restorer = createRestorer(
             ensurePeriodicSync = { MobileSyncScheduler(app, store).ensurePeriodic() },
@@ -193,7 +145,7 @@ class RunningStateRestorerTest {
 
     @Test
     fun `repeated ensureRunningState leaves single periodic work`() = runTest {
-        initializeTestWorkManager()
+        workManagerRule.initialize(app)
         store.setContinuousCollectionEnabled(false)
         val restorer = createRestorer(
             ensurePeriodicSync = { MobileSyncScheduler(app, store).ensurePeriodic() },

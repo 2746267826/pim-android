@@ -1,24 +1,27 @@
 package com.pim.app.nativework
 
-import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.MainActivity
 import com.pim.app.mobile.sync.SyncDepsEntryPoint
-import com.pim.app.ui.theme.PimAppTheme
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.ApiClientProvider
@@ -47,36 +50,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * R04 connected acceptance: native task-page multi-status filter end to end.
+ * WO-R04-CLIENTS-EXTERNAL (calendar) exercises the native task filter.
  *
- * Registration: original work order WO-R04-CLIENTS-EXTERNAL (R04), module
- * calendar. The read-only contract baseline keeps the calendar/shared locks
- * pinned at API commit 9a9737f7df4dcd858fcba07de98da874ff892dcf; no contract
- * file is modified here. Server semantics (locked calendar contract and the
- * API-side R04 acceptance): repeated `status` params are an OR set,
- * duplicates are dropped, empty/omitted means no filter, and any invalid
- * value (unknown, comma-separated, case-mismatched, padded, or blank mixed
- * with valid) fails the whole request with HTTP 400 + business code 2057.
- * Search and status combine with AND.
+ * The UI cases navigate from [MainActivity] through 更多 → 工作台 → 任务.
+ * The production ViewModel, repository and Retrofit client talk to a loopback
+ * [MockWebServer]. Recorded requests, visible results and independent reads of
+ * that synthetic store cover repeated status parameters, title search, paging
+ * and recovery after HTTP 400/2057. The repository case also supplies inputs
+ * the chips cannot produce. The fixture case checks whole-request rejection.
  *
- * The cases drive the formal task entry exactly like
- * [L04TasksNativeAcceptanceTest]: `MainActivity` hosts the formal
- * [NativeWorkbenchScreen] (real ViewModel + real [NativeWorkbenchRepository]
- * + real Retrofit CalendarApi) against a loopback [MockWebServer] holding a
- * synthetic store that mirrors the server R04 semantics above. Every case
- * asserts observable outcomes: the captured request query, the page-visible
- * tasks and totals, and an independent raw HTTP readback of the same store.
- *
- * Recorded baseline gap (not hidden, asserted as-is): on a synthetic
- * HTTP 400/2057 the real client surfaces the Retrofit HttpException message
- * ("HTTP 400 ...") in the error banner instead of the envelope message; the
- * previously loaded list is retained and no partial data is adopted. The
- * recorded response body still proves the 2057 envelope on the wire.
- *
- * NOT-VERIFIED here: formal isolated API host, real database, real device
- * or OEM behaviour. The MockWebServer only proves the Android client
- * against a synthetic service; formal API behaviour is covered by the
- * API-side R04 acceptance.
+ * The isolated API, persistent database and OEM devices need separate evidence.
  */
 @RunWith(AndroidJUnit4::class)
 class R04TaskStatusFilterAcceptanceTest {
@@ -159,10 +142,10 @@ class R04TaskStatusFilterAcceptanceTest {
 
     @Test
     fun selectingTwoStatusesSendsRepeatedStatusParamsAndShowsOrUnion() {
-        openTasksSection()
+        openAllStatuses()
         awaitTextDisplayed(TITLE_NEEDS)
         awaitUiCondition("unfiltered page shows all four seeded tasks") {
-            nodeCountWithText("共 4 项", substring = true) > 0 &&
+            nodeCountWithText("共 4 项，已加载 4 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty()
         }
 
@@ -177,7 +160,7 @@ class R04TaskStatusFilterAcceptanceTest {
             it.query["status"] == listOf("NEEDS-ACTION") && it.responseBody.isNotBlank()
         }
         awaitUiCondition("first chip filters to the single NEEDS-ACTION task") {
-            nodeCountWithText("共 1 项", substring = true) > 0 &&
+            nodeCountWithText("共 1 项，已加载 1 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 noVisibleNodeWithText(TITLE_PROCESS)
         }
@@ -187,7 +170,7 @@ class R04TaskStatusFilterAcceptanceTest {
             it.query["status"] == listOf("NEEDS-ACTION", "IN-PROCESS") && it.responseBody.isNotBlank()
         }
         awaitUiCondition("two chips show the OR union with unique total") {
-            nodeCountWithText("共 2 项", substring = true) > 0 &&
+            nodeCountWithText("共 2 项，已加载 2 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty() &&
                 noVisibleNodeWithText(TITLE_DONE) &&
@@ -210,12 +193,13 @@ class R04TaskStatusFilterAcceptanceTest {
 
     @Test
     fun clearingAllStatusesRemovesStatusParamAndRestoresUnfilteredList() {
-        openTasksSection()
+        openAllStatuses()
         awaitTextDisplayed(TITLE_NEEDS)
         clickStatusChip("NEEDS-ACTION")
+        awaitTextDisplayed("共 1 项，已加载 1 项", substring = true)
         clickStatusChip("IN-PROCESS")
         awaitUiCondition("two chips selected before clearing") {
-            nodeCountWithText("共 2 项", substring = true) > 0 &&
+            nodeCountWithText("共 2 项，已加载 2 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty()
         }
 
@@ -225,7 +209,7 @@ class R04TaskStatusFilterAcceptanceTest {
             !it.query.containsKey("status") && it.responseBody.contains(TITLE_CANCELLED)
         }
         awaitUiCondition("clearing restores the unfiltered list") {
-            nodeCountWithText("共 4 项", substring = true) > 0 &&
+            nodeCountWithText("共 4 项，已加载 4 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty() &&
                 noVisibleNodeWithText("· 状态 ", substring = true)
@@ -237,18 +221,19 @@ class R04TaskStatusFilterAcceptanceTest {
         compose.onNodeWithTag("native-task-status-IN-PROCESS").assertIsNotSelected()
         assertTrue(
             "every read after the clear must omit the status param: ${taskListGets().drop(baseline)}",
-            taskListGets().drop(baseline).none { it.query.containsKey("status") },
+            taskListGets().drop(baseline).none { "status" in it.query || "statuses" in it.query },
         )
     }
 
     @Test
     fun searchCombinedWithTwoStatusesSendsBothAndShowsIntersection() {
-        openTasksSection()
+        openAllStatuses()
         awaitTextDisplayed(TITLE_NEEDS)
         clickStatusChip("NEEDS-ACTION")
+        awaitTextDisplayed("共 1 项，已加载 1 项", substring = true)
         clickStatusChip("IN-PROCESS")
         awaitUiCondition("two statuses selected before searching") {
-            nodeCountWithText("共 2 项", substring = true) > 0 &&
+            nodeCountWithText("共 2 项，已加载 2 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty()
         }
 
@@ -262,7 +247,8 @@ class R04TaskStatusFilterAcceptanceTest {
         // The COMPLETED seed matches the search word but is excluded by the
         // status set; the CANCELLED seed matches neither dimension.
         awaitUiCondition("page shows only search-and-status intersection") {
-            nodeCountWithText("共 2 项", substring = true) > 0 &&
+            nodeCountWithText("共 2 项，已加载 2 项", substring = true) > 0 &&
+                noVisibleNodeWithText("上次结果", substring = true) &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 displayedTextIndexes(TITLE_PROCESS).isNotEmpty() &&
                 noVisibleNodeWithText(TITLE_DONE) &&
@@ -278,11 +264,99 @@ class R04TaskStatusFilterAcceptanceTest {
             .map { reread.getJSONArray("items").getJSONObject(it).getString("title") }
             .toSet()
         assertEquals(setOf(TITLE_NEEDS, TITLE_PROCESS), titles)
+
+        // Both rows mention 待办 in their descriptions. Only one title contains it.
+        val beforeNarrowing = taskListGets().size
+        searchTasks("待办")
+        val narrowed = awaitTaskGetAfter(beforeNarrowing, "title search narrows the OR set") {
+            it.query["search"] == listOf("待办") && it.query["status"] == UNFINISHED
+        }
+        assertEquals(listOf(ID_NEEDS), taskIds(narrowed.data()))
+        awaitUiCondition("a description-only hit is excluded from the displayed intersection") {
+            nodeCountWithText("共 1 项，已加载 1 项", substring = true) > 0 &&
+                displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
+                noVisibleNodeWithText(TITLE_PROCESS) && noVisibleNodeWithText(TITLE_DONE) &&
+                noVisibleNodeWithText(TITLE_CANCELLED)
+        }
+    }
+
+    @Test
+    fun multiStatusTitleSearchKeepsTheUnionTotalAcrossPageRetryAndResetsOnFilterChange() {
+        seedPagedTasks()
+        openTasksSection()
+        awaitTextDisplayed("共 103 项，已加载 100 项", substring = true)
+
+        val beforeSearch = taskListGets().size
+        searchTasks(SEARCH_WORD)
+        val first = awaitTaskGetAfter(beforeSearch, "first page of the searched OR set") {
+            it.query["search"] == listOf(SEARCH_WORD) && it.query["status"] == UNFINISHED
+        }
+        assertEquals(listOf("1"), first.query["page"])
+        assertEquals(listOf("100"), first.query["pageSize"])
+        val firstPage = first.data()
+        assertEquals(102, firstPage.getInt("totalCount"))
+        assertEquals(2, firstPage.getInt("totalPages"))
+        val expectedIds = listOf(ID_NEEDS, ID_PROCESS) + (1..100).map(::bulkId)
+        assertEquals(expectedIds.take(100), taskIds(firstPage))
+        awaitTextDisplayed("共 102 项，已加载 100 项", substring = true)
+        compose.onNodeWithText(TITLE_NEEDS).assertIsDisplayed()
+        compose.onNodeWithText(TITLE_PROCESS).assertIsDisplayed()
+
+        val list = compose.onNodeWithTag("native-task-list")
+        list.performScrollToKey(bulkId(98))
+        list.performScrollToNode(hasTestTag("native-task-load-more"))
+        compose.onNodeWithText("加载更多 · 余 2 项").assertIsDisplayed()
+        assertTrue("page two must wait for the tap", taskListGets().none { it.query["page"] == listOf("2") })
+        val beforeMore = taskListGets().size
+        failNextStatusRead.set(true)
+        compose.onNodeWithTag("native-task-load-more").performClick()
+        val failed = awaitTaskGetAfter(beforeMore, "second page rejected") { it.query["page"] == listOf("2") }
+        assertEquals(first.query + ("page" to listOf("2")), failed.query)
+        assertEquals(400, failed.responseStatus)
+        assertEquals(2057, JSONObject(failed.responseBody).getInt("code"))
+        awaitTextDisplayed("加载更多失败：读取任务：状态筛选无效", substring = true)
+        list.performScrollToKey("task-summary")
+        awaitTextDisplayed("共 102 项，已加载 100 项", substring = true)
+        compose.onNodeWithText(TITLE_NEEDS).assertIsDisplayed()
+        list.performScrollToKey(bulkId(98))
+        list.performScrollToNode(hasTestTag("native-task-load-more-retry"))
+
+        val beforeRetry = taskListGets().size
+        compose.onNodeWithTag("native-task-load-more-retry").performClick()
+        val retry = awaitTaskGetAfter(beforeRetry, "second page retried with both statuses") { it.query == failed.query }
+        val lastPage = retry.data()
+        assertEquals(102, lastPage.getInt("totalCount"))
+        assertEquals(2, lastPage.getInt("page"))
+        assertEquals(expectedIds.drop(100), taskIds(lastPage))
+        val encoded = URLEncoder.encode(SEARCH_WORD, Charsets.UTF_8.name())
+        val query = "search=$encoded&status=NEEDS-ACTION&status=IN-PROCESS&pageSize=100"
+        val readback = taskIds(readerTasksData("$query&page=1")) + taskIds(readerTasksData("$query&page=2"))
+        assertEquals(expectedIds, readback)
+        assertEquals(102, readback.distinct().size)
+
+        list.performScrollToKey("task-summary")
+        awaitTextDisplayed("共 102 项，已加载 102 项", substring = true)
+        list.performScrollToKey(bulkId(100))
+        compose.onNodeWithText("R04项目分批100").assertIsDisplayed()
+        compose.onAllNodesWithTag("native-task-load-more").assertCountEquals(0)
+        compose.onAllNodesWithTag("native-task-load-more-retry").assertCountEquals(0)
+        assertEquals(listOf(failed.query, retry.query), taskListGets().drop(beforeMore).map { it.query })
+
+        // The first row and summary must be visible without manually scrolling back up.
+        val beforeChange = taskListGets().size
+        clickStatusChip("IN-PROCESS")
+        val changed = awaitTaskGetAfter(beforeChange, "changed status restarts the searched list") {
+            it.query == first.query + ("status" to listOf("NEEDS-ACTION"))
+        }
+        assertEquals(51, changed.data().getInt("totalCount"))
+        awaitTextDisplayed("共 51 项，已加载 51 项", substring = true)
+        compose.onNodeWithText(TITLE_NEEDS).assertIsDisplayed()
+        compose.onNodeWithTag("native-task-status-IN-PROCESS").assertIsNotSelected()
     }
 
     @Test
     fun synthetic400OnMultiStatusReadKeepsPreviousSuccessAndShowsFailureThenRecovers() {
-        openTasksSection()
+        openAllStatuses()
         awaitTextDisplayed(TITLE_NEEDS)
         val baseline = taskListGets().size
         clickStatusChip("NEEDS-ACTION")
@@ -290,7 +364,7 @@ class R04TaskStatusFilterAcceptanceTest {
             it.query["status"] == listOf("NEEDS-ACTION") && it.responseBody.isNotBlank()
         }
         awaitUiCondition("single NEEDS-ACTION success is on screen") {
-            nodeCountWithText("共 1 项", substring = true) > 0 &&
+            nodeCountWithText("共 1 项，已加载 1 项", substring = true) > 0 &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 noVisibleNodeWithText(TITLE_PROCESS)
         }
@@ -300,32 +374,56 @@ class R04TaskStatusFilterAcceptanceTest {
         val faulted = awaitTaskGetAfter(baseline, "faulted two-status read") {
             it.query["status"] == listOf("NEEDS-ACTION", "IN-PROCESS") && it.responseBody.isNotBlank()
         }
+        assertEquals(400, faulted.responseStatus)
         assertTrue(
             "faulted response must be the synthetic 400/2057 envelope: ${faulted.responseBody}",
             faulted.responseBody.contains("\"code\":2057"),
         )
-        // The failed read adopts no partial data: the last successful list
-        // and total stay on screen, and the banner shows the failure reason
-        // (recorded baseline gap: HTTP 400 text, not the envelope message).
+        // The selected chips show the attempted query. The count still belongs to the last success.
         awaitUiCondition("failure banner shown while previous success is retained") {
             nodeCountWithText("操作未完成", substring = true) > 0 &&
                 nodeCountWithText("HTTP 400", substring = true) > 0 &&
+                nodeCountWithText("状态筛选无效（HTTP 400，错误码 2057）", substring = true) > 0 &&
+                noVisibleNodeWithText("状态 待处理、进行中", substring = true) &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 noVisibleNodeWithText(TITLE_PROCESS) &&
-                nodeCountWithText("共 1 项", substring = true) > 0
+                nodeCountWithText("上次结果 · 共 1 项，已加载 1 项", substring = true) > 0
         }
+        compose.onNodeWithTag("native-task-status-IN-PROCESS").assertIsSelected()
 
         // Toggling the faulted chip off re-reads successfully and the error
         // clears in place.
+        val beforeRecovery = taskListGets().size
         clickStatusChip("IN-PROCESS")
+        val recovered = awaitTaskGetAfter(beforeRecovery, "single status is read again after failure") {
+            it.query["status"] == listOf("NEEDS-ACTION")
+        }
+        assertEquals(listOf(ID_NEEDS), taskIds(recovered.data()))
         awaitUiCondition("recovery read clears the error and keeps the single-status result") {
             noVisibleNodeWithText("操作未完成", substring = true) &&
+                noVisibleNodeWithText("上次结果", substring = true) &&
                 displayedTextIndexes(TITLE_NEEDS).isNotEmpty() &&
                 noVisibleNodeWithText(TITLE_PROCESS) &&
-                nodeCountWithText("共 1 项", substring = true) > 0
+                nodeCountWithText("共 1 项，已加载 1 项", substring = true) > 0
         }
         compose.onNodeWithTag("native-task-status-IN-PROCESS").assertIsNotSelected()
         compose.onNodeWithTag("native-task-status-NEEDS-ACTION").assertIsSelected()
+
+        // A retry can also apply the attempted OR set without changing either chip.
+        failNextStatusRead.set(true)
+        clickStatusChip("IN-PROCESS")
+        awaitTextDisplayed("状态筛选无效（HTTP 400，错误码 2057）", substring = true)
+        val beforeRetry = taskListGets().size
+        compose.onNodeWithContentDescription("搜索").performClick()
+        val retried = awaitTaskGetAfter(beforeRetry, "retry reuses the rejected status query") {
+            it.query == faulted.query
+        }
+        assertEquals(listOf(ID_NEEDS, ID_PROCESS), taskIds(retried.data()))
+        awaitTextDisplayed("共 2 项，已加载 2 项", substring = true)
+        compose.onNodeWithText(TITLE_PROCESS).assertIsDisplayed()
+        compose.onNodeWithTag("native-task-status-IN-PROCESS").assertIsSelected()
+        assertTrue(noVisibleNodeWithText("操作未完成", substring = true))
+        assertTrue(noVisibleNodeWithText("上次结果", substring = true))
     }
 
     @Test
@@ -355,6 +453,7 @@ class R04TaskStatusFilterAcceptanceTest {
         val invalidCases = listOf(
             listOf("NEEDS-ACTION,IN-PROCESS") to "逗号",
             listOf("UNKNOWN") to "未知",
+            listOf("NEEDS-ACTION", "UNKNOWN") to "未知",
             listOf("needs-action") to "未知",
             listOf(" NEEDS-ACTION ") to "未知",
             listOf("NEEDS-ACTION", "") to "混用",
@@ -374,6 +473,10 @@ class R04TaskStatusFilterAcceptanceTest {
             baseline + 1,
             taskListGets().size,
         )
+        val all = runBlocking { repository.loadTasks(statuses = listOf("", " ")) }
+        assertEquals(4, all.totalCount)
+        assertEquals(setOf(ID_NEEDS, ID_PROCESS, ID_DONE, ID_CANCELLED), all.items.map { it.id }.toSet())
+        assertTrue("all-blank input must omit status", "status" !in taskListGets().last().query)
     }
 
     @Test
@@ -384,6 +487,17 @@ class R04TaskStatusFilterAcceptanceTest {
         assertEquals(400, status)
         assertEquals(2057, JSONObject(body).getInt("code"))
         assertTrue("rejection must not carry a success paging envelope: $body", !body.contains("totalCount"))
+
+        val (mixedStatus, mixedBody) = readerRaw("calendar/tasks?status=NEEDS-ACTION&statuses=IN-PROCESS")
+        assertEquals(400, mixedStatus)
+        assertEquals(2057, JSONObject(mixedBody).getInt("code"))
+        assertTrue(JSONObject(mixedBody).isNull("data"))
+
+        val deduplicated = readerTasksData(
+            "status=NEEDS-ACTION&status=IN-PROCESS&status=NEEDS-ACTION&page=1&pageSize=100",
+        )
+        assertEquals(2, deduplicated.getInt("totalCount"))
+        assertEquals(listOf(ID_NEEDS, ID_PROCESS), taskIds(deduplicated))
     }
 
     // ---- page driving helpers -------------------------------------------------
@@ -402,25 +516,47 @@ class R04TaskStatusFilterAcceptanceTest {
 
     private fun awaitTextDisplayed(text: String, substring: Boolean = false) {
         awaitCondition("text displayed: $text") {
-            compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+            displayedTextIndexes(text, substring).isNotEmpty()
         }
     }
 
     private fun openTasksSection() {
-        compose.runOnUiThread {
-            compose.activity.setContent {
-                PimAppTheme {
-                    NativeWorkbenchScreen()
-                }
-            }
-        }
+        compose.onNodeWithTag("pim-nav-more").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("pim-more-workbench").performScrollTo().assertIsDisplayed().performClick()
         awaitCondition("workbench section selector") {
             compose.onAllNodesWithTag("native-workbench-tasks").fetchSemanticsNodes().isNotEmpty()
         }
+        val baseline = taskListGets().size
         compose.onNodeWithTag("native-workbench-tasks").performClick()
         awaitCondition("tasks page search field") {
             compose.onAllNodesWithTag("native-task-search").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("native-workbench-tasks").assertIsSelected()
+        val firstPage = awaitTaskGetAfter(baseline, "task entry loads both unfinished statuses") {
+            it.query["status"] == UNFINISHED && "search" !in it.query
+        }
+        assertEquals(listOf("1"), firstPage.query["page"])
+        assertEquals(listOf("100"), firstPage.query["pageSize"])
+        assertEquals(200, firstPage.responseStatus)
+        awaitTextDisplayed("任务本 2 个 · 状态 待处理、进行中", substring = true)
+        compose.onNodeWithTag("native-task-status-NEEDS-ACTION").assertIsSelected()
+        compose.onNodeWithTag("native-task-status-IN-PROCESS").assertIsSelected()
+        compose.onNodeWithTag("native-task-status-all").assertIsNotSelected()
+    }
+
+    private fun openAllStatuses() {
+        openTasksSection()
+        awaitTextDisplayed("共 2 项，已加载 2 项", substring = true)
+        compose.onNodeWithText(TITLE_NEEDS).assertIsDisplayed()
+        compose.onNodeWithText(TITLE_PROCESS).assertIsDisplayed()
+        val baseline = taskListGets().size
+        compose.onNodeWithTag("native-task-status-all").performClick()
+        val unfiltered = awaitTaskGetAfter(baseline, "all statuses omits the status filter") {
+            "status" !in it.query
+        }
+        assertEquals(listOf(ID_NEEDS, ID_PROCESS, ID_DONE, ID_CANCELLED), taskIds(unfiltered.data()))
+        awaitTextDisplayed("共 4 项，已加载 4 项", substring = true)
+        compose.onNodeWithTag("native-task-status-all").assertIsSelected()
     }
 
     private fun clickStatusChip(status: String) {
@@ -433,6 +569,7 @@ class R04TaskStatusFilterAcceptanceTest {
         val field = compose.onNodeWithTag("native-task-search")
         field.performTextReplacement("")
         if (text.isNotEmpty()) field.performTextInput(text)
+        closeSoftKeyboard()
     }
 
     private fun awaitTaskGetAfter(baseline: Int, description: String, predicate: (Recorded) -> Boolean): Recorded {
@@ -441,7 +578,9 @@ class R04TaskStatusFilterAcceptanceTest {
             found = taskListGets().drop(baseline).lastOrNull(predicate)
             found != null
         }
-        return requireNotNull(found) { "no recorded GET matched: $description" }
+        val get = requireNotNull(found) { "no recorded GET matched: $description" }
+        assertTrue("REST must use repeated status, got $get", "statuses" !in get.query)
+        return get
     }
 
     private fun nodeCountWithText(text: String, substring: Boolean = false): Int =
@@ -464,26 +603,8 @@ class R04TaskStatusFilterAcceptanceTest {
     // Cards beyond the LazyColumn fold are not composed until scrolled to;
     // drive the real list with scroll-to-node instead of asserting presence.
     private fun awaitTaskDisplayedAfterScroll(text: String) {
-        awaitCondition("task displayed after scrolling list: $text") {
-            if (displayedTextIndexes(text).isNotEmpty()) {
-                true
-            } else {
-                scrollTasksToward(text)
-                displayedTextIndexes(text).isNotEmpty()
-            }
-        }
-    }
-
-    private fun scrollTasksToward(text: String) {
-        val nodes = compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes()
-        if (nodes.isEmpty()) return
-        // The tasks LazyColumn is the tallest scroll-to-index container on
-        // this page (the chips LazyRow also exposes the action).
-        val index = nodes.indices.maxByOrNull { nodes[it].boundsInRoot.height } ?: return
-        runCatching {
-            compose.onAllNodes(hasScrollToIndexAction())[index]
-                .performScrollToNode(hasText(text))
-        }
+        compose.onNodeWithTag("native-task-list").performScrollToNode(hasText(text))
+        awaitTextDisplayed(text)
     }
 
     private fun awaitUiCondition(description: String, probe: () -> Boolean) {
@@ -515,6 +636,18 @@ class R04TaskStatusFilterAcceptanceTest {
     private fun taskListGets(): List<Recorded> =
         requestsSnapshot().filter { it.method == "GET" && it.path == TASKS_PATH }
 
+    private fun Recorded.data(): JSONObject {
+        assertEquals(200, responseStatus)
+        val envelope = JSONObject(responseBody)
+        assertEquals(0, envelope.getInt("code"))
+        return envelope.getJSONObject("data")
+    }
+
+    private fun taskIds(page: JSONObject): List<String> {
+        val items = page.getJSONArray("items")
+        return (0 until items.length()).map { items.getJSONObject(it).getString("id") }
+    }
+
     // ---- independent raw readback against the same synthetic store ----------
 
     private fun readerRaw(path: String): Pair<Int, String> {
@@ -540,6 +673,26 @@ class R04TaskStatusFilterAcceptanceTest {
     }
 
     // ---- synthetic service -----------------------------------------------------
+
+    private fun bulkId(index: Int) = "22222222-2222-4222-8222-${index.toString().padStart(12, '0')}"
+
+    private fun seedPagedTasks() {
+        synchronized(storeLock) {
+            val needs = tasks.single { it.id == ID_NEEDS }
+            val process = tasks.single { it.id == ID_PROCESS }
+            // This task matches the status and mentions the keyword only in its description.
+            tasks += needs.copy(id = bulkId(0), title = "个人杂项", description = SEARCH_WORD, sortOrder = 4)
+            for (index in 1..100) {
+                val source = if (index % 2 == 1) needs else process
+                tasks += source.copy(
+                    id = bulkId(index),
+                    title = "R04项目分批$index",
+                    description = null,
+                    sortOrder = 4 + index,
+                )
+            }
+        }
+    }
 
     private fun seedTasks() {
         synchronized(storeLock) {
@@ -575,17 +728,16 @@ class R04TaskStatusFilterAcceptanceTest {
         url.queryParameterNames.forEach { name ->
             query[name] = url.queryParameterValues(name).filterNotNull()
         }
-        val body = if (method == "GET" || method == "DELETE") "" else request.body.readUtf8()
+        val envelope = synchronized(storeLock) { dispatchLocked(method, path, query) }
         val recorded = Recorded(
             method = method,
             path = path,
             query = query,
-            body = body,
+            responseStatus = envelope.status,
+            responseBody = envelope.body,
             isReader = request.getHeader("X-R04-Reader") == "1",
         )
         synchronized(requests) { requests += recorded }
-        val envelope = synchronized(storeLock) { dispatchLocked(method, path, query) }
-        recorded.responseBody = envelope.body
         return jsonResponse(envelope.status, envelope.body)
     }
 
@@ -633,7 +785,7 @@ class R04TaskStatusFilterAcceptanceTest {
         val nonBlank = rawStatuses.filter { it.isNotBlank() }
         val invalid = rawStatuses.isNotEmpty() && nonBlank.isNotEmpty() &&
             (nonBlank.size != rawStatuses.size || rawStatuses.any { it.contains(',') || it !in KNOWN_STATUSES })
-        if (invalid) {
+        if (invalid || ("status" in query && "statuses" in query)) {
             return envelopeError(400, INVALID_STATUS_CODE, "合成状态筛选无效")
         }
         if (failNextStatusRead.compareAndSet(true, false)) {
@@ -645,9 +797,7 @@ class R04TaskStatusFilterAcceptanceTest {
     private fun tasksPage(query: Map<String, List<String>>, statuses: Set<String>): JSONObject {
         val search = query["search"]?.singleOrNull()?.trim().orEmpty()
         val filtered = tasks.filter { task ->
-            (search.isEmpty() ||
-                task.title.contains(search, ignoreCase = true) ||
-                task.description.orEmpty().contains(search, ignoreCase = true)) &&
+            (search.isEmpty() || task.title.contains(search, ignoreCase = true)) &&
                 (statuses.isEmpty() || task.status in statuses)
         }
         val page = query["page"]?.singleOrNull()?.toIntOrNull() ?: 1
@@ -760,11 +910,11 @@ class R04TaskStatusFilterAcceptanceTest {
         val method: String,
         val path: String,
         val query: Map<String, List<String>>,
-        val body: String,
+        val responseStatus: Int,
+        val responseBody: String,
         val isReader: Boolean,
     ) {
-        @Volatile var responseBody: String = ""
-        override fun toString(): String = "$method $path?$query body=${body.take(120)}"
+        override fun toString(): String = "$method $path?$query HTTP $responseStatus"
     }
 
     private companion object {
@@ -777,6 +927,7 @@ class R04TaskStatusFilterAcceptanceTest {
         const val EVENTS_PATH = "/api/v1/calendar/events"
         const val MOBILE_SUMMARY_PATH = "/api/v1/mobile/summary"
         const val INVALID_STATUS_CODE = 2057
+        val UNFINISHED = listOf("NEEDS-ACTION", "IN-PROCESS")
         val KNOWN_STATUSES = setOf("NEEDS-ACTION", "IN-PROCESS", "COMPLETED", "CANCELLED")
         const val BOOK_A = "taskbook-r04-a"
         const val BOOK_B = "taskbook-r04-b"
@@ -784,11 +935,11 @@ class R04TaskStatusFilterAcceptanceTest {
         const val ID_PROCESS = "11111111-1111-4111-8111-111111111202"
         const val ID_DONE = "11111111-1111-4111-8111-111111111203"
         const val ID_CANCELLED = "11111111-1111-4111-8111-111111111204"
-        const val TITLE_NEEDS = "R04待办任务甲"
-        const val TITLE_PROCESS = "R04进行任务乙"
-        const val TITLE_DONE = "R04完成任务丙"
+        const val TITLE_NEEDS = "R04项目待办任务甲"
+        const val TITLE_PROCESS = "R04项目进行任务乙"
+        const val TITLE_DONE = "R04项目完成任务丙"
         const val TITLE_CANCELLED = "R04取消任务丁"
-        const val SEARCH_WORD = "共同关键词"
-        const val SHARED_SEARCH_TEXT = "三条任务共有的说明：共同关键词"
+        const val SEARCH_WORD = "项目"
+        const val SHARED_SEARCH_TEXT = "待办相关说明"
     }
 }

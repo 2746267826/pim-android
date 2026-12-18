@@ -61,6 +61,123 @@ class NativeWorkbenchRepositoryTest {
     }
 
     @Test
+    fun taskListReadsRequestedPageWithTheSameFilters() = runBlocking {
+        val calls = mutableListOf<List<Any?>>()
+        val api = fakeApi { method, args ->
+            when (method) {
+                "getTasksPaged" -> {
+                    val values = args.dropLast(1)
+                    calls += values
+                    TaskResponsePagedResultApiResponse(
+                        0,
+                        TaskResponsePagedResult(
+                            items = listOf(task().copy(id = "task-2"), task().copy(id = "task-3")),
+                            page = 2,
+                            pageSize = 100,
+                            totalCount = 102,
+                            totalPages = 2,
+                        ),
+                        "ok",
+                        "now",
+                    )
+                }
+                else -> error("Unexpected $method")
+            }
+        }
+
+        val loaded = NativeWorkbenchRepository(api).loadTasks(
+            search = "  设计  ",
+            statuses = listOf("IN-PROCESS"),
+            pageNumber = 2,
+        )
+
+        assertEquals(1, calls.size)
+        assertEquals(listOf(null, "设计", null, listOf("IN-PROCESS"), null, null, null, null, null, 2, 100), calls.single())
+        assertEquals(102, loaded.totalCount)
+        assertEquals(2, loaded.totalPages)
+        assertEquals(2, loaded.page)
+        assertEquals(listOf("task-2", "task-3"), loaded.items.map { it.id })
+    }
+
+    @Test
+    fun taskListRejectsMismatchedPageWithoutReturningPartialResults() {
+        val requestedPages = mutableListOf<Int>()
+        val api = fakeApi { method, args ->
+            check(method == "getTasksPaged")
+            requestedPages += args[9] as Int
+            taskPage()
+        }
+
+        val failure = assertThrows(NativeWorkbenchRequestException::class.java) {
+            runBlocking { NativeWorkbenchRepository(api).loadTasks(pageNumber = 2) }
+        }
+
+        assertEquals("读取任务：服务端分页回执无效", failure.message)
+        assertEquals(listOf(2), requestedPages)
+    }
+
+    @Test
+    fun taskListRejectsInconsistentPageSizeTotalsAndItemCounts() {
+        val invalidPages = listOf(
+            TaskResponsePagedResult(items = listOf(task()), page = 1, pageSize = 99, totalCount = 1, totalPages = 1),
+            TaskResponsePagedResult(items = listOf(task()), page = 1, pageSize = 100, totalCount = 101, totalPages = 1),
+            TaskResponsePagedResult(items = emptyList(), page = 1, pageSize = 100, totalCount = 1, totalPages = 1),
+        )
+
+        invalidPages.forEach { invalidPage ->
+            val api = fakeApi { method, _ ->
+                check(method == "getTasksPaged")
+                TaskResponsePagedResultApiResponse(0, invalidPage, "ok", "now")
+            }
+
+            assertThrows(NativeWorkbenchRequestException::class.java) {
+                runBlocking { NativeWorkbenchRepository(api).loadTasks() }
+            }
+        }
+    }
+
+    @Test
+    fun taskListMarksPageOutsideUpdatedRangeAsInvalidated() {
+        val api = fakeApi { method, args ->
+            check(method == "getTasksPaged")
+            val page = args[9] as Int
+            TaskResponsePagedResultApiResponse(
+                0,
+                TaskResponsePagedResult(
+                    items = emptyList(),
+                    page = page,
+                    pageSize = 100,
+                    totalCount = 90,
+                    totalPages = 1,
+                ),
+                "ok",
+                "now",
+            )
+        }
+
+        assertThrows(NativeTaskPageInvalidatedException::class.java) {
+            runBlocking { NativeWorkbenchRepository(api).loadTasks(pageNumber = 2) }
+        }
+    }
+
+    @Test
+    fun appendingTaskPageKeepsExistingOrderAndReplacesDuplicateIds() {
+        val original = listOf(
+            task().copy(id = "task-1", title = "首条"),
+            task().copy(id = "task-2", title = "旧版本"),
+        )
+        val nextPage = listOf(
+            task().copy(id = "task-2", title = "新版本"),
+            task().copy(id = "task-3", title = "追加项"),
+        )
+
+        val merged = appendTaskPage(original, nextPage)
+
+        assertEquals(listOf("task-1", "task-2", "task-3"), merged.map { it.id })
+        assertEquals("新版本", merged[1].title)
+    }
+
+    @Test
     fun taskListSendsRepeatedStatusValuesAsOneOrSet() = runBlocking {
         val calls = mutableListOf<List<Any?>>()
         val api = fakeApi { method, args ->
@@ -129,6 +246,47 @@ class NativeWorkbenchRepositoryTest {
         assertEquals("NEEDS-ACTION", request?.status)
         assertEquals(2, request?.priority)
         assertNull(request?.taskBookId)
+    }
+
+    @Test
+    fun taskWritesRejectOutOfRangePrioritiesBeforeCallingApi() {
+        val repository = NativeWorkbenchRepository(fakeApi { method, _ -> error("Unexpected $method") })
+        for (priority in listOf(0, 10)) {
+            val draft = NativeTaskDraft(title = "任务", priority = priority)
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.createTask(draft) }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.updateTask(task(), draft) }
+            }
+        }
+    }
+
+    @Test
+    fun taskPriorityOnlyEditDoesNotResubmitSnapshotFields() = runBlocking {
+        val original = task()
+        var request: UpdateTaskRequest? = null
+        val api = fakeApi { method, args ->
+            check(method == "updateTask")
+            assertEquals(original.id, args[0])
+            request = args[1] as UpdateTaskRequest
+            TaskResponseApiResponse(0, original.copy(priority = 9), "ok", "now")
+        }
+
+        val saved = NativeWorkbenchRepository(api).updateTask(
+            original,
+            NativeTaskDraft(
+                title = original.title,
+                description = original.description.orEmpty(),
+                priority = 9,
+                due = original.due,
+                dtStart = original.dtStart,
+                taskBookId = original.taskBookId,
+            ),
+        )
+
+        assertEquals(UpdateTaskRequest(priority = 9), request)
+        assertEquals(9, saved.priority)
     }
 
     @Test

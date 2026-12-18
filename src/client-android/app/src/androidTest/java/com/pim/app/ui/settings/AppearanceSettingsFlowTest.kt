@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -116,7 +117,7 @@ class AppearanceSettingsFlowTest {
                 }.getOrDefault(false)
             }
             if (compose.onAllNodesWithTag("appearance-root").fetchSemanticsNodes().isEmpty()) {
-                compose.onNodeWithTag("settings-appearance").performClick()
+                compose.onNodeWithTag("settings-appearance").performScrollTo().performClick()
             }
             compose.onNodeWithTag("appearance-dark").assertIsSelected()
             assertEquals("Dark", preferences().getString("mode", null))
@@ -301,7 +302,7 @@ class AppearanceSettingsFlowTest {
 
     private fun openAppearance() {
         compose.onNodeWithTag("pim-nav-settings").performClick()
-        compose.onNodeWithTag("settings-appearance").performClick()
+        compose.onNodeWithTag("settings-appearance").performScrollTo().performClick()
         compose.onNodeWithTag("appearance-root").assertIsDisplayed()
     }
 

@@ -29,6 +29,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val sessions: TokenManager, private val settings: ServerSettingsStore,
     private val clients: ApiClientProvider? = null) {
     private val store = NoteUploadStore.at(context.noBackupFilesDir)
+    private val bindings = NoteSearchBindingStore(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialization = Mutex()
     private val autoSubmitLock = Mutex()
@@ -63,6 +64,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     suspend fun authorizeAutoSubmitForVersion(versionId: String, target: NoteUploadTarget): NoteAutoSubmitRegistration =
         withContext(Dispatchers.IO) {
             autoSubmitLock.withLock {
+                if (!canSubmitVersion(versionId, target)) return@withLock NoteAutoSubmitRegistration(false, false)
                 val oldIds = autoSubmitStore.pendingVersionIds()
                 val previous = autoSubmitStore.authorization()
                 val authorization = NoteAutoSubmitAuthorization(target.binding.serverIdentity, target.binding.ownerId)
@@ -85,6 +87,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
             val current = target() ?: return@withLock NoteAutoSubmitRegistration(false, false)
             val authorization = NoteAutoSubmitAuthorization(current.binding.serverIdentity, current.binding.ownerId)
             if (autoSubmitStore.authorization() != authorization) return@withLock NoteAutoSubmitRegistration(false, false)
+            if (!canSubmitVersion(versionId, current)) return@withLock NoteAutoSubmitRegistration(false, false)
             val committed = settings.commitSessionIfCurrentServer(current.binding.serverIdentity) {
                 val snapshot = sessions.snapshot()
                 snapshot.tokens != null && snapshot.ownerId == current.binding.ownerId && snapshot.serverIdentity == current.binding.serverIdentity &&
@@ -201,8 +204,14 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         target
     }.getOrNull()
 
+    private fun canSubmitVersion(versionId: String, target: NoteUploadTarget): Boolean {
+        val input = NoteMaterialStore.at(context.noBackupFilesDir).read(versionId)
+        return bindings.allows(input.document.id, target.binding)
+    }
+
     suspend fun submit(versionId: String, confirmed: NoteUploadTarget): String = withContext(Dispatchers.IO) {
         val snapshot = NoteMaterialStore.at(context.noBackupFilesDir).uploadSnapshot(versionId)
+        check(bindings.allows(snapshot.noteId, confirmed.binding)) { "请登录原账号和服务器后再上传这篇笔记" }
         var job: NoteUploadJob? = null
         val committed = settings.commitSessionIfCurrentServer(confirmed.binding.serverIdentity) {
             val current = sessions.snapshot()

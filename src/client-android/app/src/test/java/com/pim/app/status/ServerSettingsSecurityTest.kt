@@ -66,6 +66,75 @@ class ServerSettingsSecurityTest {
     }
 
     @Test
+    fun firstRunConnectionKeepsTheOldAccountUntilApiVerificationAndCommitSucceed() = runBlocking {
+        val preferences = ScriptedCommitSharedPreferences(
+            context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
+        )
+        val sessions = RecordingBoundSessionStore(SERVER_A_IDENTITY)
+        val settings = ServerSettingsStore(SharedPreferencesContext(context, preferences), sessions)
+        settings.setBaseUrl(SERVER_A_URL)
+        val before = settings.getServerBinding()
+
+        preferences.enqueueCommitResult(false)
+        var probes = 0
+        val failedStage = runCatching {
+            settings.connectForLogin(SERVER_B_URL) { probes++; true }
+        }
+        assertTrue(failedStage.isFailure)
+        assertEquals(0, probes)
+        assertFalse(settings.connectForLogin(SERVER_B_URL) { false })
+        assertEquals(before, settings.getServerBinding())
+        assertEquals(0, sessions.clearCalls)
+
+        val failedCommit = runCatching {
+            settings.connectForLogin(SERVER_B_URL) {
+                preferences.enqueueCommitFailureAfterDelegateCommit()
+                true
+            }
+        }
+        assertTrue(failedCommit.isFailure)
+        assertEquals(before, settings.getServerBinding())
+        assertEquals("access-a", sessions.snapshot().tokens?.accessToken)
+        assertTrue(settings.connectForLogin(SERVER_B_URL) { candidate ->
+            assertEquals(SERVER_B_URL, candidate)
+            assertEquals(before, settings.getServerBinding())
+            assertEquals(0, sessions.clearCalls)
+            true
+        })
+        assertEquals(SERVER_B_URL, settings.getBaseUrl())
+        assertEquals(1, sessions.clearCalls)
+        assertNull(sessions.snapshot().tokens)
+    }
+
+    @Test
+    fun staleFirstRunProbeCannotReplaceASubsequentServerDecision() = runBlocking {
+        val settings = ServerSettingsStore(context, RecordingBoundSessionStore(null))
+        assertFalse(settings.connectForLogin(SERVER_A_URL) {
+            settings.setBaseUrl(SERVER_B_URL)
+            true
+        })
+        assertEquals(SERVER_B_URL, settings.getBaseUrl())
+    }
+
+    @Test
+    fun firstRunCommitCannotClearAnAccountChosenWhileApiProbeWasRunning() = runBlocking {
+        val sessions = RecordingBoundSessionStore(SERVER_A_IDENTITY)
+        val settings = ServerSettingsStore(context, sessions)
+        settings.setBaseUrl(SERVER_A_URL)
+        val previousBinding = settings.getServerBinding()
+
+        assertFalse(settings.connectForLogin(SERVER_B_URL) {
+            assertTrue(sessions.save("access-b", "refresh-b", Long.MAX_VALUE, SERVER_B_IDENTITY))
+            true
+        })
+
+        assertEquals(previousBinding, settings.getServerBinding())
+        assertEquals(SERVER_B_IDENTITY, sessions.snapshot().serverIdentity)
+        assertEquals("access-b", sessions.snapshot().tokens?.accessToken)
+        assertEquals(0, sessions.clearCalls)
+    }
+
+    @Test
     fun setBaseUrlCommitFailureClearsSessionAndThrows() {
         val scriptedPreferences = ScriptedCommitSharedPreferences(
             context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
@@ -462,6 +531,8 @@ private class RecordingBoundSessionStore(
     serverIdentity: String?,
     private val clearSucceeds: Boolean = true
 ) : AuthSessionStore {
+    private val lock = Any()
+    private var identityGeneration = 0L
     private var current = AuthSessionSnapshot(
         tokens = serverIdentity?.let {
             AuthTokens("access-a", "refresh-a", Long.MAX_VALUE)
@@ -471,25 +542,41 @@ private class RecordingBoundSessionStore(
     var clearCalls: Int = 0
         private set
 
-    override fun snapshot(): AuthSessionSnapshot = current
+    override fun snapshot(): AuthSessionSnapshot = synchronized(lock) { current }
+
+    override fun sessionIdentityGeneration(): Long = synchronized(lock) { identityGeneration }
+
+    override fun runIfIdentityGeneration(expected: Long, commit: () -> Boolean): Boolean = synchronized(lock) {
+        if (identityGeneration != expected) return@synchronized false
+        commit()
+    }
 
     override fun save(
         accessToken: String,
         refreshToken: String,
         expiresAtUtcMillis: Long,
         serverIdentity: String
-    ): Boolean {
-        current = AuthSessionSnapshot(
-            AuthTokens(accessToken, refreshToken, expiresAtUtcMillis),
-            serverIdentity
+    ): Boolean = synchronized(lock) {
+        replace(
+            AuthSessionSnapshot(
+                AuthTokens(accessToken, refreshToken, expiresAtUtcMillis),
+                serverIdentity
+            )
         )
-        return true
+        true
     }
 
-    override fun clear(): Boolean {
+    override fun clear(): Boolean = synchronized(lock) {
         clearCalls++
-        if (!clearSucceeds) return false
-        current = AuthSessionSnapshot(null)
-        return true
+        if (!clearSucceeds) return@synchronized false
+        replace(AuthSessionSnapshot(null))
+        true
+    }
+
+    private fun replace(next: AuthSessionSnapshot) {
+        if (current.serverIdentity != next.serverIdentity || current.ownerId != next.ownerId) {
+            identityGeneration++
+        }
+        current = next
     }
 }

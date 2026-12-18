@@ -1662,6 +1662,7 @@ class NativeNoteUploadTest {
     private fun login(username: String) {
         showMain()
         compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.onNodeWithTag("settings-entry-account-server").performScrollTo().performClick()
         val logouts = compose.onAllNodesWithText("退出登录").fetchSemanticsNodes()
         if (logouts.isNotEmpty()) compose.onNodeWithText("退出登录").performScrollTo().performClick()
         val apiField = hasSetTextAction() and hasText("API 地址")

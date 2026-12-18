@@ -32,10 +32,14 @@ import javax.inject.Singleton
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+internal const val DEFAULT_TASK_PRIORITY = 5
+internal val taskPriorityRange = 1..9
+internal const val TASK_PRIORITY_ERROR = "优先级需为 1-9"
+
 data class NativeTaskDraft(
     val title: String,
     val description: String = "",
-    val priority: Int = 3,
+    val priority: Int = DEFAULT_TASK_PRIORITY,
     val due: String? = null,
     val dtStart: String? = null,
     val taskBookId: String? = null,
@@ -97,6 +101,7 @@ data class NativeTaskPage(
     val items: List<TaskResponse>,
     val totalCount: Int,
     val totalPages: Int,
+    val page: Int,
 )
 
 data class NativeEventPage(
@@ -105,10 +110,14 @@ data class NativeEventPage(
     val totalPages: Int,
 )
 
-class NativeWorkbenchRequestException(
+open class NativeWorkbenchRequestException(
     message: String,
     cause: Throwable? = null,
 ) : IllegalStateException(message, cause)
+
+class NativeTaskPageInvalidatedException : NativeWorkbenchRequestException(
+    "任务列表已变化，当前分页失效，请刷新后重试",
+)
 
 /**
  * Build a replacement request from the complete task. PUT is not a partial update:
@@ -230,16 +239,33 @@ class NativeWorkbenchRepository @Inject constructor(
     suspend fun loadTasks(
         search: String? = null,
         statuses: Iterable<String> = emptyList(),
+        pageNumber: Int = 1,
     ): NativeTaskPage {
-        val statusFilter = NativeTaskStatusFilter.normalize(statuses)
+        require(pageNumber > 0) { "任务页码必须大于 0" }
+        val statusFilter = NativeTaskStatusFilter.normalize(statuses).takeIf { it.isNotEmpty() }
+        val normalizedSearch = search?.trim()?.takeIf { it.isNotEmpty() }
+        currentCoroutineContext().ensureActive()
         val result = api.getTasksPaged(
-            search = search?.trim()?.takeIf { it.isNotEmpty() },
-            status = statusFilter.takeIf { it.isNotEmpty() },
-            page = 1,
-            pageSize = 100,
+            search = normalizedSearch,
+            status = statusFilter,
+            page = pageNumber,
+            pageSize = PAGE_SIZE,
         )
         val page = requireSuccess(result.code, result.data, result.message, "读取任务")
-        return NativeTaskPage(page.items, page.totalCount, page.totalPages)
+        val expectedTotalPages =
+            ((page.totalCount.toLong() + PAGE_SIZE - 1) / PAGE_SIZE).toInt()
+        if (page.page != pageNumber || page.pageSize != PAGE_SIZE || page.totalCount < 0 ||
+            page.totalPages != expectedTotalPages || page.items.size > PAGE_SIZE
+        ) {
+            throw NativeWorkbenchRequestException("读取任务：服务端分页回执无效")
+        }
+        if (pageNumber > page.totalPages && !(pageNumber == 1 && page.totalCount == 0)) {
+            throw NativeTaskPageInvalidatedException()
+        }
+        val expectedItemCount = if (page.totalCount == 0) 0 else
+            minOf(PAGE_SIZE, page.totalCount - (pageNumber - 1) * PAGE_SIZE)
+        if (page.items.size != expectedItemCount) throw NativeTaskPageInvalidatedException()
+        return NativeTaskPage(page.items, page.totalCount, page.totalPages, pageNumber)
     }
 
     suspend fun loadTaskBooks(): List<TaskBookDto> {
@@ -322,6 +348,7 @@ class NativeWorkbenchRepository @Inject constructor(
 
     suspend fun createTask(draft: NativeTaskDraft): TaskResponse {
         require(draft.title.isNotBlank()) { "任务标题不能为空" }
+        require(draft.priority in taskPriorityRange) { TASK_PRIORITY_ERROR }
         val result = api.createTask(
             CreateTaskRequest(
                 description = draft.description.ifBlank { null },
@@ -338,7 +365,13 @@ class NativeWorkbenchRepository @Inject constructor(
 
     suspend fun updateTask(task: TaskResponse, draft: NativeTaskDraft): TaskResponse {
         require(draft.title.isNotBlank()) { "任务标题不能为空" }
-        val result = api.updateTask(task.id, taskUpdateRequest(task, draft))
+        require(draft.priority in taskPriorityRange) { TASK_PRIORITY_ERROR }
+        val priorityOnly = draft.priority != task.priority &&
+            draft.title == task.title && draft.description == task.description.orEmpty() &&
+            draft.due == task.due && draft.dtStart == task.dtStart && draft.taskBookId == task.taskBookId
+        // Do not resubmit status or scheduling fields from a stale row when only priority changed.
+        val request = if (priorityOnly) UpdateTaskRequest(priority = draft.priority) else taskUpdateRequest(task, draft)
+        val result = api.updateTask(task.id, request)
         return requireSuccess(result.code, result.data, result.message, "修改任务")
     }
 

@@ -5,7 +5,13 @@ import com.pim.app.recording.RecordingPermissions
 internal sealed interface RecordingStartDecision {
     data object WaitForDocument : RecordingStartDecision
 
-    data class Start(val noteId: String, val sessionId: String? = null) : RecordingStartDecision
+    data class Confirm(val noteId: String, val sessionId: String? = null) : RecordingStartDecision {
+        val message: String get() = if (sessionId == null) {
+            "录音权限已就绪，请再点「开始录音」。"
+        } else {
+            "录音权限已就绪，请再点「继续录音」。"
+        }
+    }
 
     data class Stop(val message: String) : RecordingStartDecision
 }
@@ -45,6 +51,7 @@ internal object RecordingStartPolicy {
         if (!permissions.canStart) {
             return RecordingStartDecision.Stop(permissions.message)
         }
-        return RecordingStartDecision.Start(requestedNoteId, requestedSessionId)
+        // The original tap authorized a permission request. Only a new tap may open the mic.
+        return RecordingStartDecision.Confirm(requestedNoteId, requestedSessionId)
     }
 }

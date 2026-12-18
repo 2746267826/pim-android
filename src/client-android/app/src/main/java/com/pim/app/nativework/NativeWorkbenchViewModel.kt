@@ -51,6 +51,10 @@ data class NativeWorkbenchUiState(
     val feedback: String? = null,
     val tasks: List<TaskResponse> = emptyList(),
     val taskTotal: Int = 0,
+    val taskLoadedPage: Int = 0,
+    val taskTotalPages: Int = 0,
+    val taskLoadingMore: Boolean = false,
+    val taskLoadMoreError: String? = null,
     val taskStatuses: List<String> = emptyList(),
     val taskBooks: List<TaskBookDto> = emptyList(),
     val calendars: List<CalendarResponse> = emptyList(),
@@ -96,6 +100,11 @@ data class NativeWorkbenchUiState(
     val selectedComputerRecordIndex: Int? = null,
 )
 
+private data class TaskQuery(
+    val search: String,
+    val statuses: List<String>,
+)
+
 @HiltViewModel
 class NativeWorkbenchViewModel @Inject constructor(
     private val repository: NativeWorkbenchRepository,
@@ -118,6 +127,8 @@ class NativeWorkbenchViewModel @Inject constructor(
     val state: StateFlow<NativeWorkbenchUiState> = _state.asStateFlow()
     private val sessionGuard = NativeWorkbenchSessionGuard(transport)
     private var refreshJob: Job? = null
+    private var taskListGeneration = 0L
+    private var loadedTaskQuery: TaskQuery? = null
     private var computerUsageRequestVersion = 0L
 
     private data class BoundWorkbench(
@@ -133,6 +144,9 @@ class NativeWorkbenchViewModel @Inject constructor(
 
     fun selectSection(section: NativeWorkbenchSection) {
         if (_state.value.section == section) return
+        if (section == NativeWorkbenchSection.Tasks || _state.value.section == NativeWorkbenchSection.Tasks) {
+            loadedTaskQuery = null
+        }
         _state.value = _state.value.copy(
             section = section,
             reminderSnoozeId = null,
@@ -145,6 +159,14 @@ class NativeWorkbenchViewModel @Inject constructor(
             taskTotal = if (section == NativeWorkbenchSection.Today ||
                 section == NativeWorkbenchSection.Tasks
             ) 0 else _state.value.taskTotal,
+            taskLoadedPage = if (section == NativeWorkbenchSection.Today ||
+                section == NativeWorkbenchSection.Tasks
+            ) 0 else _state.value.taskLoadedPage,
+            taskTotalPages = if (section == NativeWorkbenchSection.Today ||
+                section == NativeWorkbenchSection.Tasks
+            ) 0 else _state.value.taskTotalPages,
+            taskLoadingMore = false,
+            taskLoadMoreError = null,
             events = if (section == NativeWorkbenchSection.Today ||
                 section == NativeWorkbenchSection.Calendar
             ) emptyList() else _state.value.events,
@@ -231,6 +253,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         // A reminder write owns its following GET. A manual refresh must not race it.
         if (_state.value.section == NativeWorkbenchSection.Reminders && _state.value.busyAction != null) return
         refreshJob?.cancel()
+        taskListGeneration++
         val previouslyLoaded = sessionGuard.loadedSessionOrNull()
         val binding = try {
             bind(sessionGuard.beginLoad())
@@ -243,9 +266,21 @@ class NativeWorkbenchViewModel @Inject constructor(
         if (previouslyLoaded != null && previouslyLoaded != binding.session) {
             clearAccountScopedData()
         }
+        val taskGeneration = taskListGeneration
         if (_state.value.section == NativeWorkbenchSection.Reminders && _state.value.reminderOffline) return
         _state.value = _state.value.copy(loading = true, error = null)
         val requestedSection = _state.value.section
+        val taskSearch = _state.value.search
+        val taskStatuses = _state.value.taskStatuses.toList()
+        if (requestedSection == NativeWorkbenchSection.Tasks) {
+            val sameQuery = loadedTaskQuery == TaskQuery(taskSearch, taskStatuses)
+            _state.value = _state.value.copy(
+                taskLoadedPage = if (sameQuery) _state.value.taskLoadedPage else 0,
+                taskTotalPages = if (sameQuery) _state.value.taskTotalPages else 0,
+                taskLoadingMore = false,
+                taskLoadMoreError = null,
+            )
+        }
         val computerUsageVersion = if (requestedSection == NativeWorkbenchSection.ComputerUsage) {
             ++computerUsageRequestVersion
         } else null
@@ -253,7 +288,7 @@ class NativeWorkbenchViewModel @Inject constructor(
             try {
                 when (_state.value.section) {
                     NativeWorkbenchSection.Today -> {
-                        val tasks = binding.repository.loadTasks()
+                        val tasks = binding.repository.loadTasks(pageNumber = 1)
                         val events = binding.repository.loadEvents(LocalDate.now())
                         val calendars = binding.repository.loadCalendars()
                         var usageError: String? = null
@@ -284,8 +319,9 @@ class NativeWorkbenchViewModel @Inject constructor(
                     }
                     NativeWorkbenchSection.Tasks -> {
                         val tasks = binding.repository.loadTasks(
-                            _state.value.search,
-                            _state.value.taskStatuses,
+                            taskSearch,
+                            taskStatuses,
+                            pageNumber = 1,
                         )
                         var booksError: String? = null
                         val books = try {
@@ -296,14 +332,20 @@ class NativeWorkbenchViewModel @Inject constructor(
                             booksError = e.workbenchMessage()
                             emptyList()
                         }
+                        if (taskGeneration != taskListGeneration) return@launch
                         updateIfCurrent(binding) {
                             it.copy(
                                 tasks = tasks.items,
                                 taskTotal = tasks.totalCount,
+                                taskLoadedPage = tasks.page,
+                                taskTotalPages = tasks.totalPages,
+                                taskLoadingMore = false,
+                                taskLoadMoreError = null,
                                 taskBooks = books,
                                 taskBooksError = booksError,
                             )
                         }
+                        loadedTaskQuery = TaskQuery(taskSearch, taskStatuses)
                     }
                     NativeWorkbenchSection.Calendar -> {
                         val read = if (enteringSection) CalendarRead.Open else CalendarRead.Refresh
@@ -375,6 +417,7 @@ class NativeWorkbenchViewModel @Inject constructor(
                 }
                 if (sessionGuard.canApply(binding.session)) {
                     if (_state.value.section == requestedSection &&
+                        (requestedSection != NativeWorkbenchSection.Tasks || taskGeneration == taskListGeneration) &&
                         (computerUsageVersion == null || computerUsageVersion == computerUsageRequestVersion)
                     ) _state.value = _state.value.copy(loading = false, error = null)
                 } else {
@@ -386,6 +429,7 @@ class NativeWorkbenchViewModel @Inject constructor(
                 if (!sessionGuard.canApply(binding.session)) {
                     clearStaleSession()
                 } else if (_state.value.section == requestedSection &&
+                    (requestedSection != NativeWorkbenchSection.Tasks || taskGeneration == taskListGeneration) &&
                     (computerUsageVersion == null || computerUsageVersion == computerUsageRequestVersion)
                 ) {
                     _state.value = _state.value.copy(
@@ -1310,28 +1354,50 @@ class NativeWorkbenchViewModel @Inject constructor(
 
     private fun loadTasks(showLoading: Boolean = true) {
         refreshJob?.cancel()
-        val binding = requireLoadedBindingOrShowError() ?: return
-        if (showLoading) _state.value = _state.value.copy(loading = true, error = null)
+        val generation = ++taskListGeneration
+        val binding = requireLoadedBindingOrShowError() ?: run {
+            _state.value = _state.value.copy(taskLoadingMore = false)
+            return
+        }
+        val query = _state.value
+        val search = query.search
+        val statuses = query.taskStatuses.toList()
+        val sameQuery = loadedTaskQuery == TaskQuery(search, statuses)
+        _state.value = _state.value.copy(
+            loading = showLoading,
+            error = null,
+            taskLoadedPage = if (sameQuery) query.taskLoadedPage else 0,
+            taskTotalPages = if (sameQuery) query.taskTotalPages else 0,
+            taskLoadingMore = false,
+            taskLoadMoreError = null,
+        )
         refreshJob = viewModelScope.launch {
             try {
                 val tasks = binding.repository.loadTasks(
-                    _state.value.search,
-                    _state.value.taskStatuses,
+                    search,
+                    statuses,
+                    pageNumber = 1,
                 )
+                if (generation != taskListGeneration) return@launch
                 updateIfCurrent(binding) {
                     it.copy(
                         tasks = tasks.items,
                         taskTotal = tasks.totalCount,
+                        taskLoadedPage = tasks.page,
+                        taskTotalPages = tasks.totalPages,
+                        taskLoadingMore = false,
+                        taskLoadMoreError = null,
                         loading = false,
                     )
                 }
+                loadedTaskQuery = TaskQuery(search, statuses)
                 if (!sessionGuard.canApply(binding.session)) clearStaleSession()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (!sessionGuard.canApply(binding.session)) {
                     clearStaleSession()
-                } else {
+                } else if (generation == taskListGeneration) {
                     _state.value = _state.value.copy(
                         loading = false,
                         error = e.workbenchMessage()
@@ -1339,6 +1405,92 @@ class NativeWorkbenchViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun loadMoreTasks() {
+        val state = _state.value
+        if (state.section != NativeWorkbenchSection.Tasks || state.loading || state.busyAction != null || state.taskLoadingMore ||
+            state.taskLoadedPage < 1 || state.taskLoadedPage >= state.taskTotalPages
+        ) return
+        val binding = requireLoadedBindingOrShowError() ?: return
+        val generation = taskListGeneration
+        val nextPage = state.taskLoadedPage + 1
+        val search = state.search
+        val statuses = state.taskStatuses.toList()
+        _state.value = state.copy(taskLoadingMore = true, taskLoadMoreError = null)
+        refreshJob = viewModelScope.launch {
+            try {
+                val page = try {
+                    binding.repository.loadTasks(search, statuses, pageNumber = nextPage)
+                } catch (e: NativeTaskPageInvalidatedException) {
+                    reloadTaskRange(binding, generation, search, statuses, nextPage)
+                    return@launch
+                }
+                if (!sessionGuard.canApply(binding.session)) {
+                    clearStaleSession()
+                    return@launch
+                }
+                val current = _state.value
+                if (generation != taskListGeneration || current.section != NativeWorkbenchSection.Tasks ||
+                    current.search != search || current.taskStatuses != statuses ||
+                    current.taskLoadedPage + 1 != nextPage
+                ) return@launch
+                if (page.totalCount != current.taskTotal || page.totalPages != current.taskTotalPages) {
+                    reloadTaskRange(binding, generation, search, statuses, nextPage)
+                    return@launch
+                }
+                _state.value = current.copy(
+                    tasks = appendTaskPage(current.tasks, page.items),
+                    taskTotal = page.totalCount,
+                    taskLoadedPage = page.page,
+                    taskTotalPages = page.totalPages,
+                    taskLoadingMore = false,
+                    taskLoadMoreError = null,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!sessionGuard.canApply(binding.session)) {
+                    clearStaleSession()
+                } else {
+                    val current = _state.value
+                    if (generation == taskListGeneration && current.section == NativeWorkbenchSection.Tasks &&
+                        current.search == search && current.taskStatuses == statuses
+                    ) {
+                        _state.value = current.copy(
+                            taskLoadingMore = false,
+                            taskLoadMoreError = e.workbenchMessage(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun reloadTaskRange(
+        binding: BoundWorkbench,
+        generation: Long,
+        search: String,
+        statuses: List<String>,
+        targetPage: Int,
+    ) {
+        val tasks = loadTaskRange(binding.repository, search, statuses, targetPage)
+        if (!sessionGuard.canApply(binding.session)) {
+            clearStaleSession()
+            return
+        }
+        val current = _state.value
+        if (generation != taskListGeneration || current.section != NativeWorkbenchSection.Tasks ||
+            current.search != search || current.taskStatuses != statuses
+        ) return
+        _state.value = current.copy(
+            tasks = tasks.items,
+            taskTotal = tasks.totalCount,
+            taskLoadedPage = tasks.page,
+            taskTotalPages = tasks.totalPages,
+            taskLoadingMore = false,
+            taskLoadMoreError = null,
+        )
     }
 
     private fun loadKnowledge(showLoading: Boolean = true) {
@@ -1424,12 +1576,51 @@ class NativeWorkbenchViewModel @Inject constructor(
         }
     }
 
+    private suspend fun loadTaskRange(
+        repository: NativeWorkbenchRepository,
+        search: String,
+        statuses: List<String>,
+        targetPage: Int,
+    ): NativeTaskPage {
+        var restartsRemaining = 1
+        while (true) {
+            var pageNumber = 1
+            var totalCount = 0
+            var totalPages = 0
+            var loadedPage = 0
+            var tasks = emptyList<TaskResponse>()
+            try {
+                while (pageNumber <= targetPage) {
+                    currentCoroutineContext().ensureActive()
+                    val page = repository.loadTasks(search, statuses, pageNumber = pageNumber)
+                    if (loadedPage > 0 &&
+                        (page.totalCount != totalCount || page.totalPages != totalPages)
+                    ) {
+                        throw NativeTaskPageInvalidatedException()
+                    }
+                    tasks = appendTaskPage(tasks, page.items)
+                    totalCount = page.totalCount
+                    totalPages = page.totalPages
+                    loadedPage = page.page
+                    if (page.page >= page.totalPages || page.items.isEmpty()) break
+                    pageNumber++
+                }
+                return NativeTaskPage(tasks, totalCount, totalPages, loadedPage)
+            } catch (e: NativeTaskPageInvalidatedException) {
+                if (restartsRemaining == 0) throw e
+                restartsRemaining--
+            }
+        }
+    }
+
     private suspend fun refreshCurrent(binding: BoundWorkbench, showLoading: Boolean) {
         if (showLoading) _state.value = _state.value.copy(loading = true)
+        val taskSearch = _state.value.search
+        val taskStatuses = _state.value.taskStatuses.toList()
         try {
             when (_state.value.section) {
                 NativeWorkbenchSection.Today -> {
-                    val tasks = binding.repository.loadTasks()
+                    val tasks = binding.repository.loadTasks(pageNumber = 1)
                     val events = binding.repository.loadEvents(LocalDate.now())
                     var usageError: String? = null
                     val mobileSummary = try {
@@ -1458,17 +1649,29 @@ class NativeWorkbenchViewModel @Inject constructor(
                     }
                 }
                 NativeWorkbenchSection.Tasks -> {
-                    val tasks = binding.repository.loadTasks(
-                        _state.value.search,
-                        _state.value.taskStatuses,
+                    val targetPage = _state.value.taskLoadedPage.coerceAtLeast(1)
+                    val generation = ++taskListGeneration
+                    _state.value = _state.value.copy(
+                        taskLoadingMore = false,
+                        taskLoadMoreError = null,
                     )
+                    val tasks = loadTaskRange(
+                        binding.repository,
+                        taskSearch,
+                        taskStatuses,
+                        targetPage = targetPage,
+                    )
+                    if (generation != taskListGeneration || !sessionGuard.canApply(binding.session)) return
                     updateIfCurrent(binding) {
                         it.copy(
                             tasks = tasks.items,
                             taskTotal = tasks.totalCount,
+                            taskLoadedPage = tasks.page,
+                            taskTotalPages = tasks.totalPages,
                             loading = false,
                         )
                     }
+                    loadedTaskQuery = TaskQuery(taskSearch, taskStatuses)
                 }
                 NativeWorkbenchSection.Calendar -> {
                     readCalendar(binding, CalendarRead.Refresh)
@@ -1647,6 +1850,8 @@ class NativeWorkbenchViewModel @Inject constructor(
     }
 
     private fun clearAccountScopedData(error: String? = null) {
+        taskListGeneration++
+        loadedTaskQuery = null
         _state.value = NativeWorkbenchUiState(
             section = _state.value.section,
             reminderOffline = _state.value.reminderOffline,
@@ -1661,6 +1866,16 @@ class NativeWorkbenchViewModel @Inject constructor(
             error = error,
         )
     }
+}
+
+internal fun appendTaskPage(
+    current: List<TaskResponse>,
+    nextPage: List<TaskResponse>,
+): List<TaskResponse> {
+    val merged = LinkedHashMap<String, TaskResponse>(current.size + nextPage.size)
+    current.forEach { merged[it.id] = it }
+    nextPage.forEach { merged[it.id] = it }
+    return merged.values.toList()
 }
 
 private fun Throwable.workbenchMessage(): String {

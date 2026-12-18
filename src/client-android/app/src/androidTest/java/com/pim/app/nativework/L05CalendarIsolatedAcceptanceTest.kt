@@ -81,6 +81,7 @@ abstract class L05CalendarDeviceTest {
         val username = login.getString("username")
         if (TokenManager(context).snapshot().ownerName != username) {
             click("pim-nav-settings")
+            compose.onNodeWithTag("settings-entry-account-server").performScrollTo().performClick()
             compose.onNode(hasSetTextAction() and hasText("API 地址")).performScrollTo()
                 .performTextReplacement(server.apiBaseUrl.toString())
             Espresso.closeSoftKeyboard()

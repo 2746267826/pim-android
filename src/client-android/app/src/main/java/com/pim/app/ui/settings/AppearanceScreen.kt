@@ -42,7 +42,11 @@ fun AppearanceScreen(
         TextButton(onClick = onBack, modifier = Modifier.testTag("appearance-back")) {
             Text("返回设置")
         }
-        Text("外观", style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = "外观",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.testTag("settings-detail-title"),
+        )
         PimSection("主题") {
             Text("选择后立即生效，各设备独立保存，重启后保留。")
             FlowRow(

@@ -1,10 +1,13 @@
 package com.pim.app.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,6 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -21,11 +29,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pim.app.BuildConfig
 import com.pim.app.ui.components.PimSection
 import timber.log.Timber
 
@@ -50,6 +60,9 @@ fun AppMaintenanceContent(
     onBack: () -> Unit,
     onOpenDownloadUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    displayVersion: String? = null,
+    onCopyVersion: (() -> Unit)? = null,
+    onResetDefaults: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -63,10 +76,29 @@ fun AppMaintenanceContent(
         TextButton(onClick = onBack, modifier = Modifier.testTag("maintenance-back")) {
             Text("返回设置")
         }
-        Text("应用维护", style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = "应用维护",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.testTag("settings-detail-title"),
+        )
 
         PimSection("版本") {
-            Text(text = "当前版本：$appVersion", modifier = Modifier.testTag("maintenance-current-version"))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "当前版本：" + appVersion,
+                    modifier = Modifier.weight(1f).testTag("maintenance-current-version"),
+                )
+                if (onCopyVersion != null) {
+                    IconButton(onClick = onCopyVersion, modifier = Modifier.testTag("maintenance-copy-version")) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = "复制版本信息")
+                    }
+                }
+            }
+            displayVersion?.let { Text("PIM " + it + " (" + appVersion + ")") }
             state.latestVersion?.let {
                 Text(
                     text = "最新版本：$it",
@@ -82,6 +114,19 @@ fun AppMaintenanceContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("maintenance-checked-at"),
                 )
+            }
+        }
+
+        if (onResetDefaults != null) {
+            PimSection("恢复默认设置") {
+                Text("恢复采集、网络和日志的默认设置，服务器地址和登录状态将保留。")
+                OutlinedButton(
+                    onClick = onResetDefaults,
+                    modifier = Modifier.fillMaxWidth().testTag("maintenance-reset-defaults"),
+                ) {
+                    Icon(Icons.Default.Restore, contentDescription = null)
+                    Text("恢复默认设置")
+                }
             }
         }
 
@@ -164,7 +209,12 @@ fun AppMaintenanceContent(
 
 /** 无参入口：用当前 [SettingsViewModel] 的检查状态渲染维护页，下载动作走系统浏览器。 */
 @Composable
-fun AppMaintenanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun AppMaintenanceScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onResetDefaults: (() -> Unit)? = null,
+) {
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val settingsState by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -175,6 +225,17 @@ fun AppMaintenanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modif
             appVersion = settingsState.appVersion,
             onCheckUpdate = viewModel::checkUpdateAsync,
             onBack = onBack,
+            displayVersion = BuildConfig.DISPLAY_VERSION,
+            onResetDefaults = onResetDefaults,
+            onCopyVersion = {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText(
+                        "PIM version",
+                        "PIM " + BuildConfig.DISPLAY_VERSION + " / " + settingsState.appVersion + " sha=" + settingsState.gitSha,
+                    )
+                )
+            },
             onOpenDownloadUrl = { url ->
                 try {
                     context.startActivity(

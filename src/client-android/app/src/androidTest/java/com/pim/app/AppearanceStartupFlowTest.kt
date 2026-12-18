@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -122,7 +123,7 @@ class AppearanceStartupFlowTest {
 
     private fun openAppearanceFromFirstActivity() {
         compose.onNodeWithTag("pim-nav-settings").performClick()
-        compose.onNodeWithTag("settings-appearance").performClick()
+        compose.onNodeWithTag("settings-appearance").performScrollTo().performClick()
         compose.onNodeWithTag("appearance-root").assertIsDisplayed()
     }
 

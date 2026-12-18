@@ -62,6 +62,12 @@ class ServerSettingsStore @Inject constructor(
         return saveServer(validatedBaseUrl(baseUrl), clearAfterSave = false)
     }
 
+    /** Restore the unconfigured state in both preferences and the confirmed in-memory binding. */
+    @Synchronized
+    fun clearBaseUrl() {
+        saveServer(null, clearAfterSave = false)
+    }
+
     /** Stage a first-run address without exposing an unverified target to authenticated clients. */
     suspend fun connectForLogin(baseUrl: String, checkApi: suspend (String) -> Boolean): Boolean =
         connectForLogin(baseUrl, authSessionStore.sessionIdentityGeneration(), checkApi)
@@ -101,8 +107,8 @@ class ServerSettingsStore @Inject constructor(
         return validation.normalizedUrl
     }
 
-    private fun saveServer(normalized: String, clearAfterSave: Boolean): String {
-        val serverIdentity = PimServerEndpoints.from(normalized).trustedOrigin
+    private fun saveServer(normalized: String?, clearAfterSave: Boolean): String {
+        val serverIdentity = normalized?.let { PimServerEndpoints.from(it).trustedOrigin }
         if (!clearAfterSave) invalidateSessionBoundToAnotherServer(serverIdentity)
         val nextGeneration = confirmedState.generation + 1
         val committed = prefs.edit()
@@ -123,12 +129,12 @@ class ServerSettingsStore @Inject constructor(
             }
         }
         confirmedState = ConfirmedServerState(
-            baseUrl = normalized,
+            baseUrl = normalized.orEmpty(),
             generation = nextGeneration,
             identity = serverIdentity
         )
         setupBindingUnavailable = false
-        return normalized
+        return confirmedState.baseUrl
     }
 
     @Synchronized
@@ -161,7 +167,7 @@ class ServerSettingsStore @Inject constructor(
         }
     }
 
-    private fun invalidateSessionBoundToAnotherServer(serverIdentity: String) {
+    private fun invalidateSessionBoundToAnotherServer(serverIdentity: String?) {
         val current = authSessionStore.snapshot()
         if (current.tokens == null || current.serverIdentity == serverIdentity) return
         if (!authSessionStore.clear()) {

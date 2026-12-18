@@ -7,8 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -120,9 +123,16 @@ class LocationHistoryContentTest {
         show("当前采用坐标：30.0000001, 120.0000002")
         compose.onNodeWithText("30.1234567", substring = true).assertDoesNotExist()
         show("轨迹（1）")
-        compose.onNodeWithTag("location-history-tracks").performClick()
+        val tracksTab = compose.onNodeWithTag("location-history-tracks")
+        tracksTab.performClick()
+        tracksTab.assertIsSelected()
         show("距离 800 米 · 10 分钟 · 12 点")
-        compose.onNodeWithText("当前采用坐标", substring = true).assertDoesNotExist()
+        val coordinateNodes = compose.onAllNodesWithText("当前采用坐标", substring = true)
+        val coordinateNodeCount =
+            coordinateNodes.fetchSemanticsNodes(atLeastOneRootRequired = false).size
+        repeat(coordinateNodeCount) { index ->
+            coordinateNodes[index].assertIsNotDisplayed()
+        }
         show("里程 3.50 公里 · 停留 3 次")
         show("定位点")
         compose.onNodeWithText("定位点").performClick()

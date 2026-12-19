@@ -830,18 +830,26 @@ private fun TasksNativeContent(
             onToggle = viewModel::toggleTaskStatus,
             onClear = viewModel::clearTaskStatuses,
         )
+        val listState = key(state.search, state.taskStatuses) { rememberLazyListState() }
         LazyColumn(
             Modifier.weight(1f).testTag("native-task-list"),
+            state = listState,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item(key = "task-summary") {
-                Text(
-                    "共 ${state.taskTotal} 项，已加载 ${state.tasks.size} 项 · 任务本 ${state.taskBooks.size} 个" +
-                        if (state.taskStatuses.isEmpty()) "" else
-                            " · 状态 ${state.taskStatuses.joinToString("、") { NativeTaskStatusFilter.label(it) }}",
-                    style = MaterialTheme.typography.bodySmall
-                )
+            if (state.taskLoadedPage > 0 || state.tasks.isNotEmpty()) {
+                item(key = "task-summary") {
+                    val summary = buildString {
+                        // A changed query keeps the last successful rows until its first page arrives.
+                        if (state.taskLoadedPage == 0) append("上次结果 · ")
+                        append("共 ${state.taskTotal} 项，已加载 ${state.tasks.size} 项 · 任务本 ${state.taskBooks.size} 个")
+                        if (state.taskLoadedPage > 0 && state.taskStatuses.isNotEmpty()) {
+                            append(" · 状态 ")
+                            append(state.taskStatuses.joinToString("、") { NativeTaskStatusFilter.label(it) })
+                        }
+                    }
+                    Text(summary, style = MaterialTheme.typography.bodySmall)
+                }
             }
             state.taskBooksError?.let { error ->
                 item {
@@ -852,7 +860,7 @@ private fun TasksNativeContent(
                     )
                 }
             }
-            if (state.tasks.isEmpty()) {
+            if (state.taskLoadedPage > 0 && state.tasks.isEmpty()) {
                 item { EmptyCard("没有匹配的任务") }
             }
             items(state.tasks, key = { it.id }) { task ->

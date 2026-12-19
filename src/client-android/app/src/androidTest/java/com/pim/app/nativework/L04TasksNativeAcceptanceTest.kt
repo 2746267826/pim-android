@@ -366,6 +366,8 @@ class L04TasksNativeAcceptanceTest {
 
         clickVisibleNodeWithText("完成")
         awaitTextDisplayed("任务已完成")
+        awaitTextDisplayed("没有匹配的任务")
+        compose.onNodeWithTag("native-task-status-all").performClick()
         awaitTextDisplayed("COMPLETED")
         assertVisibleNodeWithText("重新打开")
         var put = JSONObject(taskPutsFor(DESIGN_ID).single().body)
@@ -562,13 +564,13 @@ class L04TasksNativeAcceptanceTest {
             "the next page must not be prefetched",
             taskListGets().none { it.query["page"] == listOf("2") },
         )
-        compose.onNodeWithTag("native-task-status-${NativeTaskStatusFilter.NEEDS_ACTION}").performClick()
+        compose.onNodeWithTag("native-task-status-${NativeTaskStatusFilter.IN_PROCESS}").performClick()
         awaitUiCondition("first page reloads with the selected status filter") {
             taskListGets().any {
                 it.query["search"] == listOf("批量任务") &&
                     it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION) &&
                     it.query["page"] == listOf("1") && it.responseBody.isNotBlank()
-            }
+            } && noVisibleNodeWithText("上次结果", substring = true) && noVisibleNodeWithText("正在读取服务端…")
         }
         awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
 
@@ -635,13 +637,13 @@ class L04TasksNativeAcceptanceTest {
         openTasksSection()
         searchTasks("批量任务")
         awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
-        compose.onNodeWithTag("native-task-status-${NativeTaskStatusFilter.NEEDS_ACTION}").performClick()
+        compose.onNodeWithTag("native-task-status-${NativeTaskStatusFilter.IN_PROCESS}").performClick()
         awaitUiCondition("first page reloads with the selected status filter") {
             taskListGets().any {
                 it.query["search"] == listOf("批量任务") &&
                     it.query["status"] == listOf(NativeTaskStatusFilter.NEEDS_ACTION) &&
                     it.query["page"] == listOf("1") && it.responseBody.isNotBlank()
-            }
+            } && noVisibleNodeWithText("上次结果", substring = true) && noVisibleNodeWithText("正在读取服务端…")
         }
         awaitTextDisplayed("共 201 项，已加载 100 项", substring = true)
         failTaskPageNumber.set(2)

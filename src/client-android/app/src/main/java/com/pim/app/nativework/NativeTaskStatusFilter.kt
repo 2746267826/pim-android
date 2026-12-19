@@ -15,7 +15,8 @@ object NativeTaskStatusFilter {
     const val COMPLETED = "COMPLETED"
     const val CANCELLED = "CANCELLED"
 
-    val all: List<String> = listOf(NEEDS_ACTION, IN_PROCESS, COMPLETED, CANCELLED)
+    val unfinished: List<String> = listOf(NEEDS_ACTION, IN_PROCESS)
+    val all: List<String> = unfinished + listOf(COMPLETED, CANCELLED)
 
     fun label(status: String): String = when (status) {
         NEEDS_ACTION -> "待处理"

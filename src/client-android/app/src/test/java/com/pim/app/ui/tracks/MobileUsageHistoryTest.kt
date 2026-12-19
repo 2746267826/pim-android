@@ -2986,6 +2986,89 @@ class MobileUsageHistoryProductionTransportTest {
     }
 
     @Test
+    fun boundLocationHistoryReadsEffectiveCoordinatesAndOverviewWithTheSameFilters() = runBlocking {
+        val query = locationHistoryQuery("2026-11-01", "2026-11-01", "device-a", java.time.ZoneOffset.UTC)
+        val session = checkNotNull(transport.currentSession())
+        val repository = LocationHistoryRepository(transport)
+        fun enqueue(data: String) {
+            server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(
+                """{"code":0,"message":"ok","timestamp":"2026-11-02T00:00:00Z","data":$data}""",
+            ))
+        }
+        enqueue(
+            """{
+                "deviceId":"device-a", "maxAccuracyMeters":50, "points":[{
+                    "id":"point-1", "deviceId":"device-a", "latitude":30.1234567, "longitude":120.7654321,
+                    "recordedAtUtc":"2026-11-01T09:00:00Z", "submittedAtUtc":"2026-11-01T09:00:01Z",
+                    "horizontalAccuracyMeters":5, "isAutoSubmitted":true, "quality":"usable",
+                    "sourceKind":"auto", "provider":"fused", "rawJson":"{}"
+                }]
+            }""",
+        )
+        enqueue(
+            """{
+                "range":{"localStartDate":"2026-11-01", "localEndDate":"2026-11-01", "timezone":"UTC",
+                         "rangeStartUtc":"2026-11-01T00:00:00Z", "rangeEndUtc":"2026-11-02T00:00:00Z"},
+                "generatedAt":"2026-11-02T00:00:00Z", "pointCount":1234, "usablePointCount":1230,
+                "rejectedPointCount":4, "activeSpanSeconds":600, "distanceMeters":4200.5, "stayCount":3,
+                "longestStaySeconds":45, "averageAccuracyMeters":5, "qualityIssueCount":4, "qualityFlags":[]
+            }""",
+        )
+
+        val point = repository.points(session, query).single()
+        val overview = repository.overview(session, query)
+        assertEquals(30.1234567, point.latitude, 0.0)
+        assertEquals(120.7654321, point.longitude, 0.0)
+        assertEquals(1234, overview.pointCount)
+        assertEquals(4200.5, overview.distanceMeters, 0.0)
+        for (path in listOf("history", "analytics/overview")) {
+            val request = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+            val url = checkNotNull(request.requestUrl)
+            assertEquals("GET", request.method)
+            assertEquals("/api/v1/mobile/location/$path", url.encodedPath)
+            assertEquals(query.startUtc, url.queryParameter("rangeStartUtc"))
+            assertEquals(query.endUtc, url.queryParameter("rangeEndUtc"))
+            assertEquals("device-a", url.queryParameter("deviceId"))
+            assertEquals("50.0", url.queryParameter("maxAccuracyMeters"))
+            assertEquals("Bearer bound-access-token", request.getHeader("Authorization"))
+        }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun nativeWorkbenchBlocksLocationChangesBeforeSendingARequest() {
+        val guardedClient = OkHttpClient.Builder()
+            .addInterceptor(nativeWorkbenchTagInterceptor())
+            .addInterceptor(authInterceptor)
+            .build()
+        val point = "points/11111111-1111-4111-8111-111111111111"
+        val mutations = listOf(
+            "POST" to "history",
+            "POST" to "analytics/overview",
+            "PATCH" to point,
+            "DELETE" to point,
+            "POST" to "$point/restore",
+            "POST" to "points/exclusions",
+            "POST" to "points/fill",
+            "POST" to "segments/merge",
+            "POST" to "places",
+        )
+        server.enqueue(MockResponse().setResponseCode(405))
+        for ((method, path) in mutations) {
+            val request = Request.Builder()
+                .url(server.url("/api/v1/mobile/location/$path"))
+                .method(method, "{}".toRequestBody())
+                .build()
+            try {
+                guardedClient.newCall(request).execute().close()
+                fail("Unexpectedly sent $method $path")
+            } catch (_: UploadSessionChangedException) {
+                assertEquals(0, server.requestCount)
+            }
+        }
+    }
+
+    @Test
     fun boundTransportDeviceRetryRequestsOnlyTheFailedDevice() = runBlocking {
         val date = "2026-11-01"
         var failDeviceASummary = true

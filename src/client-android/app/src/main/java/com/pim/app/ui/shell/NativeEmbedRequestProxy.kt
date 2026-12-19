@@ -42,7 +42,7 @@ class NativeEmbedRequestProxy(
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    /** 规格 §3「主文档快照」：`onPageStarted` 在 UI 线程写入，拦截线程只读。 */
+    /** The UI thread writes the authorized document path before loading and after navigation. */
     @Volatile
     var mainDocumentPath: String? = null
         private set
@@ -60,9 +60,15 @@ class NativeEmbedRequestProxy(
         var cancelled: Boolean = false
     }
 
-    /** 规格 §3：`onPageStarted` 在 UI 线程把 URL 解析成 canonical `encodedPath` 写入快照。 */
-    fun onMainDocumentStarted(url: String?) {
-        mainDocumentPath = url?.toHttpUrlOrNull()?.encodedPath
+    /**
+     * Register only a same-origin, allowlisted document path. Call before scheduling the
+     * navigation and again from `onPageStarted` to cover both the first request and redirects.
+     */
+    fun authorizeMainDocument(url: String?) {
+        mainDocumentPath = EmbedRequestAllowlist.authorizedMainDocumentPath(
+            rawUrl = url,
+            trustedOrigin = currentTrustedOrigin()
+        )
     }
 
     /**

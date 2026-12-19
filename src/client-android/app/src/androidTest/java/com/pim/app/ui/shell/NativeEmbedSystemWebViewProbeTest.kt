@@ -227,7 +227,7 @@ class NativeEmbedSystemWebViewProbeTest {
                 bridge.install(view)
             )
             webView = view
-            view.loadUrl("${serverOrigin()}$TODAY_DOCUMENT_PATH")
+            loadPimWebDocument(view, "${serverOrigin()}$TODAY_DOCUMENT_PATH", proxy)
         }
 
         val deadline = System.currentTimeMillis() + timeoutMs

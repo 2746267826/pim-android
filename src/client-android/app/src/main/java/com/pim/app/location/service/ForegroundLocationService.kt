@@ -232,7 +232,6 @@ class ForegroundLocationService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        scope.cancel()
         // Foreground-notification cleanup is an ownership decision: only an
         // instance that engaged its own foreground lifecycle (an active
         // automatic loop, an owned manual session, or an explicit teardown)
@@ -242,10 +241,16 @@ class ForegroundLocationService : Service() {
         val ownsForegroundLifecycle = ownedManualSessionId != null ||
             automaticLoopJob?.isActive == true ||
             explicitTeardown
-        if (!isPausing && ownsForegroundLifecycle) {
-            stopCollection()
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-            nm.cancel(LocationNotificationRenderer.NOTIFICATION_ID)
+        try {
+            if (!isPausing && ownsForegroundLifecycle) {
+                stopCollection()
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                nm.cancel(LocationNotificationRenderer.NOTIFICATION_ID)
+            }
+        } finally {
+            // Cancelling first loses the active-loop ownership signal and
+            // prevents stopCollection from starting passive listener cleanup.
+            scope.cancel()
         }
         locationAcquisitionCoordinator.onRecorded = null
         if (!explicitTeardown) {

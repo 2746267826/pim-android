@@ -12,7 +12,6 @@ import com.pim.app.status.StatusCenterState
 import com.pim.app.status.SyncPhase
 import com.pim.app.status.TrackingPolicySnapshot
 import com.pim.app.status.LegacyOutboxClaimPromptController
-import com.pim.core.auth.AuthTokens
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -23,30 +22,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class TodayViewModelTest {
-
-    @Test
-    fun `page report error containing either current session token is replaced before display`() {
-        val tokens = AuthTokens("access-canary", "refresh-canary", Long.MAX_VALUE)
-        assertEquals(
-            "页面加载错误",
-            redactCurrentSessionTokens(TodayPageReport(error = "failed access-canary tail"), tokens).error
-        )
-        assertEquals(
-            "页面加载错误",
-            redactCurrentSessionTokens(TodayPageReport(error = "failed refresh-canary tail"), tokens).error
-        )
-        assertEquals(
-            "ordinary failure",
-            redactCurrentSessionTokens(TodayPageReport(error = "ordinary failure"), tokens).error
-        )
-    }
 
     @Test
     fun `native state maps existing battery optimization status to the warning field`() {
@@ -63,112 +44,59 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun `page report fromMap accepts only true false for hasServerData`() {
-        assertEquals(true, TodayPageReport.fromMap(mapOf("hasServerData" to "true")).hasServerData)
-        assertEquals(false, TodayPageReport.fromMap(mapOf("hasServerData" to "false")).hasServerData)
-        assertNull(TodayPageReport.fromMap(mapOf("hasServerData" to "yes")).hasServerData)
-        assertNull(TodayPageReport.fromMap(mapOf("hasServerData" to null)).hasServerData)
-        assertNull(TodayPageReport.fromMap(emptyMap()).hasServerData)
-    }
-
-    @Test
-    fun `page report fromMap trims empty error to null and keeps generatedAt`() {
-        val report = TodayPageReport.fromMap(
-            mapOf(
-                "hasServerData" to "true",
-                "generatedAt" to "2025-01-01T12:00:00Z",
-                "error" to "   "
-            )
-        )
-        assertEquals(true, report.hasServerData)
-        assertEquals("2025-01-01T12:00:00Z", report.generatedAt)
-        assertNull(report.error)
-    }
-
-    @Test
     fun `mapper loading state when isLoading is true`() {
         val state = StatusCenterState.empty()
         assertTrue(state.isLoading)
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(TodayStatus.Loading, uiState.status)
         assertEquals("加载中", uiState.statusTitle)
     }
 
     @Test
-    fun `mapper not started when collection disabled no pending and no page report`() {
+    fun `mapper identifies disabled continuous location with an empty queue`() {
         val state = baseState(
             continuousCollectionEnabled = false,
             pendingTotal = 0,
             isLoading = false
         )
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(TodayStatus.NotStarted, uiState.status)
-        assertEquals("持续采集未开启", uiState.statusTitle)
+        assertEquals("持续定位未开启", uiState.statusTitle)
+        assertEquals("", uiState.statusDescription)
     }
 
     @Test
-    fun `mapper waiting for server data when collection enabled no report no pending`() {
-        val state = baseState(
-            continuousCollectionEnabled = true,
-            pendingTotal = 0,
-            isLoading = false
-        )
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
-        assertEquals(TodayStatus.NotStarted, uiState.status)
-        assertEquals("等待服务端数据", uiState.statusTitle)
+    fun `empty queue reports only local upload status across sync results and embed capabilities`() {
+        for (phase in listOf(SyncPhase.Idle, SyncPhase.Completed, SyncPhase.Cancelled)) {
+            for (embedSupported in listOf(true, false, null)) {
+                val state = baseState(
+                    continuousCollectionEnabled = true,
+                    pendingTotal = 0,
+                    isLoading = false,
+                    syncPhase = phase,
+                    probeAndroidEmbedV1 = embedSupported,
+                )
+                val ui = TodayStatusMapper.fromStatus(state)
+                assertEquals(TodayStatus.NoPendingUploads, ui.status)
+                assertEquals("暂无待上传数据", ui.statusTitle)
+                assertEquals("", ui.statusDescription)
+            }
+        }
     }
 
     @Test
-    fun `mapper completed without page report does not claim server empty`() {
-        val state = baseState(
-            continuousCollectionEnabled = true,
-            pendingTotal = 0,
-            isLoading = false,
-            syncPhase = SyncPhase.Completed
-        )
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
-        assertEquals(TodayStatus.NotStarted, uiState.status)
-        assertEquals("等待服务端数据", uiState.statusTitle)
-        assertFalse(uiState.statusTitle.contains("服务端确认无数据"))
-    }
-
-    @Test
-    fun `mapper cancelled without page report does not claim server empty`() {
-        val state = baseState(
-            continuousCollectionEnabled = true,
-            pendingTotal = 0,
-            isLoading = false,
-            syncPhase = SyncPhase.Cancelled
-        )
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
-        assertEquals(TodayStatus.NotStarted, uiState.status)
-        assertEquals("等待服务端数据", uiState.statusTitle)
-    }
-
-    @Test
-    fun `mapper server empty only when hasServerData false without error`() {
-        val state = baseState(pendingTotal = 0, isLoading = false)
-        val report = TodayPageReport(hasServerData = false, generatedAt = null, error = null)
-        val uiState = TodayStatusMapper.fromStatus(state, report)
-        assertEquals(TodayStatus.ServerEmpty, uiState.status)
-        assertEquals("服务端确认无数据", uiState.statusTitle)
-    }
-
-    @Test
-    fun `mapper pending takes priority over server empty`() {
+    fun `mapper shows the local upload queue count`() {
         val state = baseState(pendingTotal = 1, isLoading = false)
-        val report = TodayPageReport(hasServerData = false, generatedAt = null, error = null)
-        val uiState = TodayStatusMapper.fromStatus(state, report)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(TodayStatus.PendingUpload, uiState.status)
         assertEquals("有 1 项待上传", uiState.statusTitle)
     }
 
     @Test
-    fun `mapper accepted waiting running take priority over server empty`() {
-        val report = TodayPageReport(hasServerData = false, generatedAt = null, error = null)
+    fun `mapper shows active sync phases even with an empty queue`() {
         for (phase in listOf(SyncPhase.Accepted, SyncPhase.Waiting, SyncPhase.Running)) {
             val state = baseState(pendingTotal = 0, isLoading = false, syncPhase = phase)
-            val uiState = TodayStatusMapper.fromStatus(state, report)
+            val uiState = TodayStatusMapper.fromStatus(state)
             assertEquals("phase=$phase", TodayStatus.PendingUpload, uiState.status)
             when (phase) {
                 SyncPhase.Accepted -> {
@@ -190,11 +118,10 @@ class TodayViewModelTest {
 
     @Test
     fun `mapper accepted waiting running with pending have distinct titles`() {
-        val report = TodayPageReport(hasServerData = null, generatedAt = null, error = null)
         for (phase in listOf(SyncPhase.Accepted, SyncPhase.Waiting, SyncPhase.Running)) {
             val state = baseState(pendingTotal = 3, isLoading = false, syncPhase = phase)
                 .copy(networkAvailability = com.pim.app.status.NetworkAvailability.Validated)
-            val uiState = TodayStatusMapper.fromStatus(state, report)
+            val uiState = TodayStatusMapper.fromStatus(state)
             assertEquals("phase=$phase", TodayStatus.PendingUpload, uiState.status)
             when (phase) {
                 SyncPhase.Accepted -> {
@@ -215,32 +142,9 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun `mapper ready when hasServerData true`() {
-        val state = baseState(pendingTotal = 0, isLoading = false)
-        val report = TodayPageReport(
-            hasServerData = true,
-            generatedAt = "2025-01-01T12:00:00Z",
-            error = null
-        )
-        val uiState = TodayStatusMapper.fromStatus(state, report)
-        assertEquals(TodayStatus.Ready, uiState.status)
-        assertEquals("有可用数据", uiState.statusTitle)
-        assertEquals("2025-01-01T12:00:00Z", uiState.generatedAt)
-    }
-
-    @Test
-    fun `mapper error when page report has error`() {
-        val state = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Idle)
-        val report = TodayPageReport(hasServerData = null, generatedAt = null, error = "服务器暂时不可用")
-        val uiState = TodayStatusMapper.fromStatus(state, report)
-        assertEquals(TodayStatus.Error, uiState.status)
-        assertEquals("页面加载错误", uiState.statusTitle)
-    }
-
-    @Test
     fun `mapper error when sync phase failed`() {
         val state = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Failed)
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(TodayStatus.Error, uiState.status)
         assertEquals("数据同步失败", uiState.statusTitle)
     }
@@ -248,7 +152,7 @@ class TodayViewModelTest {
     @Test
     fun `mapper blocked does not claim sync failed`() {
         val state = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Blocked)
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(TodayStatus.Error, uiState.status)
         assertFalse(uiState.statusTitle.contains("同步失败"))
         assertEquals("同步被阻止", uiState.statusTitle)
@@ -257,7 +161,7 @@ class TodayViewModelTest {
     @Test
     fun `mapper error when sync phase failed even with pending items`() {
         val state = baseState(pendingTotal = 64, isLoading = false, syncPhase = SyncPhase.Failed)
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(TodayStatus.Error, uiState.status)
         assertEquals("数据同步失败", uiState.statusTitle)
     }
@@ -265,7 +169,7 @@ class TodayViewModelTest {
     @Test
     fun `mapper blocked when sync phase blocked even with pending items`() {
         val state = baseState(pendingTotal = 64, isLoading = false, syncPhase = SyncPhase.Blocked)
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(TodayStatus.Error, uiState.status)
         assertEquals("同步被阻止", uiState.statusTitle)
     }
@@ -280,7 +184,7 @@ class TodayViewModelTest {
             rejectedCount = 2,
             permanentRejectedCount = 1
         )
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(7, uiState.pendingCount)
         assertEquals(5, uiState.confirmedCount)
         assertEquals(2, uiState.rejectedCount)
@@ -305,7 +209,7 @@ class TodayViewModelTest {
             isLoading = false,
             pendingTotal = 12
         )
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals(9, uiState.pendingLocationPoints)
         assertEquals(12, uiState.pendingCount)
     }
@@ -318,7 +222,7 @@ class TodayViewModelTest {
             lastSuccessfulUploadAt = "2025-01-01T12:00:00Z",
             nextAttemptAtMillis = 1_760_000_000_000L
         )
-        val uiState = TodayStatusMapper.fromStatus(state, TodayPageReport.EMPTY)
+        val uiState = TodayStatusMapper.fromStatus(state)
         assertEquals("2025-01-01T12:00:00Z", uiState.lastSuccessfulUploadAt)
         assertEquals("2025-10-09T08:53:20Z", uiState.nextAttemptAt)
     }
@@ -341,9 +245,9 @@ class TodayViewModelTest {
             probeAndroidEmbedV1 = null
         )
 
-        assertEquals(true, TodayStatusMapper.fromStatus(trueState, TodayPageReport.EMPTY).embedSupported)
-        assertEquals(false, TodayStatusMapper.fromStatus(falseState, TodayPageReport.EMPTY).embedSupported)
-        assertNull(TodayStatusMapper.fromStatus(nullState, TodayPageReport.EMPTY).embedSupported)
+        assertEquals(true, TodayStatusMapper.fromStatus(trueState).embedSupported)
+        assertEquals(false, TodayStatusMapper.fromStatus(falseState).embedSupported)
+        assertNull(TodayStatusMapper.fromStatus(nullState).embedSupported)
     }
 
     @Test
@@ -545,21 +449,20 @@ class TodayViewModelTest {
         val acceptedState = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Accepted)
         val runningState = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Running)
 
-        val idleUi = TodayStatusMapper.fromStatus(idleState, TodayPageReport.EMPTY)
+        val idleUi = TodayStatusMapper.fromStatus(idleState)
         assertEquals("立即同步", idleUi.syncButtonLabel)
         assertFalse(idleUi.syncButtonShowSpinner)
 
-        val acceptedUi = TodayStatusMapper.fromStatus(acceptedState, TodayPageReport.EMPTY)
+        val acceptedUi = TodayStatusMapper.fromStatus(acceptedState)
         assertEquals("已提交", acceptedUi.syncButtonLabel)
         assertFalse(acceptedUi.syncButtonShowSpinner)
 
-        val runningUi = TodayStatusMapper.fromStatus(runningState, TodayPageReport.EMPTY)
+        val runningUi = TodayStatusMapper.fromStatus(runningState)
         assertEquals("同步中", runningUi.syncButtonLabel)
         assertTrue(runningUi.syncButtonShowSpinner)
 
         val inProgressUi = TodayStatusMapper.fromStatus(
             idleState,
-            TodayPageReport.EMPTY,
             isSyncActionInProgress = true
         )
         assertEquals("正在提交", inProgressUi.syncButtonLabel)
@@ -571,7 +474,6 @@ class TodayViewModelTest {
         val idleState = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Idle)
         val ui = TodayStatusMapper.fromStatus(
             idleState,
-            TodayPageReport.EMPTY,
             isSyncActionInProgress = false,
             syncFeedback = "同步请求已提交"
         )
@@ -585,7 +487,6 @@ class TodayViewModelTest {
         val idleState = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Idle)
         val ui = TodayStatusMapper.fromStatus(
             idleState,
-            TodayPageReport.EMPTY,
             isSyncActionInProgress = false,
             syncFeedback = "同步失败：提交异常"
         )
@@ -599,7 +500,6 @@ class TodayViewModelTest {
         val runningState = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Running)
         val ui = TodayStatusMapper.fromStatus(
             runningState,
-            TodayPageReport.EMPTY,
             isSyncActionInProgress = false,
             syncFeedback = "同步请求已提交"
         )
@@ -613,7 +513,6 @@ class TodayViewModelTest {
         val acceptedState = baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Accepted)
         val ui = TodayStatusMapper.fromStatus(
             acceptedState,
-            TodayPageReport.EMPTY,
             isSyncActionInProgress = false,
             syncFeedback = "同步失败：提交异常"
         )
@@ -628,7 +527,6 @@ class TodayViewModelTest {
         assertTrue(
             TodayStatusMapper.fromStatus(
                 idleState,
-                TodayPageReport.EMPTY,
                 isSyncActionInProgress = false,
                 syncFeedback = "同步请求已提交"
             ).isSyncButtonDisabled
@@ -636,38 +534,10 @@ class TodayViewModelTest {
         assertTrue(
             TodayStatusMapper.fromStatus(
                 idleState,
-                TodayPageReport.EMPTY,
                 isSyncActionInProgress = false,
                 syncFeedback = "同步失败：提交异常"
             ).isSyncButtonDisabled
         )
-    }
-
-    @Test
-    fun `resolveReportFromEnvelope uses report when identity matches`() {
-        val identity = "http://myserver:5858/api/v1/"
-        val report = TodayPageReport(hasServerData = true, generatedAt = "2025-01-01T12:00:00Z", error = null)
-        val envelope = TodayPageReportEnvelope(serverIdentity = identity, report = report)
-
-        val result = resolveReportFromEnvelope(envelope, identity)
-        assertEquals(report, result)
-    }
-
-    @Test
-    fun `resolveReportFromEnvelope returns EMPTY when identity mismatches`() {
-        val envelope = TodayPageReportEnvelope(
-            serverIdentity = "http://old-server:5858/api/v1/",
-            report = TodayPageReport(hasServerData = true, generatedAt = "2025-01-01T12:00:00Z", error = null)
-        )
-
-        val result = resolveReportFromEnvelope(envelope, "http://new-server:5858/api/v1/")
-        assertEquals(TodayPageReport.EMPTY, result)
-    }
-
-    @Test
-    fun `resolveReportFromEnvelope returns EMPTY when envelope is null`() {
-        val result = resolveReportFromEnvelope(null, "http://server:5858/api/v1/")
-        assertEquals(TodayPageReport.EMPTY, result)
     }
 
     @Test
@@ -688,12 +558,12 @@ class TodayViewModelTest {
 
         // Old probe with different identity → null
         assertNull(
-            TodayStatusMapper.fromStatus(otherProbe, TodayPageReport.EMPTY, currentServerIdentity = serverIdentity).embedSupported
+            TodayStatusMapper.fromStatus(otherProbe, currentServerIdentity = serverIdentity).embedSupported
         )
         // Matching probe → false (as set in baseState)
         assertEquals(
             false,
-            TodayStatusMapper.fromStatus(matchingProbe, TodayPageReport.EMPTY, currentServerIdentity = serverIdentity).embedSupported
+            TodayStatusMapper.fromStatus(matchingProbe, currentServerIdentity = serverIdentity).embedSupported
         )
     }
 
@@ -952,13 +822,11 @@ class TodayViewModelTest {
         assertTrue(
             TodayStatusMapper.fromStatus(
                 baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Running),
-                TodayPageReport.EMPTY
             ).isSyncing
         )
         assertFalse(
             TodayStatusMapper.fromStatus(
                 baseState(pendingTotal = 0, isLoading = false, syncPhase = SyncPhase.Idle),
-                TodayPageReport.EMPTY
             ).isSyncing
         )
     }

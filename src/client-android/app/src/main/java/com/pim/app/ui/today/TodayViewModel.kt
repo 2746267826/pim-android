@@ -16,7 +16,6 @@ import com.pim.app.status.SyncPhase
 import com.pim.app.status.unreadyCollectionPermissionCount
 import com.pim.app.ui.shell.AndroidWebMessageBridge
 import com.pim.core.auth.AuthSessionStore
-import com.pim.core.auth.AuthTokens
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,60 +42,8 @@ enum class TodayStatus {
     Loading,
     NotStarted,
     PendingUpload,
-    ServerEmpty,
-    Ready,
+    NoPendingUploads,
     Error
-}
-
-data class TodayPageReport(
-    val hasServerData: Boolean? = null,
-    val generatedAt: String? = null,
-    val error: String? = null
-) {
-    companion object {
-        val EMPTY = TodayPageReport()
-
-        fun fromMap(map: Map<String, String?>): TodayPageReport {
-            val hasServerData = when (map["hasServerData"]) {
-                "true" -> true
-                "false" -> false
-                else -> null
-            }
-            val generatedAt = map["generatedAt"]?.takeIf { it.isNotBlank() }
-            val error = map["error"]?.trim()?.takeIf { it.isNotEmpty() }
-            return TodayPageReport(
-                hasServerData = hasServerData,
-                generatedAt = generatedAt,
-                error = error
-            )
-        }
-    }
-}
-
-data class TodayPageReportEnvelope(
-    val serverIdentity: String,
-    val report: TodayPageReport
-)
-
-internal fun redactCurrentSessionTokens(
-    report: TodayPageReport,
-    tokens: AuthTokens?
-): TodayPageReport {
-    val error = report.error ?: return report
-    val containsCurrentToken = listOfNotNull(tokens?.accessToken, tokens?.refreshToken)
-        .filter { it.isNotBlank() }
-        .any(error::contains)
-    return if (containsCurrentToken) report.copy(error = "页面加载错误") else report
-}
-
-internal fun resolveReportFromEnvelope(
-    envelope: TodayPageReportEnvelope?,
-    currentServerIdentity: String
-): TodayPageReport {
-    if (envelope != null && envelope.serverIdentity == currentServerIdentity) {
-        return envelope.report
-    }
-    return TodayPageReport.EMPTY
 }
 
 internal class ConfirmedCountTracker {
@@ -132,7 +79,6 @@ data class TodayUiState(
     val permanentRejectedCount: Int = 0,
     val lastSuccessfulUploadAt: String? = null,
     val nextAttemptAt: String? = null,
-    val generatedAt: String? = null,
     val embedSupported: Boolean? = null,
     val missingLocalPermissionCount: Int = 0,
     val collectionServiceStopped: Boolean = false,
@@ -216,7 +162,6 @@ object TodayStatusMapper {
 
     fun fromStatus(
         state: StatusCenterState,
-        pageReport: TodayPageReport = TodayPageReport.EMPTY,
         isSyncActionInProgress: Boolean = false,
         syncFeedback: String? = null,
         currentServerIdentity: String? = null
@@ -238,8 +183,7 @@ object TodayStatusMapper {
             isLoading = state.isLoading,
             isCollectionEnabled = snapshot.service.continuousCollectionEnabled,
             pendingTotal = pendingTotal,
-            syncPhase = state.syncPhase,
-            pageReport = pageReport
+            syncPhase = state.syncPhase
         )
 
         val (syncButtonLabel, syncButtonShowSpinner) = resolveSyncButtonPresentation(
@@ -262,7 +206,6 @@ object TodayStatusMapper {
             permanentRejectedCount = state.permanentRejectedCount,
             lastSuccessfulUploadAt = state.lastSuccessfulUploadAt,
             nextAttemptAt = nextAttemptStr,
-            generatedAt = pageReport.generatedAt,
             embedSupported = embedSupported,
             missingLocalPermissionCount = if (state.isLoading) {
                 0
@@ -330,8 +273,7 @@ object TodayStatusMapper {
         isLoading: Boolean,
         isCollectionEnabled: Boolean,
         pendingTotal: Int,
-        syncPhase: SyncPhase,
-        pageReport: TodayPageReport
+        syncPhase: SyncPhase
     ): Triple<TodayStatus, String, String> {
         if (isLoading) {
             return Triple(TodayStatus.Loading, "加载中", "正在获取状态...")
@@ -351,10 +293,6 @@ object TodayStatusMapper {
             )
         }
 
-        if (pageReport.error != null) {
-            return Triple(TodayStatus.Error, "页面加载错误", pageReport.error)
-        }
-
         if (syncPhase == SyncPhase.Failed) {
             return Triple(TodayStatus.Error, "数据同步失败", "上次同步未成功完成")
         }
@@ -367,17 +305,11 @@ object TodayStatusMapper {
             return Triple(TodayStatus.PendingUpload, "有 $pendingTotal 项待上传", "等待上传至服务器")
         }
 
-        when (pageReport.hasServerData) {
-            true -> return Triple(TodayStatus.Ready, "有可用数据", "服务器已有今日数据")
-            false -> return Triple(TodayStatus.ServerEmpty, "服务端确认无数据", "暂无今日数据")
-            null -> Unit
-        }
-
         if (!isCollectionEnabled) {
-            return Triple(TodayStatus.NotStarted, "持续采集未开启", "开启持续采集后可获取今日数据")
+            return Triple(TodayStatus.NotStarted, "持续定位未开启", "")
         }
 
-        return Triple(TodayStatus.NotStarted, "等待服务端数据", "页面尚未确认服务端数据")
+        return Triple(TodayStatus.NoPendingUploads, "暂无待上传数据", "")
     }
 
     private fun formatIso(millis: Long): String? {
@@ -415,7 +347,6 @@ class TodayViewModel @Inject constructor(
         }.getOrElse { serverSettingsStore.getBaseUrl().trimEnd('/') }
     }
 
-    private val pageReportFlow = MutableStateFlow<TodayPageReportEnvelope?>(null)
     private val syncFeedbackFlow = MutableStateFlow<String?>(null)
     private val isSyncActionInProgressFlow = MutableStateFlow(false)
     private val latestStatusState = MutableStateFlow(StatusCenterState.empty())
@@ -445,16 +376,14 @@ class TodayViewModel @Inject constructor(
     val legacyOutboxClaimPrompt: StateFlow<UsageOutboxRecoveryPreview?> =
         legacyOutboxClaimController.prompt
 
-    val bridge: AndroidWebMessageBridge = AndroidWebMessageBridge(
-        serverSettingsStore = serverSettingsStore,
-        scope = viewModelScope,
-        nativeStateProvider = { TodayStatusMapper.toNativeState(latestStatusState.value) },
-        pageReportSink = { report ->
-            val parsed = TodayPageReport.fromMap(report)
-            val safe = redactCurrentSessionTokens(parsed, authSessionStore.snapshot().tokens)
-            pageReportFlow.value = TodayPageReportEnvelope(currentServerIdentity(), safe)
-        }
-    )
+    // 轨迹页仍复用本机状态和同步回执，仅在打开嵌入轨迹时创建桥接。
+    val bridge: AndroidWebMessageBridge by lazy {
+        AndroidWebMessageBridge(
+            serverSettingsStore = serverSettingsStore,
+            scope = viewModelScope,
+            nativeStateProvider = { TodayStatusMapper.toNativeState(latestStatusState.value) },
+        )
+    }
 
     init {
         statusCenterRepository.observe()
@@ -470,18 +399,14 @@ class TodayViewModel @Inject constructor(
 
     val state: StateFlow<TodayUiState> = combine(
         latestStatusState,
-        pageReportFlow,
         isSyncActionInProgressFlow,
         syncFeedbackFlow
-    ) { statusState, reportEnvelope, inProgress, feedback ->
-        val identity = currentServerIdentity()
-        val resolvedReport = resolveReportFromEnvelope(reportEnvelope, identity)
+    ) { statusState, inProgress, feedback ->
         TodayStatusMapper.fromStatus(
             state = statusState,
-            pageReport = resolvedReport,
             isSyncActionInProgress = inProgress,
             syncFeedback = feedback,
-            currentServerIdentity = identity
+            currentServerIdentity = currentServerIdentity()
         )
     }.stateIn(
         scope = viewModelScope,

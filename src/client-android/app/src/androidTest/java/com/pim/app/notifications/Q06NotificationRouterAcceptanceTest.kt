@@ -13,13 +13,18 @@ import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.anyIntent
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.OneTimeWorkRequest
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.mobile.sync.SyncDepsEntryPoint
 import com.pim.app.ui.shell.PimShellActivity
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
+import com.pim.core.contract.EndpointNotificationActionRequest
+import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.EntryPointAccessors
 import java.io.IOException
@@ -34,6 +39,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -80,8 +87,9 @@ import org.junit.runners.model.MultipleFailureException
  * any single key element still executes, and that a different key is never blocked by
  * an in-flight first send. Keys compare raw values: an explicit empty string and an
  * absent (null) optional element are different keys, matching the router/dispatcher
- * raw-value semantics and the unchanged request body. Deduplication is in-process
- * only: it does not survive process restart and claims no cross-process guarantee.
+ * raw-value semantics and the unchanged request body. Deduplication is in-process only.
+ * The separate persisted session identity is checked again when each worker attaches
+ * authorization, so old queued actions cannot follow a re-login.
  *
  * NOT-VERIFIED: real vendor push delivery and OEM differences (no real device), and
  * any server-side idempotency in pim-api. Location-action branches of the receiver
@@ -858,6 +866,40 @@ class Q06NotificationRouterAcceptanceTest {
         }
     }
 
+    @Test
+    fun persistentSessionIdentitySurvivesReconstructionAndRejectsOldAndLegacyWork() {
+        val previousSession = tokens.snapshot()
+        val previousIdentity = requireNotNull(previousSession.sessionIdentity)
+        assertEquals(previousIdentity, TokenManager(context).snapshot().sessionIdentity)
+
+        val previousBinding = BoundUploadSession(
+            requireNotNull(previousSession.serverIdentity),
+            requireNotNull(previousSession.ownerId),
+        )
+        val oldQueuedWork = NotificationActionWorker.request(
+            previousBinding,
+            previousIdentity,
+            DEVICE_ID,
+            EndpointNotificationActionRequest(
+                action = "dismiss",
+                riskLevel = "L1LowRiskAction",
+                relatedObjectType = "task",
+                relatedObjectId = "q06-old-session-task",
+            ),
+        )
+
+        check(tokens.clear())
+        signIn(server, OWNER_A, ACCESS_B)
+        val currentIdentity = requireNotNull(tokens.snapshot().sessionIdentity)
+        assertFalse("Same-owner relogin must rotate the persisted identity", previousIdentity == currentIdentity)
+        assertEquals(currentIdentity, TokenManager(context).snapshot().sessionIdentity)
+
+        enqueueWork(oldQueuedWork, "UploadSessionChangedException")
+        enqueueLegacyWorkWithoutSessionIdentity()
+
+        assertEquals("Old and pre-migration work must send no action", 0, completedRequestCount())
+    }
+
     private fun assertWaitingActionStaysBound(id: String, changeSession: () -> Unit) {
         heldFirstResponseStatus = 500
         try {
@@ -993,6 +1035,37 @@ class Q06NotificationRouterAcceptanceTest {
             expectWork = expectWork,
             expectedFailure = expectedFailure,
         )
+    }
+
+    private fun enqueueLegacyWorkWithoutSessionIdentity() {
+        val session = tokens.snapshot()
+        val binding = BoundUploadSession(
+            requireNotNull(session.serverIdentity),
+            requireNotNull(session.ownerId),
+        )
+        val request = EndpointNotificationActionRequest(
+            action = "dismiss",
+            riskLevel = "L1LowRiskAction",
+            relatedObjectType = "task",
+            relatedObjectId = "q06-legacy-queued-task",
+        )
+        val work = OneTimeWorkRequestBuilder<NotificationActionWorker>()
+            .addTag(NotificationActionWorker.TAG)
+            .setInputData(workDataOf(
+                NotificationActionWorker.SERVER to binding.serverIdentity,
+                NotificationActionWorker.OWNER to binding.ownerId,
+                NotificationActionWorker.GENERATION to tokens.sessionIdentityGeneration(),
+                NotificationActionWorker.DEVICE to DEVICE_ID,
+                NotificationActionWorker.REQUEST to Json.encodeToString(request),
+            ))
+            .build()
+
+        enqueueWork(work, "SessionIdentityMissing")
+    }
+
+    private fun enqueueWork(work: OneTimeWorkRequest, expectedFailure: String?) {
+        workManager.enqueue(work).result.get(10, TimeUnit.SECONDS)
+        expectedFailures[work.id] = expectedFailure
     }
 
     private fun deliverNotificationAction(

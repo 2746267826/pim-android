@@ -65,7 +65,8 @@ internal enum class BoundUploadRoute {
 internal data class BoundUploadRequestTag(
     val binding: BoundUploadSession,
     val route: BoundUploadRoute,
-    val identityGeneration: Long? = null
+    val identityGeneration: Long? = null,
+    val sessionIdentity: String? = null
 )
 
 class UploadSessionChangedException : IOException("上传绑定的账号或服务器已变化，请登录原账号后明确继续；本地数据保留")
@@ -73,9 +74,10 @@ class UploadSessionChangedException : IOException("上传绑定的账号或服�
 internal class BoundUploadTagInterceptor @JvmOverloads constructor(
     binding: BoundUploadSession,
     route: BoundUploadRoute,
-    identityGeneration: Long? = null
+    identityGeneration: Long? = null,
+    sessionIdentity: String? = null
 ) : Interceptor {
-    private val tag = BoundUploadRequestTag(binding, route, identityGeneration)
+    private val tag = BoundUploadRequestTag(binding, route, identityGeneration, sessionIdentity)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -128,8 +130,13 @@ internal fun authorizedUploadRequest(
     // Same lock order as login/server changes: settings -> session. Only hold the locks
     // while preparing headers, never during network I/O or token refresh.
     val result = commitBoundSession.commitIfCurrentServer(binding.serverIdentity) {
+        val sessionIdentity = tagged.sessionIdentity
         val generation = tagged.identityGeneration
-        if (generation == null) prepareHeaders() else sessions.runIfIdentityGeneration(generation, ::prepareHeaders)
+        when {
+            sessionIdentity != null -> sessions.runIfSessionIdentity(sessionIdentity, ::prepareHeaders)
+            generation != null -> sessions.runIfIdentityGeneration(generation, ::prepareHeaders)
+            else -> prepareHeaders()
+        }
     }
     if (result != ServerSessionCommitResult.Committed) throw UploadSessionChangedException()
     return prepared ?: throw UploadSessionChangedException()

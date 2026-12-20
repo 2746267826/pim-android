@@ -40,14 +40,16 @@ class NotificationActionWorker @AssistedInject constructor(
                 requireNotNull(inputData.getString(SERVER)),
                 requireNotNull(inputData.getString(OWNER))
             )
-            val generation = inputData.getLong(GENERATION, -1L)
+            val sessionIdentity = inputData.getString(SESSION_IDENTITY)
+                ?.takeIf(String::isNotBlank)
+                ?: return failed("SessionIdentityMissing")
             val deviceId = requireNotNull(inputData.getString(DEVICE))
             val request = Json.decodeFromString<EndpointNotificationActionRequest>(
                 requireNotNull(inputData.getString(REQUEST))
             )
             val key = NotificationActionKey(binding, deviceId, request)
             execution.executeOnce(key, onWaiting = { setProgress(workDataOf(WAITING to true)) }) {
-                val api = clients.notificationActionApiService(binding, generation)
+                val api = clients.notificationActionApiService(binding, sessionIdentity)
                 EndpointNotificationActionDispatcher(api).execute(deviceId, request)
             }
             Result.success()
@@ -69,16 +71,17 @@ class NotificationActionWorker @AssistedInject constructor(
         internal const val TAG = "notification-action"
         internal const val WAITING = "waitingForSameAction"
         internal const val FAILURE = "failure"
-        private const val SERVER = "server"
-        private const val OWNER = "owner"
-        private const val GENERATION = "generation"
-        private const val DEVICE = "device"
-        private const val REQUEST = "request"
+        internal const val SERVER = "server"
+        internal const val OWNER = "owner"
+        internal const val SESSION_IDENTITY = "sessionIdentity"
+        internal const val GENERATION = "generation"
+        internal const val DEVICE = "device"
+        internal const val REQUEST = "request"
         private val execution = NotificationActionExecution()
 
         internal fun request(
             binding: BoundUploadSession,
-            identityGeneration: Long,
+            sessionIdentity: String,
             deviceId: String,
             request: EndpointNotificationActionRequest
         ) = OneTimeWorkRequestBuilder<NotificationActionWorker>()
@@ -86,7 +89,7 @@ class NotificationActionWorker @AssistedInject constructor(
             .setInputData(workDataOf(
                 SERVER to binding.serverIdentity,
                 OWNER to binding.ownerId,
-                GENERATION to identityGeneration,
+                SESSION_IDENTITY to sessionIdentity,
                 DEVICE to deviceId,
                 REQUEST to Json.encodeToString(request)
             ))

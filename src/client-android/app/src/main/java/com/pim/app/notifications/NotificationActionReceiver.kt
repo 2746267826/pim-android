@@ -115,9 +115,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
         // Capture the target at broadcast receipt. Never resolve a delayed action against a later login.
         val generation = sessions.sessionIdentityGeneration()
         val session = sessions.snapshot()
+        val sessionIdentity = session.sessionIdentity
         val ownerId = session.ownerId
         val origin = settings.getServerBinding()?.identity
-        val authenticated = session.tokens != null && session.serverIdentity == origin &&
+        val authenticated = session.tokens != null && sessionIdentity != null &&
+            session.serverIdentity == origin &&
             sessions.sessionIdentityGeneration() == generation
 
         // Android can serialize manifest broadcasts to this process until finish(). Only keep
@@ -130,7 +132,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 val work = NotificationActionWorker.request(
-                    BoundUploadSession(origin, ownerId), generation, deviceId, request
+                    BoundUploadSession(origin, ownerId), sessionIdentity, deviceId, request
                 )
                 WorkManager.getInstance(context).enqueue(work).result.get(5, TimeUnit.SECONDS)
             } catch (cancelled: CancellationException) {

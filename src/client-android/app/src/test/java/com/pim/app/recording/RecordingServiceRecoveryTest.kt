@@ -46,7 +46,7 @@ class RecordingServiceRecoveryTest {
     }
 
     @After fun tearDown() {
-        services.forEach { runCatching { it.onDestroy() } }
+        services.forEach { it.destroyAndJoinForTest() }
         noteIds.forEach { id ->
             File(File(app.noBackupFilesDir, "notes"), id).deleteRecursively()
             File(File(app.noBackupFilesDir, "notes/.edit-history"), "$id.json").delete()

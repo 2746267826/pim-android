@@ -67,7 +67,7 @@ class RecordingNotificationActionsTest {
 
     @After fun tearDown() {
         store.commitManifestForTest = null
-        services.forEach { runCatching { it.onDestroy() } }
+        services.forEach { it.destroyAndJoinForTest() }
         services.clear()
         root.deleteRecursively()
         ownerFailureRoot.deleteRecursively()

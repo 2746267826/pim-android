@@ -127,7 +127,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (!authenticated || ownerId == null || origin == null) {
+                if (!authenticated || ownerId == null || origin == null || sessionIdentity == null) {
                     logs.warn(NotificationActionWorker.TAG, "Notification action has no matching signed-in owner")
                     return@launch
                 }

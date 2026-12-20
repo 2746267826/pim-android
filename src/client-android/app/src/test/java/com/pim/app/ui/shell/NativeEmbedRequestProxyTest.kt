@@ -93,7 +93,7 @@ class NativeEmbedRequestProxyTest {
             )
             .build()
         proxy = NativeEmbedRequestProxy(parentClient, session, settings)
-        proxy.onMainDocumentStarted("${serverOrigin()}$TODAY_PATH")
+        proxy.authorizeMainDocument("${serverOrigin()}$TODAY_PATH")
     }
 
     @After
@@ -583,7 +583,6 @@ class NativeEmbedRequestProxyTest {
                 json200("""{"code":0,"data":{"b":true}}""").setHeadersDelay(2, TimeUnit.SECONDS)
             )
             val otherProxy = NativeEmbedRequestProxy(parentClient, session, settings)
-            otherProxy.onMainDocumentStarted("http://127.0.0.1:${other.port}$TRACKS_PATH")
 
             val outcome = AtomicReference<Result<EmbedProxyResponse>?>(null)
             val otherOutcome = AtomicReference<Result<EmbedProxyResponse>?>(null)

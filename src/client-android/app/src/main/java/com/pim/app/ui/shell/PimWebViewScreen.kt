@@ -409,7 +409,7 @@ fun PimWebViewScreen(
                             val ready = bridgeInstalled && hostChannelInstalled
                             bridgeInstallFailed = !ready
                             if (ready) {
-                                loadUrl(targetUrl)
+                                loadPimWebDocument(this, targetUrl, embedProxy)
                             } else {
                                 webViewRef.value = null
                                 destroy()
@@ -426,7 +426,9 @@ fun PimWebViewScreen(
                     error = current,
                     onRetry = {
                         state = PimWebViewState.Loading
-                        webViewRef.value?.loadUrl(targetUrl)
+                        webViewRef.value?.let { webView ->
+                            loadPimWebDocument(webView, targetUrl, embedProxy)
+                        }
                     }
                 )
                 is PimWebViewState.Content -> Unit
@@ -499,6 +501,16 @@ internal fun installPimHostSession(webView: WebView, trustedOrigin: String): Boo
     }
 }
 
+/** Authorize a known document before `loadUrl` can schedule its first subresource. */
+internal fun loadPimWebDocument(
+    webView: WebView,
+    url: String,
+    embedProxy: NativeEmbedRequestProxy?
+) {
+    embedProxy?.authorizeMainDocument(url)
+    webView.loadUrl(url)
+}
+
 /*
  * PW-07a 实施（唯一规格 remediation/native-embed/reviewed-spec.md §4、§10）：
  * - `createPimWebViewClient` 从 `private` 提为 `internal` 并接收每个 WebView 一份的
@@ -529,8 +541,8 @@ internal fun createPimWebViewClient(
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             mainFrameError = false
             currentMainFrameUrl = if (url.isNullOrEmpty()) null else url
-            // §3：主文档快照在 UI 线程写入；拦截线程只读。
-            embedProxy?.onMainDocumentStarted(url)
+            // Validate the final URL again after redirects. Interception threads only read it.
+            embedProxy?.authorizeMainDocument(url)
             onLoading(url.orEmpty())
         }
 
@@ -635,7 +647,10 @@ internal fun createPimWebViewClient(
                 decidePimWebNavigation(url, trustedOrigin)
             }
             return when (action) {
-                PimWebNavigationAction.LoadInWebView -> false
+                PimWebNavigationAction.LoadInWebView -> {
+                    embedProxy?.authorizeMainDocument(url)
+                    false
+                }
                 PimWebNavigationAction.OpenInSystemBrowser -> {
                     openExternal(url)?.let { reason ->
                         onError(PimWebViewState.Error("无法打开外部页面：$reason"))

@@ -3,6 +3,7 @@ package com.pim.app.ui.shell
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /*
@@ -53,6 +54,39 @@ class EmbedRequestAllowlistTest {
     @Test
     fun `A7 summary on tracks document is proxied`() {
         assertProxy("$SUMMARY?date=2026-10-11", "A7", referer = TRACKS_PATH, mainDocumentPath = TRACKS_PATH)
+    }
+
+    @Test
+    fun `N-R8d only an exact same-origin embed document can authorize the page snapshot`() {
+        assertEquals(
+            TODAY_PATH,
+            EmbedRequestAllowlist.authorizedMainDocumentPath("$TRUSTED_ORIGIN$TODAY_PATH", TRUSTED_ORIGIN)
+        )
+        assertEquals(
+            TRACKS_PATH,
+            EmbedRequestAllowlist.authorizedMainDocumentPath("$TRUSTED_ORIGIN$TRACKS_PATH", TRUSTED_ORIGIN)
+        )
+        assertEquals(
+            "/tasks",
+            EmbedRequestAllowlist.authorizedMainDocumentPath("$TRUSTED_ORIGIN/tasks", TRUSTED_ORIGIN)
+        )
+        assertEquals(
+            "/calendar",
+            EmbedRequestAllowlist.authorizedMainDocumentPath("$TRUSTED_ORIGIN/calendar", TRUSTED_ORIGIN)
+        )
+        assertNull(EmbedRequestAllowlist.authorizedMainDocumentPath("$TRUSTED_ORIGIN/today", TRUSTED_ORIGIN))
+        assertNull(
+            EmbedRequestAllowlist.authorizedMainDocumentPath(
+                "https://evil.test$TODAY_PATH",
+                TRUSTED_ORIGIN
+            )
+        )
+        assertNull(
+            EmbedRequestAllowlist.authorizedMainDocumentPath(
+                "https://u:p@pim.example$TODAY_PATH",
+                TRUSTED_ORIGIN
+            )
+        )
     }
 
     // ── R0：主框架 ──────────────────────────────────────────────

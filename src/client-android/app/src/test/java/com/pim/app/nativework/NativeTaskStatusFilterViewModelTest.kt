@@ -92,8 +92,14 @@ class NativeTaskStatusFilterViewModelTest {
             )
 
             runCurrent()
+            assertEquals(listOf("NEEDS-ACTION", "IN-PROCESS"), statusFilters.single())
             viewModel.selectSection(NativeWorkbenchSection.Tasks)
             runCurrent()
+            assertEquals(listOf("NEEDS-ACTION", "IN-PROCESS"), viewModel.state.value.taskStatuses)
+            assertEquals(viewModel.state.value.taskStatuses, statusFilters.last())
+            viewModel.clearTaskStatuses()
+            runCurrent()
+            assertNull(statusFilters.last())
             statusFilters.clear()
 
             viewModel.toggleTaskStatus(NativeTaskStatusFilter.IN_PROCESS)
@@ -112,6 +118,13 @@ class NativeTaskStatusFilterViewModelTest {
             runCurrent()
             assertNull(statusFilters.last())
             assertEquals(emptyList<String>(), viewModel.state.value.taskStatuses)
+
+            viewModel.enterToday()
+            runCurrent()
+            assertEquals(listOf("NEEDS-ACTION", "IN-PROCESS"), statusFilters.last())
+            viewModel.selectSection(NativeWorkbenchSection.Tasks)
+            runCurrent()
+            assertNull(statusFilters.last())
         } finally {
             Dispatchers.resetMain()
         }

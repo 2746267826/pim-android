@@ -277,6 +277,7 @@ class NativeNotesActivity : ComponentActivity() {
                         }
                     },
                     onSyncedRecordingPlayFrom = { record, recordingId, samples ->
+                        val sourceIdentity = record.syncedPlaybackIdentity(recordingId)
                         syncedPlaybackJob?.cancel()
                         syncedPlaybackJob = lifecycleScope.launch {
                             var prepared: NoteAsrSyncedPlayback? = null
@@ -287,7 +288,8 @@ class NativeNotesActivity : ComponentActivity() {
                                     model.tell("录音进行中，暂不能回放已同步录音")
                                     return@launch
                                 }
-                                if (currentPlayback.sessionId == recordingId && currentPlayback.active &&
+                                if (currentPlayback.sessionId == recordingId &&
+                                    currentPlayback.sourceIdentity == sourceIdentity && currentPlayback.active &&
                                     currentPlayback.totalSamples > 0L) {
                                     val activeSession = record.syncedPlaybackPlaceholder(
                                         recordingId,
@@ -301,10 +303,12 @@ class NativeNotesActivity : ComponentActivity() {
                                             captureActive = RecordingPlaybackController.captureActive(
                                                 model.recordings.state.value,
                                             ),
+                                            sourceIdentity = sourceIdentity,
                                         )
                                     }
                                     return@launch
                                 }
+                                if (currentPlayback.active) recordingPlayback.stop()
                                 val remotePlayback = model.asr.prepareSyncedPlayback(
                                     record,
                                     recordingId,
@@ -328,6 +332,7 @@ class NativeNotesActivity : ComponentActivity() {
                                     remotePlayback.source,
                                     samples,
                                     captureActive = latestCaptureActive,
+                                    sourceIdentity = sourceIdentity,
                                 )
                                 if (!started) {
                                     val failure = recordingPlayback.state.value
@@ -336,6 +341,7 @@ class NativeNotesActivity : ComponentActivity() {
                                     model.tell(failure ?: "这条已同步录音当前无法从所选位置播放")
                                 }
                             } catch (error: CancellationException) {
+                                prepared?.source?.release()
                                 throw error
                             } catch (error: Exception) {
                                 prepared?.source?.release()

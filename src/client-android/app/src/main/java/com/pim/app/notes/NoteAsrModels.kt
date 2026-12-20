@@ -350,6 +350,9 @@ internal fun NoteAsrTaskRecord.syncedPlaybackPlaceholder(
     )
 }
 
+internal fun NoteAsrTaskRecord.syncedPlaybackIdentity(recordingId: String): String =
+    listOf(serverIdentity, ownerId, noteId, versionId, recordingId).joinToString("\u0000")
+
 fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> {
     val hasCompleteSourceMap = sourceRecordingsComplete && sourceRecordings.isNotEmpty() &&
         sourceRecordings.map { it.id }.distinct().size == sourceRecordings.size

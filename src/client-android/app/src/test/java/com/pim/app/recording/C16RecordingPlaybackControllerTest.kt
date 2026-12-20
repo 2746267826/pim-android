@@ -289,6 +289,34 @@ class C16RecordingPlaybackControllerTest {
     }
 
     @Test
+    fun c17SameRecordingWithDifferentFixedMaterialIdentityReplacesThePlaybackSource() {
+        val harness = Harness()
+        val session = session(listOf(16_000L))
+        val firstFiles = files(session)
+        val secondFiles = files(session)
+        val firstSource = ImmediatePlaybackSource(
+            mapOf((session.chunks.single().segment to session.chunks.single().index) to firstFiles.single()),
+        )
+        val secondSource = ImmediatePlaybackSource(
+            mapOf((session.chunks.single().segment to session.chunks.single().index) to secondFiles.single()),
+        )
+
+        assertTrue(harness.controller.playFrom(session, firstSource, 4_000L, sourceIdentity = "fixed-material-one"))
+        assertEquals(firstFiles.single(), harness.transports.last().file)
+        assertEquals("fixed-material-one", harness.controller.state.value.sourceIdentity)
+
+        assertTrue(harness.controller.playFrom(session, secondSource, 8_000L, sourceIdentity = "fixed-material-two"))
+
+        assertTrue(firstSource.released)
+        assertFalse(secondSource.released)
+        assertEquals("fixed-material-two", harness.controller.state.value.sourceIdentity)
+        assertEquals(8_000L, harness.controller.state.value.positionSamples)
+        assertEquals(secondFiles.single(), harness.transports.last().file)
+        assertEquals(8_000L, harness.transports.last().startSamples)
+        assertEquals(1, harness.transports.count { it.playing })
+    }
+
+    @Test
     fun c16RateMenuDefaultsToOneAndExposesOnlyConfirmedRates() {
         val harness = Harness()
         assertEquals(1f, harness.controller.state.value.rate)

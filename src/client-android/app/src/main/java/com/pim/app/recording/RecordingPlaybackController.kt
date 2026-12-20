@@ -10,6 +10,7 @@ enum class RecordingPlaybackPhase { Idle, Preparing, Playing, Paused, Ended, Fai
 
 data class RecordingPlaybackState(
     val sessionId: String? = null,
+    val sourceIdentity: String? = null,
     val phase: RecordingPlaybackPhase = RecordingPlaybackPhase.Idle,
     val positionSamples: Long = 0L,
     val totalSamples: Long = 0L,
@@ -96,13 +97,14 @@ class RecordingPlaybackController(
         session: RecordingSession,
         source: RecordingPlaybackSource,
         captureActive: Boolean = false,
+        sourceIdentity: String? = null,
     ): Boolean {
         if (captureActive) {
             source.release()
             return false
         }
         val current = mutableState.value
-        if (current.sessionId == session.id && current.active) {
+        if (current.sessionId == session.id && current.sourceIdentity == sourceIdentity && current.active) {
             if (source !== playbackSource) source.release()
             return if (current.phase == RecordingPlaybackPhase.Paused) resume() else true
         }
@@ -113,6 +115,7 @@ class RecordingPlaybackController(
             releasePlayback()
             mutableState.value = RecordingPlaybackState(
                 sessionId = session.id,
+                sourceIdentity = sourceIdentity,
                 phase = RecordingPlaybackPhase.Failed,
                 totalSamples = session.samples,
                 rate = current.rate,
@@ -135,6 +138,7 @@ class RecordingPlaybackController(
         if (startSamples > 0L) armSeekGuard(startSamples) else seekGuardSamples = null
         mutableState.value = RecordingPlaybackState(
             sessionId = session.id,
+            sourceIdentity = sourceIdentity,
             phase = RecordingPlaybackPhase.Preparing,
             positionSamples = startSamples,
             totalSamples = totalSamples,
@@ -174,13 +178,14 @@ class RecordingPlaybackController(
         source: RecordingPlaybackSource,
         samples: Long,
         captureActive: Boolean = false,
+        sourceIdentity: String? = null,
     ): Boolean {
         if (captureActive || samples < 0L || samples >= session.samples) {
             source.release()
             return false
         }
         val current = mutableState.value
-        if (current.sessionId == session.id && current.active) {
+        if (current.sessionId == session.id && current.active && current.sourceIdentity == sourceIdentity) {
             if (source !== playbackSource) source.release()
             if (!seekActiveTo(samples)) return false
             return if (mutableState.value.phase == RecordingPlaybackPhase.Paused) {
@@ -189,11 +194,12 @@ class RecordingPlaybackController(
                 mutableState.value.phase != RecordingPlaybackPhase.Failed
             }
         }
+        if (current.sessionId == session.id && current.active) stop()
         if (!seekTo(session, samples)) {
             source.release()
             return false
         }
-        return play(session, source, captureActive)
+        return play(session, source, captureActive, sourceIdentity)
     }
 
     fun pause(): Boolean {

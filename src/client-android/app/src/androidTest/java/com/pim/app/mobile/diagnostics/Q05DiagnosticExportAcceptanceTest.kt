@@ -128,6 +128,10 @@ class Q05DiagnosticExportAcceptanceTest {
                 "Authorization: Bearer $BEARER_MARKER Cookie: session=$COOKIE_MARKER " +
                     "api_key=$API_KEY_MARKER"
             )
+            logs.info(
+                "q05-url-synthetic",
+                "server=https://q05-url-user:q05-url-pass@pim.example:8443/pim/api/v1?tenant=q05-url-query#q05-url-fragment"
+            )
             val repository = newRepository(
                 repositoryContext = isolatedContext,
                 db = db,
@@ -173,6 +177,7 @@ class Q05DiagnosticExportAcceptanceTest {
 
                 var crashRedacted = false
                 var statusRedacted = false
+                var serverBaseAddressRetained = false
                 for (name in names) {
                     val content = zip.readEntry(name)!!
                     for (marker in SECRET_MARKERS) {
@@ -189,9 +194,17 @@ class Q05DiagnosticExportAcceptanceTest {
                         statusRedacted = reason.contains("[REDACTED]") &&
                             !reason.contains(AUTHORIZATION_MARKER)
                     }
+                    if (name.startsWith("logs/")) {
+                        serverBaseAddressRetained = serverBaseAddressRetained ||
+                            content.contains("https://pim.example:8443/pim/api/v1")
+                    }
                 }
                 assertTrue("crash trace must be redacted, not dropped", crashRedacted)
                 assertTrue("status JSON must be redacted", statusRedacted)
+                assertTrue(
+                    "server URL base address and API path must remain in exported logs",
+                    serverBaseAddressRetained
+                )
             }
         } finally {
             db.close()
@@ -580,7 +593,10 @@ class Q05DiagnosticExportAcceptanceTest {
         private const val JWT_MARKER = "Q05SYNTHETICJWT9b2d"
         private const val AUTHORIZATION_MARKER = "Q05SYNTHETICAUTH8e4a"
         private const val ACCESS_MARKER = "Q05SYNTHETICTOKEN6c1f"
-        private val PRIVATE_MARKERS = listOf(ACCESS_MARKER, "Q05-PRIVATE-EVENT", "31.2304", "121.4737")
+        private val PRIVATE_MARKERS = listOf(
+            ACCESS_MARKER, "Q05-PRIVATE-EVENT", "31.2304", "121.4737",
+            "q05-url-user", "q05-url-pass", "q05-url-query", "q05-url-fragment"
+        )
         private const val PASSWORD_MARKER = "Q05SYNTHETICPASSWORD4a7d"
         private val SECRET_MARKERS = listOf(
             BEARER_MARKER,
@@ -589,7 +605,11 @@ class Q05DiagnosticExportAcceptanceTest {
             JWT_MARKER,
             AUTHORIZATION_MARKER,
             ACCESS_MARKER,
-            PASSWORD_MARKER
+            PASSWORD_MARKER,
+            "q05-url-user",
+            "q05-url-pass",
+            "q05-url-query",
+            "q05-url-fragment"
         )
     }
 }

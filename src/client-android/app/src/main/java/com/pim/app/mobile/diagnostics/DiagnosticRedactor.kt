@@ -3,6 +3,7 @@ package com.pim.app.mobile.diagnostics
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,6 +18,8 @@ class DiagnosticRedactor @Inject constructor() {
         )
 
         private val JWT = Regex("""eyJ[a-zA-Z0-9_\-+/=]+(?:\.[a-zA-Z0-9_\-+/=]+){2}""")
+
+        private val HTTP_URL = Regex("""(?i)\bhttps?://[^\s<>\"']+""")
 
         private val AUTH_HEADER = Regex(
             """(?i)(\bauthorization\s*:)(?!\s*\[REDACTED])(\s*.+?)(?=\r?\n|$)"""
@@ -63,7 +66,26 @@ class DiagnosticRedactor @Inject constructor() {
         result = STANDALONE_BEARER.replace(result) { "${it.groupValues[1]}[REDACTED]" }
         result = SENSITIVE_HEADER.replace(result) { "${it.groupValues[1]}[REDACTED]" }
         result = SENSITIVE_ASSIGNMENT.replace(result) { "${it.groupValues[1]}[REDACTED]" }
+        result = HTTP_URL.replace(result) { match -> redactServerUrl(match.value) }
         return result
+    }
+
+    private fun redactServerUrl(value: String): String {
+        val uri = runCatching { URI(value) }.getOrNull() ?: return "[REDACTED_URL]"
+        val scheme = uri.scheme?.takeIf {
+            it.equals("http", ignoreCase = true) || it.equals("https", ignoreCase = true)
+        } ?: return "[REDACTED_URL]"
+        if (uri.host.isNullOrBlank()) return "[REDACTED_URL]"
+        val hostAndPort = uri.rawAuthority?.substringAfterLast('@')
+            ?.takeIf { it.isNotBlank() && '@' !in it }
+            ?: return "[REDACTED_URL]"
+
+        return buildString {
+            append(scheme)
+            append("://")
+            append(hostAndPort)
+            append(uri.rawPath.orEmpty())
+        }
     }
 
     fun findCredentialLeaks(input: String): Set<String> {

@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -50,7 +52,7 @@ class DataSourcesContentTest {
 
         composeTestRule.onNodeWithText("Microsoft OneDrive").assertIsDisplayed()
         composeTestRule.onNodeWithText("账号：maria@example.com").assertIsDisplayed()
-        composeTestRule.onNodeWithText("连接状态：已连接").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("连接状态：已连接").assertCountEquals(2)
         composeTestRule.onNodeWithText("默认状态：默认来源").assertIsDisplayed()
         composeTestRule.onNodeWithText("Google Drive").assertIsDisplayed()
         composeTestRule.onNodeWithText("账号：Drive account").assertIsDisplayed()

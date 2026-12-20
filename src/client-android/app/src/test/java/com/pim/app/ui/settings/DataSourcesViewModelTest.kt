@@ -1,0 +1,100 @@
+package com.pim.app.ui.settings
+
+import com.pim.app.files.FilesFailure
+import com.pim.app.files.FilesListPage
+import com.pim.app.files.FilesLoader
+import com.pim.app.files.FilesRequestException
+import com.pim.app.files.testProvider
+import com.pim.core.contract.FileItemDto
+import com.pim.core.contract.FileProviderDto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DataSourcesViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `provider load failure can be retried without network`() = runTest(dispatcher) {
+        val providers = listOf(
+            testProvider(name = "maria@example.com"),
+            testProvider(id = "google-account", name = "Drive account", provider = "google", isDefault = false),
+        )
+        val loader = OneFailureThenSuccessLoader(providers)
+        val viewModel = DataSourcesViewModel(loader)
+        viewModel.refresh()
+
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.isLoading)
+        assertEquals("服务暂不可用", viewModel.state.value.failure?.message)
+        assertEquals(1, loader.providerCalls)
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(providers, viewModel.state.value.providers)
+        assertNull(viewModel.state.value.failure)
+        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(2, loader.providerCalls)
+    }
+
+    private class OneFailureThenSuccessLoader(
+        private val providers: List<FileProviderDto>,
+    ) : FilesLoader {
+        var providerCalls: Int = 0
+            private set
+
+        override suspend fun providers(): List<FileProviderDto> {
+            providerCalls++
+            if (providerCalls == 1) {
+                throw FilesRequestException(FilesFailure("服务暂不可用", httpStatus = 503))
+            }
+            return providers
+        }
+
+        override suspend fun list(
+            providerId: String?,
+            path: String,
+            folderId: String?,
+            page: Int,
+            pageSize: Int,
+        ): FilesListPage = error("The settings view model only reads provider metadata")
+
+        override suspend fun search(
+            query: String,
+            providerId: String?,
+            page: Int,
+            pageSize: Int,
+        ): List<FileItemDto> = error("The settings view model only reads provider metadata")
+
+        override suspend fun item(id: String): FileItemDto =
+            error("The settings view model only reads provider metadata")
+
+        override suspend fun downloadUrl(id: String): String =
+            error("The settings view model only reads provider metadata")
+
+        override suspend fun text(id: String): Pair<String, Boolean> =
+            error("The settings view model only reads provider metadata")
+    }
+}

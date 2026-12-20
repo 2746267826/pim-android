@@ -110,6 +110,25 @@ class C16RecordingPlaybackControllerTest {
         )
     }
 
+    private class ImmediatePlaybackSource(private val files: Map<Pair<Int, Int>, File>) : RecordingPlaybackSource {
+        val windows = mutableListOf<Pair<RecordingChunk, RecordingChunk?>>()
+        var released = false
+
+        override fun prepareWindow(
+            current: RecordingChunk,
+            next: RecordingChunk?,
+            onCurrentReady: (File?, String?) -> Unit,
+        ) {
+            windows += current to next
+            val file = files[current.segment to current.index]
+            onCurrentReady(file, if (file == null) "已同步测试材料缺失" else null)
+        }
+
+        override fun release() {
+            released = true
+        }
+    }
+
     private fun session(chunks: List<Long>, id: String = UUID.randomUUID().toString()): RecordingSession =
         RecordingSession(
             id = id,
@@ -239,6 +258,34 @@ class C16RecordingPlaybackControllerTest {
         assertEquals(8_000L, harness.controller.state.value.positionSamples)
         assertEquals(0, harness.controller.state.value.chunkIndex)
         assertEquals(8_000L, harness.transports.last().positionSamples())
+    }
+
+    @Test
+    fun c17RemotePlaybackUsesSampleOffsetsAndContinuesIntoThePrefetchedNextChunk() {
+        val harness = Harness()
+        val session = session(listOf(16_000L, 16_000L))
+        val audioFiles = files(session)
+        val source = ImmediatePlaybackSource(session.chunks.zip(audioFiles).associate {
+            (chunk, file) -> (chunk.segment to chunk.index) to file
+        })
+
+        assertTrue(harness.controller.playFrom(session, source, 8_000L))
+        assertEquals(0, harness.controller.state.value.chunkIndex)
+        assertEquals(8_000L, harness.controller.state.value.positionSamples)
+        assertEquals(audioFiles[0], harness.transports.last().file)
+        assertEquals(session.chunks[0] to session.chunks[1], source.windows.single())
+
+        harness.clock.advance(500L)
+        harness.controller.tick()
+
+        assertEquals(RecordingPlaybackPhase.Playing, harness.controller.state.value.phase)
+        assertEquals(1, harness.controller.state.value.chunkIndex)
+        assertEquals(16_000L, harness.controller.state.value.positionSamples)
+        assertEquals(audioFiles[1], harness.transports.last().file)
+        assertEquals(2, source.windows.size)
+        assertEquals(session.chunks[1] to null, source.windows.last())
+        harness.controller.stop()
+        assertTrue(source.released)
     }
 
     @Test

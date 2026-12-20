@@ -51,8 +51,10 @@ internal fun NoteAsrSurface(
     state: NoteAsrRepositoryState,
     currentTarget: NoteUploadTarget?,
     initialVersionId: String?,
+    initialTaskId: String? = null,
     searchTarget: NativeNoteSearchTarget? = null,
     onDismiss: () -> Unit,
+    onOpenTask: ((NoteAsrTaskRecord) -> Unit)? = null,
     actions: NoteAsrActions,
     recordingSessions: List<RecordingSession> = emptyList(),
     playback: RecordingPlaybackState = RecordingPlaybackState(),
@@ -62,6 +64,7 @@ internal fun NoteAsrSurface(
     onRecordingPlaybackSeek: (RecordingSession, Long) -> Unit = { _, _ -> },
     onRecordingPlaybackRate: (Float) -> Unit = {},
     onRecordingPlayFrom: (RecordingSession, Long) -> Unit = { _, _ -> },
+    onSyncedRecordingPlayFrom: (NoteAsrTaskRecord, String, Long) -> Unit = { _, _, _ -> },
 ) {
     var selectedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
     var transcriptTargetApplied by rememberSaveable(
@@ -77,6 +80,11 @@ internal fun NoteAsrSurface(
     }
     val targetTask = remember(boundTasks, currentTarget?.binding, transcriptTarget) {
         if (currentTarget == null) null else chooseTranscriptTask(boundTasks, transcriptTarget)
+    }
+    LaunchedEffect(initialTaskId, boundTasks) {
+        initialTaskId?.let { taskId ->
+            if (boundTasks.any { it.taskId == taskId }) selectedTaskId = taskId
+        }
     }
     LaunchedEffect(initialVersionId) { consentVersionId = initialVersionId }
     LaunchedEffect(transcriptTarget?.noteId, transcriptTarget?.query, transcriptTarget?.index, targetTask?.taskId) {
@@ -108,7 +116,11 @@ internal fun NoteAsrSurface(
                 hasTargetTask = targetTask != null,
                 onDismiss = onDismiss,
                 onRefresh = actions.refresh,
-                onOpen = { selectedTaskId = it },
+                onOpen = { taskId ->
+                    state.tasks.firstOrNull { it.taskId == taskId }?.let { task ->
+                        onOpenTask?.invoke(task) ?: run { selectedTaskId = taskId }
+                    }
+                },
                 onRefreshTask = actions.refreshTask,
             )
         } else {
@@ -133,6 +145,7 @@ internal fun NoteAsrSurface(
                 onRecordingPlaybackSeek = onRecordingPlaybackSeek,
                 onRecordingPlaybackRate = onRecordingPlaybackRate,
                 onRecordingPlayFrom = onRecordingPlayFrom,
+                onSyncedRecordingPlayFrom = onSyncedRecordingPlayFrom,
             )
         }
     }
@@ -380,6 +393,7 @@ private fun NoteAsrTaskDetail(
     onRecordingPlaybackSeek: (RecordingSession, Long) -> Unit,
     onRecordingPlaybackRate: (Float) -> Unit,
     onRecordingPlayFrom: (RecordingSession, Long) -> Unit,
+    onSyncedRecordingPlayFrom: (NoteAsrTaskRecord, String, Long) -> Unit,
 ) {
     val d = PimTheme.dimensions
     val status = record.statusView(currentTarget)
@@ -606,9 +620,19 @@ private fun NoteAsrTaskDetail(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             groups.forEach { group ->
-                val playbackSession = record.playbackSessionFor(group.recordingId, recordingSessions)
+                val candidateSession = record.playbackSessionFor(group.recordingId, recordingSessions)
+                val candidateFiles = candidateSession?.let(recordingAudioFiles).orEmpty()
+                val playbackSession = candidateSession?.takeIf { session ->
+                    session.samples > 0L && session.chunks.any { it.samples > 0L } &&
+                        session.chunks.filter { it.samples > 0L }.all { chunk ->
+                        candidateFiles.any { it.name == chunk.fileName && it.isFile }
+                    }
+                }
+                val syncedPlaybackAvailable = record.destination != null &&
+                    record.task?.route?.equals("local", ignoreCase = true) != true
                 item(key = "recording-${group.recordingId}") {
                     RecordingTranscriptHeader(
+                        record = record,
                         group = group,
                         session = playbackSession,
                         playback = playback,
@@ -617,6 +641,7 @@ private fun NoteAsrTaskDetail(
                         onPlaybackToggle = onRecordingPlaybackToggle,
                         onPlaybackSeek = onRecordingPlaybackSeek,
                         onPlaybackRate = onRecordingPlaybackRate,
+                        onSyncedPlaybackStart = onSyncedRecordingPlayFrom,
                     )
                 }
                 items(group.items, key = { "${group.recordingId}-${it.index}" }) { segment ->
@@ -624,7 +649,8 @@ private fun NoteAsrTaskDetail(
                         record = record,
                         segment = segment,
                         session = playbackSession,
-                        canPlayFromSegment = playbackSession != null && !recordingCaptureActive &&
+                        canPlayFromSegment = !recordingCaptureActive &&
+                            (playbackSession != null || syncedPlaybackAvailable) &&
                             record.canPlaySegment(segment),
                         selecting = selectingRetry && !pendingRetryNeedsReplay,
                         selected = segment.index in selected,
@@ -636,7 +662,13 @@ private fun NoteAsrTaskDetail(
                             selected = setOf(segment.index)
                             selectingRetry = true
                         },
-                        onPlayFromSegment = onRecordingPlayFrom,
+                        onPlayFromSegment = { session, samples ->
+                            if (session == null) {
+                                onSyncedRecordingPlayFrom(record, group.recordingId, samples)
+                            } else {
+                                onRecordingPlayFrom(session, samples)
+                            }
+                        },
                     )
                 }
             }
@@ -756,6 +788,7 @@ private fun UnboundTaskDetail(taskId: String, onBack: () -> Unit) {
 
 @Composable
 private fun RecordingTranscriptHeader(
+    record: NoteAsrTaskRecord,
     group: NoteAsrRecordingGroup,
     session: RecordingSession?,
     playback: RecordingPlaybackState,
@@ -764,6 +797,7 @@ private fun RecordingTranscriptHeader(
     onPlaybackToggle: (RecordingSession) -> Unit,
     onPlaybackSeek: (RecordingSession, Long) -> Unit,
     onPlaybackRate: (Float) -> Unit,
+    onSyncedPlaybackStart: (NoteAsrTaskRecord, String, Long) -> Unit,
 ) {
     val d = PimTheme.dimensions
     Column(
@@ -773,12 +807,44 @@ private fun RecordingTranscriptHeader(
         Text(group.label, style = MaterialTheme.typography.titleMedium)
         val recording = session
         if (recording == null) {
+            val syncedPlaybackAvailable = record.destination != null &&
+                record.task?.route?.equals("local", ignoreCase = true) != true
+            val currentSyncedPlayback = playback.sessionId == group.recordingId && playback.totalSamples > 0L
+            val syncedSession = if (currentSyncedPlayback) {
+                record.syncedPlaybackPlaceholder(group.recordingId, playback.totalSamples)
+            } else {
+                null
+            }
             Text(
-                "本机没有与固定录音身份匹配的原件，无法定位播放。",
+                if (syncedPlaybackAvailable) "已同步 · 在线读取固定版本录音"
+                else "本机录音原件不可用，当前任务没有已同步录音可读取",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (syncedPlaybackAvailable && syncedSession != null && playback.active) {
+                RecordingPlaybackPlayer(
+                    session = syncedSession,
+                    playback = playback,
+                    enabled = !captureActive,
+                    audioFiles = emptyList(),
+                    onToggle = { onPlaybackToggle(syncedSession) },
+                    onSeek = onPlaybackSeek,
+                    onRate = onPlaybackRate,
+                )
+            } else if (syncedPlaybackAvailable) {
+                playback.problem.takeIf { currentSyncedPlayback }?.let { problem ->
+                    Text(problem, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedButton(
+                    onClick = { onSyncedPlaybackStart(record, group.recordingId, 0L) },
+                    enabled = !captureActive,
+                    modifier = Modifier.testTag("note-asr-synced-play-" + record.taskId + "-" + group.recordingId),
+                ) {
+                    Text("播放已同步录音")
+                }
+            }
         } else {
+            Text("本地", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val recordingPlayback = playback.takeIf { it.sessionId == recording.id }
                 ?: RecordingPlaybackState(
                     sessionId = recording.id,
@@ -817,7 +883,7 @@ internal fun TranscriptSegmentRow(
     enabled: Boolean,
     onSelection: (Boolean) -> Unit,
     onRetryThisSegment: () -> Unit,
-    onPlayFromSegment: (RecordingSession, Long) -> Unit,
+    onPlayFromSegment: (RecordingSession?, Long) -> Unit,
 ) {
     val d = PimTheme.dimensions
     val eligible = record.isRetryEligible(segment)
@@ -852,7 +918,7 @@ internal fun TranscriptSegmentRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(
-                    onClick = { session?.let { onPlayFromSegment(it, segment.recordingOffsetSamples) } },
+                    onClick = { onPlayFromSegment(session, segment.recordingOffsetSamples) },
                     enabled = canPlayFromSegment,
                     modifier = Modifier.testTag("note-asr-audio-preview-${record.taskId}-${segment.index}"),
                 ) { Text("试听原音频") }
@@ -861,7 +927,7 @@ internal fun TranscriptSegmentRow(
                     transcript,
                     modifier = Modifier.fillMaxWidth()
                         .clickable(enabled = canPlayFromSegment, role = Role.Button) {
-                            session?.let { onPlayFromSegment(it, segment.recordingOffsetSamples) }
+                            onPlayFromSegment(session, segment.recordingOffsetSamples)
                         }
                         .testTag("note-asr-segment-transcript-${record.taskId}-${segment.index}"),
                     style = MaterialTheme.typography.bodyLarge,

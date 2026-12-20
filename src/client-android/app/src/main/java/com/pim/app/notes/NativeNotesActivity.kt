@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 
 @AndroidEntryPoint
 class NativeNotesActivity : ComponentActivity() {
@@ -53,6 +55,7 @@ class NativeNotesActivity : ComponentActivity() {
     private var inkExportPersistedBlockId: String? = null
     private var inkExportPersistedRevision: Long? = null
     private var cameraUri: Uri? = null
+    private var syncedPlaybackJob: Job? = null
     private val recordingPlayback = RecordingPlaybackController(
         transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
     )
@@ -172,6 +175,12 @@ class NativeNotesActivity : ComponentActivity() {
             }
             val uploadTarget = rememberUploadTarget(model.uploads)
             val visibleNotes = remember(notes, uploadTarget?.binding) { notes.visibleTo(uploadTarget?.binding) }
+            var observedPlaybackBinding by remember { mutableStateOf(uploadTarget?.binding) }
+            LaunchedEffect(uploadTarget?.binding) {
+                val currentBinding = uploadTarget?.binding
+                if (observedPlaybackBinding != null && observedPlaybackBinding != currentBinding) stopPlayback()
+                observedPlaybackBinding = currentBinding
+            }
             val selectedNote = selected
             if (selectedNote != null && selectedNote in notes.documents && selectedNote !in visibleNotes.documents) {
                 LaunchedEffect(selected) { finish() }
@@ -194,7 +203,7 @@ class NativeNotesActivity : ComponentActivity() {
             }
             val captureActive = RecordingPlaybackController.captureActive(recording)
             LaunchedEffect(captureActive) {
-                if (captureActive) recordingPlayback.onCaptureActive()
+                if (captureActive) stopPlayback()
             }
             LaunchedEffect(playback.playing) {
                 while (recordingPlayback.state.value.playing) {
@@ -267,6 +276,73 @@ class NativeNotesActivity : ComponentActivity() {
                             model.tell(failure ?: "这条录音当前无法从所选位置播放")
                         }
                     },
+                    onSyncedRecordingPlayFrom = { record, recordingId, samples ->
+                        syncedPlaybackJob?.cancel()
+                        syncedPlaybackJob = lifecycleScope.launch {
+                            var prepared: NoteAsrSyncedPlayback? = null
+                            try {
+                                val currentPlayback = recordingPlayback.state.value
+                                val captureActive = RecordingPlaybackController.captureActive(model.recordings.state.value)
+                                if (captureActive) {
+                                    model.tell("录音进行中，暂不能回放已同步录音")
+                                    return@launch
+                                }
+                                if (currentPlayback.sessionId == recordingId && currentPlayback.active &&
+                                    currentPlayback.totalSamples > 0L) {
+                                    val activeSession = record.syncedPlaybackPlaceholder(
+                                        recordingId,
+                                        currentPlayback.totalSamples,
+                                    )
+                                    if (activeSession != null) {
+                                        recordingPlayback.playFrom(
+                                            activeSession,
+                                            emptyList(),
+                                            samples,
+                                            captureActive = RecordingPlaybackController.captureActive(
+                                                model.recordings.state.value,
+                                            ),
+                                        )
+                                    }
+                                    return@launch
+                                }
+                                val remotePlayback = model.asr.prepareSyncedPlayback(
+                                    record,
+                                    recordingId,
+                                    lifecycleScope,
+                                )
+                                prepared = remotePlayback
+                                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                                    remotePlayback.source.release()
+                                    return@launch
+                                }
+                                if (!record.isBoundTo(model.uploads.target())) {
+                                    remotePlayback.source.release()
+                                    model.tell("账号或服务器已切换，已停止读取此固定版本录音")
+                                    return@launch
+                                }
+                                val latestCaptureActive = RecordingPlaybackController.captureActive(
+                                    model.recordings.state.value,
+                                )
+                                val started = recordingPlayback.playFrom(
+                                    remotePlayback.session,
+                                    remotePlayback.source,
+                                    samples,
+                                    captureActive = latestCaptureActive,
+                                )
+                                if (!started) {
+                                    val failure = recordingPlayback.state.value
+                                        .takeIf { it.phase == RecordingPlaybackPhase.Failed }
+                                        ?.problem
+                                    model.tell(failure ?: "这条已同步录音当前无法从所选位置播放")
+                                }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                prepared?.source?.release()
+                                model.tell(error.message?.takeIf(String::isNotBlank) ?: "无法读取固定版本中的已同步录音")
+                            }
+                        }
+                    },
                     onPlaybackSeek = recordingPlayback::seekTo,
                     onPlaybackRate = recordingPlayback::setRate,
                     onExport = { note ->
@@ -321,6 +397,8 @@ class NativeNotesActivity : ComponentActivity() {
                     onRetryLibraryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
                     onRefreshLibrary = model::refreshLibrary,
                     searchTarget = searchTarget,
+                    initialAsr = intent.getBooleanExtra(OPEN_ASR, false),
+                    initialAsrTaskId = intent.getStringExtra(OPEN_ASR_TASK_ID),
                     recordingAudioFiles = model.recordings::audioFiles,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
@@ -558,7 +636,11 @@ class NativeNotesActivity : ComponentActivity() {
             }
     }
 
-    private fun stopPlayback() { recordingPlayback.stop() }
+    private fun stopPlayback() {
+        syncedPlaybackJob?.cancel()
+        syncedPlaybackJob = null
+        recordingPlayback.stop()
+    }
 
     companion object {
         private const val NOTE_ID = "native_note_id"
@@ -569,6 +651,8 @@ class NativeNotesActivity : ComponentActivity() {
         private const val SEARCH_QUERY = "native_note_search_query"
         private const val SEARCH_FIELD = "native_note_search_field"
         private const val SEARCH_INDEX = "native_note_search_index"
+        private const val OPEN_ASR = "native_note_open_asr"
+        private const val OPEN_ASR_TASK_ID = "native_note_open_asr_task_id"
         private const val EXPORT_INK_NOTE = "native_note_export_ink_note"
         private const val EXPORT_INK_BLOCK = "native_note_export_ink_block"
         private const val EXPORT_INK_REVISION = "native_note_export_ink_revision"
@@ -580,14 +664,19 @@ class NativeNotesActivity : ComponentActivity() {
             searchQuery: String? = null,
             searchField: String? = null,
             searchIndex: Int? = null,
+            initialAsr: Boolean = false,
+            initialAsrTaskId: String? = null,
         ) = Intent(context, NativeNotesActivity::class.java)
-            .putExtra(NOTE_ID, id).putExtra(FROM_LIBRARY, fromLibrary).apply {
+            .putExtra(NOTE_ID, id).putExtra(FROM_LIBRARY, fromLibrary)
+            .putExtra(OPEN_ASR, initialAsr)
+            .apply {
             if (id != null) data = Uri.Builder().scheme("pim-note").authority("local").appendPath(id).build()
             if (!searchQuery.isNullOrBlank()) {
                 putExtra(SEARCH_QUERY, searchQuery)
                 searchField?.let { putExtra(SEARCH_FIELD, it) }
                 searchIndex?.let { putExtra(SEARCH_INDEX, it) }
             }
+            initialAsrTaskId?.let { putExtra(OPEN_ASR_TASK_ID, it) }
         }
     }
 }

@@ -67,6 +67,7 @@ fun NativeNotesScreen(
     legacyMigration: LegacyQuickNoteMigrationState = LegacyQuickNoteMigrationState(),
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
     initialAsr: Boolean = false,
+    initialAsrTaskId: String? = null,
     searchTarget: NativeNoteSearchTarget? = null,
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
@@ -78,6 +79,7 @@ fun NativeNotesScreen(
     deviceOffline: Boolean = false,
     recordingAudioFiles: (RecordingSession) -> List<File> = { emptyList() },
     onPlaybackPlayFrom: (RecordingSession, Long) -> Unit = { _, _ -> },
+    onSyncedRecordingPlayFrom: (NoteAsrTaskRecord, String, Long) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -592,6 +594,7 @@ fun NativeNotesScreen(
                 state = asr,
                 currentTarget = uploadTarget,
                 initialVersionId = asrVersionId,
+                initialTaskId = initialAsrTaskId,
                 searchTarget = searchTarget?.takeIf { it.noteId == note?.id && it.field == "transcript" },
                 recordingSessions = allRecordingSessions,
                 playback = playback,
@@ -601,6 +604,7 @@ fun NativeNotesScreen(
                 onRecordingPlaybackSeek = onPlaybackSeek,
                 onRecordingPlaybackRate = onPlaybackRate,
                 onRecordingPlayFrom = onPlaybackPlayFrom,
+                onSyncedRecordingPlayFrom = onSyncedRecordingPlayFrom,
                 onDismiss = { showAsr = false },
                 actions = asrActions,
             )

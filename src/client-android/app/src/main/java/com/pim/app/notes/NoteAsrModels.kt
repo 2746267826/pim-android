@@ -7,6 +7,7 @@ import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.network.BoundUploadSession
 import com.pim.app.recording.RecordingProblem
+import com.pim.app.recording.RecordingChunk
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingSession
 import kotlinx.serialization.Serializable
@@ -58,6 +59,7 @@ data class NoteAsrTaskRecord(
     val versionIsCurrent: Boolean? = null,
     val versionHasConflict: Boolean? = null,
     val sourceRecordings: List<NoteAsrRecordingSource> = emptyList(),
+    val sourceRecordingsComplete: Boolean = false,
     val totalSamples: Long,
     val sampleRate: Int = NOTE_ASR_SAMPLE_RATE,
     val serverIdentity: String,
@@ -321,18 +323,44 @@ internal fun NoteAsrTaskRecord.playbackSessionFor(
 }
 
 internal fun NoteAsrTaskRecord.canPlaySegment(segment: NoteAsrSegmentDto): Boolean {
-    val source = sourceRecordings.singleOrNull { it.id == segment.recordingId } ?: return false
     val offset = segment.recordingOffsetSamples
     val samples = segment.samples
-    return offset >= 0L && samples > 0L && samples <= source.samples &&
-        offset < source.samples && offset <= source.samples - samples
+    val sourceSamples = if (sourceRecordingsComplete) {
+        sourceRecordings.singleOrNull { it.id == segment.recordingId }?.samples ?: return false
+    } else {
+        effectiveTotalSamples
+    }
+    return sourceSamples > 0L && offset >= 0L && samples > 0L && samples <= sourceSamples &&
+        offset < sourceSamples && offset <= sourceSamples - samples
 }
 
-fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> =
+internal fun NoteAsrTaskRecord.syncedPlaybackPlaceholder(
+    recordingId: String,
+    coveredSamples: Long,
+): RecordingSession? {
+    val source = sourceRecordings.singleOrNull { it.id == recordingId }
+    val samples = coveredSamples.takeIf { it > 0L } ?: source?.samples ?: 0L
+    if (samples <= 0L) return null
+    return RecordingSession(
+        id = recordingId,
+        createdAtMillis = source?.createdAtMillis ?: 0L,
+        phase = com.pim.app.recording.RecordingPhase.Completed,
+        chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = samples)),
+        noteId = noteId,
+    )
+}
+
+fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> {
+    val hasCompleteSourceMap = sourceRecordingsComplete && sourceRecordings.isNotEmpty() &&
+        sourceRecordings.map { it.id }.distinct().size == sourceRecordings.size
     segments.groupBy { it.recordingId }
         .map { (recordingId, items) ->
             val ordered = items.sortedBy { it.index }
-            val sourceIndex = sourceRecordings.indexOfFirst { it.id == recordingId }
+            val sourceIndex = if (hasCompleteSourceMap) {
+                sourceRecordings.indexOfFirst { it.id == recordingId }
+            } else {
+                -1
+            }
             Triple(recordingId, sourceIndex, ordered)
         }
         .sortedWith(
@@ -343,16 +371,16 @@ fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> =
             },
         )
         .let { orderedGroups ->
-            var nextUnmappedRecordingNumber = sourceRecordings.size
             orderedGroups.map { (recordingId, sourceIndex, items) ->
                 val label = if (sourceIndex >= 0) {
                     "录音 ${sourceIndex + 1}"
                 } else {
-                    "录音 ${++nextUnmappedRecordingNumber}"
+                    "录音 ${recordingId.take(8)}"
                 }
                 NoteAsrRecordingGroup(recordingId = recordingId, label = label, items = items)
             }
         }
+}
 
 fun asrDuration(samples: Long, sampleRate: Int = NOTE_ASR_SAMPLE_RATE): String {
     require(sampleRate > 0)

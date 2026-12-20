@@ -59,13 +59,19 @@ interface RecordingPlaybackTransport {
     fun release()
 }
 
+/** Resolves only the active audio item and its successor for seamless playback. */
+interface RecordingPlaybackSource {
+    fun prepareWindow(current: RecordingChunk, next: RecordingChunk?, onCurrentReady: (File?, String?) -> Unit)
+
+    fun release()
+}
+
 class RecordingPlaybackController(
     private val transportFactory: (RecordingPlaybackTransport.Listener) -> RecordingPlaybackTransport,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : RecordingPlaybackTransport.Listener {
     private data class PlaybackItem(
         val chunk: RecordingChunk,
-        val file: File,
         val startSamples: Long,
     ) {
         val endSamples: Long get() = startSamples + chunk.samples
@@ -74,23 +80,37 @@ class RecordingPlaybackController(
     private val mutableState = MutableStateFlow(RecordingPlaybackState())
     val state: StateFlow<RecordingPlaybackState> = mutableState.asStateFlow()
     private var items: List<PlaybackItem> = emptyList()
+    private var playbackSource: RecordingPlaybackSource? = null
     private var transport: RecordingPlaybackTransport? = null
     private var chunkIndex = 0
+    private var loadGeneration = 0L
     private var prepared = false
     private var pendingAutoPlay = false
     private var seekGuardSamples: Long? = null
     private var seekGuardUntilMillis = 0L
 
-    fun play(session: RecordingSession, files: List<File>, captureActive: Boolean = false): Boolean {
-        if (captureActive) return false
+    fun play(session: RecordingSession, files: List<File>, captureActive: Boolean = false): Boolean =
+        play(session, LocalRecordingPlaybackSource(files), captureActive)
+
+    fun play(
+        session: RecordingSession,
+        source: RecordingPlaybackSource,
+        captureActive: Boolean = false,
+    ): Boolean {
+        if (captureActive) {
+            source.release()
+            return false
+        }
         val current = mutableState.value
         if (current.sessionId == session.id && current.active) {
+            if (source !== playbackSource) source.release()
             return if (current.phase == RecordingPlaybackPhase.Paused) resume() else true
         }
-        val nextItems = buildItems(session, files)
+        val nextItems = buildItems(session)
         if (nextItems == null) {
+            source.release()
             items = emptyList()
-            releaseTransport()
+            releasePlayback()
             mutableState.value = RecordingPlaybackState(
                 sessionId = session.id,
                 phase = RecordingPlaybackPhase.Failed,
@@ -106,7 +126,8 @@ class RecordingPlaybackController(
         val startIndex = nextItems.indexOfLast { startSamples >= it.startSamples }
         val startLocal = startSamples - nextItems[startIndex].startSamples
         val pendingPositions = current.pendingPositions - session.id
-        releaseTransport()
+        releasePlayback()
+        playbackSource = source
         items = nextItems
         chunkIndex = startIndex
         prepared = false
@@ -146,10 +167,21 @@ class RecordingPlaybackController(
         files: List<File>,
         samples: Long,
         captureActive: Boolean = false,
+    ): Boolean = playFrom(session, LocalRecordingPlaybackSource(files), samples, captureActive)
+
+    fun playFrom(
+        session: RecordingSession,
+        source: RecordingPlaybackSource,
+        samples: Long,
+        captureActive: Boolean = false,
     ): Boolean {
-        if (captureActive || samples < 0L || samples >= session.samples) return false
+        if (captureActive || samples < 0L || samples >= session.samples) {
+            source.release()
+            return false
+        }
         val current = mutableState.value
         if (current.sessionId == session.id && current.active) {
+            if (source !== playbackSource) source.release()
             if (!seekActiveTo(samples)) return false
             return if (mutableState.value.phase == RecordingPlaybackPhase.Paused) {
                 resume(captureActive)
@@ -157,8 +189,11 @@ class RecordingPlaybackController(
                 mutableState.value.phase != RecordingPlaybackPhase.Failed
             }
         }
-        if (!seekTo(session, samples)) return false
-        return play(session, files, captureActive)
+        if (!seekTo(session, samples)) {
+            source.release()
+            return false
+        }
+        return play(session, source, captureActive)
     }
 
     fun pause(): Boolean {
@@ -230,7 +265,7 @@ class RecordingPlaybackController(
         seekGuardSamples = target
         seekGuardUntilMillis = clock() + SEEK_GUARD_MILLIS
         if (target >= current.totalSamples) {
-            releaseTransport()
+            releasePlayback()
             pendingAutoPlay = false
             chunkIndex = items.lastIndex
             mutableState.value = current.copy(
@@ -306,7 +341,7 @@ class RecordingPlaybackController(
         chunkIndex = 0
         pendingAutoPlay = false
         seekGuardSamples = null
-        releaseTransport()
+        releasePlayback()
         mutableState.value = RecordingPlaybackState(rate = mutableState.value.rate)
     }
 
@@ -347,7 +382,7 @@ class RecordingPlaybackController(
     private fun advanceChunk() {
         val current = mutableState.value
         if (chunkIndex + 1 >= items.size) {
-            releaseTransport()
+            releasePlayback()
             pendingAutoPlay = false
             seekGuardSamples = null
             mutableState.value = current.copy(
@@ -372,17 +407,34 @@ class RecordingPlaybackController(
     private fun loadCurrent(startSamples: Long) {
         val item = items.getOrNull(chunkIndex) ?: return
         releaseTransport()
-        val next = try {
-            transportFactory(this)
-        } catch (_: Exception) {
+        val source = playbackSource ?: run {
             failTransport()
             return
         }
-        transport = next
+        val generation = ++loadGeneration
+        val nextChunk = items.getOrNull(chunkIndex + 1)?.chunk
         try {
-            next.load(item.file, startSamples, item.chunk.samples, mutableState.value.rate)
-        } catch (_: Exception) {
-            failTransport()
+            source.prepareWindow(item.chunk, nextChunk) { file, problem ->
+                if (generation != loadGeneration || source !== playbackSource || items.getOrNull(chunkIndex) != item) return@prepareWindow
+                if (file == null || !file.isFile) {
+                    failTransport(problem ?: PLAYBACK_FAILED)
+                    return@prepareWindow
+                }
+                val next = try {
+                    transportFactory(this)
+                } catch (_: Exception) {
+                    failTransport()
+                    return@prepareWindow
+                }
+                transport = next
+                try {
+                    next.load(file, startSamples, item.chunk.samples, mutableState.value.rate)
+                } catch (_: Exception) {
+                    failTransport()
+                }
+            }
+        } catch (error: Exception) {
+            failTransport(error.message ?: PLAYBACK_FAILED)
         }
     }
 
@@ -397,8 +449,7 @@ class RecordingPlaybackController(
         return item.startSamples + local
     }
 
-    private fun buildItems(session: RecordingSession, files: List<File>): List<PlaybackItem>? {
-        val byName = files.associateBy { it.name }
+    private fun buildItems(session: RecordingSession): List<PlaybackItem>? {
         val audible = session.chunks
             .filter { it.samples > 0L }
             .sortedWith(compareBy({ it.segment }, { it.index }))
@@ -406,20 +457,19 @@ class RecordingPlaybackController(
         var start = 0L
         val built = ArrayList<PlaybackItem>(audible.size)
         for (chunk in audible) {
-            val file = byName[chunk.fileName] ?: return null
-            built += PlaybackItem(chunk, file, start)
+            built += PlaybackItem(chunk, start)
             start += chunk.samples
         }
         return built
     }
 
-    private fun failTransport() {
+    private fun failTransport(problem: String = PLAYBACK_FAILED) {
         pendingAutoPlay = false
         seekGuardSamples = null
-        releaseTransport()
+        releasePlayback()
         mutableState.value = mutableState.value.copy(
             phase = RecordingPlaybackPhase.Failed,
-            problem = PLAYBACK_FAILED,
+            problem = problem,
         )
     }
 
@@ -429,9 +479,27 @@ class RecordingPlaybackController(
         prepared = false
     }
 
+    private fun releasePlayback() {
+        loadGeneration++
+        releaseTransport()
+        playbackSource?.release()
+        playbackSource = null
+    }
+
     private fun armSeekGuard(samples: Long) {
         seekGuardSamples = samples
         seekGuardUntilMillis = clock() + SEEK_GUARD_MILLIS
+    }
+
+    private class LocalRecordingPlaybackSource(files: List<File>) : RecordingPlaybackSource {
+        private val byName = files.associateBy { it.name }
+
+        override fun prepareWindow(current: RecordingChunk, next: RecordingChunk?, onCurrentReady: (File?, String?) -> Unit) {
+            val file = byName[current.fileName]?.takeIf { it.isFile }
+            onCurrentReady(file, if (file == null) "本机录音文件缺失或不可读" else null)
+        }
+
+        override fun release() = Unit
     }
 
     companion object {

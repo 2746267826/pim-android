@@ -216,7 +216,7 @@ class NoteAsrTaskStoreTest {
         val store = store()
         val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
         store.update(intent.taskId) {
-            it.copy(sourceRecordings = listOf(NoteAsrRecordingSource(
+            it.copy(sourceRecordingsComplete = true, sourceRecordings = listOf(NoteAsrRecordingSource(
                 id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                 createdAtMillis = 1,
                 recordingSegments = 1,
@@ -254,13 +254,48 @@ class NoteAsrTaskStoreTest {
         assertEquals(60 * 16_000L, groups[0].items[1].recordingOffsetSamples)
     }
 
+    @Test fun legacyTasksWithMissingOrPartialSourceMappingsUseRecordingIdFallbacks() {
+        val task = store().createIntent(source, null, binding, "alice", destination, "auto")
+        val firstId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val secondId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        val segments = listOf(
+            segment(0, firstId, "Succeeded", "first", timeline = 0L),
+            segment(1, secondId, "Succeeded", "second", timeline = 60 * 16_000L),
+        )
+
+        val missing = task.copy(segments = segments).recordingGroups()
+        assertEquals(listOf("录音 aaaaaaaa", "录音 bbbbbbbb"), missing.map { it.label })
+
+        val partial = task.copy(
+            sourceRecordings = listOf(NoteAsrRecordingSource(secondId, 2L, 1, 60 * 16_000L)),
+            segments = segments,
+        ).recordingGroups()
+        assertEquals(listOf("录音 aaaaaaaa", "录音 bbbbbbbb"), partial.map { it.label })
+
+        val partialRecord = task.copy(
+            sourceRecordings = listOf(NoteAsrRecordingSource(secondId, 2L, 1, 60 * 16_000L)),
+            segments = segments,
+        )
+        assertTrue(partialRecord.canPlaySegment(segments.first().copy(
+            recordingOffsetSamples = 100_000L,
+            samples = 1_000L,
+        )))
+    }
+
     @Test fun c17PlaybackRequiresTheExactLocalRecordingIdentityAndAValidSampleRange() {
         val store = store()
-        val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
         val recordingId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         val totalSamples = 120 * 16_000L
+        val intent = store.createIntent(
+            source.copy(recordings = 1, totalSamples = totalSamples),
+            null,
+            binding,
+            "alice",
+            destination,
+            "auto",
+        )
         store.update(intent.taskId) { record ->
-            record.copy(sourceRecordings = listOf(NoteAsrRecordingSource(
+            record.copy(sourceRecordingsComplete = true, sourceRecordings = listOf(NoteAsrRecordingSource(
                 id = recordingId,
                 createdAtMillis = 1_000L,
                 recordingSegments = 2,

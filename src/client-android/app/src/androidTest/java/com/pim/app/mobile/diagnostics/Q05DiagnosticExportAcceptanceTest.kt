@@ -200,7 +200,15 @@ class Q05DiagnosticExportAcceptanceTest {
                     }
                     if (name.startsWith("logs/")) {
                         serverBaseAddressRetained = serverBaseAddressRetained ||
-                            content.contains("https://pim.example:8443/pim/api/v1")
+                            content.lineSequence()
+                                .filter { it.isNotBlank() }
+                                .any { line ->
+                                    val logEntry = runCatching { JSONObject(line) }.getOrNull()
+                                        ?: return@any false
+                                    logEntry.optString("tag") == "q05-url-synthetic" &&
+                                        logEntry.optString("message")
+                                            .contains("https://pim.example:8443/pim/api/v1")
+                                }
                     }
                 }
                 assertTrue("crash trace must be redacted, not dropped", crashRedacted)

@@ -7,6 +7,8 @@ import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.UploadSessionChangedException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Owner/server identity plus a monotonic epoch; tokens are never stored here. */
 data class NativeWorkbenchSession(
@@ -15,6 +17,7 @@ data class NativeWorkbenchSession(
 )
 
 interface NativeWorkbenchTransport {
+    val sessionIdentityChanges: Flow<Long> get() = emptyFlow()
     fun currentSession(): NativeWorkbenchSession?
     fun isCurrent(session: NativeWorkbenchSession): Boolean
     fun apiFor(session: NativeWorkbenchSession): ApiService
@@ -25,6 +28,8 @@ class BoundNativeWorkbenchTransport @Inject constructor(
     private val tokenManager: TokenManager,
     private val clients: ApiClientProvider,
 ) : NativeWorkbenchTransport {
+    override val sessionIdentityChanges get() = tokenManager.sessionIdentityChanges
+
     override fun currentSession(): NativeWorkbenchSession? {
         val snapshot = tokenManager.snapshot()
         if (snapshot.tokens == null) return null

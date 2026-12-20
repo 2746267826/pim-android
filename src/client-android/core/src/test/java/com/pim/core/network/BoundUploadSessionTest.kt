@@ -354,6 +354,8 @@ class BoundUploadSessionTest {
             "/api/v1/calendar/task-books",
             "/api/v1/calendar/reminders",
             "/api/v1/mobile/devices/manage",
+            "/api/v1/mobile/location/history?deviceId=phone-a",
+            "/api/v1/mobile/location/analytics/overview?maxAccuracyMeters=50.0",
             "/api/v1/mobile/location/analytics/tracks?rangeStartUtc=2026-11-01T00%3A00%3A00Z&rangeEndUtc=2026-11-02T00%3A00%3A00Z",
             "/api/v1/mobile/location/analytics/segments/segment-1/points?pageSize=100",
             "/api/v1/pc/categories/tree",
@@ -389,11 +391,13 @@ class BoundUploadSessionTest {
                 request("/api/v1/pc/detail", method = "POST")
             )
         )
-        assertFalse(
-            BoundUploadRoute.NativeWorkbench.permits(
-                request("/api/v1/mobile/location/analytics/tracks", method = "POST")
-            )
-        )
+        for (path in listOf("history", "analytics/overview", "analytics/tracks", "points")) {
+            val url = "/api/v1/mobile/location/$path"
+            assertFalse(BoundUploadRoute.NativeWorkbench.permits(request(url, method = "POST")))
+            assertFalse(BoundUploadRoute.NativeWorkbench.permits(request("$url/extra")))
+        }
+        assertFalse(BoundUploadRoute.NativeWorkbench.permits(request("/api/v1/mobile/location/points/1", "PATCH")))
+        assertFalse(BoundUploadRoute.NativeWorkbench.permits(request("/api/v1/mobile/location/points/1", "DELETE")))
         assertFalse(
             BoundUploadRoute.NativeWorkbench.permits(
                 request("/api/v1/mobile/location/analytics/segments/segment-1/points/extra")

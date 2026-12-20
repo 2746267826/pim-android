@@ -171,7 +171,8 @@ class RecordingPlaybackController(
         files: List<File>,
         samples: Long,
         captureActive: Boolean = false,
-    ): Boolean = playFrom(session, LocalRecordingPlaybackSource(files), samples, captureActive)
+        sourceIdentity: String? = null,
+    ): Boolean = playFrom(session, LocalRecordingPlaybackSource(files), samples, captureActive, sourceIdentity)
 
     fun playFrom(
         session: RecordingSession,

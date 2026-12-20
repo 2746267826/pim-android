@@ -314,6 +314,12 @@ class C16RecordingPlaybackControllerTest {
         assertEquals(secondFiles.single(), harness.transports.last().file)
         assertEquals(8_000L, harness.transports.last().startSamples)
         assertEquals(1, harness.transports.count { it.playing })
+
+        val transportCount = harness.transports.size
+        assertTrue(harness.controller.playFrom(session, emptyList(), 4_000L, sourceIdentity = "fixed-material-two"))
+        assertFalse(secondSource.released)
+        assertEquals(transportCount, harness.transports.size)
+        assertEquals(4_000L, harness.controller.state.value.positionSamples)
     }
 
     @Test

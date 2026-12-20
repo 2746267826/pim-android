@@ -8,13 +8,19 @@ import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadFileDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import com.pim.core.contract.NoteMaterialVersionDto
+import com.pim.app.TestPimApp
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = TestPimApp::class)
 class NoteAsrPlaybackAssetsTest {
     @get:Rule val temp = TemporaryFolder()
 

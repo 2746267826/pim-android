@@ -272,7 +272,11 @@ class RecordingPlaybackController(
         seekGuardSamples = target
         seekGuardUntilMillis = clock() + SEEK_GUARD_MILLIS
         if (target >= current.totalSamples) {
-            releasePlayback()
+            if (current.phase == RecordingPlaybackPhase.Paused) {
+                releaseTransport()
+            } else {
+                releasePlayback()
+            }
             pendingAutoPlay = false
             chunkIndex = items.lastIndex
             mutableState.value = current.copy(

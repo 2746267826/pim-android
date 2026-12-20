@@ -1,5 +1,7 @@
 import java.io.RandomAccessFile
 import java.security.MessageDigest
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestResult
 
 plugins {
     id("com.android.application")
@@ -127,6 +129,21 @@ android {
 }
 
 tasks.named("preBuild") { dependsOn(buildNoteEditor) }
+
+// The normal one-line CI summary loses the suppressed exceptions collected by
+// runTest and the call site of idleUntil. Use the worker's original stack trace.
+tasks.withType<Test>().configureEach {
+    afterTest(KotlinClosure2<TestDescriptor, TestResult, Unit>({ test, result ->
+        result.failures.forEach { failure ->
+            if (failure.details.className == "kotlinx.coroutines.test.UncaughtExceptionsBeforeTest" ||
+                test.className == "com.pim.app.location.service.ForegroundLocationServiceTest" ||
+                test.className == "com.pim.app.recovery.RunningStateRestorerTest"
+            ) {
+                logger.lifecycle(failure.details.stacktrace)
+            }
+        }
+    }))
+}
 
 kapt {
     correctErrorTypes = true

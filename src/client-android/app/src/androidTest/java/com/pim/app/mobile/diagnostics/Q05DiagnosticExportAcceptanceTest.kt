@@ -77,7 +77,11 @@ class Q05DiagnosticExportAcceptanceTest {
         try {
             val redactor = DiagnosticRedactor()
             val tracking = newTrackingStore(isolatedContext, "q05-manifest")
-            val logs = StructuredLogRepository(isolatedContext, tracking)
+            val logs = StructuredLogRepository(
+                context = isolatedContext,
+                trackingSettingsStore = tracking,
+                nowMillis = { EXPORT_NOW }
+            )
             val crashStore = CrashTraceStore(isolatedContext, redactor)
             val crashFile = File(isolatedContext.filesDir, "forensics/crash-traces.jsonl")
             crashFile.parentFile?.mkdirs()

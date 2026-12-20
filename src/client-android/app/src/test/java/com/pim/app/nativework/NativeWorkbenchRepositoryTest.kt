@@ -35,11 +35,15 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
 class NativeWorkbenchRepositoryTest {
     @Test
@@ -222,6 +226,33 @@ class NativeWorkbenchRepositoryTest {
             runBlocking { repository.loadTasks(statuses = listOf("NEEDS-ACTION,IN-PROCESS")) }
         }
         assertEquals("invalid selection must not reach the API", 1, calls.size)
+    }
+
+    @Test
+    fun onlyHttp400WithCode2057IsReportedAsAnInvalidTaskFilter() {
+        val errorBody = """{"code":2057,"message":"internal detail"}""".toResponseBody()
+        val rejected = HttpException(Response.error<Any>(400, errorBody))
+        val repository = NativeWorkbenchRepository(fakeApi { _, _ -> throw rejected })
+        val failure = assertThrows(NativeWorkbenchRequestException::class.java) {
+            runBlocking { repository.loadTasks(statuses = NativeTaskStatusFilter.unfinished) }
+        }
+        assertSame(rejected, failure.cause)
+        assertEquals("读取任务：状态筛选无效（HTTP 400，错误码 2057），请重新选择状态。", failure.message)
+
+        val unrelatedErrors = listOf(
+            400 to "invalid JSON",
+            400 to """{"code":2058}""",
+            500 to """{"code":2057}""",
+        )
+        for ((status, body) in unrelatedErrors) {
+            val original = HttpException(Response.error<Any>(status, body.toResponseBody()))
+            val failingRepository = NativeWorkbenchRepository(fakeApi { _, _ -> throw original })
+            val otherFailure = assertThrows(HttpException::class.java) {
+                runBlocking { failingRepository.loadTasks(statuses = NativeTaskStatusFilter.unfinished) }
+            }
+            assertSame(original, otherFailure)
+            assertEquals(body, otherFailure.response()?.errorBody()?.string())
+        }
     }
 
     @Test

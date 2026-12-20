@@ -8,6 +8,7 @@ import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadFileDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import com.pim.core.contract.NoteMaterialVersionDto
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

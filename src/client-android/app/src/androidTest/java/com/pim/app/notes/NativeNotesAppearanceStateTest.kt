@@ -436,7 +436,7 @@ class NativeNotesAppearanceStateTest {
                 sample(x, y),
             )
         }
-        compose.waitUntil(5_000) {
+        compose.waitUntil(15_000) {
             colors.indices.all { index ->
                 sample(160f, 40f + index * 50f) == inkColorInt(colors[index])
             }

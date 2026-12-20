@@ -44,6 +44,8 @@ internal enum class BoundUploadRoute {
                 (request.method == "GET" && path == "/api/v1/mobile/timeline") ||
                 path.startsWith("/api/v1/calendar/") ||
                 path.startsWith("/api/v1/mobile/devices/") ||
+                (request.method == "GET" && path == "/api/v1/mobile/location/history") ||
+                (request.method == "GET" && path == "/api/v1/mobile/location/analytics/overview") ||
                 (request.method == "GET" && path == "/api/v1/mobile/location/analytics/tracks") ||
                 (request.method == "GET" &&
                     Regex("^/api/v1/mobile/location/analytics/segments/[^/]+/points$")

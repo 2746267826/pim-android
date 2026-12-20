@@ -199,7 +199,7 @@ class NoteAsrRepository @Inject constructor(
         }
     }
 
-    suspend fun prepareSyncedPlayback(
+    internal suspend fun prepareSyncedPlayback(
         record: NoteAsrTaskRecord,
         recordingId: String,
         scope: kotlinx.coroutines.CoroutineScope,
@@ -207,10 +207,11 @@ class NoteAsrRepository @Inject constructor(
         val expected = targetFor(record)
         val response = clients.noteUploadApiService(expected.binding).getNoteMaterialVersion(record.versionId)
         requirePlaybackTargetCurrent(record, expected)
-        if (response.code != 0 || response.data == null) {
+        if (response.code != 0) {
             throw IOException(response.message.ifBlank { "读取固定录音版本失败" })
         }
-        val plan = NoteAsrPlaybackPlan.from(record, recordingId, response.data)
+        val material = response.data ?: throw IOException(response.message.ifBlank { "读取固定录音版本失败" })
+        val plan = NoteAsrPlaybackPlan.from(record, recordingId, material)
         val cacheRoot = File(context.cacheDir, "note-asr-playback-" + UUID.randomUUID().toString())
         plan.source(cacheRoot, scope) { asset, destination ->
             downloadPlaybackAsset(record, expected, asset, destination)

@@ -111,7 +111,7 @@ internal data class NoteAsrPlaybackPlan(
                 )
             }
             require(audioFiles.size == assets.size)
-            NoteAsrPlaybackPlan(session, assets)
+            return NoteAsrPlaybackPlan(session, assets)
         }
     }
 }

@@ -353,7 +353,7 @@ internal fun NoteAsrTaskRecord.syncedPlaybackPlaceholder(
 fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> {
     val hasCompleteSourceMap = sourceRecordingsComplete && sourceRecordings.isNotEmpty() &&
         sourceRecordings.map { it.id }.distinct().size == sourceRecordings.size
-    segments.groupBy { it.recordingId }
+    return segments.groupBy { it.recordingId }
         .map { (recordingId, items) ->
             val ordered = items.sortedBy { it.index }
             val sourceIndex = if (hasCompleteSourceMap) {

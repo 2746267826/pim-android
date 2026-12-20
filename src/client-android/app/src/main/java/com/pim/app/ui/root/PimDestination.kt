@@ -22,7 +22,7 @@ enum class PimDestination(
     More("更多", Icons.Filled.MoreHoriz),
     Search("全局搜索", Icons.Filled.Search),
     Location("定位", Icons.Filled.MyLocation),
-    Tracks("轨迹", Icons.Filled.LocationOn),
+    Tracks("历史位置与轨迹", Icons.Filled.LocationOn),
     Schedule("日程", Icons.Filled.CheckCircle),
     Workbench("工作台", Icons.Filled.Dashboard),
     Files("文件", Icons.Filled.Folder),

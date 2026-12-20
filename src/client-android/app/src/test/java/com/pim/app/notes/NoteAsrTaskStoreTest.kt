@@ -250,7 +250,8 @@ class NoteAsrTaskStoreTest {
         assertEquals("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", groups[0].recordingId)
         assertEquals(listOf(0, 1), groups[0].items.map { it.index })
         assertEquals("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", groups[1].recordingId)
-        assertEquals(60 * 16_000L, groups[0].items[1].timelineOffsetSamples)
+        assertEquals(180 * 16_000L, groups[0].items[1].timelineOffsetSamples)
+        assertEquals(60 * 16_000L, groups[0].items[1].recordingOffsetSamples)
     }
 
     @Test fun c17PlaybackRequiresTheExactLocalRecordingIdentityAndAValidSampleRange() {

@@ -4,6 +4,7 @@ import com.pim.core.auth.AuthMode
 import com.pim.core.auth.AuthSessionStore
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -43,13 +44,20 @@ class AuthInterceptor private constructor(
         }
 
         val serverIdentity = bound?.binding?.serverIdentity ?: PimServerEndpoints.trustedOriginOf(original.url)
-        runBlocking { refreshCoordinator.refreshIfExpired(serverIdentity) }
+        try {
+            runBlocking { refreshCoordinator.refreshIfExpired(serverIdentity) }
+        } catch (failure: Exception) {
+            // OkHttp reports IOExceptions to Retrofit. Other exceptions from an inline token
+            // refresh can also escape the async call thread and crash the receiver's process.
+            if (bound?.route != BoundUploadRoute.NotificationAction || failure is IOException) throw failure
+            throw IOException("Notification authorization failed", failure)
+        }
         val boundFirst = bound?.let { authorizeBoundUpload(original, it) }
         val firstAccessToken = boundFirst?.second ?: sessionStore
             .accessTokenForServerIdentity(serverIdentity)
             .nonblank()
         val firstResponse = chain.proceed(boundFirst?.first ?: original.withAccessToken(firstAccessToken))
-        if (firstResponse.code != 401) return firstResponse
+        if (firstResponse.code != 401 || bound?.route == BoundUploadRoute.NotificationAction) return firstResponse
 
         val unauthorizedResponse = firstResponse.newBuilder()
             .body(ByteArray(0).toResponseBody(firstResponse.body?.contentType()))

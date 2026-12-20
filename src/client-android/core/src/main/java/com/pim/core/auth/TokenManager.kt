@@ -7,6 +7,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.pim.core.settings.PimServerEndpoints
 import java.time.Instant
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -83,7 +84,8 @@ class TokenManager(
             tokens = snapshot?.tokens,
             serverIdentity = snapshot?.serverIdentity,
             ownerId = snapshot?.ownerId,
-            ownerName = snapshot?.ownerName
+            ownerName = snapshot?.ownerName,
+            sessionIdentity = snapshot?.sessionIdentity
         )
     }
 
@@ -119,6 +121,11 @@ class TokenManager(
         commit()
     }
 
+    override fun runIfSessionIdentity(expected: String, commit: () -> Boolean): Boolean = synchronized(lock) {
+        if (currentSnapshot.sessionIdentity != expected) return@synchronized false
+        commit()
+    }
+
     /** A late login must not replace a session chosen while its request was in flight. */
     internal fun saveLoginIfCurrent(generation: Long, save: () -> Boolean): Boolean? = synchronized(lock) {
         if (identityGeneration.value == generation) save() else null
@@ -129,19 +136,41 @@ class TokenManager(
         refreshToken: String,
         expiresAtUtcMillis: Long,
         serverIdentity: String
-    ): Boolean = persist(accessToken, refreshToken, expiresAtUtcMillis, serverIdentity, null, null)
+    ): Boolean = persist(
+        accessToken,
+        refreshToken,
+        expiresAtUtcMillis,
+        serverIdentity,
+        null,
+        null,
+        newSessionIdentity(),
+    )
 
     override fun saveOwned(accessToken: String, refreshToken: String, expiresAtUtcMillis: Long,
         serverIdentity: String, ownerId: String, ownerName: String?): Boolean {
         if (!validOwnerId(ownerId)) return false
-        return persist(accessToken, refreshToken, expiresAtUtcMillis, serverIdentity, ownerId.lowercase(), ownerName?.take(200))
+        return persist(
+            accessToken, refreshToken, expiresAtUtcMillis, serverIdentity,
+            ownerId.lowercase(), ownerName?.take(200), newSessionIdentity()
+        )
     }
 
-    override fun saveRefreshed(expected: AuthSessionSnapshot, tokens: AuthTokens, ownerId: String?, ownerName: String?): Boolean = synchronized(lock) {
+    override fun saveRefreshed(
+        expected: AuthSessionSnapshot,
+        tokens: AuthTokens,
+        ownerId: String?,
+        ownerName: String?,
+    ): Boolean = synchronized(lock) {
         if (currentSnapshot != expected || expected.serverIdentity == null) return@synchronized false
         if (expected.ownerId != null && ownerId != expected.ownerId) return@synchronized false
-        if (ownerId != null) saveOwned(tokens.accessToken, tokens.refreshToken, tokens.expiresAtUtcMillis, expected.serverIdentity, ownerId, ownerName)
-        else save(tokens.accessToken, tokens.refreshToken, tokens.expiresAtUtcMillis, expected.serverIdentity)
+        if (ownerId != null && !validOwnerId(ownerId)) return@synchronized false
+        val sessionIdentity = expected.sessionIdentity
+            ?.takeIf { expected.ownerId == ownerId }
+            ?: newSessionIdentity()
+        persist(
+            tokens.accessToken, tokens.refreshToken, tokens.expiresAtUtcMillis, expected.serverIdentity,
+            ownerId?.lowercase(), ownerName?.take(200), sessionIdentity
+        )
     }
 
     override fun clearIfCurrent(expected: AuthSessionSnapshot): Boolean = synchronized(lock) {
@@ -149,7 +178,7 @@ class TokenManager(
     }
 
     private fun persist(accessToken: String, refreshToken: String, expiresAtUtcMillis: Long,
-        serverIdentity: String, ownerId: String?, ownerName: String?): Boolean {
+        serverIdentity: String, ownerId: String?, ownerName: String?, sessionIdentity: String): Boolean {
         val tokens = AuthTokens(accessToken, refreshToken, expiresAtUtcMillis)
         if (!tokens.isValidAt(nowMillis())) return false
         val normalizedIdentity = runCatching {
@@ -166,13 +195,15 @@ class TokenManager(
                     .putString("server_identity", normalizedIdentity)
                     .putString("owner_id", ownerId)
                     .putString("owner_name", ownerName)
+                    .putString(KEY_SESSION_IDENTITY, sessionIdentity)
                     .commit()
                 if (!committed) throw IllegalStateException("Secure token storage write failed")
                 val nextSnapshot = AuthSessionSnapshot(
                     tokens = tokens,
                     serverIdentity = normalizedIdentity,
                     ownerId = ownerId,
-                    ownerName = ownerName
+                    ownerName = ownerName,
+                    sessionIdentity = sessionIdentity
                 )
                 updateSnapshot(nextSnapshot)
                 true
@@ -228,7 +259,7 @@ class TokenManager(
     private fun updateSnapshot(next: AuthSessionSnapshot) {
         val previous = currentSnapshot
         currentSnapshot = next
-        if (previous.serverIdentity != next.serverIdentity || previous.ownerId != next.ownerId) {
+        if (previous.sessionIdentity != next.sessionIdentity) {
             identityGeneration.value += 1
         }
     }
@@ -243,11 +274,19 @@ class TokenManager(
         if (accessToken == null || refreshToken == null || serverIdentity == null || !hasExpiry) {
             return null
         }
+        val storedIdentity = getString(KEY_SESSION_IDENTITY, null)
+            ?.let(::normalizeSessionIdentity)
+        val sessionIdentity = storedIdentity ?: newSessionIdentity()
+        if (storedIdentity == null) {
+            val committed = edit().putString(KEY_SESSION_IDENTITY, sessionIdentity).commit()
+            if (!committed) throw IllegalStateException("Secure session identity migration failed")
+        }
         return StoredSession(
             tokens = AuthTokens(accessToken, refreshToken, getLong("expires_at", 0L)),
             serverIdentity = serverIdentity,
             ownerId = getString("owner_id", null)?.takeIf(::validOwnerId),
-            ownerName = getString("owner_name", null)?.take(200)
+            ownerName = getString("owner_name", null)?.take(200),
+            sessionIdentity = sessionIdentity
         )
     }
 
@@ -261,11 +300,19 @@ class TokenManager(
         val tokens: AuthTokens,
         val serverIdentity: String,
         val ownerId: String?,
-        val ownerName: String?
+        val ownerName: String?,
+        val sessionIdentity: String
     )
+
+    private fun newSessionIdentity(): String = UUID.randomUUID().toString()
+
+    private fun normalizeSessionIdentity(value: String): String? = runCatching {
+        UUID.fromString(value).toString().takeIf { it.equals(value, ignoreCase = true) }
+    }.getOrNull()
 
     private companion object {
         const val TAG = "TokenManager"
+        const val KEY_SESSION_IDENTITY = "session_identity"
     }
 }
 

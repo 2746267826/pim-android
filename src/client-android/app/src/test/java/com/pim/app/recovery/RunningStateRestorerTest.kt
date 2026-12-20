@@ -8,8 +8,8 @@ import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.pim.app.TestPimApp
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.location.service.ForegroundLocationService
 import com.pim.app.mobile.logs.StructuredLogRepository
@@ -36,6 +36,8 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class RunningStateRestorerTest {
+    @get:org.junit.Rule
+    val workManagerRule = WorkManagerTestRule()
 
     private lateinit var app: Application
     private lateinit var prefs: android.content.SharedPreferences
@@ -85,7 +87,7 @@ class RunningStateRestorerTest {
 
     @Test
     fun `collection disabled schedules periodic work and does not start service`() = runTest {
-        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        workManagerRule.initialize(app)
         store.setContinuousCollectionEnabled(false)
         val restorer = createRestorer(
             ensurePeriodicSync = { MobileSyncScheduler(app, store).ensurePeriodic() },
@@ -143,7 +145,7 @@ class RunningStateRestorerTest {
 
     @Test
     fun `repeated ensureRunningState leaves single periodic work`() = runTest {
-        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        workManagerRule.initialize(app)
         store.setContinuousCollectionEnabled(false)
         val restorer = createRestorer(
             ensurePeriodicSync = { MobileSyncScheduler(app, store).ensurePeriodic() },

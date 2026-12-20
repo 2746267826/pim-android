@@ -60,6 +60,20 @@ class PimRootScreenNavTest {
     }
 
     @Test
+    fun moreOpensNativeLocationHistoryAndPreservesThePhoneUsageSwitch() {
+        composeTestRule.onNodeWithTag("pim-nav-more").performClick()
+        composeTestRule.onNodeWithText("历史位置与轨迹").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("location-history").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("location-history-start-date").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mobile-history-mode-toggle").performClick()
+        composeTestRule.onNodeWithTag("mobile-usage-start-date").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mobile-history-mode-toggle").performClick()
+        composeTestRule.onNodeWithTag("location-history-device-filter").assertIsDisplayed()
+        pressBack()
+        composeTestRule.onNodeWithTag("pim-more-tracks").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun todayCollectionHealthEntryOpensStatusCenterAndBackReturnsToToday() {
         val content = composeTestRule.onNodeWithTag("today-native-business-content")
         fun position() = content.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()

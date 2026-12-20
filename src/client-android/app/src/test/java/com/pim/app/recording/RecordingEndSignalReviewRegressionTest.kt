@@ -66,7 +66,7 @@ class RecordingEndSignalReviewRegressionTest {
     }
 
     @After fun tearDown() {
-        services.forEach { runCatching { it.onDestroy() } }
+        services.forEach { it.destroyAndJoinForTest() }
         services.clear()
         base.deleteRecursively()
     }

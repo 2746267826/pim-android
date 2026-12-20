@@ -179,6 +179,25 @@ class PimWebViewClientInterceptTest {
         assertEquals("导航本身不得触发代发", 0, server.requestCount)
     }
 
+    @Test
+    fun `T8 an approved document redirect authorizes its first subresource before page start`() {
+        server.enqueue(json200(BODY_JSON))
+        val overridden = client.shouldOverrideUrlLoading(
+            webView,
+            request("${serverOrigin()}$TRACKS_PATH", isForMainFrame = true, isRedirect = true)
+        )
+        val response = client.shouldInterceptRequest(
+            webView,
+            request(overviewUrl(), referer = "${serverOrigin()}$TRACKS_PATH")
+        )
+
+        assertEquals("受信任 embed 导航必须留在 WebView", false, overridden)
+        assertNotNull("onPageStarted 之前的首个子请求仍应由原生代发，实际 $response", response)
+        assertEquals(200, response!!.statusCode)
+        assertEquals(1, server.requestCount)
+        assertEquals("Bearer $ACCESS", server.takeRequest().getHeader("Authorization"))
+    }
+
     // ── helpers ─────────────────────────────────────────────────
 
     private fun serverOrigin(): String = "http://127.0.0.1:${server.port}"
@@ -189,11 +208,12 @@ class PimWebViewClientInterceptTest {
         url: String,
         method: String = "GET",
         isForMainFrame: Boolean = false,
+        isRedirect: Boolean = false,
         referer: String = "${serverOrigin()}$TODAY_PATH"
     ): WebResourceRequest = object : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse(url)
         override fun isForMainFrame(): Boolean = isForMainFrame
-        override fun isRedirect(): Boolean = false
+        override fun isRedirect(): Boolean = isRedirect
         override fun hasGesture(): Boolean = false
         override fun getMethod(): String = method
         override fun getRequestHeaders(): MutableMap<String, String> = mutableMapOf("referer" to referer)
@@ -204,6 +224,7 @@ class PimWebViewClientInterceptTest {
 
     private companion object {
         const val TODAY_PATH = "/embed/android/today"
+        const val TRACKS_PATH = "/embed/android/tracks"
         const val OVERVIEW_PATH = "/api/v1/mobile/location/analytics/overview"
         const val ACCESS = "native-access-1"
         const val REFRESH = "native-refresh-1"

@@ -52,6 +52,20 @@ object EmbedRequestAllowlist {
     private val STRICT_ISO_DATE: DateTimeFormatter =
         DateTimeFormatter.ISO_LOCAL_DATE.withResolverStyle(ResolverStyle.STRICT)
 
+    /**
+     * Resolve the document context that may authorize embedded requests before WebView starts
+     * loading the document. This uses the same trusted-origin and exact-path rules as Referer.
+     */
+    fun authorizedMainDocumentPath(rawUrl: String?, trustedOrigin: String?): String? {
+        val trusted = trustedOrigin ?: return null
+        val url = rawUrl?.toHttpUrlOrNull() ?: return null
+        if (url.encodedUsername.isNotEmpty() || url.encodedPassword.isNotEmpty()) return null
+        val urlOrigin = runCatching { PimServerEndpoints.trustedOriginOf(url) }.getOrNull()
+            ?: return null
+        if (urlOrigin != trusted) return null
+        return url.encodedPath.takeIf(::isEmbedDocumentPath)
+    }
+
     fun decide(
         isForMainFrame: Boolean,
         method: String,
@@ -138,14 +152,7 @@ object EmbedRequestAllowlist {
         if (values.size != 1) return null
         val raw = values.first()
         if (raw.isBlank()) return null
-        val referer = raw.toHttpUrlOrNull() ?: return null
-        if (referer.encodedUsername.isNotEmpty() || referer.encodedPassword.isNotEmpty()) return null
-        val refererOrigin = runCatching { PimServerEndpoints.trustedOriginOf(referer) }.getOrNull()
-            ?: return null
-        if (refererOrigin != trustedOrigin) return null
-        // 比较的是 HttpUrl 归一化后的路径，尾随斜杠不归一化。
-        val path = referer.encodedPath
-        return if (isLegacyEmbedDocumentPath(path) || isHostDocumentPath(path)) path else null
+        return authorizedMainDocumentPath(raw, trustedOrigin)
     }
 
     private fun originHeaderIsAllowed(

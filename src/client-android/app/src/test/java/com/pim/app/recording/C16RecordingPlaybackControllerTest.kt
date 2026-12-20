@@ -218,6 +218,30 @@ class C16RecordingPlaybackControllerTest {
     }
 
     @Test
+    fun c17PlayFromStartsAtTheRequestedSampleAndResumesASelectedRecording() {
+        val harness = Harness()
+        val session = session(listOf(16_000L, 16_000L))
+        val audioFiles = files(session)
+
+        assertFalse(harness.controller.playFrom(session, audioFiles, 8_000L, captureActive = true))
+        assertFalse(harness.controller.playFrom(session, audioFiles, -1L))
+        assertFalse(harness.controller.playFrom(session, audioFiles, session.samples))
+        assertEquals(RecordingPlaybackPhase.Idle, harness.controller.state.value.phase)
+        assertTrue(harness.controller.playFrom(session, audioFiles, 20_000L))
+        assertEquals(RecordingPlaybackPhase.Playing, harness.controller.state.value.phase)
+        assertEquals(20_000L, harness.controller.state.value.positionSamples)
+        assertEquals(1, harness.controller.state.value.chunkIndex)
+        assertEquals(4_000L, harness.transports.last().startSamples)
+
+        assertTrue(harness.controller.pause())
+        assertTrue(harness.controller.playFrom(session, audioFiles, 8_000L))
+        assertEquals(RecordingPlaybackPhase.Playing, harness.controller.state.value.phase)
+        assertEquals(8_000L, harness.controller.state.value.positionSamples)
+        assertEquals(0, harness.controller.state.value.chunkIndex)
+        assertEquals(8_000L, harness.transports.last().positionSamples())
+    }
+
+    @Test
     fun c16RateMenuDefaultsToOneAndExposesOnlyConfirmedRates() {
         val harness = Harness()
         assertEquals(1f, harness.controller.state.value.rate)

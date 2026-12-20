@@ -134,7 +134,7 @@ internal fun NoteSearchLandingNotice(
                         "当前内容未找到该搜索词，或命中位置已过期；未执行定位，请按关键词核对。"
                     NoteSearchLandingStatus.Elsewhere -> when (landing.field) {
                         "transcript" ->
-                            "转写命中已转到逐段转写；只有本机存在绑定该笔记的任务时才显示片段，不会自动创建收费任务。"
+                            "转写命中已转到录音转写；只有本机存在绑定该笔记的任务时才显示片段，不会自动创建收费任务。"
                         "image", "handwriting" ->
                             "图片/手写识别文字的材料身份待上游权威契约；当前未伪造材料卡片定位。"
                         "record", "analysis" ->

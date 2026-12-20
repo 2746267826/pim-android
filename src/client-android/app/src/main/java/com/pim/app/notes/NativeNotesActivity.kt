@@ -252,6 +252,21 @@ class NativeNotesActivity : ComponentActivity() {
                             model.tell(failure ?: "录音进行中，暂不能回放已有录音")
                         }
                     },
+                    onPlaybackPlayFrom = { session, samples ->
+                        val currentRecording = model.recordings.state.value
+                        val started = recordingPlayback.playFrom(
+                            session,
+                            model.recordings.audioFiles(session),
+                            samples,
+                            captureActive = RecordingPlaybackController.captureActive(currentRecording),
+                        )
+                        if (!started) {
+                            val failure = recordingPlayback.state.value
+                                .takeIf { it.phase == RecordingPlaybackPhase.Failed }
+                                ?.problem
+                            model.tell(failure ?: "这条录音当前无法从所选位置播放")
+                        }
+                    },
                     onPlaybackSeek = recordingPlayback::seekTo,
                     onPlaybackRate = recordingPlayback::setRate,
                     onExport = { note ->

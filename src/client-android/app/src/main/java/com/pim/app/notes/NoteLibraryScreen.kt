@@ -496,7 +496,7 @@ internal fun NoteLibraryScreen(
                 if (showMore) {
                     OutlinedButton(onClick = onAsr, modifier = Modifier.fillMaxWidth().testTag("note-asr-open")) {
                         Icon(Icons.Default.GraphicEq, null); Spacer(Modifier.width(d.spaceSmall))
-                        Text(if (asrTaskCount > 0) "逐段转写任务 · $asrTaskCount 个" else "逐段转写任务")
+                        Text(if (asrTaskCount > 0) "录音转写任务 · $asrTaskCount 个" else "录音转写任务")
                     }
                     Spacer(Modifier.height(d.spaceSmall))
                     OutlinedButton(onClick = onLegacyQuickNotes,

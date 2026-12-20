@@ -140,6 +140,27 @@ class RecordingPlaybackController(
         return play(session, files)
     }
 
+    /** Seeks within the selected recording and starts playback from that sample position. */
+    fun playFrom(
+        session: RecordingSession,
+        files: List<File>,
+        samples: Long,
+        captureActive: Boolean = false,
+    ): Boolean {
+        if (captureActive || samples < 0L || samples >= session.samples) return false
+        val current = mutableState.value
+        if (current.sessionId == session.id && current.active) {
+            if (!seekActiveTo(samples)) return false
+            return if (mutableState.value.phase == RecordingPlaybackPhase.Paused) {
+                resume(captureActive)
+            } else {
+                mutableState.value.phase != RecordingPlaybackPhase.Failed
+            }
+        }
+        if (!seekTo(session, samples)) return false
+        return play(session, files, captureActive)
+    }
+
     fun pause(): Boolean {
         val current = mutableState.value
         if (!current.active) return false

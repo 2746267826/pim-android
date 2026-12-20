@@ -1,0 +1,184 @@
+package com.pim.app.notes
+
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pim.app.recording.RecordingChunk
+import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingSession
+import com.pim.app.ui.theme.PimTheme
+import com.pim.core.contract.NoteAsrAttemptDto
+import com.pim.core.contract.NoteAsrSegmentDto
+import com.pim.core.contract.NoteAsrTaskDto
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NoteAsrTranscriptUiTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val noteId = "11111111-1111-4111-8111-111111111111"
+    private val recordingId = "22222222-2222-4222-8222-222222222222"
+    private val taskId = "33333333-3333-4333-8333-333333333333"
+
+    @Test
+    fun clickingTranscriptRequestsPlaybackAtTheSegmentRecordingOffset() {
+        var playedSession: RecordingSession? = null
+        var playedOffset: Long? = null
+        val session = session()
+
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record(),
+                    segment = segment("课堂文字"),
+                    session = session,
+                    canPlayFromSegment = true,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { selected, offset ->
+                        playedSession = selected
+                        playedOffset = offset
+                    },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-segment-transcript-$taskId-0")
+            .assertExists().assertHasClickAction().performClick()
+        assertEquals(session.id, playedSession?.id)
+        assertEquals(16_000L, playedOffset)
+    }
+
+    @Test
+    fun emptyTranscriptKeepsBothTimesAndOffersOriginalAudioPreview() {
+        var previewed = false
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record(),
+                    segment = segment(null),
+                    session = session(),
+                    canPlayFromSegment = true,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, _ -> previewed = true },
+                )
+            }
+        }
+
+        compose.onNodeWithText("未识别到文字").assertExists()
+        compose.onNodeWithText("录音内 00:00:01 · 全篇 00:00:05").assertExists()
+        compose.onNodeWithTag("note-asr-audio-preview-$taskId-0")
+            .assertExists().assertIsEnabled().performClick()
+        assertEquals(true, previewed)
+    }
+
+    @Test
+    fun failedSegmentOffersItsOwnRecoveryAction() {
+        var retrySelected = false
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record().copy(task = task()),
+                    segment = segment(null).copy(status = "Failed"),
+                    session = null,
+                    canPlayFromSegment = false,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = { retrySelected = true },
+                    onPlayFromSegment = { _, _ -> },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-retry-segment-$taskId-0")
+            .assertExists().assertIsEnabled().performClick()
+        assertEquals(true, retrySelected)
+    }
+
+    private fun record() = NoteAsrTaskRecord(
+        taskId = taskId,
+        versionId = "44444444-4444-4444-8444-444444444444",
+        noteId = noteId,
+        sourceTitle = "课堂记录",
+        sourceRecordings = listOf(
+            NoteAsrRecordingSource(
+                id = recordingId,
+                createdAtMillis = 1_000L,
+                recordingSegments = 1,
+                samples = 64_000L,
+            ),
+        ),
+        totalSamples = 64_000L,
+        serverIdentity = "https://pim.example",
+        ownerId = "55555555-5555-4555-8555-555555555555",
+        ownerName = "alice",
+        expectedUserId = "55555555-5555-4555-8555-555555555555",
+        destination = null,
+        localPhase = NoteAsrIntentPhase.Accepted,
+        createdAtMillis = 1_000L,
+        updatedAtMillis = 1_000L,
+    )
+
+    private fun session() = RecordingSession(
+        id = recordingId,
+        createdAtMillis = 1_000L,
+        phase = RecordingPhase.Completed,
+        chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = 64_000L)),
+        noteId = noteId,
+    )
+
+    private fun segment(transcript: String?) = NoteAsrSegmentDto(
+        attempts = listOf(NoteAsrAttemptDto(requestId = "66666666-6666-4666-8666-666666666666", status = "Succeeded")),
+        chunkIndex = 0,
+        index = 0,
+        recordingId = recordingId,
+        recordingOffsetSamples = 16_000L,
+        recordingSegment = 1,
+        samples = 16_000L,
+        sourceFileIndex = 0,
+        sourceOffsetSamples = 16_000L,
+        sourcePath = "recordings/$recordingId/s0001-c000001.wav",
+        sourceSha256 = "c".repeat(64),
+        status = "Succeeded",
+        timelineOffsetSamples = 80_000L,
+        transcript = transcript,
+    )
+
+    private fun task() = NoteAsrTaskDto(
+        completedSamples = 0,
+        completedSegments = 0,
+        createdAt = "2026-12-20T00:00:00Z",
+        failedSegments = 1,
+        inputSha256 = "a".repeat(64),
+        language = "auto",
+        manifestSha256 = "b".repeat(64),
+        noteId = noteId,
+        phase = "NeedsAttention",
+        revision = "revision-1",
+        sampleRate = 16_000,
+        stopRequested = false,
+        taskId = taskId,
+        totalSamples = 64_000,
+        totalSegments = 1,
+        updatedAt = "2026-12-20T00:00:00Z",
+        versionId = "44444444-4444-4444-8444-444444444444",
+    )
+}

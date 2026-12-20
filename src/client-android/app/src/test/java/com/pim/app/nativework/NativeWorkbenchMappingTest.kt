@@ -178,10 +178,11 @@ class NativeWorkbenchMappingTest {
         val dueToday = task().copy(id = "due", due = "2026-11-01T11:00:00Z", dtStart = null)
         val plannedToday = task().copy(id = "planned", due = null, dtStart = "2026-11-01T09:00:00Z")
         val completed = dueToday.copy(id = "done", status = "COMPLETED")
+        val cancelled = dueToday.copy(id = "cancelled", status = "CANCELLED")
         val tomorrow = dueToday.copy(id = "tomorrow", due = "2026-11-02T11:00:00Z")
 
         val result = todayTasks(
-            listOf(dueToday, plannedToday, completed, tomorrow),
+            listOf(dueToday, plannedToday, completed, cancelled, tomorrow),
             LocalDate.of(2026, 11, 1),
             ZoneOffset.UTC,
         )

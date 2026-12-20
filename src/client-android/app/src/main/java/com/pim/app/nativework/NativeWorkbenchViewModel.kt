@@ -55,7 +55,7 @@ data class NativeWorkbenchUiState(
     val taskTotalPages: Int = 0,
     val taskLoadingMore: Boolean = false,
     val taskLoadMoreError: String? = null,
-    val taskStatuses: List<String> = emptyList(),
+    val taskStatuses: List<String> = NativeTaskStatusFilter.unfinished,
     val taskBooks: List<TaskBookDto> = emptyList(),
     val calendars: List<CalendarResponse> = emptyList(),
     val events: List<EventResponse> = emptyList(),
@@ -288,7 +288,7 @@ class NativeWorkbenchViewModel @Inject constructor(
             try {
                 when (_state.value.section) {
                     NativeWorkbenchSection.Today -> {
-                        val tasks = binding.repository.loadTasks(pageNumber = 1)
+                        val tasks = binding.repository.loadTasks(statuses = NativeTaskStatusFilter.unfinished)
                         val events = binding.repository.loadEvents(LocalDate.now())
                         val calendars = binding.repository.loadCalendars()
                         var usageError: String? = null
@@ -1620,7 +1620,7 @@ class NativeWorkbenchViewModel @Inject constructor(
         try {
             when (_state.value.section) {
                 NativeWorkbenchSection.Today -> {
-                    val tasks = binding.repository.loadTasks(pageNumber = 1)
+                    val tasks = binding.repository.loadTasks(statuses = NativeTaskStatusFilter.unfinished)
                     val events = binding.repository.loadEvents(LocalDate.now())
                     var usageError: String? = null
                     val mobileSummary = try {

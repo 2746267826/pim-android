@@ -82,7 +82,6 @@ fun PimRootScreen(
                 PimDestination.Today -> todayState.SaveableStateProvider(PimDestination.Today.name) {
                     TodayScreen(
                         modifier = modifier,
-                        onOpenSettings = { selected = PimDestination.Settings },
                         onOpenWorkbench = { selected = PimDestination.Workbench },
                         onOpenStatusCenter = ::openStatus,
                     )

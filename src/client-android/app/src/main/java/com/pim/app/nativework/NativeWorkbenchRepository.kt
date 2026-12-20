@@ -31,6 +31,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import retrofit2.HttpException
+import timber.log.Timber
 
 internal const val DEFAULT_TASK_PRIORITY = 5
 internal val taskPriorityRange = 1..9
@@ -245,12 +251,21 @@ class NativeWorkbenchRepository @Inject constructor(
         val statusFilter = NativeTaskStatusFilter.normalize(statuses).takeIf { it.isNotEmpty() }
         val normalizedSearch = search?.trim()?.takeIf { it.isNotEmpty() }
         currentCoroutineContext().ensureActive()
-        val result = api.getTasksPaged(
-            search = normalizedSearch,
-            status = statusFilter,
-            page = pageNumber,
-            pageSize = PAGE_SIZE,
-        )
+        val result = try {
+            api.getTasksPaged(
+                search = normalizedSearch,
+                status = statusFilter,
+                page = pageNumber,
+                pageSize = PAGE_SIZE,
+            )
+        } catch (error: HttpException) {
+            if (error.code() != 400 || error.taskErrorCode() != INVALID_TASK_STATUS) throw error
+            Timber.w("Task status filter rejected (HTTP 400, code %d)", INVALID_TASK_STATUS)
+            throw NativeWorkbenchRequestException(
+                "读取任务：状态筛选无效（HTTP 400，错误码 $INVALID_TASK_STATUS），请重新选择状态。",
+                error,
+            )
+        }
         val page = requireSuccess(result.code, result.data, result.message, "读取任务")
         val expectedTotalPages =
             ((page.totalCount.toLong() + PAGE_SIZE - 1) / PAGE_SIZE).toInt()
@@ -266,6 +281,14 @@ class NativeWorkbenchRepository @Inject constructor(
             minOf(PAGE_SIZE, page.totalCount - (pageNumber - 1) * PAGE_SIZE)
         if (page.items.size != expectedItemCount) throw NativeTaskPageInvalidatedException()
         return NativeTaskPage(page.items, page.totalCount, page.totalPages, pageNumber)
+    }
+
+    private fun HttpException.taskErrorCode(): Int? {
+        val body = response()?.errorBody() ?: return null
+        return runCatching {
+            val payload = body.source().peek().use { it.readUtf8() }
+            Json.parseToJsonElement(payload).jsonObject["code"]?.jsonPrimitive?.intOrNull
+        }.getOrNull()
     }
 
     suspend fun loadTaskBooks(): List<TaskBookDto> {
@@ -618,6 +641,7 @@ class NativeWorkbenchRepository @Inject constructor(
 
     private companion object {
         const val PAGE_SIZE = 100
+        const val INVALID_TASK_STATUS = 2057
     }
 
     private fun <T> requireSuccess(
@@ -657,7 +681,7 @@ class NativeWorkbenchRepository @Inject constructor(
 
 fun todayTasks(tasks: List<TaskResponse>, today: LocalDate, zoneId: ZoneId): List<TaskResponse> =
     tasks.asSequence()
-        .filter { it.status != "COMPLETED" }
+        .filter { it.status in NativeTaskStatusFilter.unfinished }
         .filter { task ->
             listOfNotNull(task.due, task.dtStart).any { raw ->
                 runCatching {

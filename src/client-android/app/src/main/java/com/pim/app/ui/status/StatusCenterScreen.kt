@@ -63,6 +63,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.pim.app.forensics.LivenessUiSnapshot
+import com.pim.app.mobile.diagnostics.DiagnosticExportItem
 import com.pim.app.status.CollectionPermissionAccess
 import com.pim.app.status.CollectionPermissionState
 import com.pim.app.status.ConnectionProbeResult
@@ -205,9 +206,10 @@ fun StatusCenterScreen(
         onRequestDiagnosticExport = { viewModel.requestDiagnosticExport() },
         onConfirmLocationExport = { viewModel.confirmLocationExport() },
         onDismissLocationConfirmation = { viewModel.dismissLocationConfirmation() },
-        onShareDiagnostic = {
-            val opened = DiagnosticShareLauncher.open(context, it)
-            viewModel.reportShareResult(opened)
+        onShareDiagnostic = { file ->
+            if (viewModel.exportState.value.exportedFile == file) {
+                viewModel.reportShareResult(DiagnosticShareLauncher.open(context, file))
+            }
         },
         showMeteredSyncConfirmation = showMeteredSyncConfirmation,
         onConfirmMeteredSync = { viewModel.confirmMeteredSync() },
@@ -1025,6 +1027,9 @@ private fun DiagnosticsSection(
             FactRow("最近记录", "无", "status-diagnostic-record")
         }
 
+        Divider()
+        DiagnosticExportContents(exportState.includeRecentLocations)
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1073,7 +1078,7 @@ private fun DiagnosticsSection(
                     Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(if (exportState.isExporting) "导出中" else "导出诊断")
+                Text(if (exportState.isExporting) "导出中" else "生成诊断 ZIP")
             }
         }
 
@@ -1096,6 +1101,35 @@ private fun DiagnosticsSection(
                 Spacer(Modifier.width(4.dp))
                 Text("分享")
             }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticExportContents(includeRecentLocations: Boolean) {
+    SectionHeader("诊断包内容清单", Icons.Filled.FileDownload)
+    Text(
+        "ZIP 仅在本机生成，可通过系统分享。文本和 JSON 中的凭据会自动遮盖。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    for (item in DiagnosticExportItem.included(includeRecentLocations)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                item.description,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                item.path,
+                modifier = Modifier.weight(1.2f).testTag("status-diagnostics-export-entry"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End
+            )
         }
     }
 }

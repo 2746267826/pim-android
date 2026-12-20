@@ -8,6 +8,8 @@ import com.pim.app.status.StatusAcceptedSignal
 import com.pim.app.status.StatusActionRoute
 import com.pim.app.status.StatusSyncActionRunner
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -259,6 +261,74 @@ class StatusCenterViewModelTest {
             null,
             beginDiagnosticExport(DiagnosticExportUiState(isExporting = true))
         )
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun locationExportRequiresALiveConfirmationAndInvalidatesStaleShares() = runTest {
+        val calls = mutableListOf<Boolean>()
+        val sensitiveFile = File("with-locations.zip")
+        val controller = DiagnosticExportController(this) { includeLocations ->
+            calls += includeLocations
+            DiagnosticExportResult(sensitiveFile, 2)
+        }
+
+        controller.confirmLocationExport()
+        controller.setIncludeRecentLocations(true)
+        controller.requestDiagnosticExport()
+        assertTrue(controller.state.value.showLocationConfirmation)
+        controller.dismissLocationConfirmation()
+        controller.confirmLocationExport()
+        runCurrent()
+        assertTrue(calls.isEmpty())
+        assertEquals(DiagnosticExportUiState(includeRecentLocations = true), controller.state.value)
+
+        controller.requestDiagnosticExport()
+        controller.confirmLocationExport()
+        controller.setIncludeRecentLocations(false)
+        controller.requestDiagnosticExport()
+        assertTrue(controller.state.value.isExporting)
+        assertTrue(controller.state.value.includeRecentLocations)
+        runCurrent()
+        assertEquals(sensitiveFile, controller.state.value.exportedFile)
+        controller.confirmLocationExport()
+        controller.setIncludeRecentLocations(false)
+        runCurrent()
+        assertEquals(listOf(true), calls)
+        assertEquals(DiagnosticExportUiState(), controller.state.value)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun failedExportClearsPreviousShareAndRequiresNewLocationConfirmationForRetry() = runTest {
+        var attempts = 0
+        val controller = DiagnosticExportController(this) {
+            attempts++
+            if (attempts == 2) throw DiagnosticExportException("EXPORT_FAILED", "synthetic error")
+            DiagnosticExportResult(File("export-$attempts.zip"), 1)
+        }
+        controller.setIncludeRecentLocations(true)
+        repeat(2) {
+            controller.requestDiagnosticExport()
+            controller.confirmLocationExport()
+            runCurrent()
+        }
+
+        assertEquals(
+            DiagnosticExportUiState(
+                includeRecentLocations = true,
+                feedback = DiagnosticExportFeedback.ExportFailed
+            ),
+            controller.state.value
+        )
+        controller.requestDiagnosticExport()
+        runCurrent()
+        assertEquals(2, attempts)
+        assertTrue(controller.state.value.showLocationConfirmation)
+        controller.confirmLocationExport()
+        runCurrent()
+        assertEquals(File("export-3.zip"), controller.state.value.exportedFile)
+        assertEquals(DiagnosticExportFeedback.PackageReadyWithLocations, controller.state.value.feedback)
     }
 
     @Test

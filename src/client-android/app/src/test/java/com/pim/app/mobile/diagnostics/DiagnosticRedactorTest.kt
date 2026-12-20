@@ -169,6 +169,31 @@ class DiagnosticRedactorTest {
         assertTrue("redacted JSON values must pass final archive scan: $result", result.isEmpty())
     }
 
+    @Test
+    fun redactText_keepsServerAddressAndBasePathWhileRemovingUserInfoQueryAndFragment() {
+        val input =
+            "server=https://q05-user:q05-url-pass@pim.example:8443/pim/api/v1?tenant=q05-tenant&trace=q05-query#device=q05-fragment"
+
+        val result = redactor.redactText(input)
+
+        assertEquals("server=https://pim.example:8443/pim/api/v1", result)
+        assertFalse(result.contains("q05-user"))
+        assertFalse(result.contains("q05-url-pass"))
+        assertFalse(result.contains("q05-tenant"))
+        assertFalse(result.contains("q05-query"))
+        assertFalse(result.contains("q05-fragment"))
+    }
+
+    @Test
+    fun redactJsonLine_sanitizesServerUrlsInStringValues() {
+        val input =
+            """{"server":"http://q05-user:q05-url-pass@127.0.0.1:5858/api?scope=q05-query#q05-fragment"}"""
+
+        val result = JSONObject(redactor.redactJsonLine(input))
+
+        assertEquals("http://127.0.0.1:5858/api", result.getString("server"))
+    }
+
     // --- redactText: authorization/cookie assignment ---
 
     @Test

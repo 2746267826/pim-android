@@ -67,6 +67,7 @@ fun NativeNotesScreen(
     legacyMigration: LegacyQuickNoteMigrationState = LegacyQuickNoteMigrationState(),
     legacyMigrationActions: LegacyQuickNoteMigrationActions = LegacyQuickNoteMigrationActions(),
     initialAsr: Boolean = false,
+    initialAsrTaskId: String? = null,
     searchTarget: NativeNoteSearchTarget? = null,
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
@@ -77,9 +78,19 @@ fun NativeNotesScreen(
     onRefreshLibrary: () -> Unit = {},
     deviceOffline: Boolean = false,
     recordingAudioFiles: (RecordingSession) -> List<File> = { emptyList() },
+    onPlaybackPlayFrom: (RecordingSession, Long) -> Unit = { _, _ -> },
+    onSyncedRecordingPlayFrom: (NoteAsrTaskRecord, String, Long) -> Unit = { _, _, _ -> },
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
+    val allRecordingSessions = remember(recording.session, recording.archives) {
+        (listOfNotNull(recording.session) + recording.archives.mapNotNull { it.session })
+            .distinctBy { it.id }
+            .sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
+    }
+    val noteRecordingSessions = remember(allRecordingSessions, selectedId) {
+        allRecordingSessions.filter { it.noteId == selectedId }
+    }
     var uploadVersionId by rememberSaveable { mutableStateOf<String?>(null) }
     var asrVersionId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAsr by rememberSaveable { mutableStateOf(initialAsr) }
@@ -138,8 +149,7 @@ fun NativeNotesScreen(
                 LaunchedEffect(activeOtherSession?.id) {
                     showRecordingConflict = false
                 }
-                val sessions = (listOfNotNull(ownSession) + recording.archives.mapNotNull { it.session }).distinctBy { it.id }
-                    .filter { it.noteId == note.id }.sortedWith(compareBy({ it.createdAtMillis }, { it.id }))
+                val sessions = noteRecordingSessions
                 val ownInterrupted = sessions.lastOrNull { it.canContinue }
                 val displayedInterrupted = ownSession?.takeIf { it.canContinue }
                 // A displayed session owns the page's continue action; only the entry state falls
@@ -546,7 +556,7 @@ fun NativeNotesScreen(
                     confirmButton = { TextButton(onClick = { confirmFinish = false; afterInput { onFinish(it.id) } }, modifier = Modifier.testTag("note-confirm-finish")) { Text("结束并保存") } },
                     dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("继续记录") } })
                 if (showAbout) AlertDialog(onDismissRequest = { showAbout = false }, title = { Text("笔记与原始材料") },
-                    text = { Text("支持离线编辑 Markdown、拍照、手写和后台录音。材料版本中的服务器状态单独显示；本机保存成功不等于已上传。\n\n笔记库可开启或撤销持续上传授权。上传只发送完整原始材料；逐段转写、整理和 AI 分析仍分别需要你确认。") },
+                    text = { Text("支持离线编辑 Markdown、拍照、手写和后台录音。材料上传状态单独显示；本机保存成功不等于已上传。\n\n笔记库可开启或撤销持续上传授权。上传只发送完整原始材料；录音转写、整理和 AI 分析仍分别需要你确认。") },
                     confirmButton = { TextButton(onClick = { showAbout = false }) { Text("知道了") } })
                 if (showMaterials) NoteMaterialsSheet(note, sessions, materials, busy, { showMaterials = false }, onRetryMaterial, onExportMaterial,
                     onUpload = { uploadVersionId = it; showMaterials = false }, uploads = uploads, target = uploadTarget,
@@ -584,7 +594,17 @@ fun NativeNotesScreen(
                 state = asr,
                 currentTarget = uploadTarget,
                 initialVersionId = asrVersionId,
+                initialTaskId = initialAsrTaskId,
                 searchTarget = searchTarget?.takeIf { it.noteId == note?.id && it.field == "transcript" },
+                recordingSessions = allRecordingSessions,
+                playback = playback,
+                recordingCaptureActive = RecordingPlaybackController.captureActive(recording),
+                recordingAudioFiles = recordingAudioFiles,
+                onRecordingPlaybackToggle = onPlaybackToggle,
+                onRecordingPlaybackSeek = onPlaybackSeek,
+                onRecordingPlaybackRate = onPlaybackRate,
+                onRecordingPlayFrom = onPlaybackPlayFrom,
+                onSyncedRecordingPlayFrom = onSyncedRecordingPlayFrom,
                 onDismiss = { showAsr = false },
                 actions = asrActions,
             )

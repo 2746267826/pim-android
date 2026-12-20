@@ -742,6 +742,7 @@ class NativeNoteAsrTest {
         compose.onNodeWithTag("note-asr-refresh-task-$taskId").performClick()
         scrollToNodeEventually("note-asr-detail-$taskId", hasTestTag("note-asr-segment-$taskId-${segment.index}"))
         compose.onNodeWithText(transcript, substring = true).assertExists()
+        compose.onNodeWithTag("note-asr-segment-transcript-$taskId-${segment.index}").assertExists()
     }
 
     private fun assertTaskPhase(taskId: String, wirePhase: String, exactLabel: String) {
@@ -761,8 +762,13 @@ class NativeNoteAsrTest {
         exactLabel: String,
     ) {
         scrollToNodeEventually("note-asr-detail-$taskId", hasTestTag("note-asr-segment-$taskId-$index"))
+        val startSamples = index * 60L * RecordingPolicy.SAMPLE_RATE
+        val endSamples = if (index == 2) 121L * RecordingPolicy.SAMPLE_RATE
+            else startSamples + 60L * RecordingPolicy.SAMPLE_RATE
+        val rangeLabel = "${asrDuration(startSamples)}–${asrDuration(endSamples)} · " +
+            exactLabel.substringAfter(" · ")
         val matcher = hasTestTag("note-asr-segment-status-$taskId-$index") and
-            hasStateDescription(wireStatus) and hasText(exactLabel)
+            hasStateDescription(wireStatus) and hasText(rangeLabel)
         compose.onAllNodes(matcher).assertCountEquals(1)
     }
 

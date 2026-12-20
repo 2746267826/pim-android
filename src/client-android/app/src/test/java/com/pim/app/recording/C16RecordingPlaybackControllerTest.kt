@@ -110,6 +110,25 @@ class C16RecordingPlaybackControllerTest {
         )
     }
 
+    private class ImmediatePlaybackSource(private val files: Map<Pair<Int, Int>, File>) : RecordingPlaybackSource {
+        val windows = mutableListOf<Pair<RecordingChunk, RecordingChunk?>>()
+        var released = false
+
+        override fun prepareWindow(
+            current: RecordingChunk,
+            next: RecordingChunk?,
+            onCurrentReady: (File?, String?) -> Unit,
+        ) {
+            windows += current to next
+            val file = files[current.segment to current.index]
+            onCurrentReady(file, if (file == null) "已同步测试材料缺失" else null)
+        }
+
+        override fun release() {
+            released = true
+        }
+    }
+
     private fun session(chunks: List<Long>, id: String = UUID.randomUUID().toString()): RecordingSession =
         RecordingSession(
             id = id,
@@ -215,6 +234,92 @@ class C16RecordingPlaybackControllerTest {
         assertEquals(90_000L, state.positionSamples)
         assertEquals(30_000L, secondChunkTransport.positionSamples())
         assertEquals(30_000L, secondChunkTransport.lastSeekSamples)
+    }
+
+    @Test
+    fun c17PlayFromStartsAtTheRequestedSampleAndResumesASelectedRecording() {
+        val harness = Harness()
+        val session = session(listOf(16_000L, 16_000L))
+        val audioFiles = files(session)
+
+        assertFalse(harness.controller.playFrom(session, audioFiles, 8_000L, captureActive = true))
+        assertFalse(harness.controller.playFrom(session, audioFiles, -1L))
+        assertFalse(harness.controller.playFrom(session, audioFiles, session.samples))
+        assertEquals(RecordingPlaybackPhase.Idle, harness.controller.state.value.phase)
+        assertTrue(harness.controller.playFrom(session, audioFiles, 20_000L))
+        assertEquals(RecordingPlaybackPhase.Playing, harness.controller.state.value.phase)
+        assertEquals(20_000L, harness.controller.state.value.positionSamples)
+        assertEquals(1, harness.controller.state.value.chunkIndex)
+        assertEquals(4_000L, harness.transports.last().startSamples)
+
+        assertTrue(harness.controller.pause())
+        assertTrue(harness.controller.playFrom(session, audioFiles, 8_000L))
+        assertEquals(RecordingPlaybackPhase.Playing, harness.controller.state.value.phase)
+        assertEquals(8_000L, harness.controller.state.value.positionSamples)
+        assertEquals(0, harness.controller.state.value.chunkIndex)
+        assertEquals(8_000L, harness.transports.last().positionSamples())
+    }
+
+    @Test
+    fun c17RemotePlaybackUsesSampleOffsetsAndContinuesIntoThePrefetchedNextChunk() {
+        val harness = Harness()
+        val session = session(listOf(16_000L, 16_000L))
+        val audioFiles = files(session)
+        val source = ImmediatePlaybackSource(session.chunks.zip(audioFiles).associate {
+            (chunk, file) -> (chunk.segment to chunk.index) to file
+        })
+
+        assertTrue(harness.controller.playFrom(session, source, 8_000L))
+        assertEquals(0, harness.controller.state.value.chunkIndex)
+        assertEquals(8_000L, harness.controller.state.value.positionSamples)
+        assertEquals(audioFiles[0], harness.transports.last().file)
+        assertEquals(session.chunks[0] to session.chunks[1], source.windows.single())
+
+        harness.clock.advance(500L)
+        harness.controller.tick()
+
+        assertEquals(RecordingPlaybackPhase.Playing, harness.controller.state.value.phase)
+        assertEquals(1, harness.controller.state.value.chunkIndex)
+        assertEquals(16_000L, harness.controller.state.value.positionSamples)
+        assertEquals(audioFiles[1], harness.transports.last().file)
+        assertEquals(2, source.windows.size)
+        assertEquals(session.chunks[1] to null, source.windows.last())
+        harness.controller.stop()
+        assertTrue(source.released)
+    }
+
+    @Test
+    fun c17SameRecordingWithDifferentFixedMaterialIdentityReplacesThePlaybackSource() {
+        val harness = Harness()
+        val session = session(listOf(16_000L))
+        val firstFiles = files(session)
+        val secondFiles = files(session)
+        val firstSource = ImmediatePlaybackSource(
+            mapOf((session.chunks.single().segment to session.chunks.single().index) to firstFiles.single()),
+        )
+        val secondSource = ImmediatePlaybackSource(
+            mapOf((session.chunks.single().segment to session.chunks.single().index) to secondFiles.single()),
+        )
+
+        assertTrue(harness.controller.playFrom(session, firstSource, 4_000L, sourceIdentity = "fixed-material-one"))
+        assertEquals(firstFiles.single(), harness.transports.last().file)
+        assertEquals("fixed-material-one", harness.controller.state.value.sourceIdentity)
+
+        assertTrue(harness.controller.playFrom(session, secondSource, 8_000L, sourceIdentity = "fixed-material-two"))
+
+        assertTrue(firstSource.released)
+        assertFalse(secondSource.released)
+        assertEquals("fixed-material-two", harness.controller.state.value.sourceIdentity)
+        assertEquals(8_000L, harness.controller.state.value.positionSamples)
+        assertEquals(secondFiles.single(), harness.transports.last().file)
+        assertEquals(8_000L, harness.transports.last().startSamples)
+        assertEquals(1, harness.transports.count { it.playing })
+
+        val transportCount = harness.transports.size
+        assertTrue(harness.controller.playFrom(session, emptyList(), 4_000L, sourceIdentity = "fixed-material-two"))
+        assertFalse(secondSource.released)
+        assertEquals(transportCount, harness.transports.size)
+        assertEquals(4_000L, harness.controller.state.value.positionSamples)
     }
 
     @Test

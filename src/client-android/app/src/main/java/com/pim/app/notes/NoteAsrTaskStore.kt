@@ -50,7 +50,11 @@ class NoteAsrTaskStore(private val root: File) {
         require(source.versionId == source.versionId.lowercase() && validNoteId(source.versionId))
         require(source.noteId == source.noteId.lowercase() && validNoteId(source.noteId))
         require(source.totalSamples > 0 && source.sampleRate > 0 && source.recordings > 0)
-        require(material == null || material.document.id == source.noteId)
+        require(material == null || (material.id == source.versionId && material.document.id == source.noteId))
+        require(material == null || (material.recordings.size == source.recordings &&
+            material.recordings.sumOf { it.samples } == source.totalSamples &&
+            material.recordings.map { it.id }.distinct().size == material.recordings.size &&
+            material.recordings.all { it.noteId == source.noteId && it.samples > 0L }))
         require(language.isNotBlank() && language.length <= 64)
         val existing = tasks()
         val sameIntent = existing.firstOrNull {
@@ -72,6 +76,7 @@ class NoteAsrTaskStore(private val root: File) {
             versionIsCurrent = source.isCurrent,
             versionHasConflict = source.hasConflict,
             sourceRecordings = records,
+            sourceRecordingsComplete = material != null,
             totalSamples = source.totalSamples,
             sampleRate = source.sampleRate,
             serverIdentity = binding.serverIdentity,
@@ -101,7 +106,10 @@ class NoteAsrTaskStore(private val root: File) {
     ): NoteAsrTaskRecord = synchronized(lock) {
         validateTask(task)
         require(validNoteId(task.taskId) && validNoteId(task.noteId) && validNoteId(task.versionId))
-        require(material == null || material.document.id == task.noteId)
+        require(material == null || (material.id == task.versionId && material.document.id == task.noteId &&
+            material.recordings.isNotEmpty() && material.recordings.sumOf { it.samples } == task.totalSamples &&
+            material.recordings.map { it.id }.distinct().size == material.recordings.size &&
+            material.recordings.all { it.noteId == task.noteId && it.samples > 0L }))
         val old = if (materialFileExists(path(task.taskId))) read(task.taskId) else null
         if (old != null) {
             require(old.binding == binding && old.noteId == task.noteId && old.versionId == task.versionId &&
@@ -115,6 +123,8 @@ class NoteAsrTaskStore(private val root: File) {
             task = task,
             segments = if (segmentIdentityChanged) emptyList() else old.segments,
             segmentsComplete = if (segmentIdentityChanged) false else old.segmentsComplete,
+            sourceRecordings = material?.recordings?.map { it.sourceSnapshot() } ?: old.sourceRecordings,
+            sourceRecordingsComplete = material != null || old.sourceRecordingsComplete,
             localPhase = NoteAsrIntentPhase.Accepted,
             pendingRetry = old.pendingRetry?.takeIf { it.expectedRevision == task.revision },
             lastProblem = null,
@@ -126,6 +136,7 @@ class NoteAsrTaskStore(private val root: File) {
             sourceTitle = material?.document?.title.orEmpty(),
             versionRevision = material?.document?.revision,
             sourceRecordings = material?.recordings.orEmpty().map { it.sourceSnapshot() },
+            sourceRecordingsComplete = material != null,
             totalSamples = task.totalSamples,
             sampleRate = task.sampleRate,
             serverIdentity = binding.serverIdentity,
@@ -212,6 +223,8 @@ class NoteAsrTaskStore(private val root: File) {
             record.destinationLanguages.all { it.isNotBlank() })
         require(record.sourceRecordings.map { it.id }.distinct().size == record.sourceRecordings.size)
         require(record.sourceRecordings.all { validNoteId(it.id) && it.samples >= 0 && it.recordingSegments > 0 })
+        require(!record.sourceRecordingsComplete ||
+            (record.sourceRecordings.isNotEmpty() && record.sourceRecordings.all { it.samples > 0L }))
         require(record.segments.size <= 5_000 && record.segments.map { it.index }.distinct().size == record.segments.size)
         require(record.segments.all { it.index >= 0 && it.samples >= 0 })
         require(!record.segmentsComplete || record.task != null)

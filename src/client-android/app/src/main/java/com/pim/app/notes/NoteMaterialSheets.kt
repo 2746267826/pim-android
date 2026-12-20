@@ -78,7 +78,7 @@ internal fun NoteMaterialsSheet(
                             ) {
                                 Icon(Icons.Default.GraphicEq, null)
                                 Spacer(Modifier.width(d.spaceSmall))
-                                Text("逐段转写")
+                                Text("录音转写")
                             }
                             Text(
                                 "转写是独立的收费与第三方发送操作，需另外核对目标并明确同意。",
@@ -135,7 +135,7 @@ internal fun NoteRecordingsSheet(
             contentPadding = PaddingValues(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceLarge)) {
             item {
                 Text("本篇录音", style = MaterialTheme.typography.titleLarge)
-                Text("每条录音显示一个播放器，内部文件边界不单独展示。逐段转写会先显示当前账号的实际 ASR 目标并单独征求同意；上传材料本身不会发送给模型。",
+                Text("每条录音显示一个播放器，内部文件边界不单独展示。录音转写会先显示当前账号的实际 ASR 目标并单独征求同意；上传材料本身不会发送给模型。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (orderedSessions.isEmpty()) Text("还没有录音，关闭面板后点击左下角开始。", Modifier.padding(top = d.spaceLarge))

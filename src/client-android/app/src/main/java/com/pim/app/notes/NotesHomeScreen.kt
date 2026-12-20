@@ -138,6 +138,17 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             state = asr,
             currentTarget = target,
             initialVersionId = null,
+            onOpenTask = { task ->
+                context.startActivity(
+                    NativeNotesActivity.intent(
+                        context,
+                        task.noteId,
+                        fromLibrary = true,
+                        initialAsr = true,
+                        initialAsrTaskId = task.taskId,
+                    ),
+                )
+            },
             onDismiss = { showAsr = false },
             actions = asrActions,
         )

@@ -354,8 +354,12 @@ internal fun NoteAsrTaskRecord.syncedPlaybackIdentity(recordingId: String): Stri
     listOf(serverIdentity, ownerId, noteId, versionId, recordingId).joinToString("\u0000")
 
 fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> {
-    val hasCompleteSourceMap = sourceRecordingsComplete && sourceRecordings.isNotEmpty() &&
+    val sourceMapIsDistinct = sourceRecordings.isNotEmpty() &&
         sourceRecordings.map { it.id }.distinct().size == sourceRecordings.size
+    val legacySourceMapCoversTaskSamples = sourceRecordings.all { it.samples > 0L } &&
+        sourceRecordings.sumOf { it.samples } == effectiveTotalSamples
+    val hasCompleteSourceMap = sourceMapIsDistinct &&
+        (sourceRecordingsComplete || legacySourceMapCoversTaskSamples)
     return segments.groupBy { it.recordingId }
         .map { (recordingId, items) ->
             val ordered = items.sortedBy { it.index }

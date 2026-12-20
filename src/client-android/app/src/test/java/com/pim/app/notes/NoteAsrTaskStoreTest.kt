@@ -266,6 +266,15 @@ class NoteAsrTaskStoreTest {
         val missing = task.copy(segments = segments).recordingGroups()
         assertEquals(listOf("录音 aaaaaaaa", "录音 bbbbbbbb"), missing.map { it.label })
 
+        val completeLegacy = task.copy(
+            sourceRecordings = listOf(
+                NoteAsrRecordingSource(firstId, 1L, 1, 96_000L),
+                NoteAsrRecordingSource(secondId, 2L, 1, 96_000L),
+            ),
+            segments = segments,
+        ).recordingGroups()
+        assertEquals(listOf("录音 1", "录音 2"), completeLegacy.map { it.label })
+
         val partial = task.copy(
             sourceRecordings = listOf(NoteAsrRecordingSource(secondId, 2L, 1, 60 * 16_000L)),
             segments = segments,

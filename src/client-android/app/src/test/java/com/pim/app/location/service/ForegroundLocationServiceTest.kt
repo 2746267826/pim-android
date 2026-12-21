@@ -10,9 +10,9 @@ import android.location.LocationManager
 import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.android.gms.location.Priority
 import com.pim.app.TestPimApp
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.app.mobile.usage.UsageAccessChecker
 import com.pim.app.permissions.PermissionStatusRepository
 import com.pim.app.data.AppDatabase
@@ -75,7 +75,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -98,15 +101,25 @@ import okhttp3.RequestBody
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class ForegroundLocationServiceTest {
+    @get:org.junit.Rule
+    val workManagerRule = WorkManagerTestRule()
+
+    private val workerJob = SupervisorJob()
+    private val workerScope = CoroutineScope(workerJob + Dispatchers.Default)
     private val cacheDirs = mutableListOf<java.io.File>()
     private val databases = mutableListOf<AppDatabase>()
 
     @org.junit.After
     fun cleanUp() {
-        cacheDirs.forEach { it.deleteRecursively() }
-        cacheDirs.clear()
-        databases.forEach { it.close() }
-        databases.clear()
+        // The singleton coordinator and sprint controller normally outlive the
+        // service. Finish their jobs before Room and Robolectric are torn down.
+        workerJob.cancel()
+        try {
+            if (!workerJob.isCompleted) idleUntil { workerJob.isCompleted }
+        } finally {
+            cacheDirs.forEach { it.deleteRecursively() }
+            databases.forEach { it.close() }
+        }
     }
 
     private fun emptyQueueStatusRepo(
@@ -208,6 +221,7 @@ class ForegroundLocationServiceTest {
             ledger = harness.sprintLedger,
             trackingSettingsStore = settingsStore
         )
+        sprintController.testScope = workerScope
         locationSprintRuntime = LocationSprintRuntime(
             controller = sprintController,
             operations = operations
@@ -636,7 +650,7 @@ class ForegroundLocationServiceTest {
     @Test
     fun syncWhilePausedPreservesResumeNotificationAndShowsResult() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
 
         val prefs = context.getSharedPreferences("fg_sync_paused_test", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
@@ -706,7 +720,7 @@ class ForegroundLocationServiceTest {
     @LooperMode(LooperMode.Mode.PAUSED)
     fun syncFromNewServiceAfterPauseMustNotShowPowerSavingTransientState() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
 
         val prefs = context.getSharedPreferences("fg_transient_free_sync", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
@@ -774,7 +788,7 @@ class ForegroundLocationServiceTest {
     @Test
     fun syncAfterPauseOnSameInstancePreservesResumeNotification() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
 
         val prefs = context.getSharedPreferences("fg_same_instance_pause_sync", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
@@ -948,7 +962,7 @@ class ForegroundLocationServiceTest {
     @Test
     fun syncAfterStopDoesNotLeaveNotification() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
 
         val prefs = context.getSharedPreferences("fg_stop_then_sync", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
@@ -1447,6 +1461,10 @@ class ForegroundLocationServiceTest {
         assertEquals(fix.latitude, harness.coordinator.streamState.value.latestFix!!.latitude, 0.0)
         assertTrue(harness.coordinator.isAutomaticStreamActive())
         service.onDestroy()
+        assertFalse(
+            "unexpected service destruction must stop its automatic stream",
+            harness.coordinator.isAutomaticStreamActive()
+        )
     }
 
     @Test
@@ -1845,7 +1863,7 @@ class ForegroundLocationServiceTest {
     @LooperMode(LooperMode.Mode.PAUSED)
     fun manualSyncFinallyStopsUnconditionallyDespiteNewerStartId() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
         val store = trackingStore("fg_sync_unconditional_", enabled = false)
         val service = buildService(trackingStore = store)
         service.mobileSyncScheduler = MobileSyncScheduler(context, store)
@@ -2731,7 +2749,7 @@ class ForegroundLocationServiceTest {
     @LooperMode(LooperMode.Mode.PAUSED)
     fun manualSyncTeardownPreservesExternalActiveManualSession() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
         val harness = newHarness()
         val store = trackingStore("fg_sync_preserve_ext_", enabled = false)
 
@@ -2776,7 +2794,7 @@ class ForegroundLocationServiceTest {
     @LooperMode(LooperMode.Mode.PAUSED)
     fun sameInstanceManualSyncMustNotRetireOwnedActiveManualSession() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
         val harness = newHarness()
         val store = trackingStore("fg_sync_preserve_owned_", enabled = false)
 
@@ -2824,7 +2842,7 @@ class ForegroundLocationServiceTest {
     @LooperMode(LooperMode.Mode.PAUSED)
     fun syncOnlyInstanceDestroyPreservesExternalAutomaticSessionAndNotification() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
         val harness = newHarness()
         val store = trackingStore("fg_sync_only_destroy_", enabled = true)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -2922,10 +2940,12 @@ class ForegroundLocationServiceTest {
         harness.runner.emitStreamCandidate(
             freshFastSnapshot(0L)
         )
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L)
 
         assertEquals(2_500L, harness.runner.lastStreamRequest!!.intervalMillis)
+        assertNotNull(service.passiveLocationCoordinator.activeProcessorForTest())
         service.onDestroy()
+        assertNull(service.passiveLocationCoordinator.activeProcessorForTest())
     }
 
     @Test
@@ -2950,7 +2970,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3002,7 +3022,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3037,11 +3057,12 @@ class ForegroundLocationServiceTest {
         idleUntil { !ForegroundLocationService.runtimeState.value.highSpeedActive }
         assertFalse(ForegroundLocationService.runtimeState.value.highSpeedActive)
         assertEquals(30_000L, ForegroundLocationService.runtimeState.value.requestIntervalMillis)
+        awaitStreamRegistration(harness, intervalMillis = 30_000L)
 
         // Recovery window: high-speed locations re-enter without waiting for normal 180s cadence.
         shadowOf(Looper.getMainLooper()).idleFor(2_500L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(80_000L, base).copy(timeMillis = base + 95_000L))
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L)
         repeat(12) { index ->
             shadowOf(Looper.getMainLooper()).idleFor(2_500L, TimeUnit.MILLISECONDS)
             harness.runner.emitStreamCandidate(freshFastSnapshot(82_500L + index * 2_500L, base).copy(
@@ -3074,7 +3095,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3113,7 +3134,7 @@ class ForegroundLocationServiceTest {
         val base = System.currentTimeMillis()
         val fast = freshFastSnapshot(0L, base)
         harness.runner.emitStreamCandidate(fast)
-        idleUntil { harness.coordinator.streamState.value.requestIntervalMillis == 2_500L }
+        awaitStreamRegistration(harness, intervalMillis = 2_500L)
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
         harness.runner.emitStreamCandidate(freshFastSnapshot(4_000L, base))
         shadowOf(Looper.getMainLooper()).idleFor(4_000L, TimeUnit.MILLISECONDS)
@@ -3136,6 +3157,15 @@ class ForegroundLocationServiceTest {
             speedMetersPerSecond = 9f,
             elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
         )
+
+    private fun awaitStreamRegistration(harness: CoordinatorHarness, intervalMillis: Long) {
+        // startStreamJob publishes the new state before runner.stream installs
+        // its callback. A fix sent to the previous generation is discarded.
+        idleUntil {
+            harness.coordinator.streamState.value.requestIntervalMillis == intervalMillis &&
+                harness.runner.lastStreamRequest?.intervalMillis == intervalMillis
+        }
+    }
 
     @Test
     @LooperMode(LooperMode.Mode.PAUSED)
@@ -3464,7 +3494,7 @@ class ForegroundLocationServiceTest {
     }
 
 
-    class CoordinatorHarness(
+    private inner class CoordinatorHarness(
         var prerequisiteResult: LocationPrerequisiteResult = LocationPrerequisiteResult.Ready
     ) {
         val runner = ControllableRunner()
@@ -3495,7 +3525,7 @@ class ForegroundLocationServiceTest {
             },
             json = Json { ignoreUnknownKeys = true },
             trackingSettingsStore = trackingSettingsStore
-        )
+        ).also { it.testScope = workerScope }
         private val stateField = LocationAcquisitionCoordinator::class.java
             .getDeclaredField("_state")
             .apply { isAccessible = true }

@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -158,7 +159,9 @@ class A10ListStateAcceptanceTest {
             !notes.state.value.refreshFailure?.reason.isNullOrBlank(),
         )
         val reason = checkNotNull(notes.state.value.refreshFailure?.reason)
-        compose.onNodeWithText(reason, substring = true).assertExists()
+        compose.onNode(
+            hasText(reason, substring = true) and hasAnyAncestor(hasTestTag("notes-refresh-error")),
+        ).assertExists()
         val failureLog = readLogcat("PimNoteRead")
         assertTrue(
             "刷新失败原因应写入可回查日志，实际：$failureLog",

@@ -1,6 +1,10 @@
 package com.pim.app.notes
 
 import com.pim.app.TestPimApp
+import com.pim.app.recording.RecordingChunk
+import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingProblem
+import com.pim.app.recording.RecordingSession
 import com.pim.core.contract.AiAsrDestinationConsent
 import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.contract.NoteAsrAttemptDto
@@ -208,32 +212,142 @@ class NoteAsrTaskStoreTest {
         assertEquals(base.modelRevision, endpointChanged.modelRevision)
     }
 
-    @Test fun userRecordingGroupsKeepInternalChunkIndexesAndSampleOffsetsVisible() {
+    @Test fun userRecordingGroupsFollowTheFixedSourceOrderWhenTimelineDiffers() {
         val store = store()
         val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
         store.update(intent.taskId) {
-            it.copy(sourceRecordings = listOf(NoteAsrRecordingSource(
+            it.copy(sourceRecordingsComplete = true, sourceRecordings = listOf(NoteAsrRecordingSource(
                 id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                 createdAtMillis = 1,
                 recordingSegments = 1,
                 samples = 120 * 16_000L,
+            ), NoteAsrRecordingSource(
+                id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                createdAtMillis = 2,
+                recordingSegments = 1,
+                samples = 60 * 16_000L,
             )))
         }
         store.importRemote(task(intent.taskId, "Running", completedSegments = 2, completedSamples = 96_000), binding, "alice", null)
         store.mergeSegments(
             intent.taskId,
             listOf(
-                segment(0, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Succeeded", "A0", timeline = 0),
-                segment(1, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Succeeded", "A1", timeline = 60 * 16_000L),
-                segment(2, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Failed", null, timeline = 120 * 16_000L),
+                segment(0, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Succeeded", "A0", timeline = 120 * 16_000L),
+                segment(1, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Succeeded", "A1", timeline = 180 * 16_000L),
+                segment(2, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Failed", null, timeline = 0).copy(
+                    chunkIndex = 0,
+                    recordingOffsetSamples = 0L,
+                    sourceOffsetSamples = 0L,
+                    sourcePath = "recordings/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/s0001-c000001.wav",
+                ),
             ),
             expectedTotal = 3,
         )
         val groups = store.read(intent.taskId).recordingGroups()
         assertEquals(2, groups.size)
         assertEquals("录音 1", groups[0].label)
+        assertEquals("录音 2", groups[1].label)
+        assertEquals("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", groups[0].recordingId)
         assertEquals(listOf(0, 1), groups[0].items.map { it.index })
-        assertEquals(60 * 16_000L, groups[0].items[1].timelineOffsetSamples)
+        assertEquals("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", groups[1].recordingId)
+        assertEquals(180 * 16_000L, groups[0].items[1].timelineOffsetSamples)
+        assertEquals(60 * 16_000L, groups[0].items[1].recordingOffsetSamples)
+    }
+
+    @Test fun legacyTasksWithMissingOrPartialSourceMappingsUseRecordingIdFallbacks() {
+        val task = store().createIntent(source, null, binding, "alice", destination, "auto")
+        val firstId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val secondId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        val segments = listOf(
+            segment(0, firstId, "Succeeded", "first", timeline = 0L),
+            segment(1, secondId, "Succeeded", "second", timeline = 60 * 16_000L),
+        )
+
+        val missing = task.copy(segments = segments).recordingGroups()
+        assertEquals(listOf("录音 aaaaaaaa", "录音 bbbbbbbb"), missing.map { it.label })
+
+        val completeLegacy = task.copy(
+            sourceRecordings = listOf(
+                NoteAsrRecordingSource(firstId, 1L, 1, 96_000L),
+                NoteAsrRecordingSource(secondId, 2L, 1, 96_000L),
+            ),
+            segments = segments,
+        ).recordingGroups()
+        assertEquals(listOf("录音 1", "录音 2"), completeLegacy.map { it.label })
+
+        val partial = task.copy(
+            sourceRecordings = listOf(NoteAsrRecordingSource(secondId, 2L, 1, 60 * 16_000L)),
+            segments = segments,
+        ).recordingGroups()
+        assertEquals(listOf("录音 aaaaaaaa", "录音 bbbbbbbb"), partial.map { it.label })
+
+        val partialRecord = task.copy(
+            sourceRecordings = listOf(NoteAsrRecordingSource(secondId, 2L, 1, 60 * 16_000L)),
+            segments = segments,
+        )
+        assertTrue(partialRecord.canPlaySegment(segments.first().copy(
+            recordingOffsetSamples = 100_000L,
+            samples = 1_000L,
+        )))
+    }
+
+    @Test fun c17PlaybackRequiresTheExactLocalRecordingIdentityAndAValidSampleRange() {
+        val store = store()
+        val recordingId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val totalSamples = 120 * 16_000L
+        val intent = store.createIntent(
+            source.copy(recordings = 1, totalSamples = totalSamples),
+            null,
+            binding,
+            "alice",
+            destination,
+            "auto",
+        )
+        store.update(intent.taskId) { record ->
+            record.copy(sourceRecordingsComplete = true, sourceRecordings = listOf(NoteAsrRecordingSource(
+                id = recordingId,
+                createdAtMillis = 1_000L,
+                recordingSegments = 2,
+                samples = totalSamples,
+            )))
+        }
+        val record = store.read(intent.taskId)
+        val session = RecordingSession(
+            id = recordingId,
+            createdAtMillis = 1_000L,
+            phase = RecordingPhase.Completed,
+            chunks = listOf(
+                RecordingChunk(segment = 1, index = 1, samples = 60 * 16_000L),
+                RecordingChunk(segment = 2, index = 1, samples = 60 * 16_000L),
+            ),
+            noteId = record.noteId,
+        )
+        val validSegment = segment(0, recordingId, "Succeeded", "text").copy(
+            recordingOffsetSamples = 60 * 16_000L,
+            samples = 30 * 16_000L,
+        )
+
+        assertEquals(session, record.playbackSessionFor(recordingId, listOf(session)))
+        assertTrue(record.canPlaySegment(validSegment))
+        assertNull(record.playbackSessionFor(recordingId, listOf(session.copy(noteId = otherOwner))))
+        assertNull(record.playbackSessionFor(recordingId, listOf(session.copy(
+            chunks = listOf(
+                RecordingChunk(segment = 1, index = 1, samples = totalSamples - 1),
+                RecordingChunk(segment = 2, index = 1, samples = 0),
+            ),
+        ))))
+        assertNull(record.playbackSessionFor(recordingId, listOf(session.copy(
+            chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = totalSamples)),
+        ))))
+        assertNull(record.playbackSessionFor(recordingId, listOf(session.copy(createdAtMillis = 999L))))
+        assertNull(record.playbackSessionFor(recordingId, listOf(session.copy(
+            id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        ))))
+        assertNull(record.playbackSessionFor(recordingId, listOf(session.copy(problem = RecordingProblem.Damaged))))
+        assertNull(record.copy(sampleRate = 8_000).playbackSessionFor(recordingId, listOf(session)))
+        assertFalse(record.canPlaySegment(validSegment.copy(recordingOffsetSamples = totalSamples)))
+        assertFalse(record.canPlaySegment(validSegment.copy(recordingOffsetSamples = -1L)))
+        assertFalse(record.canPlaySegment(validSegment.copy(samples = totalSamples + 1)))
     }
 
     @Test fun retrySelectionExcludesSucceededQueuedAndRunningChunks() {

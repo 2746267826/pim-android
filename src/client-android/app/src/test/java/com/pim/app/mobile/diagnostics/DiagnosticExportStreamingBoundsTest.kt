@@ -102,6 +102,36 @@ class DiagnosticExportStreamingBoundsTest {
     }
 
     @Test
+    fun logsRemovedAfterSnapshotAreOmittedFromBothZipAndManifest() = runTest {
+        val missing = "mobile-2026-10-30.jsonl"
+        val retained = "mobile-2026-10-29.jsonl"
+        writeLog(missing, buildLogLines("missing", 1, 12))
+        writeLog(retained, buildLogLines("retained", 1, 12))
+        writeLog("mobile-2026-10-28.jsonl", "")
+        val repo = createRepo(
+            maxLineBytes = 512,
+            maxFileBytes = 4096,
+            maxTotalBytes = 8192,
+            afterLogSnapshot = { check(File(logDir, missing).delete()) }
+        )
+
+        val result = repo.export(includeRecentLocations = false)
+
+        assertTrue(result.isPartial)
+        ZipFile(result.file).use { zip ->
+            val names = zip.entries().asSequence().map { it.name }.sorted().toList()
+            assertEquals(listOf("logs/$retained"), names.filter { it.startsWith("logs/") })
+            val manifest = JSONObject(zip.readEntry("manifest.json"))
+            val entries = manifest.getJSONArray("entries")
+            assertEquals(names, (0 until entries.length()).map { entries.getString(it) })
+            val omitted = manifest.getJSONObject("logExport").getJSONArray("omittedFiles")
+            assertEquals(1, omitted.length())
+            assertEquals("logs/$missing", omitted.getJSONObject(0).getString("name"))
+            assertEquals("missing-file", omitted.getJSONObject(0).getString("reason"))
+        }
+    }
+
+    @Test
     fun oversizedAndIncompleteLinesNeverExportRawPrefixOrSuffix() = runTest {
         val secretPrefix = "Bearer " + "S".repeat(200)
         val content = """{"message":"$secretPrefix tail-secret"}""" + "\n" +

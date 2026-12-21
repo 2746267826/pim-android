@@ -2,8 +2,9 @@ package com.pim.app
 
 import android.Manifest
 import android.content.Context
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
-import androidx.work.testing.WorkManagerTestInitHelper
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.app.data.AppDatabase
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.mobile.sync.MobileSyncScheduler
@@ -26,9 +27,13 @@ import com.pim.core.network.ApiService
 import com.pim.core.settings.ServerSettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -46,6 +51,9 @@ import okhttp3.RequestBody
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class UpdateCheckViewModelTest {
+    @get:org.junit.Rule
+    val workManagerRule = WorkManagerTestRule()
+
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var context: Context
 
@@ -53,7 +61,7 @@ class UpdateCheckViewModelTest {
     fun setUp() {
         Dispatchers.setMain(mainDispatcher)
         context = ApplicationProvider.getApplicationContext()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
     }
 
     @After
@@ -64,9 +72,15 @@ class UpdateCheckViewModelTest {
     @Test
     fun `hasUpdate only compares N`() {
         val vm = createViewModel()
-        assertTrue(vm.isNewer("2026.08.9", "2026.08.10"))
-        assertFalse(vm.isNewer("2026.08.10", "2026.08.9"))
-        assertFalse(vm.isNewer("2026.08.12+android.1", "2026.08.12-pr.5"))
+        try {
+            assertTrue(vm.isNewer("2026.08.9", "2026.08.10"))
+            assertFalse(vm.isNewer("2026.08.10", "2026.08.9"))
+            assertFalse(vm.isNewer("2026.08.12+android.1", "2026.08.12-pr.5"))
+        } finally {
+            runBlocking {
+                withTimeout(10_000L) { vm.viewModelScope.coroutineContext.job.cancelAndJoin() }
+            }
+        }
     }
 
     private fun createViewModel(): SettingsViewModel {

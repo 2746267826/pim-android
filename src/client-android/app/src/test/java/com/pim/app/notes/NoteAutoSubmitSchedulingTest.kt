@@ -8,8 +8,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.pim.app.TestPimApp
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.BoundUploadSession
@@ -27,6 +27,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class NoteAutoSubmitSchedulingTest {
+    @get:org.junit.Rule
+    val workManagerRule = WorkManagerTestRule()
+
     private lateinit var workManager: WorkManager
     private val versionId = "33333333-3333-4333-8333-333333333333"
     private val otherVersionId = "44444444-4444-4444-8444-444444444444"
@@ -49,7 +52,7 @@ class NoteAutoSubmitSchedulingTest {
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("native_note_upload_preferences", Context.MODE_PRIVATE).edit().clear().commit()
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
         workManager = WorkManager.getInstance(context)
     }
 

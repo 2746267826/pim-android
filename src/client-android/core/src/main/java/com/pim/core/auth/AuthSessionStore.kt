@@ -12,18 +12,26 @@ data class AuthSessionSnapshot(
     val tokens: AuthTokens?,
     val serverIdentity: String? = null,
     val ownerId: String? = null,
-    val ownerName: String? = null
+    val ownerName: String? = null,
+    /** Opaque persisted login identity, retained across token refresh. */
+    val sessionIdentity: String? = null
 )
 
 interface AuthSessionStore {
     fun snapshot(): AuthSessionSnapshot
 
-    /** Monotonic identity epoch used to reject work captured for an earlier account or server. */
+    /** Process-local identity epoch used by in-process work captured for an earlier session. */
     fun sessionIdentityGeneration(): Long = 0L
 
     /** Implementations with concurrent identity changes must serialize this check and commit. */
     fun runIfIdentityGeneration(expected: Long, commit: () -> Boolean): Boolean {
         if (sessionIdentityGeneration() != expected) return false
+        return commit()
+    }
+
+    /** Session identity survives process recreation and changes on every new login. */
+    fun runIfSessionIdentity(expected: String, commit: () -> Boolean): Boolean {
+        if (snapshot().sessionIdentity != expected) return false
         return commit()
     }
 

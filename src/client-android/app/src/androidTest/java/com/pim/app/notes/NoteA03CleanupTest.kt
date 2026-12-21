@@ -43,7 +43,7 @@ class NoteA03CleanupTest {
         compose.onNodeWithText("笔记").assertDoesNotExist()
         compose.onNodeWithText("1 篇记录，保存在这台设备").assertDoesNotExist()
         compose.onNodeWithText(
-            "笔记和原始材料保存在本机。上传只保存固定材料；逐段转写需单独核对 ASR 目标并明确同意。",
+            "笔记和原始材料保存在本机。上传只保存固定材料；录音转写需单独核对 ASR 目标并明确同意。",
         ).assertDoesNotExist()
         compose.onNodeWithTag("note-upload-${job.id}").assertDoesNotExist()
 

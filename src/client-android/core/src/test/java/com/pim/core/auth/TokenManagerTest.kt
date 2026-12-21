@@ -8,6 +8,7 @@ import com.pim.core.network.AuthRefreshCoordinator
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,17 +76,15 @@ class TokenManagerTest {
         val firstOwnerGeneration = manager.sessionIdentityGeneration()
         assertTrue(firstOwnerGeneration > initialGeneration)
 
-        assertTrue(
-            manager.saveOwned(
-                "access-refreshed",
-                "refresh-refreshed",
-                3_000L,
-                "https://pim.example",
-                ownerA,
-                "alice",
-            )
-        )
+        val firstSession = manager.snapshot()
+        assertTrue(manager.saveRefreshed(
+            firstSession,
+            AuthTokens("access-refreshed", "refresh-refreshed", 3_000L),
+            ownerA,
+            "alice",
+        ))
         assertEquals(firstOwnerGeneration, manager.sessionIdentityGeneration())
+        assertEquals(firstSession.sessionIdentity, manager.snapshot().sessionIdentity)
 
         assertTrue(
             manager.saveOwned(
@@ -141,6 +140,69 @@ class TokenManagerTest {
 
         assertNull(manager.accessToken())
         assertNull(manager.refreshToken())
+    }
+
+    @Test
+    fun sessionIdentitySurvivesManagerReconstructionAndChangesAfterSameOwnerRelogin() {
+        val preferences = InMemorySharedPreferences()
+        val factory = FakeSecurePreferencesFactory(preferences)
+        val firstManager = TokenManager(factory, nowMillis = { 1_000L })
+        val ownerId = "11111111-1111-4111-8111-111111111111"
+
+        assertTrue(firstManager.saveOwned(
+            "access-a", "refresh-a", 4_000L, "https://pim.example", ownerId, "alice"
+        ))
+        val firstIdentity = requireNotNull(firstManager.snapshot().sessionIdentity)
+        val firstGeneration = firstManager.sessionIdentityGeneration()
+        assertEquals(firstIdentity, TokenManager(factory, nowMillis = { 1_000L }).snapshot().sessionIdentity)
+
+        assertTrue(firstManager.clear())
+        assertTrue(firstManager.saveOwned(
+            "access-b", "refresh-b", 5_000L, "https://pim.example", ownerId, "alice"
+        ))
+
+        val secondIdentity = requireNotNull(firstManager.snapshot().sessionIdentity)
+        assertNotEquals(firstIdentity, secondIdentity)
+        assertTrue(firstManager.sessionIdentityGeneration() > firstGeneration)
+        assertEquals(secondIdentity, TokenManager(factory, nowMillis = { 1_000L }).snapshot().sessionIdentity)
+    }
+
+    @Test
+    fun stalePersistedSessionIdentityCannotCommitAfterSameOwnerRelogin() {
+        val manager = manager(nowMillis = 1_000L)
+        val ownerId = "11111111-1111-4111-8111-111111111111"
+        assertTrue(manager.saveOwned("access-a", "refresh-a", 4_000L, "https://pim.example", ownerId, "alice"))
+        val staleIdentity = requireNotNull(manager.snapshot().sessionIdentity)
+
+        assertTrue(manager.clear())
+        assertTrue(manager.saveOwned("access-b", "refresh-b", 5_000L, "https://pim.example", ownerId, "alice"))
+        var commitRan = false
+
+        assertFalse(manager.runIfSessionIdentity(staleIdentity) {
+            commitRan = true
+            true
+        })
+        assertFalse(commitRan)
+    }
+
+    @Test
+    fun existingEncryptedSessionWithoutSessionIdentityMigratesToStableIdentity() {
+        val preferences = InMemorySharedPreferences().apply {
+            edit()
+                .putString("access_token", "legacy-access")
+                .putString("refresh_token", "legacy-refresh")
+                .putLong("expires_at", Long.MAX_VALUE)
+                .putString("server_identity", "https://pim.example")
+                .putString("owner_id", "11111111-1111-4111-8111-111111111111")
+                .commit()
+        }
+        val factory = FakeSecurePreferencesFactory(preferences)
+
+        val firstIdentity = requireNotNull(
+            TokenManager(factory, nowMillis = { 1_000L }).snapshot().sessionIdentity
+        )
+
+        assertEquals(firstIdentity, TokenManager(factory, nowMillis = { 1_000L }).snapshot().sessionIdentity)
     }
 
     @Test
@@ -395,12 +457,14 @@ class TokenManagerTest {
         assertFalse(coordinator.refreshIfExpired("https://pim.example"))
         assertNull(manager.snapshot().tokens)
         assertTrue(manager.saveOwned("access-a", "refresh-a", 1_500L, "https://pim.example", a, "alice"))
+        val sessionIdentity = manager.snapshot().sessionIdentity
         val valid = AuthRefreshCoordinator(manager, AuthRefreshOperation { _, _ ->
             AuthRefreshResult.Success(AuthTokens("new-a", "new-ra", 5_000L), a, "alice")
         }, nowMillis = { 2_000L })
         assertTrue(valid.refreshIfExpired("https://pim.example"))
         assertEquals(a, manager.snapshot().ownerId)
         assertEquals("new-a", manager.accessToken())
+        assertEquals("Refresh keeps the same authenticated session identity", sessionIdentity, manager.snapshot().sessionIdentity)
     }
 
     private fun manager(nowMillis: Long): TokenManager {

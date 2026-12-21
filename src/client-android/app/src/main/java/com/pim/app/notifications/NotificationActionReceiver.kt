@@ -3,23 +3,32 @@ package com.pim.app.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.work.WorkManager
 import com.pim.app.location.acquisition.LocationAcquisitionCoordinator
 import com.pim.app.location.liveupdate.LocationLiveUpdateNotificationRenderer
 import com.pim.app.location.liveupdate.LocationLiveUpdatePublisher
 import com.pim.app.location.service.ForegroundLocationController
+import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.permissions.PermissionStatusRepository
 import com.pim.app.settings.TrackingSettingsStore
 import com.pim.app.ui.shell.PimShellActivity
-import com.pim.core.network.ApiClientProvider
+import com.pim.core.auth.AuthSessionStore
+import com.pim.core.contract.EndpointNotificationActionRequest
+import com.pim.core.network.BoundUploadSession
+import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class NotificationActionReceiver : BroadcastReceiver() {
-    @Inject lateinit var apiClientProvider: ApiClientProvider
+    @Inject lateinit var sessions: AuthSessionStore
+    @Inject lateinit var settings: ServerSettingsStore
+    @Inject lateinit var logs: StructuredLogRepository
     @Inject lateinit var permissionStatusRepository: PermissionStatusRepository
     @Inject lateinit var trackingSettingsStore: TrackingSettingsStore
     @Inject lateinit var foregroundLocationController: ForegroundLocationController
@@ -76,23 +85,17 @@ class NotificationActionReceiver : BroadcastReceiver() {
         )
 
         when (route) {
-            NotificationRoute.ExecuteOnline -> {
-                val pending = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        EndpointNotificationActionDispatcher(apiClientProvider.apiService()).execute(
-                            deviceId = notificationDeviceId(intent),
-                            action = action,
-                            riskLevel = riskLevel,
-                            confirmationId = confirmationId,
-                            relatedObjectType = relatedObjectType,
-                            relatedObjectId = relatedObjectId
-                        )
-                    } finally {
-                        pending.finish()
-                    }
-                }
-            }
+            NotificationRoute.ExecuteOnline -> enqueueAction(
+                context.applicationContext,
+                notificationDeviceId(intent),
+                EndpointNotificationActionRequest(
+                    action = action,
+                    riskLevel = riskLevel,
+                    confirmationId = confirmationId,
+                    relatedObjectType = relatedObjectType,
+                    relatedObjectId = relatedObjectId
+                )
+            )
             is NotificationRoute.OpenDetail -> {
                 context.startActivity(
                     PimShellActivity.intentFor(context, route.detailUrl)
@@ -104,6 +107,41 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     PimShellActivity.intentFor(context, "/endpoint-shell")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
+            }
+        }
+    }
+
+    private fun enqueueAction(context: Context, deviceId: String, request: EndpointNotificationActionRequest) {
+        // Capture the target at broadcast receipt. Never resolve a delayed action against a later login.
+        val generation = sessions.sessionIdentityGeneration()
+        val session = sessions.snapshot()
+        val sessionIdentity = session.sessionIdentity
+        val ownerId = session.ownerId
+        val origin = settings.getServerBinding()?.identity
+        val authenticated = session.tokens != null && sessionIdentity != null &&
+            session.serverIdentity == origin &&
+            sessions.sessionIdentityGeneration() == generation
+
+        // Android can serialize manifest broadcasts to this process until finish(). Only keep
+        // the broadcast open for the handoff, so an unrelated action can run during a slow POST.
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                if (!authenticated || ownerId == null || origin == null || sessionIdentity == null) {
+                    logs.warn(NotificationActionWorker.TAG, "Notification action has no matching signed-in owner")
+                    return@launch
+                }
+                val work = NotificationActionWorker.request(
+                    BoundUploadSession(origin, ownerId), sessionIdentity, deviceId, request
+                )
+                WorkManager.getInstance(context).enqueue(work).result.get(5, TimeUnit.SECONDS)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                val reason = (failure.cause ?: failure).javaClass.simpleName
+                logs.warn(NotificationActionWorker.TAG, "Notification handoff not confirmed ($reason)")
+            } finally {
+                pending.finish()
             }
         }
     }

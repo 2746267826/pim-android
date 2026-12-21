@@ -6,6 +6,10 @@ import com.pim.core.contract.NoteAsrSourceDto
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.network.BoundUploadSession
+import com.pim.app.recording.RecordingProblem
+import com.pim.app.recording.RecordingChunk
+import com.pim.app.recording.RecordingPolicy
+import com.pim.app.recording.RecordingSession
 import kotlinx.serialization.Serializable
 
 /** Local submission state. Server task phase remains a separate wire value from the generated contract. */
@@ -55,6 +59,7 @@ data class NoteAsrTaskRecord(
     val versionIsCurrent: Boolean? = null,
     val versionHasConflict: Boolean? = null,
     val sourceRecordings: List<NoteAsrRecordingSource> = emptyList(),
+    val sourceRecordingsComplete: Boolean = false,
     val totalSamples: Long,
     val sampleRate: Int = NOTE_ASR_SAMPLE_RATE,
     val serverIdentity: String,
@@ -162,15 +167,15 @@ fun NoteAsrTaskRecord.listPresentation(currentTarget: NoteUploadTarget?): NoteAs
         )
     } else {
         NoteAsrTaskListPresentation(
-            title = sourceTitle.ifBlank { "固定版本 ${versionId.take(8)}" },
-            subtitle = "TaskId ${taskId.take(8)} · ${ownerName.ifBlank { ownerId.take(8) }}",
+            title = sourceTitle.ifBlank { "录音转写" },
+            subtitle = if (task != null) "服务器转写任务" else "本机保留，待服务器核对",
             showProgress = task != null,
         )
     }
 
 /** Returns the cached source title only for the exact owner/server binding. */
 fun NoteAsrTaskRecord.detailSourceTitle(currentTarget: NoteUploadTarget?): String? =
-    if (isBoundTo(currentTarget)) sourceTitle.ifBlank { "固定版本 ${versionId.take(8)}" } else null
+    if (isBoundTo(currentTarget)) sourceTitle.ifBlank { "录音转写" } else null
 
 enum class NoteAsrStatus {
     VerificationPending,
@@ -247,15 +252,15 @@ fun NoteAsrTaskRecord.statusView(currentTarget: NoteUploadTarget?): NoteAsrStatu
         "Succeeded" -> NoteAsrStatus.Succeeded
         else -> NoteAsrStatus.Unknown
     }
-    val coverage = "${remote.completedSegments}/${remote.totalSegments} 片成功 · " +
-        "${asrDuration(remote.completedSamples, remote.sampleRate)}/${asrDuration(remote.totalSamples, remote.sampleRate)} 样本覆盖"
+    val coverage = "${remote.completedSegments}/${remote.totalSegments} 个片段成功 · " +
+        "${asrDuration(remote.completedSamples, remote.sampleRate)}/${asrDuration(remote.totalSamples, remote.sampleRate)}"
     val detail = when (status) {
         NoteAsrStatus.Queued -> "$coverage；已排队，尚无模型结果。"
         NoteAsrStatus.Running -> "$coverage；后台正在逐片处理。"
-        NoteAsrStatus.Stopped -> "$coverage；停止不撤销已发送调用，成功片文字继续保留。"
+        NoteAsrStatus.Stopped -> "$coverage；停止不撤销已发送调用，成功文字继续保留。"
         NoteAsrStatus.NeedsAttention -> "$coverage；${remote.failedSegments} 片失败、未确认或被阻止，不能视为整篇完成。"
         NoteAsrStatus.Succeeded -> when {
-            !segmentsComplete -> "$coverage；服务器标记成功，但逐段文字尚未全部加载，不能确认全篇完整。"
+            !segmentsComplete -> "$coverage；服务器标记成功，但录音转写尚未全部加载，不能确认全篇完整。"
             segments.any { it.status == "Succeeded" && it.transcript.isNullOrBlank() } ->
                 "$coverage；有 ${segments.count { it.status == "Succeeded" && it.transcript.isNullOrBlank() }} 片空文字，请试听，不视为完整结果。"
             segments.any { it.status != "Succeeded" } -> "$coverage；逐段状态与总状态不一致，请核对缺口。"
@@ -270,8 +275,8 @@ fun NoteAsrTaskRecord.statusView(currentTarget: NoteUploadTarget?): NoteAsrStatu
 
 private fun phaseLabel(status: NoteAsrStatus, wire: String): String = when (status) {
     NoteAsrStatus.Queued -> "已排队"
-    NoteAsrStatus.Running -> "逐段处理中"
-    NoteAsrStatus.Stopped -> "已停止，保留成功片"
+    NoteAsrStatus.Running -> "正在转写"
+    NoteAsrStatus.Stopped -> "已停止，保留成功文字"
     NoteAsrStatus.NeedsAttention -> "存在失败或未确认片段"
     NoteAsrStatus.Succeeded -> if (wire == "Succeeded") "服务器标记成功" else wire
     NoteAsrStatus.Unknown -> "状态未知：$wire"
@@ -299,18 +304,90 @@ data class NoteAsrRecordingGroup(
     val items: List<NoteAsrSegmentDto>,
 )
 
-fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> =
-    segments.groupBy { it.recordingId }
+internal fun NoteAsrRecordingSource.matchesSession(session: RecordingSession, noteId: String): Boolean =
+    id == session.id &&
+        session.samples > 0L &&
+        session.noteId == noteId &&
+        createdAtMillis == session.createdAtMillis &&
+        recordingSegments == session.chunks.map { it.segment }.distinct().size.coerceAtLeast(1) &&
+        samples == session.samples &&
+        session.problem != RecordingProblem.Damaged
+
+internal fun NoteAsrTaskRecord.playbackSessionFor(
+    recordingId: String,
+    sessions: List<RecordingSession>,
+): RecordingSession? {
+    if (effectiveSampleRate != RecordingPolicy.SAMPLE_RATE) return null
+    val source = sourceRecordings.singleOrNull { it.id == recordingId } ?: return null
+    return sessions.singleOrNull { source.matchesSession(it, noteId) }
+}
+
+internal fun NoteAsrTaskRecord.canPlaySegment(segment: NoteAsrSegmentDto): Boolean {
+    val offset = segment.recordingOffsetSamples
+    val samples = segment.samples
+    val sourceSamples = if (sourceRecordingsComplete) {
+        sourceRecordings.singleOrNull { it.id == segment.recordingId }?.samples ?: return false
+    } else {
+        effectiveTotalSamples
+    }
+    return sourceSamples > 0L && offset >= 0L && samples > 0L && samples <= sourceSamples &&
+        offset < sourceSamples && offset <= sourceSamples - samples
+}
+
+internal fun NoteAsrTaskRecord.syncedPlaybackPlaceholder(
+    recordingId: String,
+    coveredSamples: Long,
+): RecordingSession? {
+    val source = sourceRecordings.singleOrNull { it.id == recordingId }
+    val samples = coveredSamples.takeIf { it > 0L } ?: source?.samples ?: 0L
+    if (samples <= 0L) return null
+    return RecordingSession(
+        id = recordingId,
+        createdAtMillis = source?.createdAtMillis ?: 0L,
+        phase = com.pim.app.recording.RecordingPhase.Completed,
+        chunks = listOf(RecordingChunk(segment = 1, index = 1, samples = samples)),
+        noteId = noteId,
+    )
+}
+
+internal fun NoteAsrTaskRecord.syncedPlaybackIdentity(recordingId: String): String =
+    listOf(serverIdentity, ownerId, noteId, versionId, recordingId).joinToString("\u0000")
+
+fun NoteAsrTaskRecord.recordingGroups(): List<NoteAsrRecordingGroup> {
+    val sourceMapIsDistinct = sourceRecordings.isNotEmpty() &&
+        sourceRecordings.map { it.id }.distinct().size == sourceRecordings.size
+    val legacySourceMapCoversTaskSamples = sourceRecordings.all { it.samples > 0L } &&
+        sourceRecordings.sumOf { it.samples } == effectiveTotalSamples
+    val hasCompleteSourceMap = sourceMapIsDistinct &&
+        (sourceRecordingsComplete || legacySourceMapCoversTaskSamples)
+    return segments.groupBy { it.recordingId }
         .map { (recordingId, items) ->
             val ordered = items.sortedBy { it.index }
-            val sourceIndex = sourceRecordings.indexOfFirst { it.id == recordingId }
-            NoteAsrRecordingGroup(
-                recordingId = recordingId,
-                label = if (sourceIndex >= 0) "录音 ${sourceIndex + 1}" else "录音 ${recordingId.take(8)}",
-                items = ordered,
-            )
+            val sourceIndex = if (hasCompleteSourceMap) {
+                sourceRecordings.indexOfFirst { it.id == recordingId }
+            } else {
+                -1
+            }
+            Triple(recordingId, sourceIndex, ordered)
         }
-        .sortedBy { group -> group.items.minOfOrNull { it.timelineOffsetSamples } ?: Long.MAX_VALUE }
+        .sortedWith(
+            compareBy<Triple<String, Int, List<NoteAsrSegmentDto>>> { (_, sourceIndex, _) ->
+                sourceIndex.takeIf { it >= 0 } ?: Int.MAX_VALUE
+            }.thenBy { (_, _, items) ->
+                items.minOfOrNull { it.timelineOffsetSamples } ?: Long.MAX_VALUE
+            },
+        )
+        .let { orderedGroups ->
+            orderedGroups.map { (recordingId, sourceIndex, items) ->
+                val label = if (sourceIndex >= 0) {
+                    "录音 ${sourceIndex + 1}"
+                } else {
+                    "录音 ${recordingId.take(8)}"
+                }
+                NoteAsrRecordingGroup(recordingId = recordingId, label = label, items = items)
+            }
+        }
+}
 
 fun asrDuration(samples: Long, sampleRate: Int = NOTE_ASR_SAMPLE_RATE): String {
     require(sampleRate > 0)

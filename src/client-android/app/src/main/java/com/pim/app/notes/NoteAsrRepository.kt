@@ -9,7 +9,11 @@ import com.pim.core.network.UploadSessionChangedException
 import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -24,7 +28,7 @@ import retrofit2.HttpException
 
 @Singleton
 class NoteAsrRepository @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val clients: ApiClientProvider,
     private val sessions: TokenManager,
     private val settings: ServerSettingsStore,
@@ -192,6 +196,78 @@ class NoteAsrRepository @Inject constructor(
             publish(message = describe(error, "读取逐段结果"))
         } finally {
             mutableState.update { it.copy(segmentsLoadingTaskId = null) }
+        }
+    }
+
+    internal suspend fun prepareSyncedPlayback(
+        record: NoteAsrTaskRecord,
+        recordingId: String,
+        scope: kotlinx.coroutines.CoroutineScope,
+    ): NoteAsrSyncedPlayback = withContext(Dispatchers.IO) {
+        val expected = targetFor(record)
+        val response = clients.noteUploadApiService(expected.binding).getNoteMaterialVersion(record.versionId)
+        requirePlaybackTargetCurrent(record, expected)
+        if (response.code != 0) {
+            throw IOException(response.message.ifBlank { "读取固定录音版本失败" })
+        }
+        val material = response.data ?: throw IOException(response.message.ifBlank { "读取固定录音版本失败" })
+        val plan = NoteAsrPlaybackPlan.from(record, recordingId, material)
+        val cacheRoot = File(context.cacheDir, "note-asr-playback-" + UUID.randomUUID().toString())
+        plan.source(cacheRoot, scope) { asset, destination ->
+            downloadPlaybackAsset(record, expected, asset, destination)
+        }
+    }
+
+    private suspend fun downloadPlaybackAsset(
+        record: NoteAsrTaskRecord,
+        expected: NoteUploadTarget,
+        asset: com.pim.app.recording.SyncedRecordingAudioAsset,
+        destination: File,
+    ) {
+        requirePlaybackTargetCurrent(record, expected)
+        val response = clients.noteUploadApiService(expected.binding)
+            .downloadNoteMaterialFile(record.versionId, asset.fileIndex)
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw IOException("读取已同步录音失败 (" + response.code().toString() + ")")
+        }
+        val body = response.body() ?: throw IOException("已同步录音内容为空")
+        body.use { content ->
+            val declaredLength = content.contentLength()
+            require(declaredLength < 0L || declaredLength == asset.sizeBytes) { "已同步录音长度与固定材料不符" }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            destination.parentFile?.let { parent ->
+                if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
+                    throw IOException("无法准备录音临时缓存")
+                }
+            }
+            content.byteStream().use { input ->
+                FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= asset.sizeBytes) { "已同步录音超出固定材料长度" }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            val actualDigest = digest.digest().joinToString("") { "%02x".format(it) }
+            require(total == asset.sizeBytes && actualDigest == asset.sha256) {
+                "已同步录音身份、长度或摘要校验失败"
+            }
+        }
+        requirePlaybackTargetCurrent(record, expected)
+    }
+
+    private fun requirePlaybackTargetCurrent(record: NoteAsrTaskRecord, expected: NoteUploadTarget) {
+        val current = target() ?: throw UploadSessionChangedException()
+        if (current.binding != record.binding || current.binding != expected.binding ||
+            current.generation != expected.generation) {
+            throw UploadSessionChangedException()
         }
     }
 

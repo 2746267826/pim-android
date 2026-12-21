@@ -67,14 +67,20 @@ class ApiClientProvider @Inject constructor(
     fun noteSearchApiService(binding: BoundUploadSession): ApiService =
         boundUploadApiService(binding, BoundUploadRoute.NoteSearch)
 
+    fun notificationActionApiService(binding: BoundUploadSession, sessionIdentity: String): ApiService =
+        boundUploadApiService(binding, BoundUploadRoute.NotificationAction, sessionIdentity = sessionIdentity)
+
     private fun boundUploadApiService(
         binding: BoundUploadSession,
         route: BoundUploadRoute,
-        usageResponseObserver: MobileUsageResponseObserver? = null
+        usageResponseObserver: MobileUsageResponseObserver? = null,
+        identityGeneration: Long? = null,
+        sessionIdentity: String? = null
     ): ApiService {
         val client = okHttpClient.newBuilder().apply {
             // It must run before AuthInterceptor so identity is checked at every actual header attachment/retry.
-            interceptors().add(0, BoundUploadTagInterceptor(binding, route))
+            interceptors().add(0, BoundUploadTagInterceptor(binding, route, identityGeneration, sessionIdentity))
+            if (route == BoundUploadRoute.NotificationAction) retryOnConnectionFailure(false)
             if (usageResponseObserver != null) {
                 interceptors().add(0, MobileUsageResponseInterceptor(usageResponseObserver))
             }

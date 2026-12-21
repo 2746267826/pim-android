@@ -10,9 +10,10 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.room.Room
 import com.pim.app.TestPimApp
+import com.pim.app.data.AppDatabase
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.schedule.ScheduleCacheStore
 import com.pim.app.schedule.ScheduleCacheWindow
@@ -82,9 +83,13 @@ import okhttp3.RequestBody
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
 class SettingsServerMutationTest {
+    @get:org.junit.Rule
+    val workManagerRule = WorkManagerTestRule()
+
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var context: Context
     private val cacheDirs = mutableListOf<File>()
+    private val keepAliveDatabases = mutableListOf<AppDatabase>()
     private val viewModelJobs = mutableListOf<Job>()
     // 双服夹具（仅双服两条用例使用）：两台独立 MockWebServer 提供真实完整地址 A/B。
     private var dualServerA: MockWebServer? = null
@@ -105,7 +110,7 @@ class SettingsServerMutationTest {
         Dispatchers.setMain(mainDispatcher)
         val application = ApplicationProvider.getApplicationContext<Application>()
         context = application
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.initialize(context)
         shadowOf(application).grantPermissions(
             Manifest.permission.POST_NOTIFICATIONS,
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -132,6 +137,7 @@ class SettingsServerMutationTest {
             dualServerA = null
             dualServerB = null
             Dispatchers.resetMain()
+            keepAliveDatabases.forEach { it.close() }
             cacheDirs.forEach { it.deleteRecursively() }
             cacheDirs.clear()
         }
@@ -1542,8 +1548,9 @@ class SettingsServerMutationTest {
         // SettingsScreen 正式入口另需 KeepAlive/EventMute 两个 ViewModel：
         // 用真实类 + 本地替身装配（只读本地状态），不经 Hilt，保证 Robolectric 下可渲染。
         val keepAliveStore = com.pim.app.keepalive.KeepAliveSettingsStore(context)
-        val keepDb = androidx.room.Room.inMemoryDatabaseBuilder(context, com.pim.app.data.AppDatabase::class.java)
+        val keepDb = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries().build()
+        keepAliveDatabases += keepDb
         cacheDirs.add(File(context.cacheDir, "keepalive-duald-test"))
         val keepLedger = com.pim.app.keepalive.KeepAliveLedger(keepDb.forensicEventDao(), structuredLogRepository)
         val keepNotifications = com.pim.app.keepalive.KeepAliveTestDoubles.notifications()

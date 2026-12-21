@@ -539,6 +539,7 @@ class NoteAsrTaskStoreTest {
         destination = destination,
         failedSegments = if (phase == "NeedsAttention") 1 else 0,
         inputSha256 = "a".repeat(64),
+        isCanonicalInitial = false,
         language = "auto",
         manifestSha256 = "b".repeat(64),
         noteId = source.noteId,

@@ -133,6 +133,7 @@ class NoteAsrPlaybackAssetsTest {
             destination = destination,
             failedSegments = 0,
             inputSha256 = inputDigest,
+            isCanonicalInitial = false,
             language = "auto",
             manifestSha256 = manifestDigest,
             noteId = snapshot.noteId,

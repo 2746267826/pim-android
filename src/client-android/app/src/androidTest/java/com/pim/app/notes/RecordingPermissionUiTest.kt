@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.pim.app.recording.RecordingPermissionSetting
+import com.pim.app.recording.RecordingPlaybackState
 import com.pim.app.recording.RecordingChunk
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingProblem

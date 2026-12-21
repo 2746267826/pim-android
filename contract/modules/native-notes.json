@@ -743,6 +743,11 @@
           "backgroundProcessingAvailable": {
             "type": "boolean"
           },
+          "canonicalInitialTaskId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "completedSamples": {
             "format": "int64",
             "type": "integer"
@@ -774,6 +779,9 @@
           },
           "inputSha256": {
             "type": "string"
+          },
+          "isCanonicalInitial": {
+            "type": "boolean"
           },
           "language": {
             "type": "string"
@@ -837,6 +845,7 @@
           "createdAt",
           "failedSegments",
           "inputSha256",
+          "isCanonicalInitial",
           "language",
           "manifestSha256",
           "noteId",
@@ -1398,6 +1407,14 @@
         ],
         "type": "object"
       },
+      "NoteDerivedStepDisplayKind": {
+        "enum": [
+          "ImageEvidence",
+          "RecordSynthesis",
+          "AnalysisSynthesis"
+        ],
+        "type": "string"
+      },
       "NoteDerivedStepDto": {
         "additionalProperties": false,
         "properties": {
@@ -1407,11 +1424,17 @@
             },
             "type": "array"
           },
+          "dependsOn": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "key": {
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/NoteDerivedStepKind"
+            "$ref": "#/components/schemas/NoteDerivedStepDisplayKind"
           },
           "status": {
             "type": "string"
@@ -1419,19 +1442,12 @@
         },
         "required": [
           "attempts",
+          "dependsOn",
           "key",
           "kind",
           "status"
         ],
         "type": "object"
-      },
-      "NoteDerivedStepKind": {
-        "enum": [
-          "ImageEvidence",
-          "RecordSynthesis",
-          "AnalysisSynthesis"
-        ],
-        "type": "string"
       },
       "NoteDerivedStepsDto": {
         "additionalProperties": false,
@@ -1508,6 +1524,11 @@
           "backgroundProcessingAvailable": {
             "type": "boolean"
           },
+          "canonicalInitialTaskId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "coverage": {
             "$ref": "#/components/schemas/NoteDerivedCoverageDto"
           },
@@ -1520,6 +1541,9 @@
           },
           "inputSha256": {
             "type": "string"
+          },
+          "isCanonicalInitial": {
+            "type": "boolean"
           },
           "issues": {
             "items": {
@@ -1572,6 +1596,7 @@
           "createdAt",
           "destination",
           "inputSha256",
+          "isCanonicalInitial",
           "issues",
           "manifestSha256",
           "noteId",
@@ -2086,6 +2111,67 @@
         ],
         "type": "object"
       },
+      "NoteProcessingAuthorizationDto": {
+        "additionalProperties": false,
+        "properties": {
+          "authorizationRevision": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "costNotice": {
+            "type": "string"
+          },
+          "materialScope": {
+            "type": "string"
+          },
+          "materialScopeText": {
+            "type": "string"
+          },
+          "possibleCharge": {
+            "type": "boolean"
+          },
+          "possibleChargeAcknowledged": {
+            "type": "boolean"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "purposeText": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "standingAuthorizationRevision": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/NoteProcessingTargetDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "authorizationRevision",
+          "confirmed",
+          "costNotice",
+          "materialScope",
+          "materialScopeText",
+          "possibleCharge",
+          "possibleChargeAcknowledged",
+          "purpose",
+          "purposeText",
+          "source",
+          "targets"
+        ],
+        "type": "object"
+      },
       "NoteProcessingChainDto": {
         "additionalProperties": false,
         "properties": {
@@ -2233,6 +2319,15 @@
           "asr": {
             "$ref": "#/components/schemas/NoteProcessingChainDto"
           },
+          "authorization": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoteProcessingAuthorizationDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
           "autoProcessingEnabled": {
             "type": "boolean"
           },
@@ -2332,6 +2427,73 @@
           "code",
           "message",
           "timestamp"
+        ],
+        "type": "object"
+      },
+      "NoteProcessingTargetDto": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "nullable": true,
+            "type": "string"
+          },
+          "executionMode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteProcessingTaskKind"
+          },
+          "model": {
+            "nullable": true,
+            "type": "string"
+          },
+          "modelId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "modelName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "modelRevision": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "paid": {
+            "type": "boolean"
+          },
+          "presetId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "presetVersion": {
+            "nullable": true,
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "route": {
+            "nullable": true,
+            "type": "string"
+          },
+          "routeConfigRevision": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "routeConsentVersion": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "paid",
+          "required"
         ],
         "type": "object"
       },

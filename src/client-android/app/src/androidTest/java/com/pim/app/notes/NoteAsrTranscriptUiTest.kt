@@ -167,6 +167,7 @@ class NoteAsrTranscriptUiTest {
         createdAt = "2026-12-20T00:00:00Z",
         failedSegments = 1,
         inputSha256 = "a".repeat(64),
+        isCanonicalInitial = false,
         language = "auto",
         manifestSha256 = "b".repeat(64),
         noteId = noteId,

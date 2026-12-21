@@ -121,7 +121,7 @@ class RecordingPermissionUiTest {
         assertEquals(RecordingPermissionSetting.RecordingChannelSettings, settings)
     }
 
-    @Test fun recordingRejectionKeepsTheEditedNoteAndDoesNotCreateARecording() {
+    @Test fun missingMicrophonePermissionKeepsTheEditedNoteAndShowsPermissionGuidance() {
         val document = NoteDocument.create()
             .withTitle("C18 拒绝后仍保留的笔记")
             .withBlocks(listOf(markdownBlock("录音拒绝后仍应保留的编辑内容")))

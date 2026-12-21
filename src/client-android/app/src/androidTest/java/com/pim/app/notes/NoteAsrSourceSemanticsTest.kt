@@ -129,6 +129,7 @@ class NoteAsrSourceSemanticsTest {
                 createdAt = "2026-12-01T00:00:00Z",
                 failedSegments = 0,
                 inputSha256 = "input",
+                isCanonicalInitial = false,
                 language = "auto",
                 manifestSha256 = "manifest",
                 noteId = noteId,

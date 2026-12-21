@@ -57,15 +57,14 @@ clear_app_data() {
   return 0
 }
 
-read_package_pid() {
-  local package="$1"
-  local output
-  local remote_command="pidof '$package' 2>/dev/null; status=\$?; if [ \"\$status\" -eq 1 ]; then exit 0; fi; exit \"\$status\""
-  if ! output=$(adb_bounded "$ADB_PROBE_TIMEOUT_SECONDS" shell sh -c "$remote_command"); then
-    return 1
-  fi
-  output="${output//$'\r'/}"
-  printf '%s' "${output%%[[:space:]]*}"
+read_process_table() {
+  adb_bounded "$ADB_PROBE_TIMEOUT_SECONDS" shell ps -A -o PID,NAME
+}
+
+process_table_contains_pid() {
+  local process_table="$1"
+  local pid="$2"
+  printf '%s\n' "$process_table" | awk -v expected_pid="$pid" '$1 == expected_pid { found = 1 } END { exit !found }'
 }
 
 pull_file() {
@@ -212,12 +211,25 @@ else
 fi
 
 if [ "$SEED_STARTED" -eq 1 ]; then
+  PID_BEFORE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pid"])' "$SEED_MARKER" 2>/dev/null || true)
   PID_BEFORE_VALID=1
-  if ! PID_BEFORE=$(read_package_pid com.pim.app); then
+  if [[ ! "$PID_BEFORE" =~ ^[0-9]+$ ]]; then
     PID_BEFORE=""
     PID_BEFORE_VALID=0
-    record "cold-start PID-before query failed or timed out"
+    record "cold-start seed marker did not contain a valid process PID"
     collect_stage_diagnostics cold-start-pid-before
+    FAIL=1
+    SEED_READY=0
+  elif ! PROCESS_TABLE_BEFORE=$(read_process_table); then
+    PID_BEFORE_VALID=0
+    record "cold-start process-table query failed or timed out"
+    collect_stage_diagnostics cold-start-pid-before
+    FAIL=1
+    SEED_READY=0
+  elif ! process_table_contains_pid "$PROCESS_TABLE_BEFORE" "$PID_BEFORE"; then
+    PID_BEFORE_VALID=0
+    record "cold-start seed PID $PID_BEFORE was absent before force-stop"
+    record "cold-start process table: $(tr '\n' ';' <<< "$PROCESS_TABLE_BEFORE")"
     FAIL=1
     SEED_READY=0
   fi
@@ -238,31 +250,28 @@ if [ "$SEED_STARTED" -eq 1 ]; then
   cat "$EVIDENCE/cold-start-seed-instrument.txt" >> "$EVIDENCE/run.log" 2>/dev/null || true
 
   PID_AFTER_VALID=1
-  if ! PID_AFTER=$(read_package_pid com.pim.app); then
-    PID_AFTER=""
-    PID_AFTER_VALID=0
-    record "cold-start PID-after query failed or timed out"
-    collect_stage_diagnostics cold-start-pid-after
-    FAIL=1
-    SEED_READY=0
-  fi
+  PID_AFTER="$PID_BEFORE"
   for _ in $(seq 1 15); do
     [ "$PID_AFTER_VALID" -eq 1 ] || break
     [ -z "$PID_AFTER" ] && break
     sleep 1
-    if ! PID_AFTER=$(read_package_pid com.pim.app); then
-      PID_AFTER=""
+    if ! PROCESS_TABLE_AFTER=$(read_process_table); then
       PID_AFTER_VALID=0
-      record "cold-start PID-after retry query failed or timed out"
+      record "cold-start process-table query after force-stop failed or timed out"
       collect_stage_diagnostics cold-start-pid-after
       FAIL=1
       SEED_READY=0
+      break
+    fi
+    if ! process_table_contains_pid "$PROCESS_TABLE_AFTER" "$PID_BEFORE"; then
+      PID_AFTER=""
       break
     fi
   done
   record "pid-after-force-stop=${PID_AFTER:-<empty>}"
   {
     echo "pid-after-force-stop=${PID_AFTER:-<empty>}"
+    printf '%s\n' "${PROCESS_TABLE_AFTER:-process-table query unavailable}"
     adb_bounded "$ADB_COMMAND_TIMEOUT_SECONDS" logcat -d -t 500 | grep -E 'Force stopping com\.pim\.app|am_proc_died|com\.pim\.app.*died' || true
   } > "$EVIDENCE/process-after-force-stop.txt"
   if [ "$PID_BEFORE_VALID" -ne 1 ] || [ "$PID_AFTER_VALID" -ne 1 ] || [ -z "$PID_BEFORE" ] || [ -n "$PID_AFTER" ]; then

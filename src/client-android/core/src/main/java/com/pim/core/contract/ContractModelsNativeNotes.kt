@@ -237,6 +237,7 @@ data class NoteAsrSourcesSnapshotDtoApiResponse(
 data class NoteAsrTaskDto(
     val attemptId: String? = null,
     val backgroundProcessingAvailable: Boolean? = null,
+    val canonicalInitialTaskId: String? = null,
     val completedSamples: Long,
     val completedSegments: Int,
     val createdAt: String,
@@ -244,6 +245,7 @@ data class NoteAsrTaskDto(
     val executionMode: String? = null,
     val failedSegments: Int,
     val inputSha256: String,
+    val isCanonicalInitial: Boolean,
     val language: String,
     val manifestSha256: String,
     val noteId: String,
@@ -426,19 +428,11 @@ data class NoteDerivedMutationDtoApiResponse(
     val timestamp: String,
 )
 
-@Serializable
-data class NoteDerivedStepDto(
-    val attempts: List<NoteDerivedAttemptDto>,
-    val key: String,
-    val kind: NoteDerivedStepKind,
-    val status: String,
-)
-
 /**
- * 契约枚举 `NoteDerivedStepKind`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ * 契约枚举 `NoteDerivedStepDisplayKind`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
  */
 @Serializable
-enum class NoteDerivedStepKind {
+enum class NoteDerivedStepDisplayKind {
     @SerialName("ImageEvidence")
     IMAGEEVIDENCE,
     @SerialName("RecordSynthesis")
@@ -446,6 +440,15 @@ enum class NoteDerivedStepKind {
     @SerialName("AnalysisSynthesis")
     ANALYSISSYNTHESIS,
 }
+
+@Serializable
+data class NoteDerivedStepDto(
+    val attempts: List<NoteDerivedAttemptDto>,
+    val dependsOn: List<String>,
+    val key: String,
+    val kind: NoteDerivedStepDisplayKind,
+    val status: String,
+)
 
 @Serializable
 data class NoteDerivedStepsDto(
@@ -469,10 +472,12 @@ data class NoteDerivedTaskDto(
     val asrTaskId: String? = null,
     val awaitingAsr: Boolean? = null,
     val backgroundProcessingAvailable: Boolean? = null,
+    val canonicalInitialTaskId: String? = null,
     val coverage: NoteDerivedCoverageDto,
     val createdAt: String,
     val destination: NoteDerivedGenerationConsent,
     val inputSha256: String,
+    val isCanonicalInitial: Boolean,
     val issues: List<NoteDerivedIssueDto>,
     val manifestSha256: String,
     val noteId: String,
@@ -632,6 +637,22 @@ data class NoteProcessingArtifactDto(
 )
 
 @Serializable
+data class NoteProcessingAuthorizationDto(
+    val authorizationRevision: String,
+    val confirmed: Boolean,
+    val costNotice: String,
+    val materialScope: String,
+    val materialScopeText: String,
+    val possibleCharge: Boolean,
+    val possibleChargeAcknowledged: Boolean,
+    val purpose: String,
+    val purposeText: String,
+    val source: String,
+    val standingAuthorizationRevision: String? = null,
+    val targets: List<NoteProcessingTargetDto>,
+)
+
+@Serializable
 data class NoteProcessingChainDto(
     val completedItems: Int,
     val errors: List<String>,
@@ -710,6 +731,7 @@ enum class NoteProcessingState {
 data class NoteProcessingStatusDto(
     val artifacts: List<NoteProcessingArtifactDto>,
     val asr: NoteProcessingChainDto,
+    val authorization: NoteProcessingAuthorizationDto? = null,
     val autoProcessingEnabled: Boolean,
     val autoStarted: Boolean,
     val createdAt: String,
@@ -734,6 +756,24 @@ data class NoteProcessingStatusDtoApiResponse(
     val data: NoteProcessingStatusDto? = null,
     val message: String,
     val timestamp: String,
+)
+
+@Serializable
+data class NoteProcessingTargetDto(
+    val endpoint: String? = null,
+    val executionMode: String? = null,
+    val kind: NoteProcessingTaskKind,
+    val model: String? = null,
+    val modelId: String? = null,
+    val modelName: String? = null,
+    val modelRevision: String? = null,
+    val paid: Boolean,
+    val presetId: String? = null,
+    val presetVersion: String? = null,
+    val required: Boolean,
+    val route: String? = null,
+    val routeConfigRevision: String? = null,
+    val routeConsentVersion: String? = null,
 )
 
 /**

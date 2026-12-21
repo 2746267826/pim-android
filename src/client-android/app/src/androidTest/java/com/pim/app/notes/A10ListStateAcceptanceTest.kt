@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -114,9 +115,10 @@ class A10ListStateAcceptanceTest {
         }
         runBlocking { notes.reload() }
         compose.waitUntil(30_000) {
-            notes.state.value.entries.count { it.id in ids } == 12 &&
-                compose.onAllNodes(hasTestTag("note-open-${ids.last()}")).fetchSemanticsNodes().isNotEmpty()
+            notes.state.value.entries.count { it.id in ids } == 12
         }
+        compose.waitForIdle()
+        compose.onNodeWithTag("note-open-${ids.last()}").assertExists()
         val orderBefore = notes.state.value.entries.map { it.id }.filter { it in ids }
         assertEquals("长列表应完整读回", 12, orderBefore.size)
         val documentsBefore = notes.state.value.documents
@@ -134,9 +136,8 @@ class A10ListStateAcceptanceTest {
         compose.waitUntil(30_000) {
             notes.state.value.readFailures.count { it.scope == NoteLibraryReadScope.Refresh } == 1
         }
-        compose.waitUntil(30_000) {
-            compose.onAllNodes(hasTestTag("notes-refresh-error")).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("notes-refresh-error").assertExists()
         assertEquals(orderBefore, notes.state.value.entries.map { it.id }.filter { it in ids })
         assertEquals(documentsBefore, notes.state.value.documents)
         assertEquals("第一次失败后不得改变首个可见行", anchor, composedRowIds().first())
@@ -151,15 +152,16 @@ class A10ListStateAcceptanceTest {
         compose.waitUntil(30_000) {
             notes.state.value.readFailures.count { it.scope == NoteLibraryReadScope.Refresh } == 2
         }
+        compose.waitForIdle()
         assertEquals(2, notes.state.value.refreshFailure?.attempt)
         assertTrue(
             "刷新失败必须保留可核对的失败原因，实际：${notes.state.value.refreshFailure?.reason}",
             !notes.state.value.refreshFailure?.reason.isNullOrBlank(),
         )
         val reason = checkNotNull(notes.state.value.refreshFailure?.reason)
-        compose.waitUntil(30_000) {
-            compose.onAllNodes(hasText(reason, substring = true)).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.onNode(
+            hasText(reason, substring = true) and hasAnyAncestor(hasTestTag("notes-refresh-error")),
+        ).assertExists()
         val failureLog = readLogcat("PimNoteRead")
         assertTrue(
             "刷新失败原因应写入可回查日志，实际：$failureLog",

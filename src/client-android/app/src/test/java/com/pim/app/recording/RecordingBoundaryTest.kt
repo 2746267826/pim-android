@@ -80,6 +80,55 @@ class RecordingBoundaryTest {
         assertNull(shadowOf(app).nextStartedService)
     }
 
+    @Test fun globalNotificationSwitchBlocksContinuationBeforeLaunchingTheService() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val app = activity.application
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        RecordingNotifications.createChannel(app)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        shadowOf(manager).setNotificationsEnabled(false)
+
+        assertEquals(
+            RecordingProblem.Notifications,
+            RecordingController.continueInterrupted(activity, "00000000-0000-4000-8000-000000000002"),
+        )
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test fun notificationPermissionDenialBlocksContinuationBeforeLaunchingTheService() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val app = activity.application
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        RecordingNotifications.createChannel(app)
+
+        assertEquals(
+            RecordingProblem.Notifications,
+            RecordingController.continueInterrupted(activity, "00000000-0000-4000-8000-000000000003"),
+        )
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test fun disabledRecordingChannelBlocksContinuationBeforeLaunchingTheService() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val app = activity.application
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        RecordingNotifications.createChannel(app)
+        app.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            android.app.NotificationChannel(
+                RecordingNotifications.CHANNEL,
+                "录音状态",
+                NotificationManager.IMPORTANCE_NONE,
+            )
+        )
+
+        assertEquals(
+            RecordingProblem.NotificationChannel,
+            RecordingController.continueInterrupted(activity, "00000000-0000-4000-8000-000000000004"),
+        )
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
     @Test fun disabledRecordingChannelBlocksRecordingService() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val app = activity.application
@@ -121,6 +170,24 @@ class RecordingBoundaryTest {
         assertFalse(RecordingPermissionsInspector.inspect(app).canStart)
     }
 
+    @Test
+    @Config(sdk = [32])
+    fun preAndroid13DoesNotReportAMissingRuntimeNotificationPermission() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        RecordingNotifications.createChannel(app)
+
+        val permissions = RecordingPermissionsInspector.inspect(app)
+
+        assertFalse(permissions.notificationPermissionRequired)
+        assertTrue(permissions.notificationPermissionGranted)
+        assertTrue(permissions.canStart)
+        assertEquals(
+            listOf(Manifest.permission.RECORD_AUDIO),
+            permissions.runtimePermissionsToRequest(32).toList(),
+        )
+    }
+
     @Test fun missingPrerequisitesAreNamedInUserFacingOrder() {
         val permissions = RecordingPermissions(
             microphoneGranted = false,
@@ -131,6 +198,21 @@ class RecordingBoundaryTest {
         assertEquals(listOf("麦克风权限", "通知权限", "录音状态通知渠道"), permissions.missingLabels)
         assertFalse(permissions.canStart)
         assertTrue(permissions.canRequest)
+    }
+
+    @Test fun everyIndependentNotificationConditionIsNamedWhenSeveralAreMissing() {
+        val permissions = RecordingPermissions(
+            microphoneGranted = false,
+            notificationPermissionGranted = false,
+            notificationsEnabled = false,
+            channelEnabled = false,
+        )
+
+        assertEquals(
+            listOf("麦克风权限", "通知权限", "系统通知总开关", "录音状态通知渠道"),
+            permissions.missingLabels,
+        )
+        assertTrue(permissions.message.contains("系统通知总开关"))
     }
 
     @Test fun notificationContainsTruthfulPauseStateAndNoSessionIdentityInVisibleText() {

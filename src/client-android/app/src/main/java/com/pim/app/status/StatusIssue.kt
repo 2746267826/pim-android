@@ -4,6 +4,7 @@ import com.pim.app.location.PolicyTransitionWriteFailure
 import com.pim.app.location.quality.LocationQualityGate
 import com.pim.app.schedule.ScheduleCacheFreshness
 import com.pim.app.location.service.ForegroundLocationRuntimeState
+import com.pim.app.recording.RecordingPermissions
 
 enum class StatusSeverity {
     Info,
@@ -386,7 +387,9 @@ data class PermissionStatusSnapshot(
     /** P04：权限存在但被系统限制时的用户可读原因，例如仅允许大致位置。 */
     val restrictedPermissions: Map<CollectionPermissionKind, String> = emptyMap(),
     /** P04：系统权限查询本身失败；不能把它伪装成“未授权”。 */
-    val failedPermissionChecks: Set<CollectionPermissionKind> = emptySet()
+    val failedPermissionChecks: Set<CollectionPermissionKind> = emptySet(),
+    /** C18：录音专用门槛，与持续采集权限清单分开展示和判定。 */
+    val recordingPermissions: RecordingPermissions? = null
 )
 
 data class ApiConnectionSnapshot(

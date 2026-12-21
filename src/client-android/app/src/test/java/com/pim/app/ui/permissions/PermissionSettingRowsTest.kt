@@ -1,12 +1,54 @@
 package com.pim.app.ui.permissions
 
 import com.pim.app.status.PermissionStatusSnapshot
+import com.pim.app.recording.RecordingPermissions
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PermissionSettingRowsTest {
+    @Test
+    fun recordingPermissionsAreListedAsSeparateHardGatesWithStableOrder() {
+        val snapshot = allGrantedSnapshot().copy(
+            recordingPermissions = RecordingPermissions(
+                microphoneGranted = false,
+                notificationPermissionGranted = false,
+                notificationsEnabled = false,
+                channelEnabled = false,
+            )
+        )
+
+        val rows = permissionSettingRows(snapshot)
+        val recordingRows = rows.drop(7)
+
+        assertEquals(4, recordingRows.size)
+        assertEquals(
+            listOf(
+                "recording-microphone-missing",
+                "recording-notification-permission-missing",
+                "recording-notifications-disabled",
+                "recording-channel-disabled",
+            ),
+            recordingRows.map { it.issueCode },
+        )
+        assertEquals(listOf("麦克风权限", "通知运行时权限", "应用通知总开关", "录音状态通知渠道"), recordingRows.map { it.title })
+        assertTrue(recordingRows.all { it.isHardBlock && it.requirementLabel == "录音必需" })
+        assertTrue(recordingRows.all { it.sectionTitle == "录音权限" && !it.granted })
+    }
+
+    @Test
+    fun preAndroid13RecordingRowsDoNotPretendThereIsARuntimeNotificationPermission() {
+        val rows = recordingPermissionRows(
+            RecordingPermissions(notificationPermissionRequired = false, notificationPermissionGranted = true)
+        )
+
+        assertEquals(3, rows.size)
+        assertTrue(rows.none { it.issueCode == "recording-notification-permission-missing" })
+        assertNotNull(rows.single { it.issueCode == "recording-channel-disabled" })
+    }
+
     @Test
     fun permissionSettingRowsHasExactlySevenItems() {
         val snapshot = PermissionStatusSnapshot(
@@ -122,4 +164,14 @@ class PermissionSettingRowsTest {
         assertFalse(row.granted)
         assertEquals("勿扰访问权限", row.title)
     }
+
+    private fun allGrantedSnapshot() = PermissionStatusSnapshot(
+        notificationGranted = true,
+        preciseLocationGranted = true,
+        backgroundLocationGranted = true,
+        usageAccessGranted = true,
+        activityRecognitionGranted = true,
+        batteryOptimizationGranted = true,
+        doNotDisturbAccessGranted = true,
+    )
 }

@@ -121,6 +121,64 @@ class RecordingPermissionUiTest {
         assertEquals(RecordingPermissionSetting.RecordingChannelSettings, settings)
     }
 
+    @Test fun recordingRejectionKeepsTheEditedNoteAndDoesNotCreateARecording() {
+        val document = NoteDocument.create()
+            .withTitle("C18 拒绝后仍保留的笔记")
+            .withBlocks(listOf(markdownBlock("录音拒绝后仍应保留的编辑内容")))
+        var currentDocument = document
+        var recordingAttempts = 0
+
+        compose.setContent {
+            PimTheme {
+                NativeNotesScreen(
+                    state = NotesState(
+                        loaded = true,
+                        entries = listOf(NoteEntry(document.id, document.title)),
+                        documents = mapOf(document.id to document),
+                        savedRevisions = mapOf(document.id to document.revision),
+                    ),
+                    selectedId = document.id,
+                    recording = RecordingState(),
+                    playback = RecordingPlaybackState(),
+                    busy = false,
+                    message = null,
+                    recordingPermissions = RecordingPermissions(
+                        microphoneGranted = false,
+                        notificationPermissionGranted = false,
+                        notificationsEnabled = false,
+                        channelEnabled = false,
+                    ),
+                    materials = NoteMaterialsState(loaded = true),
+                    onCreate = {},
+                    onOpen = {},
+                    readDocument = { currentDocument },
+                    onProblem = {},
+                    onChange = { _, change -> currentDocument = change(currentDocument) },
+                    onRetry = {},
+                    photoFile = { _, _ -> error("No photo") },
+                    onInsertPhoto = { _, _, _ -> },
+                    onRecord = { recordingAttempts++ },
+                    onPauseResume = {},
+                    onFinish = {},
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = { _, _ -> },
+                    onPlaybackRate = {},
+                    onExport = {},
+                    onRetryMaterial = {},
+                    onExportMaterial = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-start-recording").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, recordingAttempts)
+        assertEquals("C18 拒绝后仍保留的笔记", currentDocument.title)
+        assertEquals("录音拒绝后仍应保留的编辑内容", currentDocument.blocks.single().string("text"))
+        compose.onNodeWithTag("recording-permission-notice").assertIsDisplayed()
+    }
+
     @Test fun activeRecordingEntryUsesTheOtherNoteTitle() {
         var clicked = false
         compose.setContent {

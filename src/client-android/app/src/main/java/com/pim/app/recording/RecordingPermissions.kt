@@ -10,6 +10,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 
+internal const val RECORDING_MICROPHONE_ISSUE_CODE = "recording-microphone-missing"
+internal const val RECORDING_NOTIFICATION_PERMISSION_ISSUE_CODE = "recording-notification-permission-missing"
+internal const val RECORDING_NOTIFICATIONS_DISABLED_ISSUE_CODE = "recording-notifications-disabled"
+internal const val RECORDING_CHANNEL_DISABLED_ISSUE_CODE = "recording-channel-disabled"
+
 enum class RecordingPermissionSetting {
     AppSettings,
     NotificationSettings,
@@ -21,20 +26,22 @@ data class RecordingPermissions(
     val notificationPermissionGranted: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val channelEnabled: Boolean = true,
+    val notificationPermissionRequired: Boolean = true,
 ) {
     val canStart: Boolean
         get() = microphoneGranted && notificationsReady
 
     val notificationsReady: Boolean
-        get() = notificationPermissionGranted && notificationsEnabled && channelEnabled
+        get() = (!notificationPermissionRequired || notificationPermissionGranted) &&
+            notificationsEnabled && channelEnabled
 
     val canRequest: Boolean
-        get() = !microphoneGranted || !notificationPermissionGranted
+        get() = !microphoneGranted || (notificationPermissionRequired && !notificationPermissionGranted)
 
     val requestActionLabel: String?
         get() = when {
             !canRequest -> null
-            !microphoneGranted && !notificationPermissionGranted -> "允许麦克风和使用通知"
+            !microphoneGranted && notificationPermissionRequired && !notificationPermissionGranted -> "允许麦克风和使用通知"
             !microphoneGranted -> "允许麦克风"
             else -> "允许使用通知"
         }
@@ -42,13 +49,14 @@ data class RecordingPermissions(
     val missingLabels: List<String>
         get() = buildList {
             if (!microphoneGranted) add("麦克风权限")
-            if (!notificationPermissionGranted) add("通知权限")
-            else if (!notificationsEnabled) add("系统通知总开关")
+            if (notificationPermissionRequired && !notificationPermissionGranted) add("通知权限")
+            if (!notificationsEnabled) add("系统通知总开关")
             if (!channelEnabled) add("录音状态通知渠道")
         }
 
     val message: String
-        get() = "还不能开始录音：${missingLabels.joinToString("、")}。" +
+        get() = "还不能开始录音：" +
+            (missingLabels.ifEmpty { listOf("录音权限授权未完成") }).joinToString("、") + "。" +
             "笔记仍保存在本机；完成授权或打开设置后，回到这里再点「开始录音」。"
 
     fun runtimePermissionsToRequest(sdkInt: Int): Array<String> = buildList {
@@ -58,7 +66,7 @@ data class RecordingPermissions(
 
     fun startProblem(): RecordingProblem? = when {
         !microphoneGranted -> RecordingProblem.Permission
-        !notificationPermissionGranted || !notificationsEnabled -> RecordingProblem.Notifications
+        (notificationPermissionRequired && !notificationPermissionGranted) || !notificationsEnabled -> RecordingProblem.Notifications
         !channelEnabled -> RecordingProblem.NotificationChannel
         else -> null
     }
@@ -78,7 +86,7 @@ internal fun RecordingPermissionSetting.createIntent(context: Context): Intent =
 internal object RecordingPermissionsInspector {
     fun inspect(context: Context): RecordingPermissions {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val channel = manager.getNotificationChannel(RecordingNotifications.CHANNEL)
+        val channel = manager?.getNotificationChannel(RecordingNotifications.CHANNEL)
         return RecordingPermissions(
             microphoneGranted = ContextCompat.checkSelfPermission(
                 context,
@@ -89,9 +97,10 @@ internal object RecordingPermissionsInspector {
                     context,
                     Manifest.permission.POST_NOTIFICATIONS,
                 ) == PackageManager.PERMISSION_GRANTED,
-            notificationsEnabled = manager.areNotificationsEnabled(),
-            channelEnabled = channel == null ||
-                channel.importance != NotificationManager.IMPORTANCE_NONE,
+            notificationsEnabled = manager?.areNotificationsEnabled() ?: false,
+            channelEnabled = manager != null && (channel == null ||
+                channel.importance != NotificationManager.IMPORTANCE_NONE),
+            notificationPermissionRequired = Build.VERSION.SDK_INT >= 33,
         )
     }
 }

@@ -36,6 +36,18 @@ class RecordingStartPolicyTest {
         assertNull(gate.onPermissionResult())
     }
 
+    @Test fun returningFromSystemSettingsRechecksReadinessButCannotStartWithoutANewTap() {
+        val gate = RecordingRequestGate()
+        gate.restore(PendingRecordingRequest("note-a", RecordingRequestPhase.AwaitingDocument))
+
+        val decision = decide()
+
+        assertEquals(RecordingStartDecision.Confirm("note-a"), decision)
+        assertEquals(RecordingRequestPhase.AwaitingDocument, gate.pending()?.phase)
+        assertTrue("the activity must consume this confirmation only after a new recording tap", gate.complete("note-a"))
+        assertNull(gate.pending())
+    }
+
     @Test fun restoredDocumentWaitKeepsTheSameNoteUntilTheDecisionCompletes() {
         val gate = RecordingRequestGate()
         gate.restore(PendingRecordingRequest("note-a", RecordingRequestPhase.AwaitingDocument))

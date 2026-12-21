@@ -7,9 +7,8 @@ PIM 的安卓客户端：保留定位轨迹、运动状态与应用使用情况�
 | 路径 | 内容 |
 | --- | --- |
 | `src/client-android/` | 采集端主体（Kotlin / Gradle 多模块） |
-| `src/client-shell-android/` | 旧壳（原生 Kotlin WebView 壳）——**V2 的 Capacitor 壳上线后退役** |
 | `scripts/` | 构建与真机取证脚本（`scripts/qa/android-forensics-emulator.sh` 等） |
-| `.github/workflows/` | `build-android.yml`、`build-shell-android.yml` |
+| `.github/workflows/` | 原生 Android 应用的构建、测试与发布工作流 |
 
 ## 构建
 
@@ -41,7 +40,7 @@ cd src/client-android
 | 仓库 | 角色 |
 | --- | --- |
 | [pim-api](https://github.com/2746267826/pim-api) | 后端 + MCP + 部署 + 契约出口 |
-| [pim-web](https://github.com/2746267826/pim-web) | Web 前端 + 双壳 |
+| [pim-web](https://github.com/2746267826/pim-web) | Web 前端 |
 | [pim-windows](https://github.com/2746267826/pim-windows) | Windows 守护 + 浏览器扩展 |
 | [pim-docs](https://github.com/2746267826/pim-docs) | 文档与归档（private） |
 

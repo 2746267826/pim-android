@@ -77,15 +77,6 @@ def android_operations(root):
     if not entry or "anonymousRequest(endpoints.versionUrl)" not in source_text(probe):
         raise ContractError("Cannot find the typed server version probe")
     result.append({"apiService": "connectionProbeVersion", "method": "GET", "path": entry[1]})
-    shell = root / "src/client-shell-android/app/src/main/java/com/pim/shell/BrowserActivity.kt"
-    entry = re.search(r'java\.net\.URL\("[^"\n]*(/api/client/shell/[^"\n]+)"\)', source_text(shell))
-    if not entry:
-        raise ContractError("Cannot find the Android shell update request")
-    result.append({"apiService": "shellCheckLatest", "method": "GET", "path": entry[1]})
-    entry = re.search(r'fetchStatus\("\$normalized(/[^"]+)"\)', source_text(shell.with_name("HealthChecker.kt")))
-    if not entry:
-        raise ContractError("Cannot find the Android shell health request")
-    result.append({"apiService": "shellCheckHealth", "method": "GET", "path": entry[1], "raw": True})
     return result
 
 

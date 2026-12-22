@@ -60,18 +60,6 @@ jobs:
       git_sha_short: ${{ needs.resolve-version.outputs.git_sha_short }}
     secrets: inherit
 
-  build-shell-android:
-    needs: [resolve-version]
-    uses: ./.github/workflows/build-shell-android.yml
-    with:
-      version: ${{ needs.resolve-version.outputs.version }}
-      display_version: ${{ needs.resolve-version.outputs.display_version }}
-      version_code: ${{ needs.resolve-version.outputs.version_code }}
-      artifact_slug: ${{ needs.resolve-version.outputs.artifact_slug }}
-      assembly_version: ${{ needs.resolve-version.outputs.assembly_version }}
-      git_sha_short: ${{ needs.resolve-version.outputs.git_sha_short }}
-    secrets: inherit
-
   # Verify module provenance and the freshness required for this event.
   contract-freshness:
     name: Contract freshness
@@ -177,7 +165,7 @@ jobs:
   # 汇总门禁：任一子任务失败即整体失败，避免"看起来绿了"。
   gate:
     name: CI Gate
-    needs: [resolve-version, build-android, build-shell-android, contract-freshness, contract-codegen, connected-android]
+    needs: [resolve-version, build-android, contract-freshness, contract-codegen, connected-android]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -195,7 +183,6 @@ jobs:
         env:
           R_RESOLVE: ${{ needs.resolve-version.result }}
           R_APK: ${{ needs.build-android.result }}
-          R_SHELL: ${{ needs.build-shell-android.result }}
           R_FRESHNESS: ${{ needs.contract-freshness.result }}
           R_CODEGEN: ${{ needs.contract-codegen.result }}
           R_CONNECTED: ${{ needs.connected-android.result }}
@@ -215,7 +202,6 @@ jobs:
           }
           check "resolve-version" "$R_RESOLVE"
           check "build-android" "$R_APK"
-          check "build-shell-android" "$R_SHELL"
           check "contract-freshness" "$R_FRESHNESS"
           check "contract-codegen" "$R_CODEGEN"
 
@@ -257,7 +243,7 @@ jobs:
       needs.resolve-version.outputs.is_release == 'true' &&
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled')
-    needs: [resolve-version, build-android, build-shell-android, contract-freshness, contract-codegen]
+    needs: [resolve-version, build-android, contract-freshness, contract-codegen]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -278,16 +264,11 @@ jobs:
           mkdir -p out
           APK="$(ls dl/pim-android-*/*.apk | head -n1)"
           cp "$APK" "out/pim-android-v$V.apk"
-          SHELL_APK="$(ls dl/pim-shell-android-*/*.apk | head -n1)"
-          cp "$SHELL_APK" "out/pim-shell-android-v$V.apk"
           jq -n \
             --arg v "$V" --arg vc "$VC" --arg base "$BASE" \
-            --arg a "pim-android-v$V.apk" --arg s "pim-shell-android-v$V.apk" \
+            --arg a "pim-android-v$V.apk" \
             '{version: $v, versionCode: ($vc|tonumber), releasedAt: (now|todateiso8601),
-              assets: {
-                android:      {version: $v, url: ($base + "/" + $a)},
-                shellAndroid: {version: $v, url: ($base + "/" + $s)}
-              }}' > out/version.json
+              assets: {android: {version: $v, url: ($base + "/" + $a)}}}' > out/version.json
           cat out/version.json
 
       - name: Publish release
@@ -317,7 +298,6 @@ jobs:
             echo "| 资产 | 说明 |"
             echo "| --- | --- |"
             echo "| pim-android-v${{ needs.resolve-version.outputs.version }}.apk | 安卓客户端 |"
-            echo "| pim-shell-android-v${{ needs.resolve-version.outputs.version }}.apk | 安卓壳 |"
             echo "| version.json | 更新检查数据源 |"
             echo ""
             echo "显示版本（VERSION 文件）：\`${{ needs.resolve-version.outputs.display_version }}\`；机器版本：\`${{ needs.resolve-version.outputs.version }}\`"

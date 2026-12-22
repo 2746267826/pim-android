@@ -742,12 +742,15 @@ fun SettingsScreen(
         )
 
 
-        if (page == SettingsPage.AiAsr || page == SettingsPage.DataSources || page == SettingsPage.LocalModels) {
+        if (page == SettingsPage.DataSources) {
+            DataSourcesSettingsPage(apiAddress = state.apiAddress)
+        }
+
+        if (page == SettingsPage.AiAsr || page == SettingsPage.LocalModels) {
             PimSection("当前状态") {
                 Text(
                     when (page) {
                         SettingsPage.AiAsr -> "当前 Android 原生设置尚未接入服务器共享模型、个人处理偏好和 ASR 路由配置。"
-                        SettingsPage.DataSources -> "当前 Android 原生设置尚未接入 Microsoft 与 Google Drive 的账号授权流程。"
                         else -> "当前 Android 原生设置尚未接入本机模型、ASR 运行时和处理状态管理。"
                     }
                 )
@@ -868,7 +871,7 @@ private fun settingsEntrySummary(
     SettingsPage.LogsDiagnostics -> if (state.verboseLoggingEnabled) "详细日志已开启" else "日志、诊断和策略历史"
     SettingsPage.AccountServer -> if (state.isLoggedIn) "已登录 · " + state.apiAddress else state.apiAddress
     SettingsPage.AiAsr -> "当前版本尚未接入 Android 原生配置"
-    SettingsPage.DataSources -> "当前版本尚未接入 Microsoft 与 Google Drive 账号授权"
+    SettingsPage.DataSources -> "查看 OneDrive 与 Google Drive 账号连接状态"
     SettingsPage.LocalModels -> "当前版本尚未接入本机模型与处理状态管理"
     SettingsPage.Appearance -> appearance.appearanceLabel()
     SettingsPage.Maintenance -> when (updateState.status) {

@@ -60,10 +60,28 @@ class NativeNotesActivity : ComponentActivity() {
         transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
     )
 
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         refreshRecordingPermissions()
-        if (recordingRequests.onPermissionResult() == null) return@registerForActivityResult
-        attemptPendingRecording()
+        when (
+            RecordingPermissionResultPolicy.decide(
+                result = result,
+                hasPendingRequest = recordingRequests.pending() != null,
+                permissions = recordingPermissions,
+            )
+        ) {
+            RecordingPermissionResultDecision.Ignore -> Unit
+            RecordingPermissionResultDecision.Reject -> {
+                recordingRequests.cancel()
+                model.tell(recordingPermissions.message)
+            }
+            RecordingPermissionResultDecision.ContinueToDocument -> {
+                if (recordingRequests.onPermissionResult() != null) {
+                    // Permission completion only moves the request to document confirmation.
+                    // The user must tap the recording action again before the microphone opens.
+                    attemptPendingRecording()
+                }
+            }
+        }
     }
     private val gallery = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) { model.cancelMaterial(); model.tell("已取消插入照片") }
@@ -433,6 +451,8 @@ class NativeNotesActivity : ComponentActivity() {
         super.onResume()
         refreshRecordingPermissions()
         recoverRestoredPermissionWait()
+        // Returning from application or notification settings only refreshes the gate.
+        // attemptPendingRecording never starts capture and only issues the explicit re-tap prompt.
         attemptPendingRecording()
     }
     override fun onSaveInstanceState(outState: Bundle) {

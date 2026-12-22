@@ -236,7 +236,9 @@ internal fun RecordingPermissionNotice(
                 modifier = Modifier.testTag("recording-permission-microphone-settings"),
             ) { Text("麦克风设置") }
         }
-        if (!permissions.notificationPermissionGranted || !permissions.notificationsEnabled) {
+        if ((permissions.notificationPermissionRequired && !permissions.notificationPermissionGranted) ||
+            !permissions.notificationsEnabled
+        ) {
             TextButton(
                 onClick = { onOpenSettings(RecordingPermissionSetting.NotificationSettings) },
                 modifier = Modifier.testTag("recording-permission-notification-settings"),

@@ -893,7 +893,16 @@ internal fun SettingsPermissionSection(
 ) {
     PimSection("权限") {
         val rows = permissionSettingRows(permissions)
+        var visibleSection: String? = null
         rows.forEachIndexed { index, row ->
+            if (row.sectionTitle != visibleSection) {
+                Text(
+                    text = row.sectionTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.testTag("settings-permission-section-${row.sectionTitle}"),
+                )
+                visibleSection = row.sectionTitle
+            }
             val collectionState = row.collectionState
             val statusText = collectionState?.statusText
                 ?: if (row.granted) "已授权" else "未授权"
@@ -919,7 +928,7 @@ internal fun SettingsPermissionSection(
                 Column(Modifier.weight(1f)) {
                     Text(row.title)
                     Text(
-                        text = if (row.isHardBlock) "采集必需" else "建议",
+                        text = row.requirementLabel ?: if (row.isHardBlock) "采集必需" else "建议",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.pim.app.mobile.usage.UsageAccessChecker
 import com.pim.app.mobile.usage.UsageAccessState
+import com.pim.app.recording.RecordingPermissionsInspector
 import com.pim.app.status.CollectionPermissionKind
 import com.pim.app.status.PermissionStatusSnapshot
 import com.pim.app.status.blockingCollectionPermissions
@@ -120,6 +121,7 @@ class PermissionStatusRepository @Inject constructor(
             doNotDisturbAccessGranted = hasDoNotDisturbAccess(),
             restrictedPermissions = restricted,
             failedPermissionChecks = failedChecks,
+            recordingPermissions = RecordingPermissionsInspector.inspect(context),
         )
     }
 

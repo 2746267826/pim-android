@@ -231,6 +231,30 @@ class PermissionStatusRepositoryTest {
         assertTrue(repo.snapshot().preciseLocationGranted)
     }
 
+    @Test
+    fun snapshotIncludesTheIndependentRecordingGateState() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        shadowOf(notificationManager).setNotificationsEnabled(false)
+        notificationManager.createNotificationChannel(
+            android.app.NotificationChannel(
+                "pim_recording_v1",
+                "录音状态",
+                NotificationManager.IMPORTANCE_NONE,
+            )
+        )
+
+        val recording = requireNotNull(PermissionStatusRepository(context, UsageAccessChecker(context)).snapshot().recordingPermissions)
+
+        assertTrue(recording.microphoneGranted)
+        assertFalse(recording.notificationPermissionGranted)
+        assertFalse(recording.notificationsEnabled)
+        assertFalse(recording.channelEnabled)
+        assertFalse(recording.canStart)
+    }
+
     private fun com.pim.app.status.PermissionStatusSnapshot.unreadyKinds(): Set<CollectionPermissionKind> =
         collectionPermissions()
             .filter { it.access != CollectionPermissionAccess.GRANTED }

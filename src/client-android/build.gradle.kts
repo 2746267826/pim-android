@@ -1108,7 +1108,6 @@ private val assembleContract = tasks.register<Exec>("assembleLockedContract") {
     inputs.files(fileTree(checkoutDir.resolve("contract")) { include("**/*.json") })
     inputs.files(fileTree(checkoutDir.resolve("scripts/contract")) { include("**/*.json", "module-input.py") })
     inputs.files(subprojects.map { fileTree(it.projectDir.resolve("src/main")) { include("**/*.kt") } })
-    inputs.files(fileTree(checkoutDir.resolve("src/client-shell-android/app/src/main")) { include("**/*.kt") })
 }
 
 subprojects {

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.pim.app.TestPimApp
+import com.pim.app.recording.RecordingNotifications
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -203,6 +204,28 @@ class StatusPermissionNavigatorTest {
     }
 
     @Test
+    fun recordingPermissionRowsOpenTheMatchingApplicationOrNotificationSettings() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+
+        val microphone = StatusPermissionNavigator.intentFor(context, "recording-microphone-missing")
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, microphone.action)
+        assertEquals(Uri.parse("package:${context.packageName}"), microphone.data)
+
+        val runtimeNotification = StatusPermissionNavigator.intentFor(context, "recording-notification-permission-missing")
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, runtimeNotification.action)
+        assertEquals(context.packageName, runtimeNotification.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+
+        val globalNotification = StatusPermissionNavigator.intentFor(context, "recording-notifications-disabled")
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, globalNotification.action)
+        assertEquals(context.packageName, globalNotification.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+
+        val channel = StatusPermissionNavigator.intentFor(context, "recording-channel-disabled")
+        assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, channel.action)
+        assertEquals(context.packageName, channel.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+        assertEquals(RecordingNotifications.CHANNEL, channel.getStringExtra(Settings.EXTRA_CHANNEL_ID))
+    }
+
+    @Test
     fun everyCollectionPermissionHasAnExecutableSettingsIntent() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val codes = listOf(
@@ -212,6 +235,10 @@ class StatusPermissionNavigatorTest {
             "usage-access-missing",
             "activity-recognition-missing",
             "battery-optimization-missing",
+            "recording-microphone-missing",
+            "recording-notification-permission-missing",
+            "recording-notifications-disabled",
+            "recording-channel-disabled",
         )
 
         codes.forEach { code ->

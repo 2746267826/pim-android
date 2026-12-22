@@ -5,6 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import com.pim.app.recording.RECORDING_CHANNEL_DISABLED_ISSUE_CODE
+import com.pim.app.recording.RECORDING_MICROPHONE_ISSUE_CODE
+import com.pim.app.recording.RECORDING_NOTIFICATION_PERMISSION_ISSUE_CODE
+import com.pim.app.recording.RECORDING_NOTIFICATIONS_DISABLED_ISSUE_CODE
+import com.pim.app.recording.RecordingPermissionSetting
+import com.pim.app.recording.createIntent
 
 object StatusPermissionNavigator {
     const val UNAVAILABLE_MESSAGE = "无法打开系统设置，请手动前往系统设置授予权限。"
@@ -61,6 +67,10 @@ object StatusPermissionNavigator {
         // 工单 04 E3.3：勿扰访问权限只能在这个系统页面里授予
         "dnd-access-missing" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
         "notification-permission-missing" -> notificationSettingsIntent(context)
+        RECORDING_MICROPHONE_ISSUE_CODE -> RecordingPermissionSetting.AppSettings.createIntent(context)
+        RECORDING_NOTIFICATION_PERMISSION_ISSUE_CODE,
+        RECORDING_NOTIFICATIONS_DISABLED_ISSUE_CODE -> RecordingPermissionSetting.NotificationSettings.createIntent(context)
+        RECORDING_CHANNEL_DISABLED_ISSUE_CODE -> RecordingPermissionSetting.RecordingChannelSettings.createIntent(context)
         "battery-optimization-missing" -> if (access == CollectionPermissionAccess.GRANTED) {
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         } else {

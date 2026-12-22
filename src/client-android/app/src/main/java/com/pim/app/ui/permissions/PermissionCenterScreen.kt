@@ -71,7 +71,16 @@ fun PermissionCenterScreen(
             fontWeight = FontWeight.SemiBold
         )
 
+        var visibleSection: String? = null
         rows.forEach { row ->
+            if (row.sectionTitle != visibleSection) {
+                Text(
+                    text = row.sectionTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.testTag("permission-center-section-${row.sectionTitle}"),
+                )
+                visibleSection = row.sectionTitle
+            }
             val collectionState = row.collectionState
             val statusText = collectionState?.let { state ->
                 when (state.access) {
@@ -161,7 +170,7 @@ private fun PermissionSettingRowItem(
             Column {
                 Text(text = row.title, fontWeight = FontWeight.Medium)
                 Text(
-                    text = if (row.isHardBlock) "采集必需" else "建议",
+                    text = row.requirementLabel ?: if (row.isHardBlock) "采集必需" else "建议",
                     style = MaterialTheme.typography.bodySmall
                 )
             }

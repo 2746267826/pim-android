@@ -91,7 +91,7 @@ class SettingsNavigationTest {
                 title = "数据来源",
                 rowTag = "settings-entry-data-sources",
                 detailTag = "settings-detail-data-sources",
-                contentText = "尚未接入 Microsoft 与 Google Drive",
+                contentText = "去 Web 完成授权",
             ),
             Entry(
                 title = "本机模型与处理",

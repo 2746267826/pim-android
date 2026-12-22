@@ -183,7 +183,7 @@ class RecordingBoundaryTest {
         assertTrue(permissions.notificationPermissionGranted)
         assertTrue(permissions.canStart)
         assertEquals(
-            listOf(Manifest.permission.RECORD_AUDIO),
+            emptyList<String>(),
             permissions.runtimePermissionsToRequest(32).toList(),
         )
     }

@@ -581,6 +581,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "failedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "failureReason": {
+            "nullable": true,
+            "type": "string"
+          },
           "hasConflict": {
             "type": "boolean"
           },
@@ -1880,6 +1889,15 @@
           },
           "expiresAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "failedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "failureReason": {
+            "nullable": true,
             "type": "string"
           },
           "files": {

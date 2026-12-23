@@ -557,7 +557,23 @@ class RecordingFileStore(
             }
             if (!recoveryPadReadFailed) {
                 if (recoveryPcmSamples > recoveredPadSamples) {
-                    unsealedOpus = true
+                    val missingPadSamples = recoveryPcmSamples - recoveredPadSamples
+                    val committedIntoSealedChunks = found.asSequence()
+                        .filter { it.format == RecordingFormat.Opus }
+                        .mapNotNull { recovered ->
+                            known[recovered.fileName]?.takeIf { original ->
+                                original.format == RecordingFormat.Opus &&
+                                    original.segment == recoveryPcmSegment &&
+                                    recovered.samples > original.samples
+                            }?.let { original -> recovered.samples - original.samples }
+                        }
+                        .sum()
+                    if (committedIntoSealedChunks == missingPadSamples) {
+                        recoveryPcmSamples = recoveredPadSamples
+                        recoveryPcmSegment = recoveredPadSegment
+                    } else {
+                        unsealedOpus = true
+                    }
                 } else {
                     recoveryPcmSamples = recoveredPadSamples
                     recoveryPcmSegment = recoveredPadSegment

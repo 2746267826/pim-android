@@ -82,7 +82,11 @@ internal class RecordingEngine private constructor(
                 samples = currentSamples + take,
                 waveformPeaks = if (format == RecordingFormat.Opus) opusPeakBuckets.toList() else null,
             )
-            session = session.copy(chunks = session.chunks.dropLast(1) + last)
+            session = session.copy(
+                chunks = session.chunks.dropLast(1) + last,
+                recoveryPcmSamples = 0L,
+                recoveryPcmSegment = null,
+            )
             offset += take
             sinceCheckpoint += take
             if (currentSamples + take == chunkLimit || session.currentSegmentSamples == segmentLimit) {
@@ -199,7 +203,16 @@ internal class RecordingEngine private constructor(
 
     private fun checkpoint() {
         output?.checkpoint()
-        opusOutput?.checkpoint()
+        opusOutput?.let { writer ->
+            val committedSamples = writer.checkpoint()
+            val currentChunk = session.chunks.last()
+            val pendingSamples = writer.samples - committedSamples
+            session = session.copy(
+                chunks = session.chunks.dropLast(1) + currentChunk.copy(samples = committedSamples),
+                recoveryPcmSamples = pendingSamples,
+                recoveryPcmSegment = pendingSamples.takeIf { it > 0L }?.let { session.currentSegment },
+            )
+        }
         store.save(session)
         sinceCheckpoint = 0
         opusOutput?.clearCommittedPad()
@@ -227,7 +240,11 @@ internal class RecordingEngine private constructor(
                     sha256 = sealed.sha256,
                     waveformPeaks = finalizedWaveformPeaks(previousOpus.samples),
                 )
-                session = session.copy(chunks = session.chunks.dropLast(1) + last)
+                session = session.copy(
+                    chunks = session.chunks.dropLast(1) + last,
+                    recoveryPcmSamples = 0L,
+                    recoveryPcmSegment = null,
+                )
                 opusWaveformPcm = ShortArray(0)
                 store.save(session)
                 previousOpus.clearCommittedPad()

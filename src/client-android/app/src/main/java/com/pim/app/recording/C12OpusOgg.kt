@@ -711,6 +711,7 @@ internal class C12OpusOggChunkWriter(
     private var pcmSamples = 0L
     private var encodedGranulePosition48k = 0L
     private var tailPadding48k = 0L
+    private var committedPcmSamples = 0L
     private var headersWritten = false
     private var sealed = false
 
@@ -740,17 +741,30 @@ internal class C12OpusOggChunkWriter(
         pcmSamples += count
     }
 
-    fun checkpoint() {
+    fun checkpoint(): Long {
         check(!sealed)
         writePackets(encoder.flushPending())
+        if (!encoder.headersReady) {
+            output.fd.sync()
+            return committedPcmSamples
+        }
         ensureHeaders()
+        val checkpointPcmSamples = if (encodedGranulePosition48k < encoder.preSkip48k) {
+            0L
+        } else {
+            OpusPcmTiming(encoder.preSkip48k, encodedGranulePosition48k).pcmSamples()
+        }
+        check(checkpointPcmSamples <= pcmSamples) { "Opus encoder output is ahead of captured PCM" }
+        check(checkpointPcmSamples >= committedPcmSamples) { "Opus checkpoint moved backwards" }
+        committedPcmSamples = checkpointPcmSamples
         output.fd.sync()
         validateCheckpointPages(endOfStream = false)
-        writeCheckpoint()
+        if (committedPcmSamples > 0L) writeCheckpoint(committedPcmSamples)
+        return committedPcmSamples
     }
 
-    /** Call only after the session manifest has durably recorded the same checkpoint. */
-    fun clearCommittedPad() = pad.clear()
+    /** Call only after the manifest records the committed Ogg prefix and pending PCM tail. */
+    fun clearCommittedPad() = pad.discardThrough(committedPcmSamples)
 
     fun seal(): RecordingChunk {
         check(!sealed)
@@ -764,7 +778,12 @@ internal class C12OpusOggChunkWriter(
         muxer.markEndOfStream(Math.subtractExact(encodedGranulePosition48k, tailPadding48k))
         output.fd.sync()
         validateCheckpointPages(endOfStream = true)
-        writeCheckpoint()
+        val sealedPcmSamples = OpusPcmTiming(
+            encoder.preSkip48k,
+            encodedGranulePosition48k,
+            tailPadding48k,
+        ).pcmSamples()
+        writeCheckpoint(sealedPcmSamples)
         val chunk = RecordingChunk(
             segment = segment,
             index = index,
@@ -783,6 +802,7 @@ internal class C12OpusOggChunkWriter(
         require(validated.samples == pcmSamples) { "Encoder output does not map to the captured PCM" }
         output.close()
         check(partial.renameTo(audioFile)) { "Cannot seal Opus recording" }
+        committedPcmSamples = validated.samples
         sealed = true
         return validated
     }
@@ -792,13 +812,13 @@ internal class C12OpusOggChunkWriter(
         encoder.close()
     }
 
-    private fun writeCheckpoint() {
+    private fun writeCheckpoint(checkpointPcmSamples: Long) {
         check(headersWritten)
         journal.write(
             C12OggCheckpoint(
                 fileName = audioFile.name,
                 byteCount = partial.length(),
-                pcmSamples = pcmSamples,
+                pcmSamples = checkpointPcmSamples,
                 encodedGranulePosition48k = encodedGranulePosition48k,
                 preSkip48k = encoder.preSkip48k,
                 tailPadding48k = tailPadding48k,

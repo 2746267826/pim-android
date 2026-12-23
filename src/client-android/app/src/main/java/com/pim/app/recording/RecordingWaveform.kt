@@ -50,6 +50,17 @@ internal object RecordingWaveform {
         }
     }
 
+    fun peaks(input: ShortArray, bucketCount: Int = BUCKET_COUNT): List<Float> {
+        require(bucketCount > 0)
+        if (input.isEmpty()) return List(bucketCount) { MIN_PEAK }
+        val peaks = FloatArray(bucketCount)
+        input.forEachIndexed { index, sample ->
+            val bucket = (index.toLong() * bucketCount / input.size).toInt()
+            peaks[bucket] = maxOf(peaks[bucket], abs(sample.toInt()) / 32768f)
+        }
+        return peaks.map { it.coerceIn(MIN_PEAK, 1f) }
+    }
+
     private fun peakAt(file: File, sample: Long, totalSamples: Long): Float {
         RandomAccessFile(file, "r").use { input ->
             val available = ((input.length() - WAV_HEADER_BYTES) / 2)

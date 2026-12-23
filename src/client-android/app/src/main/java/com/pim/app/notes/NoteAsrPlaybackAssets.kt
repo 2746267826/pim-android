@@ -126,7 +126,7 @@ internal fun NoteAsrPlaybackPlan.source(
 )
 
 private fun audioChunkIdentity(path: String, recordingId: String): Pair<Int, Int>? {
-    val pattern = "recordings/" + Regex.escape(recordingId) + "/s([0-9]{4,})-c([0-9]{6,})\\.(?:wav|ogg)"
+    val pattern = "recordings/" + Regex.escape(recordingId) + "/s([0-9]{4,})-c([0-9]{6,})\\.(?:wav|ogg|opus)"
     val match = Regex(pattern, RegexOption.IGNORE_CASE).matchEntire(path) ?: return null
     return match.groupValues[1].toIntOrNull()?.let { segment ->
         match.groupValues[2].toIntOrNull()?.let { index -> segment to index }

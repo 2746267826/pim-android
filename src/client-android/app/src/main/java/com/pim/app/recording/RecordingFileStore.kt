@@ -172,6 +172,8 @@ class RecordingFileStore(
         throw IOException("Recording finalization intent could not be committed", firstFailure)
     }
 
+    internal fun hasFinalizationIntentForRecovery(id: String): Boolean = hasFinalizationIntent(id)
+
     fun audioFile(id: String, chunk: RecordingChunk): File {
         require(chunk.segment > 0 && chunk.index > 0)
         return File(directory(id), chunk.fileName)
@@ -193,6 +195,37 @@ class RecordingFileStore(
         return listing.any { file ->
             file.name.endsWith(".opus.partial") ||
                 (file.name.endsWith(".opus.pcm.pad") && file.length() > 0L)
+        }
+    }
+
+    internal fun hasUnsealedOpusPartial(id: String): Boolean {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.any { it.name.endsWith(".opus.partial") }
+    }
+
+    /**
+     * An Ogg partial without a checkpoint has no durable encoded boundary. The PCM pad is the
+     * source of truth for that window, so discard only this uncheckpointed encoded prefix before
+     * replaying the pad through the production encoder.
+     */
+    internal fun discardUncheckpointedOpusPartial(id: String, chunk: RecordingChunk): Boolean {
+        val partial = File(directory(id), chunk.fileName + ".partial")
+        if (!partial.isFile) return false
+        if (C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).readOrNull() != null) return false
+        if (!partial.delete()) throw IOException("Cannot discard uncheckpointed Opus partial")
+        return true
+    }
+
+    internal fun discardOpusOutputArtifacts(id: String, chunk: RecordingChunk) {
+        listOf(
+            audioFile(id, chunk),
+            File(directory(id), chunk.fileName + ".partial"),
+            opusCheckpointFile(id, chunk),
+        ).forEach { file ->
+            if (file.exists() && !file.delete()) {
+                throw IOException("Cannot discard Opus recovery output artifact")
+            }
         }
     }
 

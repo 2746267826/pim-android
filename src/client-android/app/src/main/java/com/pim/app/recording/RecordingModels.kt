@@ -30,7 +30,7 @@ enum class RecordingFormat {
 /**
  * A physical recording file remains addressable by its PCM sample range. The optional fields are
  * deliberately omitted for legacy WAV chunks so old material JSON and server fallbacks remain
- * byte-compatible. Opus chunks fill them from the fixed encoder and Ogg final page.
+ * byte-compatible. Opus chunks fill them from the encoder and Ogg final page.
  */
 @Serializable
 data class RecordingChunk(

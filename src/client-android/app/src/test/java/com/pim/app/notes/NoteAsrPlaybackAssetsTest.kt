@@ -37,7 +37,7 @@ class NoteAsrPlaybackAssetsTest {
         assertTrue(plan.assets.all { it.path.endsWith(".wav") })
     }
 
-    @Test fun mapsOggAndHistoricalWavPathsByRecordingAndChunkIdentity() {
+    @Test fun mapsOpusOggAndHistoricalWavPathsByRecordingAndChunkIdentity() {
         val fixture = MixedMaterialFixture.install(temp.root)
         val record = recordFor(fixture.snapshot, fixture.session)
         val wavPlan = playbackPlan(record, fixture.session.id, versionFor(fixture.snapshot))
@@ -64,6 +64,27 @@ class NoteAsrPlaybackAssetsTest {
 
         assertEquals(fixture.session.chunks.map { it.samples }, oggPlan.assets.map { it.chunk.samples })
         assertTrue(oggPlan.assets.all { it.path.endsWith(".ogg") })
+
+        val opusManifest = manifest.copy(files = manifest.files.map { file ->
+            if (file.kind == NoteMaterialKind.AudioChunk) file.copy(path = file.path.removeSuffix(".wav") + ".opus")
+            else file
+        })
+        val opusManifestJson = NoteJson.encodeToString(opusManifest)
+        val opusSnapshot = fixture.snapshot.copy(
+            manifestJson = opusManifestJson,
+            files = fixture.snapshot.files.map { file ->
+                if (file.kind == NoteMaterialKind.AudioChunk) file.copy(path = file.path.removeSuffix(".wav") + ".opus")
+                else file
+            },
+        )
+        val opusRecord = record.copy(task = checkNotNull(record.task).copy(
+            manifestSha256 = materialDigest(opusManifestJson),
+        ))
+
+        val opusPlan = playbackPlan(opusRecord, fixture.session.id, versionFor(opusSnapshot))
+
+        assertEquals(fixture.session.chunks.map { it.samples }, opusPlan.assets.map { it.chunk.samples })
+        assertTrue(opusPlan.assets.all { it.path.endsWith(".opus") })
     }
 
     @Test fun rejectsFixedIdentityManifestAndUploadedFileMetadataMismatches() {

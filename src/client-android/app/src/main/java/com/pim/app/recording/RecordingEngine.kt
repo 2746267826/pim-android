@@ -12,7 +12,7 @@ internal class RecordingEngine private constructor(
 ) {
     init {
         if (format == RecordingFormat.Opus) {
-            require(opusEncoderFactory != null) { "C12 Opus recording requires the bundled fixed-version encoder" }
+            require(opusEncoderFactory != null) { "C12 Opus recording requires an available encoder" }
         }
     }
 
@@ -179,7 +179,7 @@ internal class RecordingEngine private constructor(
         )
         if (format == RecordingFormat.Opus) {
             val factory = requireNotNull(opusEncoderFactory) {
-                "C12 Opus recording requires the bundled fixed-version encoder"
+                "C12 Opus recording requires an available encoder"
             }
             val audioFile = store.audioFile(session.id, chunk)
             opusOutput = C12OpusOggChunkWriter(

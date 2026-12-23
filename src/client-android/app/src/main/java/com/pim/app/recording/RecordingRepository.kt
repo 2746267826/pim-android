@@ -12,8 +12,20 @@ import kotlinx.coroutines.flow.asStateFlow
 @Singleton
 class RecordingRepository internal constructor(
     private val store: RecordingFileStore,
+    private val opusEncoderFactory: (() -> C12OpusEncoder)? = null,
 ) {
     @Inject
+    internal constructor(
+        @ApplicationContext context: Context,
+        encoderFactory: MediaCodecOpusEncoderFactory,
+    ) : this(
+        RecordingFileStore(
+            File(context.noBackupFilesDir, "recordings"),
+            AndroidRecordingEndSignalStore(context),
+        ),
+        encoderFactory::create,
+    )
+
     constructor(@ApplicationContext context: Context) : this(
         RecordingFileStore(
             File(context.noBackupFilesDir, "recordings"),
@@ -35,7 +47,7 @@ class RecordingRepository internal constructor(
         // A null listing is "unknown", not "empty": pruning then would permanently delete the
         // system-owned signal for a recording that is merely unreadable for a moment.
         scan.retainIds?.let { store.retainEndSignals(it) }
-        val archives = scan.archives
+        val archives = scan.archives.map { archive -> restorePendingOpusTail(archive) }
         val current = liveSession ?: archives.firstOrNull()?.session
         val currentArchive = archives.firstOrNull()
         mutableState.value = RecordingState(
@@ -61,7 +73,13 @@ class RecordingRepository internal constructor(
             peaks = emptyList(),
             autoResumed = false,
         )
-        engine = RecordingEngine(store, noteId = noteId)
+        val format = if (opusEncoderFactory != null) RecordingFormat.Opus else RecordingFormat.Wav
+        engine = RecordingEngine(
+            store = store,
+            noteId = noteId,
+            format = format,
+            opusEncoderFactory = opusEncoderFactory,
+        )
         publish()
     }
 
@@ -114,13 +132,10 @@ class RecordingRepository internal constructor(
         val session = requireNotNull(archive.session) { "A damaged recording cannot continue" }
         require(session.canContinue) { "Only a non-empty interrupted recording can continue" }
         if (session.recoveryPcmSamples > 0L || store.hasUnresolvedOpusRecovery(session.id)) {
-            throw IOException("Opus 录音仍有待恢复 PCM，现有固定版本编码器无法安全续录")
-        }
-        if (session.chunks.any { it.format == RecordingFormat.Opus }) {
-            throw IOException("此版本尚未集成固定版本 Opus 编码器，不能安全续录 Opus 录音")
+            throw IOException("Opus 录音仍有待恢复 PCM，无法安全续录")
         }
         require(noteId == null || session.noteId == noteId) { "Recording belongs to another note" }
-        engine = RecordingEngine.reopen(store, session)
+        engine = RecordingEngine.reopen(store, session, opusEncoderFactory = opusEncoderFactory)
         mutableState.value = mutableState.value.copy(
             session = session,
             preparing = true,
@@ -227,5 +242,144 @@ class RecordingRepository internal constructor(
             problem = current?.problem,
             autoResumed = autoResumed ?: state.value.autoResumed,
         )
+    }
+
+    /**
+     * The Ogg checkpoint and the PCM pad are both durable, so a process death can leave a valid
+     * prefix plus at most fifteen seconds that never reached the encoder. Once the production
+     * MediaCodec factory is available, seal that prefix and encode the pad as a deterministic next
+     * Ogg logical stream before allowing the user to continue the session. An uncheckpointed
+     * partial is discarded first because its PCM pad contains the complete replayable window.
+     */
+    private fun restorePendingOpusTail(archive: RecordingArchive): RecordingArchive {
+        val factory = opusEncoderFactory ?: return archive
+        val session = archive.session ?: return archive
+        if (session.recoveryPcmSamples == 0L) return archive
+        return try {
+            val pending = session.chunks.asSequence()
+                .filter { it.format == RecordingFormat.Opus }
+                .map { chunk -> chunk to PcmRecoveryPad(store.opusRecoveryPadFile(session.id, chunk)) }
+                .mapNotNull { (chunk, pad) ->
+                    val samples = pad.samples
+                    if (samples == 0L) null else Triple(chunk, pad, samples)
+                }
+                .toList()
+            require(pending.isNotEmpty()) { "Opus recovery PCM is recorded but its source pad is missing" }
+            val sourceCandidates = pending
+                .filter { (chunk, pad, _) -> pad.startSample == chunk.samples }
+                .groupBy { it.first.segment }
+                .values
+                .map { candidates -> candidates.minBy { it.first.index } }
+                .sortedWith(compareBy({ it.first.segment }, { it.first.index }))
+            require(sourceCandidates.isNotEmpty()) {
+                "Opus recovery PCM has no source checkpoint"
+            }
+            require(sourceCandidates.sumOf { it.third } <= session.recoveryPcmSamples) {
+                "Opus recovery PCM does not match the recording manifest"
+            }
+
+            val discardedPartials = pending.mapNotNull { (chunk, _, _) ->
+                chunk.takeIf { store.discardUncheckpointedOpusPartial(session.id, it) }
+            }
+            if (store.hasUnsealedOpusPartial(session.id)) return archive
+            val discardedFileNames = discardedPartials.map { it.fileName }.toSet()
+            val sourceFileNames = sourceCandidates.map { it.first.fileName }.toSet()
+            var restored = session.copy(
+                chunks = session.chunks.filterNot { chunk ->
+                    chunk.fileName in discardedFileNames &&
+                        chunk.fileName !in sourceFileNames &&
+                        !store.audioFile(session.id, chunk).isFile
+                },
+            )
+            val padsToClear = pending.map { it.second }.toMutableList()
+            for ((sourceChunk, pad, samples) in sourceCandidates) {
+                val pcm = pad.read()
+                require(pcm.size.toLong() == samples)
+                val waveformPeaks = RecordingWaveform.peaks(pcm)
+                val sourceWasReplayed = sourceChunk.fileName in discardedFileNames &&
+                    !store.audioFile(restored.id, sourceChunk).isFile
+                val existingTarget = restored.chunks
+                    .firstOrNull { chunk ->
+                        chunk.format == RecordingFormat.Opus &&
+                            chunk.segment == sourceChunk.segment &&
+                            chunk.index == sourceChunk.index + 1 &&
+                            chunk.samples == samples &&
+                            store.audioFile(restored.id, chunk).isFile
+                    }
+                if (sourceWasReplayed && existingTarget != null) {
+                    store.discardOpusOutputArtifacts(restored.id, existingTarget)
+                    restored = restored.copy(
+                        chunks = restored.chunks.filterNot { it.fileName == existingTarget.fileName },
+                    )
+                }
+                val nextIndex = restored.chunks
+                    .filter { it.format == RecordingFormat.Opus && it.segment == sourceChunk.segment }
+                    .maxOfOrNull { it.index }
+                    ?.plus(1) ?: 1
+                val target = if (sourceWasReplayed) {
+                    RecordingChunk(
+                        segment = sourceChunk.segment,
+                        index = sourceChunk.index,
+                        format = RecordingFormat.Opus,
+                    )
+                } else {
+                    existingTarget ?: RecordingChunk(
+                        segment = sourceChunk.segment,
+                        index = nextIndex,
+                        format = RecordingFormat.Opus,
+                    )
+                }
+                val targetFile = store.audioFile(restored.id, target)
+                val recoveredChunk = if (targetFile.isFile) {
+                    val existing = RecordingChunk.fromFileName(targetFile.name)
+                        ?: error("Invalid Opus recovery target name")
+                    val reconciled = OpusOggFile.reconcile(
+                        targetFile,
+                        existing,
+                        C12OggCheckpointJournal(store.opusCheckpointFile(restored.id, existing)).readOrNull(),
+                    )
+                    require(reconciled.samples == samples) {
+                        "Existing Opus recovery target has an unexpected sample count"
+                    }
+                    reconciled
+                } else {
+                    val recoveryPad = PcmRecoveryPad(store.opusRecoveryPadFile(restored.id, target))
+                    recoveryPad.clear()
+                    val writer = C12OpusOggChunkWriter(
+                        audioFile = targetFile,
+                        checkpointFile = store.opusCheckpointFile(restored.id, target),
+                        pad = recoveryPad,
+                        encoder = factory(),
+                        segment = target.segment,
+                        index = target.index,
+                    )
+                    try {
+                        writer.append(pcm, 0, pcm.size)
+                        writer.seal().copy(waveformPeaks = waveformPeaks)
+                    } finally {
+                        writer.close()
+                    }.also { padsToClear += recoveryPad }
+                }.copy(waveformPeaks = waveformPeaks)
+                restored = restored.copy(
+                    chunks = (restored.chunks.filterNot { it.fileName == recoveredChunk.fileName } + recoveredChunk).sortedWith(
+                        compareBy({ it.segment }, { it.index }),
+                    ),
+                )
+            }
+            val finalizationPending = store.hasFinalizationIntentForRecovery(session.id)
+            val terminalProblem = if (finalizationPending) RecordingProblem.Storage else RecordingProblem.ProcessEnded
+            restored = restored.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = terminalProblem,
+                finalSavePending = finalizationPending,
+                recoveryPcmSamples = 0L,
+                recoveryPcmSegment = null,
+            )
+            store.save(restored)
+            padsToClear.forEach { it.clear() }
+            RecordingArchive(archive.id, restored, damaged = false, unavailable = false)
+        } catch (_: Exception) {
+            archive
+        }
     }
 }

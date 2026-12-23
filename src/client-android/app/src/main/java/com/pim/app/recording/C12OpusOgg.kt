@@ -420,14 +420,16 @@ internal data class C12OpusFinalization(
     val tailPadding48k: Long,
 )
 
-/** The only codec boundary. A future bundled fixed-version encoder must implement this interface. */
+/** The only codec boundary. Platform and bundled encoders both implement this interface. */
 internal interface C12OpusEncoder : Closeable {
     val version: String
     val sampleRate: Int
     val channels: Int
     val bitrate: Int
+    val headersReady: Boolean get() = true
     val preSkip48k: Long
     fun encode(input: ShortArray, offset: Int, count: Int): List<C12EncodedPacket>
+    fun flushPending(): List<C12EncodedPacket>
     fun finish(): C12OpusFinalization
 }
 
@@ -709,13 +711,13 @@ internal class C12OpusOggChunkWriter(
     private var pcmSamples = 0L
     private var encodedGranulePosition48k = 0L
     private var tailPadding48k = 0L
+    private var headersWritten = false
     private var sealed = false
 
     val samples: Long
         get() = pcmSamples
 
     init {
-        require(encoder.preSkip48k in 0..0xffffL)
         require(encoder.version.isNotBlank() && encoder.version.length <= 128)
         require(encoder.sampleRate == C12AudioPolicy.SAMPLE_RATE)
         require(encoder.channels == C12AudioPolicy.CHANNELS)
@@ -724,30 +726,24 @@ internal class C12OpusOggChunkWriter(
         require(audioFile.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
         output = RandomAccessFile(partial, "rw")
         muxer = OpusOggMuxer(output, serialNumber)
-        try {
-            muxer.writeHeaders(encoder.preSkip48k, encoder.version)
-            output.fd.sync()
-            writeCheckpoint()
-        } catch (error: Exception) {
-            output.close()
-            throw error
-        }
+        // MediaCodec exposes Opus pre-skip only after it has produced its output format.
+        // Headers are therefore written on the first encoded frame.
     }
 
     fun append(input: ShortArray, offset: Int, count: Int) {
         check(!sealed)
         require(offset >= 0 && offset <= input.size && count > 0 && count <= input.size - offset)
         pad.append(input, offset, count, pcmSamples)
-        encoder.encode(input, offset, count).forEach { packet ->
-            require(packet.granulePosition48k >= encodedGranulePosition48k)
-            muxer.writeAudio(packet)
-            encodedGranulePosition48k = packet.granulePosition48k
-        }
+        val packets = encoder.encode(input, offset, count)
+        if (encoder.headersReady) ensureHeaders()
+        writePackets(packets)
         pcmSamples += count
     }
 
     fun checkpoint() {
         check(!sealed)
+        writePackets(encoder.flushPending())
+        ensureHeaders()
         output.fd.sync()
         validateCheckpointPages(endOfStream = false)
         writeCheckpoint()
@@ -759,11 +755,8 @@ internal class C12OpusOggChunkWriter(
     fun seal(): RecordingChunk {
         check(!sealed)
         val finalization = encoder.finish()
-        finalization.packets.forEach { packet ->
-            require(packet.granulePosition48k >= encodedGranulePosition48k)
-            muxer.writeAudio(packet)
-            encodedGranulePosition48k = packet.granulePosition48k
-        }
+        ensureHeaders()
+        writePackets(finalization.packets)
         tailPadding48k = finalization.tailPadding48k
         require(tailPadding48k >= 0)
         require(finalization.encodedGranulePosition48k == encodedGranulePosition48k)
@@ -800,6 +793,7 @@ internal class C12OpusOggChunkWriter(
     }
 
     private fun writeCheckpoint() {
+        check(headersWritten)
         journal.write(
             C12OggCheckpoint(
                 fileName = audioFile.name,
@@ -811,6 +805,25 @@ internal class C12OpusOggChunkWriter(
                 pageSequence = muxer.sequenceNumber(),
             ),
         )
+    }
+
+    private fun writePackets(packets: List<C12EncodedPacket>) {
+        if (packets.isEmpty()) return
+        ensureHeaders()
+        packets.forEach { packet ->
+            require(packet.granulePosition48k >= encodedGranulePosition48k)
+            muxer.writeAudio(packet)
+            encodedGranulePosition48k = packet.granulePosition48k
+        }
+    }
+
+    private fun ensureHeaders() {
+        if (headersWritten) return
+        check(encoder.headersReady) { "Opus encoder did not expose codec configuration" }
+        require(encoder.preSkip48k in 0..0xffffL)
+        muxer.writeHeaders(encoder.preSkip48k, encoder.version)
+        output.fd.sync()
+        headersWritten = true
     }
 
     private fun validateCheckpointPages(endOfStream: Boolean) {

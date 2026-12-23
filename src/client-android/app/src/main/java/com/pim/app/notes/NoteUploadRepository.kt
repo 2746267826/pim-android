@@ -1,6 +1,8 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -47,13 +49,22 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val workManager get() = WorkManager.getInstance(context)
     private var busyJobIds: Set<String> = emptySet()
     private var jobMessages: Map<String, String> = emptyMap()
+    private val processLifecycleObserver = object : DefaultLifecycleObserver {
+        override fun onStop(owner: LifecycleOwner) {
+            scope.launch { synchronizeUploadAttention(isAppVisible = false) }
+        }
+    }
 
     init {
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) {
-                scope.launch { synchronizeUploadAttention(isAppVisible = false) }
-            }
-        })
+        registerProcessLifecycleObserver()
+    }
+
+    private fun registerProcessLifecycleObserver() {
+        val register = Runnable {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleObserver)
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) register.run()
+        else Handler(Looper.getMainLooper()).post(register)
     }
 
     suspend fun authorizeAutoSubmit(target: NoteUploadTarget): Boolean = withContext(Dispatchers.IO) {

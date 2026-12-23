@@ -223,13 +223,32 @@ class RecordingFileStore(
 
     /**
      * An Ogg partial without a checkpoint has no durable encoded boundary. The PCM pad is the
-     * source of truth for that window, so discard only this uncheckpointed encoded prefix before
-     * replaying the pad through the production encoder.
+     * source of truth for that window. For a duplicate replay target, first remove its manifest
+     * entry and pad, then discard the partial so another process death can safely retry cleanup.
      */
-    internal fun discardUncheckpointedOpusPartial(id: String, chunk: RecordingChunk): Boolean {
+    internal fun discardUncheckpointedOpusPartial(
+        id: String,
+        chunk: RecordingChunk,
+        discardRecoveryPad: Boolean = false,
+    ): Boolean {
         val partial = File(directory(id), chunk.fileName + ".partial")
         if (!partial.isFile) return false
         if (C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).readOrNull() != null) return false
+        if (discardRecoveryPad) {
+            val folder = directory(id)
+            val current = when (val read = readManifest(folder)) {
+                is ManifestRead.Ok -> read.session
+                ManifestRead.Corrupt -> throw IOException("Cannot read Opus recovery manifest")
+                ManifestRead.Unreadable -> throw IOException("Opus recovery manifest is not currently readable")
+            }
+            if (current.chunks.any { it.fileName == chunk.fileName }) {
+                save(current.copy(chunks = current.chunks.filterNot { it.fileName == chunk.fileName }))
+            }
+            val pad = opusRecoveryPadFile(id, chunk)
+            if (pad.exists() && !pad.delete()) {
+                throw IOException("Cannot discard uncheckpointed Opus recovery PCM pad")
+            }
+        }
         if (!partial.delete()) throw IOException("Cannot discard uncheckpointed Opus partial")
         return true
     }
@@ -534,7 +553,34 @@ class RecordingFileStore(
                 if (found.none { it.fileName == baseName }) found += chunk.copy(samples = checkpointSamples)
             }
         }
-        val recoveryPads = listing.filter { it.name.endsWith(".opus.pcm.pad") }
+        // A recovery target can hold an exact second copy of the previous chunk's pending pad.
+        // Exclude only that recognizable adjacent, uncheckpointed copy from the recovery total.
+        val duplicateTargetPadNames = partials.mapNotNull { partial ->
+            val target = RecordingChunk.fromFileName(partial.name.removeSuffix(".partial"))
+                ?: return@mapNotNull null
+            if (C12OggCheckpointJournal(opusCheckpointFile(session.id, target)).readOrNull() != null) {
+                return@mapNotNull null
+            }
+            val source = known.values.firstOrNull { chunk ->
+                chunk.format == RecordingFormat.Opus &&
+                    chunk.segment == target.segment &&
+                    chunk.index + 1 == target.index
+            } ?: return@mapNotNull null
+            val sourcePad = PcmRecoveryPad(opusRecoveryPadFile(session.id, source))
+            val targetPad = PcmRecoveryPad(opusRecoveryPadFile(session.id, target))
+            val sourceSamples = runCatching { sourcePad.samples }.getOrNull() ?: return@mapNotNull null
+            val targetSamples = runCatching { targetPad.samples }.getOrNull() ?: return@mapNotNull null
+            if (sourceSamples > 0L && sourceSamples == targetSamples &&
+                runCatching { sourcePad.read().contentEquals(targetPad.read()) }.getOrDefault(false)) {
+                target.fileName + ".pcm.pad"
+            } else {
+                null
+            }
+        }.toSet()
+        val recoveryPads = listing.filter {
+            it.name.endsWith(".opus.pcm.pad") && it.name !in duplicateTargetPadNames
+        }
+        val recoverablePadChunks = mutableSetOf<String>()
         if (recoveryPads.isNotEmpty() && !recoveryPadReadFailed) {
             var recoveredPadSamples = 0L
             var recoveredPadSegment: Int? = null
@@ -551,6 +597,7 @@ class RecordingFileStore(
                     0L
                 }
                 if (padSamples > 0L) {
+                    recoverablePadChunks += chunk.fileName
                     recoveredPadSamples = Math.addExact(recoveredPadSamples, padSamples)
                     recoveredPadSegment = maxOf(recoveredPadSegment ?: chunk.segment, chunk.segment)
                 }
@@ -587,7 +634,13 @@ class RecordingFileStore(
         val missing = known.filterKeys { name -> found.none { it.fileName == name } }
             .filterKeys { name -> partials.none { it.name.removeSuffix(".partial") == name } }
             .values
-        if (missing.isNotEmpty()) damaged = true
+        if (missing.any {
+                it.format != RecordingFormat.Opus ||
+                    recoveryPadReadFailed ||
+                    it.fileName !in recoverablePadChunks
+            }) {
+            damaged = true
+        }
         val repairedChunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index }))
         val repairedSamples = Math.addExact(repairedChunks.sumOf { it.samples }, recoveryPcmSamples)
         val committedInterruptionWins = session.phase == RecordingPhase.Interrupted &&

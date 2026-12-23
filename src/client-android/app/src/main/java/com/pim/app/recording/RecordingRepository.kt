@@ -297,18 +297,19 @@ class RecordingRepository internal constructor(
                 "Opus recovery PCM does not match the recording manifest"
             }
 
+            val sourceFileNames = sourceCandidates.map { it.first.fileName }.toSet()
             val uncheckpointedPartials = store.uncheckpointedOpusPartials(session.id)
             val discardedPartials = uncheckpointedPartials.mapNotNull { chunk ->
-                chunk.takeIf { store.discardUncheckpointedOpusPartial(session.id, it) }
+                chunk.takeIf {
+                    store.discardUncheckpointedOpusPartial(
+                        session.id,
+                        it,
+                        discardRecoveryPad = it.fileName !in sourceFileNames,
+                    )
+                }
             }
             if (store.hasUnsealedOpusPartial(session.id)) return archive
             val discardedFileNames = discardedPartials.map { it.fileName }.toSet()
-            val sourceFileNames = sourceCandidates.map { it.first.fileName }.toSet()
-            uncheckpointedPartials
-                .filterNot { it.fileName in sourceFileNames }
-                .forEach { chunk ->
-                    PcmRecoveryPad(store.opusRecoveryPadFile(session.id, chunk)).clear()
-                }
             var restored = session.copy(
                 chunks = session.chunks.filterNot { chunk ->
                     chunk.fileName in discardedFileNames &&
@@ -321,8 +322,8 @@ class RecordingRepository internal constructor(
                 val pcm = pad.read()
                 require(pcm.size.toLong() == samples)
                 val waveformPeaks = RecordingWaveform.peaks(pcm)
-                val sourceWasReplayed = sourceChunk.fileName in discardedFileNames &&
-                    !store.audioFile(restored.id, sourceChunk).isFile
+                val sourceWasReplayed = !store.audioFile(restored.id, sourceChunk).isFile &&
+                    (sourceChunk.fileName in discardedFileNames || sourceChunk.samples == 0L)
                 val existingTarget = restored.chunks
                     .firstOrNull { chunk ->
                         chunk.format == RecordingFormat.Opus &&

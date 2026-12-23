@@ -719,6 +719,19 @@ class C12OpusOggTest {
             ),
         )
 
+        val scannedBeforeCleanup = store.archiveScan(recover = true).archives.single().session!!
+        assertEquals(tail.size.toLong(), scannedBeforeCleanup.recoveryPcmSamples)
+        assertTrue(scannedBeforeCleanup.chunks.any { it.fileName == target.fileName })
+        assertTrue(
+            store.discardUncheckpointedOpusPartial(
+                session.id,
+                target,
+                discardRecoveryPad = true,
+            ),
+        )
+        assertFalse(store.opusRecoveryPadFile(session.id, target).exists())
+        assertFalse(File(store.audioFile(session.id, target).path + ".partial").exists())
+
         val repository = RecordingRepository(store) { FakeEncoder() }
         repository.initialize()
 
@@ -764,6 +777,49 @@ class C12OpusOggTest {
         assertEquals(1, recovered.chunks.single().index)
         assertEquals(tail.size.toLong(), recovered.samples)
         assertFalse(File(store.audioFile(recovered.id, source).path + ".partial").exists())
+        assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
+        OpusOggFile.validate(store.audioFile(recovered.id, recovered.chunks.single()), recovered.chunks.single())
+    }
+
+    @Test fun productionRepositoryReplaysThePadWhenItsSourcePartialWasAlreadyRemoved() {
+        val store = RecordingFileStore(folder.root)
+        val session = store.create(100)
+        val source = RecordingChunk(1, 1, format = RecordingFormat.Opus)
+        val tail = shortArrayOf(23, -37, 49, -61)
+        val writer = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, source),
+            checkpointFile = store.opusCheckpointFile(session.id, source),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)),
+            encoder = FakeEncoder(),
+            segment = source.segment,
+            index = source.index,
+            serialNumber = 18,
+        )
+        writer.append(tail, 0, tail.size)
+        writer.close()
+        store.save(
+            session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.ProcessEnded,
+                chunks = listOf(source),
+                recoveryPcmSamples = tail.size.toLong(),
+                recoveryPcmSegment = 1,
+            ),
+        )
+
+        assertTrue(store.discardUncheckpointedOpusPartial(session.id, source))
+        assertFalse(File(store.audioFile(session.id, source).path + ".partial").exists())
+        val scanned = store.archiveScan(recover = true).archives.single()
+        assertFalse(scanned.damaged)
+        assertEquals(tail.size.toLong(), scanned.session!!.recoveryPcmSamples)
+
+        val repository = RecordingRepository(store) { FakeEncoder() }
+        repository.initialize()
+
+        val recovered = repository.state.value.archives.single().session!!
+        assertEquals(1, recovered.chunks.size)
+        assertEquals(source.fileName, recovered.chunks.single().fileName)
+        assertEquals(tail.size.toLong(), recovered.samples)
         assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
         OpusOggFile.validate(store.audioFile(recovered.id, recovered.chunks.single()), recovered.chunks.single())
     }

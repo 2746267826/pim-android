@@ -54,14 +54,33 @@ internal class RecordingEngine private constructor(
             }
             if (output == null && opusOutput == null) openChunk()
             val currentSamples = output?.samples ?: opusOutput?.samples ?: 0L
+            // Encoder lookahead remains in the durable pad and consumes the next checkpoint window.
+            val recoveryPadCapacity = if (format == RecordingFormat.Opus) {
+                val writer = checkNotNull(opusOutput)
+                val capacity = C12AudioPolicy.MAX_RECOVERY_PAD_SAMPLES - writer.pendingRecoveryPcmSamples
+                if (capacity <= 0L) {
+                    val pendingBeforeCheckpoint = writer.pendingRecoveryPcmSamples
+                    checkpoint()
+                    check(writer.pendingRecoveryPcmSamples < pendingBeforeCheckpoint) {
+                        "Opus encoder did not advance a full recovery pad at checkpoint"
+                    }
+                    continue
+                }
+                capacity
+            } else {
+                Long.MAX_VALUE
+            }
             val checkpointCapacity = if (format == RecordingFormat.Opus) {
                 checkpointLimit - sinceCheckpoint
             } else {
                 Long.MAX_VALUE
             }
             val capacity = min(
-                min(chunkLimit - currentSamples, segmentLimit - session.currentSegmentSamples),
-                checkpointCapacity,
+                min(
+                    min(chunkLimit - currentSamples, segmentLimit - session.currentSegmentSamples),
+                    checkpointCapacity,
+                ),
+                recoveryPadCapacity,
             )
             val take = min((count - offset).toLong(), capacity).toInt()
             output?.append(input, offset, take)

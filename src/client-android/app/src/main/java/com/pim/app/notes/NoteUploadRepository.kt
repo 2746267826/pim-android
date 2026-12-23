@@ -1,7 +1,12 @@
 package com.pim.app.notes
 
 import android.content.Context
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.*
+import com.pim.app.notifications.NoteUploadAttentionNotificationRenderer
 import com.pim.core.auth.TokenManager
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.ApiClientProvider
@@ -42,6 +47,14 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     private val workManager get() = WorkManager.getInstance(context)
     private var busyJobIds: Set<String> = emptySet()
     private var jobMessages: Map<String, String> = emptyMap()
+
+    init {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                scope.launch { synchronizeUploadAttention(isAppVisible = false) }
+            }
+        })
+    }
 
     suspend fun authorizeAutoSubmit(target: NoteUploadTarget): Boolean = withContext(Dispatchers.IO) {
         autoSubmitLock.withLock {
@@ -230,6 +243,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
             if (it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) it
             else it.queuedForExplicitRetry()
         }
+        synchronizeUploadAttention()
         if (job.phase == NoteUploadPhase.Queued) {
             refresh(); enqueue(id, ExistingWorkPolicy.REPLACE)
         }
@@ -240,6 +254,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
             if (it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) it
             else it.copy(phase = NoteUploadPhase.Paused, problem = "后续上传已暂停；已发出的分块会核对结果")
         }
+        synchronizeUploadAttention()
         refresh()
     }
 
@@ -296,6 +311,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         } finally {
             setBusy(jobId, false)
             refresh()
+            synchronizeUploadAttention()
         }
     }
 
@@ -331,6 +347,19 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
         } finally {
             setBusy(id, false)
             refresh()
+            synchronizeUploadAttention()
+        }
+    }
+
+    private fun synchronizeUploadAttention(
+        isAppVisible: Boolean = ProcessLifecycleOwner.get().lifecycle.currentState
+            .isAtLeast(Lifecycle.State.STARTED),
+    ) {
+        runCatching {
+            NoteUploadAttentionNotificationRenderer.synchronize(
+                context,
+                isAppVisible,
+            )
         }
     }
 

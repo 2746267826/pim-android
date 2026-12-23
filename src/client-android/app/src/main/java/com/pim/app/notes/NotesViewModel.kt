@@ -184,6 +184,13 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    fun openUploadHistory() {
+        saved["noteId"] = null
+        mutableSearchTarget.value = null
+        mutableMessage.value = null
+        dismissCompletion()
+    }
+
     fun openSearchTarget(target: NativeNoteSearchTarget) {
         open(target.noteId)
         mutableSearchTarget.value = target

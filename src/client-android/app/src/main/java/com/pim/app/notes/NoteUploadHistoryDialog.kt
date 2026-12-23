@@ -37,6 +37,7 @@ internal fun NoteUploadHistoryDialog(
     onPause: (String) -> Unit,
     onReload: () -> Unit,
     onShowAll: () -> Unit,
+    hasHiddenJobs: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val d = PimTheme.dimensions
@@ -92,7 +93,15 @@ internal fun NoteUploadHistoryDialog(
                             )
                         }
                     }
-                    if (state.loaded && jobs.isEmpty() && !state.loadFailed) {
+                    if (state.loaded && hasHiddenJobs && !state.loadFailed) {
+                        Text(
+                            if (target == null) "请登录原账号和服务器后查看对应上传记录。"
+                            else "当前列表仅显示当前账号的记录。请切回对应的原账号和服务器查看。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (state.loaded && jobs.isEmpty() && !hasHiddenJobs && !state.loadFailed) {
                         Text(
                             "暂无上传记录",
                             style = MaterialTheme.typography.bodyMedium,

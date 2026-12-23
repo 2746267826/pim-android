@@ -597,7 +597,10 @@ class RecordingFileStore(
                     0L
                 }
                 if (padSamples > 0L) {
-                    recoverablePadChunks += chunk.fileName
+                    // A pad can replace a missing file only when it contains the whole chunk.
+                    if (chunk.samples == 0L && PcmRecoveryPad(file).startSample == 0L) {
+                        recoverablePadChunks += chunk.fileName
+                    }
                     recoveredPadSamples = Math.addExact(recoveredPadSamples, padSamples)
                     recoveredPadSegment = maxOf(recoveredPadSegment ?: chunk.segment, chunk.segment)
                 }

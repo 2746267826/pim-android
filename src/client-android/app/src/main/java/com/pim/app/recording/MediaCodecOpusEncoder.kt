@@ -67,18 +67,13 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
     }
 
     /**
-     * MediaCodec may delay an encoded packet by one or more input frames. A checkpoint may only
-     * commit PCM after every queued frame has appeared in the Ogg stream, so wait for that
-     * boundary explicitly instead of assuming one output packet per queue operation.
+     * Drain output that is ready now. Some platform codecs keep one or more input frames in
+     * lookahead until more PCM or EOS arrives. The Ogg writer checkpoints only the PCM timeline
+     * represented by these packets and retains the remaining input in its durable PCM pad.
      */
     override fun flushPending(): List<C12EncodedPacket> {
         check(!closed && !finished) { "Opus encoder is not accepting PCM" }
-        val targetSamples48k = Math.multiplyExact(queuedPcmSamples, OPUS_TO_PCM)
-        return drainUntilAudioSamples(targetSamples48k).also {
-            require(encodedAudioSamples48k == targetSamples48k) {
-                "Android Opus encoder returned an incomplete checkpoint"
-            }
-        }
+        return drainOutput(DEQUEUE_TIMEOUT_MICROS)
     }
 
     override fun finish(): C12OpusFinalization {
@@ -180,18 +175,6 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
                 error("Android Opus encoder input queue did not become available")
             }
         }
-    }
-
-    private fun drainUntilAudioSamples(targetSamples48k: Long): List<C12EncodedPacket> {
-        val packets = ArrayList<C12EncodedPacket>()
-        val deadline = SystemClock.elapsedRealtime() + OUTPUT_TIMEOUT_MILLIS
-        while (encodedAudioSamples48k < targetSamples48k) {
-            packets += drainOutput(DEQUEUE_TIMEOUT_MICROS)
-            if (encodedAudioSamples48k < targetSamples48k && SystemClock.elapsedRealtime() >= deadline) {
-                error("Android Opus encoder did not produce the queued PCM frame")
-            }
-        }
-        return packets
     }
 
     private fun drainOutput(timeoutMicros: Long): List<C12EncodedPacket> {

@@ -191,6 +191,8 @@ data class NoteAsrSegmentsDtoApiResponse(
 @Serializable
 data class NoteAsrSourceDto(
     val createdAt: String,
+    val failedAt: String? = null,
+    val failureReason: String? = null,
     val hasConflict: Boolean,
     val isCurrent: Boolean,
     val noteId: String,
@@ -573,6 +575,8 @@ data class NoteMaterialUploadDto(
     val createdAt: String,
     val currentVersionId: String? = null,
     val expiresAt: String,
+    val failedAt: String? = null,
+    val failureReason: String? = null,
     val files: List<NoteMaterialUploadFileDto>,
     val hasConflict: Boolean,
     val isCurrent: Boolean,

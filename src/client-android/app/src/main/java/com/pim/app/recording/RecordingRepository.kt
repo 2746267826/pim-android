@@ -113,6 +113,12 @@ class RecordingRepository internal constructor(
         require(!archive.damaged) { "A damaged recording cannot continue" }
         val session = requireNotNull(archive.session) { "A damaged recording cannot continue" }
         require(session.canContinue) { "Only a non-empty interrupted recording can continue" }
+        if (session.recoveryPcmSamples > 0L || store.hasUnresolvedOpusRecovery(session.id)) {
+            throw IOException("Opus 录音仍有待恢复 PCM，现有固定版本编码器无法安全续录")
+        }
+        if (session.chunks.any { it.format == RecordingFormat.Opus }) {
+            throw IOException("此版本尚未集成固定版本 Opus 编码器，不能安全续录 Opus 录音")
+        }
         require(noteId == null || session.noteId == noteId) { "Recording belongs to another note" }
         engine = RecordingEngine.reopen(store, session)
         mutableState.value = mutableState.value.copy(

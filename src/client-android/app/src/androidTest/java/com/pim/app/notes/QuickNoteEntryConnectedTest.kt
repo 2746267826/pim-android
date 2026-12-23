@@ -164,6 +164,17 @@ class QuickNoteEntryConnectedTest {
                 }
                 assertEquals("快捷入口编辑新篇", disk.read(nextId).title)
                 assertEquals(firstId, second.model.recordings.state.value.session?.noteId)
+
+                // QuickNoteTileService uses this same immutable PendingIntent on API 34+.
+                QuickNoteEntry.pendingIntent(context).send()
+                val tileEditor = awaitEditor(excluding = second)
+                val tileNoteId = checkNotNull(tileEditor.model.selectedId.value)
+                assertNotEquals(nextId, tileNoteId)
+                assertEquals(before + firstId + nextId + tileNoteId, notes.state.value.documents.keys)
+                assertNull(disk.read(tileNoteId).source["folderId"])
+                assertTrue(tileEditor.model.recordings.state.value.active)
+                assertEquals(syntheticSessionId, tileEditor.model.recordings.state.value.session?.id)
+                assertEquals(firstId, tileEditor.model.recordings.state.value.session?.noteId)
                 assertEquals(1, logins.get())
             }
         } finally {

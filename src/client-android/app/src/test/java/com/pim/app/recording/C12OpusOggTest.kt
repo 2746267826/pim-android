@@ -29,6 +29,30 @@ class C12OpusOggTest {
         assertEquals(16_000L, timing.pcmOffsetForGranule(312 + 3 * 16_000))
     }
 
+    @Test fun mediaCodecPacketDurationFollowsTheOpusTocDurationTable() {
+        val expected = mapOf(
+            0 to 480L,
+            1 to 960L,
+            2 to 1_920L,
+            3 to 2_880L,
+            4 to 480L,
+            7 to 2_880L,
+            8 to 480L,
+            11 to 2_880L,
+            12 to 120L,
+            13 to 240L,
+            14 to 480L,
+            15 to 960L,
+            16 to 120L,
+            19 to 960L,
+            31 to 960L,
+        )
+
+        expected.forEach { (config, duration) ->
+            assertEquals(duration, MediaCodecOpusEncoder.opusPacketDuration48k(byteArrayOf((config shl 3).toByte())))
+        }
+    }
+
     @Test fun liveOpusWaveformUsesPersistedPcmPeaksBeforeTheChunkIsSealed() {
         val session = RecordingSession(
             id = "waveform-session",
@@ -268,6 +292,210 @@ class C12OpusOggTest {
         assertTrue(recovered.finalSavePending)
     }
 
+    @Test fun productionRepositoryRestoresTheCommittedOpusTailIntoANewLogicalStream() {
+        val store = RecordingFileStore(folder.root)
+        val session = store.create(100)
+        val source = RecordingChunk(1, 1, format = RecordingFormat.Opus)
+        val writer = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, source),
+            checkpointFile = store.opusCheckpointFile(session.id, source),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)),
+            encoder = FakeEncoder(),
+            segment = source.segment,
+            index = source.index,
+            serialNumber = 10,
+        )
+        writer.append(ShortArray(C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()), 0, C12AudioPolicy.CHECKPOINT_SAMPLES.toInt())
+        writer.checkpoint()
+        writer.clearCommittedPad()
+        writer.close()
+        val tail = shortArrayOf(11, -22, 33, -44, 55, -66, 77)
+        PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)).append(
+            tail,
+            0,
+            tail.size,
+            C12AudioPolicy.CHECKPOINT_SAMPLES.toLong(),
+        )
+        store.save(
+            session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.ProcessEnded,
+                chunks = listOf(source.copy(samples = C12AudioPolicy.CHECKPOINT_SAMPLES.toLong())),
+                recoveryPcmSamples = tail.size.toLong(),
+                recoveryPcmSegment = 1,
+            ),
+        )
+
+        val repository = RecordingRepository(store) { FakeEncoder() }
+        repository.initialize()
+
+        val recovered = repository.state.value.archives.single().session!!
+        assertEquals(C12AudioPolicy.CHECKPOINT_SAMPLES + tail.size, recovered.samples)
+        assertEquals(2, recovered.chunks.size)
+        assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
+        assertEquals(0L, recovered.recoveryPcmSamples)
+        assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
+        assertTrue(recovered.chunks.last().waveformPeaks!!.any { it > 0f })
+        OpusOggFile.validate(store.audioFile(recovered.id, recovered.chunks.last()), recovered.chunks.last())
+    }
+
+    @Test fun productionRepositoryDoesNotDuplicateARecoveredTailAfterAProcessDeath() {
+        val store = RecordingFileStore(folder.root)
+        val session = store.create(100)
+        val source = RecordingChunk(1, 1, format = RecordingFormat.Opus)
+        val sourceWriter = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, source),
+            checkpointFile = store.opusCheckpointFile(session.id, source),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)),
+            encoder = FakeEncoder(),
+            segment = source.segment,
+            index = source.index,
+            serialNumber = 11,
+        )
+        sourceWriter.append(ShortArray(C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()), 0, C12AudioPolicy.CHECKPOINT_SAMPLES.toInt())
+        sourceWriter.checkpoint()
+        sourceWriter.clearCommittedPad()
+        sourceWriter.close()
+
+        val tail = shortArrayOf(11, -22, 33, -44)
+        PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)).append(
+            tail,
+            0,
+            tail.size,
+            C12AudioPolicy.CHECKPOINT_SAMPLES.toLong(),
+        )
+        val target = RecordingChunk(1, 2, format = RecordingFormat.Opus)
+        val targetWriter = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, target),
+            checkpointFile = store.opusCheckpointFile(session.id, target),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, target)),
+            encoder = FakeEncoder(),
+            segment = target.segment,
+            index = target.index,
+            serialNumber = 12,
+        )
+        val recoveredTarget = targetWriter.run {
+            append(tail, 0, tail.size)
+            seal()
+        }
+        targetWriter.close()
+        store.save(
+            session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.ProcessEnded,
+                chunks = listOf(source.copy(samples = C12AudioPolicy.CHECKPOINT_SAMPLES.toLong()), recoveredTarget),
+                recoveryPcmSamples = tail.size.toLong(),
+                recoveryPcmSegment = 1,
+            ),
+        )
+
+        val repository = RecordingRepository(store) { FakeEncoder() }
+        repository.initialize()
+
+        val recovered = repository.state.value.archives.single().session!!
+        assertEquals(2, recovered.chunks.size)
+        assertEquals(listOf(1, 2), recovered.chunks.map { it.index })
+        assertEquals(C12AudioPolicy.CHECKPOINT_SAMPLES + tail.size, recovered.samples)
+        assertFalse(store.audioFile(recovered.id, RecordingChunk(1, 3, format = RecordingFormat.Opus)).exists())
+        assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
+    }
+
+    @Test fun productionRepositoryDiscardsAnUncheckpointedRecoveryTargetBeforeReplayingItsSourcePad() {
+        val store = RecordingFileStore(folder.root)
+        val session = store.create(100)
+        val source = RecordingChunk(1, 1, format = RecordingFormat.Opus)
+        val sourceWriter = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, source),
+            checkpointFile = store.opusCheckpointFile(session.id, source),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)),
+            encoder = FakeEncoder(),
+            segment = source.segment,
+            index = source.index,
+            serialNumber = 14,
+        )
+        sourceWriter.append(ShortArray(C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()), 0, C12AudioPolicy.CHECKPOINT_SAMPLES.toInt())
+        sourceWriter.checkpoint()
+        sourceWriter.clearCommittedPad()
+        sourceWriter.close()
+
+        val tail = shortArrayOf(19, -31, 43, -59)
+        PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)).append(
+            tail,
+            0,
+            tail.size,
+            C12AudioPolicy.CHECKPOINT_SAMPLES.toLong(),
+        )
+        val target = RecordingChunk(1, 2, format = RecordingFormat.Opus)
+        val targetWriter = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, target),
+            checkpointFile = store.opusCheckpointFile(session.id, target),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, target)),
+            encoder = FakeEncoder(),
+            segment = target.segment,
+            index = target.index,
+            serialNumber = 15,
+        )
+        targetWriter.append(tail, 0, tail.size)
+        targetWriter.close()
+        store.save(
+            session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.ProcessEnded,
+                chunks = listOf(source.copy(samples = C12AudioPolicy.CHECKPOINT_SAMPLES.toLong())),
+                recoveryPcmSamples = tail.size.toLong(),
+                recoveryPcmSegment = 1,
+            ),
+        )
+
+        val repository = RecordingRepository(store) { FakeEncoder() }
+        repository.initialize()
+
+        val recovered = repository.state.value.archives.single().session!!
+        assertEquals(C12AudioPolicy.CHECKPOINT_SAMPLES + tail.size, recovered.samples)
+        assertEquals(listOf(1, 2), recovered.chunks.map { it.index })
+        assertFalse(File(store.audioFile(recovered.id, target).path + ".partial").exists())
+        assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
+        OpusOggFile.validate(store.audioFile(recovered.id, recovered.chunks.last()), recovered.chunks.last())
+    }
+
+    @Test fun productionRepositoryReplaysAnUncheckpointedPcmPadAfterAProcessDeath() {
+        val store = RecordingFileStore(folder.root)
+        val session = store.create(100)
+        val source = RecordingChunk(1, 1, format = RecordingFormat.Opus)
+        val writer = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, source),
+            checkpointFile = store.opusCheckpointFile(session.id, source),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)),
+            encoder = FakeEncoder(),
+            segment = source.segment,
+            index = source.index,
+            serialNumber = 13,
+        )
+        val tail = shortArrayOf(17, -29, 41)
+        writer.append(tail, 0, tail.size)
+        writer.close()
+        store.save(
+            session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.ProcessEnded,
+                chunks = listOf(source),
+                recoveryPcmSamples = tail.size.toLong(),
+                recoveryPcmSegment = 1,
+            ),
+        )
+
+        val repository = RecordingRepository(store) { FakeEncoder() }
+        repository.initialize()
+
+        val recovered = repository.state.value.archives.single().session!!
+        assertEquals(1, recovered.chunks.size)
+        assertEquals(1, recovered.chunks.single().index)
+        assertEquals(tail.size.toLong(), recovered.samples)
+        assertFalse(File(store.audioFile(recovered.id, source).path + ".partial").exists())
+        assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
+        OpusOggFile.validate(store.audioFile(recovered.id, recovered.chunks.single()), recovered.chunks.single())
+    }
+
     private class FakeEncoder(private val tailPadding48k: Long = 0) : C12OpusEncoder {
         override val version: String = "test-fixed"
         override val sampleRate: Int = C12AudioPolicy.SAMPLE_RATE
@@ -281,6 +509,8 @@ class C12OpusOggTest {
             encodedSamples += count
             return listOf(C12EncodedPacket(byteArrayOf(1, 2, 3), encodedSamples * 3 + preSkip48k))
         }
+
+        override fun flushPending(): List<C12EncodedPacket> = emptyList()
 
         override fun finish(): C12OpusFinalization {
             val encodedGranulePosition = encodedSamples * 3 + preSkip48k + tailPadding48k

@@ -352,7 +352,7 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
                         val audio = capabilities.audioCapabilities
                         audio != null &&
                             audio.isSampleRateSupported(C12AudioPolicy.SAMPLE_RATE) &&
-                            audio.isChannelCountSupported(C12AudioPolicy.CHANNELS) &&
+                            audio.maxInputChannelCount >= C12AudioPolicy.CHANNELS &&
                             audio.bitrateRange.contains(C12AudioPolicy.BITRATE)
                     }.getOrDefault(false)
                 }

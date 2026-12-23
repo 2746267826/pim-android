@@ -339,6 +339,58 @@ class C12OpusOggTest {
         OpusOggFile.validate(store.audioFile(recovered.id, recovered.chunks.last()), recovered.chunks.last())
     }
 
+    @Test fun productionRepositoryPrepareContinueRestoresAQueuedOpusTailBeforeReopening() {
+        val store = RecordingFileStore(folder.root)
+        val repository = RecordingRepository(store) { FakeEncoder() }
+        repository.initialize()
+
+        val session = store.create(100)
+        val source = RecordingChunk(1, 1, format = RecordingFormat.Opus)
+        val writer = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, source),
+            checkpointFile = store.opusCheckpointFile(session.id, source),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)),
+            encoder = FakeEncoder(),
+            segment = source.segment,
+            index = source.index,
+            serialNumber = 16,
+        )
+        writer.append(ShortArray(C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()), 0, C12AudioPolicy.CHECKPOINT_SAMPLES.toInt())
+        writer.checkpoint()
+        writer.clearCommittedPad()
+        writer.close()
+
+        val tail = shortArrayOf(5, -8, 13)
+        PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)).append(
+            tail,
+            0,
+            tail.size,
+            C12AudioPolicy.CHECKPOINT_SAMPLES.toLong(),
+        )
+        store.save(
+            session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.ProcessEnded,
+                chunks = listOf(source.copy(samples = C12AudioPolicy.CHECKPOINT_SAMPLES.toLong())),
+                recoveryPcmSamples = tail.size.toLong(),
+                recoveryPcmSegment = 1,
+            ),
+        )
+
+        repository.prepareContinue(session.id)
+
+        val prepared = repository.state.value.session!!
+        assertTrue(repository.state.value.preparing)
+        assertEquals(0L, prepared.recoveryPcmSamples)
+        assertEquals(C12AudioPolicy.CHECKPOINT_SAMPLES + tail.size, prepared.samples)
+        assertFalse(store.hasUnresolvedOpusRecovery(session.id))
+
+        repository.continueAfterInterruption()
+        repository.append(shortArrayOf(21, 34), 2)
+        repository.finish()
+        assertEquals(RecordingPhase.Completed, repository.state.value.session!!.phase)
+    }
+
     @Test fun productionRepositoryDoesNotDuplicateARecoveredTailAfterAProcessDeath() {
         val store = RecordingFileStore(folder.root)
         val session = store.create(100)
@@ -379,6 +431,7 @@ class C12OpusOggTest {
             seal()
         }
         targetWriter.close()
+        PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)).clear()
         store.save(
             session.copy(
                 phase = RecordingPhase.Interrupted,
@@ -398,6 +451,7 @@ class C12OpusOggTest {
         assertEquals(C12AudioPolicy.CHECKPOINT_SAMPLES + tail.size, recovered.samples)
         assertFalse(store.audioFile(recovered.id, RecordingChunk(1, 3, format = RecordingFormat.Opus)).exists())
         assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
+        assertFalse(store.opusRecoveryPadFile(recovered.id, target).exists())
     }
 
     @Test fun productionRepositoryDiscardsAnUncheckpointedRecoveryTargetBeforeReplayingItsSourcePad() {

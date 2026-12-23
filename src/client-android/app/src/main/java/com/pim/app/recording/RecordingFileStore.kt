@@ -204,6 +204,23 @@ class RecordingFileStore(
         return listing.any { it.name.endsWith(".opus.partial") }
     }
 
+    internal fun uncheckpointedOpusPartials(id: String): List<RecordingChunk> {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.asSequence()
+            .filter { it.name.endsWith(".opus.partial") }
+            .map { partial ->
+                val chunk = RecordingChunk.fromFileName(partial.name.removeSuffix(".partial"))
+                    ?: throw IOException("Invalid Opus recovery partial name")
+                require(chunk.format == RecordingFormat.Opus)
+                chunk
+            }
+            .filter { chunk ->
+                C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).readOrNull() == null
+            }
+            .toList()
+    }
+
     /**
      * An Ogg partial without a checkpoint has no durable encoded boundary. The PCM pad is the
      * source of truth for that window, so discard only this uncheckpointed encoded prefix before

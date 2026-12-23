@@ -123,7 +123,9 @@ class RecordingRepository internal constructor(
         if (scan.retainIds == null) {
             throw IOException("Recording state is not currently readable; retry after storage recovers")
         }
-        val archive = scan.archives.firstOrNull { it.id == sessionId }
+        val archive = scan.archives
+            .map { restorePendingOpusTail(it) }
+            .firstOrNull { it.id == sessionId }
             ?: throw IllegalArgumentException("Recording session not found")
         if (archive.unavailable) {
             throw IOException("Recording archive is not currently readable; retry after storage recovers")
@@ -271,19 +273,42 @@ class RecordingRepository internal constructor(
                 .values
                 .map { candidates -> candidates.minBy { it.first.index } }
                 .sortedWith(compareBy({ it.first.segment }, { it.first.index }))
-            require(sourceCandidates.isNotEmpty()) {
-                "Opus recovery PCM has no source checkpoint"
+            if (sourceCandidates.isEmpty()) {
+                val alreadySealed = pending.all { (chunk, pad, _) ->
+                    pad.startSample != chunk.samples && store.audioFile(session.id, chunk).isFile
+                }
+                require(!store.hasUnsealedOpusPartial(session.id)) {
+                    "Opus recovery has an unsealed target partial"
+                }
+                require(alreadySealed) { "Opus recovery PCM has no source checkpoint" }
+                pending.forEach { (_, pad, _) -> pad.clear() }
+                val finalizationPending = store.hasFinalizationIntentForRecovery(session.id)
+                val restored = session.copy(
+                    phase = RecordingPhase.Interrupted,
+                    problem = if (finalizationPending) RecordingProblem.Storage else RecordingProblem.ProcessEnded,
+                    finalSavePending = finalizationPending,
+                    recoveryPcmSamples = 0L,
+                    recoveryPcmSegment = null,
+                )
+                store.save(restored)
+                return RecordingArchive(archive.id, restored, damaged = false, unavailable = false)
             }
             require(sourceCandidates.sumOf { it.third } <= session.recoveryPcmSamples) {
                 "Opus recovery PCM does not match the recording manifest"
             }
 
-            val discardedPartials = pending.mapNotNull { (chunk, _, _) ->
+            val uncheckpointedPartials = store.uncheckpointedOpusPartials(session.id)
+            val discardedPartials = uncheckpointedPartials.mapNotNull { chunk ->
                 chunk.takeIf { store.discardUncheckpointedOpusPartial(session.id, it) }
             }
             if (store.hasUnsealedOpusPartial(session.id)) return archive
             val discardedFileNames = discardedPartials.map { it.fileName }.toSet()
             val sourceFileNames = sourceCandidates.map { it.first.fileName }.toSet()
+            uncheckpointedPartials
+                .filterNot { it.fileName in sourceFileNames }
+                .forEach { chunk ->
+                    PcmRecoveryPad(store.opusRecoveryPadFile(session.id, chunk)).clear()
+                }
             var restored = session.copy(
                 chunks = session.chunks.filterNot { chunk ->
                     chunk.fileName in discardedFileNames &&

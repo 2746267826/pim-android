@@ -255,6 +255,7 @@ class RecordingRepository internal constructor(
      */
     private fun restorePendingOpusTail(archive: RecordingArchive): RecordingArchive {
         val factory = opusEncoderFactory ?: return archive
+        if (archive.damaged) return archive
         val session = archive.session ?: return archive
         if (session.recoveryPcmSamples == 0L) return archive
         return try {

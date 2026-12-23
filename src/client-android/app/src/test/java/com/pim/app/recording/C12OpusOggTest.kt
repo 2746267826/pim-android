@@ -448,7 +448,11 @@ class C12OpusOggTest {
         val recovered = repository.state.value.archives.single().session!!
         assertEquals(2, recovered.chunks.size)
         assertEquals(listOf(1, 2), recovered.chunks.map { it.index })
-        assertEquals(C12AudioPolicy.CHECKPOINT_SAMPLES + tail.size, recovered.samples)
+        val expectedSamples = C12AudioPolicy.CHECKPOINT_SAMPLES + tail.size
+        check(recovered.samples == expectedSamples) {
+            "recoveredSamples=${recovered.samples}, expected=$expectedSamples, " +
+                "chunkSamples=${recovered.chunks.map { it.samples }}, recovery=${recovered.recoveryPcmSamples}"
+        }
         assertFalse(store.audioFile(recovered.id, RecordingChunk(1, 3, format = RecordingFormat.Opus)).exists())
         assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
         assertFalse(store.opusRecoveryPadFile(recovered.id, target).exists())

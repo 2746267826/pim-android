@@ -407,7 +407,7 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
                     2 -> 1_920L
                     else -> 2_880L
                 }
-                config < 16 -> 120L shl (config - 12)
+                config < 16 -> if ((config and 1) == 0) 480L else 960L
                 else -> when (config and 3) {
                     0 -> 120L
                     1 -> 240L

@@ -103,7 +103,7 @@ internal data class NoteAsrPlaybackPlan(
                 val (fileIndex, file) = matching.singleOrNull()
                     ?: throw IllegalArgumentException("固定材料中的录音分块映射不完整")
                 SyncedRecordingAudioAsset(
-                    chunk = RecordingChunk(chunk.segment, chunk.index, chunk.samples),
+                    chunk = chunk,
                     fileIndex = fileIndex,
                     path = file.path,
                     sizeBytes = file.sizeBytes,

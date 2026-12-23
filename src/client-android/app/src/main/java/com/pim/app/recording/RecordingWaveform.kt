@@ -33,6 +33,16 @@ internal object RecordingWaveform {
                 .coerceIn(0L, total - 1)
             val index = starts.indexOfLast { it <= sample }
             val chunk = chunks[index]
+            if (chunk.format == RecordingFormat.Opus) {
+                val stored = chunk.waveformPeaks.orEmpty()
+                if (stored.isEmpty()) return@List MIN_PEAK
+                val chunkSample = sample - starts[index]
+                val waveformSamples = chunk.samples.takeIf { chunk.sha256 != null }
+                    ?: C12AudioPolicy.CHUNK_SAMPLES
+                val localBucket = (chunkSample * stored.size / waveformSamples).toInt()
+                    .coerceIn(0, stored.lastIndex)
+                return@List stored[localBucket].coerceIn(MIN_PEAK, 1f)
+            }
             val file = byName[chunk.fileName] ?: return@List MIN_PEAK
             runCatching { peakAt(file, sample - starts[index], chunk.samples) }
                 .getOrDefault(MIN_PEAK)

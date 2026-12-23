@@ -166,6 +166,7 @@ class NoteMaterialStore(
         input.recordings.forEach { session ->
             require(session.schemaVersion == 1 && validNoteId(session.id) && session.noteId == input.document.id)
             require(!session.active && session.problem != RecordingProblem.Damaged && session.problem != RecordingProblem.Storage)
+            require(session.recoveryPcmSamples == 0L && session.recoveryPcmSegment == null)
             require(session.samples > 0 && session.currentSegment > 0)
             require(session.chunks.all { it.samples >= 0 && it.segment in 1..session.currentSegment && it.index > 0 })
             require(session.chunks.map { it.fileName }.distinct().size == session.chunks.size)
@@ -208,7 +209,7 @@ class NoteMaterialStore(
                     segment = chunk.segment, chunkIndex = chunk.index, samples = chunk.samples) {
                     val file = recordings.audioFile(session.id, chunk)
                     require(file.isFile) { "Missing recording chunk" }
-                    PcmWavFile.validate(file, chunk.samples)
+                    validateRecordingAudio(file, chunk)
                     Content(file.length()) { file.inputStream() }
                 }
             }

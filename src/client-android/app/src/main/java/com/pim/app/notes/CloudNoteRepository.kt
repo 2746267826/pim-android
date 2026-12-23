@@ -180,7 +180,7 @@ class CloudNoteRepository @Inject constructor(
                 NoteMaterialKind.Photo -> file.path in expectedPaths && file.path.startsWith("assets/")
                 NoteMaterialKind.InkPreview -> file.path in expectedPaths && file.path.startsWith("assets/")
                 NoteMaterialKind.RecordingManifest -> file.path.matches(Regex("recordings/[0-9a-f-]{36}/manifest\\.json"))
-                NoteMaterialKind.AudioChunk -> file.path.matches(Regex("recordings/[0-9a-f-]{36}/s[0-9]{4,}-c[0-9]{6,}\\.wav"))
+                NoteMaterialKind.AudioChunk -> file.path.matches(Regex("recordings/[0-9a-f-]{36}/s[0-9]{4,}-c[0-9]{6,}\\.(?:wav|opus)"))
             }
         }) { "云端材料类型与路径不一致" }
         require(descriptors.filter { it.kind in setOf(NoteMaterialKind.Photo, NoteMaterialKind.InkPreview) }
@@ -228,7 +228,8 @@ class CloudNoteRepository @Inject constructor(
         val expected = mutableSetOf<String>()
         sessions.forEach { session ->
             require(session.noteId == noteId && session.schemaVersion == 1 && !session.active &&
-                session.problem != com.pim.app.recording.RecordingProblem.Damaged && session.chunks.isNotEmpty())
+                session.problem != com.pim.app.recording.RecordingProblem.Damaged &&
+                session.recoveryPcmSamples == 0L && session.recoveryPcmSegment == null && session.chunks.isNotEmpty())
             val manifestPath = "recordings/${session.id}/manifest.json"
             expected += manifestPath
             val manifestBytes = downloaded[manifestPath]
@@ -244,8 +245,9 @@ class CloudNoteRepository @Inject constructor(
                 val bytes = downloaded[path]
                 descriptor != null && bytes != null && bytes.size.toLong() == descriptor.sizeBytes && sha256(bytes) == descriptor.sha256 &&
                     runCatching {
-                        val temp = File.createTempFile("cloud-audio", ".wav", context.cacheDir)
-                        try { temp.writeBytes(bytes); com.pim.app.recording.PcmWavFile.validate(temp, chunk.samples) }
+                        val extension = if (chunk.format == com.pim.app.recording.RecordingFormat.Opus) ".opus" else ".wav"
+                        val temp = File.createTempFile("cloud-audio", extension, context.cacheDir)
+                        try { temp.writeBytes(bytes); com.pim.app.recording.validateRecordingAudio(temp, chunk) }
                         finally { temp.delete() }
                         true
                     }.getOrDefault(false)

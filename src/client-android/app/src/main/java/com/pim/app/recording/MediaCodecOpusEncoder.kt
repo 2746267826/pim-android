@@ -33,6 +33,7 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
     private var codecHeadPreSkip48k: Long? = null
     private var codecDelayPreSkip48k: Long? = null
     private var codecPreSkip48k: Long? = null
+    private val pendingAudioPackets = ArrayList<PendingAudioPacket>()
     private var endOfStreamQueued = false
     private var endOfStreamSeen = false
     private var closed = false
@@ -199,24 +200,31 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
             val info = MediaCodec.BufferInfo()
             when (val outputIndex = codec.dequeueOutputBuffer(info, timeoutMicros)) {
                 MediaCodec.INFO_TRY_AGAIN_LATER -> return packets
-                MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> updateCodecFormat(codec.outputFormat)
+                MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    updateCodecFormat(codec.outputFormat)
+                    packets += releasePendingAudioPackets()
+                }
                 MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                 else -> {
                     if (outputIndex < 0) continue
                     try {
                         val bytes = readOutputBytes(outputIndex, info)
                         if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
-                            if (bytes.isNotEmpty()) updateCodecConfig(bytes)
-                        } else if (bytes.isNotEmpty()) {
-                            check(headersReady) {
-                                "Android Opus encoder produced audio before codec configuration"
+                            if (bytes.isNotEmpty()) {
+                                updateCodecConfig(bytes)
+                                packets += releasePendingAudioPackets()
                             }
+                        } else if (bytes.isNotEmpty()) {
                             val duration = opusPacketDuration48k(bytes)
-                            encodedAudioSamples48k = Math.addExact(encodedAudioSamples48k, duration)
-                            packets += C12EncodedPacket(
-                                bytes = bytes,
-                                granulePosition48k = Math.addExact(preSkip48k, encodedAudioSamples48k),
-                            )
+                            if (headersReady) {
+                                packets += appendAudioPacket(bytes, duration)
+                            } else {
+                                // Some Android codecs emit their first audio buffer before the
+                                // INFO_OUTPUT_FORMAT_CHANGED/CSD event. Keep that packet until
+                                // OpusHead and codec delay are available so the Ogg granule
+                                // position still uses the verified pre-skip.
+                                pendingAudioPackets += PendingAudioPacket(bytes, duration)
+                            }
                         }
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
                             endOfStreamSeen = true
@@ -227,6 +235,23 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
                 }
             }
         }
+    }
+
+    private fun releasePendingAudioPackets(): List<C12EncodedPacket> {
+        if (!headersReady || pendingAudioPackets.isEmpty()) return emptyList()
+        val packets = pendingAudioPackets.map { pending ->
+            appendAudioPacket(pending.bytes, pending.duration48k)
+        }
+        pendingAudioPackets.clear()
+        return packets
+    }
+
+    private fun appendAudioPacket(bytes: ByteArray, duration48k: Long): C12EncodedPacket {
+        encodedAudioSamples48k = Math.addExact(encodedAudioSamples48k, duration48k)
+        return C12EncodedPacket(
+            bytes = bytes,
+            granulePosition48k = Math.addExact(preSkip48k, encodedAudioSamples48k),
+        )
     }
 
     private fun readOutputBytes(index: Int, info: MediaCodec.BufferInfo): ByteArray {
@@ -338,6 +363,7 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
         private const val OUTPUT_TIMEOUT_MILLIS = 5_000L
 
         private data class ConfiguredCodec(val name: String, val codec: MediaCodec)
+        private data class PendingAudioPacket(val bytes: ByteArray, val duration48k: Long)
 
         private fun createCodec(): ConfiguredCodec {
             val candidates = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
@@ -398,10 +424,7 @@ internal class MediaCodecOpusEncoder : C12OpusEncoder {
                     2 -> 1_920L
                     else -> 2_880L
                 }
-                config < 16 -> when (config and 1) {
-                    0 -> 480L
-                    else -> 960L
-                }
+                config < 16 -> 120L shl (config - 12)
                 else -> when (config and 3) {
                     0 -> 120L
                     1 -> 240L

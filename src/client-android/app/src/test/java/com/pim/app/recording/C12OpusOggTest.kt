@@ -209,8 +209,8 @@ class C12OpusOggTest {
 
         val checkpointed = engine.session
         val chunk = checkpointed.chunks.single()
-        assertEquals(checkpointSamples.toLong() - 320L, chunk.samples)
-        assertEquals(320L, checkpointed.recoveryPcmSamples)
+        assertEquals(checkpointSamples.toLong() - 600L, chunk.samples)
+        assertEquals(600L, checkpointed.recoveryPcmSamples)
         assertEquals(chunk.segment, checkpointed.recoveryPcmSegment)
         assertEquals(checkpointSamples.toLong(), checkpointed.samples)
         val pad = PcmRecoveryPad(store.opusRecoveryPadFile(checkpointed.id, chunk))
@@ -220,6 +220,35 @@ class C12OpusOggTest {
         engine.finish()
         assertEquals(checkpointSamples.toLong(), engine.session.samples)
         assertEquals(0L, engine.session.recoveryPcmSamples)
+        assertEquals(0L, pad.samples)
+    }
+
+    @Test fun recordingEngineKeepsTheRecoveryPadWithinItsLimitAcrossEncoderLookahead() {
+        val store = RecordingFileStore(folder.root)
+        val engine = RecordingEngine(
+            store = store,
+            format = RecordingFormat.Opus,
+            opusEncoderFactory = { OneFrameLookaheadEncoder() },
+        )
+        val checkpointSamples = C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()
+        val input = ShortArray(checkpointSamples)
+
+        engine.append(input, input.size)
+        engine.append(input, input.size)
+
+        val chunk = engine.session.chunks.single()
+        val pad = PcmRecoveryPad(store.opusRecoveryPadFile(engine.session.id, chunk))
+        assertEquals(30_000L, engine.session.samples)
+        assertEquals(1_200L, pad.samples)
+        assertTrue(pad.samples <= C12AudioPolicy.MAX_RECOVERY_PAD_SAMPLES)
+        assertEquals(
+            28_800L,
+            C12OggCheckpointJournal(store.opusCheckpointFile(engine.session.id, chunk)).read().pcmSamples,
+        )
+
+        engine.finish()
+
+        assertEquals(30_000L, engine.session.samples)
         assertEquals(0L, pad.samples)
     }
 
@@ -835,19 +864,25 @@ class C12OpusOggTest {
 
         override fun encode(input: ShortArray, offset: Int, count: Int): List<C12EncodedPacket> {
             require(offset >= 0 && count > 0 && offset + count <= input.size)
-            require(count % FRAME_SAMPLES.toInt() == 0)
             queuedSamples += count.toLong()
-            return packetsThrough((queuedSamples - FRAME_SAMPLES).coerceAtLeast(0L))
+            val completeFrameSamples = queuedSamples - queuedSamples % FRAME_SAMPLES
+            return packetsThrough((completeFrameSamples - FRAME_SAMPLES).coerceAtLeast(0L))
         }
 
         override fun flushPending(): List<C12EncodedPacket> = emptyList()
 
         override fun finish(): C12OpusFinalization {
-            val packets = packetsThrough(queuedSamples)
+            val encodedSamples = if (queuedSamples == 0L) 0L else {
+                Math.multiplyExact(
+                    Math.addExact(queuedSamples, FRAME_SAMPLES - 1) / FRAME_SAMPLES,
+                    FRAME_SAMPLES,
+                )
+            }
+            val packets = packetsThrough(encodedSamples)
             return C12OpusFinalization(
                 packets = packets,
-                encodedGranulePosition48k = preSkip48k + queuedSamples * C12AudioPolicy.PCM_TO_OPUS_CLOCK,
-                tailPadding48k = 0,
+                encodedGranulePosition48k = preSkip48k + encodedSamples * C12AudioPolicy.PCM_TO_OPUS_CLOCK,
+                tailPadding48k = (encodedSamples - queuedSamples) * C12AudioPolicy.PCM_TO_OPUS_CLOCK,
             )
         }
 

@@ -718,6 +718,9 @@ internal class C12OpusOggChunkWriter(
     val samples: Long
         get() = pcmSamples
 
+    val pendingRecoveryPcmSamples: Long
+        get() = pad.samples
+
     init {
         require(encoder.version.isNotBlank() && encoder.version.length <= 128)
         require(encoder.sampleRate == C12AudioPolicy.SAMPLE_RATE)

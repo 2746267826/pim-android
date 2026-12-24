@@ -7,12 +7,14 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.notifications.NoteUploadAttentionNotificationRenderer
 import com.pim.app.notifications.requiresManualAttention
+import com.pim.app.recording.RecordingFileStore
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.UploadSessionChangedException
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +62,26 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
             coroutine.ensureActive()
             val completedJob = try { store.read(id) } catch (_: Exception) { null }
             if (completedJob != null) reportManualAttention(completedJob)
+            completedJob?.takeIf { it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict) }?.let { completed ->
+                val noBackup = applicationContext.noBackupFilesDir
+                NoteMaterialCleanupStore.at(noBackup).let { cleanupStore ->
+                    if (!cleanupStore.isCompleted(completed.versionId)) {
+                        val scan = RecordingFileStore(File(noBackup, "recordings"))
+                            .archiveScan(recover = false)
+                        if (recordingArchiveScanCanBeUsedForCleanup(scan)) {
+                            runCatching {
+                                NoteMaterialCleanupCoordinator(
+                                    store,
+                                    NoteMaterialStore.at(noBackup),
+                                    cleanupStore,
+                                    recordingStates = { scan.archives.mapNotNull { it.session } },
+                                ).register(completed.versionId)
+                            }
+                        }
+                    }
+                    enqueueNoteMaterialCleanup(WorkManager.getInstance(applicationContext), completed.versionId)
+                }
+            }
             if (progress.phase == NoteUploadPhase.Uploading)
                 WorkManager.getInstance(applicationContext).enqueueUniqueWork("note-upload-$id", ExistingWorkPolicy.APPEND_OR_REPLACE, noteUploadRequest(id, job.serverIdentity)).result.get()
             Result.success()

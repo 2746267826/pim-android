@@ -57,6 +57,7 @@ class NativeNotesActivity : ComponentActivity() {
     private var inkExportPersistedRevision: Long? = null
     private var cameraUri: Uri? = null
     private var syncedPlaybackJob: Job? = null
+    private var localPlaybackUse: AutoCloseable? = null
     private val recordingPlayback = RecordingPlaybackController(
         transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
     )
@@ -235,6 +236,9 @@ class NativeNotesActivity : ComponentActivity() {
                     delay(50)
                 }
             }
+            LaunchedEffect(playback.phase) {
+                if (!playback.active) releaseLocalPlaybackUse()
+            }
             PimAppTheme(appearance = appearance) {
                 NativeNotesScreen(visibleNotes, selected, recording, playback, busy, message, recordingPermissions, materials,
                     onCreate = { model.create() }, onOpen = { id ->
@@ -273,11 +277,15 @@ class NativeNotesActivity : ComponentActivity() {
                         if (error != null) model.tell(error.message) else model.finishLocal(id, session?.id)
                     },
                     onPlaybackToggle = { session ->
+                        val sameActivePlayback = recordingPlayback.state.value.sessionId == session.id &&
+                            recordingPlayback.state.value.active
+                        if (!sameActivePlayback) retainLocalPlayback(session.id)
                         val started = recordingPlayback.toggle(
                             session,
                             model.recordings.audioFiles(session),
                             captureActive = RecordingPlaybackController.captureActive(recording),
                         )
+                        if (!started) releaseLocalPlaybackUse()
                         if (!started) {
                             val failure = recordingPlayback.state.value
                                 .takeIf { it.phase == RecordingPlaybackPhase.Failed }
@@ -287,12 +295,16 @@ class NativeNotesActivity : ComponentActivity() {
                     },
                     onPlaybackPlayFrom = { session, samples ->
                         val currentRecording = model.recordings.state.value
+                        val sameActivePlayback = recordingPlayback.state.value.sessionId == session.id &&
+                            recordingPlayback.state.value.active
+                        if (!sameActivePlayback) retainLocalPlayback(session.id)
                         val started = recordingPlayback.playFrom(
                             session,
                             model.recordings.audioFiles(session),
                             samples,
                             captureActive = RecordingPlaybackController.captureActive(currentRecording),
                         )
+                        if (!started) releaseLocalPlaybackUse()
                         if (!started) {
                             val failure = recordingPlayback.state.value
                                 .takeIf { it.phase == RecordingPlaybackPhase.Failed }
@@ -682,6 +694,17 @@ class NativeNotesActivity : ComponentActivity() {
         syncedPlaybackJob?.cancel()
         syncedPlaybackJob = null
         recordingPlayback.stop()
+        releaseLocalPlaybackUse()
+    }
+
+    private fun retainLocalPlayback(recordingId: String) {
+        if (recordingPlayback.state.value.sessionId != recordingId) releaseLocalPlaybackUse()
+        if (localPlaybackUse == null) localPlaybackUse = NoteMaterialUseRegistry.pinRecording(recordingId)
+    }
+
+    private fun releaseLocalPlaybackUse() {
+        localPlaybackUse?.close()
+        localPlaybackUse = null
     }
 
     companion object {

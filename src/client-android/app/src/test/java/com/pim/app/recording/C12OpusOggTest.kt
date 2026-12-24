@@ -2,6 +2,7 @@ package com.pim.app.recording
 
 import com.pim.app.TestPimApp
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -117,6 +118,90 @@ class C12OpusOggTest {
         OpusOggFile.validate(file, chunk)
         assertFalse(store.opusRecoveryPadFile(engine.session.id, chunk).exists())
         assertFalse(File(file.path + ".partial").exists())
+    }
+
+    @Test fun sealedOpusMaterialCleanupValidatesOggAndRemovesItsCheckpoint() {
+        val store = RecordingFileStore(folder.root)
+        val engine = RecordingEngine(
+            store = store,
+            format = RecordingFormat.Opus,
+            opusEncoderFactory = { FakeEncoder() },
+        )
+        engine.append(shortArrayOf(1, 2, 3), 3)
+        engine.finish()
+        val chunk = engine.session.chunks.single()
+        val audio = store.audioFile(engine.session.id, chunk)
+        val checkpoint = store.opusCheckpointFile(engine.session.id, chunk)
+        assertTrue(audio.isFile)
+        assertTrue(checkpoint.isFile)
+        val committedCheckpoint = C12OggCheckpointJournal(checkpoint).read()
+        val scan = OggPageScanner.scan(audio.readBytes())
+        assertEquals(chunk.fileName, committedCheckpoint.fileName)
+        assertEquals(audio.length(), committedCheckpoint.byteCount)
+        assertEquals(scan.pages.size.toLong(), committedCheckpoint.pageSequence)
+        assertTrue(scan.isComplete)
+        assertFalse(store.hasUnresolvedOpusRecovery(engine.session.id))
+
+        store.deleteMaterialPath(engine.session.id, chunk.fileName)
+
+        assertFalse(audio.exists())
+        assertFalse(checkpoint.exists())
+    }
+
+    @Test fun unsealedOpusCheckpointAndPartialAreRetainedByMaterialCleanup() {
+        val store = RecordingFileStore(folder.root)
+        val engine = RecordingEngine(
+            store = store,
+            format = RecordingFormat.Opus,
+            opusEncoderFactory = { FakeEncoder() },
+        )
+        engine.append(ShortArray(C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()), C12AudioPolicy.CHECKPOINT_SAMPLES.toInt())
+        val chunk = engine.session.chunks.single()
+        val partial = File(store.audioFile(engine.session.id, chunk).path + ".partial")
+        val checkpoint = store.opusCheckpointFile(engine.session.id, chunk)
+        assertThrows(IOException::class.java) {
+            store.deleteMaterialPath(engine.session.id, chunk.fileName)
+        }
+        assertTrue(partial.isFile)
+        assertTrue(checkpoint.isFile)
+        engine.finish()
+    }
+
+    @Test fun pendingOpusRecoveryPadPreventsDeletingTheSealedChunk() {
+        val store = RecordingFileStore(folder.root)
+        val engine = RecordingEngine(
+            store = store,
+            format = RecordingFormat.Opus,
+            opusEncoderFactory = { OneFrameLookaheadEncoder() },
+        )
+        engine.append(ShortArray(C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()), C12AudioPolicy.CHECKPOINT_SAMPLES.toInt())
+        val chunk = engine.session.chunks.single()
+        val pad = store.opusRecoveryPadFile(engine.session.id, chunk)
+        assertTrue(pad.isFile)
+        assertThrows(IOException::class.java) {
+            store.deleteMaterialPath(engine.session.id, chunk.fileName)
+        }
+        assertTrue(pad.isFile)
+        engine.finish()
+    }
+
+    @Test fun emptyOpusRecoveryPadIsRetainedAsUnknownRecoveryState() {
+        val store = RecordingFileStore(folder.root)
+        val engine = RecordingEngine(
+            store = store,
+            format = RecordingFormat.Opus,
+            opusEncoderFactory = { FakeEncoder() },
+        )
+        engine.append(shortArrayOf(1, 2, 3), 3)
+        engine.finish()
+        val chunk = engine.session.chunks.single()
+        val pad = store.opusRecoveryPadFile(engine.session.id, chunk)
+        assertTrue(pad.createNewFile())
+
+        assertThrows(IOException::class.java) {
+            store.deleteMaterialPath(engine.session.id, chunk.fileName)
+        }
+        assertTrue(pad.isFile)
     }
 
     @Test fun pauseAndResumeKeepOneSessionAcrossSeparateOggLogicalStreams() {

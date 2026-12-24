@@ -227,7 +227,9 @@ android {
 
 tasks.named("preBuild") { dependsOn(buildNoteEditor) }
 tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("NativeLibs")) {
+    if (name.startsWith("merge") &&
+        (name.endsWith("NativeLibs") || name.endsWith("JniLibFolders"))
+    ) {
         dependsOn(prepareC12OpusNativeLibraries)
     }
 }

@@ -24,7 +24,7 @@ val c12OpusNativeSha256 = mapOf(
     "android-arm64" to "2278f12707c2277d0a6d93033c847ebe1914cd3e72eed7fc8deb8e39ad76d695",
     "android-arm" to "0b6dd93f7d582bed49319a73839b417034f7afaf89d840ed451e614e3d360d2f",
     "android-x64" to "5eec4a9461b3682cb8a277dc0acb0a63c77564098a0686086d43e031a400a1e2",
-    "android-x86" to "d1ab9009d082345c9ed5fd8b072a65572ccb80482d30559adcdcd1628ae19",
+    "android-x86" to "d1ab9009d082345c9ed5fd8b072a65572ccb80482d30588759adcdcd1628ae19",
 )
 fun sha256(file: File): String = file.inputStream().use { input ->
     val digest = MessageDigest.getInstance("SHA-256")

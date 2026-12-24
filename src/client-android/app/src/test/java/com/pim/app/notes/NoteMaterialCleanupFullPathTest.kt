@@ -159,7 +159,12 @@ class NoteMaterialCleanupFullPathTest {
     }
 
     private fun completedJob(store: NoteUploadStore, snapshot: NoteUploadSnapshot): NoteUploadJob {
-        val created = store.create(snapshot, "https://pim.example.test", "owner", "owner")
+        val created = store.create(
+            snapshot,
+            "https://pim.example.test",
+            "11111111-1111-4111-8111-111111111111",
+            "owner",
+        )
         val limits = NoteMaterialUploadLimitsDto(
             maxFiles = 2048,
             maxMetadataCharacters = 1_000_000,

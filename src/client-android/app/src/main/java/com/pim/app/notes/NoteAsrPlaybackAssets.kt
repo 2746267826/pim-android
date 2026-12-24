@@ -103,7 +103,7 @@ internal data class NoteAsrPlaybackPlan(
                 val (fileIndex, file) = matching.singleOrNull()
                     ?: throw IllegalArgumentException("固定材料中的录音分块映射不完整")
                 SyncedRecordingAudioAsset(
-                    chunk = RecordingChunk(chunk.segment, chunk.index, chunk.samples),
+                    chunk = chunk,
                     fileIndex = fileIndex,
                     path = file.path,
                     sizeBytes = file.sizeBytes,
@@ -126,7 +126,7 @@ internal fun NoteAsrPlaybackPlan.source(
 )
 
 private fun audioChunkIdentity(path: String, recordingId: String): Pair<Int, Int>? {
-    val pattern = "recordings/" + Regex.escape(recordingId) + "/s([0-9]{4,})-c([0-9]{6,})\\.(?:wav|ogg)"
+    val pattern = "recordings/" + Regex.escape(recordingId) + "/s([0-9]{4,})-c([0-9]{6,})\\.(?:wav|ogg|opus)"
     val match = Regex(pattern, RegexOption.IGNORE_CASE).matchEntire(path) ?: return null
     return match.groupValues[1].toIntOrNull()?.let { segment ->
         match.groupValues[2].toIntOrNull()?.let { index -> segment to index }

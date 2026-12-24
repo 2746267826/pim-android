@@ -39,7 +39,7 @@ class RecordingCaptureTest {
         shell("wm dismiss-keyguard")
     }
 
-    @Test fun actualCaptureSurvivesBackgroundAndScreenOffThenFinalizesPlayableWav() {
+    @Test fun actualCaptureSurvivesBackgroundAndScreenOffThenFinalizesPlayableOpusOgg() {
         start()
         val before = repository.state.value.session!!.samples
         val notifications = compose.activity.getSystemService(NotificationManager::class.java)
@@ -56,12 +56,17 @@ class RecordingCaptureTest {
         val saved = repository.state.value.session!!
         assertEquals(RecordingPhase.Completed, saved.phase)
         assertTrue(saved.durationMillis > 1000)
+        val chunk = saved.chunks.single()
+        assertEquals(RecordingFormat.Opus, chunk.format)
+        assertEquals("ogg", chunk.container)
+        assertEquals("audio/ogg", chunk.mimeType)
         val extractor = MediaExtractor()
         try {
-            extractor.setDataSource(repository.audioFiles(saved).first().absolutePath)
+            extractor.setDataSource(repository.audioFiles(saved).single().absolutePath)
             assertEquals(1, extractor.trackCount)
             val format = extractor.getTrackFormat(0)
-            assertEquals(16_000, format.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+            assertEquals("audio/opus", format.getString(MediaFormat.KEY_MIME))
+            assertEquals(48_000, format.getInteger(MediaFormat.KEY_SAMPLE_RATE))
             assertEquals(1, format.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
             assertTrue(format.getLong(MediaFormat.KEY_DURATION) > 0)
         } finally { extractor.release() }

@@ -1,5 +1,7 @@
 package com.pim.app.recording
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -20,9 +22,60 @@ enum class RecordingProblem(val message: String) {
 }
 
 @Serializable
-data class RecordingChunk(val segment: Int, val index: Int, val samples: Long = 0) {
-    val fileName: String get() = "s%04d-c%06d.wav".format(java.util.Locale.ROOT, segment, index)
+enum class RecordingFormat {
+    @SerialName("wav") Wav,
+    @SerialName("opus") Opus,
 }
+
+/**
+ * A physical recording file remains addressable by its PCM sample range. The optional fields are
+ * deliberately omitted for legacy WAV chunks so old material JSON and server fallbacks remain
+ * byte-compatible. Opus chunks fill them from the encoder and Ogg final page.
+ */
+@Serializable
+data class RecordingChunk(
+    val segment: Int,
+    val index: Int,
+    val samples: Long = 0,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val format: RecordingFormat = RecordingFormat.Wav,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val codec: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val container: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val mimeType: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val encoderVersion: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val bitrate: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val preSkip48k: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val granulePosition48k: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val tailPadding48k: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sha256: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val waveformPeaks: List<Float>? = null,
+) {
+    val fileName: String get() = "s%04d-c%06d.%s".format(
+        java.util.Locale.ROOT,
+        segment,
+        index,
+        format.extension,
+    )
+
+    companion object {
+        fun fromFileName(fileName: String, samples: Long = 0): RecordingChunk? {
+            val match = Regex("s([0-9]{4,})-c([0-9]{6,})\\.(wav|opus)").matchEntire(fileName)
+                ?: return null
+            return RecordingChunk(
+                segment = match.groupValues[1].toIntOrNull() ?: return null,
+                index = match.groupValues[2].toIntOrNull() ?: return null,
+                samples = samples,
+                format = if (match.groupValues[3] == "opus") RecordingFormat.Opus else RecordingFormat.Wav,
+            )
+        }
+    }
+}
+
+private val RecordingFormat.extension: String
+    get() = when (this) {
+        RecordingFormat.Wav -> "wav"
+        // The server contract calls this format Opus and derives audio/ogg from .opus.
+        RecordingFormat.Opus -> "opus"
+    }
 
 @Serializable
 data class RecordingSession(
@@ -36,10 +89,13 @@ data class RecordingSession(
     val noteId: String? = null,
     val finalSavePending: Boolean = false,
     val manifestSequence: Long = 0,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recoveryPcmSamples: Long = 0,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val recoveryPcmSegment: Int? = null,
 ) {
-    val samples: Long get() = chunks.sumOf { it.samples }
+    val samples: Long get() = Math.addExact(chunks.sumOf { it.samples }, recoveryPcmSamples)
     val durationMillis: Long get() = samples * 1000 / RecordingPolicy.SAMPLE_RATE
-    val currentSegmentSamples: Long get() = chunks.filter { it.segment == currentSegment }.sumOf { it.samples }
+    val currentSegmentSamples: Long get() = chunks.filter { it.segment == currentSegment }.sumOf { it.samples } +
+        (recoveryPcmSamples.takeIf { recoveryPcmSegment == currentSegment } ?: 0L)
     val active: Boolean get() = phase == RecordingPhase.Recording || phase == RecordingPhase.Paused
     val canContinue: Boolean get() = phase == RecordingPhase.Interrupted &&
         problem != RecordingProblem.Damaged && problem != RecordingProblem.Empty

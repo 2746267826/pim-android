@@ -172,9 +172,97 @@ class RecordingFileStore(
         throw IOException("Recording finalization intent could not be committed", firstFailure)
     }
 
+    internal fun hasFinalizationIntentForRecovery(id: String): Boolean = hasFinalizationIntent(id)
+
     fun audioFile(id: String, chunk: RecordingChunk): File {
         require(chunk.segment > 0 && chunk.index > 0)
         return File(directory(id), chunk.fileName)
+    }
+
+    internal fun opusCheckpointFile(id: String, chunk: RecordingChunk): File {
+        require(chunk.format == RecordingFormat.Opus)
+        return File(directory(id), chunk.fileName + ".checkpoint.json")
+    }
+
+    internal fun opusRecoveryPadFile(id: String, chunk: RecordingChunk): File {
+        require(chunk.format == RecordingFormat.Opus)
+        return File(directory(id), chunk.fileName + ".pcm.pad")
+    }
+
+    internal fun hasUnresolvedOpusRecovery(id: String): Boolean {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.any { file ->
+            file.name.endsWith(".opus.partial") ||
+                (file.name.endsWith(".opus.pcm.pad") && file.length() > 0L)
+        }
+    }
+
+    internal fun hasUnsealedOpusPartial(id: String): Boolean {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.any { it.name.endsWith(".opus.partial") }
+    }
+
+    internal fun uncheckpointedOpusPartials(id: String): List<RecordingChunk> {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.asSequence()
+            .filter { it.name.endsWith(".opus.partial") }
+            .map { partial ->
+                val chunk = RecordingChunk.fromFileName(partial.name.removeSuffix(".partial"))
+                    ?: throw IOException("Invalid Opus recovery partial name")
+                require(chunk.format == RecordingFormat.Opus)
+                chunk
+            }
+            .filter { chunk ->
+                C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).readOrNull() == null
+            }
+            .toList()
+    }
+
+    /**
+     * An Ogg partial without a checkpoint has no durable encoded boundary. The PCM pad is the
+     * source of truth for that window. For a duplicate replay target, first remove its manifest
+     * entry and pad, then discard the partial so another process death can safely retry cleanup.
+     */
+    internal fun discardUncheckpointedOpusPartial(
+        id: String,
+        chunk: RecordingChunk,
+        discardRecoveryPad: Boolean = false,
+    ): Boolean {
+        val partial = File(directory(id), chunk.fileName + ".partial")
+        if (!partial.isFile) return false
+        if (C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).readOrNull() != null) return false
+        if (discardRecoveryPad) {
+            val folder = directory(id)
+            val current = when (val read = readManifest(folder)) {
+                is ManifestRead.Ok -> read.session
+                ManifestRead.Corrupt -> throw IOException("Cannot read Opus recovery manifest")
+                ManifestRead.Unreadable -> throw IOException("Opus recovery manifest is not currently readable")
+            }
+            if (current.chunks.any { it.fileName == chunk.fileName }) {
+                save(current.copy(chunks = current.chunks.filterNot { it.fileName == chunk.fileName }))
+            }
+            val pad = opusRecoveryPadFile(id, chunk)
+            if (pad.exists() && !pad.delete()) {
+                throw IOException("Cannot discard uncheckpointed Opus recovery PCM pad")
+            }
+        }
+        if (!partial.delete()) throw IOException("Cannot discard uncheckpointed Opus partial")
+        return true
+    }
+
+    internal fun discardOpusOutputArtifacts(id: String, chunk: RecordingChunk) {
+        listOf(
+            audioFile(id, chunk),
+            File(directory(id), chunk.fileName + ".partial"),
+            opusCheckpointFile(id, chunk),
+        ).forEach { file ->
+            if (file.exists() && !file.delete()) {
+                throw IOException("Cannot discard Opus recovery output artifact")
+            }
+        }
     }
 
     /**
@@ -383,23 +471,43 @@ class RecordingFileStore(
                 unavailable = true,
             )
         }
-        val files = listing.filter { it.extension == "wav" }
+        var recoveryPcmSamples = session.recoveryPcmSamples
+        var recoveryPcmSegment = session.recoveryPcmSegment
+        val files = listing.filter { it.extension == "wav" || it.extension == "opus" }
         val found = files.mapNotNull { file ->
-            val match = CHUNK_NAME.matchEntire(file.name)
-            if (match == null) { damaged = true; return@mapNotNull null }
-            val chunk = RecordingChunk(match.groupValues[1].toInt(), match.groupValues[2].toInt())
-            when (val recovery = PcmWavFile.recover(file, wavAttributeResultForTest)) {
-                is PcmWavRecovery.Recovered -> chunk.copy(samples = recovery.samples)
-                PcmWavRecovery.Corrupt -> {
-                    damaged = true
-                    known[file.name] ?: chunk
+            val parsed = RecordingChunk.fromFileName(file.name)
+            if (parsed == null) { damaged = true; return@mapNotNull null }
+            val chunk = known[file.name] ?: parsed
+            when (chunk.format) {
+                RecordingFormat.Wav -> when (val recovery = PcmWavFile.recover(file, wavAttributeResultForTest)) {
+                    is PcmWavRecovery.Recovered -> chunk.copy(samples = recovery.samples)
+                    PcmWavRecovery.Corrupt -> {
+                        damaged = true
+                        chunk
+                    }
+                    is PcmWavRecovery.Unavailable -> {
+                        if (unavailable == null) unavailable = recovery.cause
+                        chunk
+                    }
                 }
-                is PcmWavRecovery.Unavailable -> {
-                    if (unavailable == null) unavailable = recovery.cause
-                    known[file.name] ?: chunk
+                RecordingFormat.Opus -> try {
+                    val checkpoint = C12OggCheckpointJournal(opusCheckpointFile(session.id, chunk)).readOrNull()
+                    val reconciled = OpusOggFile.reconcile(file, chunk, checkpoint)
+                    val pad = PcmRecoveryPad(opusRecoveryPadFile(session.id, chunk))
+                    if (checkpoint != null && checkpoint.pcmSamples == reconciled.samples && checkpoint.byteCount == file.length() &&
+                        OggPageScanner.scan(file.readBytes()).pages.lastOrNull()?.isEndOfStream == true) {
+                        pad.discardThrough(reconciled.samples)
+                    }
+                    reconciled
+                } catch (error: IOException) {
+                    if (unavailable == null) unavailable = error
+                    chunk
+                } catch (_: Exception) {
+                    damaged = true
+                    chunk
                 }
             }
-        }.sortedWith(compareBy({ it.segment }, { it.index }))
+        }.sortedWith(compareBy({ it.segment }, { it.index })).toMutableList()
         if (unavailable != null) {
             return RecordingArchive(
                 session.id,
@@ -408,13 +516,139 @@ class RecordingFileStore(
                 unavailable = true,
             )
         }
-        val missing = known.filterKeys { name -> found.none { it.fileName == name } }.values
-        if (missing.isNotEmpty()) damaged = true
+        var unsealedOpus = false
+        var recoveryPadReadFailed = false
+        val partials = listing.filter { it.name.endsWith(".opus.partial") }
+        partials.forEach { partial ->
+            val baseName = partial.name.removeSuffix(".partial")
+            val chunk = known[baseName] ?: RecordingChunk.fromFileName(baseName) ?: run {
+                damaged = true
+                return@forEach
+            }
+            val pad = PcmRecoveryPad(opusRecoveryPadFile(session.id, chunk))
+            runCatching { pad.samples }.onFailure {
+                unsealedOpus = true
+                recoveryPadReadFailed = true
+            }
+            val checkpoint = C12OggCheckpointJournal(opusCheckpointFile(session.id, chunk)).readOrNull()
+            val recoveredThroughCheckpoint = runCatching {
+                require(checkpoint != null)
+                require(checkpoint.pcmSamples > 0L)
+                val scan = OggPageScanner.recoverToCheckpoint(partial, checkpoint)
+                if (!scan.pages.last().isEndOfStream) {
+                    OggPageScanner.markEndOfStream(partial)
+                }
+                val reconciled = OpusOggFile.reconcile(partial, chunk, checkpoint)
+                require(reconciled.samples == checkpoint.pcmSamples)
+                pad.discardThrough(reconciled.samples)
+                val target = audioFile(session.id, chunk)
+                require(!target.exists())
+                check(partial.renameTo(target))
+                if (reconciled.samples > 0L) found += reconciled
+                true
+            }.getOrElse { false }
+            if (!recoveredThroughCheckpoint) {
+                unsealedOpus = true
+                val checkpointSamples = checkpoint?.pcmSamples ?: chunk.samples
+                if (found.none { it.fileName == baseName }) found += chunk.copy(samples = checkpointSamples)
+            }
+        }
+        // A recovery target can hold an exact second copy of the previous chunk's pending pad.
+        // Exclude only that recognizable adjacent, uncheckpointed copy from the recovery total.
+        val duplicateTargetPadNames = partials.mapNotNull { partial ->
+            val target = RecordingChunk.fromFileName(partial.name.removeSuffix(".partial"))
+                ?: return@mapNotNull null
+            if (C12OggCheckpointJournal(opusCheckpointFile(session.id, target)).readOrNull() != null) {
+                return@mapNotNull null
+            }
+            val source = known.values.firstOrNull { chunk ->
+                chunk.format == RecordingFormat.Opus &&
+                    chunk.segment == target.segment &&
+                    chunk.index + 1 == target.index
+            } ?: return@mapNotNull null
+            val sourcePad = PcmRecoveryPad(opusRecoveryPadFile(session.id, source))
+            val targetPad = PcmRecoveryPad(opusRecoveryPadFile(session.id, target))
+            val sourceSamples = runCatching { sourcePad.samples }.getOrNull() ?: return@mapNotNull null
+            val targetSamples = runCatching { targetPad.samples }.getOrNull() ?: return@mapNotNull null
+            if (sourceSamples > 0L && sourceSamples == targetSamples &&
+                runCatching { sourcePad.read().contentEquals(targetPad.read()) }.getOrDefault(false)) {
+                target.fileName + ".pcm.pad"
+            } else {
+                null
+            }
+        }.toSet()
+        val recoveryPads = listing.filter {
+            it.name.endsWith(".opus.pcm.pad") && it.name !in duplicateTargetPadNames
+        }
+        val recoverablePadChunks = mutableSetOf<String>()
+        if (recoveryPads.isNotEmpty() && !recoveryPadReadFailed) {
+            var recoveredPadSamples = 0L
+            var recoveredPadSegment: Int? = null
+            recoveryPads.forEach { file ->
+                val baseName = file.name.removeSuffix(".pcm.pad")
+                val chunk = known[baseName] ?: RecordingChunk.fromFileName(baseName) ?: run {
+                    unsealedOpus = true
+                    recoveryPadReadFailed = true
+                    return@forEach
+                }
+                val padSamples = runCatching { PcmRecoveryPad(file).samples }.getOrElse {
+                    unsealedOpus = true
+                    recoveryPadReadFailed = true
+                    0L
+                }
+                if (padSamples > 0L) {
+                    // A pad can replace a missing file only when it contains the whole chunk.
+                    if (chunk.samples == 0L && PcmRecoveryPad(file).startSample == 0L) {
+                        recoverablePadChunks += chunk.fileName
+                    }
+                    recoveredPadSamples = Math.addExact(recoveredPadSamples, padSamples)
+                    recoveredPadSegment = maxOf(recoveredPadSegment ?: chunk.segment, chunk.segment)
+                }
+            }
+            if (!recoveryPadReadFailed) {
+                if (recoveryPcmSamples > recoveredPadSamples) {
+                    val missingPadSamples = recoveryPcmSamples - recoveredPadSamples
+                    val committedIntoSealedChunks = found.asSequence()
+                        .filter { it.format == RecordingFormat.Opus }
+                        .mapNotNull { recovered ->
+                            known[recovered.fileName]?.takeIf { original ->
+                                original.format == RecordingFormat.Opus &&
+                                    original.segment == recoveryPcmSegment &&
+                                    recovered.samples > original.samples
+                            }?.let { original -> recovered.samples - original.samples }
+                        }
+                        .sum()
+                    if (committedIntoSealedChunks == missingPadSamples) {
+                        recoveryPcmSamples = recoveredPadSamples
+                        recoveryPcmSegment = recoveredPadSegment
+                    } else {
+                        unsealedOpus = true
+                    }
+                } else {
+                    recoveryPcmSamples = recoveredPadSamples
+                    recoveryPcmSegment = recoveredPadSegment
+                }
+            }
+        }
+        if (recoveryPcmSamples > 0L && recoveryPads.isEmpty()) {
+            // Keep the manifest recovery count visible if its PCM pad is temporarily absent.
+            unsealedOpus = true
+        }
+        val missing = known.filterKeys { name -> found.none { it.fileName == name } }
+            .filterKeys { name -> partials.none { it.name.removeSuffix(".partial") == name } }
+            .values
+        if (missing.any {
+                it.format != RecordingFormat.Opus ||
+                    recoveryPadReadFailed ||
+                    it.fileName !in recoverablePadChunks
+            }) {
+            damaged = true
+        }
         val repairedChunks = (found + missing).sortedWith(compareBy({ it.segment }, { it.index }))
-        val repairedSamples = repairedChunks.sumOf { it.samples }
+        val repairedSamples = Math.addExact(repairedChunks.sumOf { it.samples }, recoveryPcmSamples)
         val committedInterruptionWins = session.phase == RecordingPhase.Interrupted &&
             session.problem != null && session.problem != RecordingProblem.ProcessEnded
-        val pending = session.finalSavePending ||
+        val pending = session.finalSavePending || unsealedOpus || recoveryPcmSamples > 0L ||
             session.problem == RecordingProblem.Storage ||
             hasFinalizationIntent(session.id) ||
             (repairedSamples > 0 &&
@@ -425,19 +659,21 @@ class RecordingFileStore(
                 session.id in signals.sessionIds)
         val problem = when {
             damaged -> RecordingProblem.Damaged
+            pending && (session.active || unsealedOpus || recoveryPcmSamples > 0L) -> RecordingProblem.Storage
             repairedSamples == 0L && (session.active || session.problem == null) -> RecordingProblem.Empty
-            session.active && pending -> RecordingProblem.Storage
             session.active -> RecordingProblem.ProcessEnded
             else -> session.problem
         }
         val repaired = session.copy(
             chunks = repairedChunks,
-            currentSegment = maxOf(session.currentSegment, found.maxOfOrNull { it.segment } ?: 1),
-            phase = if (session.active || damaged) RecordingPhase.Interrupted else session.phase,
+            currentSegment = maxOf(session.currentSegment, found.maxOfOrNull { it.segment } ?: 1, recoveryPcmSegment ?: 1),
+            phase = if (session.active || damaged || unsealedOpus) RecordingPhase.Interrupted else session.phase,
             problem = problem,
             finalSavePending = pending &&
                 problem != RecordingProblem.Empty &&
                 problem != RecordingProblem.Damaged,
+            recoveryPcmSamples = recoveryPcmSamples,
+            recoveryPcmSegment = recoveryPcmSegment,
         )
         if (repaired != session || persistHint) {
             try {
@@ -490,9 +726,16 @@ class RecordingFileStore(
     private fun effectiveSamples(session: RecordingSession): Long {
         val known = session.samples
         if (known > 0L) return known
-        return directory(session.id).listFiles().orEmpty()
-            .filter { it.extension == "wav" }
-            .sumOf { file -> ((file.length() - WAV_HEADER_BYTES).coerceAtLeast(0L)) / 2L }
+        return directory(session.id).listFiles().orEmpty().sumOf { file ->
+            when (file.extension) {
+                "wav" -> ((file.length() - WAV_HEADER_BYTES).coerceAtLeast(0L)) / 2L
+                "opus" -> RecordingChunk.fromFileName(file.name)?.let { chunk ->
+                    runCatching { C12OggCheckpointJournal(opusCheckpointFile(session.id, chunk)).read().pcmSamples }
+                        .getOrDefault(0L)
+                } ?: 0L
+                else -> 0L
+            }
+        }
     }
 
     /**
@@ -611,6 +854,9 @@ class RecordingFileStore(
     private fun validate(session: RecordingSession) {
         require(session.schemaVersion == 1 && session.currentSegment > 0)
         require(session.noteId == null || validId(session.noteId))
+        require(session.recoveryPcmSamples >= 0)
+        require((session.recoveryPcmSamples == 0L) == (session.recoveryPcmSegment == null))
+        require(session.recoveryPcmSegment == null || session.recoveryPcmSegment in 1..session.currentSegment)
         require(session.chunks.all { it.segment in 1..session.currentSegment && it.index > 0 && it.samples >= 0 })
         require(session.chunks.map { it.fileName }.distinct().size == session.chunks.size)
     }
@@ -625,7 +871,6 @@ class RecordingFileStore(
         private const val FINALIZATION_INTENT_OWNER_SUFFIX = ".intent"
         private const val FINALIZATION_INTENT_CONTENT = "finalize"
         private const val WAV_HEADER_BYTES = 44L
-        private val CHUNK_NAME = Regex("s([0-9]{4,})-c([0-9]{6,})\\.wav")
         private fun validId(id: String): Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     }
 }

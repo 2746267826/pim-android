@@ -1,5 +1,7 @@
 import java.io.RandomAccessFile
+import java.net.URL
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 import org.gradle.api.tasks.testing.TestDescriptor
 import org.gradle.api.tasks.testing.TestResult
 
@@ -13,6 +15,93 @@ plugins {
 
 val noteEditorDirectory = rootProject.file("note-editor")
 val noteEditorAssets = layout.buildDirectory.dir("generated/note-editor-assets")
+val c12OpusPackageVersion = "1.6.1.4"
+val c12OpusPackageUrl =
+    "https://api.nuget.org/v3-flatcontainer/opussharp.natives/$c12OpusPackageVersion/opussharp.natives.$c12OpusPackageVersion.nupkg"
+val c12OpusPackageSha256 = "6fc12e30910dfe87a0df0c62c7f1d76a869301c8692ec8d5331841c5f2d2eeaa"
+val c12OpusNativeDirectory = layout.buildDirectory.dir("generated/c12-opus-native")
+val c12OpusNativeSha256 = mapOf(
+    "android-arm64" to "2278f12707c2277d0a6d93033c847ebe1914cd3e72eed7fc8deb8e39ad76d695",
+    "android-arm" to "0b6dd93f7d582bed49319a73839b417034f7afaf89d840ed451e614e3d360d2f",
+    "android-x64" to "5eec4a9461b3682cb8a277dc0acb0a63c77564098a0686086d43e031a400a1e2",
+    "android-x86" to "d1ab9009d082345c9ed5fd8b072a65572ccb80482d30588759adcdcd1628ae19",
+)
+fun sha256(file: File): String = file.inputStream().use { input ->
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        digest.update(buffer, 0, count)
+    }
+    digest.digest().joinToString("") { "%02x".format(it) }
+}
+val prepareC12OpusNativeLibraries by tasks.registering {
+    inputs.property("packageUrl", c12OpusPackageUrl)
+    inputs.property("packageSha256", c12OpusPackageSha256)
+    inputs.property(
+        "nativeSha256",
+        c12OpusNativeSha256.entries.joinToString(";") { (abi, checksum) -> "$abi=$checksum" },
+    )
+    outputs.dir(c12OpusNativeDirectory)
+    doLast {
+        val buildDirectory = layout.buildDirectory.get().asFile
+        val packageFile = File(buildDirectory, "c12-opus/opussharp.natives.$c12OpusPackageVersion.nupkg")
+        val nativeDirectory = c12OpusNativeDirectory.get().asFile
+        val lockFile = File(buildDirectory, "c12-opus-native.lock")
+        lockFile.parentFile.mkdirs()
+        RandomAccessFile(lockFile, "rw").use { file ->
+            file.channel.use { channel ->
+                channel.lock().use {
+                    if (!packageFile.isFile || sha256(packageFile) != c12OpusPackageSha256) {
+                        packageFile.parentFile.mkdirs()
+                        val temporary = File(packageFile.parentFile, packageFile.name + ".download")
+                        temporary.delete()
+                        try {
+                            URL(c12OpusPackageUrl).openConnection().apply {
+                                connectTimeout = 30_000
+                                readTimeout = 120_000
+                            }.getInputStream().use { source ->
+                                temporary.outputStream().use { destination -> source.copyTo(destination) }
+                            }
+                            check(sha256(temporary) == c12OpusPackageSha256) {
+                                "OpusSharp.Natives $c12OpusPackageVersion package checksum did not match"
+                            }
+                            check(temporary.renameTo(packageFile)) { "Could not save the pinned OpusSharp package" }
+                        } finally {
+                            temporary.delete()
+                        }
+                    }
+                    check(sha256(packageFile) == c12OpusPackageSha256) {
+                        "OpusSharp.Natives $c12OpusPackageVersion package checksum did not match"
+                    }
+                    nativeDirectory.deleteRecursively()
+                    check(nativeDirectory.mkdirs()) { "Could not create the pinned Opus native library directory" }
+                    ZipFile(packageFile).use { archive ->
+                        val androidAbis = mapOf(
+                            "android-arm64" to "arm64-v8a",
+                            "android-arm" to "armeabi-v7a",
+                            "android-x64" to "x86_64",
+                            "android-x86" to "x86",
+                        )
+                        androidAbis.forEach { (packageAbi, androidAbi) ->
+                            val entry = archive.getEntry("runtimes/$packageAbi/native/libopus.so")
+                                ?: error("Pinned Opus package is missing $packageAbi")
+                            val destination = File(nativeDirectory, "$androidAbi/libopus.so")
+                            destination.parentFile.mkdirs()
+                            archive.getInputStream(entry).use { source ->
+                                destination.outputStream().use { output -> source.copyTo(output) }
+                            }
+                            check(sha256(destination) == c12OpusNativeSha256.getValue(packageAbi)) {
+                                "Pinned Opus native library checksum did not match for $packageAbi"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 val npmCommand = if (System.getProperty("os.name").startsWith("Windows")) listOf("cmd.exe", "/d", "/c", "npm.cmd") else listOf("npm")
 val buildNoteEditor by tasks.registering {
     val sources = fileTree(noteEditorDirectory) {
@@ -69,6 +158,7 @@ android {
     namespace = "com.pim.app"
     compileSdk = 36
     compileSdkMinor = 1
+    ndkVersion = "27.2.12479018"
     defaultConfig {
         applicationId = "com.pim.app"
         minSdk = 26
@@ -95,6 +185,13 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.15" }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    sourceSets.getByName("main").jniLibs.srcDir(c12OpusNativeDirectory)
     kotlinOptions {
         jvmTarget = "17"
     }
@@ -129,6 +226,13 @@ android {
 }
 
 tasks.named("preBuild") { dependsOn(buildNoteEditor) }
+tasks.configureEach {
+    if (name.startsWith("merge") &&
+        (name.endsWith("NativeLibs") || name.endsWith("JniLibFolders"))
+    ) {
+        dependsOn(prepareC12OpusNativeLibraries)
+    }
+}
 
 // The normal one-line CI summary loses the suppressed exceptions collected by
 // runTest and the call site of idleUntil. Use the worker's original stack trace.
@@ -166,7 +270,6 @@ kapt {
 dependencies {
     implementation(project(":core"))
     implementation(project(":features:calendar"))
-
     implementation("androidx.appcompat:appcompat:1.6.1")
 
     implementation("com.jakewharton.timber:timber:5.0.1")

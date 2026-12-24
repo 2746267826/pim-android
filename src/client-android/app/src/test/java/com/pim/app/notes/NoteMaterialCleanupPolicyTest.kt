@@ -2,13 +2,23 @@ package com.pim.app.notes
 
 import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
+import com.pim.app.recording.RecordingArchive
+import com.pim.app.recording.RecordingPhase
+import com.pim.app.recording.RecordingProblem
+import com.pim.app.recording.RecordingSession
 import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 
 class NoteMaterialCleanupPolicyTest {
+    @get:Rule val temp = TemporaryFolder()
+
     @Test
     fun onlyUploadedAndConflictReceiptsAuthorizeCleanup() {
         assertEquals(NoteMaterialCleanupAuthorization.Authorized, cleanupAuthorization(job(NoteUploadPhase.Uploaded, "Uploaded")))
@@ -38,6 +48,65 @@ class NoteMaterialCleanupPolicyTest {
             pin.close()
         }
         assertNull(NoteMaterialUseRegistry.reason("version", "recordings/audio"))
+    }
+
+    @Test
+    fun playbackPinProtectsEveryChunkOfItsRecordingUntilPlaybackEnds() {
+        val pin = NoteMaterialUseRegistry.pinRecording("recording-1")
+        try {
+            assertNotNull(NoteMaterialUseRegistry.reason("version", "recordings/recording-1/s0001-c000001.wav"))
+        } finally {
+            pin.close()
+        }
+        assertNull(NoteMaterialUseRegistry.reason("version", "recordings/recording-1/s0001-c000001.wav"))
+    }
+
+    @Test
+    fun completedCleanupLedgerIsTerminalAfterItsMaterialDirectoryWasRemoved() {
+        val store = NoteMaterialCleanupStore.at(temp.root)
+        val versionId = "11111111-1111-4111-8111-111111111111"
+        store.upsert(
+            NoteMaterialCleanupRecord(
+                noteId = UUID.randomUUID().toString(),
+                versionId = versionId,
+                path = "document.md",
+                sha256 = "a".repeat(64),
+                sizeBytes = 1,
+                status = NoteMaterialCleanupStatus.Completed,
+                stage = NoteMaterialCleanupStage.Completed,
+            ),
+        )
+        assertTrue(store.isCompleted(versionId))
+        assertFalse(shouldScheduleNoteMaterialCleanup(job(NoteUploadPhase.Uploaded, "Uploaded").copy(versionId = versionId), store))
+        assertTrue(shouldScheduleNoteMaterialCleanup(job(NoteUploadPhase.Uploaded, "Uploaded"), store))
+    }
+
+    @Test
+    fun unreadableOrIncompleteRecordingArchiveScanBlocksCleanup() {
+        val unreadableRoot = com.pim.app.recording.RecordingFileStore.ArchiveScan(
+            archives = emptyList(), retainIds = null, complete = false,
+        )
+        val unreadableManifest = com.pim.app.recording.RecordingFileStore.ArchiveScan(
+            archives = listOf(RecordingArchive("recording-1", null, unavailable = true)),
+            retainIds = setOf("recording-1"), complete = false,
+        )
+        assertFalse(recordingArchiveScanCanBeUsedForCleanup(unreadableRoot))
+        assertFalse(recordingArchiveScanCanBeUsedForCleanup(unreadableManifest))
+    }
+
+    @Test
+    fun interruptedProcessEndedRecordingMatchesMaterializableCleanupBoundary() {
+        val session = RecordingSession(
+            id = "recording-1",
+            createdAtMillis = 1,
+            phase = RecordingPhase.Interrupted,
+            chunks = listOf(com.pim.app.recording.RecordingChunk(1, 1, 320)),
+            problem = RecordingProblem.ProcessEnded,
+            finalSavePending = false,
+        )
+        assertTrue(recordingCanBeCleaned(session))
+        assertFalse(recordingCanBeCleaned(session.copy(finalSavePending = true)))
+        assertFalse(recordingCanBeCleaned(session.copy(problem = RecordingProblem.Storage)))
     }
 
     private fun job(phase: NoteUploadPhase, receiptPhase: String): NoteUploadJob {

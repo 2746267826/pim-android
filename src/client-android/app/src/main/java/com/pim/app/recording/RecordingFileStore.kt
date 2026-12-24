@@ -278,10 +278,17 @@ class RecordingFileStore(
                     )
                 }
                 ManifestRead.Corrupt -> {
-                    // A permanently undecodable directory can never become a retryable session, so
-                    // releasing its signal is required to avoid burning the bounded system slots.
+                    // A corrupt or incomplete manifest is still an unknown recording for cleanup.
+                    // Keep it visible to fail-closed callers even though the recording UI may
+                    // release its end signal after classifying it as damaged.
                     runCatching { endSignals.clear(folder.name) }
-                    archives += RecordingArchive(folder.name, null, damaged = true)
+                    retainIds += folder.name
+                    archives += RecordingArchive(
+                        folder.name,
+                        null,
+                        damaged = true,
+                        unavailable = true,
+                    )
                 }
             }
         }

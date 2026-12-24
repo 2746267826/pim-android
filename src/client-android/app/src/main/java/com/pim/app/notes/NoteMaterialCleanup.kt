@@ -1,7 +1,6 @@
 package com.pim.app.notes
 
 import com.pim.app.recording.RecordingFileStore
-import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
 import java.io.File
 import kotlinx.serialization.Serializable
@@ -33,6 +32,12 @@ data class NoteMaterialCleanupRecord(
 data class NoteMaterialCleanupLedger(val records: List<NoteMaterialCleanupRecord> = emptyList())
 
 enum class NoteMaterialCleanupAuthorization { Authorized, Blocked }
+
+internal fun shouldScheduleNoteMaterialCleanup(
+    job: NoteUploadJob,
+    ledger: NoteMaterialCleanupStore,
+): Boolean = job.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict) &&
+    !ledger.isCompleted(job.versionId)
 
 internal fun cleanupAuthorization(job: NoteUploadJob): NoteMaterialCleanupAuthorization {
     val receipt = job.serverUpload?.phase
@@ -73,8 +78,14 @@ internal object NoteMaterialUseRegistry {
         }
     }
 
+    fun pinRecording(recordingId: String): AutoCloseable = pin("recording:$recordingId", "*")
+
     fun reason(versionId: String, path: String): String? = synchronized(lock) {
-        if ((uses[versionId]?.get(path) ?: 0) > 0 || (uses[versionId]?.get("*") ?: 0) > 0) {
+        val recordingId = path.removePrefix("recordings/").substringBefore('/')
+        if ((uses[versionId]?.get(path) ?: 0) > 0 ||
+            (uses[versionId]?.get("*") ?: 0) > 0 ||
+            (uses["recording:$recordingId"]?.get("*") ?: 0) > 0
+        ) {
             "材料正在导出、播放或预览，清理延后"
         } else null
     }
@@ -103,6 +114,12 @@ class NoteMaterialCleanupStore(private val root: File) {
         replace(NoteMaterialCleanupLedger(old.records.filterNot {
             it.versionId == record.versionId && it.path == record.path && it.sha256 == record.sha256
         } + record))
+    }
+
+    @Synchronized
+    fun isCompleted(versionId: String): Boolean {
+        val records = load().records.filter { it.versionId == versionId }
+        return records.isNotEmpty() && records.all { it.status == NoteMaterialCleanupStatus.Completed }
     }
 
     companion object {
@@ -153,6 +170,10 @@ class NoteMaterialCleanupCoordinator(
     }
 
     fun run(versionId: String): NoteMaterialCleanupRun {
+        val existing = ledger.load().records.filter { it.versionId == versionId }
+        if (existing.isNotEmpty() && existing.all { it.status == NoteMaterialCleanupStatus.Completed }) {
+            return NoteMaterialCleanupRun(existing, retryable = false)
+        }
         val job = jobs.read(versionId)
         if (cleanupAuthorization(job) == NoteMaterialCleanupAuthorization.Blocked) {
             val registered = ledger.load().records.filter { it.versionId == versionId }
@@ -170,11 +191,10 @@ class NoteMaterialCleanupCoordinator(
             return NoteMaterialCleanupRun(updated, retryable = false)
         }
 
-        val existing = ledger.load().records.filter { it.versionId == versionId }
         val records = existing.ifEmpty { register(versionId) }
         val input = materials.read(versionId)
         val protectedHashes = materials.referencedBlobHashes(versionId)
-        val unsafeRecordings = recordingStates().filterNot(::recordingIsSafe).map { it.id }.toSet()
+        val unsafeRecordings = recordingStates().filterNot(::recordingCanBeCleaned).map { it.id }.toSet()
         var retryable = false
         records.filter { it.status != NoteMaterialCleanupStatus.Completed }.forEach { record ->
             val attemptedAt = nowMillis()
@@ -244,10 +264,12 @@ class NoteMaterialCleanupCoordinator(
         return NoteMaterialCleanupRun(ledger.load().records.filter { it.versionId == versionId }, retryable)
     }
 
-    private fun recordingIsSafe(session: RecordingSession): Boolean =
-        !session.active && session.phase == RecordingPhase.Completed &&
-            !session.finalSavePending && session.problem == null
 }
+
+internal fun recordingCanBeCleaned(session: RecordingSession): Boolean = session.materializable
+
+internal fun recordingArchiveScanCanBeUsedForCleanup(scan: RecordingFileStore.ArchiveScan): Boolean =
+    scan.retainIds != null && scan.archives.none { it.unavailable }
 
 private fun NoteMaterialCleanupRecord.toMaterialFile(): NoteMaterialFile = NoteMaterialFile(
     path = path,
@@ -277,12 +299,20 @@ class NoteMaterialCleanupWorker(
                         .getBoolean("note_material_auto_cleanup", true)) {
                     return@withContext androidx.work.ListenableWorker.Result.success()
                 }
-                val recordings = RecordingFileStore(File(noBackup, "recordings"))
-                    .archives(recover = false).mapNotNull { it.session }
+                val cleanupStore = NoteMaterialCleanupStore.at(noBackup)
+                if (cleanupStore.isCompleted(versionId)) {
+                    return@withContext androidx.work.ListenableWorker.Result.success()
+                }
+                val recordingScan = RecordingFileStore(File(noBackup, "recordings"))
+                    .archiveScan(recover = false)
+                if (!recordingArchiveScanCanBeUsedForCleanup(recordingScan)) {
+                    return@withContext androidx.work.ListenableWorker.Result.retry()
+                }
+                val recordings = recordingScan.archives.mapNotNull { it.session }
                 val run = NoteMaterialCleanupCoordinator(
                     NoteUploadStore.at(noBackup),
                     NoteMaterialStore.at(noBackup),
-                    NoteMaterialCleanupStore.at(noBackup),
+                    cleanupStore,
                     recordingStates = { recordings },
                     protectedReason = { id, path ->
                         NoteMaterialUseRegistry.reason(id, path) ?: durableProcessingProtection(noBackup, id)

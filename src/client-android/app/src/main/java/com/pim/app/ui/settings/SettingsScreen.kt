@@ -113,6 +113,7 @@ internal enum class SettingsPage(val key: String, val title: String) {
     DataSources("data-sources", "数据来源"),
     LocalModels("local-models", "本机模型与处理"),
     Appearance("appearance", "外观"),
+    StorageCache("storage-cache", "存储与缓存"),
     Maintenance("maintenance", "应用维护");
 
     val entryTag: String
@@ -147,7 +148,8 @@ fun SettingsScreen(
     onAppearanceChange: (AppearanceMode) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     keepAliveViewModel: KeepAliveViewModel = hiltViewModel(),
-    eventMuteViewModel: EventMuteViewModel = hiltViewModel()
+    eventMuteViewModel: EventMuteViewModel = hiltViewModel(),
+    storageViewModel: NoteStorageViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -294,6 +296,15 @@ fun SettingsScreen(
             onBack = { pageKey = SettingsPage.Home.key },
             modifier = modifier,
             onResetDefaults = { showResetDialog = true },
+        )
+        return
+    }
+
+    if (page == SettingsPage.StorageCache) {
+        StorageCacheScreen(
+            viewModel = storageViewModel,
+            onBack = { pageKey = SettingsPage.Home.key },
+            modifier = modifier,
         )
         return
     }
@@ -813,6 +824,7 @@ private fun SettingsPage.settingsIcon(): ImageVector = when (this) {
     SettingsPage.SyncNetwork, SettingsPage.DataSources -> Icons.Default.CloudSync
     SettingsPage.EventMute -> Icons.Default.Notifications
     SettingsPage.Permissions -> Icons.Default.Security
+    SettingsPage.StorageCache -> Icons.Default.Delete
     else -> Icons.Default.Settings
 }
 
@@ -874,6 +886,7 @@ private fun settingsEntrySummary(
     SettingsPage.DataSources -> "查看 OneDrive 与 Google Drive 账号连接状态"
     SettingsPage.LocalModels -> "当前版本尚未接入本机模型与处理状态管理"
     SettingsPage.Appearance -> appearance.appearanceLabel()
+    SettingsPage.StorageCache -> "本机材料与播放器、缩略图、页面恢复缓存"
     SettingsPage.Maintenance -> when (updateState.status) {
         UpdateStatus.Checking -> "正在检查更新…"
         UpdateStatus.UpToDate -> "已是最新版本"

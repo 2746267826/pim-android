@@ -179,6 +179,36 @@ class RecordingFileStore(
         return File(directory(id), chunk.fileName)
     }
 
+    /** Deletes one sealed recording material path and its recovery sidecars. */
+    fun deleteMaterialPath(id: String, relativePath: String): Long {
+        require(validId(id))
+        require(relativePath == "manifest.json" ||
+            relativePath.matches(Regex("s[0-9]{4,}-c[0-9]{6,}\.(?:wav|opus)"))) {
+            "Invalid recording material path"
+        }
+        val folder = directory(id)
+        if (!folder.isDirectory) return 0L
+        val target = File(folder, relativePath)
+        var released = 0L
+        fun remove(file: File) {
+            if (!file.isFile) return
+            released += file.length()
+            check(file.delete()) { "Cannot delete recording material: $relativePath" }
+        }
+        if (relativePath == "manifest.json") {
+            val size = target.length().takeIf { target.isFile } ?: 0L
+            check(AtomicFile(target).delete() || size == 0L) { "Cannot delete recording manifest" }
+            released += size
+        } else {
+            remove(target)
+            remove(File(target.path + ".checkpoint.json"))
+            remove(File(target.path + ".pcm.pad"))
+            remove(File(target.path + ".partial"))
+        }
+        if (folder.listFiles().orEmpty().isEmpty()) check(folder.delete()) { "Cannot remove empty recording directory" }
+        return released
+    }
+
     internal fun opusCheckpointFile(id: String, chunk: RecordingChunk): File {
         require(chunk.format == RecordingFormat.Opus)
         return File(directory(id), chunk.fileName + ".checkpoint.json")

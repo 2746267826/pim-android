@@ -306,7 +306,9 @@ class NoteRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private fun loadNotes(recoverImports: Boolean): LoadedNotes {
         val entries = store.entries()
-        val documents = entries.filterNot { it.damaged }.associate { it.id to store.read(it.id) }
+        // A Q07-evicted note keeps a small index row so the library can show its identity. Its
+        // body is intentionally absent and is restored through CloudNoteRepository on open.
+        val documents = entries.filter { !it.damaged && !it.cloudOnly }.associate { it.id to store.read(it.id) }
         if (recoverImports) runCatching { store.recoverAbandonedImports() }
         val importQuarantine = if (recoverImports) {
             runCatching { store.importQuarantineSummary() }.getOrDefault(state.value.importQuarantine)

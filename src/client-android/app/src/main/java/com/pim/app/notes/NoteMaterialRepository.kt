@@ -69,12 +69,15 @@ class NoteMaterialRepository @Inject constructor(
 
     suspend fun export(id: String, open: () -> OutputStream) = withContext(Dispatchers.IO) {
         val job = currentCoroutineContext()
+        val use = NoteMaterialUseRegistry.pin(id, "*")
         try { open().use { store.export(id, it) { job.ensureActive() } } }
         catch (error: CancellationException) { throw error }
         catch (error: Exception) {
             // A destination failure does not make the pinned source corrupt.
             refreshSafely()
             throw error
+        } finally {
+            use.close()
         }
     }
 

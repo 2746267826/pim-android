@@ -19,6 +19,9 @@ class NoteMaterialStore(
 ) {
     private val blobs = NoteMaterialBlobs(File(root, "blobs"))
 
+    /** Test-only deletion seam. Production leaves it null so each material remains independently retryable. */
+    internal var deleteMaterialBlockedForTest: ((NoteMaterialFile) -> Unit)? = null
+
     fun create(note: NoteDocument, sessions: List<RecordingSession>): NoteMaterialInput = synchronized(diskLock) {
         note.validate()
         val candidate = NoteMaterialInput(newNoteId(), System.currentTimeMillis(), packagedSource(note),
@@ -122,6 +125,80 @@ class NoteMaterialStore(
 
     fun fail(id: String, problem: NoteMaterialProblem) = synchronized(diskLock) {
         status(id, NoteMaterialStatus(NoteMaterialPhase.Failed, problem))
+    }
+
+    /** Returns every pinned hash outside [versionId]. An unreadable version fails closed. */
+    fun referencedBlobHashes(versionId: String): Set<String> = synchronized(diskLock) {
+        folders().filter { it.name != versionId }.flatMap { folder ->
+            val input = read(folder.name)
+            if (materialFileExists(manifestFile(input.id))) {
+                val committed = NoteJson.decodeFromString<NoteMaterialManifest>(readMaterialFile(manifestFile(input.id)))
+                require(committed.schemaVersion == 1 && committed.versionId == input.id &&
+                    committed.noteId == input.document.id && committed.files.all { validMaterialDigest(it.sha256) })
+                committed.files.map { it.sha256 }
+            } else {
+                val journal = File(folder, "files.json")
+                if (materialFileExists(journal)) {
+                    NoteJson.decodeFromString<List<NoteMaterialFile>>(readMaterialFile(journal)).map { it.sha256 }
+                } else emptyList()
+            }
+        }.toSet()
+    }
+
+    /** Deletes only durable version metadata. The note index and server binding live elsewhere. */
+    fun deleteVersionMetadata(id: String) = synchronized(diskLock) {
+        val folder = directory(id)
+        if (!folder.exists()) return@synchronized
+        require(folder.isDirectory) { "Material version is not a directory" }
+        check(folder.deleteRecursively()) { "Cannot delete material version metadata" }
+    }
+
+    fun deleteBlob(hash: String): Long = synchronized(diskLock) {
+        val file = blobs.file(hash)
+        if (!file.exists()) return@synchronized 0L
+        val size = file.length()
+        check(file.delete()) { "Cannot delete pinned material blob" }
+        size
+    }
+
+    /** Rechecks references under the same disk lock as deletion. */
+    fun deleteBlobIfUnreferenced(versionId: String, hash: String): Long = synchronized(diskLock) {
+        if (hash in referencedBlobHashes(versionId)) {
+            throw IllegalStateException("共享材料仍被其他本机版本引用")
+        }
+        deleteBlob(hash)
+    }
+
+    /**
+     * Deletes both the content-addressed copy and the source file for one fixed-version record.
+     * The reference check and both deletions share the same disk lock. A failed second deletion is
+     * safe to retry because the first deletion is idempotent and the ledger keeps the record.
+     */
+    fun deleteLocalMaterialIfUnreferenced(
+        versionId: String,
+        input: NoteMaterialInput,
+        file: NoteMaterialFile,
+        serverVersionId: String?,
+    ): Long = synchronized(diskLock) {
+        if (file.sha256 in referencedBlobHashes(versionId)) {
+            throw IllegalStateException("共享材料仍被其他本机版本引用")
+        }
+        deleteMaterialBlockedForTest?.invoke(file)
+        var released = when {
+            file.path == "note.json" || file.path == "document.md" || file.path.startsWith("assets/") ->
+                notes.deletePersistedMaterial(input.document, file.path, serverVersionId)
+            file.path.startsWith("recordings/") -> {
+                val parts = file.path.split('/')
+                require(parts.size == 3 && validNoteId(parts[1])) { "Invalid recording material path" }
+                recordings.deleteMaterialPath(parts[1], parts[2])
+            }
+            else -> throw IllegalArgumentException("Unsupported local material path: " + file.path)
+        }
+        val blob = blobs.file(file.sha256)
+        if (blob.isFile) {
+            released += deleteBlob(file.sha256)
+        }
+        released
     }
 
     fun export(id: String, output: OutputStream, checkActive: () -> Unit = {}) = synchronized(diskLock) {

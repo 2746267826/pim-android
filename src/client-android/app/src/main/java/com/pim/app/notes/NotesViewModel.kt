@@ -176,6 +176,10 @@ class NotesViewModel @Inject constructor(
     }
 
     fun open(id: String?) {
+        if (id != null && notes.state.value.entries.any { it.id == id && it.cloudOnly }) {
+            openCloudNote(id) {}
+            return
+        }
         if (!busy.value) {
             saved["noteId"] = id
             mutableSearchTarget.value = null

@@ -23,6 +23,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import kotlin.concurrent.withLock
 
@@ -30,8 +31,20 @@ data class NoteEntry(
     val id: String,
     val title: String,
     val damaged: Boolean = false,
+    /** The body and assets were safely evicted after a complete server receipt. */
+    val cloudOnly: Boolean = false,
     /** Specific, user-facing reason when this row could not be decoded; null for readable rows. */
     val readProblem: String? = null,
+)
+
+@Serializable
+private data class NoteLocalIndex(
+    val schemaVersion: Int = 1,
+    val noteId: String,
+    val title: String,
+    val revision: Long,
+    val sourceSha256: String,
+    val serverVersionId: String? = null,
 )
 
 data class NoteImportQuarantineSummary(
@@ -73,7 +86,15 @@ class NoteFileStore(private val root: File) {
         dedupeNoteEntries(
             readableFolders().filter { it.isDirectory && validNoteId(it.name) }
                 .sortedByDescending { it.lastModified() }.map { folder ->
-                    runCatching { read(folder.name).let { note -> NoteEntry(note.id, note.title) } }
+                    runCatching {
+                        if (File(folder, "note.json").isFile || File(folder, "note.json.bak").isFile) {
+                            read(folder.name).let { note -> NoteEntry(note.id, note.title) }
+                        } else {
+                            readLocalIndex(folder.name).let { index ->
+                                NoteEntry(index.noteId, index.title, cloudOnly = true)
+                            }
+                        }
+                    }
                         .getOrElse { error ->
                             NoteEntry(
                                 id = folder.name,
@@ -103,11 +124,47 @@ class NoteFileStore(private val root: File) {
             .also { require(it.id == id) }
     }
 
+    /**
+     * Removes the note body or one referenced asset while retaining a small local index. The
+     * index is enough to keep the library row and stable identity visible until the cloud copy is
+     * opened and restored.
+     */
+    @Synchronized
+    fun deletePersistedMaterial(note: NoteDocument, path: String, serverVersionId: String?): Long =
+        withFileLock {
+            note.validate()
+            require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，固定版本原件保留" }
+            val target = when {
+                path == "note.json" -> File(directory(note.id), "note.json")
+                path.startsWith("assets/") && path.split('/').size == 2 -> File(directory(note.id), path)
+                path == "document.md" -> null
+                else -> throw IllegalArgumentException("Unsupported local note material path: $path")
+            }
+            if (path == "note.json") {
+                writeLocalIndex(note, serverVersionId)
+                deleteEditHistory(note.id)
+                val size = target?.length()?.takeIf { target.isFile } ?: 0L
+                check(AtomicFile(target!!).delete() || size == 0L) { "Cannot delete local note manifest" }
+                return@withFileLock size
+            }
+            target?.let {
+                if (!it.exists()) return@withFileLock 0L
+                val size = it.length()
+                check(it.delete()) { "Cannot delete local note material: $path" }
+                size
+            } ?: 0L
+        }
+
+    fun isCloudOnly(id: String): Boolean = withFileLock {
+        val folder = directory(id)
+        !File(folder, "note.json").isFile && File(folder, "local-index.json").isFile
+    }
+
     @Synchronized
     fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
         note.validate()
         val folder = directory(note.id)
-        require(!folder.exists()) { "Local note already exists; refusing to replace it" }
+        require(!folder.exists() || isCloudOnly(note.id)) { "Local note already exists; refusing to replace it" }
         val expected = note.blocks.mapNotNull { block -> when (block.string("kind")) {
             "photo" -> photoPath(block)
             "ink" -> inkPath(block)
@@ -147,6 +204,7 @@ class NoteFileStore(private val root: File) {
             }
             atomicWrite(File(staging, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
             check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
+            if (folder.exists()) check(folder.deleteRecursively()) { "Cannot replace cloud-only note index" }
             check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
         } finally {
             if (staging.exists()) staging.deleteRecursively()
@@ -447,6 +505,40 @@ class NoteFileStore(private val root: File) {
     } }
 
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
+
+    private fun readLocalIndex(id: String): NoteLocalIndex =
+        NoteJson.decodeFromString<NoteLocalIndex>(readMaterialFile(File(directory(id), "local-index.json"))).also {
+            require(it.schemaVersion == 1 && it.noteId == id && it.revision >= 0)
+        }
+
+    private fun writeLocalIndex(note: NoteDocument, serverVersionId: String?) {
+        val index = NoteLocalIndex(
+            noteId = note.id,
+            title = note.title,
+            revision = note.revision,
+            sourceSha256 = materialDigest(note.source.toString()),
+            serverVersionId = serverVersionId,
+        )
+        writeMaterialFile(File(directory(note.id), "local-index.json")) {
+            it.write(NoteJson.encodeToString(index).toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    private fun localMaterialBelongsTo(note: NoteDocument): Boolean {
+        val manifest = File(directory(note.id), "note.json")
+        if (manifest.isFile || File(directory(note.id), "note.json.bak").isFile) {
+            return runCatching { read(note.id) == note }.getOrDefault(false)
+        }
+        return runCatching {
+            val index = readLocalIndex(note.id)
+            index.revision == note.revision && index.sourceSha256 == materialDigest(note.source.toString())
+        }.getOrDefault(false)
+    }
+
+    private fun deleteEditHistory(id: String) {
+        val history = File(root, ".edit-history/$id.json")
+        AtomicFile(history).delete()
+    }
 
     private fun atomicWrite(file: File, write: (OutputStream) -> Unit) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())

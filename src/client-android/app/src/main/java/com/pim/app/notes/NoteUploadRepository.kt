@@ -189,6 +189,8 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
             if (state.value.loaded) return@withLock
             refresh()
             state.value.jobs.filter { it.phase in resumable }.forEach { enqueue(it.id) }
+            state.value.jobs.filter { it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict) }
+                .forEach { enqueueNoteMaterialCleanup(workManager, it.versionId) }
             resumeAutoSubmits()
             val target = target()
             if (clients != null && target != null) {

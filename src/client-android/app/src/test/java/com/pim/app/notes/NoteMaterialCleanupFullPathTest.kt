@@ -1,0 +1,206 @@
+package com.pim.app.notes
+
+import com.pim.app.recording.RecordingPhase
+import com.pim.app.TestPimApp
+import com.pim.app.recording.RecordingSession
+import com.pim.core.contract.NoteMaterialUploadDto
+import com.pim.core.contract.NoteMaterialUploadFileDto
+import com.pim.core.contract.NoteMaterialUploadLimitsDto
+import java.io.File
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = TestPimApp::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NoteMaterialCleanupFullPathTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    @Test
+    fun authorizedCleanupRemovesBodyAssetsRecordingsManifestAndBlobsButKeepsIndexAndBindingFiles() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val ledger = NoteMaterialCleanupStore.at(temp.root)
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            ledger,
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+
+        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertFalse(File(temp.root, "note-material-versions/" + job.versionId).exists())
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/local-index.json").isFile)
+        assertTrue(NoteFileStore(File(temp.root, "notes")).entries().single().cloudOnly)
+        assertFalse(File(temp.root, "notes/" + fixture.note.id + "/note.json").exists())
+        assertFalse(File(temp.root, "notes/" + fixture.note.id + "/assets").exists())
+        assertFalse(File(temp.root, "recordings/" + fixture.session.id).exists())
+        assertTrue(NoteUploadStore.at(temp.root).read(job.id).phase == NoteUploadPhase.Uploaded)
+    }
+
+    @Test
+    fun activeRecordingBlocksEverySourceUntilASealedRetry() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        var states: List<RecordingSession> = listOf(fixture.session.copy(phase = RecordingPhase.Paused))
+        val coordinator = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { states },
+        )
+
+        val blocked = coordinator.run(job.versionId)
+        assertTrue(blocked.retryable)
+        assertTrue(blocked.records.filter { it.path.startsWith("recordings/") }.all {
+            it.status == NoteMaterialCleanupStatus.Blocked
+        })
+        assertTrue(File(temp.root, "recordings/" + fixture.session.id + "/" + fixture.session.chunks.first().fileName).isFile)
+
+        states = listOf(fixture.session)
+        val retried = coordinator.run(job.versionId)
+        assertTrue(retried.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+    }
+
+    @Test
+    fun oneMaterialFailureIsLoggedAndDoesNotBlockOtherMaterialsThenRetries() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        fixture.materials.deleteMaterialBlockedForTest = { file ->
+            if (file.path == "document.md") throw IOException("synthetic document delete failure")
+        }
+        val coordinator = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        )
+
+        val failed = coordinator.run(job.versionId)
+        val document = failed.records.single { it.path == "document.md" }
+        val photo = failed.records.single { it.path.startsWith("assets/") }
+        assertEquals(NoteMaterialCleanupStatus.Failed, document.status)
+        assertEquals("synthetic document delete failure", document.error)
+        assertEquals(NoteMaterialCleanupStatus.Completed, photo.status)
+        assertTrue(File(temp.root, "note-material-versions/blobs/" + document.sha256).isFile)
+
+        fixture.materials.deleteMaterialBlockedForTest = null
+        val retried = coordinator.run(job.versionId)
+        assertTrue(retried.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertFalse(File(temp.root, "note-material-versions/" + job.versionId).exists())
+    }
+
+    @Test
+    fun newerLocalDraftProtectsTheFixedVersionBodyAndAssets() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        fixture.notes.save(fixture.note.nextRevision())
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+
+        assertTrue(run.retryable)
+        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Failed })
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/note.json").isFile)
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/assets").isDirectory)
+    }
+
+    @Test
+    fun duplicateBlobReferenceProtectsTheFirstVersionUntilTheOtherManifestDisappears() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val secondInput = fixture.materials.create(fixture.note.nextRevision(), listOf(fixture.session))
+        fixture.materials.prepare(secondInput.id)
+        val jobs = NoteUploadStore.at(temp.root)
+        val first = completedJob(jobs, fixture.snapshot)
+        val second = completedJob(jobs, fixture.materials.uploadSnapshot(secondInput.id))
+        val coordinator = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        )
+
+        val run = coordinator.run(first.versionId)
+        assertTrue(run.retryable)
+        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Blocked })
+        assertTrue(File(temp.root, "note-material-versions/blobs/" + run.records.first().sha256).isFile)
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/note.json").isFile)
+        assertNotNull(NoteUploadStore.at(temp.root).read(second.id))
+    }
+
+    @Test
+    fun cloudOnlyIndexCanBeRestoredWithValidatedAssetsAfterPersistentMaterialsAreRemoved() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val assets = fixture.snapshot.files.filter { it.path.startsWith("assets/") }.associate { it.path to fixture.pinnedBytes(it) }
+        fixture.notes.deletePersistedMaterial(fixture.note, "note.json", "server-version")
+        assets.keys.forEach { path -> fixture.notes.deletePersistedMaterial(fixture.note, path, "server-version") }
+        assertTrue(fixture.notes.entries().single().cloudOnly)
+
+        fixture.notes.installCloudDocument(fixture.note, assets)
+        assertEquals(fixture.note, fixture.notes.read(fixture.note.id))
+        assertTrue(fixture.notes.photoFile(fixture.note.id, MixedMaterialFixture.PHOTO_ASSET_ID).isFile)
+    }
+
+    private fun completedJob(store: NoteUploadStore, snapshot: NoteUploadSnapshot): NoteUploadJob {
+        val created = store.create(snapshot, "https://pim.example.test", "owner", "owner")
+        val limits = NoteMaterialUploadLimitsDto(
+            maxFiles = 2048,
+            maxMetadataCharacters = 1_000_000,
+            maxPendingVersions = 32,
+            maxUserReservedBytes = 1_000_000_000,
+            maxVersionBytes = 1_000_000_000,
+            maxVersionsPerUser = 256,
+            partSizeBytes = 1_048_576,
+            uploadExpiryHours = 24,
+        )
+        val files = snapshot.files.mapIndexed { index, file ->
+            val partCount = ((file.sizeBytes + limits.partSizeBytes - 1) / limits.partSizeBytes).toInt()
+            NoteMaterialUploadFileDto(
+                index = index,
+                kind = file.kind.name,
+                partCount = partCount,
+                path = file.path,
+                sha256 = file.sha256,
+                sizeBytes = file.sizeBytes,
+                uploadedParts = (0 until partCount).toList(),
+            )
+        }
+        val receipt = NoteMaterialUploadDto(
+            baseVersionId = created.baseVersionId,
+            createdAt = "2026-12-24T00:00:00Z",
+            currentVersionId = snapshot.versionId,
+            expiresAt = "2026-12-31T00:00:00Z",
+            files = files,
+            hasConflict = false,
+            isCurrent = true,
+            limits = limits,
+            noteId = snapshot.noteId,
+            phase = "Uploaded",
+            versionId = snapshot.versionId,
+        )
+        return store.update(created.id) {
+            it.copy(
+                phase = NoteUploadPhase.Uploaded,
+                uploadedBytes = snapshot.sizeBytes,
+                serverUpload = receipt,
+            )
+        }
+    }
+}

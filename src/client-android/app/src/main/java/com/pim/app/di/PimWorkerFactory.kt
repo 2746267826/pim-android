@@ -29,6 +29,8 @@ class PimWorkerFactory @Inject constructor(
                 notificationActionWorkerFactory.create(appContext, workerParameters)
             com.pim.app.notes.NoteUploadWorker::class.java.name -> noteUploadWorkerFactory.create(appContext, workerParameters)
             com.pim.app.notes.NoteAutoSubmitWorker::class.java.name -> noteAutoSubmitWorkerFactory.create(appContext, workerParameters)
+            com.pim.app.notes.NoteMaterialCleanupWorker::class.java.name ->
+                com.pim.app.notes.NoteMaterialCleanupWorker(appContext, workerParameters)
             else -> null
         }
     }

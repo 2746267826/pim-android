@@ -60,6 +60,18 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
             coroutine.ensureActive()
             val completedJob = try { store.read(id) } catch (_: Exception) { null }
             if (completedJob != null) reportManualAttention(completedJob)
+            if (completedJob?.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) {
+                NoteMaterialCleanupStore.at(applicationContext.noBackupFilesDir).let { cleanupStore ->
+                    runCatching {
+                        NoteMaterialCleanupCoordinator(
+                            store,
+                            NoteMaterialStore.at(applicationContext.noBackupFilesDir),
+                            cleanupStore,
+                        ).register(completedJob.versionId)
+                    }
+                    enqueueNoteMaterialCleanup(WorkManager.getInstance(applicationContext), completedJob.versionId)
+                }
+            }
             if (progress.phase == NoteUploadPhase.Uploading)
                 WorkManager.getInstance(applicationContext).enqueueUniqueWork("note-upload-$id", ExistingWorkPolicy.APPEND_OR_REPLACE, noteUploadRequest(id, job.serverIdentity)).result.get()
             Result.success()

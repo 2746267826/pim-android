@@ -266,7 +266,14 @@ class RecordingFileStore(
     }
 
     /** Deletes one sealed recording material path and its recovery sidecars. */
-    fun deleteMaterialPath(id: String, relativePath: String): Long {
+    fun deleteMaterialPath(id: String, relativePath: String): Long =
+        deleteMaterialPath(id, relativePath, expectedChunk = null)
+
+    internal fun deleteMaterialPath(
+        id: String,
+        relativePath: String,
+        expectedChunk: RecordingChunk?,
+    ): Long {
         require(validId(id))
         require(relativePath == "manifest.json" ||
             relativePath.matches(Regex("""s[0-9]{4,}-c[0-9]{6,}\.(?:wav|opus)"""))) {
@@ -292,8 +299,20 @@ class RecordingFileStore(
             check(!target.exists()) { "Cannot delete recording manifest" }
             released += size
         } else {
-            val chunk = RecordingChunk.fromFileName(relativePath)
+            val parsedChunk = RecordingChunk.fromFileName(relativePath)
                 ?: throw IllegalArgumentException("Invalid recording material path")
+            val chunk = expectedChunk ?: if (parsedChunk.format == RecordingFormat.Opus) {
+                val session = when (val manifest = readManifest(folder)) {
+                    is ManifestRead.Ok -> manifest.session
+                    ManifestRead.Corrupt -> throw IOException("Recording manifest is not valid for material cleanup")
+                    ManifestRead.Unreadable -> throw IOException("Recording manifest is not currently readable")
+                }
+                session.chunks.singleOrNull { it.fileName == relativePath }
+                    ?: throw IOException("Opus chunk is not present in the recording manifest")
+            } else {
+                parsedChunk
+            }
+            require(chunk.fileName == relativePath) { "Recording chunk does not match its material path" }
             if (chunk.format == RecordingFormat.Opus) {
                 if (hasUnresolvedOpusRecovery(id)) {
                     throw IOException("Unsealed Opus checkpoint or recovery PCM must be retained")

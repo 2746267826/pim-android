@@ -208,6 +208,30 @@ class NoteMaterialCleanupCoordinator(
         val records = existing.ifEmpty { register(versionId) }
         val input = materials.read(versionId)
         val protectedHashes = materials.referencedBlobHashes(versionId)
+
+        if (!materials.currentNoteMaterialMatches(input)) {
+            val updated = protectPendingRecords(
+                records = records,
+                status = NoteMaterialCleanupStatus.Failed,
+                reason = "本机笔记已产生新版本，固定版本原件保留，可在当前版本上传后重试",
+                error = "本机笔记已产生新版本，固定版本原件保留",
+            )
+            return NoteMaterialCleanupRun(updated, retryable = true)
+        }
+
+        if (records.any {
+                it.status != NoteMaterialCleanupStatus.Completed && it.sha256 in protectedHashes
+            }
+        ) {
+            val updated = protectPendingRecords(
+                records = records,
+                status = NoteMaterialCleanupStatus.Blocked,
+                reason = "共享材料仍被其他本机版本引用",
+                error = null,
+            )
+            return NoteMaterialCleanupRun(updated, retryable = true)
+        }
+
         val unsafeRecordings = recordingStates().filterNot(::recordingCanBeCleaned).map { it.id }.toSet()
         var retryable = false
         records.filter { it.status != NoteMaterialCleanupStatus.Completed }.forEach { record ->
@@ -282,6 +306,25 @@ class NoteMaterialCleanupCoordinator(
         jobs.jobs().filter { it.versionId == versionId }.also { matching ->
             require(matching.isNotEmpty()) { "No upload job exists for material version $versionId" }
         }
+
+    private fun protectPendingRecords(
+        records: List<NoteMaterialCleanupRecord>,
+        status: NoteMaterialCleanupStatus,
+        reason: String,
+        error: String?,
+    ): List<NoteMaterialCleanupRecord> = records.map { record ->
+        if (record.status == NoteMaterialCleanupStatus.Completed) {
+            record
+        } else {
+            record.copy(
+                status = status,
+                stage = NoteMaterialCleanupStage.Inspection,
+                reason = reason,
+                error = error,
+                lastAttemptAtMillis = nowMillis(),
+            ).also(ledger::upsert)
+        }
+    }
 
 }
 

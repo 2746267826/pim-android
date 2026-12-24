@@ -91,7 +91,9 @@ class NoteMaterialCleanupFullPathTest {
 
         val failed = coordinator.run(job.versionId)
         val document = failed.records.single { it.path == "document.md" }
-        val photo = failed.records.single { it.path.startsWith("assets/") }
+        val photo = failed.records.single {
+            it.path == "assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png"
+        }
         assertEquals(NoteMaterialCleanupStatus.Failed, document.status)
         assertEquals("synthetic document delete failure", document.error)
         assertEquals(NoteMaterialCleanupStatus.Completed, photo.status)

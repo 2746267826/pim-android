@@ -127,6 +127,9 @@ class NoteMaterialStore(
         status(id, NoteMaterialStatus(NoteMaterialPhase.Failed, problem))
     }
 
+    internal fun currentNoteMaterialMatches(input: NoteMaterialInput): Boolean =
+        notes.localMaterialBelongsTo(input.document)
+
     /** Returns every pinned hash outside [versionId]. An unreadable version fails closed. */
     fun referencedBlobHashes(versionId: String): Set<String> = synchronized(diskLock) {
         folders().filter { it.name != versionId }.flatMap { folder ->
@@ -190,7 +193,15 @@ class NoteMaterialStore(
             file.path.startsWith("recordings/") -> {
                 val parts = file.path.split('/')
                 require(parts.size == 3 && validNoteId(parts[1])) { "Invalid recording material path" }
-                recordings.deleteMaterialPath(parts[1], parts[2])
+                val session = input.recordings.singleOrNull { it.id == parts[1] }
+                    ?: throw IllegalArgumentException("Recording material is not in the frozen version")
+                val chunk = if (parts[2] == "manifest.json") {
+                    null
+                } else {
+                    session.chunks.singleOrNull { it.fileName == parts[2] }
+                        ?: throw IllegalArgumentException("Recording chunk is not in the frozen version")
+                }
+                recordings.deleteMaterialPath(parts[1], parts[2], chunk)
             }
             else -> throw IllegalArgumentException("Unsupported local material path: " + file.path)
         }

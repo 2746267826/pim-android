@@ -149,9 +149,13 @@ class NoteFileStore(private val root: File) {
                 return@withFileLock size
             }
             target?.let {
-                if (!it.exists()) return@withFileLock 0L
+                if (!it.exists()) {
+                    removeEmptyAssetsDirectory(it, path)
+                    return@withFileLock 0L
+                }
                 val size = it.length()
                 check(it.delete()) { "Cannot delete local note material: $path" }
+                removeEmptyAssetsDirectory(it, path)
                 size
             } ?: 0L
         }
@@ -525,7 +529,7 @@ class NoteFileStore(private val root: File) {
         }
     }
 
-    private fun localMaterialBelongsTo(note: NoteDocument): Boolean {
+    internal fun localMaterialBelongsTo(note: NoteDocument): Boolean {
         val manifest = File(directory(note.id), "note.json")
         if (manifest.isFile || File(directory(note.id), "note.json.bak").isFile) {
             return runCatching { read(note.id) == note }.getOrDefault(false)
@@ -534,6 +538,17 @@ class NoteFileStore(private val root: File) {
             val index = readLocalIndex(note.id)
             index.revision == note.revision && index.sourceSha256 == materialDigest(note.source.toString())
         }.getOrDefault(false)
+    }
+
+    private fun removeEmptyAssetsDirectory(file: File, path: String) {
+        if (!path.startsWith("assets/")) return
+        val assets = file.parentFile ?: return
+        if (!assets.exists()) return
+        if (!assets.isDirectory) throw IOException("Local note assets path is not a directory")
+        val remaining = assets.listFiles() ?: throw IOException("Local note assets directory cannot be listed")
+        if (remaining.isEmpty()) {
+            check(assets.delete()) { "Cannot remove empty local note assets directory" }
+        }
     }
 
     private fun deleteEditHistory(id: String) {

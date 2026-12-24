@@ -226,8 +226,8 @@ class C12OpusOggTest {
 
         val checkpointed = engine.session
         val chunk = checkpointed.chunks.single()
-        assertEquals(checkpointSamples.toLong() - 600L, chunk.samples)
-        assertEquals(600L, checkpointed.recoveryPcmSamples)
+        assertEquals(checkpointSamples.toLong() - LOOKAHEAD_SAMPLES, chunk.samples)
+        assertEquals(LOOKAHEAD_SAMPLES, checkpointed.recoveryPcmSamples)
         assertEquals(chunk.segment, checkpointed.recoveryPcmSegment)
         assertEquals(checkpointSamples.toLong(), checkpointed.samples)
         val pad = PcmRecoveryPad(store.opusRecoveryPadFile(checkpointed.id, chunk))
@@ -255,17 +255,19 @@ class C12OpusOggTest {
 
         val chunk = engine.session.chunks.single()
         val pad = PcmRecoveryPad(store.opusRecoveryPadFile(engine.session.id, chunk))
-        assertEquals(30_000L, engine.session.samples)
-        assertEquals(1_200L, pad.samples)
+        val totalSamples = checkpointSamples.toLong() * 2
+        val pendingSamples = LOOKAHEAD_SAMPLES * 2
+        assertEquals(totalSamples, engine.session.samples)
+        assertEquals(pendingSamples, pad.samples)
         assertTrue(pad.samples <= C12AudioPolicy.MAX_RECOVERY_PAD_SAMPLES)
         assertEquals(
-            28_800L,
+            totalSamples - pendingSamples,
             C12OggCheckpointJournal(store.opusCheckpointFile(engine.session.id, chunk)).read().pcmSamples,
         )
 
         engine.finish()
 
-        assertEquals(30_000L, engine.session.samples)
+        assertEquals(totalSamples, engine.session.samples)
         assertEquals(0L, pad.samples)
     }
 
@@ -920,6 +922,10 @@ class C12OpusOggTest {
         companion object {
             private const val FRAME_SAMPLES = 320L
         }
+    }
+
+    private companion object {
+        const val LOOKAHEAD_SAMPLES = 320L
     }
 
     private class FakeEncoder(private val tailPadding48k: Long = 0) : C12OpusEncoder {

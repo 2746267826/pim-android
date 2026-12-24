@@ -242,7 +242,7 @@ class NoteMaterialStore(
         require(input.recordings.map { it.id }.distinct().size == input.recordings.size)
         input.recordings.forEach { session ->
             require(session.schemaVersion == 1 && validNoteId(session.id) && session.noteId == input.document.id)
-            require(!session.active && session.problem != RecordingProblem.Damaged && session.problem != RecordingProblem.Storage)
+            require(session.materializable)
             require(session.recoveryPcmSamples == 0L && session.recoveryPcmSegment == null)
             require(session.samples > 0 && session.currentSegment > 0)
             require(session.chunks.all { it.samples >= 0 && it.segment in 1..session.currentSegment && it.index > 0 })

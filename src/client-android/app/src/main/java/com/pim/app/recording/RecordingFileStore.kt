@@ -179,6 +179,92 @@ class RecordingFileStore(
         return File(directory(id), chunk.fileName)
     }
 
+    internal fun opusCheckpointFile(id: String, chunk: RecordingChunk): File {
+        require(chunk.format == RecordingFormat.Opus)
+        return File(directory(id), chunk.fileName + ".checkpoint.json")
+    }
+
+    internal fun opusRecoveryPadFile(id: String, chunk: RecordingChunk): File {
+        require(chunk.format == RecordingFormat.Opus)
+        return File(directory(id), chunk.fileName + ".pcm.pad")
+    }
+
+    internal fun hasUnresolvedOpusRecovery(id: String): Boolean {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.any { file ->
+            file.name.endsWith(".opus.partial") ||
+                file.name.endsWith(".opus.pcm.pad")
+        }
+    }
+
+    internal fun hasUnsealedOpusPartial(id: String): Boolean {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.any { it.name.endsWith(".opus.partial") }
+    }
+
+    internal fun uncheckpointedOpusPartials(id: String): List<RecordingChunk> {
+        val listing = directory(id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        return listing.asSequence()
+            .filter { it.name.endsWith(".opus.partial") }
+            .map { partial ->
+                val chunk = RecordingChunk.fromFileName(partial.name.removeSuffix(".partial"))
+                    ?: throw IOException("Invalid Opus recovery partial name")
+                require(chunk.format == RecordingFormat.Opus)
+                chunk
+            }
+            .filter { chunk ->
+                C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).readOrNull() == null
+            }
+            .toList()
+    }
+
+    /**
+     * An Ogg partial without a checkpoint has no durable encoded boundary. The PCM pad is the
+     * source of truth for that window. For a duplicate replay target, first remove its manifest
+     * entry and pad, then discard the partial so another process death can safely retry cleanup.
+     */
+    internal fun discardUncheckpointedOpusPartial(
+        id: String,
+        chunk: RecordingChunk,
+        discardRecoveryPad: Boolean = false,
+    ): Boolean {
+        val partial = File(directory(id), chunk.fileName + ".partial")
+        if (!partial.isFile) return false
+        if (C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).readOrNull() != null) return false
+        if (discardRecoveryPad) {
+            val folder = directory(id)
+            val current = when (val read = readManifest(folder)) {
+                is ManifestRead.Ok -> read.session
+                ManifestRead.Corrupt -> throw IOException("Cannot read Opus recovery manifest")
+                ManifestRead.Unreadable -> throw IOException("Opus recovery manifest is not currently readable")
+            }
+            if (current.chunks.any { it.fileName == chunk.fileName }) {
+                save(current.copy(chunks = current.chunks.filterNot { it.fileName == chunk.fileName }))
+            }
+            val pad = opusRecoveryPadFile(id, chunk)
+            if (pad.exists() && !pad.delete()) {
+                throw IOException("Cannot discard uncheckpointed Opus recovery PCM pad")
+            }
+        }
+        if (!partial.delete()) throw IOException("Cannot discard uncheckpointed Opus partial")
+        return true
+    }
+
+    internal fun discardOpusOutputArtifacts(id: String, chunk: RecordingChunk) {
+        listOf(
+            audioFile(id, chunk),
+            File(directory(id), chunk.fileName + ".partial"),
+            opusCheckpointFile(id, chunk),
+        ).forEach { file ->
+            if (file.exists() && !file.delete()) {
+                throw IOException("Cannot discard Opus recovery output artifact")
+            }
+        }
+    }
+
     /** Deletes one sealed recording material path and its recovery sidecars. */
     fun deleteMaterialPath(id: String, relativePath: String): Long {
         require(validId(id))
@@ -196,11 +282,24 @@ class RecordingFileStore(
             check(file.delete()) { "Cannot delete recording material: $relativePath" }
         }
         if (relativePath == "manifest.json") {
+            when (val manifest = readManifest(folder)) {
+                is ManifestRead.Ok -> validateSessionForMaterialCleanup(manifest.session)
+                ManifestRead.Corrupt -> throw IOException("Recording manifest is not valid for material cleanup")
+                ManifestRead.Unreadable -> throw IOException("Recording manifest is not currently readable")
+            }
             val size = target.length().takeIf { target.isFile } ?: 0L
             AtomicFile(target).delete()
             check(!target.exists()) { "Cannot delete recording manifest" }
             released += size
         } else {
+            val chunk = RecordingChunk.fromFileName(relativePath)
+                ?: throw IllegalArgumentException("Invalid recording material path")
+            if (chunk.format == RecordingFormat.Opus) {
+                require(!hasUnresolvedOpusRecovery(id)) {
+                    "Unsealed Opus checkpoint or recovery PCM must be retained"
+                }
+                validateSealedOpusChunkForMaterialCleanup(id, chunk, target)
+            }
             remove(target)
             remove(File(target.path + ".checkpoint.json"))
             remove(File(target.path + ".pcm.pad"))
@@ -379,11 +478,17 @@ class RecordingFileStore(
             } else {
                 recovered
             }
+            val materialUnavailable = try {
+                if (projected.materializable) validateSessionForMaterialCleanup(projected)
+                false
+            } catch (_: Exception) {
+                true
+            }
             RecordingArchive(
                 recovered.id,
                 projected,
                 damaged = recovered.problem == RecordingProblem.Damaged,
-                unavailable = projected != recovered,
+                unavailable = projected != recovered || materialUnavailable,
             )
         } else {
             val archive = recover(recovered, persistHint = recovered != session, signals)
@@ -401,6 +506,68 @@ class RecordingFileStore(
         }
     } catch (_: Exception) {
         RecordingArchive(session.id, null, damaged = false, unavailable = true)
+    }
+
+    /** Checks sealed material and C12 sidecars without mutating or recovering them. */
+    internal fun validateSessionForMaterialCleanup(session: RecordingSession) {
+        require(session.materializable) { "Recording is not sealed for material cleanup" }
+        require(session.recoveryPcmSamples == 0L && session.recoveryPcmSegment == null) {
+            "Pending Opus recovery PCM must be retained"
+        }
+        val listing = directory(session.id).listFiles()
+            ?: throw IOException("Recording recovery directory is not currently readable")
+        if (listing.any { it.name.endsWith(".opus.partial") }) {
+            throw IOException("Unsealed Opus partial must be retained")
+        }
+        val expectedCheckpointNames = session.chunks
+            .filter { it.format == RecordingFormat.Opus }
+            .map { it.fileName + ".checkpoint.json" }
+            .toSet()
+        listing.filter { it.name.endsWith(".opus.checkpoint.json") }.forEach { file ->
+            if (file.name !in expectedCheckpointNames) {
+                throw IOException("Unknown Opus checkpoint must be retained")
+            }
+        }
+        listing.filter { it.name.endsWith(".opus.pcm.pad") }.forEach { file ->
+            try {
+                PcmRecoveryPad(file).samples
+            } catch (error: Exception) {
+                throw IOException("Opus recovery PCM is not currently readable", error)
+            }
+            throw IOException("Opus recovery PCM sidecar must be retained until recovery completes")
+        }
+        session.chunks.filter { it.format == RecordingFormat.Opus }.forEach { chunk ->
+            val audio = audioFile(session.id, chunk)
+            require(audio.isFile) { "Sealed Opus recording is missing" }
+            val checkpoint = C12OggCheckpointJournal(opusCheckpointFile(session.id, chunk)).read()
+            require(checkpoint.fileName == chunk.fileName && checkpoint.byteCount == audio.length()) {
+                "Sealed Opus checkpoint does not match the recording file"
+            }
+            val scan = OggPageScanner.scan(audio.readBytes())
+            require(scan.isComplete && scan.validBytes == audio.length()) {
+                "Sealed Opus Ogg stream is incomplete"
+            }
+            require(scan.pages.size.toLong() == checkpoint.pageSequence) {
+                "Sealed Opus checkpoint page count does not match"
+            }
+            validateRecordingAudio(audio, chunk)
+        }
+    }
+
+    private fun validateSealedOpusChunkForMaterialCleanup(id: String, chunk: RecordingChunk, audio: File) {
+        require(audio.isFile) { "Sealed Opus recording is missing" }
+        val checkpoint = C12OggCheckpointJournal(opusCheckpointFile(id, chunk)).read()
+        require(checkpoint.fileName == chunk.fileName && checkpoint.byteCount == audio.length()) {
+            "Sealed Opus checkpoint does not match the recording file"
+        }
+        val scan = OggPageScanner.scan(audio.readBytes())
+        require(scan.isComplete && scan.validBytes == audio.length()) {
+            "Sealed Opus Ogg stream is incomplete"
+        }
+        require(scan.pages.size.toLong() == checkpoint.pageSequence) {
+            "Sealed Opus checkpoint page count does not match"
+        }
+        validateRecordingAudio(audio, chunk)
     }
 
     private fun signalSnapshot(): RecordingEndSignalSnapshot =

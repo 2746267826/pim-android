@@ -257,6 +257,29 @@ class NoteMaterialStoreTest {
         assertFalse(File(folder(input.id), "manifest.json").exists())
     }
 
+    @Test fun opusMaterialRegistrationUsesC12ValidationAndKeepsOpusPath() {
+        val note = NoteDocument.create().also(notes::save)
+        val engine = RecordingEngine(
+            recordings,
+            format = RecordingFormat.Opus,
+            noteId = note.id,
+            opusEncoderFactory = { FixedOpusEncoder() },
+        )
+        engine.append(shortArrayOf(1, 2, 3), 3)
+        engine.finish()
+        val audio = recordings.audioFile(engine.session.id, engine.session.chunks.single())
+        val original = audio.readBytes()
+        val input = store.create(note, listOf(engine.session))
+
+        audio.writeBytes(original.copyOf(original.size - 1))
+        assertThrows(IllegalArgumentException::class.java) { store.prepare(input.id) }
+        audio.writeBytes(original)
+        store.retry(input.id)
+        val manifest = store.prepare(input.id)
+
+        assertTrue(manifest.files.any { it.path.endsWith(".opus") })
+    }
+
     @Test fun pinnedByteDamageIsDetectedOnExportAndRetryNeverReplacesItFromCurrentSource() {
         val note = mixedNote()
         val input = store.create(note, emptyList())
@@ -435,5 +458,30 @@ class NoteMaterialStoreTest {
             while (true) { val entry = zip.nextEntry ?: break; assertFalse(files.containsKey(entry.name)); files[entry.name] = zip.readBytes() }
         }
         return files
+    }
+
+    private class FixedOpusEncoder : C12OpusEncoder {
+        override val version: String = "test-material-registration"
+        override val sampleRate: Int = C12AudioPolicy.SAMPLE_RATE
+        override val channels: Int = C12AudioPolicy.CHANNELS
+        override val bitrate: Int = C12AudioPolicy.BITRATE
+        override val preSkip48k: Long = 312
+        private var encodedSamples = 0L
+
+        override fun encode(input: ShortArray, offset: Int, count: Int): List<C12EncodedPacket> {
+            require(offset >= 0 && count > 0 && offset + count <= input.size)
+            encodedSamples += count
+            return listOf(C12EncodedPacket(byteArrayOf(1, 2, 3), preSkip48k + encodedSamples * 3))
+        }
+
+        override fun flushPending(): List<C12EncodedPacket> = emptyList()
+
+        override fun finish(): C12OpusFinalization = C12OpusFinalization(
+            packets = emptyList(),
+            encodedGranulePosition48k = preSkip48k + encodedSamples * 3,
+            tailPadding48k = 0,
+        )
+
+        override fun close() = Unit
     }
 }

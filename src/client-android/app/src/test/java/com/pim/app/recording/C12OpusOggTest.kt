@@ -629,7 +629,6 @@ class C12OpusOggTest {
             seal()
         }
         targetWriter.close()
-        PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)).clear()
         store.save(
             session.copy(
                 phase = RecordingPhase.Interrupted,
@@ -671,6 +670,7 @@ class C12OpusOggTest {
         )
         sourceWriter.append(ShortArray(C12AudioPolicy.CHECKPOINT_SAMPLES.toInt()), 0, C12AudioPolicy.CHECKPOINT_SAMPLES.toInt())
         sourceWriter.checkpoint()
+        sourceWriter.clearCommittedPad()
         sourceWriter.close()
 
         val tail = shortArrayOf(13, -27, 39, -51, 63)

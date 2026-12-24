@@ -794,10 +794,10 @@ internal class C12OpusOggChunkWriter(
         }
         check(checkpointPcmSamples <= pcmSamples) { "Opus encoder output is ahead of captured PCM" }
         check(checkpointPcmSamples >= committedPcmSamples) { "Opus checkpoint moved backwards" }
-        committedPcmSamples = checkpointPcmSamples
         output.fd.sync()
-        validateCheckpointPages(endOfStream = false)
-        if (committedPcmSamples > 0L) writeCheckpoint(committedPcmSamples)
+        validateCheckpointPages(endOfStream = false, validatedPcmSamples = checkpointPcmSamples)
+        if (checkpointPcmSamples > 0L) writeCheckpoint(checkpointPcmSamples)
+        committedPcmSamples = checkpointPcmSamples
         return committedPcmSamples
     }
 
@@ -815,7 +815,7 @@ internal class C12OpusOggChunkWriter(
         require(pcmSamples > 0L) { "Cannot seal an empty Opus recording" }
         muxer.markEndOfStream(Math.subtractExact(encodedGranulePosition48k, tailPadding48k))
         output.fd.sync()
-        validateCheckpointPages(endOfStream = true)
+        validateCheckpointPages(endOfStream = true, validatedPcmSamples = pcmSamples)
         val sealedPcmSamples = OpusPcmTiming(
             encoder.preSkip48k,
             encodedGranulePosition48k,
@@ -884,7 +884,7 @@ internal class C12OpusOggChunkWriter(
         headersWritten = true
     }
 
-    private fun validateCheckpointPages(endOfStream: Boolean) {
+    private fun validateCheckpointPages(endOfStream: Boolean, validatedPcmSamples: Long) {
         val bytes = partial.readBytes()
         val scan = OggPageScanner.scan(bytes)
         require(scan.isComplete && scan.validBytes == bytes.size)
@@ -907,7 +907,7 @@ internal class C12OpusOggChunkWriter(
             }
         }
         val packets = OggPacketAssembler.packets(scan.pages)
-        val minimumPackets = if (pcmSamples > 0L) 3 else 2
+        val minimumPackets = if (validatedPcmSamples > 0L) 3 else 2
         require(packets.size >= minimumPackets)
         val head = OpusOggFile.parseHead(packets[0])
         val tags = OpusOggFile.parseTags(packets[1])
@@ -916,11 +916,14 @@ internal class C12OpusOggChunkWriter(
         require(head.channels == C12AudioPolicy.CHANNELS && head.mappingFamily == 0)
         require(tags.encoderVersion == encoder.version)
         val pageGranule = scan.pages.last().granulePosition
-        if (pcmSamples == 0L) {
+        if (validatedPcmSamples == 0L) {
             require(!endOfStream && encodedGranulePosition48k == 0L && pageGranule == 0L)
         } else {
             require(pageGranule == encodedGranulePosition48k - tailPadding48k)
-            require(OpusPcmTiming(encoder.preSkip48k, encodedGranulePosition48k, tailPadding48k).pcmSamples() == pcmSamples)
+            require(
+                OpusPcmTiming(encoder.preSkip48k, encodedGranulePosition48k, tailPadding48k).pcmSamples() ==
+                    validatedPcmSamples,
+            )
         }
     }
 }

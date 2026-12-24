@@ -144,7 +144,8 @@ class NoteFileStore(private val root: File) {
                 writeLocalIndex(note, serverVersionId)
                 deleteEditHistory(note.id)
                 val size = target?.length()?.takeIf { target.isFile } ?: 0L
-                check(AtomicFile(target!!).delete() || size == 0L) { "Cannot delete local note manifest" }
+                AtomicFile(target!!).delete()
+                check(!target.exists()) { "Cannot delete local note manifest" }
                 return@withFileLock size
             }
             target?.let {

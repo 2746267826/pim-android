@@ -183,7 +183,7 @@ class RecordingFileStore(
     fun deleteMaterialPath(id: String, relativePath: String): Long {
         require(validId(id))
         require(relativePath == "manifest.json" ||
-            relativePath.matches(Regex("s[0-9]{4,}-c[0-9]{6,}\.(?:wav|opus)"))) {
+            relativePath.matches(Regex("""s[0-9]{4,}-c[0-9]{6,}\.(?:wav|opus)"""))) {
             "Invalid recording material path"
         }
         val folder = directory(id)
@@ -197,7 +197,8 @@ class RecordingFileStore(
         }
         if (relativePath == "manifest.json") {
             val size = target.length().takeIf { target.isFile } ?: 0L
-            check(AtomicFile(target).delete() || size == 0L) { "Cannot delete recording manifest" }
+            AtomicFile(target).delete()
+            check(!target.exists()) { "Cannot delete recording manifest" }
             released += size
         } else {
             remove(target)

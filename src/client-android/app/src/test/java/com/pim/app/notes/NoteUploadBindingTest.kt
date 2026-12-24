@@ -20,8 +20,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestPimApp::class)
@@ -135,6 +137,24 @@ class NoteUploadBindingTest {
         assertFalse(repository.authorizeAutoSubmit(staleTarget))
         assertFalse(repository.submitIfAuthorized(newNoteId()).authorized)
         assertNull(repository.autoSubmitAuthorization.value)
+    }
+
+    @Test fun repositoryCanBeConstructedFromABackgroundThread() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val failure = AtomicReference<Throwable?>()
+        val constructorThread = Thread {
+            try {
+                NoteUploadRepository(context, tokens, settings)
+            } catch (error: Throwable) {
+                failure.set(error)
+            }
+        }
+
+        constructorThread.start()
+        constructorThread.join()
+
+        assertNull("background construction must not call lifecycle APIs off the main thread", failure.get())
+        ShadowLooper.idleMainLooper()
     }
 
     @Test fun preparedVersionDefersInsteadOfRebindingItsIntentAfterAccountSwitch() = runBlocking {

@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.pim.app.notifications.hasHiddenManualAttentionJobs
 import com.pim.app.recording.*
 import com.pim.app.ui.components.PimRecordingEntry
 import com.pim.app.ui.components.PimRecordingPill
@@ -80,9 +81,13 @@ fun NativeNotesScreen(
     recordingAudioFiles: (RecordingSession) -> List<File> = { emptyList() },
     onPlaybackPlayFrom: (RecordingSession, Long) -> Unit = { _, _ -> },
     onSyncedRecordingPlayFrom: (NoteAsrTaskRecord, String, Long) -> Unit = { _, _, _ -> },
+    uploadHistoryRequestCount: Int = 0,
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
+    val uploadHistoryJobs = rememberUploadJobsForTarget(uploads, uploadTarget)
+    val hasHiddenUploadJobs = hasHiddenManualAttentionJobs(uploads.jobs, uploadTarget?.binding) ||
+        (uploads.jobs.isNotEmpty() && uploadHistoryJobs.isEmpty())
     val allRecordingSessions = remember(recording.session, recording.archives) {
         (listOfNotNull(recording.session) + recording.archives.mapNotNull { it.session })
             .distinctBy { it.id }
@@ -110,6 +115,8 @@ fun NativeNotesScreen(
             if (note == null) {
                 NoteLibraryScreen(state, selectedId, recording, busy, onCreate, onOpen, onExit,
                     uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
+                    uploadHistoryRequestCount = uploadHistoryRequestCount,
+                    hasHiddenUploadJobs = hasHiddenUploadJobs,
                     onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
                     onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
                     asr = asr, artifacts = artifacts, processing = processing,

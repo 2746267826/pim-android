@@ -2,6 +2,11 @@ package com.pim.app.notes
 
 import android.content.Context
 import androidx.work.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.pim.app.mobile.logs.StructuredLogRepository
+import com.pim.app.notifications.NoteUploadAttentionNotificationRenderer
+import com.pim.app.notifications.requiresManualAttention
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.UploadSessionChangedException
@@ -17,7 +22,10 @@ import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
 class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @Assisted parameters: WorkerParameters,
-    private val clients: ApiClientProvider, private val execution: NoteUploadExecution) : CoroutineWorker(context, parameters) {
+    private val clients: ApiClientProvider,
+    private val execution: NoteUploadExecution,
+    private val logs: StructuredLogRepository,
+) : CoroutineWorker(context, parameters) {
     @AssistedFactory interface Factory { fun create(context: Context, parameters: WorkerParameters): NoteUploadWorker }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -27,10 +35,10 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
         if (job.phase !in setOf(NoteUploadPhase.Queued, NoteUploadPhase.Uploading, NoteUploadPhase.WaitingForNetwork)) return@withContext Result.success()
         if (job.retryNotBeforeMillis > System.currentTimeMillis()) return@withContext Result.retry()
         val coroutine = currentCoroutineContext()
-        fun failed(phase: NoteUploadPhase, message: String, retry: Boolean, notBefore: Long = 0): Result {
+        suspend fun failed(phase: NoteUploadPhase, message: String, retry: Boolean, notBefore: Long = 0): Result {
             coroutine.ensureActive()
             var canRetry = false
-            try {
+            val persisted = try {
                 store.update(id) {
                     val attempts = if (retry) (it.consecutiveFailures + 1).coerceAtMost(9) else it.consecutiveFailures
                     canRetry = retry && attempts <= 8
@@ -39,6 +47,7 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
                         retryNotBeforeMillis = notBefore, consecutiveFailures = attempts)
                 }
             } catch (_: Exception) { return Result.retry() }
+            reportManualAttention(persisted)
             return if (canRetry) Result.retry() else Result.failure()
         }
 
@@ -49,6 +58,8 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
                 shouldYield = { android.os.SystemClock.elapsedRealtime() - started >= 120_000 }) { coroutine.ensureActive() }.run(id)
             }
             coroutine.ensureActive()
+            val completedJob = try { store.read(id) } catch (_: Exception) { null }
+            if (completedJob != null) reportManualAttention(completedJob)
             if (progress.phase == NoteUploadPhase.Uploading)
                 WorkManager.getInstance(applicationContext).enqueueUniqueWork("note-upload-$id", ExistingWorkPolicy.APPEND_OR_REPLACE, noteUploadRequest(id, job.serverIdentity)).result.get()
             Result.success()
@@ -69,6 +80,31 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
         catch (_: Exception) { failed(NoteUploadPhase.Failed, "固定材料或服务器回执不一致，未改用当前新稿，请检查后重试", false) }
 
 
+    }
+
+    private suspend fun reportManualAttention(job: NoteUploadJob) {
+        if (job.requiresManualAttention()) {
+            try {
+                logs.warn(
+                    "note-upload",
+                    job.problem ?: "笔记上传需要人工处理",
+                    mapOf("phase" to job.phase.name),
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // A log write failure must not turn a persisted upload result into a new retry.
+            }
+        }
+
+        val isAppVisible = ProcessLifecycleOwner.get().lifecycle.currentState
+            .isAtLeast(Lifecycle.State.STARTED)
+        runCatching {
+            NoteUploadAttentionNotificationRenderer.synchronize(
+                applicationContext,
+                isAppVisible,
+            )
+        }
     }
 
     companion object { const val JOB_ID = "note_upload_job_id"; const val TAG = "native-note-upload" }

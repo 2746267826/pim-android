@@ -61,6 +61,8 @@ internal fun NoteLibraryScreen(
     artifacts: NoteArtifactRepositoryState = NoteArtifactRepositoryState(),
     processing: NoteProcessingRepositoryState = NoteProcessingRepositoryState(),
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
+    uploadHistoryRequestCount: Int = 0,
+    hasHiddenUploadJobs: Boolean = false,
 ) {
     val d = PimTheme.dimensions
     val historyJobs = rememberUploadJobsForTarget(uploads, currentTarget)
@@ -72,6 +74,9 @@ internal fun NoteLibraryScreen(
     var cloudBusyId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudRequestStarted by remember { mutableStateOf(false) }
     var sortByCreated by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uploadHistoryRequestCount) {
+        if (uploadHistoryRequestCount > 0) showUploadHistory = true
+    }
     LaunchedEffect(busy, cloudBusyId) {
         if (cloudBusyId == null) cloudRequestStarted = false
         else if (busy) cloudRequestStarted = true
@@ -534,6 +539,7 @@ internal fun NoteLibraryScreen(
             onPause = onPauseUpload,
             onReload = onReloadUploads,
             onShowAll = { uploadHistoryNoteId = null },
+            hasHiddenJobs = hasHiddenUploadJobs,
             onDismiss = { showUploadHistory = false },
         )
     }

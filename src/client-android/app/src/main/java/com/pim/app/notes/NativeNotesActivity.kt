@@ -41,6 +41,7 @@ import kotlinx.coroutines.Job
 @AndroidEntryPoint
 class NativeNotesActivity : ComponentActivity() {
     internal val model: NotesViewModel by viewModels()
+    private var uploadHistoryRequestCount by mutableStateOf(0)
 
     @Inject
     lateinit var appearancePreference: AppearancePreference
@@ -159,7 +160,12 @@ class NativeNotesActivity : ComponentActivity() {
         restorePendingRecordingRequest(savedInstanceState)
         refreshRecordingPermissions()
         observeNotesForPendingRecording()
-        if (savedInstanceState == null) openFromIntent(intent)
+        if (intent.getBooleanExtra(OPEN_UPLOAD_HISTORY, false)) {
+            uploadHistoryRequestCount++
+            model.openUploadHistory()
+        } else if (savedInstanceState == null) {
+            openFromIntent(intent)
+        }
         setContent {
             val notes by model.notes.state.collectAsStateWithLifecycle()
             val recording by model.recordings.state.collectAsStateWithLifecycle()
@@ -423,6 +429,7 @@ class NativeNotesActivity : ComponentActivity() {
                     searchTarget = searchTarget,
                     initialAsr = intent.getBooleanExtra(OPEN_ASR, false),
                     initialAsrTaskId = intent.getStringExtra(OPEN_ASR_TASK_ID),
+                    uploadHistoryRequestCount = uploadHistoryRequestCount,
                     recordingAudioFiles = model.recordings::audioFiles,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->
@@ -446,7 +453,16 @@ class NativeNotesActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFromIntent(intent) }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(OPEN_UPLOAD_HISTORY, false)) {
+            uploadHistoryRequestCount++
+            model.openUploadHistory()
+        } else {
+            openFromIntent(intent)
+        }
+    }
     override fun onResume() {
         super.onResume()
         refreshRecordingPermissions()
@@ -679,6 +695,7 @@ class NativeNotesActivity : ComponentActivity() {
         private const val SEARCH_INDEX = "native_note_search_index"
         private const val OPEN_ASR = "native_note_open_asr"
         private const val OPEN_ASR_TASK_ID = "native_note_open_asr_task_id"
+        internal const val OPEN_UPLOAD_HISTORY = "native_note_open_upload_history"
         private const val EXPORT_INK_NOTE = "native_note_export_ink_note"
         private const val EXPORT_INK_BLOCK = "native_note_export_ink_block"
         private const val EXPORT_INK_REVISION = "native_note_export_ink_revision"
@@ -692,9 +709,11 @@ class NativeNotesActivity : ComponentActivity() {
             searchIndex: Int? = null,
             initialAsr: Boolean = false,
             initialAsrTaskId: String? = null,
+            openUploadHistory: Boolean = false,
         ) = Intent(context, NativeNotesActivity::class.java)
             .putExtra(NOTE_ID, id).putExtra(FROM_LIBRARY, fromLibrary)
             .putExtra(OPEN_ASR, initialAsr)
+            .putExtra(OPEN_UPLOAD_HISTORY, openUploadHistory)
             .apply {
             if (id != null) data = Uri.Builder().scheme("pim-note").authority("local").appendPath(id).build()
             if (!searchQuery.isNullOrBlank()) {

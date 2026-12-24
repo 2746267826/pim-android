@@ -136,8 +136,21 @@ class A10ListStateAcceptanceTest {
         compose.waitUntil(30_000) {
             notes.state.value.readFailures.count { it.scope == NoteLibraryReadScope.Refresh } == 1
         }
+        val firstFailure = checkNotNull(notes.state.value.refreshFailure)
+        assertEquals(NoteLibraryReadScope.Refresh, firstFailure.scope)
+        assertNull("刷新失败不得同时成为首读失败", notes.state.value.loadFailure)
+        compose.waitUntil(30_000) {
+            model.message.value?.contains(firstFailure.reason) == true
+        }
+        val globalFailureMessage = checkNotNull(model.message.value)
+        assertTrue(globalFailureMessage.startsWith("更新本机记录失败："))
+        assertTrue(globalFailureMessage.contains(firstFailure.reason))
         compose.waitForIdle()
         compose.onNodeWithTag("notes-refresh-error").assertExists()
+        compose.onNode(
+            hasText(firstFailure.reason, substring = true) and
+                hasAnyAncestor(hasTestTag("notes-refresh-error")),
+        ).assertIsDisplayed()
         assertEquals(orderBefore, notes.state.value.entries.map { it.id }.filter { it in ids })
         assertEquals(documentsBefore, notes.state.value.documents)
         assertEquals("第一次失败后不得改变首个可见行", anchor, composedRowIds().first())

@@ -37,6 +37,12 @@ fun sha256(file: File): String = file.inputStream().use { input ->
     digest.digest().joinToString("") { "%02x".format(it) }
 }
 val prepareC12OpusNativeLibraries by tasks.registering {
+    inputs.property("packageUrl", c12OpusPackageUrl)
+    inputs.property("packageSha256", c12OpusPackageSha256)
+    inputs.property(
+        "nativeSha256",
+        c12OpusNativeSha256.entries.joinToString(";") { (abi, checksum) -> "$abi=$checksum" },
+    )
     outputs.dir(c12OpusNativeDirectory)
     doLast {
         val buildDirectory = layout.buildDirectory.get().asFile

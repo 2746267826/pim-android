@@ -479,8 +479,10 @@ class RecordingFileStore(
                 recovered
             }
             val materialUnavailable = try {
-                if (projected.materializable) validateSessionForMaterialCleanup(projected)
-                false
+                projected?.let { candidate ->
+                    if (candidate.materializable) validateSessionForMaterialCleanup(candidate)
+                    false
+                } ?: true
             } catch (_: Exception) {
                 true
             }
@@ -544,7 +546,7 @@ class RecordingFileStore(
                 "Sealed Opus checkpoint does not match the recording file"
             }
             val scan = OggPageScanner.scan(audio.readBytes())
-            require(scan.isComplete && scan.validBytes == audio.length()) {
+            require(scan.isComplete && scan.validBytes.toLong() == audio.length()) {
                 "Sealed Opus Ogg stream is incomplete"
             }
             require(scan.pages.size.toLong() == checkpoint.pageSequence) {
@@ -561,7 +563,7 @@ class RecordingFileStore(
             "Sealed Opus checkpoint does not match the recording file"
         }
         val scan = OggPageScanner.scan(audio.readBytes())
-        require(scan.isComplete && scan.validBytes == audio.length()) {
+        require(scan.isComplete && scan.validBytes.toLong() == audio.length()) {
             "Sealed Opus Ogg stream is incomplete"
         }
         require(scan.pages.size.toLong() == checkpoint.pageSequence) {

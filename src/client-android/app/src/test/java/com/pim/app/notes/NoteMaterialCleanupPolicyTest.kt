@@ -1,5 +1,6 @@
 package com.pim.app.notes
 
+import com.pim.app.TestPimApp
 import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import com.pim.app.recording.RecordingArchive
@@ -15,7 +16,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = TestPimApp::class)
 class NoteMaterialCleanupPolicyTest {
     @get:Rule val temp = TemporaryFolder()
 

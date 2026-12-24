@@ -295,8 +295,8 @@ class RecordingFileStore(
             val chunk = RecordingChunk.fromFileName(relativePath)
                 ?: throw IllegalArgumentException("Invalid recording material path")
             if (chunk.format == RecordingFormat.Opus) {
-                require(!hasUnresolvedOpusRecovery(id)) {
-                    "Unsealed Opus checkpoint or recovery PCM must be retained"
+                if (hasUnresolvedOpusRecovery(id)) {
+                    throw IOException("Unsealed Opus checkpoint or recovery PCM must be retained")
                 }
                 validateSealedOpusChunkForMaterialCleanup(id, chunk, target)
             }

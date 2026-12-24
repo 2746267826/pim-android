@@ -146,10 +146,18 @@ class NoteMaterialCleanupCoordinator(
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     fun register(versionId: String): List<NoteMaterialCleanupRecord> {
-        val job = jobs.read(versionId)
+        val versionJobs = jobsForVersion(versionId)
+        val authorizedJob = versionJobs.firstOrNull {
+            cleanupAuthorization(it) == NoteMaterialCleanupAuthorization.Authorized
+        } ?: versionJobs.first()
         val input = materials.read(versionId)
         val files = materials.uploadSnapshot(versionId).files
-        val authorized = cleanupAuthorization(job) == NoteMaterialCleanupAuthorization.Authorized
+        val authorized = versionJobs.all {
+            cleanupAuthorization(it) == NoteMaterialCleanupAuthorization.Authorized
+        }
+        val blockedJob = versionJobs.firstOrNull {
+            cleanupAuthorization(it) == NoteMaterialCleanupAuthorization.Blocked
+        }
         val records = files.map { file ->
             NoteMaterialCleanupRecord(
                 noteId = input.document.id,
@@ -157,10 +165,10 @@ class NoteMaterialCleanupCoordinator(
                 path = file.path,
                 sha256 = file.sha256,
                 sizeBytes = file.sizeBytes,
-                receipt = job.serverUpload?.phase,
+                receipt = authorizedJob.serverUpload?.phase,
                 status = if (authorized) NoteMaterialCleanupStatus.Pending else NoteMaterialCleanupStatus.Blocked,
                 stage = if (authorized) NoteMaterialCleanupStage.Inspection else NoteMaterialCleanupStage.Authorization,
-                reason = cleanupAuthorizationReason(job).takeIf(String::isNotEmpty),
+                reason = blockedJob?.let(::cleanupAuthorizationReason)?.takeIf(String::isNotEmpty),
                 lastAttemptAtMillis = nowMillis(),
             )
         }
@@ -174,16 +182,22 @@ class NoteMaterialCleanupCoordinator(
         if (existing.isNotEmpty() && existing.all { it.status == NoteMaterialCleanupStatus.Completed }) {
             return NoteMaterialCleanupRun(existing, retryable = false)
         }
-        val job = jobs.read(versionId)
-        if (cleanupAuthorization(job) == NoteMaterialCleanupAuthorization.Blocked) {
+        val versionJobs = jobsForVersion(versionId)
+        val blockedJob = versionJobs.firstOrNull {
+            cleanupAuthorization(it) == NoteMaterialCleanupAuthorization.Blocked
+        }
+        val job = versionJobs.firstOrNull {
+            cleanupAuthorization(it) == NoteMaterialCleanupAuthorization.Authorized
+        } ?: versionJobs.first()
+        if (blockedJob != null) {
             val registered = ledger.load().records.filter { it.versionId == versionId }
                 .ifEmpty { register(versionId) }
             val updated = registered.map {
                 it.copy(
                     status = NoteMaterialCleanupStatus.Blocked,
                     stage = NoteMaterialCleanupStage.Authorization,
-                    receipt = job.serverUpload?.phase,
-                    reason = cleanupAuthorizationReason(job),
+                    receipt = blockedJob.serverUpload?.phase,
+                    reason = cleanupAuthorizationReason(blockedJob),
                     lastAttemptAtMillis = nowMillis(),
                 )
             }
@@ -263,6 +277,11 @@ class NoteMaterialCleanupCoordinator(
         }
         return NoteMaterialCleanupRun(ledger.load().records.filter { it.versionId == versionId }, retryable)
     }
+
+    private fun jobsForVersion(versionId: String): List<NoteUploadJob> =
+        jobs.jobs().filter { it.versionId == versionId }.also { matching ->
+            require(matching.isNotEmpty()) { "No upload job exists for material version $versionId" }
+        }
 
 }
 

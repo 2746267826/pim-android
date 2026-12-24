@@ -134,6 +134,13 @@ class C12OpusOggTest {
         val checkpoint = store.opusCheckpointFile(engine.session.id, chunk)
         assertTrue(audio.isFile)
         assertTrue(checkpoint.isFile)
+        val committedCheckpoint = C12OggCheckpointJournal(checkpoint).read()
+        val scan = OggPageScanner.scan(audio.readBytes())
+        assertEquals(chunk.fileName, committedCheckpoint.fileName)
+        assertEquals(audio.length(), committedCheckpoint.byteCount)
+        assertEquals(scan.pages.size.toLong(), committedCheckpoint.pageSequence)
+        assertTrue(scan.isComplete)
+        assertFalse(store.hasUnresolvedOpusRecovery(engine.session.id))
 
         store.deleteMaterialPath(engine.session.id, chunk.fileName)
 

@@ -82,7 +82,7 @@ internal class PinnedOpusEncoder : C12OpusEncoder {
     private fun encodeFrame(frame: ShortArray): C12EncodedPacket {
         val packet = PinnedOpusNative.encode(nativeHandle, frame)
         val duration48k = OpusPacketDuration.samples48k(packet)
-        require(duration48k == C12AudioPolicy.OPUS_CLOCK_RATE / FRAMES_PER_SECOND) {
+        require(duration48k == (C12AudioPolicy.OPUS_CLOCK_RATE / FRAMES_PER_SECOND).toLong()) {
             "Pinned libopus returned a packet with an unexpected duration"
         }
         encodedSamples48k = Math.addExact(encodedSamples48k, duration48k)

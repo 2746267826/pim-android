@@ -1,0 +1,45 @@
+PIM Android bundles the following third-party native library for local Opus
+recording. This notice is packaged in the APK under assets/licenses/opus/.
+
+PIM Android bundles the same fixed native package version used by the Windows
+client. The package is OpusSharp.Natives 1.6.1.4 from OpusSharp repository
+commit 90f89905a5c820bcc3759cffc19b28c41bcc929a. Its NuGet package URL is
+https://api.nuget.org/v3-flatcontainer/opussharp.natives/1.6.1.4/opussharp.natives.1.6.1.4.nupkg
+and the package SHA-256 is
+6fc12e30910dfe87a0df0c62c7f1d76a869301c8692ec8d5331841c5f2d2eeaa.
+
+The package contains libopus 1.6.1 for these Android ABIs. The build verifies
+each extracted native library against the SHA-256 below before packaging it.
+
+| Android ABI | Package path | SHA-256 |
+| --- | --- | --- |
+| arm64-v8a | android-arm64/native/libopus.so | 2278f12707c2277d0a6d93033c847ebe1914cd3e72eed7fc8deb8e39ad76d695 |
+| armeabi-v7a | android-arm/native/libopus.so | 0b6dd93f7d582bed49319a73839b417034f7afaf89d840ed451e614e3d360d2f |
+| x86_64 | android-x64/native/libopus.so | 5eec4a9461b3682cb8a277dc0acb0a63c77564098a0686086d43e031a400a1e2 |
+| x86 | android-x86/native/libopus.so | d1ab9009d082345c9ed5fd8b072a65572ccb80482d30559adcdcd1628ae19 |
+
+The native package license and Opus patent notices are reproduced in
+OpusSharp.Natives-1.6.1.4-LICENSE.txt. The notices include the Xiph.Org
+Foundation, Microsoft, and Broadcom patent license references.
+
+The native library is loaded by a small JNI bridge for packet-level encoding.
+PIM configures the encoder for 16 kHz mono PCM at 24 kbps. The encoder version
+and package version are checked at runtime.
+
+---
+
+PIM Android 将以下第三方原生库用于本地 Opus 录音，并随 APK 打包。
+
+Android 与 Windows 客户端使用相同固定原生依赖版本。该依赖为 OpusSharp.Natives
+1.6.1.4，来源于 OpusSharp 仓库提交
+90f89905a5c820bcc3759cffc19b28c41bcc929a。NuGet 包地址为
+https://api.nuget.org/v3-flatcontainer/opussharp.natives/1.6.1.4/opussharp.natives.1.6.1.4.nupkg，
+NuGet 包 SHA-256 为
+6fc12e30910dfe87a0df0c62c7f1d76a869301c8692ec8d5331841c5f2d2eeaa。
+
+该包包含 libopus 1.6.1 的 Android ABI。构建在打包前逐一校验提取的原生库。
+上表列出了每个 ABI 的包内路径和 SHA-256。
+
+原生包许可证及 Opus 专利声明见 OpusSharp.Natives-1.6.1.4-LICENSE.txt。
+JNI 桥接层按数据包调用编码器，固定为 16 kHz 单声道 PCM、24 kbps。运行时同时检查
+编码器版本和包版本。

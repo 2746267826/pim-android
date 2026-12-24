@@ -433,6 +433,42 @@ internal interface C12OpusEncoder : Closeable {
     fun finish(): C12OpusFinalization
 }
 
+internal object OpusPacketDuration {
+    private const val MAX_PACKET_DURATION48K = 5_760L
+
+    fun samples48k(packet: ByteArray): Long {
+        require(packet.isNotEmpty()) { "Opus packet is empty" }
+        val config = (packet[0].toInt() and 0xff) ushr 3
+        val frameDuration48k = when {
+            config < 12 -> when (config and 3) {
+                0 -> 480L
+                1 -> 960L
+                2 -> 1_920L
+                else -> 2_880L
+            }
+            config < 16 -> if ((config and 1) == 0) 480L else 960L
+            else -> when (config and 3) {
+                0 -> 120L
+                1 -> 240L
+                2 -> 480L
+                else -> 960L
+            }
+        }
+        val frameCount = when (packet[0].toInt() and 3) {
+            0 -> 1
+            1, 2 -> 2
+            else -> {
+                require(packet.size >= 2) { "Opus packet is missing its frame count" }
+                packet[1].toInt() and 0x3f
+            }
+        }
+        require(frameCount > 0) { "Opus packet contains no frames" }
+        return (frameDuration48k * frameCount).also {
+            require(it <= MAX_PACKET_DURATION48K) { "Opus packet duration exceeds 120 ms" }
+        }
+    }
+}
+
 internal class OpusOggMuxer(
     private val output: RandomAccessFile,
     private val serialNumber: Long = UUID.randomUUID().mostSignificantBits and 0xffffffffL,

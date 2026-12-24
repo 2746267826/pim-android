@@ -17,7 +17,7 @@ class RecordingRepository internal constructor(
     @Inject
     internal constructor(
         @ApplicationContext context: Context,
-        encoderFactory: MediaCodecOpusEncoderFactory,
+        encoderFactory: PinnedOpusEncoderFactory,
     ) : this(
         RecordingFileStore(
             File(context.noBackupFilesDir, "recordings"),

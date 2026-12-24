@@ -66,7 +66,7 @@ class C12OpusOggTest {
         )
 
         expected.forEach { (config, duration) ->
-            assertEquals(duration, MediaCodecOpusEncoder.opusPacketDuration48k(byteArrayOf((config shl 3).toByte())))
+            assertEquals(duration, OpusPacketDuration.samples48k(byteArrayOf((config shl 3).toByte())))
         }
     }
 

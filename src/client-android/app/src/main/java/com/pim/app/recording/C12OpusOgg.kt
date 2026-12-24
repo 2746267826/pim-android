@@ -766,8 +766,7 @@ internal class C12OpusOggChunkWriter(
         require(audioFile.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
         output = RandomAccessFile(partial, "rw")
         muxer = OpusOggMuxer(output, serialNumber)
-        // MediaCodec exposes Opus pre-skip only after it has produced its output format.
-        // Headers are therefore written on the first encoded frame.
+        // Write headers when the encoder first emits a packet so OpusHead includes its pre-skip.
     }
 
     fun append(input: ShortArray, offset: Int, count: Int) {

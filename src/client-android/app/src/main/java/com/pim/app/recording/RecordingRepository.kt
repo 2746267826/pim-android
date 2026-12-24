@@ -249,7 +249,7 @@ class RecordingRepository internal constructor(
     /**
      * The Ogg checkpoint and the PCM pad are both durable, so a process death can leave a valid
      * prefix plus at most fifteen seconds that never reached the encoder. Once the production
-     * MediaCodec factory is available, seal that prefix and encode the pad as a deterministic next
+     * pinned Opus factory is available, seal that prefix and encode the pad as a deterministic next
      * Ogg logical stream before allowing the user to continue the session. An uncheckpointed
      * partial is discarded first because its PCM pad contains the complete replayable window.
      */

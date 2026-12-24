@@ -17,7 +17,7 @@ class C12PinnedOpusEncoderConnectedTest {
             assertEquals(16_000, encoder.sampleRate)
             assertEquals(1, encoder.channels)
             assertEquals(24_000, encoder.bitrate)
-            assertTrue(encoder.preSkip48k > 0L)
+            assertEquals(312L, encoder.preSkip48k)
 
             val source = ShortArray(1_234) { index -> if (index % 2 == 0) 2_000 else -2_000 }
             val packets = encoder.encode(source, 0, source.size)

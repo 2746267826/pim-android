@@ -16,7 +16,7 @@ each extracted native library against the SHA-256 below before packaging it.
 | arm64-v8a | android-arm64/native/libopus.so | 2278f12707c2277d0a6d93033c847ebe1914cd3e72eed7fc8deb8e39ad76d695 |
 | armeabi-v7a | android-arm/native/libopus.so | 0b6dd93f7d582bed49319a73839b417034f7afaf89d840ed451e614e3d360d2f |
 | x86_64 | android-x64/native/libopus.so | 5eec4a9461b3682cb8a277dc0acb0a63c77564098a0686086d43e031a400a1e2 |
-| x86 | android-x86/native/libopus.so | d1ab9009d082345c9ed5fd8b072a65572ccb80482d30559adcdcd1628ae19 |
+| x86 | android-x86/native/libopus.so | d1ab9009d082345c9ed5fd8b072a65572ccb80482d30588759adcdcd1628ae19 |
 
 The native package license and Opus patent notices are reproduced in
 OpusSharp.Natives-1.6.1.4-LICENSE.txt. The notices include the Xiph.Org

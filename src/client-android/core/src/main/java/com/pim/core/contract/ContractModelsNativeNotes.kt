@@ -105,9 +105,12 @@ data class NativeNoteSummaryDto(
 
 @Serializable
 data class NoteAsrAttemptDto(
+    val decoderVersion: String? = null,
     val errorMessage: String? = null,
     val evidenceId: String? = null,
     val logId: String? = null,
+    val providerAudioFormat: String? = null,
+    val providerAudioSha256: String? = null,
     val providerHandle: String? = null,
     val receiptKind: String? = null,
     val requestId: String,
@@ -156,8 +159,11 @@ data class NoteAsrSegmentDto(
     val attempts: List<NoteAsrAttemptDto>,
     val chunkIndex: Int,
     val coverageJson: String? = null,
+    val decoderVersion: String? = null,
     val evidenceId: String? = null,
     val index: Int,
+    val providerAudioFormat: String? = null,
+    val providerAudioSha256: String? = null,
     val providerHandle: String? = null,
     val receiptKind: String? = null,
     val recordingId: String,
@@ -168,6 +174,7 @@ data class NoteAsrSegmentDto(
     val sourceOffsetSamples: Long,
     val sourcePath: String,
     val sourceSha256: String,
+    val sourceSpans: List<NoteAsrSourceSpanDto>? = null,
     val status: String,
     val timelineOffsetSamples: Long,
     val transcript: String? = null,
@@ -202,6 +209,30 @@ data class NoteAsrSourceDto(
     val title: String,
     val totalSamples: Long,
     val versionId: String,
+)
+
+@Serializable
+data class NoteAsrSourceSpanDto(
+    val bitrateBps: Int? = null,
+    val channels: Int? = null,
+    val chunkIndex: Int,
+    val codec: String? = null,
+    val container: String? = null,
+    val encoderVersion: String? = null,
+    val granulePosition48kSamples: Long? = null,
+    val preSkip48kSamples: Int? = null,
+    val recordingOffsetSamples: Long,
+    val recordingSegment: Int,
+    val sampleRateHz: Int? = null,
+    val samples: Long,
+    val sourceFileIndex: Int,
+    val sourceFormat: String,
+    val sourceOffsetSamples: Long,
+    val sourcePath: String,
+    val sourceSha256: String,
+    val stepOffsetSamples: Long,
+    val tailPadding48kSamples: Int? = null,
+    val timelineOffsetSamples: Long,
 )
 
 @Serializable

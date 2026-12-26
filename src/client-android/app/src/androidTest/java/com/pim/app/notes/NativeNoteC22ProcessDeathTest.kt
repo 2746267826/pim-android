@@ -28,6 +28,7 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingSession
+import com.pim.app.recording.validateRecordingAudio
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
@@ -149,7 +150,7 @@ class NativeNoteC22ProcessDeathTest {
         val sessionId = seed.getValue("sessionId").jsonPrimitive.content
         val title = seed.getValue("title").jsonPrimitive.content
         val samplesBefore = seed.getValue("samples").jsonPrimitive.long
-        val audioHashBefore = seed.getValue("audioSha256").jsonPrimitive.content.takeIf { it.isNotEmpty() }
+        val seedAudioHash = seed.getValue("audioSha256").jsonPrimitive.content.takeIf { it.isNotEmpty() }
         val seedPid = seed.getValue("pid").jsonPrimitive.content
         assertTrue(
             "Recovery must run in a different Android process (seed pid=$seedPid)",
@@ -183,7 +184,12 @@ class NativeNoteC22ProcessDeathTest {
         val originalChunk = recovered.chunks.single()
         val originalAudio = File(recordingsRoot, "${recovered.id}/${originalChunk.fileName}")
         assertTrue(originalAudio.isFile)
-        audioHashBefore?.let { assertEquals(it, sha256(originalAudio.readBytes())) }
+        assertTrue("Recovered audio must contain durable bytes", originalAudio.length() > 0L)
+        validateRecordingAudio(originalAudio, originalChunk)
+        val audioHashAfterRecovery = sha256(originalAudio.readBytes())
+        seedAudioHash?.let { hash ->
+            assertEquals("Recovered audio must match its pre-stop hash", hash, audioHashAfterRecovery)
+        }
         assertPlayable(originalAudio, originalChunk.format)
 
         compose.onNodeWithContentDescription("更多文档操作").performClick()
@@ -225,7 +231,18 @@ class NativeNoteC22ProcessDeathTest {
         assertTrue(saved.chunks.size >= 2)
         val savedOriginal = saved.chunks.first()
         assertEquals(originalChunk.fileName, savedOriginal.fileName)
-        assertEquals(audioHashBefore, sha256(File(recordingsRoot, "$sessionId/${savedOriginal.fileName}").readBytes()))
+        val savedOriginalAudio = File(recordingsRoot, "$sessionId/${savedOriginal.fileName}")
+        assertTrue(savedOriginalAudio.isFile)
+        validateRecordingAudio(savedOriginalAudio, savedOriginal)
+        val savedOriginalHash = sha256(savedOriginalAudio.readBytes())
+        seedAudioHash?.let { hash ->
+            assertEquals("Continued session must preserve the pre-stop audio", hash, savedOriginalHash)
+        }
+        assertEquals(
+            "Recovered audio must stay byte-stable while the session continues",
+            audioHashAfterRecovery,
+            savedOriginalHash,
+        )
         val appended = saved.chunks.last()
         val appendedAudio = File(recordingsRoot, "$sessionId/${appended.fileName}")
         assertTrue(appendedAudio.isFile)
@@ -239,7 +256,8 @@ class NativeNoteC22ProcessDeathTest {
             put("durationMillisAfter", saved.durationMillis)
             put("recoveryPid", android.os.Process.myPid())
             put("segments", saved.chunks.map { it.segment }.distinct().joinToString(","))
-            put("originalSha256", audioHashBefore ?: "")
+            put("seedAudioSha256", seedAudioHash ?: "")
+            put("originalSha256", audioHashAfterRecovery)
             put("appendedSha256", sha256(appendedAudio.readBytes()))
         }
         File(marker.parentFile, "recovered.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), post))

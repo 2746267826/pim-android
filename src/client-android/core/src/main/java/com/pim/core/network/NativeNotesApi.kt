@@ -3,6 +3,26 @@ package com.pim.core.network
 import com.pim.core.contract.BeginNoteMaterialUploadRequest
 import com.pim.core.contract.CloneNoteMaterialVersionRequest
 import com.pim.core.contract.ConfirmNoteTaskSuggestionRequest
+import com.pim.core.contract.CreateNativeNoteFolderRequest
+import com.pim.core.contract.MoveNativeNoteFolderRequest
+import com.pim.core.contract.MoveNativeNoteToFolderRequest
+import com.pim.core.contract.NativeNoteDeletedItemApiResponse
+import com.pim.core.contract.NativeNoteDirectoryPageDtoApiResponse
+import com.pim.core.contract.NativeNoteFolderAssignmentDtoApiResponse
+import com.pim.core.contract.NativeNoteFolderDeletePreviewDtoApiResponse
+import com.pim.core.contract.NativeNoteFolderDtoApiResponse
+import com.pim.core.contract.NativeNoteFolderDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NativeNoteFolderRecycleDtoApiResponse
+import com.pim.core.contract.NativeNoteFolderRestorePreviewDtoApiResponse
+import com.pim.core.contract.NativeNoteMcpOperationStatusDtoApiResponse
+import com.pim.core.contract.NativeNoteMcpPageDtoApiResponse
+import com.pim.core.contract.NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse
+import com.pim.core.contract.NativeNoteTagAssignmentDtoApiResponse
+import com.pim.core.contract.NativeNoteTagDtoApiResponse
+import com.pim.core.contract.NativeNoteTagDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NativeNoteTagBrowsePageDtoApiResponse
+import com.pim.core.contract.NativeNoteTagRecycleDtoApiResponse
+import com.pim.core.contract.NativeNoteTagRestorePreviewDtoApiResponse
 import com.pim.core.contract.DismissNoteTaskSuggestionRequest
 import com.pim.core.contract.NativeNotePageDtoApiResponse
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
@@ -29,19 +49,26 @@ import com.pim.core.contract.NoteTaskSuggestionListDtoApiResponse
 import com.pim.core.contract.PromoteNoteMaterialVersionRequest
 import com.pim.core.contract.RetryNoteAsrRequest
 import com.pim.core.contract.RetryNoteDerivedTaskRequest
+import com.pim.core.contract.RenameNativeNoteFolderRequest
+import com.pim.core.contract.RenameNativeNoteTagRequest
+import com.pim.core.contract.RestoreNativeNoteFolderRequest
 import com.pim.core.contract.SaveNoteDerivedManualRevisionRequest
+import com.pim.core.contract.SetNativeNoteTagsRequest
 import com.pim.core.contract.SelectNoteDerivedVersionRequest
 import com.pim.core.contract.StartNoteAsrRequest
 import com.pim.core.contract.StartNoteDerivedTaskRequest
 import com.pim.core.contract.StartNoteTaskSuggestionExtractionRequest
 import com.pim.core.contract.StringApiResponse
 import com.pim.core.contract.UpdateNoteTaskSuggestionRequest
+import com.pim.core.contract.NativeNoteMcpRecycleRequest
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PATCH
+import retrofit2.http.DELETE
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -54,6 +81,129 @@ interface NativeNotesApi {
         @Query("offset") offset: Int = 0,
         @Query("limit") limit: Int = 20
     ): NativeNotePageDtoApiResponse
+
+    // Account-scoped note organization. These endpoints are the server source of truth for
+    // folder membership and tags. The UI must not infer organization from local note files.
+    @GET("native-notes/directory")
+    suspend fun listNativeNoteDirectory(
+        @Query("folderId") folderId: String? = null,
+        @Query("includeDescendants") includeDescendants: Boolean = true,
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 50,
+        @Query("sort") sort: String? = null,
+        @Query("cursor") cursor: String? = null,
+    ): NativeNoteDirectoryPageDtoApiResponse
+
+    @GET("native-notes/folders")
+    suspend fun listNativeNoteFolders(): NativeNoteFolderDtoIReadOnlyListApiResponse
+
+    @POST("native-notes/folders")
+    suspend fun createNativeNoteFolder(@Body request: CreateNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse
+
+    @PATCH("native-notes/folders/{folderId}")
+    suspend fun renameNativeNoteFolder(
+        @Path("folderId") folderId: String,
+        @Body request: RenameNativeNoteFolderRequest,
+    ): NativeNoteFolderDtoApiResponse
+
+    @POST("native-notes/folders/{folderId}/move")
+    suspend fun moveNativeNoteFolder(
+        @Path("folderId") folderId: String,
+        @Body request: MoveNativeNoteFolderRequest,
+    ): NativeNoteFolderDtoApiResponse
+
+    @GET("native-notes/folders/{folderId}/delete-preview")
+    suspend fun previewDeleteNativeNoteFolder(
+        @Path("folderId") folderId: String,
+    ): NativeNoteFolderDeletePreviewDtoApiResponse
+
+    @DELETE("native-notes/folders/{folderId}")
+    suspend fun deleteNativeNoteFolder(
+        @Path("folderId") folderId: String,
+        @Query("expectedPreviewToken") expectedPreviewToken: String,
+    ): NativeNoteFolderRecycleDtoApiResponse
+
+    @GET("native-notes/folders/{folderId}/restore-preview")
+    suspend fun previewRestoreNativeNoteFolder(
+        @Path("folderId") folderId: String,
+        @Query("expectedDeletedAt") expectedDeletedAt: String,
+    ): NativeNoteFolderRestorePreviewDtoApiResponse
+
+    @POST("native-notes/folders/{folderId}/restore")
+    suspend fun restoreNativeNoteFolder(
+        @Path("folderId") folderId: String,
+        @Body request: RestoreNativeNoteFolderRequest,
+    ): NativeNoteFolderRecycleDtoApiResponse
+
+    @PUT("native-notes/{noteId}/folder")
+    suspend fun moveNativeNoteToFolder(
+        @Path("noteId") noteId: String,
+        @Body request: MoveNativeNoteToFolderRequest,
+    ): NativeNoteFolderAssignmentDtoApiResponse
+
+    @GET("native-notes/tags")
+    suspend fun listNativeNoteTags(): NativeNoteTagDtoIReadOnlyListApiResponse
+
+    @GET("native-notes/{noteId}/tags")
+    suspend fun getNativeNoteTags(@Path("noteId") noteId: String): NativeNoteTagAssignmentDtoApiResponse
+
+    @PUT("native-notes/{noteId}/tags")
+    suspend fun setNativeNoteTags(
+        @Path("noteId") noteId: String,
+        @Body request: SetNativeNoteTagsRequest,
+    ): NativeNoteTagAssignmentDtoApiResponse
+
+    @PATCH("native-notes/tags/{tagId}")
+    suspend fun renameNativeNoteTag(
+        @Path("tagId") tagId: String,
+        @Body request: RenameNativeNoteTagRequest,
+    ): NativeNoteTagDtoApiResponse
+
+    @DELETE("native-notes/tags/{tagId}")
+    suspend fun deleteNativeNoteTag(@Path("tagId") tagId: String): NativeNoteTagRecycleDtoApiResponse
+
+    @GET("native-notes/tags/{tagId}/directory")
+    suspend fun listNativeNotesByTag(
+        @Path("tagId") tagId: String,
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 50,
+        @Query("sort") sort: String? = null,
+        @Query("cursor") cursor: String? = null,
+    ): NativeNoteTagBrowsePageDtoApiResponse
+
+    @GET("native-notes/tags/{tagId}/restore-preview")
+    suspend fun previewRestoreNativeNoteTag(
+        @Path("tagId") tagId: String,
+        @Query("expectedDeletedAt") expectedDeletedAt: String,
+    ): NativeNoteTagRestorePreviewDtoApiResponse
+
+    @GET("native-notes/mcp/notes")
+    suspend fun listNativeNoteMcpNotes(
+        @Query("status") status: String? = null,
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 50,
+    ): NativeNoteMcpPageDtoApiResponse
+
+    @POST("native-notes/mcp/notes/{noteId}/recycle")
+    suspend fun recycleNativeNote(
+        @Path("noteId") noteId: String,
+        @Body request: NativeNoteMcpRecycleRequest,
+    ): NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse
+
+    @POST("native-notes/mcp/notes/{noteId}/restore")
+    suspend fun restoreNativeNote(
+        @Path("noteId") noteId: String,
+        @Body request: NativeNoteMcpRecycleRequest,
+    ): NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse
+
+    @GET("native-notes/mcp/notes/{noteId}/operations/{requestId}")
+    suspend fun getNativeNoteOperation(
+        @Path("noteId") noteId: String,
+        @Path("requestId") requestId: String,
+    ): NativeNoteMcpOperationStatusDtoApiResponse
+
+    @DELETE("native-notes/{noteId}")
+    suspend fun permanentlyDeleteNativeNote(@Path("noteId") noteId: String): NativeNoteDeletedItemApiResponse
 
     @GET("native-notes/{noteId}/current")
     suspend fun getCurrentNativeNoteVersion(@Path("noteId") noteId: String): NoteMaterialVersionDtoApiResponse

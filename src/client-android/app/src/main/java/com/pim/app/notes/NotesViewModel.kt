@@ -43,6 +43,7 @@ class NotesViewModel @Inject constructor(
     val legacyQuickNoteMigration: LegacyQuickNoteMigrationRepository,
     val cloudNotes: CloudNoteRepository,
     val noteSearch: NoteSearchRepository,
+    val organization: NoteOrganizationRepository,
     networkStatus: NetworkStatusProvider,
     private val searchBindings: NoteSearchBindingStore,
     private val localSearch: NoteLocalSearchRepository,
@@ -81,6 +82,7 @@ class NotesViewModel @Inject constructor(
     val taskSuggestionsSource = mutableTaskSuggestionsSource.asStateFlow()
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
     val cloudNotesState = cloudNotes.state
+    val organizationState = organization.state
     private var noteSearchGeneration = noteSearch.sessionIdentityChanges.value
     private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState(sessionGeneration = noteSearchGeneration))
     val noteSearchState = mutableNoteSearch.asStateFlow()
@@ -101,6 +103,13 @@ class NotesViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            networkAvailability.collect { availability ->
+                if (availability != NetworkAvailability.Unavailable) {
+                    organization.reconcilePendingOperations()
+                }
+            }
+        }
+        viewModelScope.launch {
             notes.initialize()
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
@@ -109,6 +118,151 @@ class NotesViewModel @Inject constructor(
             asr.initialize()
             artifacts.initialize()
             cloudNotes.refresh()
+        }
+    }
+
+    fun refreshOrganization() {
+        viewModelScope.launch { organization.refresh() }
+    }
+
+    fun openOrganizationFolder(folderId: String?) {
+        if (busy.value) return
+        viewModelScope.launch {
+            organization.refresh(folderId, folderId != null)
+        }
+    }
+
+    fun setOrganizationDescendants(includeDescendants: Boolean) {
+        if (busy.value) return
+        viewModelScope.launch {
+            organization.refresh(organization.state.value.folderId, organization.state.value.folderId != null && includeDescendants)
+        }
+    }
+
+    fun refreshOrganizationTags() {
+        viewModelScope.launch { organization.refreshTags() }
+    }
+
+    fun browseOrganizationTag(tagId: String) {
+        if (busy.value) return
+        viewModelScope.launch { organization.browseTag(tagId) }
+    }
+
+    fun createOrganizationFolder(name: String, parentFolderId: String?) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.createFolder(name, parentFolderId) }
+                .onFailure { tell("新建文件夹失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun renameOrganizationFolder(folderId: String, name: String) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.renameFolder(folderId, name) }
+                .onFailure { tell("重命名文件夹失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun moveOrganizationFolder(folderId: String, parentFolderId: String?) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.moveFolder(folderId, parentFolderId) }
+                .onFailure { tell("移动文件夹失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun moveOrganizationNote(noteId: String, folderId: String?) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.moveNote(noteId, folderId) }
+                .onFailure { tell("移动笔记失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun saveOrganizationTags(noteId: String, names: List<String>) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.setTags(noteId, names) }
+                .onFailure { tell("保存标签失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun renameOrganizationTag(tag: com.pim.core.contract.NativeNoteTagDto, name: String) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.renameTag(tag, name) }
+                .onFailure { tell("重命名标签失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun deleteOrganizationTag(tagId: String) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.deleteTag(tagId) }
+                .onFailure { tell("删除标签失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun previewDeleteOrganizationFolder(folderId: String) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.previewDeleteFolder(folderId) }
+                .onFailure { tell("读取文件夹删除范围失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun deleteOrganizationFolder(folderId: String, previewToken: String?) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.deleteFolder(folderId, previewToken) }
+                .onFailure { tell("回收文件夹失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun recycleOrganizationNote(noteId: String) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.recycleNote(noteId) }
+                .onSuccess { tell(it) }
+                .onFailure { tell("回收笔记失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun reconcileOrganizationNoteOperation(noteId: String) {
+        viewModelScope.launch { organization.reconcileNoteOperation(noteId) }
+    }
+
+    fun refreshOrganizationRecycleBin() {
+        viewModelScope.launch { organization.refreshRecycleBin() }
+    }
+
+    fun previewOrganizationRecycleItem(item: com.pim.core.contract.UnifiedRecycleBinItemDto) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.previewRestoreRecycleItem(item) }
+                .onFailure { tell("读取恢复预览失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun restoreOrganizationRecycleItem(item: com.pim.core.contract.UnifiedRecycleBinItemDto) {
+        if (busy.value) return
+        viewModelScope.launch {
+            runCatching { organization.restoreRecycleItem(item) }
+                .onSuccess { results ->
+                    val result = results.singleOrNull()
+                    tell(result?.message ?: "已提交恢复操作，请刷新回收站确认")
+                }
+                .onFailure { tell("恢复失败：" + (it.message ?: "请重试")) }
+        }
+    }
+
+    fun purgeOrganizationRecycleItems(items: List<com.pim.core.contract.UnifiedRecycleBinItemDto>) {
+        if (busy.value || items.isEmpty()) return
+        viewModelScope.launch {
+            runCatching { organization.purgeRecycleItems(items) }
+                .onSuccess { tell("永久清理已提交：" + it) }
+                .onFailure { tell("永久清理失败：" + (it.message ?: "请重试")) }
         }
     }
 
@@ -175,6 +329,47 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    /** Opens a server-directory item from the local cache or safely restores its current version. */
+    fun openOrganizationNote(
+        item: com.pim.core.contract.NativeNoteDirectoryItemDto,
+        onReady: (String) -> Unit,
+    ) {
+        if (busy.value) return
+        val localEntry = notes.state.value.entries.firstOrNull { it.id == item.noteId }
+        if (localEntry != null && !localEntry.cloudOnly && notes.isLoaded(item.noteId)) {
+            onReady(item.noteId)
+            return
+        }
+        viewModelScope.launch {
+            mutableBusy.value = true
+            try {
+                val restored = cloudNotes.restoreDirectoryItem(item)
+                val reloaded = try {
+                    notes.reload()
+                    true
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    false
+                }
+                if (!reloaded || !notes.isLoaded(restored.id)) {
+                    tell("云端笔记已保存到本机，但本机记录暂时无法读取；原文件保留，请在当前页重新读取后打开。")
+                    return@launch
+                }
+                onReady(restored.id)
+                if (cloudNotes.hasReadOnlyRecordingArchive(item.noteId)) {
+                    tell("笔记正文、照片和手写已恢复；录音原件已安全归档，但当前版本不支持编辑或在笔记内播放录音。")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                tell(error.message ?: "云端笔记安全校验未通过，未打开空白或损坏内容")
+            } finally {
+                mutableBusy.value = false
+            }
+        }
+    }
+
     fun open(id: String?) {
         if (id != null && notes.state.value.entries.any { it.id == id && it.cloudOnly }) {
             openCloudNote(id) {}
@@ -229,7 +424,12 @@ class NotesViewModel @Inject constructor(
         )
     }
 
-    fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
+    fun searchNotes(
+        query: String,
+        match: NoteSearchMatch,
+        sort: NoteSearchSort,
+        scopes: Set<NoteSearchScope>,
+    ) {
         val normalized = query.trim()
         if (normalized.isEmpty() || !keepCurrentNoteSearch() || !mutableNoteSearch.value.visible) return
         noteSearchJob?.cancel()
@@ -237,14 +437,25 @@ class NotesViewModel @Inject constructor(
         val target = noteSearch.target()
         if (!keepCurrentNoteSearch()) return
         noteSearchAccount = target
+        val selectedScopes = scopes.toSet()
+        val localFields = buildSet {
+            if (NoteSearchScope.Title in selectedScopes) add(NoteSearchLocalField.Title)
+            if (NoteSearchScope.Body in selectedScopes) add(NoteSearchLocalField.Body)
+        }
         val state = NoteSearchUiState(
             visible = true,
             query = normalized,
             match = match,
             sort = sort,
+            scopes = selectedScopes,
+            localFields = localFields,
             hasSearched = true,
             sessionGeneration = noteSearchGeneration,
         )
+        if (selectedScopes.isEmpty()) {
+            mutableNoteSearch.value = state
+            return
+        }
         val offlineRequested = networkAvailability.value == NetworkAvailability.Unavailable
         if (target == null) {
             mutableNoteSearch.value = state.copy(
@@ -276,11 +487,18 @@ class NotesViewModel @Inject constructor(
         val failedPage = state.retryPage ?: return
         val target = noteSearchAccount ?: return
         val returningFrom = noteSearchReadHit
-        val page = if (returningFrom == null) failedPage else 1
+        val restartFromFirstPage = state.error?.restartFromFirstPage == true
+        val page = if (returningFrom == null && !restartFromFirstPage) failedPage else 1
         if (page == 1 && networkAvailability.value == NetworkAvailability.Unavailable) {
             requestOfflineNoteSearch(state, target, offline = true, returningFrom = returningFrom)
         } else {
-            requestNoteSearch(state, page, target, returningFrom)
+            requestNoteSearch(
+                state,
+                page,
+                target,
+                returningFrom = returningFrom,
+                restartFromFirstPage = restartFromFirstPage,
+            )
         }
     }
 
@@ -309,6 +527,7 @@ class NotesViewModel @Inject constructor(
         page: Int,
         target: BoundNoteSearchTarget,
         returningFrom: NoteSearchHit? = null,
+        restartFromFirstPage: Boolean = false,
     ) {
         noteSearchJob?.cancel()
         val pending = state.copy(
@@ -321,13 +540,19 @@ class NotesViewModel @Inject constructor(
         mutableNoteSearch.value = pending
         noteSearchJob = viewModelScope.launch {
             var requestedPage = page
+            var responseRevision = state.resultSetRevision.takeIf { page > 1 }
             try {
                 suspend fun fetchPage(number: Int): NoteSearchPage {
                     requestedPage = number
-                    return noteSearch.search(
+                    val requestedRevision = if (number > 1) responseRevision else null
+                    val result = noteSearch.search(
                         state.query, state.match, state.sort, number, target,
                         retryOf = state.error?.diagnosticId?.takeIf { state.retryPage == number },
+                        scopes = state.scopes,
+                        resultSetRevision = requestedRevision,
                     )
+                    responseRevision = result.resultSetRevision
+                    return result
                 }
                 val server = fetchPage(page)
                 ensureActive()
@@ -341,8 +566,12 @@ class NotesViewModel @Inject constructor(
                     result, pendingLocal, state.query, state.match, state.localFields,
                 )
                 var response = overlay(server)
-                var merged = mergeOverlaidSearchPage(state.items, state.localCountDelta, response)
-                val loadedPage = if (returningFrom != null) state.page else page
+                var merged = mergeOverlaidSearchPage(
+                    if (restartFromFirstPage) emptyList() else state.items,
+                    if (restartFromFirstPage) 0 else state.localCountDelta,
+                    response,
+                )
+                val loadedPage = if (returningFrom != null || restartFromFirstPage) state.page else page
                 while (response.page < minOf(loadedPage, response.totalPages)) {
                     response = overlay(fetchPage(response.page + 1))
                     merged = mergeOverlaidSearchPage(merged.items, merged.countDelta, response)
@@ -359,6 +588,7 @@ class NotesViewModel @Inject constructor(
                     totalCount = totalCount,
                     page = response.page,
                     totalPages = response.totalPages,
+                    resultSetRevision = response.resultSetRevision,
                     offline = false,
                     cacheOnly = false,
                     localCountDelta = merged.countDelta,
@@ -419,7 +649,8 @@ class NotesViewModel @Inject constructor(
                     loading = false,
                     loadingMore = false,
                     error = failure,
-                    retryPage = requestedPage.takeIf { failure.retryable },
+                    retryPage = (if (failure.restartFromFirstPage) 1 else requestedPage)
+                        .takeIf { failure.retryable },
                 )
             }
         }
@@ -1215,11 +1446,12 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun finishLocal(id: String, sessionId: String?) {
+    fun finishLocal(id: String, sessionId: String?, onSaved: (Boolean) -> Unit = {}) {
         if (busy.value) return
         mutableBusy.value = true
         val savedAtMillis = System.currentTimeMillis()
         viewModelScope.launch {
+            var savedSuccessfully = false
             try {
                 if (sessionId != null) withTimeout(10_000) {
                     recordings.state.first { it.session?.id != sessionId || !it.active }
@@ -1244,11 +1476,18 @@ class NotesViewModel @Inject constructor(
                     registration.scheduled -> "完整材料已保存；持续授权已按结束时账号和服务器锁定，材料齐备后加入后台上传队列"
                     else -> "完整材料已保存；自动上传授权有效，但后台安排未确认，请检查材料版本后重试"
                 } + skippedNotice)
+                // Recycle is allowed only after every recording has been accounted for.
+                // Ending a note may keep a usable partial material version, but that
+                // version must not authorize the destructive recycle callback.
+                savedSuccessfully = plan.skippedRecordings == 0
             } catch (error: CancellationException) {
                 if (error is kotlinx.coroutines.TimeoutCancellationException) tell("录音尚未确认停止，请检查状态并重试") else throw error
             } catch (_: Exception) {
                 tell("本机记录保留，但未能安排完整材料准备；请检查保存、录音及存储状态后再次结束。没有上传或启动云处理")
-            } finally { mutableBusy.value = false }
+            } finally {
+                mutableBusy.value = false
+                onSaved(savedSuccessfully)
+            }
         }
     }
 }

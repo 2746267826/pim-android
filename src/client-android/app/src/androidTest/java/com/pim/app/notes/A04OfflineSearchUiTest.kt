@@ -50,7 +50,7 @@ class A04OfflineSearchUiTest {
                         totalPages = 1,
                     ),
                     onClose = {},
-                    onSearch = { _, _, _ -> },
+                    onSearch = { _, _, _, _ -> },
                     onLoadMore = {},
                     onRetry = {},
                     onOpenResult = {},

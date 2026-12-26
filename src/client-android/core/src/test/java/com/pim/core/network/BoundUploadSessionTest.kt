@@ -341,6 +341,24 @@ class BoundUploadSessionTest {
     }
 
     @Test
+    fun recycleBinRoutePermitsOnlyTheRecycleBinPathFamily() {
+        fun request(path: String, method: String = "GET") = Request.Builder()
+            .url(server.url(path))
+            .method(method, if (method == "GET") null else "{}".toRequestBody())
+            .build()
+
+        assertTrue(BoundUploadRoute.RecycleBin.permits(request("/api/v1/recycle-bin?domain=notes")))
+        assertTrue(BoundUploadRoute.RecycleBin.permits(request("/api/v1/recycle-bin/restore", "POST")))
+        assertTrue(BoundUploadRoute.RecycleBin.permits(request("/api/v1/recycle-bin/purge", "POST")))
+        assertFalse(BoundUploadRoute.RecycleBin.permits(request("/api/v1/recycle-bin-extra")))
+        assertFalse(BoundUploadRoute.RecycleBin.permits(request("/api/v1/recycle-bin/restore")))
+        assertFalse(BoundUploadRoute.RecycleBin.permits(request("/api/v1/recycle-bin/purge", "GET")))
+        assertFalse(BoundUploadRoute.RecycleBin.permits(request("/api/v1/recycle-bin/other", "POST")))
+        assertFalse(BoundUploadRoute.RecycleBin.permits(request("/api/v1/native-notes/directory")))
+        assertFalse(BoundUploadRoute.NativeNotes.permits(request("/api/v1/recycle-bin")))
+    }
+
+    @Test
     fun nativeWorkbenchRoutePermitsOnlyItsExistingContractFamilies() {
         fun request(path: String, method: String = "GET") = Request.Builder()
             .url(server.url(path))

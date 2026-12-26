@@ -258,6 +258,9 @@ class NoteA03CleanupTest {
             }
         }
 
+        compose.onNodeWithTag("note-organization-panel").assertExists()
+        compose.onNodeWithTag("note-organization-toggle").assertTextContains("展开")
+        compose.onNodeWithTag("note-folder-create").assertDoesNotExist()
         compose.onNodeWithTag("note-upload-notice-${first.id}", useUnmergedTree = true)
             .assertTextContains("上传未完成", substring = true)
         compose.onNodeWithTag("note-upload-issue-${first.id}", useUnmergedTree = true)
@@ -269,6 +272,27 @@ class NoteA03CleanupTest {
 
         compose.onNodeWithTag("note-upload-history-all").performClick()
         compose.onNodeWithTag("note-upload-${uploaded.id}").assertExists()
+    }
+
+    @Test fun organizationPanelLoadsItsDirectoryOnFirstExpand() {
+        var refreshes = 0
+        compose.setContent {
+            PimTheme {
+                NoteOrganizationPanel(
+                    state = NoteOrganizationState(),
+                    busy = false,
+                    actions = NoteOrganizationActions(refresh = { refreshes++ }),
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-organization-toggle").assertTextContains("展开")
+        compose.onNodeWithTag("note-folder-create").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, refreshes) }
+
+        compose.onNodeWithTag("note-organization-toggle").performClick()
+        compose.onNodeWithTag("note-folder-create").assertExists()
+        compose.runOnIdle { assertEquals(1, refreshes) }
     }
 
     @Test fun historyCountRowsAndActionsFollowTheBindingWhileTheDialogIsOpen() {

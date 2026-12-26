@@ -40,6 +40,9 @@ class ApiClientProvider @Inject constructor(
     fun noteUploadApiService(binding: BoundUploadSession): ApiService =
         boundUploadApiService(binding, BoundUploadRoute.NativeNotes)
 
+    fun recycleBinApiService(binding: BoundUploadSession): ApiService =
+        boundUploadApiService(binding, BoundUploadRoute.RecycleBin)
+
     /**
      * Mobile usage ingestion is bound to the owner/server that owns the local outbox.
      * It can call only POST /api/v1/mobile/usage/events and rechecks identity at header injection.

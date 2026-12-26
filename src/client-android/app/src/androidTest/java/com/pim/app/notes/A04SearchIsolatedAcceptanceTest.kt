@@ -42,9 +42,8 @@ import org.junit.rules.RuleChain
 /**
  * A04 已发布契约的真实 Test API 取证。
  *
- * 契约（f67666c）没有 noteFields/resultSetRevision，因此这里只保留已发布字段可证明的
- * 真实登录、认证查询、标题/正文位置、同词三序和甲乙隔离；范围筛选、结果集修订与
- * 409 重开由候选契约单独取证。宿主仍使用生产的材料上传链路造数，不启动 MockWebServer。
+ * 真实 Test API 取证登录、认证查询、笔记字段范围、结果集修订、标题/正文位置、
+ * 同词三序和甲乙隔离。宿主仍使用生产的材料上传链路造数，不启动 MockWebServer。
  */
 class A04SearchIsolatedAcceptanceTest {
     private val compose = createAndroidComposeRule<MainActivity>()
@@ -99,6 +98,32 @@ class A04SearchIsolatedAcceptanceTest {
         assertTrue("标题卡应显示标题命中", resultTexts(titleHit.id).any { it == "标题" })
         assertTrue("正文卡应显示正文第一块命中",
             resultTexts(bodyHit.id).any { it == "正文 第 1 块" })
+    }
+
+    @Test
+    fun selectingBodyOnlySendsTheScopeAndExcludesTitleOnlyHits() {
+        val token = "A04发布范围" + UUID.randomUUID().toString().take(8)
+        val titleHit = seed("notes-qa-alice", token, "title", "范围标题",
+            at("2026-11-30T08:00:00Z"), at("2026-11-30T08:00:00Z"))
+        val bodyHit = seed("notes-qa-alice", token, "body", "范围正文",
+            at("2026-11-20T08:00:00Z"), at("2026-11-20T08:00:00Z"))
+
+        login("notes-qa-alice")
+        openSearch()
+        listOf("Title", "Transcript", "Summary", "Overview", "Tags").forEach {
+            click("note-fulltext-scope-$it")
+        }
+        val before = searchCalls().size
+        submit(token)
+        val call = awaitSearch(before, "正文范围没有返回真实服务结果") {
+            it.optString("q") == token && it.optInt("status") == 200
+        }
+        awaitResults(setOf(bodyHit.id))
+        assertEquals("正文范围必须只发送 body", "body", call.optString("noteFields"))
+        assertFalse("正文范围不得返回标题独有命中", call.itemIds().contains(titleHit.id))
+        assertTrue("正文范围命中必须带正文位置",
+            call.item(bodyHit.id)?.locations().orEmpty().any { it.field == "body" })
+        assertPublishedContract(call, expectedNoteFields = "body")
     }
 
     @Test
@@ -319,10 +344,20 @@ class A04SearchIsolatedAcceptanceTest {
         }
     }
 
-    private fun assertPublishedContract(call: JSONObject) {
-        assertTrue("已发布契约不得发送 noteFields", call.optString("noteFields").isEmpty())
-        assertTrue("已发布契约不得发送 resultSetRevision", call.isNull("requestedRevision"))
-        assertTrue("已发布契约不得返回 resultSetRevision", call.isNull("resultSetRevision"))
+    private fun assertPublishedContract(
+        call: JSONObject,
+        expectedNoteFields: String = "title,body,transcript,summary,overview,tags",
+    ) {
+        assertEquals(
+            "笔记搜索必须回显请求的已确认字段范围",
+            expectedNoteFields,
+            call.optString("noteFields"),
+        )
+        assertTrue("首页不得发送续页结果版本", call.isNull("requestedRevision"))
+        assertTrue(
+            "笔记搜索必须返回 64 位结果版本",
+            call.optString("resultSetRevision").matches(Regex("[0-9a-fA-F]{64}")),
+        )
     }
 
     private data class Location(val field: String, val label: String, val index: Int?)

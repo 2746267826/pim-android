@@ -11,6 +11,15 @@ enum class NoteSearchSort(val wireValue: String, val label: String) {
     RecentCreated("recent_created", "最近创建"),
 }
 
+enum class NoteSearchScope(val wireValue: String, val label: String) {
+    Title("title", "标题"),
+    Body("body", "正文"),
+    Transcript("transcript", "转写"),
+    Summary("summary", "总结"),
+    Overview("overview", "概览"),
+    Tags("tags", "标签"),
+}
+
 enum class NoteSearchSyncState { None, Syncing, Synced, Conflict }
 
 enum class NoteSearchLocalField(val wireValue: String, val label: String) {
@@ -46,7 +55,9 @@ data class NoteSearchFailure(
     val httpStatus: Int? = null,
     val diagnosticId: String? = null,
     val network: Boolean = false,
-)
+) {
+    val restartFromFirstPage: Boolean get() = httpStatus == 409 && code == "40901"
+}
 
 data class NoteSearchPage(
     val items: List<NoteSearchHit>,
@@ -54,6 +65,7 @@ data class NoteSearchPage(
     val page: Int,
     val pageSize: Int,
     val totalPages: Int,
+    val resultSetRevision: String? = null,
     /** Server total before local pending-edit overlay; keeps continuation independent of filtering. */
     val serverTotalCount: Int = totalCount,
     /** Change to the displayed unique count introduced by this page's local overlay. */
@@ -67,6 +79,7 @@ data class NoteSearchUiState(
     val query: String = "",
     val match: NoteSearchMatch = NoteSearchMatch.All,
     val sort: NoteSearchSort = NoteSearchSort.Relevance,
+    val scopes: Set<NoteSearchScope> = NoteSearchScope.entries.toSet(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
     val hasSearched: Boolean = false,
@@ -74,6 +87,7 @@ data class NoteSearchUiState(
     val totalCount: Int = 0,
     val page: Int = 0,
     val totalPages: Int = 0,
+    val resultSetRevision: String? = null,
     val error: NoteSearchFailure? = null,
     val retryPage: Int? = null,
     val offline: Boolean = false,

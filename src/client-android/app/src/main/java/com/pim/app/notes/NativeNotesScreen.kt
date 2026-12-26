@@ -82,6 +82,8 @@ fun NativeNotesScreen(
     onPlaybackPlayFrom: (RecordingSession, Long) -> Unit = { _, _ -> },
     onSyncedRecordingPlayFrom: (NoteAsrTaskRecord, String, Long) -> Unit = { _, _, _ -> },
     uploadHistoryRequestCount: Int = 0,
+    organization: NoteOrganizationState = NoteOrganizationState(),
+    organizationActions: NoteOrganizationActions = NoteOrganizationActions(),
 ) {
     val d = PimTheme.dimensions
     val note = state.documents[selectedId]
@@ -125,7 +127,9 @@ fun NativeNotesScreen(
                     onLegacyQuickNotes = legacyMigrationActions.open,
                     onReloadUploads = onReloadUploads,
                     onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
-                    onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline)
+                    onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline,
+                    organization = organization, organizationActions = organizationActions,
+                    activeRecordingNoteId = recording.session?.takeIf { it.active }?.noteId)
             } else key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()

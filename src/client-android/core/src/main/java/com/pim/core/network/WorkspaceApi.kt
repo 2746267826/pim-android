@@ -1,7 +1,14 @@
 package com.pim.core.network
 
 import com.pim.core.contract.GlobalSearchResultApiResponse
+import com.pim.core.contract.RecycleBinBatchReceiptDtoApiResponse
+import com.pim.core.contract.RecycleBinPurgeRequest
+import com.pim.core.contract.UnifiedRecycleBinPageDtoApiResponse
+import com.pim.core.contract.UnifiedRecycleBinRestoreRequest
+import com.pim.core.contract.UnifiedRecycleBinRestoreResponseApiResponse
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Query
 
 interface WorkspaceApi {
@@ -18,4 +25,22 @@ interface WorkspaceApi {
         @Query("noteFields") noteFields: String? = null,
         @Query("resultSetRevision") resultSetRevision: String? = null,
     ): GlobalSearchResultApiResponse
+
+    @GET("recycle-bin")
+    suspend fun listRecycleBin(
+        @Query("domain") domain: String? = null,
+        @Query("search") search: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("pageSize") pageSize: Int = 50,
+    ): UnifiedRecycleBinPageDtoApiResponse
+
+    @POST("recycle-bin/restore")
+    suspend fun restoreRecycleBin(
+        @Body request: UnifiedRecycleBinRestoreRequest,
+    ): UnifiedRecycleBinRestoreResponseApiResponse
+
+    @POST("recycle-bin/purge")
+    suspend fun purgeRecycleBin(
+        @Body request: RecycleBinPurgeRequest,
+    ): RecycleBinBatchReceiptDtoApiResponse
 }

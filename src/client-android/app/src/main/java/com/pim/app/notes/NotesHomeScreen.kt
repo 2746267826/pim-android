@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pim.app.recording.RecordingController
 import com.pim.app.status.NetworkAvailability
 import kotlinx.coroutines.launch
 
@@ -23,6 +24,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
         model.refreshNoteSearchAfterReading()
     }
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
+    val organization by model.organizationState.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
     val network by model.networkAvailability.collectAsStateWithLifecycle(
@@ -76,6 +78,47 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             },
         )
     }
+    val organizationActions = remember(model, context) {
+        NoteOrganizationActions(
+            refresh = model::refreshOrganization,
+            openFolder = model::openOrganizationFolder,
+            setIncludeDescendants = model::setOrganizationDescendants,
+            createFolder = model::createOrganizationFolder,
+            renameFolder = model::renameOrganizationFolder,
+            moveFolder = model::moveOrganizationFolder,
+            previewDeleteFolder = model::previewDeleteOrganizationFolder,
+            deleteFolder = model::deleteOrganizationFolder,
+            openNote = { item -> model.openOrganizationNote(item) { id ->
+                context.startActivity(NativeNotesActivity.intent(context, id, true))
+            } },
+            moveNote = model::moveOrganizationNote,
+            saveTags = model::saveOrganizationTags,
+            refreshTags = model::refreshOrganizationTags,
+            browseTag = model::browseOrganizationTag,
+            renameTag = model::renameOrganizationTag,
+            deleteTag = model::deleteOrganizationTag,
+            refreshRecycleBin = model::refreshOrganizationRecycleBin,
+            previewRestoreRecycleItem = model::previewOrganizationRecycleItem,
+            restoreRecycleItem = model::restoreOrganizationRecycleItem,
+            purgeRecycleItems = model::purgeOrganizationRecycleItems,
+            recycleNote = { noteId ->
+                val current = model.recordings.state.value
+                val session = current.session?.takeIf { it.noteId == noteId && it.active }
+                when {
+                    current.preparing -> model.tell("录音正在开启，请先完成或取消录音后再回收笔记")
+                    current.active && session == null -> model.tell("另一篇笔记正在录音，请先结束录音后再回收")
+                    session == null -> model.recycleOrganizationNote(noteId)
+                    else -> {
+                        val error = RecordingController.finish(context, session.id)
+                        if (error != null) model.tell(error.message)
+                        else model.finishLocal(noteId, session.id) { saved ->
+                            if (saved) model.recycleOrganizationNote(noteId)
+                        }
+                    }
+                }
+            },
+        )
+    }
     val message by model.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it, withDismissAction = true); model.dismissMessage(it) } }
@@ -111,6 +154,9 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             } },
             onRetryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
             onRefreshNotes = model::refreshLibrary,
+            organization = organization,
+            organizationActions = organizationActions,
+            activeRecordingNoteId = recordings.session?.takeIf { it.active }?.noteId,
             noteSearch = noteSearch,
             onOpenNoteSearch = model::openNoteSearch,
             onCloseNoteSearch = model::closeNoteSearch,

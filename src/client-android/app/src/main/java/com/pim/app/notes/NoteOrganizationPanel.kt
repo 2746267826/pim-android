@@ -198,6 +198,7 @@ internal fun NoteOrganizationPanel(
                 text = {
                     Text(when {
                         state.folderDeletePreviewLoading -> "正在读取“" + folder.name + "”包含的文件夹和笔记数量…"
+                        state.operationFailure != null && preview != null -> "回收结果尚未确认，可重试。" + state.operationFailure
                         preview != null -> "“" + folder.name + "”及其 " + preview.folderCount + " 个文件夹和 " + preview.noteCount + " 篇笔记会进入回收站，材料仍可恢复。"
                         state.operationFailure != null -> "无法读取删除范围，请关闭后重试。"
                         else -> "正在读取删除范围…"
@@ -205,7 +206,7 @@ internal fun NoteOrganizationPanel(
                 },
                 confirmButton = {
                     TextButton(
-                        onClick = { folderForDelete = null; actions.deleteFolder(folder.folderId, preview?.previewToken) },
+                        onClick = { actions.deleteFolder(folder.folderId, preview?.previewToken) },
                         enabled = preview != null && !organizationBusy && !state.folderDeletePreviewLoading,
                     ) { Text("回收") }
                 },

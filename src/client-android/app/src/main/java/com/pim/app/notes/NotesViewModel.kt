@@ -103,6 +103,13 @@ class NotesViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            networkAvailability.collect { availability ->
+                if (availability != NetworkAvailability.Unavailable) {
+                    organization.reconcilePendingOperations()
+                }
+            }
+        }
+        viewModelScope.launch {
             notes.initialize()
             try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recordings.initialize() } }
             catch (_: Exception) { tell("录音材料暂时无法读取，原始文件保留") }
@@ -111,7 +118,6 @@ class NotesViewModel @Inject constructor(
             asr.initialize()
             artifacts.initialize()
             cloudNotes.refresh()
-            organization.reconcilePendingNoteOperations()
         }
     }
 

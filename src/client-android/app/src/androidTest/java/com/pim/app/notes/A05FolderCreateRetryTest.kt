@@ -36,7 +36,9 @@ class A05FolderCreateRetryTest {
     private var previousBaseUrl: String? = null
     private val folderRequests = Collections.synchronizedList(mutableListOf<RecordedRequest>())
     private val folderPayloads = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
+    private val folderDeleteRequests = Collections.synchronizedList(mutableListOf<String>())
     private val createdFolderIds = Collections.synchronizedSet(mutableSetOf<String>())
+    private val deletedFolderIds = Collections.synchronizedSet(mutableSetOf<String>())
     private var createdFolderId: String? = null
 
     @Before
@@ -53,9 +55,26 @@ class A05FolderCreateRetryTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.requestUrl?.encodedPath.orEmpty()
+                if (request.method == "GET" && path.endsWith("/delete-preview")) {
+                    val folderId = path.removeSuffix("/delete-preview").substringAfterLast('/')
+                    return jsonResponse(folderPreviewResponse(folderId))
+                }
+                if (request.method == "GET" && path == "/api/v1/recycle-bin") {
+                    return jsonResponse(
+                        """{"code":0,"data":{"items":[],"page":1,"pageSize":100,"totalCount":0},"message":"ok","timestamp":"2026-12-26T00:00:00Z"}""",
+                    )
+                }
+                if (request.method == "DELETE" && path.startsWith("/api/v1/native-notes/folders/")) {
+                    val folderId = path.substringAfterLast('/')
+                    val token = request.requestUrl?.queryParameter("expectedPreviewToken").orEmpty()
+                    folderDeleteRequests += token
+                    if (token != FOLDER_DELETE_PREVIEW_TOKEN) return apiFailure(409, "stale folder preview")
+                    if (deletedFolderIds.add(folderId)) return apiFailure(503, "service unavailable after folder deletion")
+                    return jsonResponse(folderRecycleResponse(folderId))
+                }
                 if (request.method != "POST" || path != "/api/v1/native-notes/folders") {
                     if (request.method == "GET" && path == "/api/v1/native-notes/folders") {
-                        val id = createdFolderId
+                        val id = createdFolderId?.takeIf { it !in deletedFolderIds }
                         val folders = if (id == null) "" else
                             """{"folderId":"$id","parentFolderId":null,"name":"A05 重试目录","createdAt":"2026-12-26T00:00:00Z","updatedAt":"2026-12-26T00:00:00Z"}"""
                         return jsonResponse(
@@ -152,9 +171,8 @@ class A05FolderCreateRetryTest {
         assertEquals(503, (firstAttempt.exceptionOrNull() as? HttpException)?.code())
 
         organization = NoteOrganizationRepository(context, clients, tokens, settings)
-        val created = runBlocking {
-            organization.createFolder("a05 重试目录", null)
-        }
+        assertEquals(1, runBlocking { organization.reconcilePendingOperations() })
+        val created = organization.state.value.folders.single()
         assertEquals(createdFolderId, created.folderId)
         assertEquals(2, folderRequests.size)
         assertEquals(1, createdFolderIds.size)
@@ -163,8 +181,28 @@ class A05FolderCreateRetryTest {
         val requestIds = payloads.map { it.first }
         assertEquals(requestIds.first(), requestIds.last())
         assertEquals(created.folderId, requestIds.first())
-        assertEquals(listOf("A05 重试目录", "a05 重试目录"), payloads.map { it.second })
+        assertEquals(listOf("A05 重试目录", "A05 重试目录"), payloads.map { it.second })
         assertEquals("A05 重试目录", created.name)
+    }
+
+    @Test
+    fun folderRecycleReplaysPersistedPreviewAfterServerCommitAndServiceFailure() {
+        val folderId = UUID.randomUUID().toString()
+        createdFolderId = folderId
+        createdFolderIds += folderId
+        val preview = runBlocking { organization.previewDeleteFolder(folderId) }
+
+        val firstAttempt = runCatching {
+            runBlocking { organization.deleteFolder(folderId, preview.previewToken) }
+        }
+        assertFalse("服务端写入回收记录后返回 503，应保留删除重试凭证", firstAttempt.isSuccess)
+        assertEquals(503, (firstAttempt.exceptionOrNull() as? HttpException)?.code())
+
+        organization = NoteOrganizationRepository(context, clients, tokens, settings)
+        assertEquals(1, runBlocking { organization.reconcilePendingOperations() })
+        assertEquals(1, deletedFolderIds.size)
+        assertEquals(listOf(FOLDER_DELETE_PREVIEW_TOKEN, FOLDER_DELETE_PREVIEW_TOKEN), folderDeleteRequests.toList())
+        assertFalse(organization.state.value.lastFolderRecycle?.changed ?: true)
     }
 
     private fun folderResponse(folderId: String, name: String, parentFolderId: String?): MockResponse {
@@ -175,6 +213,12 @@ class A05FolderCreateRetryTest {
             .setHeader("Content-Type", "application/json")
             .setBody(body)
     }
+
+    private fun folderPreviewResponse(folderId: String): String =
+        """{"code":0,"data":{"folderId":"$folderId","name":"A05 回收重试目录","path":[],"folderCount":1,"noteCount":0,"previewToken":"$FOLDER_DELETE_PREVIEW_TOKEN"},"message":"ok","timestamp":"2026-12-26T00:00:00Z"}"""
+
+    private fun folderRecycleResponse(folderId: String): String =
+        """{"code":0,"data":{"folderId":"$folderId","name":"A05 回收重试目录","deletedAt":"2026-12-26T00:00:00Z","folderCount":1,"noteCount":0,"changed":false,"pending":false},"message":"ok","timestamp":"2026-12-26T00:00:00Z"}"""
 
     private fun jsonResponse(body: String): MockResponse =
         MockResponse()
@@ -188,5 +232,9 @@ class A05FolderCreateRetryTest {
             .setResponseCode(statusCode)
             .setHeader("Content-Type", "application/json")
             .setBody(body)
+    }
+
+    private companion object {
+        const val FOLDER_DELETE_PREVIEW_TOKEN = "a05-folder-delete-preview"
     }
 }

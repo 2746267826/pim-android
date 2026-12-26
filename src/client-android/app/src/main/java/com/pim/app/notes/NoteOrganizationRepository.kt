@@ -86,7 +86,25 @@ private data class PendingOrganizationOperation(
 )
 
 @Serializable
-private data class PendingFolderCreation(val folderId: String)
+private data class PendingFolderCreation(
+    val folderId: String,
+    val serverIdentity: String,
+    val ownerId: String,
+    val name: String,
+    val parentFolderId: String?,
+)
+
+@Serializable
+private data class PendingFolderDeletion(
+    val folderId: String,
+    val previewToken: String,
+    val preview: NativeNoteFolderDeletePreviewDto,
+    val serverIdentity: String,
+    val ownerId: String,
+)
+
+private const val FOLDER_CREATE_PREFIX = "create-folder:"
+private const val FOLDER_DELETE_PREFIX = "delete-folder:"
 
 /**
  * Account-scoped note organization. The server owns folders, tags and lifecycle state.
@@ -296,14 +314,29 @@ class NoteOrganizationRepository @Inject constructor(
         if (normalizedName.isEmpty()) throw IOException("文件夹名称不能为空")
         val key = folderCreationKey(expected, parentFolderId, normalizedName)
         val pending = operations.readFolderCreation(key)
-        val folderId = pending?.folderId ?: UUID.randomUUID().toString()
-        if (pending == null) operations.writeFolderCreation(key, PendingFolderCreation(folderId))
+        val request = pending ?: PendingFolderCreation(
+            folderId = UUID.randomUUID().toString(),
+            serverIdentity = expected.binding.serverIdentity,
+            ownerId = expected.binding.ownerId,
+            name = normalizedName,
+            parentFolderId = parentFolderId,
+        ).also { operations.writeFolderCreation(key, it) }
+        createFolderRequest(api, expected, key, request)
+    }
+
+    private suspend fun createFolderRequest(
+        api: com.pim.core.network.ApiService,
+        expected: Target,
+        key: String,
+        pending: PendingFolderCreation,
+    ): NativeNoteFolderDto {
+        checkCurrent(expected)
         val response = try {
             api.createNativeNoteFolder(
                 CreateNativeNoteFolderRequest(
-                    folderId = folderId,
-                    name = normalizedName,
-                    parentFolderId = parentFolderId,
+                    folderId = pending.folderId,
+                    name = pending.name,
+                    parentFolderId = pending.parentFolderId,
                 ),
             )
         } catch (error: HttpException) {
@@ -374,17 +407,19 @@ class NoteOrganizationRepository @Inject constructor(
     suspend fun previewDeleteFolder(folderId: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val expected = requireTarget()
+            val pending = operations.readFolderDeletion(folderDeletionKey(expected, folderId))
             mutableState.value = state.value.copy(
-                folderDeletePreview = null,
+                folderDeletePreview = pending?.preview,
                 folderDeletePreviewLoading = true,
                 operation = "正在读取文件夹删除范围",
                 operationFailure = null,
             )
             try {
-                val api = clients.noteUploadApiService(expected.binding)
-                val preview = api.previewDeleteNativeNoteFolder(folderId)
-                requireResponse(preview.code, preview.message)
-                val data = preview.data ?: throw IOException("删除预览缺少内容")
+                val data = pending?.preview ?: run {
+                    val preview = clients.noteUploadApiService(expected.binding).previewDeleteNativeNoteFolder(folderId)
+                    requireResponse(preview.code, preview.message)
+                    preview.data ?: throw IOException("删除预览缺少内容")
+                }
                 checkCurrent(expected)
                 mutableState.value = state.value.copy(
                     folderDeletePreview = data,
@@ -412,15 +447,7 @@ class NoteOrganizationRepository @Inject constructor(
             )
             try {
                 val api = clients.noteUploadApiService(expected.binding)
-                val token = previewToken ?: run {
-                    val preview = api.previewDeleteNativeNoteFolder(folderId)
-                    requireResponse(preview.code, preview.message)
-                    preview.data?.previewToken ?: throw IOException("删除预览缺少确认令牌")
-                }
-                val response = api.deleteNativeNoteFolder(folderId, token)
-                requireResponse(response.code, response.message)
-                val deleted = response.data ?: throw IOException("删除文件夹响应缺少内容")
-                checkCurrent(expected)
+                val deleted = deleteFolderRequest(api, expected, folderId, previewToken)
                 val directoryFailure = refreshAfterOperation(expected)
                 val recycleFailure = refreshRecycleBinAfterOperation(expected)
                 mutableState.value = state.value.copy(
@@ -434,10 +461,53 @@ class NoteOrganizationRepository @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                if (error is HttpException && error.code() in setOf(400, 404, 409)) {
+                    mutableState.value = state.value.copy(folderDeletePreview = null)
+                }
                 failOperation(organizationErrorText(error))
                 throw error
             }
         }
+    }
+
+    private suspend fun deleteFolderRequest(
+        api: com.pim.core.network.ApiService,
+        expected: Target,
+        folderId: String,
+        previewToken: String?,
+    ): NativeNoteFolderRecycleDto {
+        checkCurrent(expected)
+        val key = folderDeletionKey(expected, folderId)
+        val existing = operations.readFolderDeletion(key)
+        val preview = existing?.preview ?: state.value.folderDeletePreview
+            ?.takeIf { it.folderId == folderId && (previewToken == null || it.previewToken == previewToken) }
+            ?: run {
+                val response = api.previewDeleteNativeNoteFolder(folderId)
+                requireResponse(response.code, response.message)
+                response.data ?: throw IOException("删除预览缺少内容")
+            }
+        val token = existing?.previewToken ?: previewToken ?: preview.previewToken
+        val pending = existing ?: PendingFolderDeletion(
+            folderId = folderId,
+            previewToken = token,
+            preview = preview.copy(previewToken = token),
+            serverIdentity = expected.binding.serverIdentity,
+            ownerId = expected.binding.ownerId,
+        ).also { operations.writeFolderDeletion(key, it) }
+        val response = try {
+            api.deleteNativeNoteFolder(folderId, pending.previewToken)
+        } catch (error: HttpException) {
+            if (error.code() in setOf(400, 404, 409)) operations.clear(key)
+            throw error
+        }
+        if (response.code != 0) {
+            operations.clear(key)
+            requireResponse(response.code, response.message)
+        }
+        val deleted = response.data ?: throw IOException("删除文件夹响应缺少内容")
+        operations.clear(key)
+        checkCurrent(expected)
+        return deleted
     }
 
     suspend fun restoreFolder(folderId: String, deletedAt: String, expectedName: String? = null) = mutate("正在恢复文件夹") { api, expected ->
@@ -533,6 +603,79 @@ class NoteOrganizationRepository @Inject constructor(
             }
         }
         reconciled
+    }
+
+    suspend fun reconcilePendingOperations(): Int = withContext(Dispatchers.IO) {
+        val expected = target() ?: return@withContext 0
+        var reconciled = 0
+        for (pending in operations.pendingFolderCreations(expected.binding)) {
+            if (reconcilePendingFolderCreation(expected, pending)) reconciled++
+        }
+        for (pending in operations.pendingFolderDeletions(expected.binding)) {
+            if (reconcilePendingFolderDeletion(expected, pending)) reconciled++
+        }
+        reconciled + reconcilePendingNoteOperations()
+    }
+
+    private suspend fun reconcilePendingFolderCreation(
+        expected: Target,
+        pending: PendingFolderCreation,
+    ): Boolean = mutex.withLock {
+        if (target() != expected) return@withLock false
+        val key = folderCreationKey(expected, pending.parentFolderId, pending.name)
+        val current = operations.readFolderCreation(key) ?: return@withLock true
+        if (current.folderId != pending.folderId) return@withLock false
+        mutableState.value = state.value.copy(operation = "正在重试文件夹创建", operationFailure = null)
+        try {
+            val created = createFolderRequest(
+                clients.noteUploadApiService(expected.binding), expected, key, current,
+            )
+            val directoryFailure = refreshAfterOperation(expected)
+            mutableState.value = state.value.copy(
+                operation = null,
+                operationFailure = operationRefreshFailure(directoryFailure),
+            )
+            Log.i(LOG_TAG, "note-folder-create-reconciled: " + created.folderId)
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            failOperation(organizationErrorText(error))
+            false
+        }
+    }
+
+    private suspend fun reconcilePendingFolderDeletion(
+        expected: Target,
+        pending: PendingFolderDeletion,
+    ): Boolean = mutex.withLock {
+        if (target() != expected) return@withLock false
+        val key = folderDeletionKey(expected, pending.folderId)
+        val current = operations.readFolderDeletion(key) ?: return@withLock true
+        if (current.previewToken != pending.previewToken) return@withLock false
+        mutableState.value = state.value.copy(operation = "正在重试文件夹回收", operationFailure = null)
+        try {
+            val deleted = deleteFolderRequest(
+                clients.noteUploadApiService(expected.binding), expected, current.folderId,
+                current.previewToken,
+            )
+            val directoryFailure = refreshAfterOperation(expected)
+            val recycleFailure = refreshRecycleBinAfterOperation(expected)
+            mutableState.value = state.value.copy(
+                lastFolderRecycle = deleted,
+                folderDeletePreview = null,
+                folderDeletePreviewLoading = false,
+                operation = null,
+                operationFailure = operationRefreshFailure(directoryFailure, recycle = recycleFailure),
+            )
+            Log.i(LOG_TAG, "note-folder-delete-reconciled: " + deleted.folderId)
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            failOperation(organizationErrorText(error))
+            false
+        }
     }
 
     suspend fun refreshRecycleBin() = withContext(Dispatchers.IO) {
@@ -777,15 +920,24 @@ class NoteOrganizationRepository @Inject constructor(
     }
 
     private fun folderCreationKey(expected: Target, parentFolderId: String?, name: String): String {
+        return pendingOperationKey(
+            FOLDER_CREATE_PREFIX, expected, parentFolderId.orEmpty(), name.lowercase(Locale.ROOT),
+        )
+    }
+
+    private fun folderDeletionKey(expected: Target, folderId: String): String =
+        pendingOperationKey(FOLDER_DELETE_PREFIX, expected, folderId)
+
+    private fun pendingOperationKey(prefix: String, expected: Target, vararg values: String): String {
         val identity = listOf(
+            prefix,
             expected.binding.serverIdentity,
             expected.binding.ownerId,
-            parentFolderId.orEmpty(),
-            name.lowercase(Locale.ROOT),
-        ).joinToString("\u0000")
-        val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+        ) + values
+        val canonicalIdentity = identity.joinToString("\u0000")
+        val digest = MessageDigest.getInstance("SHA-256").digest(canonicalIdentity.toByteArray(Charsets.UTF_8))
         val encoded = Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-        return "create-folder:" + encoded
+        return prefix + encoded
     }
 
     private suspend fun refreshRecycleBinUnlocked(expected: Target) {
@@ -878,6 +1030,37 @@ class NoteOrganizationRepository @Inject constructor(
                 throw IOException("无法保存文件夹创建重试凭证")
             }
         }
+
+        @Synchronized fun pendingFolderCreations(binding: BoundUploadSession): List<PendingFolderCreation> =
+            preferences.all.entries.asSequence()
+                .filter { it.key.startsWith(FOLDER_CREATE_PREFIX) }
+                .mapNotNull { (it.value as? String)?.let(::decodeFolderCreation) }
+                .filter { it.serverIdentity == binding.serverIdentity && it.ownerId == binding.ownerId }
+                .toList()
+
+        @Synchronized fun readFolderDeletion(key: String): PendingFolderDeletion? =
+            preferences.getString(key, null)?.let { value ->
+                runCatching { json.decodeFromString<PendingFolderDeletion>(value) }.getOrNull()
+            }
+
+        @Synchronized fun writeFolderDeletion(key: String, operation: PendingFolderDeletion) {
+            if (!preferences.edit().putString(key, json.encodeToString(operation)).commit()) {
+                throw IOException("无法保存文件夹回收重试凭证")
+            }
+        }
+
+        @Synchronized fun pendingFolderDeletions(binding: BoundUploadSession): List<PendingFolderDeletion> =
+            preferences.all.entries.asSequence()
+                .filter { it.key.startsWith(FOLDER_DELETE_PREFIX) }
+                .mapNotNull { (it.value as? String)?.let(::decodeFolderDeletion) }
+                .filter { it.serverIdentity == binding.serverIdentity && it.ownerId == binding.ownerId }
+                .toList()
+
+        private fun decodeFolderCreation(value: String): PendingFolderCreation? =
+            runCatching { json.decodeFromString<PendingFolderCreation>(value) }.getOrNull()
+
+        private fun decodeFolderDeletion(value: String): PendingFolderDeletion? =
+            runCatching { json.decodeFromString<PendingFolderDeletion>(value) }.getOrNull()
 
         @Synchronized fun clear(key: String) {
             if (!preferences.edit().remove(key).commit()) {

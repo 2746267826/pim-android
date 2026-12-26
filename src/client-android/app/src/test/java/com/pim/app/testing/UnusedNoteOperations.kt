@@ -18,6 +18,21 @@ internal interface UnusedNoteOperations : ApiService {
         resultSetRevision: String?,
     ): GlobalSearchResultApiResponse = error("Unexpected global search")
 
+    override suspend fun listRecycleBin(
+        domain: String?,
+        search: String?,
+        page: Int,
+        pageSize: Int,
+    ): UnifiedRecycleBinPageDtoApiResponse = error("Unexpected recycle-bin list")
+
+    override suspend fun restoreRecycleBin(
+        request: UnifiedRecycleBinRestoreRequest,
+    ): UnifiedRecycleBinRestoreResponseApiResponse = error("Unexpected recycle-bin restore")
+
+    override suspend fun purgeRecycleBin(
+        request: RecycleBinPurgeRequest,
+    ): RecycleBinBatchReceiptDtoApiResponse = error("Unexpected recycle-bin purge")
+
     suspend fun search(
         query: String,
         type: String?,
@@ -113,6 +128,35 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getSystemStatus(): SystemStatusDetailDtoApiResponse = error("Unexpected system status")
     override suspend fun beginNoteMaterialUpload(request: BeginNoteMaterialUploadRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected note upload")
     override suspend fun listNativeNotes(offset: Int, limit: Int): NativeNotePageDtoApiResponse = error("Unexpected cloud note list")
+    override suspend fun listNativeNoteDirectory(
+        folderId: String?,
+        includeDescendants: Boolean,
+        offset: Int,
+        limit: Int,
+        sort: String?,
+        cursor: String?,
+    ): NativeNoteDirectoryPageDtoApiResponse = error("Unexpected native note directory")
+    override suspend fun listNativeNoteFolders(): NativeNoteFolderDtoIReadOnlyListApiResponse = error("Unexpected native note folder list")
+    override suspend fun createNativeNoteFolder(request: CreateNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse = error("Unexpected native note folder create")
+    override suspend fun renameNativeNoteFolder(folderId: String, request: RenameNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse = error("Unexpected native note folder rename")
+    override suspend fun moveNativeNoteFolder(folderId: String, request: MoveNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse = error("Unexpected native note folder move")
+    override suspend fun previewDeleteNativeNoteFolder(folderId: String): NativeNoteFolderDeletePreviewDtoApiResponse = error("Unexpected native note folder delete preview")
+    override suspend fun deleteNativeNoteFolder(folderId: String, expectedPreviewToken: String): NativeNoteFolderRecycleDtoApiResponse = error("Unexpected native note folder delete")
+    override suspend fun previewRestoreNativeNoteFolder(folderId: String, expectedDeletedAt: String): NativeNoteFolderRestorePreviewDtoApiResponse = error("Unexpected native note folder restore preview")
+    override suspend fun restoreNativeNoteFolder(folderId: String, request: RestoreNativeNoteFolderRequest): NativeNoteFolderRecycleDtoApiResponse = error("Unexpected native note folder restore")
+    override suspend fun moveNativeNoteToFolder(noteId: String, request: MoveNativeNoteToFolderRequest): NativeNoteFolderAssignmentDtoApiResponse = error("Unexpected native note folder assignment")
+    override suspend fun listNativeNoteTags(): NativeNoteTagDtoIReadOnlyListApiResponse = error("Unexpected native note tag list")
+    override suspend fun getNativeNoteTags(noteId: String): NativeNoteTagAssignmentDtoApiResponse = error("Unexpected native note tag read")
+    override suspend fun setNativeNoteTags(noteId: String, request: SetNativeNoteTagsRequest): NativeNoteTagAssignmentDtoApiResponse = error("Unexpected native note tag assignment")
+    override suspend fun renameNativeNoteTag(tagId: String, request: RenameNativeNoteTagRequest): NativeNoteTagDtoApiResponse = error("Unexpected native note tag rename")
+    override suspend fun deleteNativeNoteTag(tagId: String): NativeNoteTagRecycleDtoApiResponse = error("Unexpected native note tag delete")
+    override suspend fun listNativeNotesByTag(tagId: String, offset: Int, limit: Int, sort: String?, cursor: String?): NativeNoteTagBrowsePageDtoApiResponse = error("Unexpected native note tag browse")
+    override suspend fun previewRestoreNativeNoteTag(tagId: String, expectedDeletedAt: String): NativeNoteTagRestorePreviewDtoApiResponse = error("Unexpected native note tag restore preview")
+    override suspend fun listNativeNoteMcpNotes(status: String?, offset: Int, limit: Int): NativeNoteMcpPageDtoApiResponse = error("Unexpected native note MCP list")
+    override suspend fun recycleNativeNote(noteId: String, request: NativeNoteMcpRecycleRequest): NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse = error("Unexpected native note MCP recycle")
+    override suspend fun restoreNativeNote(noteId: String, request: NativeNoteMcpRecycleRequest): NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse = error("Unexpected native note MCP restore")
+    override suspend fun getNativeNoteOperation(noteId: String, requestId: String): NativeNoteMcpOperationStatusDtoApiResponse = error("Unexpected native note MCP operation")
+    override suspend fun permanentlyDeleteNativeNote(noteId: String): NativeNoteDeletedItemApiResponse = error("Unexpected native note permanent delete")
     override suspend fun getCurrentNativeNoteVersion(noteId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected cloud note current read")
     override suspend fun cloneNativeNoteVersion(sourceVersionId: String, request: CloneNoteMaterialVersionRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected cloud note clone")
     override suspend fun getNoteMaterialVersion(versionId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected note read")

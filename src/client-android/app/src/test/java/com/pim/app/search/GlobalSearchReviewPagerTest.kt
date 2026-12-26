@@ -365,5 +365,20 @@ class GlobalSearchReviewPagerTest {
             requests += request
             return handler(request)
         }
+
+        override suspend fun listRecycleBin(
+            domain: String?,
+            search: String?,
+            page: Int,
+            pageSize: Int,
+        ) = error("Unexpected recycle-bin list")
+
+        override suspend fun restoreRecycleBin(
+            request: com.pim.core.contract.UnifiedRecycleBinRestoreRequest,
+        ) = error("Unexpected recycle-bin restore")
+
+        override suspend fun purgeRecycleBin(
+            request: com.pim.core.contract.RecycleBinPurgeRequest,
+        ) = error("Unexpected recycle-bin purge")
     }
 }

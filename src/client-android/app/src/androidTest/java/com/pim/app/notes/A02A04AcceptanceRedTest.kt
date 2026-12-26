@@ -699,6 +699,11 @@ class A02A04AcceptanceRedTest {
                 .fetchSemanticsNodes().isNotEmpty(),
         )
         assertTrue(
+            "返回来源后搜索输入框不应重新获得焦点",
+            compose.onAllNodes(hasTestTag("note-fulltext-search-query") and isFocused())
+                .fetchSemanticsNodes().isEmpty(),
+        )
+        assertTrue(
             "返回后应保留恢复过的服务器命中",
             compose.onAllNodes(hasTestTag("note-fulltext-result-$remoteId")).fetchSemanticsNodes().isNotEmpty(),
         )
@@ -905,6 +910,11 @@ class A02A04AcceptanceRedTest {
             "返回后应保留同一关键词",
             compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasText("梯度"))
                 .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "返回来源后搜索输入框不应重新获得焦点",
+            compose.onAllNodes(hasTestTag("note-fulltext-search-query") and isFocused())
+                .fetchSemanticsNodes().isEmpty(),
         )
         assertTrue(
             "返回后应保留最近创建排序",

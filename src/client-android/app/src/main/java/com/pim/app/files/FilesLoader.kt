@@ -3,6 +3,7 @@ package com.pim.app.files
 import com.pim.core.contract.FileItemDto
 import com.pim.core.contract.FileProviderDto
 import com.pim.core.contract.StringApiResponse
+import com.pim.core.contract.StorageSnapshotDto
 import com.pim.core.network.FilesApi
 import com.pim.core.network.UploadSessionChangedException
 import java.io.IOException
@@ -15,6 +16,9 @@ import retrofit2.HttpException
 
 interface FilesLoader {
     suspend fun providers(): List<FileProviderDto>
+
+    suspend fun storageSnapshot(providerId: String): StorageSnapshotDto =
+        throw FilesRequestException(FilesFailure("此文件来源暂不支持存储空间读取", retryable = false))
 
     suspend fun list(
         providerId: String?,
@@ -64,6 +68,31 @@ class FilesHttpLoader(
             return response.data ?: throw InvalidFilesResponseException("文件来源响应缺少来源列表")
         } catch (error: Exception) {
             throw mapFailure(error, "文件来源加载")
+        }
+    }
+
+    override suspend fun storageSnapshot(providerId: String): StorageSnapshotDto {
+        checkCurrent()
+        try {
+            val response = api.getStorageSnapshot(providerId)
+            checkCurrent()
+            if (response.code != 0) {
+                throw FilesRequestException(
+                    FilesFailure(
+                        message = response.message.ifBlank { "存储空间服务返回业务错误" },
+                        code = response.code.toString(),
+                        retryable = false,
+                    )
+                )
+            }
+            val snapshot = response.data
+                ?: throw InvalidFilesResponseException("存储空间响应缺少数据")
+            if (!snapshot.providerId.equals(providerId, ignoreCase = true)) {
+                throw InvalidFilesResponseException("存储空间响应与请求的来源不一致")
+            }
+            return snapshot
+        } catch (error: Exception) {
+            throw mapFailure(error, "存储空间读取")
         }
     }
 

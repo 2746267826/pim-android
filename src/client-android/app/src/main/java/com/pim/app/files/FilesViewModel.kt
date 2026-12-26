@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -35,14 +36,57 @@ class FilesViewModel @Inject constructor(
 
     private var job: Job? = null
     private var generation = 0L
+    private var observedSessionGeneration = repository.sessionIdentityChanges.value
+    private val storageJobs = mutableMapOf<String, Job>()
+    private val storageRequests = mutableMapOf<String, Long>()
+    private var nextStorageRequestId = 0L
 
     init {
+        viewModelScope.launch {
+            repository.sessionIdentityChanges.collect { sessionGeneration ->
+                if (sessionGeneration != observedSessionGeneration) {
+                    observedSessionGeneration = sessionGeneration
+                    loadProviders(clearStorage = true)
+                }
+            }
+        }
         loadProviders()
     }
 
-    fun loadProviders() {
+    fun loadProviders() = loadProviders(clearStorage = false)
+
+    private fun loadProviders(clearStorage: Boolean) {
         val gen = ++generation
-        mutableState.update { it.copy(loadingProviders = true, loading = true, error = null) }
+        storageJobs.values.forEach { it.cancel() }
+        storageJobs.clear()
+        storageRequests.clear()
+        mutableState.update {
+            it.copy(
+                loadingProviders = true,
+                loading = true,
+                error = null,
+                storageDialogOpen = false,
+                storageProviderId = null,
+                providers = if (clearStorage) emptyList() else it.providers,
+                selectedProviderId = if (clearStorage) null else it.selectedProviderId,
+                sources = if (clearStorage) emptyList() else it.sources,
+                path = if (clearStorage) listOf(FilesFolder(null, "根目录")) else it.path,
+                query = if (clearStorage) "" else it.query,
+                submittedQuery = if (clearStorage) "" else it.submittedQuery,
+                searchItems = if (clearStorage) emptyList() else it.searchItems,
+                searchFailure = if (clearStorage) null else it.searchFailure,
+                searching = if (clearStorage) false else it.searching,
+                loadingMore = if (clearStorage) false else it.loadingMore,
+                detailItem = if (clearStorage) null else it.detailItem,
+                detailText = if (clearStorage) null else it.detailText,
+                detailTextTruncated = if (clearStorage) false else it.detailTextTruncated,
+                detailFailure = if (clearStorage) null else it.detailFailure,
+                detailLoading = if (clearStorage) false else it.detailLoading,
+                storageByProviderId = if (clearStorage) emptyMap() else it.storageByProviderId.mapValues { (_, storage) ->
+                    storage.copy(loading = false)
+                },
+            )
+        }
         job?.cancel()
         job = viewModelScope.launch {
             try {
@@ -61,9 +105,13 @@ class FilesViewModel @Inject constructor(
                         submittedQuery = "",
                         searchFailure = null,
                         error = null,
+                        storageByProviderId = it.storageByProviderId.filterKeys { providerId ->
+                            providers.any { provider -> provider.id == providerId }
+                        },
                     )
                 }
                 if (selected != null) {
+                    loadStorageSnapshot(selected.id)
                     loadSourceRoot(selected.id, loader)
                 } else {
                     mutableState.update { current -> current.copy(loading = false) }
@@ -84,6 +132,107 @@ class FilesViewModel @Inject constructor(
                         error = FilesFailure(message = "文件来源加载失败，请重试"),
                     )
                 }
+            }
+        }
+    }
+
+    fun openStorageSpace() {
+        val providers = mutableState.value.providers
+        if (providers.isEmpty()) return
+        mutableState.update { it.copy(storageDialogOpen = true, storageProviderId = null) }
+        providers.forEach { provider -> loadStorageSnapshot(provider.id) }
+    }
+
+    fun closeStorageSpace() {
+        mutableState.update { it.copy(storageDialogOpen = false, storageProviderId = null) }
+    }
+
+    fun selectStorageProvider(providerId: String?) {
+        if (providerId != null && mutableState.value.providers.none { it.id == providerId }) return
+        mutableState.update { it.copy(storageProviderId = providerId) }
+        if (providerId != null && providerId !in mutableState.value.storageByProviderId) {
+            loadStorageSnapshot(providerId)
+        }
+    }
+
+    fun refreshStorage(providerId: String? = null) {
+        val providers = mutableState.value.providers
+        if (providerId != null) {
+            if (providers.any { it.id == providerId }) loadStorageSnapshot(providerId)
+            return
+        }
+        providers.forEach { provider -> loadStorageSnapshot(provider.id) }
+    }
+
+    private fun loadStorageSnapshot(providerId: String) {
+        val provider = mutableState.value.providers.firstOrNull { it.id == providerId } ?: return
+        val requestId = ++nextStorageRequestId
+        storageRequests[providerId] = requestId
+        storageJobs[providerId]?.cancel()
+        if (!provider.status.equals("connected", ignoreCase = true)) {
+            storageJobs.remove(providerId)
+            mutableState.update { state ->
+                val existing = state.storageByProviderId[providerId] ?: FilesStorageSourceState()
+                state.copy(
+                    storageByProviderId = state.storageByProviderId +
+                        (providerId to existing.copy(
+                            failure = FilesFailure("来源授权不可用，暂时无法读取容量"),
+                            loading = false,
+                        )),
+                )
+            }
+            return
+        }
+        mutableState.update { state ->
+            val existing = state.storageByProviderId[providerId] ?: FilesStorageSourceState()
+            state.copy(
+                storageByProviderId = state.storageByProviderId +
+                    (providerId to existing.copy(failure = null, loading = true)),
+            )
+        }
+        storageJobs[providerId] = viewModelScope.launch {
+            try {
+                val snapshot = repository.loader().storageSnapshot(providerId)
+                if (storageRequests[providerId] != requestId) return@launch
+                mutableState.update { state ->
+                    val previous = state.storageByProviderId[providerId] ?: FilesStorageSourceState()
+                    val updated = if (snapshot.state == "error") {
+                        previous.copy(
+                            failure = FilesFailure(
+                                snapshot.verificationIssue ?: "存储空间读取失败，请重试",
+                            ),
+                            loading = false,
+                        )
+                    } else {
+                        FilesStorageSourceState(snapshot = snapshot)
+                    }
+                    state.copy(storageByProviderId = state.storageByProviderId + (providerId to updated))
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: FilesRequestException) {
+                if (storageRequests[providerId] != requestId) return@launch
+                mutableState.update { state ->
+                    val existing = state.storageByProviderId[providerId] ?: FilesStorageSourceState()
+                    state.copy(
+                        storageByProviderId = state.storageByProviderId +
+                            (providerId to existing.copy(failure = error.failure, loading = false)),
+                    )
+                }
+            } catch (error: Exception) {
+                if (storageRequests[providerId] != requestId) return@launch
+                mutableState.update { state ->
+                    val existing = state.storageByProviderId[providerId] ?: FilesStorageSourceState()
+                    state.copy(
+                        storageByProviderId = state.storageByProviderId +
+                            (providerId to existing.copy(
+                                failure = FilesFailure("存储空间读取失败，请重试"),
+                                loading = false,
+                            )),
+                    )
+                }
+            } finally {
+                if (storageRequests[providerId] == requestId) storageJobs.remove(providerId)
             }
         }
     }

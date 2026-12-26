@@ -158,3 +158,46 @@ data class FileTextDtoApiResponse(
     val message: String,
     val timestamp: String,
 )
+
+@Serializable
+data class StorageSnapshotDto(
+    val accountName: String,
+    val allocatableBytes: Long? = null,
+    val breakdown: StorageUsageBreakdown? = null,
+    val driveBytes: Long? = null,
+    val measurementScope: String,
+    val objectCount: Int? = null,
+    val objectQuota: Int? = null,
+    val overLimitBytes: Long? = null,
+    val provider: String,
+    val providerId: String,
+    val quotaBytes: Long? = null,
+    val quotaState: String? = null,
+    val refreshedAt: String? = null,
+    val remainingBytes: Long? = null,
+    val reservedBytes: Long? = null,
+    val state: String,
+    val trashBytes: Long? = null,
+    val usedBytes: Long? = null,
+    val verificationIssue: String? = null,
+)
+
+@Serializable
+data class StorageSnapshotDtoApiResponse(
+    val code: Int,
+    val data: StorageSnapshotDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class StorageUsageBreakdown(
+    val fileBytes: Long,
+    val legacyNoteBytes: Long,
+    val noteBytes: Long,
+    val otherBytes: Long,
+    val recycledBytes: Long,
+    val shareBytes: Long,
+    val sharedBytes: Long,
+    val transferBytes: Long,
+)

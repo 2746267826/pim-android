@@ -5,6 +5,7 @@ import com.pim.core.contract.FileLinkDtoApiResponse
 import com.pim.core.contract.FileListResponseApiResponse
 import com.pim.core.contract.FileProviderDtoIReadOnlyListApiResponse
 import com.pim.core.contract.FileSearchResultDtoApiResponse
+import com.pim.core.contract.StorageSnapshotDtoApiResponse
 import com.pim.core.contract.FileTextDtoApiResponse
 import retrofit2.http.GET
 import retrofit2.http.Path
@@ -19,6 +20,9 @@ import retrofit2.http.Query
 interface FilesApi {
     @GET("files/providers")
     suspend fun listProviders(): FileProviderDtoIReadOnlyListApiResponse
+
+    @GET("files/providers/{id}/storage")
+    suspend fun getStorageSnapshot(@Path("id") id: String): StorageSnapshotDtoApiResponse
 
     @GET("files/items")
     suspend fun listItems(

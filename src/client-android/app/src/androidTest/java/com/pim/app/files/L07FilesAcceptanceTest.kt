@@ -156,7 +156,16 @@ class L07FilesAcceptanceTest {
         }
         val names = methods.map { it.name }.toSet()
         assertEquals(
-            setOf("listProviders", "listItems", "searchItems", "getItem", "getDownloadUrl", "getText", "getExtractedText"),
+            setOf(
+                "listProviders",
+                "listItems",
+                "searchItems",
+                "getItem",
+                "getDownloadUrl",
+                "getText",
+                "getExtractedText",
+                "getStorageSnapshot",
+            ),
             names,
         )
     }

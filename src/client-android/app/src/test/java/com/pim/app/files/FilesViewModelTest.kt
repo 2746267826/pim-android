@@ -2,6 +2,7 @@ package com.pim.app.files
 
 import com.pim.core.contract.FileItemDto
 import com.pim.core.contract.FileProviderDto
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -209,6 +210,112 @@ class FilesViewModelTest {
     }
 
     @Test
+    fun `storage space loads every source without changing browsing and preserves confirmed data after refresh failure`() = runTest(dispatcher) {
+        val folder = testItem("folder-1", name = "资料", itemType = "folder")
+        val server = testProvider(isDefault = true, provider = "local", name = "内置存储（服务器）")
+        val google = testProvider(
+            id = "22222222-2222-4222-8222-222222222222",
+            name = "account-b",
+            isDefault = false,
+            provider = "google",
+        )
+        val expired = testProvider(
+            id = "33333333-3333-4333-8333-333333333333",
+            name = "旧账号",
+            isDefault = false,
+        ).copy(status = "expired")
+        val loader = RecordingLoader(providerList = listOf(server, google, expired))
+        loader.pages[null to 1] = FilesListPage(listOf(folder), 1, 20, 1, 1)
+        loader.storageFailures[google.id] = FilesFailure("Google 容量暂时不可用", httpStatus = 503)
+
+        val viewModel = FilesViewModel(loader)
+        advanceUntilIdle()
+        viewModel.openFolder(folder)
+        advanceUntilIdle()
+        val previousSnapshot = testStorageSnapshot(providerId = server.id, provider = server.provider)
+        loader.storageSnapshots[server.id] = previousSnapshot
+
+        viewModel.openStorageSpace()
+        advanceUntilIdle()
+
+        assertEquals(listOf(server.id, server.id, google.id), loader.storageCalls)
+        assertEquals(server.id, viewModel.state.value.selectedProviderId)
+        assertEquals("/资料", viewModel.state.value.currentFolderPath)
+        assertEquals(previousSnapshot, viewModel.state.value.storageByProviderId[server.id]?.snapshot)
+        assertNull(viewModel.state.value.storageByProviderId[server.id]?.failure)
+        assertNull(viewModel.state.value.storageByProviderId[google.id]?.snapshot)
+        assertEquals("Google 容量暂时不可用", viewModel.state.value.storageByProviderId[google.id]?.failure?.message)
+        assertEquals("来源授权不可用，暂时无法读取容量", viewModel.state.value.storageByProviderId[expired.id]?.failure?.message)
+
+        loader.storageFailures[server.id] = FilesFailure("服务器容量暂时不可用", httpStatus = 503)
+        viewModel.refreshStorage(server.id)
+        advanceUntilIdle()
+
+        assertEquals(previousSnapshot, viewModel.state.value.storageByProviderId[server.id]?.snapshot)
+        assertEquals("服务器容量暂时不可用", viewModel.state.value.storageByProviderId[server.id]?.failure?.message)
+        assertTrue(viewModel.state.value.storageByProviderId[server.id]?.loading == false)
+        viewModel.closeStorageSpace()
+        assertEquals(false, viewModel.state.value.storageDialogOpen)
+    }
+
+    @Test
+    fun `storage summary omits a ratio when the capacity is unknown or unverified`() {
+        val complete = testStorageSnapshot(usedBytes = 2048L, quotaBytes = 4096L)
+        assertEquals(0.5f, storageProgress(complete) ?: -1f, 0.0f)
+        assertNull(storageProgress(complete.copy(usedBytes = null)))
+        assertNull(storageProgress(complete.copy(quotaBytes = 0L)))
+        assertNull(storageProgress(complete.copy(verificationIssue = "旧材料待核对")))
+        assertNull(storageProgress(complete.copy(state = "stale")))
+        assertEquals("未知", storageBytes(null))
+        assertEquals("不限额", storageQuota(complete.copy(quotaBytes = null)))
+        assertEquals("未知", storageQuota(complete.copy(provider = "google", quotaBytes = null)))
+        assertEquals("SharePoint 文档库", storageScopeLabel("onedrive-drive-documentLibrary"))
+    }
+
+    @Test
+    fun `storage error state preserves the previous confirmed snapshot`() = runTest(dispatcher) {
+        val server = testProvider(isDefault = true, provider = "local", name = "内置存储（服务器）")
+        val loader = RecordingLoader(providerList = listOf(server))
+        val viewModel = FilesViewModel(loader)
+        advanceUntilIdle()
+        val previous = viewModel.state.value.storageByProviderId[server.id]?.snapshot
+            ?: error("初次容量读取应已返回快照")
+
+        loader.storageSnapshots[server.id] = previous.copy(
+            state = "error",
+            verificationIssue = "旧笔记材料暂时无法核对",
+        )
+        viewModel.refreshStorage(server.id)
+        advanceUntilIdle()
+
+        assertEquals(previous, viewModel.state.value.storageByProviderId[server.id]?.snapshot)
+        assertEquals(
+            "旧笔记材料暂时无法核对",
+            viewModel.state.value.storageByProviderId[server.id]?.failure?.message,
+        )
+    }
+
+    @Test
+    fun `session identity change clears previous account storage before the next read`() = runTest(dispatcher) {
+        val server = testProvider(isDefault = true, provider = "local", name = "内置存储（服务器）")
+        val loader = RecordingLoader(providerList = listOf(server))
+        val sessionGeneration = MutableStateFlow(0L)
+        val viewModel = FilesViewModel(FilesRepository.withLoader(loader, sessionGeneration))
+        advanceUntilIdle()
+        assertNotNull(viewModel.state.value.storageByProviderId[server.id]?.snapshot)
+
+        loader.storageFailures[server.id] = FilesFailure("新账号容量暂时不可用", httpStatus = 503)
+        sessionGeneration.value = 1L
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value.storageByProviderId[server.id]?.snapshot)
+        assertEquals(
+            "新账号容量暂时不可用",
+            viewModel.state.value.storageByProviderId[server.id]?.failure?.message,
+        )
+    }
+
+    @Test
     fun `unreadable item detail failure stays isolated from list`() = runTest(dispatcher) {
         val good = testItem("good-1", name = "正常.txt")
         val bad = testItem("bad-1", name = "损坏.txt", indexStatus = "failed")
@@ -233,6 +340,9 @@ class FilesViewModelTest {
         val pages = mutableMapOf<Pair<String?, Int>, FilesListPage>()
         val failures = mutableMapOf<String, FilesFailure>()
         val itemFailures = mutableMapOf<String, FilesFailure>()
+        val storageSnapshots = mutableMapOf<String, com.pim.core.contract.StorageSnapshotDto>()
+        val storageFailures = mutableMapOf<String, FilesFailure>()
+        val storageCalls = mutableListOf<String>()
         val listCalls = mutableListOf<Pair<String?, Int>>()
         val listRequestIdentities = mutableListOf<ListRequestIdentity>()
         private val plannedResponses = mutableMapOf<Pair<String?, Int>, MutableList<Any>>()
@@ -244,6 +354,16 @@ class FilesViewModelTest {
         }
 
         override suspend fun providers(): List<FileProviderDto> = providerList
+
+        override suspend fun storageSnapshot(providerId: String): com.pim.core.contract.StorageSnapshotDto {
+            storageCalls += providerId
+            storageFailures[providerId]?.let { throw FilesRequestException(it) }
+            val provider = providerList.first { it.id == providerId }
+            return storageSnapshots[providerId] ?: testStorageSnapshot(
+                providerId = providerId,
+                provider = provider.provider,
+            )
+        }
 
         override suspend fun list(
             providerId: String?, path: String, folderId: String?, page: Int, pageSize: Int,

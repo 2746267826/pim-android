@@ -48,6 +48,26 @@ class FilesRetrofitRequestTest {
     }
 
     @Test
+    fun `storage snapshot uses the provider capacity endpoint`() = runBlocking {
+        server.enqueue(
+            json(
+                200,
+                """{"code":0,"message":"ok","timestamp":"2026-12-15T00:00:00Z","data":{"providerId":"11111111-1111-4111-8111-111111111111","provider":"local","accountName":"内置存储（服务器）","measurementScope":"pim-server-account","usedBytes":1024,"quotaBytes":4096,"remainingBytes":3072,"reservedBytes":1024,"allocatableBytes":2048,"objectCount":8,"objectQuota":100000,"refreshedAt":"2026-12-15T00:00:00Z","state":"connected"}}""",
+            )
+        )
+
+        val response = api.getStorageSnapshot("11111111-1111-4111-8111-111111111111")
+
+        val request = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+        assertEquals("GET", request.method)
+        assertEquals(
+            "/api/v1/files/providers/11111111-1111-4111-8111-111111111111/storage",
+            request.requestUrl?.encodedPath,
+        )
+        assertEquals(1024L, response.data?.usedBytes)
+    }
+
+    @Test
     fun `items sends provider page and folder parameters`() = runBlocking {
         server.enqueue(
             json(

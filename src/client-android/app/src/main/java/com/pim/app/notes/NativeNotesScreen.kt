@@ -38,7 +38,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-fun NativeNotesScreen(
+internal fun NativeNotesScreen(
     state: NotesState, selectedId: String?, recording: RecordingState, playback: RecordingPlaybackState,
     busy: Boolean, message: String?,
     recordingPermissions: RecordingPermissions,
@@ -154,6 +154,7 @@ fun NativeNotesScreen(
         color = if (note == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+            val availableWorkspaceWidth = maxWidth
             val showWideSidebar = maxWidth >= d.noteWideBreakpoint && workspacePreference.sidebarExpanded
             val sidebarWidth = with(density) {
                 NoteWorkspaceLayoutPolicy.effectiveWidth(workspacePreference.sidebarWidthDp, maxWidth.value).dp
@@ -163,7 +164,7 @@ fun NativeNotesScreen(
                     Row(Modifier.fillMaxSize().testTag("note-workspace")) {
                         if (showWideSidebar) NoteWorkspaceSidebar(
                             width = sidebarWidth,
-                            availableWidth = maxWidth,
+                            availableWidth = availableWorkspaceWidth,
                             mode = workspacePreference.sidebarMode,
                             allowModeChange = selectedId != null,
                             onModeChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarMode = it)) },
@@ -286,6 +287,7 @@ fun NativeNotesScreen(
 
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val wide = maxWidth >= d.noteWideBreakpoint
+                    val availableWorkspaceWidth = maxWidth
                     val showWorkspaceSidebar = wide && workspacePreference.sidebarExpanded
                     val workspaceSidebarWidth = with(density) {
                         NoteWorkspaceLayoutPolicy.effectiveWidth(
@@ -316,7 +318,7 @@ fun NativeNotesScreen(
                     Row(Modifier.fillMaxSize().testTag("note-workspace")) {
                     if (showWorkspaceSidebar) NoteWorkspaceSidebar(
                         width = workspaceSidebarWidth,
-                        availableWidth = maxWidth,
+                        availableWidth = availableWorkspaceWidth,
                         mode = workspacePreference.sidebarMode,
                         onModeChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarMode = it)) },
                         onWidthChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarWidthDp = it.value)) },

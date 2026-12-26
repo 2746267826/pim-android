@@ -63,6 +63,9 @@ internal fun NoteLibraryScreen(
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
     uploadHistoryRequestCount: Int = 0,
     hasHiddenUploadJobs: Boolean = false,
+    organization: NoteOrganizationState = NoteOrganizationState(),
+    organizationActions: NoteOrganizationActions = NoteOrganizationActions(),
+    activeRecordingNoteId: String? = null,
 ) {
     val d = PimTheme.dimensions
     val historyJobs = rememberUploadJobsForTarget(uploads, currentTarget)
@@ -214,6 +217,16 @@ internal fun NoteLibraryScreen(
                         onRetry = onRetryNoteSearch,
                         onOpenResult = onOpenNoteSearchResult,
                         onReturnFocusHandled = onNoteSearchReturnFocus,
+                    )
+                }
+            }
+            if (currentTarget != null || organization.loaded || organization.loading || organization.failure != null) {
+                item {
+                    NoteOrganizationPanel(
+                        state = organization,
+                        busy = busy,
+                        actions = organizationActions,
+                        activeRecordingNoteId = activeRecordingNoteId,
                     )
                 }
             }

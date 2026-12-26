@@ -170,6 +170,7 @@ class NativeNotesActivity : ComponentActivity() {
         setContent {
             val notes by model.notes.state.collectAsStateWithLifecycle()
             val recording by model.recordings.state.collectAsStateWithLifecycle()
+            val organization by model.organizationState.collectAsStateWithLifecycle()
             val playback by recordingPlayback.state.collectAsStateWithLifecycle()
             val selected by model.selectedId.collectAsStateWithLifecycle()
             val searchTarget by model.searchTarget.collectAsStateWithLifecycle()
@@ -223,6 +224,45 @@ class NativeNotesActivity : ComponentActivity() {
                     replayRetry = model::replayAsrRetry,
                     openDerived = { versionId, noteId, asrTaskId ->
                         model.openArtifacts(versionId, noteId, asrTaskId, "")
+                    },
+                )
+            }
+            val organizationActions = remember(model) {
+                NoteOrganizationActions(
+                    refresh = model::refreshOrganization,
+                    openFolder = model::openOrganizationFolder,
+                    setIncludeDescendants = model::setOrganizationDescendants,
+                    createFolder = model::createOrganizationFolder,
+                    renameFolder = model::renameOrganizationFolder,
+                    moveFolder = model::moveOrganizationFolder,
+                    previewDeleteFolder = model::previewDeleteOrganizationFolder,
+                    deleteFolder = model::deleteOrganizationFolder,
+                    openNote = { item -> model.openOrganizationNote(item) { id -> model.open(id) } },
+                    moveNote = model::moveOrganizationNote,
+                    saveTags = model::saveOrganizationTags,
+                    refreshTags = model::refreshOrganizationTags,
+                    browseTag = model::browseOrganizationTag,
+                    renameTag = model::renameOrganizationTag,
+                    deleteTag = model::deleteOrganizationTag,
+                    refreshRecycleBin = model::refreshOrganizationRecycleBin,
+                    previewRestoreRecycleItem = model::previewOrganizationRecycleItem,
+                    restoreRecycleItem = model::restoreOrganizationRecycleItem,
+                    purgeRecycleItems = model::purgeOrganizationRecycleItems,
+                    recycleNote = { noteId ->
+                        val current = model.recordings.state.value
+                        val session = current.session?.takeIf { it.noteId == noteId && it.active }
+                        when {
+                            current.preparing -> model.tell("录音正在开启，请先完成或取消录音后再回收笔记")
+                            current.active && session == null -> model.tell("另一篇笔记正在录音，请先结束录音后再回收")
+                            session == null -> model.recycleOrganizationNote(noteId)
+                            else -> {
+                                val error = RecordingController.finish(this@NativeNotesActivity, session.id)
+                                if (error != null) model.tell(error.message)
+                                else model.finishLocal(noteId, session.id) { saved ->
+                                    if (saved) model.recycleOrganizationNote(noteId)
+                                }
+                            }
+                        }
                     },
                 )
             }
@@ -442,6 +482,8 @@ class NativeNotesActivity : ComponentActivity() {
                     initialAsr = intent.getBooleanExtra(OPEN_ASR, false),
                     initialAsrTaskId = intent.getStringExtra(OPEN_ASR_TASK_ID),
                     uploadHistoryRequestCount = uploadHistoryRequestCount,
+                    organization = organization,
+                    organizationActions = organizationActions,
                     recordingAudioFiles = model.recordings::audioFiles,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->

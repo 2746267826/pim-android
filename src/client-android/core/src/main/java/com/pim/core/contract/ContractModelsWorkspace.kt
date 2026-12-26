@@ -31,6 +31,55 @@ data class GlobalSearchResultApiResponse(
 )
 
 @Serializable
+data class RecycleBinBatchReceiptDto(
+    val action: String,
+    val failed: Int,
+    val items: List<RecycleBinItemResultDto>,
+    val operationId: String? = null,
+    val receiptId: String,
+    val sourcePending: Int,
+    val succeeded: Int,
+)
+
+@Serializable
+data class RecycleBinBatchReceiptDtoApiResponse(
+    val code: Int,
+    val data: RecycleBinBatchReceiptDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class RecycleBinItemRef(
+    val confirmRootFallback: Boolean? = null,
+    val confirmTagReuse: Boolean? = null,
+    val domain: String,
+    val expectedDeletedAt: String,
+    val expectedExistingTagId: String? = null,
+    val expectedRestoredName: String? = null,
+    val id: String,
+)
+
+@Serializable
+data class RecycleBinItemResultDto(
+    val action: String,
+    val domain: String,
+    val errorCode: Int? = null,
+    val id: String,
+    val index: Int,
+    val message: String? = null,
+    val source: String? = null,
+    val status: String,
+    val title: String,
+)
+
+@Serializable
+data class RecycleBinPurgeRequest(
+    val items: List<RecycleBinItemRef>,
+    val operationId: String,
+)
+
+@Serializable
 data class SearchEventOccurrence(
     val eventId: String,
     val recurrenceId: String? = null,
@@ -87,4 +136,81 @@ data class SearchResult(
     val type: String,
     val updatedAt: String? = null,
     val url: String,
+)
+
+@Serializable
+data class UnifiedRecycleBinItemDto(
+    val affectedCount: Int,
+    val domain: String,
+    val expectedDeletedAt: String? = null,
+    val id: String,
+    val location: String? = null,
+    val providerId: String? = null,
+    val recycledAt: String? = null,
+    val restoreScope: String? = null,
+    val revision: String? = null,
+    val source: String,
+    val sourceAccount: String? = null,
+    val title: String,
+    val type: String,
+)
+
+@Serializable
+data class UnifiedRecycleBinPageDto(
+    val items: List<UnifiedRecycleBinItemDto>,
+    val page: Int,
+    val pageSize: Int,
+    val totalCount: Int,
+)
+
+@Serializable
+data class UnifiedRecycleBinPageDtoApiResponse(
+    val code: Int,
+    val data: UnifiedRecycleBinPageDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class UnifiedRecycleBinRestoreItem(
+    val confirmRootFallback: Boolean? = null,
+    val confirmTagReuse: Boolean? = null,
+    val domain: String,
+    val expectedDeletedAt: String? = null,
+    val expectedExistingTagId: String? = null,
+    val expectedRestoredName: String? = null,
+    val expectedRevision: String? = null,
+    val id: String,
+    val requestId: String? = null,
+    val restoreAsCopy: Boolean? = null,
+    val type: String,
+)
+
+@Serializable
+data class UnifiedRecycleBinRestoreRequest(
+    val items: List<UnifiedRecycleBinRestoreItem>,
+)
+
+@Serializable
+data class UnifiedRecycleBinRestoreResponse(
+    val results: List<UnifiedRecycleBinRestoreResultDto>,
+)
+
+@Serializable
+data class UnifiedRecycleBinRestoreResponseApiResponse(
+    val code: Int,
+    val data: UnifiedRecycleBinRestoreResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class UnifiedRecycleBinRestoreResultDto(
+    val domain: String,
+    val id: String,
+    val message: String,
+    val replayed: Boolean? = null,
+    val restoreScope: String? = null,
+    val status: String,
+    val type: String,
 )

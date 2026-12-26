@@ -77,6 +77,7 @@ internal fun NoteOrganizationPanel(
     var showFolderCreate by rememberSaveable { mutableStateOf(false) }
     var showTags by rememberSaveable { mutableStateOf(false) }
     var showRecycleBin by rememberSaveable { mutableStateOf(false) }
+    var directoryExpanded by rememberSaveable { mutableStateOf(false) }
     var folderForAction by rememberSaveable { mutableStateOf<String?>(null) }
     var noteForMove by rememberSaveable { mutableStateOf<String?>(null) }
     var noteForTags by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,8 +92,15 @@ internal fun NoteOrganizationPanel(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("笔记目录", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = actions.refresh, enabled = !organizationBusy && !state.loading, modifier = Modifier.testTag("note-organization-refresh")) {
-                    Text(if (state.loading) "正在刷新" else "刷新")
+                TextButton(
+                    onClick = {
+                        if (!directoryExpanded && !state.loaded && !state.loading) actions.refresh()
+                        directoryExpanded = !directoryExpanded
+                    },
+                    enabled = !organizationBusy,
+                    modifier = Modifier.testTag("note-organization-toggle"),
+                ) {
+                    Text(if (directoryExpanded) "收起" else "展开")
                 }
                 TextButton(onClick = { showTags = true; actions.refreshTags() }, enabled = !organizationBusy, modifier = Modifier.testTag("note-tags-open")) {
                     Text("标签")
@@ -101,70 +109,75 @@ internal fun NoteOrganizationPanel(
                     Text("回收站")
                 }
             }
-            if (state.path.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { actions.openFolder(null) }, enabled = !organizationBusy, modifier = Modifier.testTag("note-folder-root")) { Text("根目录") }
-                    state.path.forEachIndexed { index, segment ->
-                        Text("/", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(
-                            onClick = { actions.openFolder(segment.folderId) },
-                            enabled = !organizationBusy && index != state.path.lastIndex,
-                            modifier = Modifier.testTag("note-folder-breadcrumb-" + segment.folderId),
-                        ) { Text(segment.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (directoryExpanded) {
+                if (state.path.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { actions.openFolder(null) }, enabled = !organizationBusy, modifier = Modifier.testTag("note-folder-root")) { Text("根目录") }
+                        state.path.forEachIndexed { index, segment ->
+                            Text("/", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(
+                                onClick = { actions.openFolder(segment.folderId) },
+                                enabled = !organizationBusy && index != state.path.lastIndex,
+                                modifier = Modifier.testTag("note-folder-breadcrumb-" + segment.folderId),
+                            ) { Text(segment.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                } else {
+                    Text("根目录", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (state.folderId == null) {
+                    Text("根目录只显示直属文件夹和笔记", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = state.includeDescendants,
+                            onCheckedChange = { checked -> if (!organizationBusy) actions.setIncludeDescendants(checked) },
+                            modifier = Modifier.testTag("note-folder-descendants"),
+                        )
+                        Text("包含子文件夹中的笔记", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-            } else {
-                Text("根目录", style = MaterialTheme.typography.bodyMedium)
-            }
-            if (state.folderId == null) {
-                Text("根目录只显示直属文件夹和笔记", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = state.includeDescendants,
-                        onCheckedChange = { checked -> if (!organizationBusy) actions.setIncludeDescendants(checked) },
-                        modifier = Modifier.testTag("note-folder-descendants"),
-                    )
-                    Text("包含子文件夹中的笔记", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { showFolderCreate = true }, enabled = !organizationBusy, modifier = Modifier.testTag("note-folder-create")) { Text("新建文件夹") }
+                    TextButton(onClick = actions.refresh, enabled = !organizationBusy && !state.loading, modifier = Modifier.testTag("note-organization-refresh")) {
+                        Text(if (state.loading) "正在刷新" else "刷新")
+                    }
                 }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { showFolderCreate = true }, enabled = !organizationBusy, modifier = Modifier.testTag("note-folder-create")) { Text("新建文件夹") }
-            }
-            state.failure?.let { failure ->
-                Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = actions.refresh, enabled = !organizationBusy, modifier = Modifier.testTag("note-organization-retry")) { Text("重试") }
-            }
-            state.operationFailure?.let { failure -> Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            if (state.operation != null) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(state.operation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (!state.loaded && state.failure == null) {
-                Text("正在读取服务器目录…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else if (state.loaded) {
-                state.folders.filter { it.parentFolderId == state.folderId }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).forEach { folder ->
-                    FolderOrganizationRow(
-                        folder = folder,
-                        enabled = !organizationBusy,
-                        onOpen = { actions.openFolder(folder.folderId) },
-                        onRename = { folderForAction = folder.folderId },
-                        onDelete = { folderForDelete = folder.folderId; actions.previewDeleteFolder(folder.folderId) },
-                        onMove = { folderForAction = folder.folderId },
-                    )
+                state.failure?.let { failure ->
+                    Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = actions.refresh, enabled = !organizationBusy, modifier = Modifier.testTag("note-organization-retry")) { Text("重试") }
                 }
-                state.items.forEach { item ->
-                    OrganizationNoteRow(
-                        item = item,
-                        enabled = !organizationBusy,
-                        onOpen = { actions.openNote(item) },
-                        onMove = { noteForMove = item.noteId },
-                        onTags = { noteForTags = item.noteId },
-                        onRecycle = { noteForRecycle = item.noteId },
-                    )
+                state.operationFailure?.let { failure -> Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                if (state.operation != null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(state.operation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (state.folders.none { it.parentFolderId == state.folderId } && state.items.isEmpty()) {
-                    Text(if (state.folderId == null) "根目录为空" else "此文件夹为空", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("note-organization-empty"))
+                if (!state.loaded && state.failure == null) {
+                    Text("正在读取服务器目录…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (state.loaded) {
+                    state.folders.filter { it.parentFolderId == state.folderId }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).forEach { folder ->
+                        FolderOrganizationRow(
+                            folder = folder,
+                            enabled = !organizationBusy,
+                            onOpen = { actions.openFolder(folder.folderId) },
+                            onRename = { folderForAction = folder.folderId },
+                            onDelete = { folderForDelete = folder.folderId; actions.previewDeleteFolder(folder.folderId) },
+                            onMove = { folderForAction = folder.folderId },
+                        )
+                    }
+                    state.items.forEach { item ->
+                        OrganizationNoteRow(
+                            item = item,
+                            enabled = !organizationBusy,
+                            onOpen = { actions.openNote(item) },
+                            onMove = { noteForMove = item.noteId },
+                            onTags = { noteForTags = item.noteId },
+                            onRecycle = { noteForRecycle = item.noteId },
+                        )
+                    }
+                    if (state.folders.none { it.parentFolderId == state.folderId } && state.items.isEmpty()) {
+                        Text(if (state.folderId == null) "根目录为空" else "此文件夹为空", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("note-organization-empty"))
+                    }
                 }
             }
         }

@@ -111,8 +111,6 @@ class NotesViewModel @Inject constructor(
             asr.initialize()
             artifacts.initialize()
             cloudNotes.refresh()
-            organization.refresh()
-            organization.refreshTags()
             organization.reconcilePendingNoteOperations()
         }
     }

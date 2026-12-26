@@ -34,8 +34,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -111,7 +111,7 @@ internal fun NoteWorkspaceSidebar(
                     role = Role.Button
                 }
                 .onKeyEvent { event ->
-                    val step = if (event.nativeKeyEvent.isShiftPressed) 40.dp else 16.dp
+                    val step = if (event.isShiftPressed) 40.dp else 16.dp
                     when (event.key) {
                         Key.DirectionLeft -> { onWidthChange((width - step).coerceIn(240.dp, maximum)); true }
                         Key.DirectionRight -> { onWidthChange((width + step).coerceIn(240.dp, maximum)); true }

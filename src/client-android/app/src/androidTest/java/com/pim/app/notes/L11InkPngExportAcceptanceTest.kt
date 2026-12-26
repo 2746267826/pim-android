@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 
 /**
  * L11 single-PNG acceptance. The test clicks the formal note-editor hand-written material
@@ -36,8 +37,8 @@ import org.junit.Test
  * calls InkRendering or NoteFileStore directly; the file is the app's output.
  */
 class L11InkPngExportAcceptanceTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<NativeNotesActivity>()
+    private val compose = createAndroidComposeRule<NativeNotesActivity>()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(NoteWorkspacePreferenceResetRule()).around(compose)
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val model get() = compose.activity.model

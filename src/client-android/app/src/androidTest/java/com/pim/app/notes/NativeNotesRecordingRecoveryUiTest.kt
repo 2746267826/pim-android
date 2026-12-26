@@ -16,9 +16,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 
 class NativeNotesRecordingRecoveryUiTest {
-    @get:Rule val compose = createAndroidComposeRule<NativeNotesActivity>()
+    private val compose = createAndroidComposeRule<NativeNotesActivity>()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(NoteWorkspacePreferenceResetRule()).around(compose)
     private val model get() = compose.activity.model
     private var syntheticSession: String? = null
 

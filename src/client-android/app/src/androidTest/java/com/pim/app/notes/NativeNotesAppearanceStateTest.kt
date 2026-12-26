@@ -35,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 /**
@@ -44,8 +45,8 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class NativeNotesAppearanceStateTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<NativeNotesActivity>()
+    private val compose = createAndroidComposeRule<NativeNotesActivity>()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(NoteWorkspacePreferenceResetRule()).around(compose)
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext

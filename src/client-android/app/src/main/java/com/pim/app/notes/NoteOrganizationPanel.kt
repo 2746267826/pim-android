@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -44,7 +43,7 @@ import com.pim.core.contract.NativeNoteTagDto
 import com.pim.core.contract.NativeNoteTagSummaryDto
 import com.pim.core.contract.UnifiedRecycleBinItemDto
 
-internal data class NoteOrganizationActions(
+data class NoteOrganizationActions(
     val refresh: () -> Unit = {},
     val openFolder: (String?) -> Unit = {},
     val setIncludeDescendants: (Boolean) -> Unit = {},

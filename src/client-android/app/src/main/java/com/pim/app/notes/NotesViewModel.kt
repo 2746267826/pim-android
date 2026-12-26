@@ -420,7 +420,12 @@ class NotesViewModel @Inject constructor(
         )
     }
 
-    fun searchNotes(query: String, match: NoteSearchMatch, sort: NoteSearchSort) {
+    fun searchNotes(
+        query: String,
+        match: NoteSearchMatch,
+        sort: NoteSearchSort,
+        scopes: Set<NoteSearchScope>,
+    ) {
         val normalized = query.trim()
         if (normalized.isEmpty() || !keepCurrentNoteSearch() || !mutableNoteSearch.value.visible) return
         noteSearchJob?.cancel()
@@ -428,14 +433,25 @@ class NotesViewModel @Inject constructor(
         val target = noteSearch.target()
         if (!keepCurrentNoteSearch()) return
         noteSearchAccount = target
+        val selectedScopes = scopes.toSet()
+        val localFields = buildSet {
+            if (NoteSearchScope.Title in selectedScopes) add(NoteSearchLocalField.Title)
+            if (NoteSearchScope.Body in selectedScopes) add(NoteSearchLocalField.Body)
+        }
         val state = NoteSearchUiState(
             visible = true,
             query = normalized,
             match = match,
             sort = sort,
+            scopes = selectedScopes,
+            localFields = localFields,
             hasSearched = true,
             sessionGeneration = noteSearchGeneration,
         )
+        if (selectedScopes.isEmpty()) {
+            mutableNoteSearch.value = state
+            return
+        }
         val offlineRequested = networkAvailability.value == NetworkAvailability.Unavailable
         if (target == null) {
             mutableNoteSearch.value = state.copy(
@@ -467,11 +483,18 @@ class NotesViewModel @Inject constructor(
         val failedPage = state.retryPage ?: return
         val target = noteSearchAccount ?: return
         val returningFrom = noteSearchReadHit
-        val page = if (returningFrom == null) failedPage else 1
+        val restartFromFirstPage = state.error?.restartFromFirstPage == true
+        val page = if (returningFrom == null && !restartFromFirstPage) failedPage else 1
         if (page == 1 && networkAvailability.value == NetworkAvailability.Unavailable) {
             requestOfflineNoteSearch(state, target, offline = true, returningFrom = returningFrom)
         } else {
-            requestNoteSearch(state, page, target, returningFrom)
+            requestNoteSearch(
+                state,
+                page,
+                target,
+                returningFrom = returningFrom,
+                restartFromFirstPage = restartFromFirstPage,
+            )
         }
     }
 
@@ -500,6 +523,7 @@ class NotesViewModel @Inject constructor(
         page: Int,
         target: BoundNoteSearchTarget,
         returningFrom: NoteSearchHit? = null,
+        restartFromFirstPage: Boolean = false,
     ) {
         noteSearchJob?.cancel()
         val pending = state.copy(
@@ -512,13 +536,19 @@ class NotesViewModel @Inject constructor(
         mutableNoteSearch.value = pending
         noteSearchJob = viewModelScope.launch {
             var requestedPage = page
+            var responseRevision = state.resultSetRevision.takeIf { page > 1 }
             try {
                 suspend fun fetchPage(number: Int): NoteSearchPage {
                     requestedPage = number
-                    return noteSearch.search(
+                    val requestedRevision = if (number > 1) responseRevision else null
+                    val result = noteSearch.search(
                         state.query, state.match, state.sort, number, target,
                         retryOf = state.error?.diagnosticId?.takeIf { state.retryPage == number },
+                        scopes = state.scopes,
+                        resultSetRevision = requestedRevision,
                     )
+                    responseRevision = result.resultSetRevision
+                    return result
                 }
                 val server = fetchPage(page)
                 ensureActive()
@@ -532,8 +562,12 @@ class NotesViewModel @Inject constructor(
                     result, pendingLocal, state.query, state.match, state.localFields,
                 )
                 var response = overlay(server)
-                var merged = mergeOverlaidSearchPage(state.items, state.localCountDelta, response)
-                val loadedPage = if (returningFrom != null) state.page else page
+                var merged = mergeOverlaidSearchPage(
+                    if (restartFromFirstPage) emptyList() else state.items,
+                    if (restartFromFirstPage) 0 else state.localCountDelta,
+                    response,
+                )
+                val loadedPage = if (returningFrom != null || restartFromFirstPage) state.page else page
                 while (response.page < minOf(loadedPage, response.totalPages)) {
                     response = overlay(fetchPage(response.page + 1))
                     merged = mergeOverlaidSearchPage(merged.items, merged.countDelta, response)
@@ -550,6 +584,7 @@ class NotesViewModel @Inject constructor(
                     totalCount = totalCount,
                     page = response.page,
                     totalPages = response.totalPages,
+                    resultSetRevision = response.resultSetRevision,
                     offline = false,
                     cacheOnly = false,
                     localCountDelta = merged.countDelta,
@@ -610,7 +645,8 @@ class NotesViewModel @Inject constructor(
                     loading = false,
                     loadingMore = false,
                     error = failure,
-                    retryPage = requestedPage.takeIf { failure.retryable },
+                    retryPage = (if (failure.restartFromFirstPage) 1 else requestedPage)
+                        .takeIf { failure.retryable },
                 )
             }
         }

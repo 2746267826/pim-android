@@ -486,6 +486,12 @@ class A02A04AcceptanceRedTest {
         assertEquals("首页页码", "1", url.queryParameter("page"))
         assertEquals("首页分页大小", "20", url.queryParameter("pageSize"))
         assertEquals(
+            "默认应搜索全部已确认的笔记字段",
+            "title,body,transcript,summary,overview,tags",
+            url.queryParameter("noteFields"),
+        )
+        assertNull("首页不得携带结果集续页版本", url.queryParameter("resultSetRevision"))
+        assertEquals(
             "搜索必须携带当前合成账号的令牌",
             "Bearer $SEARCH_TOKEN",
             request.getHeader("Authorization"),
@@ -1001,6 +1007,16 @@ class A02A04AcceptanceRedTest {
         assertEquals("排序必须发给服务端", expectedSort, url.queryParameter("sort"))
         assertEquals("页码", expectedPage, url.queryParameter("page"))
         assertEquals("分页大小", "20", url.queryParameter("pageSize"))
+        assertEquals(
+            "默认范围应在每页保持稳定",
+            "title,body,transcript,summary,overview,tags",
+            url.queryParameter("noteFields"),
+        )
+        if (expectedPage == "1") {
+            assertNull("首页不得携带旧结果版本", url.queryParameter("resultSetRevision"))
+        } else {
+            assertEquals("续页必须携带首页的结果版本", SEARCH_REVISION, url.queryParameter("resultSetRevision"))
+        }
     }
 
     private fun searchResultIds(): List<String> =
@@ -1376,11 +1392,13 @@ class A02A04AcceptanceRedTest {
             .put("query", query)
             .put("scope", "note")
             .put("match", "all")
+            .put("noteFields", "title,body,transcript,summary,overview,tags")
             .put("sort", "relevance")
             .put("page", 1)
             .put("pageSize", 20)
             .put("totalCount", 2)
             .put("totalPages", 1)
+            .put("resultSetRevision", SEARCH_REVISION)
             .put("generatedAt", "2026-12-01T00:00:00Z")
             .put("items", items)
             .put(
@@ -1417,11 +1435,13 @@ class A02A04AcceptanceRedTest {
             .put("query", query)
             .put("scope", "note")
             .put("match", match)
+            .put("noteFields", "title,body,transcript,summary,overview,tags")
             .put("sort", sort)
             .put("page", page)
             .put("pageSize", pageSize)
             .put("totalCount", totalCount)
             .put("totalPages", totalPages)
+            .put("resultSetRevision", SEARCH_REVISION)
             .put("generatedAt", "2026-12-01T00:00:00Z")
             .put("items", items)
             .put(
@@ -1752,6 +1772,7 @@ class A02A04AcceptanceRedTest {
 
     private companion object {
         const val SEARCH_TOKEN = "synthetic-note-search-access-token"
+        const val SEARCH_REVISION = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         const val SEARCH_REFRESH_TOKEN = "synthetic-note-search-refresh-token"
         const val SEARCH_OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         const val PAGE_TWO_CORRELATION = "a4020000000000000000000000000503"

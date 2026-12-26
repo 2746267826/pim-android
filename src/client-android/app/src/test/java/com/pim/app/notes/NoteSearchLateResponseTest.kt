@@ -130,11 +130,13 @@ class NoteSearchLateResponseTest {
             "query": "梯度",
             "scope": "note",
             "match": "all",
+            "noteFields": "title,body,transcript,summary,overview,tags",
             "sort": "relevance",
             "page": 1,
             "pageSize": 20,
             "totalCount": 1,
             "totalPages": 1,
+            "resultSetRevision": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             "generatedAt": "2026-12-01T00:00:00Z",
             "items": [${ITEM}],
             "groups": [

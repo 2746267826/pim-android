@@ -61,7 +61,7 @@ class A05FolderCreateRetryTest {
                 }
                 if (request.method == "GET" && path == "/api/v1/recycle-bin") {
                     return jsonResponse(
-                        """{"code":0,"data":{"items":[],"page":1,"pageSize":100,"totalCount":0},"message":"ok","timestamp":"2026-12-26T00:00:00Z"}""",
+                        """{"code":0,"data":{"items":[],"page":1,"pageSize":50,"totalCount":0},"message":"ok","timestamp":"2026-12-26T00:00:00Z"}""",
                     )
                 }
                 if (request.method == "DELETE" && path.startsWith("/api/v1/native-notes/folders/")) {

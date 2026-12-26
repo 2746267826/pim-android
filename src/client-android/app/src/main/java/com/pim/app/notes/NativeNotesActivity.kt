@@ -698,7 +698,6 @@ class NativeNotesActivity : ComponentActivity() {
     private fun openStorageManagement() {
         val intents = listOf(
             Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
-            Intent(Settings.ACTION_MANAGE_STORAGE),
             Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
         )
         val opened = intents.any { candidate ->

@@ -350,7 +350,7 @@ class NoteOrganizationRepository @Inject constructor(
         val data = response.data ?: throw IOException("新建文件夹响应缺少内容")
         operations.clear(key)
         checkCurrent(expected)
-        data
+        return data
     }
 
     suspend fun renameFolder(folderId: String, name: String) = mutate("正在重命名文件夹") { api, expected ->

@@ -220,7 +220,7 @@ internal fun NoteLibraryScreen(
                     )
                 }
             }
-            if (currentTarget != null || organization.loaded || organization.loading || organization.failure != null) {
+            if (currentTarget != null) {
                 item {
                     NoteOrganizationPanel(
                         state = organization,

@@ -32,11 +32,12 @@ object RecordingController {
         activity: Activity,
         sessionId: String,
         availableBytes: Long = activity.noBackupFilesDir.usableSpace,
+        noteId: String? = null,
     ): RecordingProblem? {
         RecordingPermissionsInspector.inspect(activity).startProblem()?.let { return it }
         if (!RecordingStoragePolicy.canContinue(availableBytes)) return RecordingProblem.Storage
         return try {
-            ContextCompat.startForegroundService(activity, intent(activity, CONTINUE, sessionId))
+            ContextCompat.startForegroundService(activity, intent(activity, CONTINUE, sessionId, noteId))
             null
         } catch (_: Exception) { RecordingProblem.Foreground }
     }
@@ -45,9 +46,15 @@ object RecordingController {
     fun resume(context: Context, id: String) = send(context, RESUME, id)
     fun finish(context: Context, id: String) = send(context, FINISH, id)
 
-    internal fun intent(context: Context, action: String, id: String? = null): Intent =
+    internal fun intent(
+        context: Context,
+        action: String,
+        id: String? = null,
+        noteId: String? = null,
+    ): Intent =
         Intent(context, RecordingService::class.java).setAction(action).putExtra(SESSION, id).apply {
             if (id != null) data = Uri.Builder().scheme("pim-recording").authority("control").appendPath(id).build()
+            if (noteId != null) putExtra(NOTE, noteId)
         }
 
     private fun send(context: Context, action: String, id: String): RecordingProblem? = try {

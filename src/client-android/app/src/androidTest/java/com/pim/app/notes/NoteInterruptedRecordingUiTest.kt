@@ -1,5 +1,7 @@
 package com.pim.app.notes
 
+import android.content.Context
+import android.text.format.Formatter
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -13,12 +15,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
 import com.pim.app.recording.RecordingChunk
 import com.pim.app.recording.RecordingPermissions
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPlaybackState
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingSession
+import com.pim.app.recording.RecordingStorageNotice
 import com.pim.app.recording.RecordingState
 import com.pim.app.ui.theme.PimTheme
 import org.junit.Assert.assertEquals
@@ -27,6 +31,64 @@ import org.junit.Test
 
 class NoteInterruptedRecordingUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun lowStorageNoticeShowsActualAvailableSpaceAndOpensStorageManagement() {
+        val document = NoteDocument.create().withTitle("空间不足")
+        val available = 12L * 1024 * 1024
+        val required = 64L * 1024 * 1024
+        var opened = false
+        compose.setContent {
+            PimTheme {
+                NativeNotesScreen(
+                    state = NotesState(
+                        loaded = true,
+                        entries = listOf(NoteEntry(document.id, document.title)),
+                        documents = mapOf(document.id to document),
+                        savedRevisions = mapOf(document.id to document.revision),
+                    ),
+                    selectedId = document.id,
+                    recording = RecordingState(),
+                    busy = false,
+                    message = null,
+                    playback = RecordingPlaybackState(),
+                    recordingPermissions = RecordingPermissions(),
+                    materials = NoteMaterialsState(loaded = true),
+                    onCreate = {},
+                    onOpen = {},
+                    readDocument = { document },
+                    onProblem = {},
+                    onChange = { _, _ -> },
+                    onRetry = {},
+                    photoFile = { _, _ -> error("No photo") },
+                    onInsertPhoto = { _, _, _ -> },
+                    onRecord = {},
+                    onPauseResume = {},
+                    onFinish = {},
+                    onPlaybackToggle = {},
+                    onPlaybackSeek = { _, _ -> },
+                    onPlaybackRate = {},
+                    onExport = {},
+                    onRetryMaterial = {},
+                    onExportMaterial = {},
+                    storageNotice = RecordingStorageNotice(available, required),
+                    onOpenStorageManagement = { opened = true },
+                )
+            }
+        }
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        compose.onNodeWithTag("recording-storage-too-low")
+            .assertTextContains(
+                "本机可用空间 ${Formatter.formatShortFileSize(context, available)}",
+                substring = true,
+            )
+            .assertTextContains(
+                "录音至少需要 ${Formatter.formatShortFileSize(context, required)}",
+                substring = true,
+            )
+        compose.onNodeWithTag("recording-manage-storage").performClick()
+        assertEquals(true, opened)
+    }
 
     @Test fun noteScreenProvidesAnExplicitContinueEntryThatKeepsTheSessionIdentity() {
         val document = NoteDocument.create().withTitle("访谈原稿")

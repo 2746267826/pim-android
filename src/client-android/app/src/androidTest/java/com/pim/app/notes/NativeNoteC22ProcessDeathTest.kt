@@ -23,10 +23,12 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.pim.app.MainActivity
 import com.pim.app.recording.RecordingController
+import com.pim.app.recording.RecordingFormat
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingPolicy
 import com.pim.app.recording.RecordingProblem
 import com.pim.app.recording.RecordingSession
+import com.pim.app.recording.validateRecordingAudio
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
@@ -109,9 +111,17 @@ class NativeNoteC22ProcessDeathTest {
             File(context.noBackupFilesDir, "recordings"),
             "${session.id}/${chunk.fileName}",
         )
-        assertTrue("Seed audio must exist before the real process stop", audio.isFile)
-        assertEquals(44L + SAMPLE_RATE * 2L, audio.length())
-        assertPlayable(audio)
+        val seedAudio = if (chunk.format == RecordingFormat.Opus) {
+            File(audio.path + ".partial")
+        } else {
+            audio
+        }
+        assertTrue("Seed audio must exist before the real process stop", seedAudio.isFile)
+        assertTrue("Seed audio must contain durable bytes", seedAudio.length() > 0L)
+        if (chunk.format == RecordingFormat.Wav) {
+            assertEquals(44L + SAMPLE_RATE * 2L, seedAudio.length())
+            assertPlayable(seedAudio, chunk.format)
+        }
         val seed = buildJsonObject {
             put("noteId", noteId)
             put("title", title)
@@ -120,8 +130,9 @@ class NativeNoteC22ProcessDeathTest {
             put("createdAtMillis", session.createdAtMillis)
             put("samples", session.samples)
             put("fileName", chunk.fileName)
-            put("audioSha256", sha256(audio.readBytes()))
-            put("audioBytes", audio.length())
+            put("format", chunk.format.name)
+            put("audioSha256", if (chunk.format == RecordingFormat.Wav) sha256(seedAudio.readBytes()) else "")
+            put("audioBytes", seedAudio.length())
         }
         markerFile().parentFile?.mkdirs()
         markerFile().writeText(json.encodeToString(JsonObject.serializer(), seed))
@@ -139,7 +150,7 @@ class NativeNoteC22ProcessDeathTest {
         val sessionId = seed.getValue("sessionId").jsonPrimitive.content
         val title = seed.getValue("title").jsonPrimitive.content
         val samplesBefore = seed.getValue("samples").jsonPrimitive.long
-        val audioHashBefore = seed.getValue("audioSha256").jsonPrimitive.content
+        val seedAudioHash = seed.getValue("audioSha256").jsonPrimitive.content.takeIf { it.isNotEmpty() }
         val seedPid = seed.getValue("pid").jsonPrimitive.content
         assertTrue(
             "Recovery must run in a different Android process (seed pid=$seedPid)",
@@ -173,8 +184,13 @@ class NativeNoteC22ProcessDeathTest {
         val originalChunk = recovered.chunks.single()
         val originalAudio = File(recordingsRoot, "${recovered.id}/${originalChunk.fileName}")
         assertTrue(originalAudio.isFile)
-        assertEquals(audioHashBefore, sha256(originalAudio.readBytes()))
-        assertPlayable(originalAudio)
+        assertTrue("Recovered audio must contain durable bytes", originalAudio.length() > 0L)
+        validateRecordingAudio(originalAudio, originalChunk)
+        val audioHashAfterRecovery = sha256(originalAudio.readBytes())
+        seedAudioHash?.let { hash ->
+            assertEquals("Recovered audio must match its pre-stop hash", hash, audioHashAfterRecovery)
+        }
+        assertPlayable(originalAudio, originalChunk.format)
 
         compose.onNodeWithContentDescription("更多文档操作").performClick()
         compose.onNodeWithText("本篇录音").performClick()
@@ -215,12 +231,23 @@ class NativeNoteC22ProcessDeathTest {
         assertTrue(saved.chunks.size >= 2)
         val savedOriginal = saved.chunks.first()
         assertEquals(originalChunk.fileName, savedOriginal.fileName)
-        assertEquals(audioHashBefore, sha256(File(recordingsRoot, "$sessionId/${savedOriginal.fileName}").readBytes()))
+        val savedOriginalAudio = File(recordingsRoot, "$sessionId/${savedOriginal.fileName}")
+        assertTrue(savedOriginalAudio.isFile)
+        validateRecordingAudio(savedOriginalAudio, savedOriginal)
+        val savedOriginalHash = sha256(savedOriginalAudio.readBytes())
+        seedAudioHash?.let { hash ->
+            assertEquals("Continued session must preserve the pre-stop audio", hash, savedOriginalHash)
+        }
+        assertEquals(
+            "Recovered audio must stay byte-stable while the session continues",
+            audioHashAfterRecovery,
+            savedOriginalHash,
+        )
         val appended = saved.chunks.last()
         val appendedAudio = File(recordingsRoot, "$sessionId/${appended.fileName}")
         assertTrue(appendedAudio.isFile)
         assertTrue(appended.samples > 0)
-        assertPlayable(appendedAudio)
+        assertPlayable(appendedAudio, appended.format)
         val post = buildJsonObject {
             put("noteId", noteId)
             put("sessionId", sessionId)
@@ -229,7 +256,8 @@ class NativeNoteC22ProcessDeathTest {
             put("durationMillisAfter", saved.durationMillis)
             put("recoveryPid", android.os.Process.myPid())
             put("segments", saved.chunks.map { it.segment }.distinct().joinToString(","))
-            put("originalSha256", audioHashBefore)
+            put("seedAudioSha256", seedAudioHash ?: "")
+            put("originalSha256", audioHashAfterRecovery)
             put("appendedSha256", sha256(appendedAudio.readBytes()))
         }
         File(marker.parentFile, "recovered.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), post))
@@ -267,15 +295,16 @@ class NativeNoteC22ProcessDeathTest {
         return requireNotNull(repository.state.value.archives.first { it.session?.id == sessionId }.session)
     }
 
-    private fun assertPlayable(file: File) {
+    private fun assertPlayable(file: File, recordingFormat: RecordingFormat) {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(file.absolutePath)
             assertEquals(1, extractor.trackCount)
-            val format = extractor.getTrackFormat(0)
-            assertEquals(RecordingPolicy.SAMPLE_RATE, format.getInteger(MediaFormat.KEY_SAMPLE_RATE))
-            assertEquals(1, format.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
-            assertTrue(format.getLong(MediaFormat.KEY_DURATION) > 0)
+            val mediaFormat = extractor.getTrackFormat(0)
+            val expectedSampleRate = if (recordingFormat == RecordingFormat.Opus) 48_000 else RecordingPolicy.SAMPLE_RATE
+            assertEquals(expectedSampleRate, mediaFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+            assertEquals(1, mediaFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+            assertTrue(mediaFormat.getLong(MediaFormat.KEY_DURATION) > 0)
         } finally {
             extractor.release()
         }

@@ -11,6 +11,8 @@ import com.pim.core.contract.FileSearchResultDto
 import com.pim.core.contract.FileSearchResultDtoApiResponse
 import com.pim.core.contract.FileTextDto
 import com.pim.core.contract.FileTextDtoApiResponse
+import com.pim.core.contract.StorageSnapshotDto
+import com.pim.core.contract.StorageSnapshotDtoApiResponse
 import com.pim.core.network.FilesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -39,6 +41,36 @@ class FilesLoaderTest {
         assertEquals(listOf(second.id, first.id), providers.map { it.id })
         assertEquals(first.id, defaultProvider(providers)?.id)
         assertEquals("listProviders", api.calls.single())
+    }
+
+    @Test
+    fun `storage snapshot is requested for the selected provider and validated`() = runTest {
+        val providerId = "11111111-1111-4111-8111-111111111111"
+        val snapshot = testStorageSnapshot(providerId = providerId)
+        val api = FakeFilesApi(storageResponse = StorageSnapshotDtoApiResponse(
+            code = 0, message = "ok", timestamp = "2026-12-15T00:00:00Z", data = snapshot,
+        ))
+
+        val loaded = FilesHttpLoader(api, json).storageSnapshot(providerId)
+
+        assertEquals(snapshot, loaded)
+        assertEquals(providerId, api.lastStorageProviderId)
+        assertEquals(listOf("getStorageSnapshot"), api.calls)
+    }
+
+    @Test
+    fun `storage snapshot rejects a response for another provider`() = runTest {
+        val api = FakeFilesApi(storageResponse = StorageSnapshotDtoApiResponse(
+            code = 0, message = "ok", timestamp = "2026-12-15T00:00:00Z",
+            data = testStorageSnapshot(providerId = "22222222-2222-4222-8222-222222222222"),
+        ))
+
+        try {
+            FilesHttpLoader(api, json).storageSnapshot("11111111-1111-4111-8111-111111111111")
+            fail("a mismatched provider response must fail")
+        } catch (error: FilesRequestException) {
+            assertTrue(error.failure.message.contains("来源不一致"))
+        }
     }
 
     @Test
@@ -179,17 +211,29 @@ class FilesLoaderTest {
             ),
         ),
         private val searchItems: List<com.pim.core.contract.FileItemDto> = emptyList(),
+        private val storageResponse: StorageSnapshotDtoApiResponse? = null,
         private val error: Exception? = null,
     ) : FilesApi {
         val calls = mutableListOf<String>()
         var lastListPath: String? = null
         var lastExpectedFolderId: String? = null
+        var lastStorageProviderId: String? = null
 
         override suspend fun listProviders(): FileProviderDtoIReadOnlyListApiResponse {
             calls += "listProviders"
             error?.let { throw it }
             return providersResponse ?: FileProviderDtoIReadOnlyListApiResponse(
                 code = 0, message = "ok", timestamp = "2026-12-15T00:00:00Z", data = providers,
+            )
+        }
+
+        override suspend fun getStorageSnapshot(id: String): StorageSnapshotDtoApiResponse {
+            calls += "getStorageSnapshot"
+            lastStorageProviderId = id
+            error?.let { throw it }
+            val data: StorageSnapshotDto = testStorageSnapshot(providerId = id)
+            return storageResponse ?: StorageSnapshotDtoApiResponse(
+                code = 0, message = "ok", timestamp = "2026-12-15T00:00:00Z", data = data,
             )
         }
 

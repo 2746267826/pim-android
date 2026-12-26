@@ -2,6 +2,7 @@ package com.pim.app.files
 
 import com.pim.core.contract.FileItemDto
 import com.pim.core.contract.FileProviderDto
+import com.pim.core.contract.StorageSnapshotDto
 
 /** Root folder ids used by the files list endpoint for the two built-in scopes. */
 object FilesFolderIds {
@@ -100,6 +101,12 @@ data class FilesSourceState(
     )
 }
 
+data class FilesStorageSourceState(
+    val snapshot: StorageSnapshotDto? = null,
+    val failure: FilesFailure? = null,
+    val loading: Boolean = false,
+)
+
 data class FilesUiState(
     val loadingProviders: Boolean = false,
     val providers: List<FileProviderDto> = emptyList(),
@@ -119,6 +126,9 @@ data class FilesUiState(
     val detailTextTruncated: Boolean = false,
     val detailFailure: FilesFailure? = null,
     val detailLoading: Boolean = false,
+    val storageDialogOpen: Boolean = false,
+    val storageProviderId: String? = null,
+    val storageByProviderId: Map<String, FilesStorageSourceState> = emptyMap(),
 ) {
     val currentFolderId: String? get() = path.lastOrNull()?.folderId
     val currentFolderPath: String get() = path.lastOrNull()?.path ?: "/"

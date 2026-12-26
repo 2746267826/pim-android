@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.Base64
 import android.util.Log
 import com.pim.core.auth.TokenManager
 import com.pim.core.contract.CreateNativeNoteFolderRequest
@@ -30,6 +31,8 @@ import com.pim.core.settings.PimServerEndpoints
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,6 +45,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+import retrofit2.HttpException
 
 data class NoteOrganizationState(
     val loaded: Boolean = false,
@@ -80,6 +84,9 @@ private data class PendingOrganizationOperation(
     val requestId: String,
     val expectedRevision: String? = null,
 )
+
+@Serializable
+private data class PendingFolderCreation(val folderId: String)
 
 /**
  * Account-scoped note organization. The server owns folders, tags and lifecycle state.
@@ -285,10 +292,32 @@ class NoteOrganizationRepository @Inject constructor(
     }
 
     suspend fun createFolder(name: String, parentFolderId: String?) = mutate("正在新建文件夹") { api, expected ->
-        val response = api.createNativeNoteFolder(CreateNativeNoteFolderRequest(name = name.trim(), parentFolderId = parentFolderId))
-        requireResponse(response.code, response.message)
+        val normalizedName = name.trim()
+        if (normalizedName.isEmpty()) throw IOException("文件夹名称不能为空")
+        val key = folderCreationKey(expected, parentFolderId, normalizedName)
+        val pending = operations.readFolderCreation(key)
+        val folderId = pending?.folderId ?: UUID.randomUUID().toString()
+        if (pending == null) operations.writeFolderCreation(key, PendingFolderCreation(folderId))
+        val response = try {
+            api.createNativeNoteFolder(
+                CreateNativeNoteFolderRequest(
+                    folderId = folderId,
+                    name = normalizedName,
+                    parentFolderId = parentFolderId,
+                ),
+            )
+        } catch (error: HttpException) {
+            if (error.code() in setOf(400, 404, 409)) operations.clear(key)
+            throw error
+        }
+        if (response.code != 0) {
+            operations.clear(key)
+            requireResponse(response.code, response.message)
+        }
+        val data = response.data ?: throw IOException("新建文件夹响应缺少内容")
+        operations.clear(key)
         checkCurrent(expected)
-        response.data ?: throw IOException("新建文件夹响应缺少内容")
+        data
     }
 
     suspend fun renameFolder(folderId: String, name: String) = mutate("正在重命名文件夹") { api, expected ->
@@ -747,6 +776,18 @@ class NoteOrganizationRepository @Inject constructor(
         }
     }
 
+    private fun folderCreationKey(expected: Target, parentFolderId: String?, name: String): String {
+        val identity = listOf(
+            expected.binding.serverIdentity,
+            expected.binding.ownerId,
+            parentFolderId.orEmpty(),
+            name.lowercase(Locale.ROOT),
+        ).joinToString("\u0000")
+        val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+        val encoded = Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        return "create-folder:" + encoded
+    }
+
     private suspend fun refreshRecycleBinUnlocked(expected: Target) {
         val api = clients.recycleBinApiService(expected.binding)
         val items = mutableListOf<UnifiedRecycleBinItemDto>()
@@ -822,10 +863,27 @@ class NoteOrganizationRepository @Inject constructor(
             preferences.getString(key, null)?.let { value -> runCatching { json.decodeFromString<PendingOrganizationOperation>(value) }.getOrNull() }
 
         @Synchronized fun write(key: String, operation: PendingOrganizationOperation) {
-            preferences.edit().putString(key, json.encodeToString(operation)).commit()
+            if (!preferences.edit().putString(key, json.encodeToString(operation)).commit()) {
+                throw IOException("无法保存笔记操作重试凭证")
+            }
         }
 
-        @Synchronized fun clear(key: String) { preferences.edit().remove(key).commit() }
+        @Synchronized fun readFolderCreation(key: String): PendingFolderCreation? =
+            preferences.getString(key, null)?.let { value ->
+                runCatching { json.decodeFromString<PendingFolderCreation>(value) }.getOrNull()
+            }
+
+        @Synchronized fun writeFolderCreation(key: String, operation: PendingFolderCreation) {
+            if (!preferences.edit().putString(key, json.encodeToString(operation)).commit()) {
+                throw IOException("无法保存文件夹创建重试凭证")
+            }
+        }
+
+        @Synchronized fun clear(key: String) {
+            if (!preferences.edit().remove(key).commit()) {
+                throw IOException("无法清除已完成笔记操作的重试凭证")
+            }
+        }
 
         @Synchronized fun pendingRecycleNoteIds(): List<String> =
             preferences.all.keys

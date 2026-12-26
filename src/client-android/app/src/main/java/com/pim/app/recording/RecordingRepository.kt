@@ -72,6 +72,8 @@ class RecordingRepository internal constructor(
             problem = null,
             peaks = emptyList(),
             autoResumed = false,
+            storageNotice = null,
+            storageNoticeNoteId = null,
         )
         val format = if (opusEncoderFactory != null) RecordingFormat.Opus else RecordingFormat.Wav
         engine = RecordingEngine(
@@ -144,6 +146,8 @@ class RecordingRepository internal constructor(
             problem = null,
             peaks = emptyList(),
             autoResumed = false,
+            storageNotice = null,
+            storageNoticeNoteId = null,
         )
     }
 
@@ -176,12 +180,18 @@ class RecordingRepository internal constructor(
     }
 
     @Synchronized
-    internal fun report(problem: RecordingProblem) {
+    internal fun report(
+        problem: RecordingProblem,
+        storageNotice: RecordingStorageNotice? = null,
+        storageNoticeNoteId: String? = null,
+    ) {
         mutableState.value = state.value.copy(
             preparing = false,
             problem = problem,
             peaks = emptyList(),
             autoResumed = false,
+            storageNotice = storageNotice,
+            storageNoticeNoteId = storageNoticeNoteId,
         )
     }
 

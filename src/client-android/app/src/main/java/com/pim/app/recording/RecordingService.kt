@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.pim.app.notes.NoteMaterialSaveCoordinator
 import dagger.hilt.android.AndroidEntryPoint
@@ -53,7 +54,13 @@ class RecordingService : Service() {
                 !RecordingStoragePolicy.canContinue(available)
             }
             if (storageBlocked) {
-                repository.report(RecordingProblem.Storage); stopSelf(); return START_NOT_STICKY
+                repository.report(
+                    RecordingProblem.Storage,
+                    RecordingStorageNotice(available),
+                    intent?.getStringExtra(RecordingController.NOTE),
+                )
+                stopSelf()
+                return START_NOT_STICKY
             }
             RecordingNotifications.createChannel(this)
             try {
@@ -115,6 +122,7 @@ class RecordingService : Service() {
                         commands.trySend(Command(INPUT_LOST, inputSession.id, inputToken))
                     }
                 } catch (error: Exception) {
+                    Log.w(TAG, "recording input open failed: ${error.javaClass.simpleName}")
                     failure = RecordingStoragePolicy.problemFor(error); null
                 }
                 if (opened != null) {
@@ -122,6 +130,7 @@ class RecordingService : Service() {
                         opened.start()
                         input = opened
                     } catch (error: Exception) {
+                        Log.w(TAG, "recording input start failed: ${error.javaClass.simpleName}")
                         try { opened.close() } catch (_: Exception) {}
                         failure = RecordingStoragePolicy.problemFor(error)
                         input = null
@@ -143,11 +152,23 @@ class RecordingService : Service() {
                         repository.continueAfterInterruption(automatic = automaticContinue)
                         pendingContinue = false
                         resumed = automaticContinue
+                        if (automaticContinue) {
+                            Log.i(TAG, "recording automatic recovery succeeded")
+                        }
                         automaticContinue = false
                         failure = null
                         lastNotification = 0
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
+                        Log.e(
+                            TAG,
+                            "recording automatic recovery failed while opening the next segment: ${error.javaClass.simpleName}",
+                        )
                         failure = RecordingProblem.Storage
+                        repository.report(
+                            RecordingProblem.Storage,
+                            RecordingStorageNotice(noBackupFilesDir.usableSpace),
+                            repository.state.value.session?.noteId,
+                        )
                         try { input?.close() } catch (_: Exception) {}
                         input = null
                         break@capture
@@ -167,7 +188,11 @@ class RecordingService : Service() {
                         val session = checkNotNull(repository.state.value.session)
                         if (command.action == INPUT_LOST && command.inputToken !== inputToken) continue@recording
                         if (command.action == INPUT_LOST && session.phase == RecordingPhase.Paused) continue@recording
-                        if (command.action == INPUT_LOST) { failure = RecordingProblem.Silenced; break@recording }
+                        if (command.action == INPUT_LOST) {
+                            Log.w(TAG, "recording input was silenced; automatic recovery may be attempted")
+                            failure = RecordingProblem.Silenced
+                            break@recording
+                        }
                         // Old notification actions must never control a later recording.
                         if (command.sessionId != session.id) continue@recording
                         when (command.action) {
@@ -185,17 +210,29 @@ class RecordingService : Service() {
                                     repository.pause()
                                     if (wake.isHeld) wake.release()
                                 } catch (error: Exception) {
+                                    Log.w(TAG, "recording pause failed: ${error.javaClass.simpleName}")
                                     failure = RecordingStoragePolicy.problemFor(error)
                                     break@recording
                                 }
                             }
                             RecordingController.RESUME -> if (session.phase == RecordingPhase.Paused) {
+                                val available = noBackupFilesDir.usableSpace
+                                if (!RecordingStoragePolicy.canContinue(available)) {
+                                    repository.report(
+                                        RecordingProblem.Storage,
+                                        RecordingStorageNotice(available),
+                                        session.noteId,
+                                    )
+                                    failure = RecordingProblem.Storage
+                                    break@recording
+                                }
                                 try {
                                     repository.resume()
                                     active.start()
                                     wake.acquire()
                                     lastInput = SystemClock.elapsedRealtime()
                                 } catch (error: Exception) {
+                                    Log.w(TAG, "recording resume failed: ${error.javaClass.simpleName}")
                                     failure = RecordingStoragePolicy.problemFor(error)
                                     break@recording
                                 }
@@ -215,22 +252,28 @@ class RecordingService : Service() {
                                 failure = blocked
                                 break@recording
                             }
-                            if (!RecordingStoragePolicy.canContinue(noBackupFilesDir.usableSpace)) {
-                                failure = RecordingProblem.Storage; break@recording
-                            }
                         }
                         val count = try {
                             active.read(buffer)
-                        } catch (_: Exception) {
+                        } catch (error: Exception) {
+                            Log.w(
+                                TAG,
+                                "recording input read failed: ${error.javaClass.simpleName}; automatic recovery may be attempted",
+                            )
                             failure = RecordingProblem.Input
                             break@recording
                         }
-                        if (count < 0) { failure = RecordingProblem.Input; break@recording }
+                        if (count < 0) {
+                            Log.w(TAG, "recording input returned end-of-stream; automatic recovery may be attempted")
+                            failure = RecordingProblem.Input
+                            break@recording
+                        }
                         if (count > 0) {
                             try { repository.append(buffer, count) }
                             catch (error: Exception) { failure = RecordingStoragePolicy.problemFor(error); break@recording }
                             lastInput = SystemClock.elapsedRealtime()
                         } else if (SystemClock.elapsedRealtime() - lastInput > 5000) {
+                            Log.w(TAG, "recording input produced no samples for 5 seconds; automatic recovery may be attempted")
                             failure = RecordingProblem.Input; break@recording
                         } else delay(10)
                     }
@@ -275,19 +318,31 @@ class RecordingService : Service() {
 
     private fun resumeAfterInterruption(problem: RecordingProblem?, attempted: Boolean): Boolean {
         if (problem == null) return false
-        return RecordingRecoveryPolicy.shouldRetry(
+        val permissions = RecordingPermissionsInspector.inspect(this)
+        val storageAvailable = RecordingStoragePolicy.canContinue(noBackupFilesDir.usableSpace)
+        val shouldRetry = RecordingRecoveryPolicy.shouldRetry(
             problem = problem,
             automaticAttempts = if (attempted) 1 else 0,
-            permissions = RecordingPermissionsInspector.inspect(this),
-            storageAvailable = RecordingStoragePolicy.canContinue(noBackupFilesDir.usableSpace),
+            permissions = permissions,
+            storageAvailable = storageAvailable,
         )
+        if (shouldRetry) {
+            Log.i(TAG, "recording automatic recovery attempt scheduled: cause=${problem.name}")
+        } else {
+            Log.w(
+                TAG,
+                "recording automatic recovery stopped: cause=${problem.name}, attempts=${if (attempted) 1 else 0}, " +
+                    "microphone=${permissions.microphoneGranted}, notifications=${permissions.notificationsReady}, " +
+                    "storageAvailable=$storageAvailable",
+            )
+        }
+        return shouldRetry
     }
 
     private fun interruptionReason(problem: RecordingProblem?): RecordingProblem? {
         if (problem == null) return null
         if (problem != RecordingProblem.Input && problem != RecordingProblem.Silenced) return problem
         RecordingPermissionsInspector.inspect(this).startProblem()?.let { return it }
-        if (!RecordingStoragePolicy.canContinue(noBackupFilesDir.usableSpace)) return RecordingProblem.Storage
         return problem
     }
 
@@ -312,5 +367,8 @@ class RecordingService : Service() {
         val endSignalCommitted: Boolean = true,
     )
 
-    companion object { private const val INPUT_LOST = "input-silenced" }
+    companion object {
+        private const val INPUT_LOST = "input-silenced"
+        private const val TAG = "PimRecording"
+    }
 }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +50,8 @@ class NativeNotesActivity : ComponentActivity() {
     private val recordingRequests = RecordingRequestGate()
     private var restoredPermissionWait = false
     private var recordingPermissions by mutableStateOf(RecordingPermissions())
+    private var storageNotice by mutableStateOf<RecordingStorageNotice?>(null)
+    private var storageNoticeNoteId by mutableStateOf<String?>(null)
     private var exportSnapshot: NoteDocument? = null
     private var inkExportSnapshot: NoteDocument? = null
     private var inkExportBlockId: String? = null
@@ -58,6 +61,7 @@ class NativeNotesActivity : ComponentActivity() {
     private var cameraUri: Uri? = null
     private var syncedPlaybackJob: Job? = null
     private var localPlaybackUse: AutoCloseable? = null
+    private var playbackMediaSession: RecordingPlaybackMediaSession? = null
     private val recordingPlayback = RecordingPlaybackController(
         transportFactory = { listener -> MediaPlayerRecordingPlaybackTransport(listener) },
     )
@@ -157,6 +161,7 @@ class NativeNotesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        playbackMediaSession = RecordingPlaybackMediaSession(this, recordingPlayback)
         restorePreparedInkExport(savedInstanceState)
         restorePendingRecordingRequest(savedInstanceState)
         refreshRecordingPermissions()
@@ -171,6 +176,9 @@ class NativeNotesActivity : ComponentActivity() {
             val notes by model.notes.state.collectAsStateWithLifecycle()
             val recording by model.recordings.state.collectAsStateWithLifecycle()
             val playback by recordingPlayback.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                recordingPlayback.state.collect { playbackMediaSession?.publish(it) }
+            }
             val selected by model.selectedId.collectAsStateWithLifecycle()
             val searchTarget by model.searchTarget.collectAsStateWithLifecycle()
             val message by model.message.collectAsStateWithLifecycle()
@@ -435,6 +443,9 @@ class NativeNotesActivity : ComponentActivity() {
                     legacyMigrationActions = legacyMigrationActions,
                     onRequestRecordingPermissions = { model.selectedId.value?.let { requestRecording(it) } },
                     onOpenRecordingSettings = ::openRecordingSettings,
+                    storageNotice = storageNotice?.takeIf { storageNoticeNoteId == selected }
+                        ?: recording.storageNotice?.takeIf { recording.storageNoticeNoteId == selected },
+                    onOpenStorageManagement = ::openStorageManagement,
                     onReloadUploads = model::retryUploadsLoad,
                     onRetryLibraryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
                     onRefreshLibrary = model::refreshLibrary,
@@ -493,10 +504,12 @@ class NativeNotesActivity : ComponentActivity() {
         inkExportPersistedRevision?.let { outState.putLong(EXPORT_INK_REVISION, it) }
         super.onSaveInstanceState(outState)
     }
-    override fun onStop() { stopPlayback(); super.onStop() }
+    override fun onStop() { super.onStop() }
     override fun onDestroy() {
         if (isFinishing) recordingRequests.cancel()
         recordingPlayback.stop()
+        playbackMediaSession?.release()
+        playbackMediaSession = null
         NativeNotesCallbackMarker.clearIf(this)
         super.onDestroy()
     }
@@ -589,9 +602,21 @@ class NativeNotesActivity : ComponentActivity() {
         val current = RecordingPermissionsInspector.inspect(this)
         recordingPermissions = current
         if (!current.canStart) { model.tell(current.message); return }
-        val problem = if (continuingSession == null) RecordingController.start(this, id)
-            else RecordingController.continueInterrupted(this, continuingSession.id)
-        problem?.let { model.tell(it.message) }
+        storageNotice = null
+        storageNoticeNoteId = null
+        val availableBytes = noBackupFilesDir.usableSpace
+        val problem = if (continuingSession == null) RecordingController.start(this, id, availableBytes)
+            else RecordingController.continueInterrupted(
+                this,
+                continuingSession.id,
+                availableBytes,
+                noteId = id,
+            )
+        if (problem == RecordingProblem.Storage) {
+            storageNotice = RecordingStorageNotice(availableBytes)
+            storageNoticeNoteId = id
+        }
+        problem?.let { if (it != RecordingProblem.Storage) model.tell(it.message) }
     }
 
     private fun restorePendingRecordingRequest(savedInstanceState: Bundle?) {
@@ -668,6 +693,18 @@ class NativeNotesActivity : ComponentActivity() {
     private fun openRecordingSettings(setting: RecordingPermissionSetting) {
         try { startActivity(setting.createIntent(this)) }
         catch (_: Exception) { model.tell("没有可用的系统设置页面；请从系统设置打开 PIM 的权限和通知") }
+    }
+
+    private fun openStorageManagement() {
+        val intents = listOf(
+            Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
+            Intent(Settings.ACTION_MANAGE_STORAGE),
+            Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
+        )
+        val opened = intents.any { candidate ->
+            runCatching { startActivity(candidate); true }.getOrDefault(false)
+        }
+        if (!opened) model.tell("没有可用的系统存储管理页面，请从系统设置释放空间后重试")
     }
 
     private fun restorePreparedInkExport(savedInstanceState: Bundle?) {

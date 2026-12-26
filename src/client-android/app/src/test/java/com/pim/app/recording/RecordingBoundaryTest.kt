@@ -299,6 +299,7 @@ class RecordingBoundaryTest {
         val intent = shadowOf(action.actionIntent).savedIntent
         assertEquals(RecordingController.CONTINUE, intent.action)
         assertEquals(session.id, intent.getStringExtra(RecordingController.SESSION))
+        assertEquals(session.noteId, intent.getStringExtra(RecordingController.NOTE))
         assertTrue((notification.flags and Notification.FLAG_ONLY_ALERT_ONCE) != 0)
         assertFalse(notification.extras.toString().contains(session.id))
         assertFalse(notification.extras.toString().contains("private-note-secret"))

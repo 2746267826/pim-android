@@ -21,8 +21,9 @@ class RecordingStoragePolicyTest {
     @Test fun startAndContinueBudgetsKeepTheirExactBoundaries() {
         assertFalse(RecordingStoragePolicy.canStart(RecordingStoragePolicy.MIN_START_BYTES - 1))
         assertTrue(RecordingStoragePolicy.canStart(RecordingStoragePolicy.MIN_START_BYTES))
-        assertFalse(RecordingStoragePolicy.canContinue(RecordingStoragePolicy.MIN_CONTINUE_BYTES - 1))
-        assertTrue(RecordingStoragePolicy.canContinue(RecordingStoragePolicy.MIN_CONTINUE_BYTES))
+        assertEquals(RecordingStoragePolicy.MIN_START_BYTES, RecordingStoragePolicy.MIN_CONTINUE_BYTES)
+        assertFalse(RecordingStoragePolicy.canContinue(RecordingStoragePolicy.MIN_START_BYTES - 1))
+        assertTrue(RecordingStoragePolicy.canContinue(RecordingStoragePolicy.MIN_START_BYTES))
     }
 
     @Test fun permissionAndStorageFailuresRemainDistinct() {

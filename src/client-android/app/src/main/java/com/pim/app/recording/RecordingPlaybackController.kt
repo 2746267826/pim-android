@@ -265,6 +265,12 @@ class RecordingPlaybackController(
         return true
     }
 
+    /** Handles a seek issued by the system media controls for the currently selected recording. */
+    fun seekToCurrent(samples: Long): Boolean {
+        if (!mutableState.value.active) return false
+        return seekActiveTo(samples)
+    }
+
     private fun seekActiveTo(samples: Long): Boolean {
         val current = mutableState.value
         if (!current.active || items.isEmpty() || current.totalSamples <= 0L) return false

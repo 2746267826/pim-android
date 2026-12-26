@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.pim.app.notifications.hasHiddenManualAttentionJobs
@@ -72,6 +73,8 @@ fun NativeNotesScreen(
     searchTarget: NativeNoteSearchTarget? = null,
     onRequestRecordingPermissions: () -> Unit = {},
     onOpenRecordingSettings: (RecordingPermissionSetting) -> Unit = {},
+    storageNotice: RecordingStorageNotice? = null,
+    onOpenStorageManagement: () -> Unit = {},
     artifactOverlay: @Composable () -> Unit = {},
     onContinueRecording: (RecordingSession) -> Unit = {},
     onReloadUploads: () -> Unit = {},
@@ -284,6 +287,18 @@ fun NativeNotesScreen(
                                         }
                                         recording.problem?.takeIf { ownSession != null }?.let {
                                             PimStatusBanner(it.message, PimStatusTone.Error)
+                                        }
+                                        storageNotice?.let { notice ->
+                                            val context = LocalContext.current
+                                            PimStatusBanner(
+                                                "本机可用空间 ${android.text.format.Formatter.formatShortFileSize(context, notice.availableBytes.coerceAtLeast(0L))}，录音至少需要 ${android.text.format.Formatter.formatShortFileSize(context, notice.requiredBytes)}。",
+                                                PimStatusTone.Error,
+                                                Modifier.testTag("recording-storage-too-low"),
+                                            )
+                                            TextButton(
+                                                onClick = onOpenStorageManagement,
+                                                modifier = Modifier.testTag("recording-manage-storage"),
+                                            ) { Text("管理存储") }
                                         }
                                         bodyInterrupted?.takeIf { !ownActive }?.let { interrupted ->
                                             val interruptedDuration = recordingDuration(interrupted.durationMillis)

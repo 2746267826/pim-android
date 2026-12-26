@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.Manifest
+import android.content.Context
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.View
@@ -23,15 +24,28 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestWatcher
 import org.junit.rules.RuleChain
+import org.junit.runner.Description
 import com.pim.app.RequiresDevice
 
 class NativeNotesRichEditorTest {
     private val compose = createAndroidComposeRule<NativeNotesActivity>()
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*(
-        if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-        else arrayOf(Manifest.permission.RECORD_AUDIO)
-    ))).around(compose)
+    private val resetWorkspacePreferences = object : TestWatcher() {
+        override fun starting(description: Description) {
+            InstrumentationRegistry.getInstrumentation().targetContext
+                .getSharedPreferences(NoteWorkspacePreferenceStore.PREFERENCES, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(resetWorkspacePreferences)
+        .around(GrantPermissionRule.grant(*(
+            if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+            else arrayOf(Manifest.permission.RECORD_AUDIO)
+        )))
+        .around(compose)
     private val model get() = compose.activity.model
     private fun note() = model.notes.state.value.documents.getValue(model.selectedId.value!!)
 

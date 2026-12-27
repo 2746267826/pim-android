@@ -288,26 +288,23 @@ class NativeWorkbenchViewModel @Inject constructor(
             try {
                 when (_state.value.section) {
                     NativeWorkbenchSection.Today -> {
-                        val tasks = binding.repository.loadTasks(statuses = NativeTaskStatusFilter.unfinished)
-                        val events = binding.repository.loadEvents(LocalDate.now())
+                        val today = LocalDate.now()
+                        val zoneId = java.time.ZoneId.systemDefault()
+                        val tasks = binding.repository.loadTodayTasks(today, zoneId)
+                        val events = binding.repository.loadEvents(today)
                         val calendars = binding.repository.loadCalendars()
                         var usageError: String? = null
                         val mobileSummary = try {
-                            binding.repository.loadTodayUsage(LocalDate.now())
+                            binding.repository.loadTodayUsage(today)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             usageError = e.workbenchMessage()
                             null
                         }
-                        val today = LocalDate.now()
                         updateIfCurrent(binding) {
                             it.copy(
-                                tasks = todayTasks(
-                                    tasks.items,
-                                    today,
-                                    java.time.ZoneId.systemDefault()
-                                ),
+                                tasks = tasks.items,
                                 taskTotal = tasks.totalCount,
                                 events = events.items,
                                 eventTotal = events.totalCount,
@@ -1620,25 +1617,22 @@ class NativeWorkbenchViewModel @Inject constructor(
         try {
             when (_state.value.section) {
                 NativeWorkbenchSection.Today -> {
-                    val tasks = binding.repository.loadTasks(statuses = NativeTaskStatusFilter.unfinished)
-                    val events = binding.repository.loadEvents(LocalDate.now())
+                    val today = LocalDate.now()
+                    val zoneId = java.time.ZoneId.systemDefault()
+                    val tasks = binding.repository.loadTodayTasks(today, zoneId)
+                    val events = binding.repository.loadEvents(today)
                     var usageError: String? = null
                     val mobileSummary = try {
-                        binding.repository.loadTodayUsage(LocalDate.now())
+                        binding.repository.loadTodayUsage(today)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         usageError = e.workbenchMessage()
                         null
                     }
-                    val today = LocalDate.now()
                     updateIfCurrent(binding) {
                         it.copy(
-                            tasks = todayTasks(
-                                tasks.items,
-                                today,
-                                java.time.ZoneId.systemDefault()
-                            ),
+                            tasks = tasks.items,
                             taskTotal = tasks.totalCount,
                             events = events.items,
                             eventTotal = events.totalCount,

@@ -34,6 +34,7 @@ import java.lang.reflect.Proxy
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -101,6 +102,48 @@ class NativeWorkbenchRepositoryTest {
         assertEquals(2, loaded.totalPages)
         assertEquals(2, loaded.page)
         assertEquals(listOf("task-2", "task-3"), loaded.items.map { it.id })
+    }
+
+    @Test
+    fun todayTaskPreviewContinuesPastTheFirstPageUntilItFindsTodayTasks() = runBlocking {
+        val requestedPages = mutableListOf<Int>()
+        val api = fakeApi { method, args ->
+            check(method == "getTasksPaged")
+            val page = args[9] as Int
+            requestedPages += page
+            val items = if (page == 1) {
+                (1..100).map { index ->
+                    task().copy(id = "task-$index", due = "2026-11-02T12:00:00Z")
+                }
+            } else {
+                listOf(
+                    task().copy(id = "today-due", due = "2026-11-01T12:00:00Z"),
+                    task().copy(id = "today-planned", dtStart = "2026-11-01T08:00:00Z"),
+                )
+            }
+            TaskResponsePagedResultApiResponse(
+                0,
+                TaskResponsePagedResult(
+                    items = items,
+                    page = page,
+                    pageSize = 100,
+                    totalCount = 102,
+                    totalPages = 2,
+                ),
+                "ok",
+                "now",
+            )
+        }
+
+        val loaded = NativeWorkbenchRepository(api).loadTodayTasks(
+            today = LocalDate.of(2026, 11, 1),
+            zoneId = ZoneOffset.UTC,
+        )
+
+        assertEquals(listOf(1, 2), requestedPages)
+        assertEquals(listOf("today-due", "today-planned"), loaded.items.map { it.id })
+        assertEquals(102, loaded.totalCount)
+        assertEquals(2, loaded.totalPages)
     }
 
     @Test

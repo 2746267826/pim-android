@@ -139,6 +139,8 @@ data class RecordingState(
     val initialized: Boolean = false,
     val autoResumed: Boolean = false,
     val recoveryPending: Boolean = false,
+    val storageNotice: RecordingStorageNotice? = null,
+    val storageNoticeNoteId: String? = null,
 ) {
     val active: Boolean get() = session?.active == true
 }

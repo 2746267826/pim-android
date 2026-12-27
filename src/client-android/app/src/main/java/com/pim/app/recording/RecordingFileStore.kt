@@ -665,7 +665,8 @@ class RecordingFileStore(
                 damaged = true
                 return@forEach
             }
-            val pad = PcmRecoveryPad(opusRecoveryPadFile(session.id, chunk))
+            val padFile = opusRecoveryPadFile(session.id, chunk)
+            val pad = PcmRecoveryPad(padFile)
             runCatching { pad.samples }.onFailure {
                 unsealedOpus = true
                 recoveryPadReadFailed = true
@@ -689,7 +690,13 @@ class RecordingFileStore(
             }.getOrElse { false }
             if (!recoveredThroughCheckpoint) {
                 unsealedOpus = true
-                val checkpointSamples = checkpoint?.pcmSamples ?: chunk.samples
+                val padStartSample = if (padFile.isFile) {
+                    runCatching { pad.startSample }.getOrNull()
+                } else {
+                    null
+                }
+                val checkpointSamples = checkpoint?.pcmSamples ?:
+                    if (padStartSample == 0L) 0L else chunk.samples
                 if (found.none { it.fileName == baseName }) found += chunk.copy(samples = checkpointSamples)
             }
         }

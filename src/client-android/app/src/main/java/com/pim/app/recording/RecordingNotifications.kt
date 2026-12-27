@@ -79,7 +79,16 @@ internal object RecordingNotifications {
                 actions(context, activeSession).forEach { (label, intent) -> builder.addAction(0, label, intent) }
             } else if (interruptedTarget != null) {
                 builder.addAction(0, "继续本次录音", PendingIntent.getForegroundService(
-                    context, 82013, RecordingController.intent(context, RecordingController.CONTINUE, interruptedTarget.id), FLAGS))
+                    context,
+                    82013,
+                    RecordingController.intent(
+                        context,
+                        RecordingController.CONTINUE,
+                        interruptedTarget.id,
+                        interruptedTarget.noteId,
+                    ),
+                    FLAGS,
+                ))
             }
             return builder.build()
         }

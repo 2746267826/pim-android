@@ -397,6 +397,45 @@ class C12OpusOggTest {
         }
     }
 
+    @Test fun productionRepositoryRecoversAnOpusCaptureThatDiedBeforeItsFirstCheckpoint() {
+        val store = RecordingFileStore(folder.root)
+        val session = store.create(100)
+        val source = RecordingChunk(1, 1, format = RecordingFormat.Opus)
+        val writer = C12OpusOggChunkWriter(
+            audioFile = store.audioFile(session.id, source),
+            checkpointFile = store.opusCheckpointFile(session.id, source),
+            pad = PcmRecoveryPad(store.opusRecoveryPadFile(session.id, source)),
+            encoder = FakeEncoder(),
+            segment = source.segment,
+            index = source.index,
+            serialNumber = 18,
+        )
+        val input = shortArrayOf(7, -11, 19, -23)
+        writer.append(input, 0, input.size)
+        writer.close()
+        store.save(
+            session.copy(
+                phase = RecordingPhase.Interrupted,
+                problem = RecordingProblem.ProcessEnded,
+                chunks = listOf(source.copy(samples = input.size.toLong())),
+                recoveryPcmSamples = 0L,
+                recoveryPcmSegment = null,
+            ),
+        )
+
+        val repository = RecordingRepository(store) { FakeEncoder() }
+        repository.initialize()
+
+        val recovered = repository.state.value.archives.single().session!!
+        assertEquals(RecordingProblem.ProcessEnded, recovered.problem)
+        assertEquals(input.size.toLong(), recovered.samples)
+        assertEquals(1, recovered.chunks.size)
+        assertEquals(input.size.toLong(), recovered.chunks.single().samples)
+        assertEquals(0L, recovered.recoveryPcmSamples)
+        assertFalse(store.hasUnresolvedOpusRecovery(recovered.id))
+        OpusOggFile.validate(store.audioFile(recovered.id, recovered.chunks.single()), recovered.chunks.single())
+    }
+
     @Test fun sealedSourceChunkCommitsItsPendingTailBeforeTheManifestReplacement() {
         val store = RecordingFileStore(folder.root)
         val session = store.create(100)

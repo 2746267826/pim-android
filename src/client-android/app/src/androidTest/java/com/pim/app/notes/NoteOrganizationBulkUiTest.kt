@@ -1,7 +1,5 @@
 package com.pim.app.notes
 
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -107,6 +105,43 @@ class NoteOrganizationBulkUiTest {
     }
 
     @Test
+    fun favoriteListShowsMarkerAndSendsSparsePinAndFavoriteUpdates() {
+        val noteId = "00000000-0000-0000-0000-000000000106"
+        val markerUpdates = mutableListOf<Triple<String, Boolean?, Boolean?>>()
+        compose.setContent {
+            PimTheme {
+                NoteOrganizationPanel(
+                    state = NoteOrganizationState(
+                        favoritesLoaded = true,
+                        favoritesItems = listOf(organizationItem(noteId).copy(isFavorite = true)),
+                    ),
+                    busy = false,
+                    actions = NoteOrganizationActions(
+                        setMarkers = { id, isPinned, isFavorite ->
+                            markerUpdates += Triple(id, isPinned, isFavorite)
+                        },
+                    ),
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-favorites-open").performClick()
+        compose.onNodeWithText("批量选择测试").assertExists()
+        compose.onNodeWithText("收藏", substring = true).assertExists()
+        compose.onNodeWithText("更多").performClick()
+        compose.onNodeWithText("置顶").performClick()
+        compose.onNodeWithText("更多").performClick()
+        compose.onNodeWithText("取消收藏").performClick()
+
+        compose.runOnIdle {
+            assertEquals(
+                listOf(Triple(noteId, true, null), Triple(noteId, null, false)),
+                markerUpdates,
+            )
+        }
+    }
+
+    @Test
     fun unresolvedAttemptOffersReceiptQueryAndBlocksASecondExecute() {
         val noteId = "00000000-0000-0000-0000-000000000103"
         compose.setContent {
@@ -114,6 +149,7 @@ class NoteOrganizationBulkUiTest {
                 NoteOrganizationPanel(
                     state = NoteOrganizationState(loaded = true),
                     busy = false,
+                    actions = NoteOrganizationActions(),
                     bulk = NoteBulkState(
                         selection = listOf(NativeNoteBulkItem(kind = "note", id = noteId)),
                         selectionMode = true,

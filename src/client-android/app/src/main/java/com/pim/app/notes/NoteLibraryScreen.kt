@@ -589,6 +589,7 @@ internal fun NoteLibraryScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CloudNoteLibraryCard(
     note: CloudNoteEntry,

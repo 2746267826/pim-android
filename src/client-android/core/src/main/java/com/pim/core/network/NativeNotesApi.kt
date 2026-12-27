@@ -8,6 +8,12 @@ import com.pim.core.contract.MoveNativeNoteFolderRequest
 import com.pim.core.contract.MoveNativeNoteToFolderRequest
 import com.pim.core.contract.NativeNoteDeletedItemApiResponse
 import com.pim.core.contract.NativeNoteDirectoryPageDtoApiResponse
+import com.pim.core.contract.NativeNoteBulkExecuteRequest
+import com.pim.core.contract.NativeNoteBulkPreviewRequest
+import com.pim.core.contract.NativeNoteBulkPreviewDtoApiResponse
+import com.pim.core.contract.NativeNoteBulkReceiptDtoApiResponse
+import com.pim.core.contract.NativeNoteBulkScopeRequest
+import com.pim.core.contract.NativeNoteBulkScopeDtoApiResponse
 import com.pim.core.contract.NativeNoteFolderAssignmentDtoApiResponse
 import com.pim.core.contract.NativeNoteFolderDeletePreviewDtoApiResponse
 import com.pim.core.contract.NativeNoteFolderDtoApiResponse
@@ -17,6 +23,8 @@ import com.pim.core.contract.NativeNoteFolderRestorePreviewDtoApiResponse
 import com.pim.core.contract.NativeNoteMcpOperationStatusDtoApiResponse
 import com.pim.core.contract.NativeNoteMcpPageDtoApiResponse
 import com.pim.core.contract.NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse
+import com.pim.core.contract.NativeNoteOrganizationDtoApiResponse
+import com.pim.core.contract.SetNativeNoteMarkersRequest
 import com.pim.core.contract.NativeNoteTagAssignmentDtoApiResponse
 import com.pim.core.contract.NativeNoteTagDtoApiResponse
 import com.pim.core.contract.NativeNoteTagDtoIReadOnlyListApiResponse
@@ -93,6 +101,44 @@ interface NativeNotesApi {
         @Query("sort") sort: String? = null,
         @Query("cursor") cursor: String? = null,
     ): NativeNoteDirectoryPageDtoApiResponse
+
+    @GET("native-notes/favorites")
+    suspend fun listNativeNoteFavorites(
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 50,
+        @Query("sort") sort: String? = null,
+        @Query("cursor") cursor: String? = null,
+    ): NativeNoteDirectoryPageDtoApiResponse
+
+    @PUT("native-notes/{noteId}/markers")
+    suspend fun setNativeNoteMarkers(
+        @Path("noteId") noteId: String,
+        @Body request: SetNativeNoteMarkersRequest,
+    ): NativeNoteOrganizationDtoApiResponse
+
+    @GET("native-notes/{noteId}/organization")
+    suspend fun getNativeNoteOrganization(@Path("noteId") noteId: String): NativeNoteOrganizationDtoApiResponse
+
+    @POST("native-notes/bulk/scope")
+    suspend fun getNativeNoteBulkScope(@Body request: NativeNoteBulkScopeRequest): NativeNoteBulkScopeDtoApiResponse
+
+    @POST("native-notes/bulk/preview")
+    suspend fun previewNativeNoteBulk(@Body request: NativeNoteBulkPreviewRequest): NativeNoteBulkPreviewDtoApiResponse
+
+    @POST("native-notes/bulk/execute")
+    suspend fun executeNativeNoteBulk(@Body request: NativeNoteBulkExecuteRequest): NativeNoteBulkReceiptDtoApiResponse
+
+    @GET("native-notes/bulk/{operationId}/{attemptId}")
+    suspend fun getNativeNoteBulkReceipt(
+        @Path("operationId") operationId: String,
+        @Path("attemptId") attemptId: String,
+    ): NativeNoteBulkReceiptDtoApiResponse
+
+    @POST("native-notes/bulk/{operationId}/{attemptId}/close")
+    suspend fun closeNativeNoteBulkAttempt(
+        @Path("operationId") operationId: String,
+        @Path("attemptId") attemptId: String,
+    ): NativeNoteBulkReceiptDtoApiResponse
 
     @GET("native-notes/folders")
     suspend fun listNativeNoteFolders(): NativeNoteFolderDtoIReadOnlyListApiResponse

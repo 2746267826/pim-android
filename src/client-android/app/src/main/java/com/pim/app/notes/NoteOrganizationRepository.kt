@@ -15,12 +15,14 @@ import com.pim.core.contract.NativeNoteFolderRecycleDto
 import com.pim.core.contract.NativeNoteFolderRestorePreviewDto
 import com.pim.core.contract.NativeNoteMcpNoteSummaryDto
 import com.pim.core.contract.NativeNoteMcpRecycleRequest
+import com.pim.core.contract.NativeNoteOrganizationDto
 import com.pim.core.contract.NativeNoteTagDto
 import com.pim.core.contract.NativeNoteTagRestorePreviewDto
 import com.pim.core.contract.RenameNativeNoteFolderRequest
 import com.pim.core.contract.RenameNativeNoteTagRequest
 import com.pim.core.contract.RestoreNativeNoteFolderRequest
 import com.pim.core.contract.SetNativeNoteTagsRequest
+import com.pim.core.contract.SetNativeNoteMarkersRequest
 import com.pim.core.contract.UnifiedRecycleBinItemDto
 import com.pim.core.contract.UnifiedRecycleBinRestoreItem
 import com.pim.core.contract.UnifiedRecycleBinRestoreResultDto
@@ -52,10 +54,18 @@ data class NoteOrganizationState(
     val loading: Boolean = false,
     val folderId: String? = null,
     val includeDescendants: Boolean = false,
+    val directorySort: String = "recent-edited",
+    val favoritesSort: String = "recent-edited",
+    val tagSort: String = "recent-edited",
     val folders: List<NativeNoteFolderDto> = emptyList(),
     val path: List<NativeNoteFolderPathSegmentDto> = emptyList(),
     val items: List<NativeNoteDirectoryItemDto> = emptyList(),
     val total: Int = 0,
+    val favoritesItems: List<NativeNoteDirectoryItemDto> = emptyList(),
+    val favoritesTotal: Int = 0,
+    val favoritesLoading: Boolean = false,
+    val favoritesLoaded: Boolean = false,
+    val favoritesFailure: String? = null,
     val tags: List<NativeNoteTagDto> = emptyList(),
     val tagsLoaded: Boolean = false,
     val selectedTagId: String? = null,
@@ -150,8 +160,13 @@ class NoteOrganizationRepository @Inject constructor(
         result
     }.getOrNull()
 
-    suspend fun refresh(folderId: String? = state.value.folderId, includeDescendants: Boolean = state.value.includeDescendants) =
+    suspend fun refresh(
+        folderId: String? = state.value.folderId,
+        includeDescendants: Boolean = state.value.includeDescendants,
+        sort: String = state.value.directorySort,
+    ) =
         withContext(Dispatchers.IO) {
+            require(sort == "recent-edited" || sort == "recent-created")
             mutex.withLock {
                 val expected = target() ?: run {
                     failRead("请登录后读取笔记目录")
@@ -159,12 +174,13 @@ class NoteOrganizationRepository @Inject constructor(
                 }
                 mutableState.value = state.value.copy(loading = true, failure = null)
                 try {
-                    val snapshot = readDirectorySnapshot(expected, folderId, includeDescendants)
+                    val snapshot = readDirectorySnapshot(expected, folderId, includeDescendants, sort)
                     mutableState.value = state.value.copy(
                         loaded = true,
                         loading = false,
                         folderId = folderId,
                         includeDescendants = includeDescendants,
+                        directorySort = sort,
                         folders = snapshot.folders,
                         path = snapshot.path,
                         items = snapshot.items,
@@ -179,10 +195,126 @@ class NoteOrganizationRepository @Inject constructor(
             }
         }
 
+    suspend fun refreshFavorites(sort: String = state.value.favoritesSort) = withContext(Dispatchers.IO) {
+        require(sort == "recent-edited" || sort == "recent-created")
+        mutex.withLock {
+            val expected = target() ?: run {
+                mutableState.value = state.value.copy(favoritesLoading = false, favoritesFailure = "请登录后读取收藏")
+                return@withLock
+            }
+            mutableState.value = state.value.copy(favoritesLoading = true, favoritesFailure = null)
+            try {
+                refreshFavoritesUnlocked(expected, sort)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                mutableState.value = state.value.copy(
+                    favoritesLoading = false,
+                    favoritesFailure = organizationErrorText(error),
+                )
+            }
+        }
+    }
+
+    private suspend fun refreshFavoritesUnlocked(expected: Target, sort: String = state.value.favoritesSort) {
+        val api = clients.noteUploadApiService(expected.binding)
+        val items = mutableListOf<NativeNoteDirectoryItemDto>()
+        var offset = 0
+        var total = 0
+        var cursor: String? = null
+        do {
+            checkCurrent(expected)
+            val response = api.listNativeNoteFavorites(
+                offset = offset,
+                limit = DIRECTORY_PAGE_SIZE,
+                sort = sort,
+                cursor = cursor,
+            )
+            requireResponse(response.code, response.message)
+            val data = response.data ?: throw IOException("收藏响应缺少内容")
+            total = data.total
+            items += data.items
+            offset += data.items.size
+            require(data.items.size <= DIRECTORY_PAGE_SIZE && items.size <= MAX_DIRECTORY_ITEMS) {
+                "收藏分页响应超出安全范围"
+            }
+            if (data.items.isEmpty() && offset < total) throw IOException("收藏分页没有继续返回内容")
+            val nextCursor = data.nextCursor
+            if (nextCursor != null && nextCursor == cursor && data.items.isNotEmpty()) {
+                throw IOException("收藏分页游标没有前进")
+            }
+            cursor = nextCursor
+        } while (offset < total)
+        checkCurrent(expected)
+        mutableState.value = state.value.copy(
+            favoritesItems = items,
+            favoritesTotal = total,
+            favoritesSort = sort,
+            favoritesLoading = false,
+            favoritesLoaded = true,
+            favoritesFailure = null,
+        )
+    }
+
+    suspend fun setMarkers(noteId: String, isPinned: Boolean? = null, isFavorite: Boolean? = null): NativeNoteOrganizationDto =
+        withContext(Dispatchers.IO) {
+            require(isPinned != null || isFavorite != null) { "至少需要更新一种笔记标记" }
+            mutex.withLock {
+                val expected = requireTarget()
+                mutableState.value = state.value.copy(operation = "正在更新笔记标记", operationFailure = null)
+                try {
+                    val response = clients.noteUploadApiService(expected.binding).setNativeNoteMarkers(
+                        noteId,
+                        SetNativeNoteMarkersRequest(isFavorite = isFavorite, isPinned = isPinned),
+                    )
+                    requireResponse(response.code, response.message)
+                    val result = response.data ?: throw IOException("笔记标记响应缺少内容")
+                    if (result.noteId != noteId) throw IOException("笔记标记响应的笔记身份不一致")
+                    checkCurrent(expected)
+                    val applyMarkers: (NativeNoteDirectoryItemDto) -> NativeNoteDirectoryItemDto = { item ->
+                        if (item.noteId == noteId) item.copy(isPinned = result.isPinned, isFavorite = result.isFavorite) else item
+                    }
+                    mutableState.value = state.value.copy(
+                        items = state.value.items.map(applyMarkers),
+                        tagItems = state.value.tagItems.map(applyMarkers),
+                        favoritesItems = state.value.favoritesItems.mapNotNull { item ->
+                            if (item.noteId != noteId) item
+                            else if (result.isFavorite) applyMarkers(item) else null
+                        },
+                    )
+                    val directoryFailure = refreshAfterOperation(expected)
+                    val favoritesFailure = if (state.value.favoritesLoaded) {
+                        try {
+                            refreshFavoritesUnlocked(expected)
+                            null
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            organizationErrorText(error)
+                        }
+                    } else null
+                    mutableState.value = state.value.copy(
+                        operation = null,
+                        operationFailure = listOfNotNull(
+                            directoryFailure?.let { "目录刷新失败：$it" },
+                            favoritesFailure?.let { "收藏刷新失败：$it" },
+                        ).takeIf { it.isNotEmpty() }?.joinToString("；")?.let { "标记已保存，但$it，请重试刷新" },
+                    )
+                    result
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    failOperation(organizationErrorText(error))
+                    throw error
+                }
+            }
+        }
+
     private suspend fun readDirectorySnapshot(
         expected: Target,
         folderId: String?,
         includeDescendants: Boolean,
+        sort: String,
     ): DirectorySnapshot {
         val api = clients.noteUploadApiService(expected.binding)
         val foldersResponse = api.listNativeNoteFolders()
@@ -198,7 +330,7 @@ class NoteOrganizationRepository @Inject constructor(
                 includeDescendants = includeDescendants,
                 offset = offset,
                 limit = DIRECTORY_PAGE_SIZE,
-                sort = "recent-edited",
+                sort = sort,
                 cursor = cursor,
             )
             requireResponse(response.code, response.message)
@@ -221,7 +353,7 @@ class NoteOrganizationRepository @Inject constructor(
             includeDescendants = includeDescendants,
             offset = 0,
             limit = 1,
-            sort = "recent-edited",
+            sort = sort,
         )
         requireResponse(latest.code, latest.message)
         val latestData = latest.data ?: throw IOException("目录响应缺少路径")
@@ -261,7 +393,8 @@ class NoteOrganizationRepository @Inject constructor(
         )
     }
 
-    suspend fun browseTag(tagId: String) = withContext(Dispatchers.IO) {
+    suspend fun browseTag(tagId: String, sort: String = state.value.tagSort) = withContext(Dispatchers.IO) {
+        require(sort == "recent-edited" || sort == "recent-created")
         mutex.withLock {
             val expected = target() ?: run {
                 failRead("请登录后浏览标签")
@@ -279,7 +412,7 @@ class NoteOrganizationRepository @Inject constructor(
                         tagId = tagId,
                         offset = offset,
                         limit = TAG_PAGE_SIZE,
-                        sort = "recent-edited",
+                        sort = sort,
                         cursor = cursor,
                     )
                     requireResponse(response.code, response.message)
@@ -299,7 +432,7 @@ class NoteOrganizationRepository @Inject constructor(
                 } while (offset < total)
                 checkCurrent(expected)
                 mutableState.value = state.value.copy(
-                    selectedTagId = tagId, tagItems = items, failure = null,
+                    selectedTagId = tagId, tagItems = items, tagSort = sort, failure = null,
                 )
             } catch (error: CancellationException) {
                 throw error
@@ -882,11 +1015,12 @@ class NoteOrganizationRepository @Inject constructor(
     private suspend fun refreshUnlocked(expected: Target) {
         val currentFolder = state.value.folderId
         val currentDescendants = state.value.includeDescendants
-        val snapshot = readDirectorySnapshot(expected, currentFolder, currentDescendants)
+        val currentSort = state.value.directorySort
+        val snapshot = readDirectorySnapshot(expected, currentFolder, currentDescendants, currentSort)
         checkCurrent(expected)
         mutableState.value = state.value.copy(
             loaded = true, loading = false, folders = snapshot.folders,
-            path = snapshot.path, items = snapshot.items, total = snapshot.total, failure = null,
+            path = snapshot.path, items = snapshot.items, total = snapshot.total, directorySort = currentSort, failure = null,
         )
     }
 

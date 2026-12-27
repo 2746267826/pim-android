@@ -7,6 +7,7 @@ import com.pim.app.recording.RecordingRepository
 import com.pim.app.status.NetworkAvailability
 import com.pim.app.status.NetworkStatusProvider
 import com.pim.core.contract.NoteAsrDestinationDto
+import com.pim.core.contract.NativeNoteBulkScopeRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -44,6 +45,7 @@ class NotesViewModel @Inject constructor(
     val cloudNotes: CloudNoteRepository,
     val noteSearch: NoteSearchRepository,
     val organization: NoteOrganizationRepository,
+    val noteBulk: NoteBulkRepository,
     networkStatus: NetworkStatusProvider,
     private val searchBindings: NoteSearchBindingStore,
     private val localSearch: NoteLocalSearchRepository,
@@ -83,6 +85,7 @@ class NotesViewModel @Inject constructor(
     val legacyQuickNoteMigrationState = legacyQuickNoteMigration.state
     val cloudNotesState = cloudNotes.state
     val organizationState = organization.state
+    val noteBulkState = noteBulk.state
     private var noteSearchGeneration = noteSearch.sessionIdentityChanges.value
     private val mutableNoteSearch = MutableStateFlow(NoteSearchUiState(sessionGeneration = noteSearchGeneration))
     val noteSearchState = mutableNoteSearch.asStateFlow()
@@ -104,9 +107,17 @@ class NotesViewModel @Inject constructor(
         }
         viewModelScope.launch {
             networkAvailability.collect { availability ->
+                noteBulk.loadForCurrentAccount()
                 if (availability != NetworkAvailability.Unavailable) {
                     organization.reconcilePendingOperations()
+                    noteBulk.reconcilePendingAttempt()
                 }
+            }
+        }
+        viewModelScope.launch {
+            noteSearch.sessionIdentityChanges.collect {
+                noteBulk.loadForCurrentAccount()
+                if (networkAvailability.value != NetworkAvailability.Unavailable) noteBulk.reconcilePendingAttempt()
             }
         }
         viewModelScope.launch {
@@ -125,31 +136,145 @@ class NotesViewModel @Inject constructor(
         viewModelScope.launch { organization.refresh() }
     }
 
+    fun refreshOrganizationFavorites() {
+        viewModelScope.launch { organization.refreshFavorites() }
+    }
+
+    fun setOrganizationDirectorySort(sort: String) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        val current = organization.state.value
+        viewModelScope.launch { organization.refresh(current.folderId, current.includeDescendants, sort) }
+    }
+
+    fun setOrganizationFavoritesSort(sort: String) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch { organization.refreshFavorites(sort) }
+    }
+
+    fun setOrganizationTagSort(sort: String) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        organization.state.value.selectedTagId?.let { tagId ->
+            viewModelScope.launch { organization.browseTag(tagId, sort) }
+        }
+    }
+
+    fun setOrganizationMarkers(noteId: String, isPinned: Boolean?, isFavorite: Boolean?) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch {
+            try {
+                val result = organization.setMarkers(noteId, isPinned, isFavorite)
+                val latestSearch = mutableNoteSearch.value
+                mutableNoteSearch.value = latestSearch.copy(items = latestSearch.items.map { hit ->
+                    if (hit.noteId == noteId) hit.copy(isPinned = result.isPinned, isFavorite = result.isFavorite) else hit
+                })
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                tell(organization.state.value.operationFailure ?: "笔记标记保存失败，请重试")
+            }
+        }
+    }
+
+    fun toggleBulkSelection(kind: String, id: String) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch {
+            runCatching { noteBulk.toggle(kind, id) }.onFailure { tell(it.message ?: "无法更新多选清单") }
+        }
+    }
+
+    fun enterBulkSelection() {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch { runCatching { noteBulk.enterSelectionMode() }.onFailure { tell(it.message ?: "无法进入多选") } }
+    }
+
+    fun exitBulkSelection() {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch { runCatching { noteBulk.exitSelectionMode() }.onFailure { tell(it.message ?: "当前批量操作尚未核实") } }
+    }
+
+    fun addBulkScope(scope: String) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        val organization = organization.state.value
+        val search = mutableNoteSearch.value
+        val request = when (scope) {
+            "directory" -> NativeNoteBulkScopeRequest(
+                scope = scope,
+                folderId = organization.folderId,
+                includeDescendants = organization.folderId != null && organization.includeDescendants,
+            )
+            "tag" -> organization.selectedTagId?.let { NativeNoteBulkScopeRequest(scope = scope, tagId = it) }
+                ?: run { tell("请先选择一个标签"); return }
+            "favorites" -> NativeNoteBulkScopeRequest(scope = scope)
+            "search" -> {
+                if (!search.hasSearched || search.query.isBlank()) {
+                    tell("请先完成服务器笔记搜索")
+                    return
+                }
+                val fields = noteSearchFields(search.scopes)
+                if (fields.isEmpty()) {
+                    tell("请至少选择一个服务器笔记搜索范围")
+                    return
+                }
+                NativeNoteBulkScopeRequest(
+                    scope = scope,
+                    q = search.query,
+                    match = search.match.wireValue,
+                    noteFields = fields,
+                )
+            }
+            else -> { tell("批量范围无效"); return }
+        }
+        viewModelScope.launch {
+            runCatching { noteBulk.addScope(request) }.onFailure { tell(it.message ?: "无法读取完整范围") }
+        }
+    }
+
+    fun previewBulk(action: String, targetFolderId: String? = null) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch { runCatching { noteBulk.preview(action, targetFolderId) }.onFailure { tell(it.message ?: "无法读取批量预览") } }
+    }
+
+    fun executeBulkPreview() {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch { noteBulk.executePreview() }
+    }
+
+    fun refreshBulkReceipt() {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch { noteBulk.refreshReceipt() }
+    }
+
+    fun retryFailedBulkItems() {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
+        viewModelScope.launch { runCatching { noteBulk.retryFailedItems() }.onFailure { tell(it.message ?: "无法重试批量项目") } }
+    }
+
     fun openOrganizationFolder(folderId: String?) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             organization.refresh(folderId, folderId != null)
         }
     }
 
     fun setOrganizationDescendants(includeDescendants: Boolean) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             organization.refresh(organization.state.value.folderId, organization.state.value.folderId != null && includeDescendants)
         }
     }
 
     fun refreshOrganizationTags() {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch { organization.refreshTags() }
     }
 
     fun browseOrganizationTag(tagId: String) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch { organization.browseTag(tagId) }
     }
 
     fun createOrganizationFolder(name: String, parentFolderId: String?) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.createFolder(name, parentFolderId) }
                 .onFailure { tell("新建文件夹失败：" + (it.message ?: "请重试")) }
@@ -157,7 +282,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun renameOrganizationFolder(folderId: String, name: String) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.renameFolder(folderId, name) }
                 .onFailure { tell("重命名文件夹失败：" + (it.message ?: "请重试")) }
@@ -165,7 +290,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun moveOrganizationFolder(folderId: String, parentFolderId: String?) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.moveFolder(folderId, parentFolderId) }
                 .onFailure { tell("移动文件夹失败：" + (it.message ?: "请重试")) }
@@ -173,7 +298,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun moveOrganizationNote(noteId: String, folderId: String?) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.moveNote(noteId, folderId) }
                 .onFailure { tell("移动笔记失败：" + (it.message ?: "请重试")) }
@@ -181,7 +306,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun saveOrganizationTags(noteId: String, names: List<String>) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.setTags(noteId, names) }
                 .onFailure { tell("保存标签失败：" + (it.message ?: "请重试")) }
@@ -189,7 +314,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun renameOrganizationTag(tag: com.pim.core.contract.NativeNoteTagDto, name: String) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.renameTag(tag, name) }
                 .onFailure { tell("重命名标签失败：" + (it.message ?: "请重试")) }
@@ -197,7 +322,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun deleteOrganizationTag(tagId: String) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.deleteTag(tagId) }
                 .onFailure { tell("删除标签失败：" + (it.message ?: "请重试")) }
@@ -205,7 +330,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun previewDeleteOrganizationFolder(folderId: String) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.previewDeleteFolder(folderId) }
                 .onFailure { tell("读取文件夹删除范围失败：" + (it.message ?: "请重试")) }
@@ -213,7 +338,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun deleteOrganizationFolder(folderId: String, previewToken: String?) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.deleteFolder(folderId, previewToken) }
                 .onFailure { tell("回收文件夹失败：" + (it.message ?: "请重试")) }
@@ -221,7 +346,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun recycleOrganizationNote(noteId: String) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.recycleNote(noteId) }
                 .onSuccess { tell(it) }
@@ -230,6 +355,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun reconcileOrganizationNoteOperation(noteId: String) {
+        if (networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch { organization.reconcileNoteOperation(noteId) }
     }
 
@@ -238,7 +364,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun previewOrganizationRecycleItem(item: com.pim.core.contract.UnifiedRecycleBinItemDto) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.previewRestoreRecycleItem(item) }
                 .onFailure { tell("读取恢复预览失败：" + (it.message ?: "请重试")) }
@@ -246,7 +372,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun restoreOrganizationRecycleItem(item: com.pim.core.contract.UnifiedRecycleBinItemDto) {
-        if (busy.value) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             runCatching { organization.restoreRecycleItem(item) }
                 .onSuccess { results ->
@@ -258,7 +384,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun purgeOrganizationRecycleItems(items: List<com.pim.core.contract.UnifiedRecycleBinItemDto>) {
-        if (busy.value || items.isEmpty()) return
+        if (busy.value || networkAvailability.value == NetworkAvailability.Unavailable || items.isEmpty()) return
         viewModelScope.launch {
             runCatching { organization.purgeRecycleItems(items) }
                 .onSuccess { tell("永久清理已提交：" + it) }

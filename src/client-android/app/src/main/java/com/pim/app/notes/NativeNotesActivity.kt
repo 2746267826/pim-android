@@ -259,6 +259,8 @@ class NativeNotesActivity : ComponentActivity() {
             val organizationActions = remember(model) {
                 NoteOrganizationActions(
                     refresh = model::refreshOrganization,
+                    refreshFavorites = model::refreshOrganizationFavorites,
+                    setMarkers = model::setOrganizationMarkers,
                     openFolder = model::openOrganizationFolder,
                     setIncludeDescendants = model::setOrganizationDescendants,
                     createFolder = model::createOrganizationFolder,

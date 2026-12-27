@@ -1,5 +1,7 @@
 package com.pim.app.notes
 
+import com.pim.core.contract.NativeNoteFolderPathSegmentDto
+
 enum class NoteSearchMatch(val wireValue: String, val label: String) {
     All("all", "全部包含"),
     Any("any", "任一包含"),
@@ -19,6 +21,10 @@ enum class NoteSearchScope(val wireValue: String, val label: String) {
     Overview("overview", "概览"),
     Tags("tags", "标签"),
 }
+
+internal fun noteSearchFields(scopes: Set<NoteSearchScope>): String = NoteSearchScope.entries
+    .filter(scopes::contains)
+    .joinToString(",") { it.wireValue }
 
 enum class NoteSearchSyncState { None, Syncing, Synced, Conflict }
 
@@ -43,6 +49,9 @@ data class NoteSearchHit(
     val field: String?,
     val index: Int?,
     val updatedAt: String?,
+    val folderPath: List<NativeNoteFolderPathSegmentDto> = emptyList(),
+    val isPinned: Boolean = false,
+    val isFavorite: Boolean = false,
     val syncState: NoteSearchSyncState = NoteSearchSyncState.None,
     val localCache: Boolean = false,
 )

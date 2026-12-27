@@ -25,6 +25,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     }
     val recordings by model.recordings.state.collectAsStateWithLifecycle()
     val organization by model.organizationState.collectAsStateWithLifecycle()
+    val noteBulk by model.noteBulkState.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val uploads by model.uploads.state.collectAsStateWithLifecycle()
     val network by model.networkAvailability.collectAsStateWithLifecycle(
@@ -81,6 +82,8 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
     val organizationActions = remember(model, context) {
         NoteOrganizationActions(
             refresh = model::refreshOrganization,
+            refreshFavorites = model::refreshOrganizationFavorites,
+            setMarkers = model::setOrganizationMarkers,
             openFolder = model::openOrganizationFolder,
             setIncludeDescendants = model::setOrganizationDescendants,
             createFolder = model::createOrganizationFolder,
@@ -117,6 +120,17 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
                     }
                 }
             },
+            enterBulkSelection = model::enterBulkSelection,
+            exitBulkSelection = model::exitBulkSelection,
+            toggleBulkSelection = model::toggleBulkSelection,
+            addBulkScope = model::addBulkScope,
+            previewBulk = model::previewBulk,
+            executeBulk = model::executeBulkPreview,
+            refreshBulkReceipt = model::refreshBulkReceipt,
+            retryFailedBulk = model::retryFailedBulkItems,
+            setDirectorySort = model::setOrganizationDirectorySort,
+            setFavoritesSort = model::setOrganizationFavoritesSort,
+            setTagSort = model::setOrganizationTagSort,
         )
     }
     val message by model.message.collectAsStateWithLifecycle()
@@ -155,6 +169,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             onRetryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
             onRefreshNotes = model::refreshLibrary,
             organization = organization,
+            noteBulk = noteBulk,
             organizationActions = organizationActions,
             activeRecordingNoteId = recordings.session?.takeIf { it.active }?.noteId,
             noteSearch = noteSearch,

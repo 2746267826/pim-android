@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +64,13 @@ internal fun NoteFullTextSearchSection(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onOpenResult: (NoteSearchHit) -> Unit,
+    onSetMarkers: (String, Boolean?, Boolean?) -> Unit = { _, _, _ -> },
+    organizationOffline: Boolean = false,
+    selectionMode: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    bulkOffline: Boolean = false,
+    onToggleSelection: (String) -> Unit = {},
+    onAddSearchScope: () -> Unit = {},
     onReturnFocusHandled: (NoteSearchReturnFocus) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
@@ -179,6 +190,11 @@ internal fun NoteFullTextSearchSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (selectionMode) {
+                TextButton(onClick = onAddSearchScope, enabled = !bulkOffline && state.hasSearched && !state.cacheOnly) {
+                    Text("全选当前搜索范围")
+                }
+            }
         }
         Button(
             onClick = { if (query.isNotBlank()) onSearch(query, match, sort, scopes) },
@@ -216,6 +232,12 @@ internal fun NoteFullTextSearchSection(
                         keyboardController?.hide()
                         onOpenResult(hit)
                     },
+                    onSetMarkers = onSetMarkers,
+                    organizationOffline = organizationOffline,
+                    selectionMode = selectionMode,
+                    selected = hit.noteId in selectedIds,
+                    selectionEnabled = !bulkOffline,
+                    onToggleSelection = { onToggleSelection(hit.noteId) },
                     modifier = if (hit.noteId == returnFocus?.noteId) {
                         Modifier.bringIntoViewRequester(resultInView)
                     } else {
@@ -281,14 +303,56 @@ private fun NoteSearchFailureNotice(
 }
 
 @Composable
-private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit, modifier: Modifier) {
+private fun NoteSearchResultCard(
+    hit: NoteSearchHit,
+    onOpen: () -> Unit,
+    onSetMarkers: (String, Boolean?, Boolean?) -> Unit,
+    organizationOffline: Boolean,
+    selectionMode: Boolean,
+    selected: Boolean,
+    selectionEnabled: Boolean,
+    onToggleSelection: () -> Unit,
+    modifier: Modifier,
+) {
     val d = PimTheme.dimensions
+    var markerMenuExpanded by rememberSaveable(hit.noteId) { mutableStateOf(false) }
     OutlinedCard(
-        onClick = onOpen,
-        modifier = modifier.fillMaxWidth().testTag("note-fulltext-result-${hit.noteId}"),
+        modifier = modifier.fillMaxWidth()
+            .noteContextClick(selectionEnabled) { markerMenuExpanded = true }
+            .combinedClickable(
+                onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else onOpen() },
+                onLongClick = { if (selectionEnabled) onToggleSelection() },
+            ).testTag("note-fulltext-result-${hit.noteId}"),
     ) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-            Text(hit.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) Checkbox(checked = selected, enabled = selectionEnabled, onCheckedChange = { onToggleSelection() })
+                Text(hit.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box {
+                    TextButton(onClick = { markerMenuExpanded = true }, enabled = !organizationOffline, modifier = Modifier.testTag("note-search-markers-" + hit.noteId)) { Text("标记") }
+                    DropdownMenu(expanded = markerMenuExpanded, onDismissRequest = { markerMenuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (hit.isPinned) "取消置顶" else "置顶") },
+                            enabled = !organizationOffline,
+                            onClick = { markerMenuExpanded = false; onSetMarkers(hit.noteId, !hit.isPinned, null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (hit.isFavorite) "取消收藏" else "收藏") },
+                            enabled = !organizationOffline,
+                            onClick = { markerMenuExpanded = false; onSetMarkers(hit.noteId, null, !hit.isFavorite) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (selected) "从批量选择移除" else "加入批量选择") },
+                            enabled = selectionEnabled,
+                            onClick = { markerMenuExpanded = false; onToggleSelection() },
+                        )
+                    }
+                }
+            }
+            val markers = listOfNotNull(if (hit.isPinned) "置顶" else null, if (hit.isFavorite) "收藏" else null)
+            if (markers.isNotEmpty()) Text(markers.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            val path = hit.folderPath.joinToString(" / ") { it.name }
+            if (path.isNotBlank()) Text(path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (hit.snippet.isNotBlank()) {
                 Text(
                     hit.snippet,

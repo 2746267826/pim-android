@@ -75,9 +75,7 @@ class NoteSearchRepository @Inject constructor(
         }
         checkCurrent(expected)
         try {
-            val noteFields = NoteSearchScope.entries
-                .filter(scopes::contains)
-                .joinToString(",") { it.wireValue }
+            val noteFields = noteSearchFields(scopes)
             val response = clients.noteSearchApiService(expected.binding).search(
                 query = normalized,
                 scope = "note",
@@ -221,6 +219,9 @@ class NoteSearchRepository @Inject constructor(
             field = primary?.field,
             index = primary?.index,
             updatedAt = item.updatedAt,
+            folderPath = item.folderPath.orEmpty(),
+            isPinned = item.isPinned == true,
+            isFavorite = item.isFavorite == true,
         )
     }
 

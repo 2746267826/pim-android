@@ -5,6 +5,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
+@Serializable
+data class NativeNoteFolderPathSegmentDto(
+    val folderId: String,
+    val name: String,
+)
+
 /**
  * 契约枚举 `PimHealthStatus`（整数，取值：0, 1, 2, 3）。
  * 契约没有给出成员名，臆造名字等于编造接口，因此这里保留契约类型名但按 Int 处理。

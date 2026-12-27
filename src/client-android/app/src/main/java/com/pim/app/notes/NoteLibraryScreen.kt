@@ -67,6 +67,7 @@ internal fun NoteLibraryScreen(
     uploadHistoryRequestCount: Int = 0,
     hasHiddenUploadJobs: Boolean = false,
     organization: NoteOrganizationState = NoteOrganizationState(),
+    noteBulk: NoteBulkState = NoteBulkState(),
     organizationActions: NoteOrganizationActions = NoteOrganizationActions(),
     activeRecordingNoteId: String? = null,
 ) {
@@ -220,6 +221,14 @@ internal fun NoteLibraryScreen(
                         onLoadMore = onNoteSearchLoadMore,
                         onRetry = onRetryNoteSearch,
                         onOpenResult = onOpenNoteSearchResult,
+                        onSetMarkers = organizationActions.setMarkers,
+                        organizationOffline = deviceOffline,
+                        selectionMode = noteBulk.selectionMode,
+                        selectedIds = noteBulk.selection.filter { it.kind == "note" }.map { it.id }.toSet(),
+                        bulkOffline = deviceOffline || noteBulk.loading || hasUnresolvedBulkAttempt(noteBulk) ||
+                            noteBulk.receipt?.status == com.pim.core.contract.NativeNoteBulkReceiptStatus.PROCESSING,
+                        onToggleSelection = { organizationActions.toggleBulkSelection("note", it) },
+                        onAddSearchScope = { organizationActions.addBulkScope("search") },
                         onReturnFocusHandled = onNoteSearchReturnFocus,
                     )
                 }
@@ -230,6 +239,8 @@ internal fun NoteLibraryScreen(
                     busy = busy,
                     actions = organizationActions,
                     activeRecordingNoteId = activeRecordingNoteId,
+                    bulk = noteBulk,
+                    offline = deviceOffline,
                 )
             }
             if (selectedId != null && state.documents[selectedId] == null) item(key = "selected-note-unavailable") {

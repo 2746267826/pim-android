@@ -46,6 +46,31 @@
       "path": "/api/v1/native-notes/asr-tasks/{taskId}/stop"
     },
     {
+      "apiService": "executeNativeNoteBulk",
+      "method": "POST",
+      "path": "/api/v1/native-notes/bulk/execute"
+    },
+    {
+      "apiService": "previewNativeNoteBulk",
+      "method": "POST",
+      "path": "/api/v1/native-notes/bulk/preview"
+    },
+    {
+      "apiService": "getNativeNoteBulkScope",
+      "method": "POST",
+      "path": "/api/v1/native-notes/bulk/scope"
+    },
+    {
+      "apiService": "getNativeNoteBulkReceipt",
+      "method": "GET",
+      "path": "/api/v1/native-notes/bulk/{operationId}/{attemptId}"
+    },
+    {
+      "apiService": "closeNativeNoteBulkAttempt",
+      "method": "POST",
+      "path": "/api/v1/native-notes/bulk/{operationId}/{attemptId}/close"
+    },
+    {
       "apiService": "getNoteDerivedArtifacts",
       "method": "GET",
       "path": "/api/v1/native-notes/derived-artifacts"
@@ -119,6 +144,11 @@
       "apiService": "listNativeNoteDirectory",
       "method": "GET",
       "path": "/api/v1/native-notes/directory"
+    },
+    {
+      "apiService": "listNativeNoteFavorites",
+      "method": "GET",
+      "path": "/api/v1/native-notes/favorites"
     },
     {
       "apiService": "listNativeNoteFolders",
@@ -294,6 +324,16 @@
       "apiService": "moveNativeNoteToFolder",
       "method": "PUT",
       "path": "/api/v1/native-notes/{noteId}/folder"
+    },
+    {
+      "apiService": "setNativeNoteMarkers",
+      "method": "PUT",
+      "path": "/api/v1/native-notes/{noteId}/markers"
+    },
+    {
+      "apiService": "getNativeNoteOrganization",
+      "method": "GET",
+      "path": "/api/v1/native-notes/{noteId}/organization"
     },
     {
       "apiService": "getNativeNoteTags",

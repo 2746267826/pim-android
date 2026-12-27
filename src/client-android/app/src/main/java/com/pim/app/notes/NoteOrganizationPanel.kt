@@ -430,7 +430,15 @@ private fun FolderOrganizationRow(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickable(
             enabled = enabled,
             onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else if (navigationEnabled) onOpen() },
-            onLongClick = { if (selectionMode || !selectionEnabled) expanded = true else onToggleSelection() },
+            onLongClick = {
+                if (selectionMode) {
+                    if (selectionEnabled) onToggleSelection()
+                } else if (selectionEnabled) {
+                    onToggleSelection()
+                } else {
+                    expanded = true
+                }
+            },
         ).testTag("note-folder-" + folder.folderId),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -467,7 +475,15 @@ private fun OrganizationNoteRow(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(
             enabled = enabled,
             onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else onOpen() },
-            onLongClick = { if (selectionMode || !selectionEnabled) expanded = true else onToggleSelection() },
+            onLongClick = {
+                if (selectionMode) {
+                    if (selectionEnabled) onToggleSelection()
+                } else if (selectionEnabled) {
+                    onToggleSelection()
+                } else {
+                    expanded = true
+                }
+            },
         ).testTag("note-organization-item-" + item.noteId),
         verticalAlignment = Alignment.CenterVertically,
     ) {

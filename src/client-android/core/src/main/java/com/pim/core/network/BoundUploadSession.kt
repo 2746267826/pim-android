@@ -94,9 +94,13 @@ internal class BoundUploadTagInterceptor @JvmOverloads constructor(
         val request = chain.request()
         val builder = request.newBuilder().tag(BoundUploadRequestTag::class.java, tag)
         val body = request.body
-        if (tag.route == BoundUploadRoute.NotificationAction && body != null) {
-            // The action has no idempotency key. Even an HTTP follow-up (e.g. 503 Retry-After: 0)
-            // must not replay this delivery after the server may have received it.
+        val requestCannotBeReplayed = tag.route == BoundUploadRoute.NotificationAction ||
+            (tag.route == BoundUploadRoute.NativeNotes &&
+                request.method == "POST" &&
+                request.url.encodedPath == "/api/v1/native-notes/bulk/execute")
+        if (requestCannotBeReplayed && body != null) {
+            // These operations carry no client-side retry protocol. Even an HTTP follow-up
+            // must not replay the delivery after the server may have received it.
             builder.method(request.method, object : RequestBody() {
                 override fun isOneShot() = true
                 override fun contentType() = body.contentType()

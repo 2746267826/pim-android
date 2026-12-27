@@ -127,7 +127,7 @@ class NoteOrganizationBulkUiTest {
 
         compose.onNodeWithTag("note-favorites-open").performClick()
         compose.onNodeWithText("批量选择测试").assertExists()
-        compose.onNodeWithText("收藏", substring = true).assertExists()
+        compose.onNodeWithText("收藏", substring = false).assertExists()
         compose.onNodeWithText("更多").performClick()
         compose.onNodeWithText("置顶").performClick()
         compose.onNodeWithText("更多").performClick()

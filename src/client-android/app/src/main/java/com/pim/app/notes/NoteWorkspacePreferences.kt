@@ -1,70 +1,96 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.pim.core.network.BoundUploadSession
-import java.util.UUID
+import java.security.MessageDigest
 
-internal class NativeNoteWorkspacePreferences(context: Context) {
-    private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+internal enum class NoteWorkspaceSidebarMode {
+    Notes,
+    Materials,
+}
 
-    fun isSidebarExpanded(identity: BoundUploadSession?): Boolean =
-        preferences.getBoolean(key(identity, SIDEBAR_EXPANDED), true)
+internal data class NoteWorkspacePreference(
+    val sidebarExpanded: Boolean = true,
+    val sidebarWidthDp: Float = NoteWorkspaceLayoutPolicy.DEFAULT_WIDTH_DP,
+    val sidebarMode: NoteWorkspaceSidebarMode = NoteWorkspaceSidebarMode.Notes,
+    val lastNoteId: String? = null,
+    val lastFolderId: String? = null,
+)
 
-    fun setSidebarExpanded(identity: BoundUploadSession?, expanded: Boolean) {
-        preferences.edit().putBoolean(key(identity, SIDEBAR_EXPANDED), expanded).apply()
-    }
+internal object NoteWorkspaceLayoutPolicy {
+    const val MIN_WIDTH_DP = 240f
+    const val DEFAULT_WIDTH_DP = 300f
+    const val MAX_WIDTH_DP = 480f
+    const val MIN_EDITOR_WIDTH_DP = 520f
 
-    fun sidebarSection(identity: BoundUploadSession?): NoteWorkspaceSection =
-        preferences.getString(key(identity, SIDEBAR_SECTION), null)
-            ?.let { saved -> NoteWorkspaceSection.entries.firstOrNull { it.name == saved } }
-            ?: NoteWorkspaceSection.Notes
-
-    fun setSidebarSection(identity: BoundUploadSession?, section: NoteWorkspaceSection) {
-        preferences.edit().putString(key(identity, SIDEBAR_SECTION), section.name).apply()
-    }
-
-    fun sidebarFraction(identity: BoundUploadSession?): Float =
-        preferences.getFloat(key(identity, SIDEBAR_FRACTION), DEFAULT_SIDEBAR_FRACTION)
-            .coerceIn(MINIMUM_SIDEBAR_FRACTION, MAXIMUM_SIDEBAR_FRACTION)
-
-    fun setSidebarFraction(identity: BoundUploadSession?, fraction: Float) {
-        preferences.edit()
-            .putFloat(key(identity, SIDEBAR_FRACTION), fraction.coerceIn(MINIMUM_SIDEBAR_FRACTION, MAXIMUM_SIDEBAR_FRACTION))
-            .apply()
-    }
-
-    private fun key(identity: BoundUploadSession?, setting: String): String {
-        val owner = identity?.let { UUID.nameUUIDFromBytes("${it.serverIdentity.length}:${it.serverIdentity}${it.ownerId.length}:${it.ownerId}".toByteArray()) }
-            ?: ANONYMOUS_IDENTITY
-        return "$owner.$setting"
-    }
-
-    companion object {
-        const val DEFAULT_SIDEBAR_FRACTION = 0.28f
-        const val MINIMUM_SIDEBAR_FRACTION = 0.20f
-        const val MAXIMUM_SIDEBAR_FRACTION = 0.45f
-        const val MINIMUM_SIDEBAR_WIDTH_DP = 240f
-        const val MAXIMUM_SIDEBAR_WIDTH_DP = 420f
-        const val MINIMUM_EDITOR_WIDTH_DP = 360f
-
-        private const val PREFERENCES = "native_note_workspace_preferences"
-        private const val SIDEBAR_EXPANDED = "sidebar_expanded"
-        private const val SIDEBAR_FRACTION = "sidebar_fraction"
-        private const val SIDEBAR_SECTION = "sidebar_section"
-        private val ANONYMOUS_IDENTITY = UUID.nameUUIDFromBytes("device-local-native-notes".toByteArray())
+    fun effectiveWidth(preferredWidthDp: Float, availableWidthDp: Float): Float {
+        val maximum = minOf(MAX_WIDTH_DP, availableWidthDp * 0.45f, availableWidthDp - MIN_EDITOR_WIDTH_DP)
+        if (maximum < MIN_WIDTH_DP) return maximum.coerceAtLeast(0f)
+        return preferredWidthDp.coerceIn(MIN_WIDTH_DP, maximum)
     }
 }
 
-internal fun noteWorkspaceSidebarWidth(workspaceWidthDp: Float, fraction: Float): Float {
-    val maximumWidth = minOf(
-        NativeNoteWorkspacePreferences.MAXIMUM_SIDEBAR_WIDTH_DP,
-        workspaceWidthDp - NativeNoteWorkspacePreferences.MINIMUM_EDITOR_WIDTH_DP,
-    )
-    if (maximumWidth <= 0f) return 0f
-    val minimumWidth = minOf(NativeNoteWorkspacePreferences.MINIMUM_SIDEBAR_WIDTH_DP, maximumWidth)
-    val requestedWidth = workspaceWidthDp * fraction.coerceIn(
-        NativeNoteWorkspacePreferences.MINIMUM_SIDEBAR_FRACTION,
-        NativeNoteWorkspacePreferences.MAXIMUM_SIDEBAR_FRACTION,
-    )
-    return requestedWidth.coerceIn(minimumWidth, maximumWidth)
+internal class NoteWorkspacePreferenceStore(private val preferences: SharedPreferences) {
+    fun load(binding: BoundUploadSession?, deviceId: String): NoteWorkspacePreference {
+        val key = preferenceKey(binding, deviceId)
+        val mode = runCatching { preferences.getString(key + SIDEBAR_MODE, null) }
+            .getOrNull()
+            ?.let { value -> NoteWorkspaceSidebarMode.entries.firstOrNull { it.name == value } }
+            ?: NoteWorkspaceSidebarMode.Notes
+        return NoteWorkspacePreference(
+            sidebarExpanded = runCatching { preferences.getBoolean(key + SIDEBAR_EXPANDED, true) }
+                .getOrDefault(true),
+            sidebarWidthDp = runCatching { preferences.getFloat(key + SIDEBAR_WIDTH, Float.NaN) }
+                .getOrDefault(Float.NaN)
+                .takeIf { it.isFinite() && it in NoteWorkspaceLayoutPolicy.MIN_WIDTH_DP..NoteWorkspaceLayoutPolicy.MAX_WIDTH_DP }
+                ?: NoteWorkspaceLayoutPolicy.DEFAULT_WIDTH_DP,
+            sidebarMode = mode,
+            lastNoteId = runCatching { preferences.getString(key + LAST_NOTE_ID, null) }
+                .getOrNull()
+                ?.takeIf(String::isNotBlank),
+            lastFolderId = runCatching { preferences.getString(key + LAST_FOLDER_ID, null) }
+                .getOrNull()
+                ?.takeIf(String::isNotBlank),
+        )
+    }
+
+    fun save(binding: BoundUploadSession?, deviceId: String, preference: NoteWorkspacePreference) {
+        require(deviceId.isNotBlank())
+        require(preference.sidebarWidthDp.isFinite())
+        require(preference.sidebarWidthDp in NoteWorkspaceLayoutPolicy.MIN_WIDTH_DP..NoteWorkspaceLayoutPolicy.MAX_WIDTH_DP)
+        val key = preferenceKey(binding, deviceId)
+        preferences.edit()
+            .putBoolean(key + SIDEBAR_EXPANDED, preference.sidebarExpanded)
+            .putFloat(key + SIDEBAR_WIDTH, preference.sidebarWidthDp)
+            .putString(key + SIDEBAR_MODE, preference.sidebarMode.name)
+            .putString(key + LAST_NOTE_ID, preference.lastNoteId)
+            .putString(key + LAST_FOLDER_ID, preference.lastFolderId)
+            .apply()
+    }
+
+    private fun preferenceKey(binding: BoundUploadSession?, deviceId: String): String {
+        require(deviceId.isNotBlank())
+        val scope = listOf(
+            binding?.serverIdentity.orEmpty(),
+            binding?.ownerId.orEmpty(),
+            deviceId,
+        ).joinToString(separator = "\u0000")
+        val digest = MessageDigest.getInstance("SHA-256").digest(scope.toByteArray(Charsets.UTF_8))
+        val encoded = digest.joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        return "$KEY_PREFIX$encoded"
+    }
+
+    companion object {
+        const val PREFERENCES = "native_note_workspace_preferences"
+        private const val KEY_PREFIX = "workspace_"
+        private const val SIDEBAR_EXPANDED = "_sidebar_expanded"
+        private const val SIDEBAR_WIDTH = "_sidebar_width_dp"
+        private const val SIDEBAR_MODE = "_sidebar_mode"
+        private const val LAST_NOTE_ID = "_last_note_id"
+        private const val LAST_FOLDER_ID = "_last_folder_id"
+
+        fun at(context: Context): NoteWorkspacePreferenceStore =
+            NoteWorkspacePreferenceStore(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
+    }
 }

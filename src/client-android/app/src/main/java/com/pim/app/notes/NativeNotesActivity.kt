@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +46,13 @@ class NativeNotesActivity : ComponentActivity() {
 
     @Inject
     lateinit var appearancePreference: AppearancePreference
+
+    private val workspacePreferenceStore by lazy { NoteWorkspacePreferenceStore.at(this) }
+    private val workspaceDeviceId: String by lazy {
+        Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+            ?.takeIf(String::isNotBlank)
+            ?: packageName
+    }
 
     private val recordingRequests = RecordingRequestGate()
     private var restoredPermissionWait = false
@@ -173,8 +181,8 @@ class NativeNotesActivity : ComponentActivity() {
             val organization by model.organizationState.collectAsStateWithLifecycle()
             val playback by recordingPlayback.state.collectAsStateWithLifecycle()
             val selected by model.selectedId.collectAsStateWithLifecycle()
-            val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
             val searchTarget by model.searchTarget.collectAsStateWithLifecycle()
+            val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
             val message by model.message.collectAsStateWithLifecycle()
             val busy by model.busy.collectAsStateWithLifecycle()
             val materials by model.materials.state.collectAsStateWithLifecycle()
@@ -201,7 +209,27 @@ class NativeNotesActivity : ComponentActivity() {
                 legacyQuickNoteMigrationActions(model, model::open)
             }
             val uploadTarget = rememberUploadTarget(model.uploads)
+            var workspacePreference by remember(uploadTarget?.binding) {
+                mutableStateOf(workspacePreferenceStore.load(uploadTarget?.binding, workspaceDeviceId))
+            }
+            fun updateWorkspacePreference(next: NoteWorkspacePreference) {
+                workspacePreference = next
+                workspacePreferenceStore.save(uploadTarget?.binding, workspaceDeviceId, next)
+            }
             val visibleNotes = remember(notes, uploadTarget?.binding) { notes.visibleTo(uploadTarget?.binding) }
+            var attemptedWorkspaceRestore by remember(uploadTarget?.binding) { mutableStateOf(false) }
+            LaunchedEffect(uploadTarget?.binding, visibleNotes.loaded, visibleNotes.loadFailed) {
+                if (attemptedWorkspaceRestore || !visibleNotes.loaded || visibleNotes.loadFailed) return@LaunchedEffect
+                attemptedWorkspaceRestore = true
+                if (selected != null || intent.getStringExtra(NOTE_ID) != null) return@LaunchedEffect
+                val lastNoteId = workspacePreference.lastNoteId ?: return@LaunchedEffect
+                if (visibleNotes.entries.any { it.id == lastNoteId && !it.damaged }) {
+                    model.open(lastNoteId)
+                } else {
+                    updateWorkspacePreference(workspacePreference.copy(lastNoteId = null))
+                    model.tell("上次打开的笔记已不可用，已返回笔记库。")
+                }
+            }
             var observedPlaybackBinding by remember { mutableStateOf(uploadTarget?.binding) }
             LaunchedEffect(uploadTarget?.binding) {
                 val currentBinding = uploadTarget?.binding
@@ -282,9 +310,12 @@ class NativeNotesActivity : ComponentActivity() {
             }
             PimAppTheme(appearance = appearance) {
                 NativeNotesScreen(visibleNotes, selected, recording, playback, busy, message, recordingPermissions, materials,
-                    onCreate = { model.create() }, onOpen = { id ->
-                        if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false) && resources.configuration.screenWidthDp < 1000) finish()
+                    onCreate = { model.create()?.let { id ->
+                        updateWorkspacePreference(workspacePreference.copy(lastNoteId = id))
+                    } }, onOpen = { id ->
+                        if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false)) finish()
                         else model.open(id)
+                        if (id != null) updateWorkspacePreference(workspacePreference.copy(lastNoteId = id))
                     },
                     readDocument = { model.notes.state.value.documents[it] }, onProblem = model::tell,
                     onChange = { id, change -> model.notes.update(id, change) },
@@ -481,59 +512,26 @@ class NativeNotesActivity : ComponentActivity() {
                     onRetryLibraryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
                     onRefreshLibrary = model::refreshLibrary,
                     searchTarget = searchTarget,
+                    noteSearch = noteSearch,
+                    onOpenNoteSearch = model::openNoteSearch,
+                    onCloseNoteSearch = model::closeNoteSearch,
+                    onSearchNotes = model::searchNotes,
+                    onNoteSearchLoadMore = model::loadMoreNoteSearch,
+                    onRetryNoteSearch = model::retryNoteSearch,
+                    onOpenNoteSearchResult = { hit ->
+                        model.openNoteSearchResult(hit) { target ->
+                            model.openSearchTarget(target)
+                            updateWorkspacePreference(workspacePreference.copy(lastNoteId = target.noteId))
+                        }
+                    },
+                    onNoteSearchReturnFocus = model::consumeNoteSearchReturnFocus,
+                    workspacePreference = workspacePreference,
+                    onWorkspacePreferenceChange = ::updateWorkspacePreference,
                     initialAsr = intent.getBooleanExtra(OPEN_ASR, false),
                     initialAsrTaskId = intent.getStringExtra(OPEN_ASR_TASK_ID),
                     uploadHistoryRequestCount = uploadHistoryRequestCount,
                     organization = organization,
                     organizationActions = organizationActions,
-                    onOpenSearchTarget = model::openSearchTarget,
-                    wideLibraryContent = if (intent.getBooleanExtra(FROM_LIBRARY, false)) {
-                        { panelModifier, openNote, openAsr, openSearchTarget ->
-                            NoteLibraryScreen(
-                                state = visibleNotes,
-                                selectedId = selected,
-                                recording = recording,
-                                busy = busy,
-                                onCreate = { model.create() },
-                                onOpen = openNote,
-                                onExit = null,
-                                modifier = panelModifier,
-                                uploads = uploads,
-                                currentTarget = uploadTarget,
-                                autoSubmitAuthorization = autoSubmitAuthorization,
-                                onEnableAutoSubmit = model::enableAutoSubmit,
-                                onRevokeAutoSubmit = model::revokeAutoSubmit,
-                                onResumeUpload = model::resumeUpload,
-                                onPauseUpload = model::pauseUpload,
-                                onAsr = openAsr,
-                                onImport = { importPackage.launch(arrayOf("application/zip", "application/json")) },
-                                onLegacyQuickNotes = legacyMigrationActions.open,
-                                onReloadUploads = model::retryUploadsLoad,
-                                onRetryLoad = model::retryLibraryLoad,
-                                onRetryReadNote = model::retryReadNote,
-                                onRefreshNotes = model::refreshLibrary,
-                                noteSearch = noteSearch,
-                                onOpenNoteSearch = model::openNoteSearch,
-                                onCloseNoteSearch = model::closeNoteSearch,
-                                onSearchNotes = model::searchNotes,
-                                onNoteSearchLoadMore = model::loadMoreNoteSearch,
-                                onRetryNoteSearch = model::retryNoteSearch,
-                                onNoteSearchReturnFocus = model::consumeNoteSearchReturnFocus,
-                                onOpenNoteSearchResult = { hit ->
-                                    model.openNoteSearchResult(hit, openSearchTarget)
-                                },
-                                deviceOffline = network == NetworkAvailability.Unavailable,
-                                asr = asr,
-                                artifacts = artifacts,
-                                processing = processing,
-                                onRefreshProcessing = model::refreshProcessing,
-                                uploadHistoryRequestCount = uploadHistoryRequestCount,
-                                organization = organization,
-                                organizationActions = organizationActions,
-                                activeRecordingNoteId = recording.session?.takeIf { it.active }?.noteId,
-                            )
-                        }
-                    } else null,
                     recordingAudioFiles = model.recordings::audioFiles,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->

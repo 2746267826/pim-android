@@ -136,6 +136,35 @@ internal interface UnusedNoteOperations : ApiService {
         sort: String?,
         cursor: String?,
     ): NativeNoteDirectoryPageDtoApiResponse = error("Unexpected native note directory")
+    override suspend fun listNativeNoteFavorites(
+        offset: Int,
+        limit: Int,
+        sort: String?,
+        cursor: String?,
+    ): NativeNoteDirectoryPageDtoApiResponse = error("Unexpected native note favorites")
+    override suspend fun setNativeNoteMarkers(
+        noteId: String,
+        request: SetNativeNoteMarkersRequest,
+    ): NativeNoteOrganizationDtoApiResponse = error("Unexpected native note marker update")
+    override suspend fun getNativeNoteOrganization(noteId: String): NativeNoteOrganizationDtoApiResponse =
+        error("Unexpected native note organization")
+    override suspend fun getNativeNoteBulkScope(
+        request: NativeNoteBulkScopeRequest,
+    ): NativeNoteBulkScopeDtoApiResponse = error("Unexpected native note bulk scope")
+    override suspend fun previewNativeNoteBulk(
+        request: NativeNoteBulkPreviewRequest,
+    ): NativeNoteBulkPreviewDtoApiResponse = error("Unexpected native note bulk preview")
+    override suspend fun executeNativeNoteBulk(
+        request: NativeNoteBulkExecuteRequest,
+    ): NativeNoteBulkReceiptDtoApiResponse = error("Unexpected native note bulk execute")
+    override suspend fun getNativeNoteBulkReceipt(
+        operationId: String,
+        attemptId: String,
+    ): NativeNoteBulkReceiptDtoApiResponse = error("Unexpected native note bulk receipt read")
+    override suspend fun closeNativeNoteBulkAttempt(
+        operationId: String,
+        attemptId: String,
+    ): NativeNoteBulkReceiptDtoApiResponse = error("Unexpected native note bulk attempt close")
     override suspend fun listNativeNoteFolders(): NativeNoteFolderDtoIReadOnlyListApiResponse = error("Unexpected native note folder list")
     override suspend fun createNativeNoteFolder(request: CreateNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse = error("Unexpected native note folder create")
     override suspend fun renameNativeNoteFolder(folderId: String, request: RenameNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse = error("Unexpected native note folder rename")

@@ -17,9 +17,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 
 class NativeNotesA01BehaviorTest {
-    @get:Rule val compose = createAndroidComposeRule<NativeNotesActivity>()
+    private val compose = createAndroidComposeRule<NativeNotesActivity>()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(NoteWorkspacePreferenceResetRule()).around(compose)
     private val model get() = compose.activity.model
     private var syntheticSession: String? = null
 

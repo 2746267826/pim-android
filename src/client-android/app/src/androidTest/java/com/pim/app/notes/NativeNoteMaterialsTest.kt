@@ -21,7 +21,8 @@ import com.pim.app.RequiresDevice
 
 class NativeNoteMaterialsTest {
     private val compose = createAndroidComposeRule<NativeNotesActivity>()
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*(
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(NoteWorkspacePreferenceResetRule())
+        .around(GrantPermissionRule.grant(*(
         if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
         else arrayOf(Manifest.permission.RECORD_AUDIO)
     ))).around(compose)

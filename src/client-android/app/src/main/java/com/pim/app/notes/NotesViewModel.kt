@@ -162,7 +162,11 @@ class NotesViewModel @Inject constructor(
         if (networkAvailability.value == NetworkAvailability.Unavailable) return
         viewModelScope.launch {
             try {
+                val expectedBinding = organization.currentAccountBinding()
                 val result = organization.setMarkers(noteId, isPinned, isFavorite)
+                expectedBinding?.let {
+                    cloudNotes.applyMarkers(it, result.noteId, result.isPinned, result.isFavorite)
+                }
                 val latestSearch = mutableNoteSearch.value
                 mutableNoteSearch.value = latestSearch.copy(items = latestSearch.items.map { hit ->
                     if (hit.noteId == noteId) hit.copy(isPinned = result.isPinned, isFavorite = result.isFavorite) else hit

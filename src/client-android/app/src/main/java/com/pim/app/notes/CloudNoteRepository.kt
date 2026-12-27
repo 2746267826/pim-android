@@ -55,6 +55,7 @@ class CloudNoteRepository @Inject constructor(
     private val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(CloudNotesState())
+    private var loadedBinding: BoundUploadSession? = null
     val state = mutableState.asStateFlow()
 
     fun target(): CloudNoteTarget? = runCatching {
@@ -78,6 +79,7 @@ class CloudNoteRepository @Inject constructor(
         mutex.withLock {
             val target = target()
             if (target == null) {
+                loadedBinding = null
                 mutableState.value = CloudNotesState(loaded = true, problem = "登录后可查看云端笔记")
                 return@withLock
             }
@@ -98,6 +100,7 @@ class CloudNoteRepository @Inject constructor(
                     require(data.items.size <= PAGE_SIZE && offset <= total && offset < MAX_NOTES)
                 } while (offset < total && collected.size < MAX_NOTES)
                 checkCurrent(target)
+                loadedBinding = target.binding
                 mutableState.value = CloudNotesState(loaded = true, entries = collected)
             } catch (error: CancellationException) { throw error }
             catch (error: retrofit2.HttpException) {
@@ -108,6 +111,22 @@ class CloudNoteRepository @Inject constructor(
                 if (target() == target) mutableState.value = state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
             }
         }
+    }
+
+    fun applyMarkers(
+        expectedBinding: BoundUploadSession,
+        noteId: String,
+        isPinned: Boolean,
+        isFavorite: Boolean,
+    ) {
+        if (target()?.binding != expectedBinding || loadedBinding != expectedBinding) return
+        mutableState.value = mutableState.value.copy(
+            entries = mutableState.value.entries.map { entry ->
+                if (entry.summary.noteId != noteId) entry else entry.copy(
+                    summary = entry.summary.copy(isPinned = isPinned, isFavorite = isFavorite),
+                )
+            },
+        )
     }
 
     suspend fun restore(noteId: String): NoteDocument = withContext(Dispatchers.IO) {

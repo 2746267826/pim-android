@@ -522,21 +522,18 @@ internal fun NoteLibraryScreen(
                 }
                 if (cloudNotes.loading && cloudNotes.entries.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
                 cloudNotes.entries.forEach { cloud ->
-                    OutlinedCard(
-                        onClick = {
+                    CloudNoteLibraryCard(
+                        note = cloud,
+                        busy = busy,
+                        downloadBusy = cloudBusyId != null,
+                        offline = deviceOffline,
+                        onOpen = {
                             cloudRequestStarted = false
                             cloudBusyId = cloud.summary.noteId
                             onOpenCloudNote(cloud.summary.noteId)
                         },
-                        enabled = !busy && cloudBusyId == null && cloud.problem == null,
-                        modifier = Modifier.fillMaxWidth().testTag("cloud-note-open-${cloud.summary.noteId}"),
-                    ) {
-                        Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-                            Text(cloud.summary.title.ifBlank { "未命名云端笔记" }, style = MaterialTheme.typography.titleMedium)
-                            Text(cloud.problem ?: if (cloudBusyId == cloud.summary.noteId) "正在安全下载并校验材料…" else "点选后下载到本机笔记库",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                        onSetMarkers = organizationActions.setMarkers,
+                    )
                 }
                 if (cloudNotes.loaded && cloudNotes.entries.isEmpty() && cloudNotes.problem == null) {
                     Text("暂无云端笔记", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -589,6 +586,80 @@ internal fun NoteLibraryScreen(
             hasHiddenJobs = hasHiddenUploadJobs,
             onDismiss = { showUploadHistory = false },
         )
+    }
+}
+
+@Composable
+private fun CloudNoteLibraryCard(
+    note: CloudNoteEntry,
+    busy: Boolean,
+    downloadBusy: Boolean,
+    offline: Boolean,
+    onOpen: () -> Unit,
+    onSetMarkers: (String, Boolean?, Boolean?) -> Unit,
+) {
+    val d = PimTheme.dimensions
+    var markerMenuExpanded by remember(note.summary.noteId) { mutableStateOf(false) }
+    val openEnabled = !busy && !downloadBusy && note.problem == null
+    val markersEnabled = !busy && !downloadBusy && !offline && note.problem == null
+    OutlinedCard(
+        onClick = onOpen,
+        enabled = openEnabled,
+        modifier = Modifier.fillMaxWidth().testTag("cloud-note-open-${note.summary.noteId}"),
+    ) {
+        Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    note.summary.title.ifBlank { "未命名云端笔记" },
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Box {
+                    IconButton(
+                        onClick = { markerMenuExpanded = true },
+                        enabled = markersEnabled,
+                        modifier = Modifier.testTag("cloud-note-markers-${note.summary.noteId}"),
+                    ) { Icon(Icons.Default.MoreVert, contentDescription = "管理置顶和收藏") }
+                    DropdownMenu(
+                        expanded = markerMenuExpanded,
+                        onDismissRequest = { markerMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (note.summary.isPinned == true) "取消置顶" else "置顶") },
+                            enabled = markersEnabled,
+                            onClick = {
+                                markerMenuExpanded = false
+                                onSetMarkers(note.summary.noteId, note.summary.isPinned != true, null)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (note.summary.isFavorite == true) "取消收藏" else "收藏") },
+                            enabled = markersEnabled,
+                            onClick = {
+                                markerMenuExpanded = false
+                                onSetMarkers(note.summary.noteId, null, note.summary.isFavorite != true)
+                            },
+                        )
+                    }
+                }
+            }
+            val markers = listOfNotNull(
+                if (note.summary.isPinned == true) "置顶" else null,
+                if (note.summary.isFavorite == true) "收藏" else null,
+            )
+            if (markers.isNotEmpty()) {
+                Text(
+                    markers.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                note.problem ?: if (downloadBusy) "正在安全下载并校验材料…" else "点选后下载到本机笔记库",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

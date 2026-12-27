@@ -15,12 +15,72 @@ import com.pim.core.contract.NativeNoteRecordingSummaryDto
 import com.pim.core.contract.NativeNoteSummaryDto
 import com.pim.core.contract.NoteProcessingChainState
 import com.pim.core.contract.NoteProcessingState
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import com.pim.app.RequiresDevice
 
 class CloudNoteLibraryUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun cloudListShowsMarkersAndSendsSparseMarkerUpdates() {
+        val noteId = "00000000-0000-0000-0000-000000000011"
+        var cloudNotes by mutableStateOf(
+            CloudNotesState(
+                loaded = true,
+                entries = listOf(CloudNoteEntry(cloudNoteSummary("v1", noteId, "完整列表标记回归", favorite = true))),
+            ),
+        )
+        val markerUpdates = mutableListOf<Triple<String, Boolean?, Boolean?>>()
+
+        compose.setContent {
+            PimTheme {
+                NoteLibraryScreen(
+                    state = NotesState(loaded = true),
+                    selectedId = null,
+                    recording = RecordingState(),
+                    busy = false,
+                    onCreate = {},
+                    onOpen = {},
+                    onExit = null,
+                    cloudNotes = cloudNotes,
+                    organizationActions = NoteOrganizationActions(
+                        setMarkers = { id, isPinned, isFavorite ->
+                            markerUpdates += Triple(id, isPinned, isFavorite)
+                            cloudNotes = cloudNotes.copy(
+                                entries = cloudNotes.entries.map { entry ->
+                                    if (entry.summary.noteId != id) entry else entry.copy(
+                                        summary = entry.summary.copy(
+                                            isPinned = isPinned ?: entry.summary.isPinned,
+                                            isFavorite = isFavorite ?: entry.summary.isFavorite,
+                                        ),
+                                    )
+                                },
+                            )
+                        },
+                    ),
+                )
+            }
+        }
+
+        compose.onNodeWithText("收藏", substring = true).assertExists()
+        compose.onNodeWithTag("cloud-note-markers-$noteId").performClick()
+        compose.onNodeWithText("置顶").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals(listOf(Triple(noteId, true, null)), markerUpdates)
+        }
+        compose.onNodeWithText("置顶 · 收藏").assertExists()
+
+        compose.onNodeWithTag("cloud-note-markers-$noteId").performClick()
+        compose.onNodeWithText("取消收藏").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals(listOf(Triple(noteId, true, null), Triple(noteId, null, false)), markerUpdates)
+        }
+        compose.onNodeWithText("置顶").assertExists()
+        compose.onNodeWithText("收藏").assertDoesNotExist()
+    }
 
     @RequiresDevice
     @Test fun cloudDownloadAndOfflinePackageAreClearlyDifferentFlows() {
@@ -83,7 +143,13 @@ class CloudNoteLibraryUiTest {
 
 // 契约里的 NativeNoteSummaryDto 带完整 processing/audio 摘要（A02 列表摘要，pim-api #625）。
 // 这里只造测试需要的那几个字段，避免每次契约加字段都要改一堆位置参数。
-private fun cloudNoteSummary(versionId: String, noteId: String, title: String) =
+private fun cloudNoteSummary(
+    versionId: String,
+    noteId: String,
+    title: String,
+    pinned: Boolean = false,
+    favorite: Boolean = false,
+) =
     NativeNoteSummaryDto(
         audio = NativeNoteRecordingSummaryDto(
             recordingCount = 0,
@@ -94,6 +160,8 @@ private fun cloudNoteSummary(versionId: String, noteId: String, title: String) =
         createdAt = "2026-11-05T00:00:00Z",
         currentVersionId = versionId,
         hasConflict = false,
+        isFavorite = favorite,
+        isPinned = pinned,
         lastModifiedAt = "2026-11-05T00:00:00Z",
         noteId = noteId,
         processing = NativeNoteProcessingSummaryDto(

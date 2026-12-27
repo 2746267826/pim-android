@@ -160,6 +160,8 @@ class NoteOrganizationRepository @Inject constructor(
         result
     }.getOrNull()
 
+    fun currentAccountBinding(): BoundUploadSession? = target()?.binding
+
     suspend fun refresh(
         folderId: String? = state.value.folderId,
         includeDescendants: Boolean = state.value.includeDescendants,

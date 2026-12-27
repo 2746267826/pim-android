@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.ui.components.PimStatusBanner
@@ -75,6 +76,7 @@ internal fun NoteFullTextSearchSection(
 ) {
     val d = PimTheme.dimensions
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var query by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.query) }
     var matchName by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.match.name) }
     var sortName by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.sort.name) }
@@ -96,7 +98,8 @@ internal fun NoteFullTextSearchSection(
             queryFocus.requestFocus()
             queryInView.bringIntoView()
         } else {
-            focusManager.clearFocus()
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
             resultInView.bringIntoView()
         }
         onReturnFocusHandled(returnFocus)

@@ -41,6 +41,7 @@ import timber.log.Timber
 internal const val DEFAULT_TASK_PRIORITY = 5
 internal val taskPriorityRange = 1..9
 internal const val TASK_PRIORITY_ERROR = "优先级需为 1-9"
+private const val TODAY_TASK_PREVIEW_COUNT = 8
 
 data class NativeTaskDraft(
     val title: String,
@@ -281,6 +282,51 @@ class NativeWorkbenchRepository @Inject constructor(
             minOf(PAGE_SIZE, page.totalCount - (pageNumber - 1) * PAGE_SIZE)
         if (page.items.size != expectedItemCount) throw NativeTaskPageInvalidatedException()
         return NativeTaskPage(page.items, page.totalCount, page.totalPages, pageNumber)
+    }
+
+    suspend fun loadTodayTasks(today: LocalDate, zoneId: ZoneId): NativeTaskPage {
+        repeat(2) { attempt ->
+            val tasks = linkedMapOf<String, TaskResponse>()
+            var firstPage: NativeTaskPage? = null
+            var pageNumber = 1
+            var invalidated = false
+
+            while (true) {
+                val page = loadTasks(
+                    statuses = NativeTaskStatusFilter.unfinished,
+                    pageNumber = pageNumber,
+                )
+                if (firstPage == null) {
+                    firstPage = page
+                } else if (page.totalCount != firstPage.totalCount ||
+                    page.totalPages != firstPage.totalPages
+                ) {
+                    invalidated = true
+                    break
+                }
+
+                page.items.forEach { tasks[it.id] = it }
+                if (todayTasks(tasks.values.toList(), today, zoneId).size == TODAY_TASK_PREVIEW_COUNT ||
+                    page.page >= page.totalPages
+                ) {
+                    break
+                }
+                pageNumber++
+            }
+
+            if (!invalidated) {
+                val completedFirstPage = checkNotNull(firstPage)
+                return NativeTaskPage(
+                    items = todayTasks(tasks.values.toList(), today, zoneId),
+                    totalCount = completedFirstPage.totalCount,
+                    totalPages = completedFirstPage.totalPages,
+                    page = pageNumber,
+                )
+            }
+
+            if (attempt == 1) throw NativeTaskPageInvalidatedException()
+        }
+        throw NativeTaskPageInvalidatedException()
     }
 
     private fun HttpException.taskErrorCode(): Int? {
@@ -689,7 +735,7 @@ fun todayTasks(tasks: List<TaskResponse>, today: LocalDate, zoneId: ZoneId): Lis
                 }.getOrDefault(false)
             }
         }
-        .take(8)
+        .take(TODAY_TASK_PREVIEW_COUNT)
         .toList()
 
 fun nativeReminderAction(reminder: ReminderResponse): NativeReminderAction =

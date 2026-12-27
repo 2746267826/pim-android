@@ -42,7 +42,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -50,11 +52,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun NoteFullTextSearchSection(
@@ -75,6 +79,9 @@ internal fun NoteFullTextSearchSection(
 ) {
     val d = PimTheme.dimensions
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val openResultScope = rememberCoroutineScope()
+    val currentOnOpenResult by rememberUpdatedState(onOpenResult)
     var query by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.query) }
     var matchName by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.match.name) }
     var sortName by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.sort.name) }
@@ -88,6 +95,18 @@ internal fun NoteFullTextSearchSection(
     val queryInView = remember { BringIntoViewRequester() }
     val resultInView = remember { BringIntoViewRequester() }
     val returnFocus = state.returnFocus
+
+    fun openResultAfterInputSettles(hit: NoteSearchHit) {
+        openResultScope.launch {
+            // Let the pointer callback return before changing the focused text field. Compose's
+            // focus transaction and the activity launch must not share the same input event.
+            withFrameNanos {}
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+            withFrameNanos {}
+            currentOnOpenResult(hit)
+        }
+    }
 
     LaunchedEffect(returnFocus) {
         if (returnFocus == null) return@LaunchedEffect
@@ -227,7 +246,7 @@ internal fun NoteFullTextSearchSection(
             key(hit.noteId) {
                 NoteSearchResultCard(
                     hit,
-                    onOpen = { onOpenResult(hit) },
+                    onOpen = { openResultAfterInputSettles(hit) },
                     onSetMarkers = onSetMarkers,
                     organizationOffline = organizationOffline,
                     selectionMode = selectionMode,

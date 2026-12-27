@@ -87,7 +87,7 @@ internal fun NativeNotesScreen(
     noteSearch: NoteSearchUiState = NoteSearchUiState(),
     onOpenNoteSearch: (() -> Unit)? = null,
     onCloseNoteSearch: () -> Unit = {},
-    onSearchNotes: (String, NoteSearchMatch, NoteSearchSort) -> Unit = { _, _, _ -> },
+    onSearchNotes: (String, NoteSearchMatch, NoteSearchSort, Set<NoteSearchScope>) -> Unit = { _, _, _, _ -> },
     onNoteSearchLoadMore: () -> Unit = {},
     onRetryNoteSearch: () -> Unit = {},
     onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},

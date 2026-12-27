@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -318,7 +319,6 @@ private fun NoteSearchResultCard(
     var markerMenuExpanded by rememberSaveable(hit.noteId) { mutableStateOf(false) }
     OutlinedCard(
         modifier = modifier.fillMaxWidth()
-            .noteContextClick(selectionEnabled) { markerMenuExpanded = true }
             .combinedClickable(
                 onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else onOpen() },
                 onLongClick = { if (selectionEnabled) onToggleSelection() },

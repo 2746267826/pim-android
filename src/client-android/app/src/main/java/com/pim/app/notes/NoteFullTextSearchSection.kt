@@ -90,6 +90,11 @@ internal fun NoteFullTextSearchSection(
     val queryInView = remember { BringIntoViewRequester() }
     val resultInView = remember { BringIntoViewRequester() }
     val returnFocus = state.returnFocus
+    fun openResult(hit: NoteSearchHit) {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        onOpenResult(hit)
+    }
 
     LaunchedEffect(returnFocus) {
         if (returnFocus == null) return@LaunchedEffect
@@ -230,7 +235,7 @@ internal fun NoteFullTextSearchSection(
             key(hit.noteId) {
                 NoteSearchResultCard(
                     hit,
-                    onOpen = { onOpenResult(hit) },
+                    onOpen = { openResult(hit) },
                     onSetMarkers = onSetMarkers,
                     organizationOffline = organizationOffline,
                     selectionMode = selectionMode,

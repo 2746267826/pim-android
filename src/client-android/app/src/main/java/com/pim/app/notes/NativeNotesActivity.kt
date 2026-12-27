@@ -173,6 +173,7 @@ class NativeNotesActivity : ComponentActivity() {
             val organization by model.organizationState.collectAsStateWithLifecycle()
             val playback by recordingPlayback.state.collectAsStateWithLifecycle()
             val selected by model.selectedId.collectAsStateWithLifecycle()
+            val noteSearch by model.noteSearchState.collectAsStateWithLifecycle()
             val searchTarget by model.searchTarget.collectAsStateWithLifecycle()
             val message by model.message.collectAsStateWithLifecycle()
             val busy by model.busy.collectAsStateWithLifecycle()
@@ -282,7 +283,8 @@ class NativeNotesActivity : ComponentActivity() {
             PimAppTheme(appearance = appearance) {
                 NativeNotesScreen(visibleNotes, selected, recording, playback, busy, message, recordingPermissions, materials,
                     onCreate = { model.create() }, onOpen = { id ->
-                        if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false)) finish() else model.open(id)
+                        if (id == null && intent.getBooleanExtra(FROM_LIBRARY, false) && resources.configuration.screenWidthDp < 1000) finish()
+                        else model.open(id)
                     },
                     readDocument = { model.notes.state.value.documents[it] }, onProblem = model::tell,
                     onChange = { id, change -> model.notes.update(id, change) },
@@ -484,6 +486,54 @@ class NativeNotesActivity : ComponentActivity() {
                     uploadHistoryRequestCount = uploadHistoryRequestCount,
                     organization = organization,
                     organizationActions = organizationActions,
+                    onOpenSearchTarget = model::openSearchTarget,
+                    wideLibraryContent = if (intent.getBooleanExtra(FROM_LIBRARY, false)) {
+                        { panelModifier, openNote, openAsr, openSearchTarget ->
+                            NoteLibraryScreen(
+                                state = visibleNotes,
+                                selectedId = selected,
+                                recording = recording,
+                                busy = busy,
+                                onCreate = { model.create() },
+                                onOpen = openNote,
+                                onExit = null,
+                                modifier = panelModifier,
+                                uploads = uploads,
+                                currentTarget = uploadTarget,
+                                autoSubmitAuthorization = autoSubmitAuthorization,
+                                onEnableAutoSubmit = model::enableAutoSubmit,
+                                onRevokeAutoSubmit = model::revokeAutoSubmit,
+                                onResumeUpload = model::resumeUpload,
+                                onPauseUpload = model::pauseUpload,
+                                onAsr = openAsr,
+                                onImport = { importPackage.launch(arrayOf("application/zip", "application/json")) },
+                                onLegacyQuickNotes = legacyMigrationActions.open,
+                                onReloadUploads = model::retryUploadsLoad,
+                                onRetryLoad = model::retryLibraryLoad,
+                                onRetryReadNote = model::retryReadNote,
+                                onRefreshNotes = model::refreshLibrary,
+                                noteSearch = noteSearch,
+                                onOpenNoteSearch = model::openNoteSearch,
+                                onCloseNoteSearch = model::closeNoteSearch,
+                                onSearchNotes = model::searchNotes,
+                                onNoteSearchLoadMore = model::loadMoreNoteSearch,
+                                onRetryNoteSearch = model::retryNoteSearch,
+                                onNoteSearchReturnFocus = model::consumeNoteSearchReturnFocus,
+                                onOpenNoteSearchResult = { hit ->
+                                    model.openNoteSearchResult(hit, openSearchTarget)
+                                },
+                                deviceOffline = network == NetworkAvailability.Unavailable,
+                                asr = asr,
+                                artifacts = artifacts,
+                                processing = processing,
+                                onRefreshProcessing = model::refreshProcessing,
+                                uploadHistoryRequestCount = uploadHistoryRequestCount,
+                                organization = organization,
+                                organizationActions = organizationActions,
+                                activeRecordingNoteId = recording.session?.takeIf { it.active }?.noteId,
+                            )
+                        }
+                    } else null,
                     recordingAudioFiles = model.recordings::audioFiles,
                     artifactOverlay = {
                         artifactEntry?.let { entry ->

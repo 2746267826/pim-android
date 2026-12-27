@@ -32,6 +32,9 @@ internal fun NoteEditorTopBar(
     needsReview: Boolean = false, canUndo: Boolean = false, canRedo: Boolean = false,
     onUndo: () -> Unit = {}, onRedo: () -> Unit = {},
     bodySync: NoteBodySyncStatus? = null,
+    onToggleLibrary: (() -> Unit)? = null,
+    libraryExpanded: Boolean = true,
+    onResetSidebarWidth: (() -> Unit)? = null,
 ) {
     val d = PimTheme.dimensions
     var menu by remember { mutableStateOf(false) }
@@ -40,6 +43,15 @@ internal fun NoteEditorTopBar(
         Row(Modifier.fillMaxWidth().padding(horizontal = d.spaceSmall, vertical = d.spaceSmall).testTag("note-top-bar"),
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, enabled = !busy, modifier = Modifier.size(d.minimumTouchTarget)) { Icon(Icons.Default.ArrowBack, "返回记录列表") }
+            if (onToggleLibrary != null) {
+                IconButton(
+                    onClick = onToggleLibrary,
+                    enabled = !busy,
+                    modifier = Modifier.size(d.minimumTouchTarget).testTag("note-workspace-toggle-library"),
+                ) {
+                    Text(if (libraryExpanded) "收起" else "列表", maxLines = 1)
+                }
+            }
             Row(Modifier.weight(1f).heightIn(min = d.minimumTouchTarget).clickable(onClick = onSaveStatus)
                 .testTag("note-save-status-open"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d.spaceExtraSmall)) {
@@ -99,6 +111,14 @@ internal fun NoteEditorTopBar(
                     DropdownMenuItem(text = { Text("导入文档包为新笔记") }, leadingIcon = { Icon(Icons.Default.FileUpload, null) },
                         enabled = !busy, modifier = Modifier.testTag("note-import"), onClick = { menu = false; onImport() })
                     DropdownMenuItem(text = { Text("关于笔记") }, onClick = { menu = false; onAbout() })
+                    if (onResetSidebarWidth != null) {
+                        DropdownMenuItem(
+                            text = { Text("恢复默认侧栏宽度") },
+                            enabled = !busy,
+                            modifier = Modifier.testTag("note-workspace-reset-width"),
+                            onClick = { menu = false; onResetSidebarWidth() },
+                        )
+                    }
                 }
             }
             Button(onClick = onFinish, enabled = !busy, shape = CircleShape,
@@ -282,12 +302,20 @@ internal fun ActiveRecordingConflictDialog(
 }
 
 @Composable
-internal fun NoteMaterialsRail(note: NoteDocument, sessions: List<RecordingSession>, onRecordings: () -> Unit, onMaterials: () -> Unit, onBlock: (String) -> Unit) {
+internal fun NoteMaterialsRail(
+    note: NoteDocument,
+    sessions: List<RecordingSession>,
+    onRecordings: () -> Unit,
+    onMaterials: () -> Unit,
+    onBlock: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val d = PimTheme.dimensions
-    Column(Modifier.width(d.noteMaterialsRailWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(d.spaceLarge).testTag("note-materials-rail"),
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(d.spaceLarge).testTag("note-materials-rail"),
         verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
         Text("本篇材料", Modifier.padding(vertical = d.spaceLarge), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(note.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         TextButton(onClick = onRecordings) { Icon(Icons.Default.GraphicEq, null, Modifier.size(d.iconSize)); Spacer(Modifier.width(d.spaceSmall)); Text("录音 · ${sessions.size}") }
         note.blocks.filter { it.string("kind") in listOf("photo", "ink") }.forEachIndexed { index, block ->
             TextButton(onClick = { onBlock(block.string("id")) }) {

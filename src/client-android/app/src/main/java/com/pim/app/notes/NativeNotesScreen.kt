@@ -10,10 +10,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -84,8 +86,34 @@ fun NativeNotesScreen(
     uploadHistoryRequestCount: Int = 0,
     organization: NoteOrganizationState = NoteOrganizationState(),
     organizationActions: NoteOrganizationActions = NoteOrganizationActions(),
+    onOpenSearchTarget: (NativeNoteSearchTarget) -> Unit = {},
+    wideLibraryContent: (@Composable (Modifier, (String?) -> Unit, () -> Unit, (NativeNoteSearchTarget) -> Unit) -> Unit)? = null,
 ) {
     val d = PimTheme.dimensions
+    val context = LocalContext.current
+    val workspacePreferences = remember(context) { NativeNoteWorkspacePreferences(context) }
+    val noteEditorStateHolder = rememberSaveableStateHolder()
+    val workspaceLibraryStateHolder = rememberSaveableStateHolder()
+    val workspaceIdentity = uploadTarget?.binding
+    var workspaceSidebarExpanded by rememberSaveable(workspaceIdentity) {
+        mutableStateOf(workspacePreferences.isSidebarExpanded(workspaceIdentity))
+    }
+    var workspaceSidebarFraction by rememberSaveable(workspaceIdentity) {
+        mutableFloatStateOf(workspacePreferences.sidebarFraction(workspaceIdentity))
+    }
+    var workspaceSidebarSection by rememberSaveable(workspaceIdentity) {
+        mutableStateOf(workspacePreferences.sidebarSection(workspaceIdentity))
+    }
+    var workspaceMaterialOpenedFromFocus by rememberSaveable(workspaceIdentity) { mutableStateOf(false) }
+    val setWorkspaceSidebarSection: (NoteWorkspaceSection) -> Unit = { section ->
+        workspaceSidebarSection = section
+        workspacePreferences.setSidebarSection(workspaceIdentity, section)
+        if (section == NoteWorkspaceSection.Notes && workspaceMaterialOpenedFromFocus) {
+            workspaceSidebarExpanded = false
+            workspacePreferences.setSidebarExpanded(workspaceIdentity, false)
+            workspaceMaterialOpenedFromFocus = false
+        }
+    }
     val note = state.documents[selectedId]
     val uploadHistoryJobs = rememberUploadJobsForTarget(uploads, uploadTarget)
     val hasHiddenUploadJobs = hasHiddenManualAttentionJobs(uploads.jobs, uploadTarget?.binding) ||
@@ -113,30 +141,79 @@ fun NativeNotesScreen(
         Modifier.fillMaxSize().testTag("notes-root"),
         color = if (note == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
     ) {
-        Box(Modifier.fillMaxSize().imePadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+            val wideWorkspace = maxWidth >= d.noteWideBreakpoint
             if (note == null) {
-                NoteLibraryScreen(state, selectedId, recording, busy, onCreate, onOpen, onExit,
-                    uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
-                    uploadHistoryRequestCount = uploadHistoryRequestCount,
-                    hasHiddenUploadJobs = hasHiddenUploadJobs,
-                    onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
-                    onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
-                    asr = asr, artifacts = artifacts, processing = processing,
-                    onRefreshProcessing = onRefreshProcessing,
-                    asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
-                    onLegacyQuickNotes = legacyMigrationActions.open,
-                    onReloadUploads = onReloadUploads,
-                    onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
-                    onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline,
-                    organization = organization, organizationActions = organizationActions,
-                    activeRecordingNoteId = recording.session?.takeIf { it.active }?.noteId)
-            } else key(note.id) {
+                if (wideWorkspace && wideLibraryContent != null) {
+                    NoteWorkspaceSplitLayout(
+                        sidebarVisible = workspaceSidebarExpanded,
+                        sidebarWidthDp = noteWorkspaceSidebarWidth(maxWidth.value, workspaceSidebarFraction),
+                        onFractionChange = { workspaceSidebarFraction = it },
+                        onResizeFinished = { fraction ->
+                            workspaceSidebarFraction = fraction
+                            workspacePreferences.setSidebarFraction(workspaceIdentity, fraction)
+                        },
+                        workspaceWidthDp = maxWidth.value,
+                        fraction = workspaceSidebarFraction,
+                        sidebar = {
+                            if (workspaceSidebarExpanded) {
+                                NoteWorkspaceSidebar(
+                                    modifier = Modifier.width(noteWorkspaceSidebarWidth(maxWidth.value, workspaceSidebarFraction).dp),
+                                    section = NoteWorkspaceSection.Notes,
+                                    onSectionChange = setWorkspaceSidebarSection,
+                                    materialsEnabled = false,
+                                    notesContent = { panelModifier ->
+                                        workspaceLibraryStateHolder.SaveableStateProvider("native-note-library") {
+                                            wideLibraryContent(panelModifier, onOpen, { showAsr = true }, onOpenSearchTarget)
+                                        }
+                                    },
+                                    materialsContent = { panelModifier -> Spacer(panelModifier) },
+                                )
+                            } else {
+                                Spacer(Modifier)
+                            }
+                        },
+                        editor = {
+                            NoteWorkspaceEmptySelection(
+                                sidebarExpanded = workspaceSidebarExpanded,
+                                onToggleSidebar = {
+                                    workspaceSidebarExpanded = !workspaceSidebarExpanded
+                                    workspacePreferences.setSidebarExpanded(workspaceIdentity, workspaceSidebarExpanded)
+                                },
+                                onCreate = onCreate,
+                            )
+                        },
+                    )
+                } else {
+                    workspaceLibraryStateHolder.SaveableStateProvider("native-note-library") {
+                        NoteLibraryScreen(state, selectedId, recording, busy, onCreate, onOpen, onExit,
+                            uploads = uploads, currentTarget = uploadTarget, autoSubmitAuthorization = autoSubmitAuthorization,
+                            uploadHistoryRequestCount = uploadHistoryRequestCount,
+                            hasHiddenUploadJobs = hasHiddenUploadJobs,
+                            onEnableAutoSubmit = onAuthorizeAutoSubmit, onRevokeAutoSubmit = onRevokeAutoSubmit,
+                            onResumeUpload = onResumeUpload, onPauseUpload = onPauseUpload,
+                            asr = asr, artifacts = artifacts, processing = processing,
+                            onRefreshProcessing = onRefreshProcessing,
+                            asrTaskCount = asr.tasks.size, onAsr = { showAsr = true }, onImport = onImport,
+                            onLegacyQuickNotes = legacyMigrationActions.open,
+                            onReloadUploads = onReloadUploads,
+                            onRetryLoad = onRetryLibraryLoad, onRetryReadNote = onRetryReadNote,
+                            onRefreshNotes = onRefreshLibrary, deviceOffline = deviceOffline,
+                            organization = organization, organizationActions = organizationActions,
+                            activeRecordingNoteId = recording.session?.takeIf { it.active }?.noteId)
+                    }
+                }
+            } else noteEditorStateHolder.SaveableStateProvider(note.id) {
+              key(note.id) {
+                val hasWorkspaceSidebar = wideWorkspace && wideLibraryContent != null
+                val showWorkspaceSidebar = hasWorkspaceSidebar && workspaceSidebarExpanded
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 val editor = rememberSaveable(saver = remember(scope) { NoteEditorCoordinator.saver(scope) }) { NoteEditorCoordinator(scope) }
                 var committing by remember { mutableStateOf(false) }
                 var showMaterials by rememberSaveable { mutableStateOf(false) }
                 var showRecordings by rememberSaveable { mutableStateOf(false) }
+                var showWorkspaceMaterials by rememberSaveable(note.id) { mutableStateOf(false) }
                 var confirmFinish by rememberSaveable { mutableStateOf(false) }
                 var showAbout by rememberSaveable { mutableStateOf(false) }
                 var showSaveStatus by rememberSaveable { mutableStateOf(false) }
@@ -195,6 +272,22 @@ fun NativeNotesScreen(
                     if (target.noteId == note.id && target.field == "transcript") showAsr = true
                 }
                 fun leaveInput() { keyboard?.hide(); focus.clearFocus() }
+                fun openWorkspaceMaterials() {
+                    if (wideLibraryContent == null) {
+                        leaveInput()
+                        showMaterials = true
+                        return
+                    }
+                    if (wideWorkspace && !workspaceSidebarExpanded && !workspaceMaterialOpenedFromFocus) {
+                        workspaceMaterialOpenedFromFocus = true
+                    }
+                    if (wideWorkspace) {
+                        workspaceSidebarExpanded = true
+                        workspacePreferences.setSidebarExpanded(workspaceIdentity, true)
+                    }
+                    setWorkspaceSidebarSection(NoteWorkspaceSection.Materials)
+                    showWorkspaceMaterials = !wideWorkspace
+                }
                 fun afterInput(action: (NoteDocument) -> Unit) {
                     if (busy || committing) return
                     committing = true
@@ -220,8 +313,50 @@ fun NativeNotesScreen(
                     else afterInput { onOpen(null) }
                 }
 
+                LaunchedEffect(wideWorkspace, workspaceSidebarSection, wideLibraryContent != null) {
+                    showWorkspaceMaterials = wideLibraryContent != null &&
+                        !wideWorkspace && workspaceSidebarSection == NoteWorkspaceSection.Materials
+                }
+
+                val editorTopBar: @Composable () -> Unit = {
+                    NoteEditorTopBar(saved, note.id in state.errors, busy || committing, preview,
+                        onBack = { afterInput { onOpen(null) } },
+                        onSaveStatus = {
+                            leaveInput()
+                            showSaveStatus = true
+                        },
+                        onPreview = { afterInput { preview = !preview } }, onFinish = { afterInput { confirmFinish = true } },
+                        onMaterials = ::openWorkspaceMaterials,
+                        onRecordings = { leaveInput(); showRecordings = true },
+                        onExport = { afterInput(onExport) }, onImport = onImport, onAbout = { leaveInput(); showAbout = true },
+                        needsReview = editor.reviewIds.isNotEmpty(),
+                        canUndo = state.editHistory[note.id]?.canUndo == true,
+                        canRedo = state.editHistory[note.id]?.canRedo == true,
+                        onUndo = { afterInput { onUndo(note.id) } },
+                        onRedo = { afterInput { onRedo(note.id) } },
+                        bodySync = if (uploadTarget != null) bodySync else null,
+                        onToggleLibrary = if (hasWorkspaceSidebar) {
+                            {
+                                workspaceSidebarExpanded = !workspaceSidebarExpanded
+                                workspacePreferences.setSidebarExpanded(workspaceIdentity, workspaceSidebarExpanded)
+                                if (!workspaceSidebarExpanded) workspaceMaterialOpenedFromFocus = false
+                            }
+                        } else null,
+                        libraryExpanded = workspaceSidebarExpanded,
+                        onResetSidebarWidth = if (hasWorkspaceSidebar) {
+                            {
+                                workspaceSidebarFraction = NativeNoteWorkspacePreferences.DEFAULT_SIDEBAR_FRACTION
+                                workspacePreferences.setSidebarFraction(
+                                    workspaceIdentity,
+                                    NativeNoteWorkspacePreferences.DEFAULT_SIDEBAR_FRACTION,
+                                )
+                            }
+                        } else null,
+                    )
+                }
+
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val wide = maxWidth >= d.noteWideBreakpoint
+                    val wide = wideWorkspace
                     val narrowRecordingMaxWidth = (maxWidth - d.spaceLarge * 2 -
                         d.minimumTouchTarget - d.spaceSmall).coerceAtLeast(d.minimumTouchTarget)
                     val recordingControlModifier = if (wide) {
@@ -229,11 +364,14 @@ fun NativeNotesScreen(
                     } else {
                         Modifier.widthIn(max = narrowRecordingMaxWidth.coerceAtMost(264.dp))
                     }
-                    Box(Modifier.fillMaxSize().padding(top = d.noteHeaderClearance)) {
+                    val editorArea: @Composable () -> Unit = {
+                    Box(Modifier.fillMaxSize()) {
+                        editorTopBar()
+                        Box(Modifier.fillMaxSize().padding(top = d.noteHeaderClearance)) {
                         Layout(
                             content = {
                         Row(Modifier.fillMaxSize()) {
-                            if (wide) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
+                            if (wide && !hasWorkspaceSidebar) NoteMaterialsRail(note, sessions, { leaveInput(); showRecordings = true }, { leaveInput(); showMaterials = true }) { id ->
                                 val index = note.blocks.indexOfFirst { it.string("id") == id }
                                 if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
                             }
@@ -260,7 +398,7 @@ fun NativeNotesScreen(
                                         NoteDocumentHeading(note, !busy && !committing, preview, latest,
                                             latest?.matches(note, sessions) == false, sessions.size,
                                             onTitle = { title -> onChange(note.id) { it.withTitle(title) } },
-                                            onMaterials = { leaveInput(); showMaterials = true },
+                                            onMaterials = ::openWorkspaceMaterials,
                                             onRecordings = { leaveInput(); showRecordings = true },
                                             searchHit = current?.status == NoteSearchLandingStatus.Found && current.field == "title")
                                     }
@@ -510,22 +648,65 @@ fun NativeNotesScreen(
                                 )
                             }
                         }
+                        }
                     }
-                    NoteEditorTopBar(saved, note.id in state.errors, busy || committing, preview,
-                        onBack = { afterInput { onOpen(null) } },
-                        onSaveStatus = {
-                            leaveInput()
-                            showSaveStatus = true
-                        },
-                        onPreview = { afterInput { preview = !preview } }, onFinish = { afterInput { confirmFinish = true } },
-                        onMaterials = { leaveInput(); showMaterials = true }, onRecordings = { leaveInput(); showRecordings = true },
-                        onExport = { afterInput(onExport) }, onImport = onImport, onAbout = { leaveInput(); showAbout = true },
-                        needsReview = editor.reviewIds.isNotEmpty(),
-                        canUndo = state.editHistory[note.id]?.canUndo == true,
-                        canRedo = state.editHistory[note.id]?.canRedo == true,
-                        onUndo = { afterInput { onUndo(note.id) } },
-                        onRedo = { afterInput { onRedo(note.id) } },
-                        bodySync = if (uploadTarget != null) bodySync else null)
+                    }
+                    if (wideLibraryContent != null) {
+                        NoteWorkspaceSplitLayout(
+                            sidebarVisible = showWorkspaceSidebar,
+                            sidebarWidthDp = noteWorkspaceSidebarWidth(maxWidth.value, workspaceSidebarFraction),
+                            onFractionChange = { workspaceSidebarFraction = it },
+                            onResizeFinished = { fraction ->
+                                workspaceSidebarFraction = fraction
+                                workspacePreferences.setSidebarFraction(workspaceIdentity, fraction)
+                            },
+                            workspaceWidthDp = maxWidth.value,
+                            fraction = workspaceSidebarFraction,
+                            sidebar = {
+                                if (showWorkspaceSidebar) {
+                                    NoteWorkspaceSidebar(
+                                        modifier = Modifier.width(noteWorkspaceSidebarWidth(maxWidth.value, workspaceSidebarFraction).dp),
+                                        section = workspaceSidebarSection,
+                                        onSectionChange = setWorkspaceSidebarSection,
+                                        notesContent = { panelModifier ->
+                                            workspaceLibraryStateHolder.SaveableStateProvider("native-note-library") {
+                                                wideLibraryContent(
+                                                    panelModifier,
+                                                    { requestedId ->
+                                                        if (requestedId == null || requestedId == selectedId) {
+                                                            onOpen(requestedId)
+                                                        } else {
+                                                            afterInput { onOpen(requestedId) }
+                                                        }
+                                                    },
+                                                    { showAsr = true },
+                                                    { target -> afterInput { onOpenSearchTarget(target) } },
+                                                )
+                                            }
+                                        },
+                                        materialsContent = { panelModifier ->
+                                            NoteMaterialsRail(
+                                                note,
+                                                sessions,
+                                                onRecordings = { afterInput { showRecordings = true } },
+                                                onMaterials = { afterInput { showMaterials = true } },
+                                                onBlock = { id ->
+                                                    val index = note.blocks.indexOfFirst { it.string("id") == id }
+                                                    if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
+                                                },
+                                                modifier = panelModifier,
+                                            )
+                                        },
+                                    )
+                                } else {
+                                    Spacer(Modifier)
+                                }
+                            },
+                            editor = editorArea,
+                        )
+                    } else {
+                        editorArea()
+                    }
                     if (showSaveStatus) NoteSaveStatusDialog(
                         state = noteSaveState(
                             saved = saved,
@@ -546,8 +727,7 @@ fun NativeNotesScreen(
                         },
                         onOpenMaterials = {
                             showSaveStatus = false
-                            leaveInput()
-                            showMaterials = true
+                            openWorkspaceMaterials()
                         },
                         onDismiss = { showSaveStatus = false },
                     )
@@ -578,6 +758,36 @@ fun NativeNotesScreen(
                     onRefreshProcessing = onRefreshProcessing,
                     onPromoteConflict = onPromoteUploadConflict,
                     onAsr = { asrVersionId = it; showAsr = true })
+                if (showWorkspaceMaterials) {
+                    ModalBottomSheet(
+                        onDismissRequest = {
+                            showWorkspaceMaterials = false
+                            setWorkspaceSidebarSection(NoteWorkspaceSection.Notes)
+                        },
+                    ) {
+                        NoteMaterialsRail(
+                            note,
+                            sessions,
+                            onRecordings = {
+                                showWorkspaceMaterials = false
+                                setWorkspaceSidebarSection(NoteWorkspaceSection.Notes)
+                                afterInput { showRecordings = true }
+                            },
+                            onMaterials = {
+                                showWorkspaceMaterials = false
+                                setWorkspaceSidebarSection(NoteWorkspaceSection.Notes)
+                                afterInput { showMaterials = true }
+                            },
+                            onBlock = { id ->
+                                showWorkspaceMaterials = false
+                                setWorkspaceSidebarSection(NoteWorkspaceSection.Notes)
+                                val index = note.blocks.indexOfFirst { it.string("id") == id }
+                                if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.8f),
+                        )
+                    }
+                }
                 if (showRecordings) NoteRecordingsSheet(
                     sessions, recording, playback, { showRecordings = false }, onPlaybackToggle,
                     onPlaybackSeek, onPlaybackRate, onPauseResume, onStopRecording,
@@ -592,9 +802,10 @@ fun NativeNotesScreen(
                         autoSubmitEnabled = autoSubmitAuthorization?.let { auth -> uploadTarget?.binding?.let { auth.serverIdentity == it.serverIdentity && auth.ownerId == it.ownerId } } == true,
                         onEnableAutoSubmit = { target -> onDismissCompletion(); onEnableAutoSubmit(finished.versionId, target) },
                         onRevokeAutoSubmit = { onDismissCompletion(); onRevokeAutoSubmit() },
-                        onMaterials = { onDismissCompletion(); showMaterials = true },
+                        onMaterials = { onDismissCompletion(); openWorkspaceMaterials() },
                         onLibrary = { onDismissCompletion(); onOpen(null) })
                 }
+              }
             }
             materials.entries.firstOrNull { it.id == uploadVersionId }?.let { version ->
                 NoteUploadConsentSheet(version, uploadTarget, { uploadVersionId = null }, onUpload)

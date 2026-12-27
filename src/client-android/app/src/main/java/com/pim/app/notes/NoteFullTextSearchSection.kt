@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
@@ -97,6 +96,7 @@ internal fun NoteFullTextSearchSection(
             queryFocus.requestFocus()
             queryInView.bringIntoView()
         } else {
+            focusManager.clearFocus()
             resultInView.bringIntoView()
         }
         onReturnFocusHandled(returnFocus)
@@ -227,10 +227,7 @@ internal fun NoteFullTextSearchSection(
             key(hit.noteId) {
                 NoteSearchResultCard(
                     hit,
-                    onOpen = {
-                        focusManager.clearFocus()
-                        onOpenResult(hit)
-                    },
+                    onOpen = { onOpenResult(hit) },
                     onSetMarkers = onSetMarkers,
                     organizationOffline = organizationOffline,
                     selectionMode = selectionMode,
@@ -315,18 +312,12 @@ private fun NoteSearchResultCard(
 ) {
     val d = PimTheme.dimensions
     var markerMenuExpanded by rememberSaveable(hit.noteId) { mutableStateOf(false) }
-    val cardInteraction = if (selectionMode) {
-        Modifier.combinedClickable(
-            onClick = { if (selectionEnabled) onToggleSelection() },
-            onLongClick = { if (selectionEnabled) onToggleSelection() },
-        )
-    } else {
-        Modifier.clickable(onClick = onOpen)
-    }
     OutlinedCard(
         modifier = modifier.fillMaxWidth()
-            .then(cardInteraction)
-            .testTag("note-fulltext-result-${hit.noteId}"),
+            .combinedClickable(
+                onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else onOpen() },
+                onLongClick = { if (selectionEnabled) onToggleSelection() },
+            ).testTag("note-fulltext-result-${hit.noteId}"),
     ) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

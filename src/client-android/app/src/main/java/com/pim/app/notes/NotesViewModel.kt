@@ -722,7 +722,7 @@ class NotesViewModel @Inject constructor(
                     offline = false,
                     cacheOnly = false,
                     localCountDelta = merged.countDelta,
-                    returnFocus = returningFrom?.let { finishSearchReturn(it, state.items, merged.items) },
+                    returnFocus = returningFrom?.let { finishSearchReturn(it, merged.items) },
                 )
             } catch (error: CancellationException) {
                 throw error
@@ -825,7 +825,7 @@ class NotesViewModel @Inject constructor(
                     offline = offline,
                     cacheOnly = true,
                     localCountDelta = 0,
-                    returnFocus = returningFrom?.let { finishSearchReturn(it, state.items, hits) },
+                    returnFocus = returningFrom?.let { finishSearchReturn(it, hits) },
                 )
             } catch (error: CancellationException) {
                 throw error
@@ -848,7 +848,6 @@ class NotesViewModel @Inject constructor(
 
     private fun finishSearchReturn(
         opened: NoteSearchHit,
-        previous: List<NoteSearchHit>,
         refreshed: List<NoteSearchHit>,
     ): NoteSearchReturnFocus? {
         noteSearchReadHit = null
@@ -859,8 +858,7 @@ class NotesViewModel @Inject constructor(
         }
         return when {
             !stillMatches -> NoteSearchReturnFocus(noteId = null)
-            refreshed != previous -> NoteSearchReturnFocus(opened.noteId)
-            else -> null
+            else -> NoteSearchReturnFocus(opened.noteId)
         }
     }
 

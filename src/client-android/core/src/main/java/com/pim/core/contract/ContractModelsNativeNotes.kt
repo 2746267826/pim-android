@@ -705,6 +705,10 @@ data class NoteAsrSegmentDto(
     val hasPreviousTranscript: Boolean? = null,
     val index: Int,
     val noContentMarked: Boolean? = null,
+    val pendingSentenceTimelineHasGaps: Boolean? = null,
+    val pendingSentenceTimelineHasOverlaps: Boolean? = null,
+    val pendingSentenceTimelineIssue: String? = null,
+    val pendingSentences: List<NoteAsrTranscriptSentenceDto>? = null,
     val pendingTranscript: String? = null,
     val providerAudioFormat: String? = null,
     val providerAudioSha256: String? = null,
@@ -717,15 +721,23 @@ data class NoteAsrSegmentDto(
     val retranscriptionStatus: String? = null,
     val retranscriptionTaskId: String? = null,
     val samples: Long,
+    val sentenceTimelineHasGaps: Boolean? = null,
+    val sentenceTimelineHasOverlaps: Boolean? = null,
+    val sentenceTimelineIssue: String? = null,
+    val sentences: List<NoteAsrTranscriptSentenceDto>? = null,
     val sourceFileIndex: Int,
     val sourceOffsetSamples: Long,
     val sourcePath: String,
     val sourceSha256: String,
     val sourceSpans: List<NoteAsrSourceSpanDto>? = null,
+    val speakers: List<NoteAsrSpeakerDto>? = null,
     val status: String,
     val timelineOffsetSamples: Long,
     val transcript: String? = null,
+    val transcriptEditing: Boolean? = null,
+    val transcriptManuallyCleared: Boolean? = null,
     val transcriptManuallyModified: Boolean? = null,
+    val transcriptResultIdentity: String? = null,
 )
 
 @Serializable
@@ -815,6 +827,13 @@ data class NoteAsrSourcesSnapshotDtoApiResponse(
 )
 
 @Serializable
+data class NoteAsrSpeakerDto(
+    val name: String,
+    val sentenceCount: Int,
+    val speakerId: String,
+)
+
+@Serializable
 data class NoteAsrTaskDto(
     val attemptId: String? = null,
     val backgroundProcessingAvailable: Boolean? = null,
@@ -860,6 +879,21 @@ data class NoteAsrTaskDtoIReadOnlyListApiResponse(
     val data: List<NoteAsrTaskDto>? = null,
     val message: String,
     val timestamp: String,
+)
+
+@Serializable
+data class NoteAsrTranscriptSentenceDto(
+    val endSeconds: Double,
+    val hasSpeakerOverride: Boolean? = null,
+    val id: String,
+    val modelSpeaker: String? = null,
+    val ordinal: Int,
+    val sourceRequestId: String? = null,
+    val speakerId: String? = null,
+    val speakerName: String? = null,
+    val startSeconds: Double,
+    val text: String,
+    val timestampEstimated: Boolean? = null,
 )
 
 @Serializable
@@ -1551,6 +1585,7 @@ enum class NoteTaskSuggestionStatusDto {
 @Serializable
 data class PromoteNoteMaterialVersionRequest(
     val expectedCurrentVersionId: String? = null,
+    val operationId: String? = null,
 )
 
 @Serializable

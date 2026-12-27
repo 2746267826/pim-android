@@ -2204,6 +2204,23 @@
           "noContentMarked": {
             "type": "boolean"
           },
+          "pendingSentenceTimelineHasGaps": {
+            "type": "boolean"
+          },
+          "pendingSentenceTimelineHasOverlaps": {
+            "type": "boolean"
+          },
+          "pendingSentenceTimelineIssue": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pendingSentences": {
+            "items": {
+              "$ref": "#/components/schemas/NoteAsrTranscriptSentenceDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "pendingTranscript": {
             "nullable": true,
             "type": "string"
@@ -2253,6 +2270,23 @@
             "format": "int64",
             "type": "integer"
           },
+          "sentenceTimelineHasGaps": {
+            "type": "boolean"
+          },
+          "sentenceTimelineHasOverlaps": {
+            "type": "boolean"
+          },
+          "sentenceTimelineIssue": {
+            "nullable": true,
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/NoteAsrTranscriptSentenceDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "sourceFileIndex": {
             "format": "int32",
             "type": "integer"
@@ -2274,6 +2308,13 @@
             "nullable": true,
             "type": "array"
           },
+          "speakers": {
+            "items": {
+              "$ref": "#/components/schemas/NoteAsrSpeakerDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "status": {
             "type": "string"
           },
@@ -2285,8 +2326,18 @@
             "nullable": true,
             "type": "string"
           },
+          "transcriptEditing": {
+            "type": "boolean"
+          },
+          "transcriptManuallyCleared": {
+            "type": "boolean"
+          },
           "transcriptManuallyModified": {
             "type": "boolean"
+          },
+          "transcriptResultIdentity": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -2625,6 +2676,28 @@
         ],
         "type": "object"
       },
+      "NoteAsrSpeakerDto": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sentenceCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "speakerId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sentenceCount",
+          "speakerId"
+        ],
+        "type": "object"
+      },
       "NoteAsrTaskDto": {
         "additionalProperties": false,
         "properties": {
@@ -2814,6 +2887,61 @@
           "code",
           "message",
           "timestamp"
+        ],
+        "type": "object"
+      },
+      "NoteAsrTranscriptSentenceDto": {
+        "additionalProperties": false,
+        "properties": {
+          "endSeconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "hasSpeakerOverride": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "modelSpeaker": {
+            "nullable": true,
+            "type": "string"
+          },
+          "ordinal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sourceRequestId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "speakerId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "speakerName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "startSeconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "timestampEstimated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "endSeconds",
+          "id",
+          "ordinal",
+          "startSeconds",
+          "text"
         ],
         "type": "object"
       },
@@ -4922,6 +5050,10 @@
           "expectedCurrentVersionId": {
             "format": "uuid",
             "nullable": true,
+            "type": "string"
+          },
+          "operationId": {
+            "format": "uuid",
             "type": "string"
           }
         },

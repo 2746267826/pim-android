@@ -51,6 +51,8 @@ internal interface UnusedNoteOperations : ApiService {
     ): TaskResponsePagedResultApiResponse = error("Unexpected paged task read")
     override suspend fun getTaskBooks(): TaskBookDtoIReadOnlyListApiResponse = error("Unexpected task-book read")
     override suspend fun createTaskBook(request: CreateTaskBookRequest): TaskBookDtoApiResponse = error("Unexpected task-book create")
+    override suspend fun createAdminUser(request: CreateUserRequest): AdminUserDtoApiResponse =
+        error("Unexpected admin user create")
     override suspend fun getManagedDevices(sortBy: String?): DeviceListDtoIReadOnlyListApiResponse = error("Unexpected device list")
     override suspend fun getPcDetail(
         dateFrom: String?,

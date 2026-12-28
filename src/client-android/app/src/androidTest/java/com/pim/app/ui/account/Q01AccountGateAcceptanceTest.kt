@@ -1,5 +1,6 @@
 package com.pim.app.ui.account
 
+import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,17 +14,20 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pim.app.MainActivity
-import com.pim.app.ui.root.PimRootScreen
+import com.pim.app.PimAndroidJUnitRunner
 import dagger.hilt.android.EntryPointAccessors
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runner.Description
+import org.junit.rules.RuleChain
+import org.junit.rules.TestWatcher
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -33,8 +37,37 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class Q01AccountGateAcceptanceTest {
+    private val accountGateActivityRule = ActivityScenarioRule<MainActivity>(
+        Intent(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            MainActivity::class.java,
+        ).putExtra(PimAndroidJUnitRunner.EXTRA_REQUIRE_ACCOUNT_GATE, true)
+    )
+    private val compose = createAndroidComposeRule(accountGateActivityRule)
+    private val accountStateRule = object : TestWatcher() {
+        override fun starting(description: Description) {
+            clearAccountState()
+            if (description.methodName == "returningSessionOpensMainScreen") {
+                val serverAddress = "https://127.0.0.1:1/api/v1/"
+                dependencies.serverSettingsStore().setBaseUrl(serverAddress)
+                assertTrue(
+                    dependencies.tokenManager().saveTokens(
+                        accessToken = "test-access-token",
+                        refreshToken = "test-refresh-token",
+                        expiresAt = "2099-01-01T00:00:00Z",
+                        serverUrl = serverAddress,
+                    )
+                )
+            }
+        }
+
+        override fun finished(description: Description) {
+            clearAccountState()
+        }
+    }
+
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val rule = RuleChain.outerRule(accountStateRule).around(compose)
 
     private val dependencies: AccountAccessQaEntryPoint
         get() = EntryPointAccessors.fromApplication(
@@ -42,12 +75,9 @@ class Q01AccountGateAcceptanceTest {
             AccountAccessQaEntryPoint::class.java,
         )
 
-    @Before
-    fun clearAccountState() {
+    private fun clearAccountState() {
         dependencies.serverSettingsStore().clearBaseUrl()
         assertTrue(dependencies.tokenManager().clear())
-        compose.waitForIdle()
-        compose.setContent { PimRootScreen() }
     }
 
     @After
@@ -60,6 +90,8 @@ class Q01AccountGateAcceptanceTest {
     fun firstLaunchShowsServerSetupAndRequiresConnectionBeforeLogin() {
         compose.onNodeWithTag("account-access-title").assertIsDisplayed()
         compose.onNodeWithText("连接 PIM 服务器").assertIsDisplayed()
+        compose.onNodeWithTag("account-username-field").performTextInput("alice")
+        compose.onNodeWithTag("account-password-field").performTextInput("test-password")
         compose.onNodeWithTag("account-login").assertIsNotEnabled()
         compose.onNodeWithTag("settings-api-address-field").performTextInput("invalid")
         compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
@@ -69,19 +101,6 @@ class Q01AccountGateAcceptanceTest {
 
     @Test
     fun returningSessionOpensMainScreen() {
-        val serverAddress = "https://127.0.0.1:1/api/v1/"
-        dependencies.serverSettingsStore().setBaseUrl(serverAddress)
-        assertTrue(
-            dependencies.tokenManager().saveTokens(
-                accessToken = "test-access-token",
-                refreshToken = "test-refresh-token",
-                expiresAt = "2099-01-01T00:00:00Z",
-                serverUrl = serverAddress,
-            )
-        )
-
-        compose.setContent { PimRootScreen() }
-
         compose.onNodeWithTag("pim-root").assertIsDisplayed()
         compose.onNodeWithTag("today-local-status").assertIsDisplayed()
         compose.onNodeWithTag("account-access-title").assertDoesNotExist()

@@ -88,6 +88,7 @@ class AppMaintenanceDualServerTest {
     private lateinit var db: AppDatabase
     private lateinit var viewModel: SettingsViewModel
     private lateinit var accountAccessViewModel: AccountAccessViewModel
+    private lateinit var serverSettingsStore: ServerSettingsStore
     private lateinit var keepAliveViewModel: KeepAliveViewModel
     private lateinit var eventMuteViewModel: EventMuteViewModel
     private lateinit var serverA: MockWebServer
@@ -359,10 +360,18 @@ class AppMaintenanceDualServerTest {
         closeSoftKeyboard()
         compose.waitForIdle()
         compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
-        compose.waitUntil(10_000) {
-            accountAccessViewModel.state.value.serverAddress == newUrl &&
-                !accountAccessViewModel.state.value.isBusy
-        }
+        val connected = runCatching {
+            compose.waitUntil(10_000) {
+                accountAccessViewModel.state.value.serverAddress == newUrl &&
+                    !accountAccessViewModel.state.value.isBusy
+            }
+        }.isSuccess
+        val state = accountAccessViewModel.state.value
+        assertTrue(
+            "服务器切换等待未完成：地址=${state.serverAddress}，busy=${state.isBusy}，" +
+                "状态=${state.status}，已保存地址=${serverSettingsStore.getBaseUrl()}",
+            connected
+        )
         compose.waitForIdle()
         assertTrue(viewModel.state.value.apiAddress == newUrl)
     }
@@ -383,6 +392,7 @@ class AppMaintenanceDualServerTest {
             },
             tokenManager
         )
+        serverSettingsStore = serverSettings
         // 初始化绑定 A 的完整地址（独立端口）；保存切服时表单改为 B 的完整地址。
         serverSettings.setBaseUrl(serverA.url("/api/v1/").toString())
         // 生产同款装配：Hilt 提供的 ApiService 即 dynamicApiService() 代理，每次调用按当前
@@ -553,9 +563,17 @@ class AppMaintenanceDualServerTest {
 
     /** 从指定服务回读队列取下一条请求并核对其路径（实收证据；两台各读各的队列）。 */
     private fun takeLatestPath(target: MockWebServer): String {
-        val recorded = target.takeRequest(10, TimeUnit.SECONDS)
-        assertTrue("服务必须实收至少一条请求", recorded != null)
-        return recorded!!.path.orEmpty()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (System.nanoTime() < deadline) {
+            val remainingNanos = deadline - System.nanoTime()
+            val recorded = target.takeRequest(remainingNanos, TimeUnit.NANOSECONDS) ?: break
+            val path = recorded.path.orEmpty()
+            if (path.substringBefore('?').endsWith("/api/client/shell/latest")) {
+                return path.substringBefore('?')
+            }
+        }
+
+        return "<missing /api/client/shell/latest>"
     }
 
     private fun jsonResponse(body: String): MockResponse =

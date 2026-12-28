@@ -112,8 +112,8 @@ data class NoteArtifactCoverageUi(
 
     private fun MutableList<String>.addCountGap(label: String, unit: String, total: Int, completed: Int) {
         when {
-            completed < total -> add("还有 ${total - completed} ${unit}$label未完成（共${total}${unit}）")
-            completed > total -> add("服务器报告的$label数量不一致，请刷新确认。")
+            completed < total -> add("还有 ${total - completed} ${unit}${label}未完成（共${total}${unit}）")
+            completed > total -> add("服务器报告的${label}数量不一致，请刷新确认。")
         }
     }
 }

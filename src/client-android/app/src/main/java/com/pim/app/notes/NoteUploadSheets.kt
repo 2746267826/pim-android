@@ -121,7 +121,6 @@ internal fun NoteUploadJobs(
             val receipt = job.serverUpload
             var detailsExpanded by rememberSaveable(job.id) { mutableStateOf(false) }
             val materialTitle = job.localVersion?.title?.takeIf(String::isNotBlank)
-                ?: localMaterial?.title?.takeIf(String::isNotBlank)
                 ?: "这份材料"
             OutlinedCard(Modifier.fillMaxWidth().testTag("note-upload-${job.id}")) {
                 Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {

@@ -143,21 +143,28 @@ class A02A04AcceptanceRedTest {
 
     @After
     fun cleanUp() {
+        logSearchReturnStage("cleanup-start")
         restoreSyntheticSearchSession()
+        logSearchReturnStage("cleanup-search-session-restored")
         runCatching {
             compose.runOnUiThread { if (recordings.state.value.active) recordings.finish() }
             compose.waitUntil(10_000) { !recordings.state.value.active }
         }
+        logSearchReturnStage("cleanup-recording-state-settled")
         restoredWritable.forEach { it.setWritable(true, true); it.setReadable(true, false) }
         restoredWritable.clear()
+        logSearchReturnStage("cleanup-file-permissions-restored")
         seededRecordings.forEach { File(recordingsRoot, it).deleteRecursively() }
         seededRecordings.clear()
+        logSearchReturnStage("cleanup-recordings-removed")
         seededNotes.forEach { id ->
             File(notesRoot, id).deleteRecursively()
             File(File(notesRoot, ".edit-history"), "$id.json").delete()
         }
         seededNotes.clear()
+        logSearchReturnStage("cleanup-notes-removed")
         runCatching { runBlocking { notes.reload() } }
+        logSearchReturnStage("cleanup-notes-reloaded")
     }
 
     // --- A02-01 / A02-02 双时间与两种排序 -----------------------------------------------------
@@ -1355,12 +1362,14 @@ class A02A04AcceptanceRedTest {
     }
 
     private fun restoreSyntheticSearchSession() {
+        logSearchReturnStage("restore-session-start")
         val tokens = searchTokens
         val settings = searchSettings
         val previous = oldSearchSession
         val previousBaseUrl = oldBaseUrl
         runCatching {
             tokens?.clear()
+            logSearchReturnStage("restore-session-tokens-cleared")
             val previousTokens = previous?.tokens
             val previousServer = previous?.serverIdentity
             val previousOwnerId = previous?.ownerId
@@ -1383,6 +1392,7 @@ class A02A04AcceptanceRedTest {
                     )
                 }
             }
+            logSearchReturnStage("restore-session-credentials-restored")
             if (settings != null) {
                 if (previousBaseUrl.isNullOrBlank()) {
                     context.getSharedPreferences("pim_server_settings", Context.MODE_PRIVATE)
@@ -1391,14 +1401,18 @@ class A02A04AcceptanceRedTest {
                     settings.setBaseUrl(previousBaseUrl)
                 }
             }
+            logSearchReturnStage("restore-session-server-restored")
         }
         searchTokens = null
         searchSettings = null
         oldSearchSession = null
         oldBaseUrl = null
+        logSearchReturnStage("restore-session-references-cleared")
         runCatching { searchMock?.shutdown() }
+        logSearchReturnStage("restore-session-mock-stopped")
         searchMock = null
         searchRequests.clear()
+        logSearchReturnStage("restore-session-complete")
     }
 
     private fun jsonMock(body: String): MockResponse =

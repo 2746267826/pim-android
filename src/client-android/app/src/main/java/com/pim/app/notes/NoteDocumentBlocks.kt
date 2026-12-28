@@ -117,7 +117,7 @@ internal fun PhotoBlockView(
                     model = current.request,
                     imageLoader = bodyPhotoLoader.imageLoader,
                 )
-                val painterState by painter.state
+                val painterState = painter.state
                 when (painterState) {
                     is AsyncImagePainter.State.Success -> Image(
                         painter = painter,

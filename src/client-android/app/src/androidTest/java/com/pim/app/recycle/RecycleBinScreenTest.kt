@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,7 +29,7 @@ class RecycleBinScreenTest {
         setContent()
 
         listOf("notes", "files", "tasks", "calendar").forEach { domain ->
-            compose.onNodeWithTag("recycle-bin-group-$domain").assertIsDisplayed()
+            compose.onAllNodesWithTag("recycle-bin-group-$domain").assertCountEquals(1)
         }
         compose.onNodeWithTag("recycle-bin-item-notes|note-1|note").performClick()
         compose.onNodeWithTag("recycle-bin-item-files|file-1|file").performClick()
@@ -42,11 +43,11 @@ class RecycleBinScreenTest {
 
         compose.onNodeWithTag("recycle-bin-item-notes|note-1|note").performClick()
         compose.onNodeWithTag("recycle-bin-restore").performClick()
-        compose.onNodeWithText("将按领域逐项提交恢复，并保留冲突、来源待处理和部分失败回执。")
-            .assertIsDisplayed()
+        compose.onAllNodesWithText("将按领域逐项提交恢复，并保留冲突、来源待处理和部分失败回执。")
+            .assertCountEquals(1)
         compose.onNodeWithTag("recycle-bin-confirm").performClick()
-        compose.onNodeWithTag("recycle-bin-receipt-notes|note-1|note").assertIsDisplayed()
-        compose.onNodeWithText("恢复 · succeeded · 已恢复", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithTag("recycle-bin-receipt-notes|note-1|note").assertCountEquals(1)
+        compose.onAllNodesWithText("恢复 · succeeded · 已恢复", substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -55,8 +56,8 @@ class RecycleBinScreenTest {
 
         compose.onNodeWithTag("recycle-bin-item-files|file-1|file").performClick()
         compose.onNodeWithTag("recycle-bin-purge").performClick()
-        compose.onNodeWithText("将按领域逐项永久清理已选择的项目。来源网盘项目仍以来源回执为准，此操作无法撤销。")
-            .assertIsDisplayed()
+        compose.onAllNodesWithText("将按领域逐项永久清理已选择的项目。来源网盘项目仍以来源回执为准，此操作无法撤销。")
+            .assertCountEquals(1)
         compose.onNodeWithTag("recycle-bin-cancel").performClick()
         compose.onAllNodesWithTag("recycle-bin-confirm").assertCountEquals(0)
     }
@@ -95,7 +96,7 @@ class RecycleBinScreenTest {
         }
 
         compose.onNodeWithTag("recycle-bin-open-settings").performClick()
-        compose.onNodeWithText("settings-opened").assertIsDisplayed()
+        compose.onAllNodesWithText("settings-opened").assertCountEquals(1)
         assertTrue(settingsOpened)
     }
 

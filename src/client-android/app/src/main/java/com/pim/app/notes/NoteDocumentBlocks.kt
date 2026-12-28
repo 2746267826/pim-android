@@ -1,7 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.Canvas
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -100,7 +100,6 @@ internal fun PhotoBlockView(
             }
             value = request?.let(BodyPhotoRequestState::Ready) ?: BodyPhotoRequestState.Failed
         }
-        var imageFailed by remember(requestState, retryGeneration) { mutableStateOf(false) }
         val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
             .clip(MaterialTheme.shapes.medium)
             .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
@@ -112,22 +111,15 @@ internal fun PhotoBlockView(
                 BodyPhotoFailureNotice(testTag) { retryGeneration++ }
             }
             is BodyPhotoRequestState.Ready -> {
-                if (imageFailed) {
-                    BodyPhotoFailureNotice(testTag) { retryGeneration++ }
-                } else {
-                    AsyncImage(
-                        model = current.request,
-                        imageLoader = bodyPhotoLoader.imageLoader,
-                        contentDescription = "笔记照片",
-                        modifier = imageModifier,
-                        contentScale = ContentScale.Fit,
-                        onState = { state ->
-                            if (state is coil.compose.AsyncImagePainter.State.Error) {
-                                imageFailed = true
-                            }
-                        },
-                    )
-                }
+                SubcomposeAsyncImage(
+                    model = current.request,
+                    imageLoader = bodyPhotoLoader.imageLoader,
+                    contentDescription = "笔记照片",
+                    modifier = imageModifier,
+                    contentScale = ContentScale.Fit,
+                    loading = { Text("照片正在加载", style = MaterialTheme.typography.bodySmall) },
+                    error = { BodyPhotoFailureNotice(testTag) { retryGeneration++ } },
+                )
             }
         }
     }

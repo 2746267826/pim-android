@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -328,12 +329,18 @@ private fun NoteSearchResultCard(
 ) {
     val d = PimTheme.dimensions
     var markerMenuExpanded by rememberSaveable(hit.noteId) { mutableStateOf(false) }
+    val resultClickModifier = if (selectionMode) {
+        Modifier.combinedClickable(
+            onClick = { if (selectionEnabled) onToggleSelection() },
+            onLongClick = { if (selectionEnabled) onToggleSelection() },
+        )
+    } else {
+        Modifier.clickable(onClick = onOpen)
+    }
     OutlinedCard(
         modifier = modifier.fillMaxWidth()
-            .combinedClickable(
-                onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else onOpen() },
-                onLongClick = { if (selectionEnabled) onToggleSelection() },
-            ).testTag("note-fulltext-result-${hit.noteId}"),
+            .then(resultClickModifier)
+            .testTag("note-fulltext-result-${hit.noteId}"),
     ) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

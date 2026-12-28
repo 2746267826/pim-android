@@ -50,13 +50,13 @@ class NoteA03PresentationTest {
 
     @Test fun onlyActionableUploadStatesProduceANoteNotice() {
         val noteId = newNoteId()
-        assertEquals("上传冲突 · 需核对版本", noteUploadNotice(job(noteId, NoteUploadPhase.Conflict))?.label)
-        assertEquals("上传未完成 · 需重试", noteUploadNotice(job(noteId, NoteUploadPhase.Failed))?.label)
-        assertEquals("上传需原账号登录", noteUploadNotice(job(noteId, NoteUploadPhase.NeedsLogin))?.label)
+        assertEquals("上传遇到冲突 · 请核对材料", noteUploadNotice(job(noteId, NoteUploadPhase.Conflict))?.label)
+        assertEquals("上传未完成 · 可以重试", noteUploadNotice(job(noteId, NoteUploadPhase.Failed))?.label)
+        assertEquals("请登录原账号继续上传", noteUploadNotice(job(noteId, NoteUploadPhase.NeedsLogin))?.label)
         assertEquals("上传已暂停", noteUploadNotice(job(noteId, NoteUploadPhase.Paused))?.label)
-        assertEquals("等待网络上传", noteUploadNotice(job(noteId, NoteUploadPhase.WaitingForNetwork))?.label)
-        assertEquals("正在上传材料", noteUploadNotice(job(noteId, NoteUploadPhase.Uploading))?.label)
-        assertEquals("等待上传材料", noteUploadNotice(job(noteId, NoteUploadPhase.Queued))?.label)
+        assertEquals("等待网络恢复后上传", noteUploadNotice(job(noteId, NoteUploadPhase.WaitingForNetwork))?.label)
+        assertEquals("正在上传", noteUploadNotice(job(noteId, NoteUploadPhase.Uploading))?.label)
+        assertEquals("等待上传", noteUploadNotice(job(noteId, NoteUploadPhase.Queued))?.label)
         assertNull(noteUploadNotice(job(noteId, NoteUploadPhase.Uploaded)))
         assertNull(noteUploadNotice(null))
     }

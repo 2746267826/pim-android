@@ -39,11 +39,11 @@ internal fun NoteMaterialsSheet(
         LazyColumn(Modifier.fillMaxWidth().testTag("material-version-sheet"),
             contentPadding = PaddingValues(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceLarge)) {
             item {
-                Text("材料版本", style = MaterialTheme.typography.titleLarge)
+                Text("已保存的材料", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(d.spaceSmall))
-                Text("每版包含当时的笔记、照片、可编辑笔迹和全部录音；后续修改不会改变旧版。此处区分本机材料准备、服务器接收和转写/整理任务；只有确认服务器接收后才算上传完成，付费处理需另行确认。",
+                Text("每份材料保留保存当时的笔记、照片、手写内容和录音；之后的修改不会改变已保存内容。上传完成以服务器确实收到为准，转写和整理需另行确认。",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (versions.isEmpty()) Text("还没有固定版本，点击右上角“结束”后准备。", Modifier.padding(top = d.spaceMedium))
+                if (versions.isEmpty()) Text("还没有保存材料。点击右上角“结束并保存”后生成。", Modifier.padding(top = d.spaceMedium))
                 if (materials.loadFailed || materials.entries.any { it.noteId == null })
                     Text("部分版本暂时无法读取或确定归属，原文件保留，没有改用当前新稿。", color = MaterialTheme.colorScheme.error)
             }
@@ -56,17 +56,15 @@ internal fun NoteMaterialsSheet(
                                 NoteMaterialPhase.Preparing -> Icons.Default.HourglassEmpty
                                 NoteMaterialPhase.Failed -> Icons.Default.ErrorOutline
                             }, null, tint = if (version.phase == NoteMaterialPhase.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                            Text("r${version.revision} · ${materialPhaseText(version.phase)}", style = MaterialTheme.typography.titleSmall)
+                            Text(materialPhaseText(version.phase), style = MaterialTheme.typography.titleSmall)
                         }
-                        Text("${version.recordingCount} 次录音 · ${version.segmentCount} 段 · ${if (version.matches(note, sessions)) "与当前材料相同" else "有未纳入固定版本的修改或补录"}",
+                        Text("${version.recordingCount} 条录音 · ${if (version.matches(note, sessions)) "与当前内容相同" else "之后还有修改或补录"}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (version.phase == NoteMaterialPhase.Ready) {
                             val jobs = targetJobs.filter { it.versionId == version.id }
                             if (jobs.isEmpty())
                                 Text("本机材料已齐备 · 尚未加入服务器上传队列", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${version.fileCount} 个文件 · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, version.sizeBytes)}",
-                                style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { onDismiss(); onExport(version.id) }, enabled = !busy,
                                 modifier = Modifier.testTag("material-export-${version.id}")) { Text("导出完整材料包（含录音）") }
                             Button(onClick = { onUpload(version.id) }, enabled = !busy,
@@ -81,7 +79,7 @@ internal fun NoteMaterialsSheet(
                                 Text("录音转写")
                             }
                             Text(
-                                "转写是独立的收费与第三方发送操作，需另外核对目标并明确同意。",
+                                "转写会把录音发送给所选服务，可能产生费用，需要另外确认。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -135,7 +133,7 @@ internal fun NoteRecordingsSheet(
             contentPadding = PaddingValues(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceLarge)) {
             item {
                 Text("本篇录音", style = MaterialTheme.typography.titleLarge)
-                Text("每条录音显示一个播放器，内部文件边界不单独展示。录音转写会先显示当前账号的实际 ASR 目标并单独征求同意；上传材料本身不会发送给模型。",
+                Text("每条录音显示一个播放器，内部文件边界不单独展示。录音转写前会显示当前账号可用的服务并单独征求同意；上传材料本身不会发送给模型。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (orderedSessions.isEmpty()) Text("还没有录音，关闭面板后点击左下角开始。", Modifier.padding(top = d.spaceLarge))
@@ -277,15 +275,15 @@ internal fun NoteCompletionSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(if (autoSubmitEnabled) "已对当前账号和服务器开启持续授权：之后结束记录后，完整材料会自动加入后台上传队列。上传不自动发起付费转写或 AI 分析。"
-                else "材料先保存在本机。可在笔记库开启或撤销持续上传授权，或在材料版本中逐版核对后上传。上传不自动发起付费转写或 AI 分析。", style = MaterialTheme.typography.bodySmall,
+            Text(if (autoSubmitEnabled) "已允许当前账号自动上传。之后保存的完整材料会自动上传到这台服务器；转写和 AI 整理仍需另行确认。"
+                else "材料先保存在本机。可在笔记库开启或关闭自动上传，也可在材料列表中逐份核对后上传。转写和 AI 整理仍需另行确认。", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (autoSubmitTarget != null) {
                 Text("目标：${autoSubmitTarget.name.ifBlank { "当前登录账号" }} · ${autoSubmitTarget.binding.serverIdentity}", style = MaterialTheme.typography.bodySmall)
                 if (!autoSubmitEnabled) Button(onClick = { onEnableAutoSubmit(autoSubmitTarget) }, Modifier.fillMaxWidth().testTag("note-enable-auto-submit")) {
-                    Text("开启持续授权并安排本次材料")
+                    Text("开启自动上传并上传这份材料")
                 } else OutlinedButton(onClick = onRevokeAutoSubmit, Modifier.fillMaxWidth().testTag("note-revoke-auto-submit")) {
-                    Text("撤销持续授权")
+                    Text("关闭自动上传")
                 }
             } else Text("当前没有已登录的上传目标；材料仍保存在本机。", style = MaterialTheme.typography.bodySmall)
             PimButton(onDismiss, Modifier.fillMaxWidth().testTag("note-continue-editing")) { Text("继续编辑") }

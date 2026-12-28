@@ -59,7 +59,7 @@ class NoteAsrClient(
     suspend fun destinations(): List<NoteAsrDestinationDto> {
         val response = api.getNoteAsrDestinations()
         if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
-        val data = response.data ?: throw IOException("服务器未返回 ASR 目标目录")
+        val data = response.data ?: throw IOException("服务器没有提供可用的转写服务")
         require(data.total >= 0 && data.total == data.items.size)
         require(data.items.map { "${it.modelId}:${it.modelRevision}:${it.presetId}:${it.presetVersion}" }
             .distinct().size == data.items.size)
@@ -96,17 +96,17 @@ class NoteAsrClient(
                     record.copy(
                         localPhase = if (record.localPhase in PENDING_START_PHASES)
                             NoteAsrIntentPhase.VerificationPending else NoteAsrIntentPhase.Unavailable,
-                        lastProblem = "服务器未返回该 TaskId。不会自动另建任务；请核对后用同一标识明确重放。",
+                        lastProblem = "服务器暂时没有找到这个任务。不会自动新建任务；请刷新后核对原任务。",
                         updatedAtMillis = System.currentTimeMillis(),
                     )
                 }
-                throw NoteAsrTaskMissingException("服务器没有返回该 TaskId")
+                throw NoteAsrTaskMissingException("服务器暂时没有找到这个任务")
             }
             if (error.code() in setOf(401, 403)) {
                 tasks.update(id) { record ->
                     record.copy(
                         localPhase = NoteAsrIntentPhase.NeedsLogin,
-                        lastProblem = "登录或账号权限已变化；旧任务与已缓存成功片段保留。",
+                        lastProblem = "登录状态或账号权限已变化；旧任务和已完成内容保留。",
                         updatedAtMillis = System.currentTimeMillis(),
                     )
                 }
@@ -128,7 +128,7 @@ class NoteAsrClient(
     }
 
     suspend fun replayStart(id: String, freshlyConfirmed: Boolean): NoteAsrTaskRecord {
-        require(freshlyConfirmed) { "页面重建后必须重新确认固定目标" }
+        require(freshlyConfirmed) { "页面重建后必须重新确认处理服务" }
         val record = tasks.read(id)
         require(record.binding == binding)
         require(record.localPhase in PENDING_START_PHASES) { "只有尚未确认创建的任务可以按原标识核对" }
@@ -174,11 +174,11 @@ class NoteAsrClient(
         segmentIndexes: List<Int>,
         duplicateChargeConfirmed: Boolean,
     ): NoteAsrTaskRecord {
-        require(duplicateChargeConfirmed) { "恢复前必须确认可能重复计费" }
+        require(duplicateChargeConfirmed) { "重试前必须确认可能再次收费" }
         val record = tasks.read(id)
         require(record.binding == binding)
         require(record.pendingRetry?.requiresExplicitReplay() != true) {
-            "已有待核对的恢复请求；必须使用原 retryId 明确核对，不能新选片段覆盖"
+            "已有待核对的重试请求；必须核对原请求，不能用新选择的片段覆盖"
         }
         val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
         require(segmentIndexes.isNotEmpty() && segmentIndexes.size <= 5_000 && segmentIndexes.distinct().size == segmentIndexes.size)
@@ -207,10 +207,10 @@ class NoteAsrClient(
     }
 
     suspend fun replayRetry(id: String, freshlyConfirmed: Boolean): NoteAsrTaskRecord {
-        require(freshlyConfirmed) { "恢复回执核对前必须重新确认可能重复计费" }
+        require(freshlyConfirmed) { "核对重试结果前必须重新确认可能再次收费" }
         val record = tasks.read(id)
         require(record.binding == binding)
-        val retry = record.pendingRetry ?: throw NoteAsrTaskMissingException("没有待核对的恢复请求")
+        val retry = record.pendingRetry ?: throw NoteAsrTaskMissingException("没有待核对的重试请求")
         require(retry.phase in PENDING_START_PHASES)
         tasks.update(id) {
             it.copy(
@@ -301,18 +301,18 @@ class NoteAsrClient(
 
     private fun startProblem(error: Throwable, phase: NoteAsrIntentPhase): String = when {
         phase == NoteAsrIntentPhase.NeedsLogin ->
-            "登录已失效或当前账号不能访问该 ASR 任务；固定版本和任务快照保留。"
+            "登录已失效或当前账号不能访问这项转写；已保存材料和任务记录保留。"
         phase == NoteAsrIntentPhase.Rejected ->
             (error.message?.takeIf(String::isNotBlank) ?: "服务器拒绝了该转写任务") + "；没有改用新稿或另建任务。"
-        else -> "请求已可能发出，但结果未确认。请按同一 TaskId 查询，不自动重发。"
+        else -> "请求可能已经发出，但结果还没确认。请刷新核对原任务，不会自动再次发送。"
     }
 
     private fun retryProblem(error: Throwable): String = when {
         error is NoteAsrRequestRejectedException ->
-            (error.message?.takeIf(String::isNotBlank) ?: "服务器拒绝了恢复请求") + "；已成功片段保留。"
+            (error.message?.takeIf(String::isNotBlank) ?: "服务器没有接受这次重试") + "；已完成内容保留。"
         error is HttpException && error.code() in setOf(401, 403) ->
-            "登录已失效或当前账号不能恢复该任务；原任务与成功片段保留。"
-        else -> "恢复请求结果未确认。请先核对任务进度，不自动重发。"
+            "登录已失效或当前账号不能重试该任务；原任务和已完成内容保留。"
+        else -> "重试结果还没确认。请先核对原任务进度，不会自动再次发送。"
     }
 
     private fun localMaterial(versionId: String): NoteMaterialInput? =
@@ -335,7 +335,7 @@ class NoteAsrClient(
 
     private fun data(response: NoteAsrSourcesSnapshotDtoApiResponse): NoteAsrSourcesSnapshotDto {
         if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
-        return response.data ?: throw IOException("服务器未返回固定材料源")
+        return response.data ?: throw IOException("服务器没有返回已保存材料信息")
     }
 
     private companion object {

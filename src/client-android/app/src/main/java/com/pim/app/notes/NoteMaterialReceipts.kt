@@ -139,18 +139,16 @@ internal fun NoteUploadJob.withServerReceipt(
 }
 
 internal fun uploadReceiptPhaseText(job: NoteUploadJob): String {
-    val upload = job.serverUpload ?: return "尚无服务器分块回执；本地累计字节不视为完整确认"
-    val confirmed = if (upload.files.any { it.uploadedParts.isNotEmpty() }) "分块已确认" else "尚无服务器分块回执"
+    val upload = job.serverUpload ?: return "尚未收到服务器确认"
+    val confirmed = if (upload.files.any { it.uploadedParts.isNotEmpty() }) "部分材料已收到" else "尚未收到材料确认"
     return when (val phase = upload.phase) {
-        "Uploading" -> "$confirmed；整版尚未确认"
-        "Uploaded" -> if (upload.files.any { it.uploadedParts.isNotEmpty() }) "整版已确认"
-        else "整版已确认；尚无服务器分块回执"
+        "Uploading" -> "$confirmed，整份材料仍在上传"
+        "Uploaded" -> "服务器已确认材料保存完成"
         "Conflict" -> {
-            val whole = if (upload.files.isNotEmpty() && upload.files.all { it.isComplete() }) "整版已确认" else confirmed
-            if (job.resolutionVersionId != null) "$whole；冲突已解决，当前保留另一版本"
-            else "$whole；存在版本冲突"
+            if (job.resolutionVersionId != null) "冲突已处理，当前保留另一份材料"
+            else "材料已收到，但与另一份材料有冲突"
         }
-        else -> "$confirmed；服务器 phase=$phase；整版未确认"
+        else -> "服务器返回了暂时无法确认的状态"
     }
 }
 
@@ -187,7 +185,30 @@ internal fun processingStatusLabel(
     }
     artifact?.let {
         return if (target != null && it.binding != target.binding) "$label：原账号任务，当前不可访问"
-        else "$label：${it.remote?.phase ?: it.localPhase.name}"
+        else {
+            val phase = it.remote?.phase?.let(::processingPhaseText) ?: it.localPhase.toUserLabel()
+            val problem = it.lastProblem?.takeIf(String::isNotBlank)?.let { message -> " · $message" }.orEmpty()
+            "$label：$phase$problem"
+        }
     }
     return "$label：未发起"
+}
+
+private fun processingPhaseText(phase: String): String = when (phase) {
+    "Queued" -> "等待开始"
+    "Running" -> "处理中"
+    "Succeeded" -> "已完成"
+    "Stopped" -> "已停止"
+    "Blocked", "NeedsAttention" -> "需要处理"
+    else -> "状态待核对"
+}
+
+private fun NoteArtifactIntentPhase.toUserLabel(): String = when (this) {
+    NoteArtifactIntentPhase.Prepared -> "已准备，尚未开始"
+    NoteArtifactIntentPhase.Submitting -> "正在开始"
+    NoteArtifactIntentPhase.VerificationPending -> "等待核对"
+    NoteArtifactIntentPhase.Accepted -> "等待处理"
+    NoteArtifactIntentPhase.NeedsLogin -> "请登录原账号继续"
+    NoteArtifactIntentPhase.Unavailable -> "暂时无法读取"
+    NoteArtifactIntentPhase.Rejected -> "未被接受"
 }

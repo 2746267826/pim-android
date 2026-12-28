@@ -414,7 +414,7 @@ internal fun NativeNotesScreen(
                                         storageNotice?.let { notice ->
                                             val context = LocalContext.current
                                             PimStatusBanner(
-                                                "本机可用空间 ${android.text.format.Formatter.formatShortFileSize(context, notice.availableBytes.coerceAtLeast(0L))}，录音至少需要 ${android.text.format.Formatter.formatShortFileSize(context, notice.requiredBytes)}。",
+                                                "本机空间不足，暂时无法开始录音。可先释放存储空间，或打开存储管理。当前可用 ${android.text.format.Formatter.formatShortFileSize(context, notice.availableBytes.coerceAtLeast(0L))}，本次至少需要 ${android.text.format.Formatter.formatShortFileSize(context, notice.requiredBytes)}。",
                                                 PimStatusTone.Error,
                                                 Modifier.testTag("recording-storage-too-low"),
                                             )
@@ -703,12 +703,12 @@ internal fun NativeNotesScreen(
                     onContinueEditing = { showRecordingConflict = false },
                 )
                 if (confirmFinish) AlertDialog(onDismissRequest = { confirmFinish = false },
-                    title = { Text("结束这次记录？") },
-                    text = { Text("本篇录音会停止，笔记与全部录音会固定为一个本机版本。之后仍可继续编辑和补录。\n\n如已对当前账号和服务器开启持续授权，完整材料会自动上传；否则只保存在本机。不会自动发起付费转写或 AI 分析。") },
+                    title = { Text("结束并保存这篇笔记？") },
+                    text = { Text("当前录音会停止，笔记和录音会作为一份材料保存在本机。之后仍可继续编辑或补录。\n\n如果已允许当前账号自动上传，这份材料会加入上传；否则只保存在本机。转写和 AI 整理仍需分别确认。") },
                     confirmButton = { TextButton(onClick = { confirmFinish = false; afterInput { onFinish(it.id) } }, modifier = Modifier.testTag("note-confirm-finish")) { Text("结束并保存") } },
-                    dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("继续记录") } })
+                    dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("继续编辑") } })
                 if (showAbout) AlertDialog(onDismissRequest = { showAbout = false }, title = { Text("笔记与原始材料") },
-                    text = { Text("支持离线编辑 Markdown、拍照、手写和后台录音。材料上传状态单独显示；本机保存成功不等于已上传。\n\n笔记库可开启或撤销持续上传授权。上传只发送完整原始材料；录音转写、整理和 AI 分析仍分别需要你确认。") },
+                    text = { Text("支持离线编辑、拍照、手写和后台录音。材料上传情况会单独显示；保存在本机不代表已经上传。\n\n可以在笔记库开启或关闭自动上传。上传只发送完整材料；录音转写和 AI 整理仍需分别确认。") },
                     confirmButton = { TextButton(onClick = { showAbout = false }) { Text("知道了") } })
                 if (showMaterials) NoteMaterialsSheet(note, sessions, materials, busy, { showMaterials = false }, onRetryMaterial, onExportMaterial,
                     onUpload = { uploadVersionId = it; showMaterials = false }, uploads = uploads, target = uploadTarget,

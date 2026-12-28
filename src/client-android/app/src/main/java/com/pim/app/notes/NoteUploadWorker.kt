@@ -99,7 +99,7 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
                 else -> failed(NoteUploadPhase.Failed, "服务器未接受此材料，请核对格式和服务版本后重试", false)
             }
         } catch (_: IOException) { failed(NoteUploadPhase.WaitingForNetwork, "网络或结果未确认，将核对同一版本后继续；不将超时算作成功", true) }
-        catch (_: Exception) { failed(NoteUploadPhase.Failed, "固定材料或服务器回执不一致，未改用当前新稿，请检查后重试", false) }
+        catch (_: Exception) { failed(NoteUploadPhase.Failed, "已保存材料或服务器确认结果不一致，未改用当前新稿，请检查后重试", false) }
 
 
     }

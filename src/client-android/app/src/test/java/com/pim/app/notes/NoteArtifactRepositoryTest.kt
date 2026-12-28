@@ -145,7 +145,7 @@ class NoteArtifactRepositoryTest {
         )
 
         assertTrue(transport.manualRevisionHeads.isEmpty())
-        assertTrue(repository.state.value.message.orEmpty().contains("其他固定材料"))
+        assertTrue(repository.state.value.message.orEmpty().contains("另一份材料"))
         assertEquals(draft, repository.state.value.drafts.single { it.localDraftId == draft.localDraftId })
     }
 
@@ -292,7 +292,7 @@ class NoteArtifactRepositoryTest {
             duplicateChargeConfirmed = true,
         )
         assertEquals(1, transport.retryStepKeys.size)
-        assertTrue(repository.state.value.message.orEmpty().contains("核对原恢复请求"))
+        assertTrue(repository.state.value.message.orEmpty().contains("上次重试结果还没确认"))
 
         repository.replayRetry(task.taskId, freshlyConfirmed = true)
 
@@ -1105,7 +1105,7 @@ class NoteArtifactRepositoryTest {
 
         assertTrue(transport.selectHeads.isEmpty())
         assertEquals("dirty stays local", repository.state.value.drafts.single { it.localDraftId == draft.localDraftId }.text)
-        assertTrue(repository.state.value.message.orEmpty().contains("固定材料"))
+        assertTrue(repository.state.value.message.orEmpty().contains("已保存材料"))
     }
 
     private fun repository(

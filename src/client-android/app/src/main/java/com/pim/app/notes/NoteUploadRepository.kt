@@ -266,7 +266,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
     suspend fun pause(id: String) = withContext(Dispatchers.IO) {
         updateOwnedJob(id) {
             if (it.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict)) it
-            else it.copy(phase = NoteUploadPhase.Paused, problem = "后续上传已暂停；已发出的分块会核对结果")
+            else it.copy(phase = NoteUploadPhase.Paused, problem = "上传已暂停；已经发出的内容会继续核对结果")
         }
         synchronizeUploadAttention()
         refresh()
@@ -303,9 +303,9 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
                 ?: return@withContext failPromotion(jobId, "当前页面无法访问服务器；本机材料和双方摘要仍保留")
             val promoted = NoteUploadReconciler(store, api).promote(jobId, selectedVersionId)
             val message = if (promoted.resolutionVersionId == promoted.versionId) {
-                "已保留本机固定版本；服务器当前版本已按 CAS 更新，双方原始材料仍保留"
+                "已保留本机材料；服务器上的材料已更新，双方原始材料仍保留"
             } else {
-                "已保留服务器版本；本机固定版本材料仍保留，没有删除任何一方"
+                "已保留服务器上的材料；本机材料仍保留，没有删除任何一方"
             }
             setMessage(jobId, message)
             message
@@ -316,7 +316,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
                 val job = runCatching { store.read(jobId) }.getOrNull()
                 if (job != null) runCatching { refreshReceiptInternal(job) }
                 failPromotion(jobId,
-                    "服务器当前版本已变化，CAS 拒绝本次选择；双方完整材料和摘要仍保留，请重新核对后再选择")
+                    "服务器上的材料已经更新，无法保存本次选择；双方完整材料和摘要仍保留，请重新核对后再选择")
             } else {
                 failPromotion(jobId, "服务器未接受保留版本（HTTP ${error.code()}）；双方材料仍保留")
             }
@@ -348,7 +348,7 @@ class NoteUploadRepository @Inject constructor(@ApplicationContext private val c
             throw error
         } catch (error: retrofit2.HttpException) {
             val message = if (error.code() == 404) {
-                "服务器未返回该固定版本；本机材料与上次回执保留"
+                "服务器没有返回这份已保存材料；本机材料与上次确认结果保留"
             } else {
                 "服务器回执暂时无法读取（HTTP ${error.code()}）；本机材料与上次回执保留"
             }

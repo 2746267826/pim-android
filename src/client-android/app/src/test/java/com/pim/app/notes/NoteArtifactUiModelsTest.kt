@@ -54,7 +54,7 @@ class NoteArtifactUiModelsTest {
         assertTrue(coverage.hasCountAnomaly)
         assertFalse(coverage.complete)
         assertEquals(
-            listOf("转写完成数 3 超过总数 2（服务端数据异常）"),
+            listOf("服务器报告的录音转写数量不一致，请刷新确认。"),
             coverage.gapMessages,
         )
     }

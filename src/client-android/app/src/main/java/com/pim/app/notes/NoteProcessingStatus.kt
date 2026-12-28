@@ -111,7 +111,7 @@ internal fun noteProcessingStatusTransport(
         )
     }
     response.data ?: throw NoteProcessingServerException(
-        response.message.ifBlank { "服务器未返回处理状态" },
+        response.message.ifBlank { "服务器未返回处理情况" },
     )
 }
 
@@ -187,23 +187,25 @@ internal fun noteProcessingChainStateLabel(state: NoteProcessingChainState): Str
     NoteProcessingChainState.STOPPED -> "已停止"
 }
 
-internal fun noteProcessingMaterialLine(receipt: String): String = "材料上传回执：$receipt"
+internal fun noteProcessingMaterialLine(receipt: String): String = "上传：$receipt"
 
 internal fun noteProcessingChainLine(label: String, chain: NoteProcessingChainView): String {
-    val counts = if (chain.totalItems > 0) {
-        " · ${chain.completedItems}/${chain.totalItems} 项"
-    } else {
-        ""
-    }
-    val failed = if (chain.failedItems > 0) " · 失败 ${chain.failedItems} 项" else ""
     val detail = when {
         chain.errors.isNotEmpty() -> " · ${chain.errors.first()}"
-        !chain.waitingReason.isNullOrBlank() -> " · ${chain.waitingReason}"
-        !chain.phase.isNullOrBlank() -> " · 阶段 ${chain.phase}"
-        chain.hasResult -> " · 已有结果"
+        !chain.waitingReason.isNullOrBlank() && chain.waitingReason != noteProcessingChainStateLabel(chain.state) ->
+            " · ${chain.waitingReason}"
+        chain.failedItems > 0 -> " · 有内容未完成"
+        chain.hasResult && chain.state != NoteProcessingChainState.SUCCEEDED -> " · 已有部分结果"
         else -> ""
     }
-    return "$label：${noteProcessingChainStateLabel(chain.state)}$counts$failed$detail"
+    return "$label：${noteProcessingChainStateLabel(chain.state)}$detail"
+}
+
+internal fun noteProcessingChainDiagnosticLine(label: String, chain: NoteProcessingChainView): String {
+    val phase = chain.phase?.takeIf(String::isNotBlank)?.let { " · 阶段 $it" }.orEmpty()
+    val taskId = chain.taskId?.let { " · 任务标识 $it" }.orEmpty()
+    val counts = if (chain.totalItems > 0) " · 已完成 ${chain.completedItems}/${chain.totalItems} 项 · 未完成 ${chain.failedItems} 项" else ""
+    return "$label：${chain.state.name}$phase$counts$taskId"
 }
 
 @Singleton
@@ -253,7 +255,7 @@ class NoteProcessingRepository internal constructor(
                     key,
                     (state.value.entries[key] ?: NoteProcessingEntry()).copy(
                         syncing = false,
-                        problem = "暂时无法确认账号与服务器，未读取服务器处理状态；上次状态保留。",
+                        problem = "暂时无法确认账号与服务器，未读取服务器处理情况；上次状态保留。",
                     ),
                 )
             }
@@ -262,7 +264,7 @@ class NoteProcessingRepository internal constructor(
                     key,
                     (state.value.entries[key] ?: NoteProcessingEntry()).copy(
                         syncing = false,
-                        problem = "账号或服务器已变化，未读取服务器处理状态。",
+                        problem = "账号或服务器已变化，未读取服务器处理情况。",
                     ),
                 )
             }
@@ -280,7 +282,7 @@ class NoteProcessingRepository internal constructor(
                         key,
                         (state.value.entries[key] ?: NoteProcessingEntry()).copy(
                             syncing = false,
-                            problem = "账号或服务器已变化，已丢弃旧的服务器处理状态。",
+                            problem = "账号或服务器已变化，已丢弃旧的服务器处理情况。",
                         ),
                     )
                 } else {
@@ -327,16 +329,16 @@ class NoteProcessingRepository internal constructor(
     }
 
     private fun describeProcessingError(error: Exception): String = when (error) {
-        is UploadSessionChangedException -> "账号或服务器已变化，未读取服务器处理状态。"
+        is UploadSessionChangedException -> "账号或服务器已变化，未读取服务器处理情况。"
         is HttpException -> when (error.code()) {
-            404 -> "服务器未返回该固定版本的处理状态；请先确认材料上传回执。"
-            else -> "服务器处理状态暂时无法读取（HTTP ${error.code()}）；上次状态保留。"
+            404 -> "服务器未返回这份已保存材料的处理情况；请先确认材料已上传完成。"
+            else -> "服务器处理情况暂时无法读取（HTTP ${error.code()}）；上次状态保留。"
         }
-        is NoteProcessingServerException -> "服务器拒绝读取处理状态：${error.message}"
-        is SerializationException -> "服务器返回的处理状态格式不完整或与当前客户端不兼容，已忽略。"
-        is IllegalArgumentException -> "服务器返回的处理状态与当前笔记或固定版本不匹配，已忽略。"
-        is IOException -> "未能读取服务器处理状态；上次状态保留。"
-        else -> "未能读取服务器处理状态；上次状态保留。"
+        is NoteProcessingServerException -> "服务器拒绝读取处理情况：${error.message}"
+        is SerializationException -> "服务器返回的处理情况格式不完整或与当前客户端不兼容，已忽略。"
+        is IllegalArgumentException -> "服务器返回的处理情况与当前笔记或已保存材料不匹配，已忽略。"
+        is IOException -> "未能读取服务器处理情况；上次状态保留。"
+        else -> "未能读取服务器处理情况；上次状态保留。"
     }
 }
 

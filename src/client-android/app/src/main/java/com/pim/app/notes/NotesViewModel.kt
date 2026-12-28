@@ -696,7 +696,7 @@ class NotesViewModel @Inject constructor(
                 tell(when (uploads.state.value.jobs.firstOrNull { it.id == id }?.phase) {
                     NoteUploadPhase.Uploaded -> "服务器已接收该版本，本次没有创建重复上传"
                     NoteUploadPhase.Conflict -> "该版本已保存服务器但存在冲突，双方材料保留"
-                    else -> "固定材料已加入上传队列；编辑或补录不会改变此版本"
+                    else -> "已保存材料已加入上传队列；编辑或补录不会改变这份材料"
                 })
             }
             catch (error: CancellationException) { throw error }
@@ -707,7 +707,7 @@ class NotesViewModel @Inject constructor(
     fun resumeUpload(id: String) { viewModelScope.launch {
         try { uploads.resume(id) }
         catch (error: CancellationException) { throw error }
-        catch (_: Exception) { tell("请登录任务原绑定的账号与服务器后继续；原材料与已传分块保留") }
+        catch (_: Exception) { tell("请登录创建任务的账号和服务器后继续；原材料与已上传内容保留") }
     } }
 
     fun pauseUpload(id: String) { viewModelScope.launch {
@@ -733,7 +733,7 @@ class NotesViewModel @Inject constructor(
             try { processing.refresh(noteId, versionId, target.binding, target.generation) }
             catch (error: CancellationException) { throw error }
             catch (_: Exception) {
-                tell("未能读取服务器处理状态；材料回执与本机任务保留")
+                tell("未能读取服务器处理情况；材料状态与本机任务保留")
             }
         }
     }
@@ -749,7 +749,7 @@ class NotesViewModel @Inject constructor(
                 asr.start(versionId, destination, freshlyConfirmed = true, language = language)
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                tell(error.message ?: "未能确认 ASR 目标或任务；固定材料保留")
+                tell(error.message ?: "未能确认转写服务或任务；已保存材料保留")
             }
         }
     }
@@ -808,7 +808,7 @@ class NotesViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                tell(error.message ?: "未能确认派生任务；固定材料与本机稿保留")
+                tell(error.message ?: "未能确认结果任务；已保存材料与本机稿保留")
             } finally {
                 mutableArtifactStarting.value = false
             }
@@ -837,19 +837,19 @@ class NotesViewModel @Inject constructor(
             it.localDraftId == request.localDraftId && it.kind == request.kind
         } ?: return
         if (draft.noteId != entry.noteId || draft.materialVersionId != entry.materialVersionId) {
-            tell("本机稿属于其他笔记或固定材料；未发送人工稿到服务端。本机稿保留。")
+            tell("本机稿属于其他笔记或已保存材料；没有发送到服务器。本机稿保留。")
             return
         }
         val artifact = artifacts.state.value.artifactRefs[request.kind] ?: run {
-            tell("尚无可保存的服务端结果；本机稿继续保留。")
+            tell("还没有可保存的服务器结果；本机稿继续保留。")
             return
         }
         val expectedHeadRevision = artifact.revision ?: run {
-            tell("尚未读取到服务端当前版本基线；请刷新后再保存，本机稿保留。")
+            tell("还没有读取到服务器当前结果；请刷新后再保存，本机稿保留。")
             return
         }
         val expectedHeadVersionId = artifact.headVersionId ?: run {
-            tell("服务端尚未确认当前版本；请先在候选列表明确选择此稿，选择成功后再保存人工稿。本机稿保留。")
+            tell("服务器尚未确认当前结果；请先在结果列表明确采用一份结果，再保存本机稿。本机稿保留。")
             return
         }
         val confirmedHead = artifacts.state.value.versions[request.kind].orEmpty().firstOrNull {
@@ -859,7 +859,7 @@ class NotesViewModel @Inject constructor(
             confirmedHead.sourceVersionId != entry.materialVersionId ||
             artifact.headVersionId != expectedHeadVersionId
         ) {
-            tell("服务端 head 尚未确认或无匹配版本；请先显式选择此稿并刷新。本机稿保留。")
+            tell("服务器当前结果尚未确认或不匹配；请先明确采用一份结果并刷新。本机稿保留。")
             return
         }
         val state = artifacts.state.value
@@ -867,11 +867,11 @@ class NotesViewModel @Inject constructor(
         if (scopedBinding == null || state.noteId != entry.noteId ||
             state.materialVersionId != entry.materialVersionId || draft.binding != scopedBinding
         ) {
-            tell("账号、服务器或固定材料上下文已变化；未发送人工稿。本机稿保留。")
+            tell("账号、服务器或已保存材料已变化；没有发送本机稿。本机稿保留。")
             return
         }
         if (draft.dirty) {
-            tell("请先保存本机稿，再同步服务端；未保存的输入不会被发送。")
+            tell("请先保存本机稿，再同步到服务器；未保存的输入不会被发送。")
             return
         }
         viewModelScope.launch {
@@ -900,14 +900,14 @@ class NotesViewModel @Inject constructor(
             it.versionId == candidateId && it.artifactId == artifacts.state.value.artifactRefs[kind]?.artifactId &&
                 it.sourceVersionId == entry.materialVersionId
         } ?: run {
-            tell("只可从当前固定材料对应的已加载服务端版本提取；材料或版本不匹配。")
+            tell("只能从这份已保存材料对应的服务器结果提取；材料或版本不匹配。")
             return
         }
         if (version.contentMarkdown.isBlank() || !version.contentSha256.matches(Regex("[a-fA-F0-9]{64}")) ||
             !version.inputSha256.matches(Regex("[a-fA-F0-9]{64}")) ||
             !version.manifestSha256.matches(Regex("[a-fA-F0-9]{64}"))
         ) {
-            tell("固定版本内容或摘要不完整；未打开付费提取流程。")
+            tell("已保存结果的内容或摘要不完整；没有打开可能收费的提取流程。")
             return
         }
         val source = NoteTaskSuggestionClient.sourceFrom(
@@ -978,11 +978,11 @@ class NotesViewModel @Inject constructor(
     fun selectArtifactCandidate(kind: NoteArtifactKind, candidateId: String) {
         if (mutableArtifactPendingSelections.value[kind] != null) return
         val artifact = artifacts.state.value.artifactRefs[kind] ?: run {
-            tell("尚无可选的服务端结果或完整元数据；请刷新后重试，本机稿保留。")
+            tell("还没有可采用的服务器结果或完整信息；请刷新后重试，本机稿保留。")
             return
         }
         val revision = artifact.revision ?: run {
-            tell("尚未读取到服务端当前版本基线；请刷新后重试，本机稿保留。")
+            tell("还没有读取到服务器当前结果；请刷新后重试，本机稿保留。")
             return
         }
         mutableArtifactPendingSelections.value =
@@ -1028,11 +1028,11 @@ class NotesViewModel @Inject constructor(
         if (!duplicateChargeConfirmed) return
         val entry = mutableArtifactEntry.value ?: return
         val task = latestArtifactTask(kind) ?: run {
-            tell("未找到当前固定材料的原任务；不会另建任务。")
+            tell("未找到这份已保存材料的原任务；不会另建任务。")
             return
         }
         if (stepKeys.isEmpty() || stepKeys.size > 20 || stepKeys.distinct().size != stepKeys.size) {
-            tell("所选恢复步骤无效；原任务与已有结果保留。")
+            tell("所选内容无效；原任务与已有结果保留。")
             return
         }
         viewModelScope.launch {
@@ -1208,9 +1208,9 @@ class NotesViewModel @Inject constructor(
         if (busy.value) return
         mutableBusy.value = true
         viewModelScope.launch {
-            try { materials.export(id, open); tell("固定材料包已导出，含该版本全部录音、正文、照片和笔迹；仅本机，未上传") }
+            try { materials.export(id, open); tell("已保存材料包已导出，含这份材料的全部录音、正文、照片和笔迹；仅本机，未上传") }
             catch (error: CancellationException) { throw error }
-            catch (_: Exception) { tell("完整材料包导出失败，目标可能不完整；固定输入及原材料保留，请检查空间和材料后重试") }
+            catch (_: Exception) { tell("完整材料包导出失败，文件可能不完整；已保存材料与原文件保留，请检查空间和材料后重试") }
             finally { mutableBusy.value = false }
         }
     }

@@ -110,16 +110,17 @@ class NativeNotesExperienceTest {
         create(); startRecording()
         compose.onNodeWithTag("note-finish").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithText("继续记录").performClick()
+        compose.onNodeWithText("继续编辑").performClick()
         assertTrue(model.recordings.state.value.active)
         assertFalse(note().source.containsKey("endedAtMillis"))
         compose.onNodeWithTag("note-finish").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("note-confirm-finish").fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithTag("note-confirm-finish").performClick()
+        compose.onNodeWithTag("note-confirm-finish").assertTextContains("结束并保存").performClick()
         compose.waitUntil(20_000) { !model.busy.value && model.completion.value != null }
         assertFalse(model.recordings.state.value.active)
         compose.onNodeWithTag("note-completion").assertIsDisplayed()
-        compose.onNodeWithText("可在材料版本中核对目标并上传。上传只保存原材料，不自动发起转写或 AI 分析。").assertIsDisplayed()
+        compose.onNodeWithTag("note-completion").assertTextContains("材料先保存在本机")
+        compose.onNodeWithTag("note-completion").assertTextContains("转写和 AI 整理仍需另行确认")
         evidence("completed")
         compose.onNodeWithTag("note-continue-editing").performScrollTo().performClick()
         compose.onNodeWithTag("note-title").performScrollTo().performTextReplacement("结束后仍可编辑")

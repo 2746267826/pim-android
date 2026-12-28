@@ -1,9 +1,9 @@
 package com.pim.app.ui.account
 
 import android.content.Intent
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,7 +43,11 @@ class Q01AccountGateAcceptanceTest {
             MainActivity::class.java,
         ).putExtra(PimAndroidJUnitRunner.EXTRA_REQUIRE_ACCOUNT_GATE, true)
     )
-    private val compose = createAndroidComposeRule(accountGateActivityRule)
+    private val compose: AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity> =
+        AndroidComposeTestRule(
+            activityRule = accountGateActivityRule,
+            activityProvider = ::activityFrom,
+        )
     private val accountStateRule = object : TestWatcher() {
         override fun starting(description: Description) {
             clearAccountState()
@@ -74,6 +78,12 @@ class Q01AccountGateAcceptanceTest {
             InstrumentationRegistry.getInstrumentation().targetContext,
             AccountAccessQaEntryPoint::class.java,
         )
+
+    private fun activityFrom(rule: ActivityScenarioRule<MainActivity>): MainActivity {
+        var activity: MainActivity? = null
+        rule.scenario.onActivity { activity = it }
+        return requireNotNull(activity)
+    }
 
     private fun clearAccountState() {
         dependencies.serverSettingsStore().clearBaseUrl()
@@ -197,13 +207,13 @@ class Q01AccountGateAcceptanceTest {
             compose.waitUntil(10_000) {
                 compose.onNodeWithTag("admin-user-state-" + userId)
                     .fetchSemanticsNode().config[SemanticsProperties.Text]
-                    .any { it.text == "管理员 · 已启用" }
+                    .single().text == "管理员 · 已启用"
             }
             compose.onNodeWithTag("admin-user-status-" + userId).performScrollTo().performClick()
             compose.waitUntil(10_000) {
                 compose.onNodeWithTag("admin-user-state-" + userId)
                     .fetchSemanticsNode().config[SemanticsProperties.Text]
-                    .any { it.text == "管理员 · 已停用" }
+                    .single().text == "管理员 · 已停用"
             }
 
             val requests = requestLog.toList()

@@ -44,6 +44,7 @@ import com.pim.core.contract.ClientShellLatestResponse
 import com.pim.core.network.ApiService
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
+import java.net.InetAddress
 import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -123,7 +124,7 @@ class AppMaintenanceDualServerTest {
                 return jsonResponse(newerBody())
             }
         }
-        serverA.start()
+        serverA.start(InetAddress.getByName("127.0.0.1"), 0)
         serverB = MockWebServer()
         serverB.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -142,7 +143,7 @@ class AppMaintenanceDualServerTest {
                 }
             }
         }
-        serverB.start()
+        serverB.start(InetAddress.getByName("127.0.0.1"), 0)
     }
 
     @After fun tearDown() {

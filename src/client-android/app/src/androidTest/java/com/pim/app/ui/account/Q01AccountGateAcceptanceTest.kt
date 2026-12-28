@@ -32,6 +32,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -105,7 +106,9 @@ class Q01AccountGateAcceptanceTest {
         compose.onNodeWithTag("account-login").assertIsNotEnabled()
         compose.onNodeWithTag("settings-api-address-field").performTextInput("invalid")
         compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
-        compose.onNodeWithText("请输入有效的服务器 API 地址。", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("请输入有效的服务器 API 地址。", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
         compose.onNodeWithTag("account-login").assertIsNotEnabled()
     }
 
@@ -167,7 +170,7 @@ class Q01AccountGateAcceptanceTest {
                 }
             }
         }
-        server.start()
+        server.start(InetAddress.getByName("127.0.0.1"), 0)
         val serverUrl = server.url("/api/v1/").toString()
         try {
             compose.onNodeWithTag("settings-api-address-field").performTextInput(serverUrl)
@@ -232,7 +235,7 @@ class Q01AccountGateAcceptanceTest {
                         jsonResponse("""{"version":"test","capabilities":["mobileItemResultsV1"]}""")
                     } else MockResponse().setResponseCode(404).setBody("{}")
             }
-            otherServer.start()
+            otherServer.start(InetAddress.getByName("127.0.0.1"), 0)
             try {
                 val otherServerUrl = otherServer.url("/api/v1/").toString()
                 compose.onNodeWithTag("settings-api-address-field")

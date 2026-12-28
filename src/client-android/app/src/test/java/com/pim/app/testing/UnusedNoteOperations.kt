@@ -53,6 +53,8 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun createTaskBook(request: CreateTaskBookRequest): TaskBookDtoApiResponse = error("Unexpected task-book create")
     override suspend fun createAdminUser(request: CreateUserRequest): AdminUserDtoApiResponse =
         error("Unexpected admin user create")
+    override suspend fun getAdminUsers(): AdminUserDtoIReadOnlyListApiResponse =
+        error("Unexpected admin user list")
     override suspend fun getManagedDevices(sortBy: String?): DeviceListDtoIReadOnlyListApiResponse = error("Unexpected device list")
     override suspend fun getPcDetail(
         dateFrom: String?,

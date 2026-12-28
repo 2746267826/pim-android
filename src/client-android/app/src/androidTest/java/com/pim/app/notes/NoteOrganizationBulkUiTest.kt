@@ -63,7 +63,7 @@ class NoteOrganizationBulkUiTest {
         compose.onNodeWithTag("note-folder-$folderId").performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithText("已选 1 项").assertExists()
-        compose.onNodeWithTag("note-organization-item-$noteId").performClick()
+        compose.onNodeWithTag("note-item-selection-$noteId").performClick()
 
         compose.runOnIdle {
             assertEquals(

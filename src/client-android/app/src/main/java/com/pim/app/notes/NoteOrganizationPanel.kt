@@ -442,7 +442,12 @@ private fun FolderOrganizationRow(
         ).testTag("note-folder-" + folder.folderId),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selectionMode) Checkbox(checked = selected, enabled = selectionEnabled, onCheckedChange = { onToggleSelection() })
+        if (selectionMode) Checkbox(
+            checked = selected,
+            enabled = selectionEnabled,
+            onCheckedChange = { onToggleSelection() },
+            modifier = Modifier.testTag("note-folder-selection-" + folder.folderId),
+        )
         Text("文件夹  " + folder.name, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         TextButton(onClick = { expanded = true }, enabled = enabled) { Text("更多") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -487,7 +492,12 @@ private fun OrganizationNoteRow(
         ).testTag("note-organization-item-" + item.noteId),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selectionMode) Checkbox(checked = selected, enabled = selectionEnabled, onCheckedChange = { onToggleSelection() })
+        if (selectionMode) Checkbox(
+            checked = selected,
+            enabled = selectionEnabled,
+            onCheckedChange = { onToggleSelection() },
+            modifier = Modifier.testTag("note-item-selection-" + item.noteId),
+        )
         Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
             Text(item.title.ifBlank { "未命名笔记" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val markers = listOfNotNull(

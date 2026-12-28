@@ -146,10 +146,11 @@ class AccountAccessViewModel @Inject constructor(
             _state.update { it.copy(status = "请输入用户名或邮箱和密码。") }
             return
         }
+        val confirmedAddress = serverSettingsStore.getBaseUrl()
         val binding = serverSettingsStore.getServerBinding()
         val draft = ServerUrlValidator.validate(_state.value.addressDraft)
-        if (binding == null || binding.baseUrl != _state.value.serverAddress ||
-            !draft.isValid || draft.normalizedUrl != binding.baseUrl
+        if (binding == null || confirmedAddress != _state.value.serverAddress ||
+            !draft.isValid || draft.normalizedUrl != confirmedAddress
         ) {
             _state.update { it.copy(status = "请先连接并保存当前服务器地址。") }
             return

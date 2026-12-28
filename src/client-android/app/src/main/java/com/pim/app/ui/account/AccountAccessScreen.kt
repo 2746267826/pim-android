@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,8 +43,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pim.app.status.StatusDisplayText
 import com.pim.app.ui.components.PimSection
-import com.pim.app.ui.status.StatusDisplayText
 import com.pim.core.contract.AdminUserDto
 
 @Composable
@@ -253,6 +254,7 @@ private fun AdminUserManagementSection(viewModel: AccountAccessViewModel, state:
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateUserForm(viewModel: AccountAccessViewModel, busy: Boolean) {
     var username by rememberSaveable { mutableStateOf("") }

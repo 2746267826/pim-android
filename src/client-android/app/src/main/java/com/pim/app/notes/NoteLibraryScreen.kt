@@ -349,6 +349,43 @@ internal fun NoteLibraryScreen(
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        if (uploadNotice != null) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    uploadNotice.label,
+                                    Modifier.weight(1f).testTag("note-upload-notice-${entry.id}"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = when (uploadNotice.tone) {
+                                        NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
+                                        NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
+                                        NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
+                                        NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                TextButton(
+                                    onClick = {
+                                        uploadHistoryNoteId = entry.id
+                                        showUploadHistory = true
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
+                                ) { Text("查看上传记录") }
+                            }
+                        } else if (bodySync?.jobId != null && bodySync.canOpenUploads) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    onClick = {
+                                        uploadHistoryNoteId = entry.id
+                                        showUploadHistory = true
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
+                                ) { Text("查看同步记录") }
+                            }
+                        }
                         val snippet = note?.blocks?.firstOrNull { it.string("kind") == "markdown" && it.string("text").isNotBlank() }
                             ?.string("text")?.replace('\n', ' ')?.take(180)
                         if (snippet != null) Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
@@ -465,43 +502,6 @@ internal fun NoteLibraryScreen(
                                         showUploadHistory = true
                                     },
                                 )
-                            }
-                        }
-                        if (uploadNotice != null) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    uploadNotice.label,
-                                    Modifier.weight(1f).testTag("note-upload-notice-${entry.id}"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = when (uploadNotice.tone) {
-                                        NoteUploadNoticeTone.Error -> MaterialTheme.colorScheme.error
-                                        NoteUploadNoticeTone.Warning -> PimTheme.statusColors.onWarningContainer
-                                        NoteUploadNoticeTone.Success -> PimTheme.statusColors.onSuccessContainer
-                                        NoteUploadNoticeTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                TextButton(
-                                    onClick = {
-                                        uploadHistoryNoteId = entry.id
-                                        showUploadHistory = true
-                                    },
-                                    enabled = !busy,
-                                    modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
-                                ) { Text("查看上传记录") }
-                            }
-                        } else if (bodySync?.jobId != null && bodySync.canOpenUploads) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.weight(1f))
-                                TextButton(
-                                    onClick = {
-                                        uploadHistoryNoteId = entry.id
-                                        showUploadHistory = true
-                                    },
-                                    enabled = !busy,
-                                    modifier = Modifier.testTag("note-upload-issue-${entry.id}"),
-                                ) { Text("查看同步记录") }
                             }
                         }
                     }

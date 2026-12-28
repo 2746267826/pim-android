@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -86,128 +87,178 @@ internal fun RecycleBinContent(
     modifier: Modifier = Modifier,
 ) {
     val dimensions = PimTheme.dimensions
+    val hasSelection = state.selectedItems.isNotEmpty()
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(dimensions.spaceLarge)
             .testTag("recycle-bin-screen"),
-        verticalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            onBack?.let { back ->
-                IconButton(onClick = back, modifier = Modifier.testTag("recycle-bin-back")) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(dimensions.spaceLarge),
+            verticalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                onBack?.let { back ->
+                    IconButton(onClick = back, modifier = Modifier.testTag("recycle-bin-back")) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                }
+                Text("回收站", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRefresh, modifier = Modifier.testTag("recycle-bin-refresh")) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null)
+                    Text("刷新")
                 }
             }
-            Text("回收站", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = onRefresh, modifier = Modifier.testTag("recycle-bin-refresh")) {
-                Icon(Icons.Filled.Refresh, contentDescription = null)
-                Text("刷新")
-            }
-        }
-        Text("笔记、文件、任务和日历按领域分别处理，服务器回执决定最终状态。", style = MaterialTheme.typography.bodyMedium)
+            Text("笔记、文件、任务和日历按领域分别处理，服务器回执决定最终状态。", style = MaterialTheme.typography.bodyMedium)
 
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = onQueryChange,
-            label = { Text("搜索回收项") },
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = { TextButton(onClick = onSearch, modifier = Modifier.testTag("recycle-bin-search")) { Text("搜索") } },
-            modifier = Modifier.fillMaxWidth().testTag("recycle-bin-query"),
-        )
-
-        if (state.loading || state.loadingMore) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().testTag("recycle-bin-loading"))
-        }
-        state.error?.let { error ->
-            PimStatusBanner(
-                text = error,
-                tone = if (state.accessError == null) PimStatusTone.Error else PimStatusTone.Warning,
-                modifier = Modifier.testTag("recycle-bin-error"),
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = onQueryChange,
+                label = { Text("搜索回收项") },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = { TextButton(onClick = onSearch, modifier = Modifier.testTag("recycle-bin-search")) { Text("搜索") } },
+                modifier = Modifier.fillMaxWidth().testTag("recycle-bin-query"),
             )
-            if (state.accessError != null) {
-                Button(onClick = onOpenSettings, modifier = Modifier.testTag("recycle-bin-open-settings")) {
-                    Text("打开账号与服务器设置")
+
+            if (state.loading || state.loadingMore) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().testTag("recycle-bin-loading"))
+            }
+            state.error?.let { error ->
+                PimStatusBanner(
+                    text = error,
+                    tone = if (state.accessError == null) PimStatusTone.Error else PimStatusTone.Warning,
+                    modifier = Modifier.testTag("recycle-bin-error"),
+                )
+                if (state.accessError != null) {
+                    Button(onClick = onOpenSettings, modifier = Modifier.testTag("recycle-bin-open-settings")) {
+                        Text("打开账号与服务器设置")
+                    }
+                } else {
+                    OutlinedButton(onClick = onRefresh, modifier = Modifier.testTag("recycle-bin-retry")) {
+                        Text("重试")
+                    }
                 }
-            } else {
-                OutlinedButton(onClick = onRefresh, modifier = Modifier.testTag("recycle-bin-retry")) {
-                    Text("重试")
+            }
+            if (state.unmappedCount > 0) {
+                PimStatusBanner(
+                    text = "服务器返回了 ${state.unmappedCount} 条暂不能归入四个固定领域的项目，已保留在当前结果之外。",
+                    tone = PimStatusTone.Warning,
+                    modifier = Modifier.testTag("recycle-bin-unmapped"),
+                )
+            }
+
+            RecycleBinDomain.values().forEach { domain ->
+                val items = state.items[domain].orEmpty()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = dimensions.spaceSmall)
+                        .testTag("recycle-bin-group-" + domain.wireName),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(domain.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(items.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (items.isEmpty()) {
+                    Text("暂无${domain.title}回收项", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("recycle-bin-empty-${domain.wireName}"))
+                } else {
+                    items.forEach { item ->
+                        RecycleBinItemCard(
+                            item = item,
+                            selected = item.key in state.selectedKeys,
+                            onToggle = { onToggleSelection(item) },
+                        )
+                    }
+                }
+            }
+
+            if (state.canLoadMore) {
+                Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth().testTag("recycle-bin-load-more")) {
+                    Text("加载更多")
+                }
+            }
+
+            if (state.receipts.isNotEmpty()) {
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("逐项服务器回执", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onClearReceipts, modifier = Modifier.testTag("recycle-bin-clear-receipts")) { Text("清除") }
+                }
+                state.receipts.forEach { receipt ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().testTag("recycle-bin-receipt-${receipt.key}").padding(vertical = 4.dp),
+                    ) {
+                        Text("${receipt.domain} · ${receipt.title}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${receipt.action} · ${receipt.status} · ${receipt.message}", style = MaterialTheme.typography.bodySmall)
+                        receipt.source?.let { Text("来源：$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        receipt.restoreScope?.let {
+                            Text("服务器恢复范围：$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }
-        if (state.unmappedCount > 0) {
-            PimStatusBanner(
-                text = "服务器返回了 ${state.unmappedCount} 条暂不能归入四个固定领域的项目，已保留在当前结果之外。",
-                tone = PimStatusTone.Warning,
-                modifier = Modifier.testTag("recycle-bin-unmapped"),
-            )
-        }
 
-        RecycleBinDomain.values().forEach { domain ->
-            val items = state.items[domain].orEmpty()
-            Row(
+        if (hasSelection) {
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = dimensions.spaceSmall)
-                    .testTag("recycle-bin-group-" + domain.wireName),
-                verticalAlignment = Alignment.CenterVertically,
+                    .testTag("recycle-bin-selection-actions"),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 4.dp,
             ) {
-                Text(domain.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Text(items.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (items.isEmpty()) {
-                Text("暂无${domain.title}回收项", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("recycle-bin-empty-${domain.wireName}"))
-            } else {
-                items.forEach { item ->
-                    RecycleBinItemCard(
-                        item = item,
-                        selected = item.key in state.selectedKeys,
-                        onToggle = { onToggleSelection(item) },
-                    )
-                }
-            }
-        }
-
-        if (state.canLoadMore) {
-            Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth().testTag("recycle-bin-load-more")) {
-                Text("加载更多")
-            }
-        }
-
-        if (state.selectedItems.isNotEmpty()) {
-            Divider()
-            Text("已选择 ${state.selectedItems.size} 项，可跨领域提交", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("recycle-bin-selection-summary"))
-            Row(horizontalArrangement = Arrangement.spacedBy(dimensions.spaceSmall)) {
-                Button(onClick = { onRequestAction(RecycleBinAction.Restore) }, modifier = Modifier.testTag("recycle-bin-restore")) {
-                    Icon(Icons.Filled.Restore, contentDescription = null)
-                    Text("恢复选中")
-                }
-                OutlinedButton(onClick = { onRequestAction(RecycleBinAction.Purge) }, modifier = Modifier.testTag("recycle-bin-purge")) {
-                    Icon(Icons.Filled.Delete, contentDescription = null)
-                    Text("永久清理")
-                }
-                TextButton(onClick = onClearSelection, modifier = Modifier.testTag("recycle-bin-clear-selection")) {
-                    Text("清除选择")
-                }
-            }
-        }
-
-        if (state.receipts.isNotEmpty()) {
-            Divider()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("逐项服务器回执", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClearReceipts, modifier = Modifier.testTag("recycle-bin-clear-receipts")) { Text("清除") }
-            }
-            state.receipts.forEach { receipt ->
                 Column(
-                    modifier = Modifier.fillMaxWidth().testTag("recycle-bin-receipt-${receipt.key}").padding(vertical = 4.dp),
+                    modifier = Modifier.padding(dimensions.spaceLarge),
+                    verticalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
                 ) {
-                    Text("${receipt.domain} · ${receipt.title}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${receipt.action} · ${receipt.status} · ${receipt.message}", style = MaterialTheme.typography.bodySmall)
-                    receipt.source?.let { Text("来源：$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Divider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "已选择 ${state.selectedItems.size} 项，可跨领域提交",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f).testTag("recycle-bin-selection-summary"),
+                        )
+                        if (state.busyAction == null) {
+                            TextButton(
+                                onClick = onClearSelection,
+                                modifier = Modifier.testTag("recycle-bin-clear-selection"),
+                            ) {
+                                Text("清除选择")
+                            }
+                        }
+                    }
+                    if (state.busyAction == null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
+                        ) {
+                            Button(
+                                onClick = { onRequestAction(RecycleBinAction.Restore) },
+                                modifier = Modifier.weight(1f).testTag("recycle-bin-restore"),
+                            ) {
+                                Icon(Icons.Filled.Restore, contentDescription = null)
+                                Text("恢复选中")
+                            }
+                            OutlinedButton(
+                                onClick = { onRequestAction(RecycleBinAction.Purge) },
+                                modifier = Modifier.weight(1f).testTag("recycle-bin-purge"),
+                            ) {
+                                Icon(Icons.Filled.Delete, contentDescription = null)
+                                Text("永久清理")
+                            }
+                        }
+                    } else {
+                        Text(
+                            "正在${state.busyAction.title}，等待服务器逐项回执…",
+                            modifier = Modifier.testTag("recycle-bin-busy"),
+                        )
+                    }
                 }
             }
         }
@@ -215,6 +266,7 @@ internal fun RecycleBinContent(
 
     state.pendingAction?.let { action ->
         AlertDialog(
+            modifier = Modifier.testTag("recycle-bin-action-confirmation"),
             onDismissRequest = onDismissAction,
             title = { Text(action.title + "回收项") },
             text = {
@@ -233,11 +285,6 @@ internal fun RecycleBinContent(
                 TextButton(onClick = onDismissAction, modifier = Modifier.testTag("recycle-bin-cancel")) { Text("取消") }
             },
         )
-    }
-
-    state.busyAction?.let { action ->
-        // The content remains visible while the server processes each domain.
-        Text("正在${action.title}，等待服务器逐项回执…", modifier = Modifier.testTag("recycle-bin-busy"))
     }
 }
 

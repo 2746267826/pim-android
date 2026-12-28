@@ -1,6 +1,9 @@
 package com.pim.app.recycle
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.activity.ComponentActivity
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -29,10 +33,11 @@ class RecycleBinScreenTest {
         setContent()
 
         listOf("notes", "files", "tasks", "calendar").forEach { domain ->
-            compose.onAllNodesWithTag("recycle-bin-group-$domain").assertCountEquals(1)
+            compose.onNodeWithTag("recycle-bin-group-$domain").performScrollTo().assertIsDisplayed()
         }
-        compose.onNodeWithTag("recycle-bin-item-notes|note-1|note").performClick()
-        compose.onNodeWithTag("recycle-bin-item-files|file-1|file").performClick()
+        compose.onNodeWithTag("recycle-bin-item-notes|note-1|note").performScrollTo().performClick()
+        compose.onNodeWithTag("recycle-bin-item-files|file-1|file").performScrollTo().performClick()
+        compose.onNodeWithTag("recycle-bin-selection-actions").assertIsDisplayed()
         compose.onNodeWithTag("recycle-bin-selection-summary").assertIsDisplayed()
         compose.onNodeWithText("已选择 2 项，可跨领域提交").assertIsDisplayed()
     }
@@ -41,23 +46,31 @@ class RecycleBinScreenTest {
     fun showsPerItemReceiptAfterRestoreConfirmation() {
         setContent()
 
-        compose.onNodeWithTag("recycle-bin-item-notes|note-1|note").performClick()
-        compose.onNodeWithTag("recycle-bin-restore").performClick()
+        compose.onNodeWithTag("recycle-bin-item-notes|note-1|note").performScrollTo().performClick()
+        compose.onNodeWithTag("recycle-bin-restore").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("recycle-bin-action-confirmation").assertIsDisplayed()
         compose.onAllNodesWithText("将按领域逐项提交恢复，并保留冲突、来源待处理和部分失败回执。")
             .assertCountEquals(1)
+        compose.onNodeWithText("将按领域逐项提交恢复，并保留冲突、来源待处理和部分失败回执。")
+            .assertIsDisplayed()
         compose.onNodeWithTag("recycle-bin-confirm").performClick()
+        compose.onNodeWithTag("recycle-bin-receipt-notes|note-1|note").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithTag("recycle-bin-receipt-notes|note-1|note").assertCountEquals(1)
         compose.onAllNodesWithText("恢复 · succeeded · 已恢复", substring = true).assertCountEquals(1)
+        compose.onNodeWithText("服务器恢复范围：笔记根目录").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun showsPermanentPurgeConfirmationWithSourceSemantics() {
         setContent()
 
-        compose.onNodeWithTag("recycle-bin-item-files|file-1|file").performClick()
-        compose.onNodeWithTag("recycle-bin-purge").performClick()
+        compose.onNodeWithTag("recycle-bin-item-files|file-1|file").performScrollTo().performClick()
+        compose.onNodeWithTag("recycle-bin-purge").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("recycle-bin-action-confirmation").assertIsDisplayed()
         compose.onAllNodesWithText("将按领域逐项永久清理已选择的项目。来源网盘项目仍以来源回执为准，此操作无法撤销。")
             .assertCountEquals(1)
+        compose.onNodeWithText("将按领域逐项永久清理已选择的项目。来源网盘项目仍以来源回执为准，此操作无法撤销。")
+            .assertIsDisplayed()
         compose.onNodeWithTag("recycle-bin-cancel").performClick()
         compose.onAllNodesWithTag("recycle-bin-confirm").assertCountEquals(0)
     }
@@ -68,7 +81,7 @@ class RecycleBinScreenTest {
         compose.setContent {
             PimTheme {
                 var opened by remember { mutableStateOf(false) }
-                Column {
+                Box(Modifier.fillMaxSize()) {
                     RecycleBinContent(
                         state = RecycleBinUiState(
                             error = "登录状态已失效，请先登录后重试",
@@ -90,13 +103,15 @@ class RecycleBinScreenTest {
                         onLoadMore = {},
                         onClearReceipts = {},
                     )
-                    if (opened) androidx.compose.material3.Text("settings-opened")
+                    if (opened) {
+                        androidx.compose.material3.Text("settings-opened", modifier = Modifier.align(Alignment.Center))
+                    }
                 }
             }
         }
 
         compose.onNodeWithTag("recycle-bin-open-settings").performClick()
-        compose.onAllNodesWithText("settings-opened").assertCountEquals(1)
+        compose.onNodeWithText("settings-opened").assertIsDisplayed()
         assertTrue(settingsOpened)
     }
 
@@ -128,6 +143,7 @@ class RecycleBinScreenTest {
                             action = "恢复",
                             status = "succeeded",
                             message = "已恢复",
+                            restoreScope = "笔记根目录",
                         )
                         state = state.copy(pendingAction = null, receipts = listOf(receipt))
                     },

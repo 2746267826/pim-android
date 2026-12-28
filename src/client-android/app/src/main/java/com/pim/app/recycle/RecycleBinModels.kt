@@ -39,6 +39,7 @@ data class RecycleBinReceiptUi(
     val status: String,
     val message: String,
     val source: String? = null,
+    val restoreScope: String? = null,
 )
 
 enum class RecycleBinAction(val title: String) {

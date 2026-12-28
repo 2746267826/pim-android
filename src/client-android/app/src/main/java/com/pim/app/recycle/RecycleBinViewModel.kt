@@ -217,7 +217,7 @@ class RecycleBinViewModel @Inject constructor(
         return items.map { item ->
             val result = results.firstOrNull { sameItem(it.domain, it.id, it.type, item) }
             result?.toReceipt(item, RecycleBinAction.Restore)
-                ?: missingReceipt(item, RecycleBinAction.Restore)
+                ?: missingReceipt(item, RecycleBinAction.Restore, response.message)
         }
     }
 
@@ -263,7 +263,7 @@ class RecycleBinViewModel @Inject constructor(
                     message = it.message ?: response.message,
                     source = it.source ?: item.item.source,
                 )
-            } ?: missingReceipt(item, RecycleBinAction.Purge)
+            } ?: missingReceipt(item, RecycleBinAction.Purge, response.message)
         }
     }
 
@@ -272,7 +272,7 @@ class RecycleBinViewModel @Inject constructor(
         action: RecycleBinAction,
         receipts: List<RecycleBinReceiptUi>,
     ) {
-        val successful = receipts.filter { isSuccessful(it.status) }.map { it.key }.toSet()
+        val successful = receipts.filter { isSuccessful(action, it.status) }.map { it.key }.toSet()
         val selectedKeys = selected.map { it.key }.toSet()
         val remaining = mutableState.value.items.mapValues { (_, values) ->
             values.filterNot { it.key in successful }
@@ -289,13 +289,19 @@ class RecycleBinViewModel @Inject constructor(
     private fun sameItem(domain: String, id: String, type: String, item: RecycleBinItemUi): Boolean =
         RecycleBinDomain.fromWire(domain) == item.domain && id == item.item.id && type == item.item.type
 
-    private fun missingReceipt(item: RecycleBinItemUi, action: RecycleBinAction) = RecycleBinReceiptUi(
+    private fun missingReceipt(
+        item: RecycleBinItemUi,
+        action: RecycleBinAction,
+        responseMessage: String,
+    ) = RecycleBinReceiptUi(
         key = item.key,
         title = item.item.title,
         domain = item.domain.title,
         action = action.title,
         status = "missing_receipt",
-        message = "服务器没有返回该项目的领域回执",
+        message = responseMessage.takeIf { it.isNotBlank() }
+            ?.let { "服务器没有返回该项目的领域回执：$it" }
+            ?: "服务器没有返回该项目的领域回执",
         source = item.item.source,
     )
 
@@ -330,9 +336,12 @@ class RecycleBinViewModel @Inject constructor(
             }
         }
 
-        private fun isSuccessful(status: String): Boolean = when (status.trim().lowercase().replace('-', '_').replace(' ', '_')) {
-            "success", "succeeded", "restored", "purged", "deleted", "completed", "ok" -> true
-            else -> false
+        private fun isSuccessful(action: RecycleBinAction, status: String): Boolean {
+            val normalized = status.trim().lowercase().replace('-', '_').replace(' ', '_')
+            return when (action) {
+                RecycleBinAction.Restore -> normalized in setOf("success", "succeeded", "restored", "completed", "ok")
+                RecycleBinAction.Purge -> normalized in setOf("success", "succeeded", "purged", "deleted", "completed", "ok")
+            }
         }
 
         private fun UnifiedRecycleBinRestoreResultDto.toReceipt(
@@ -346,6 +355,7 @@ class RecycleBinViewModel @Inject constructor(
             status = status,
             message = message,
             source = item.item.source,
+            restoreScope = restoreScope,
         )
     }
 }

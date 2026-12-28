@@ -45,7 +45,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -89,7 +88,6 @@ internal fun NoteFullTextSearchSection(
     val scopes = NoteSearchScope.entries.filter { it.name in scopeNames }.toSet()
     val queryFocus = remember { FocusRequester() }
     val queryInView = remember { BringIntoViewRequester() }
-    val resultInView = remember { BringIntoViewRequester() }
     val returnFocus = state.returnFocus
     fun openResult(hit: NoteSearchHit) {
         onOpenResult(hit)
@@ -97,14 +95,12 @@ internal fun NoteFullTextSearchSection(
 
     LaunchedEffect(returnFocus) {
         if (returnFocus == null) return@LaunchedEffect
-        withFrameNanos {}
         if (returnFocus.noteId == null) {
             queryFocus.requestFocus()
             queryInView.bringIntoView()
         } else {
             focusManager.clearFocus(force = true)
             keyboardController?.hide()
-            resultInView.bringIntoView()
         }
         onReturnFocusHandled(returnFocus)
     }
@@ -241,11 +237,7 @@ internal fun NoteFullTextSearchSection(
                     selected = hit.noteId in selectedIds,
                     selectionEnabled = !bulkOffline,
                     onToggleSelection = { onToggleSelection(hit.noteId) },
-                    modifier = if (hit.noteId == returnFocus?.noteId) {
-                        Modifier.bringIntoViewRequester(resultInView)
-                    } else {
-                        Modifier
-                    },
+                    modifier = Modifier,
                 )
             }
         }

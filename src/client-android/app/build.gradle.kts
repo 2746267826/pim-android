@@ -172,7 +172,7 @@ android {
             "DISPLAY_VERSION",
             "\"${System.getenv("CI_DISPLAY_VERSION") ?: "0.0.0-local"}\""
         )
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.pim.app.PimAndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments["room.schemaLocation"] = "$projectDir/schemas"

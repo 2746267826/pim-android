@@ -44,6 +44,8 @@ class MainActivity : AppCompatActivity() {
                 appearance = appearance,
                 appearanceSaveError = appearanceSaveError,
                 onAppearanceChange = { mode -> appearancePreference.select(mode) },
+                skipAccountGate = BuildConfig.DEBUG &&
+                    intent.getBooleanExtra(EXTRA_SKIP_ACCOUNT_GATE_FOR_TESTS, false),
             )
         }
         lifecycle.addObserver(
@@ -67,5 +69,9 @@ class MainActivity : AppCompatActivity() {
             "status" -> PimDestination.Status
             else -> PimDestination.Today
         }
+    }
+
+    companion object {
+        const val EXTRA_SKIP_ACCOUNT_GATE_FOR_TESTS = "com.pim.app.test.SKIP_ACCOUNT_GATE"
     }
 }

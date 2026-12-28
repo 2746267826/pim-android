@@ -35,6 +35,7 @@ import com.pim.app.status.ConnectionProbeService
 import com.pim.app.status.ConnectionProbeStore
 import com.pim.app.status.ProbeTokenSource
 import com.pim.app.ui.theme.PimTheme
+import com.pim.app.ui.account.AccountAccessViewModel
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginTransport
@@ -86,6 +87,7 @@ class AppMaintenanceDualServerTest {
 
     private lateinit var db: AppDatabase
     private lateinit var viewModel: SettingsViewModel
+    private lateinit var accountAccessViewModel: AccountAccessViewModel
     private lateinit var keepAliveViewModel: KeepAliveViewModel
     private lateinit var eventMuteViewModel: EventMuteViewModel
     private lateinit var serverA: MockWebServer
@@ -105,10 +107,11 @@ class AppMaintenanceDualServerTest {
     @Before fun setUp() {
         db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
         // 两台相互独立的隔离服务：各自端口、各自完整地址、各自按路径分发与计数。
-        // 连接探针（/api/version 等非 latest 路径）两台都回显 404，不影响检查脚本。
+        // 原生连接探针通过 /api/version，其余非 latest 路径由各用例按需响应。
         serverA = MockWebServer()
         serverA.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/api/version") return versionResponse()
                 if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
                     return MockResponse().setResponseCode(404).setBody("{}")
                 }
@@ -123,6 +126,7 @@ class AppMaintenanceDualServerTest {
         serverB = MockWebServer()
         serverB.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/api/version") return versionResponse()
                 if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
                     return MockResponse().setResponseCode(404).setBody("{}")
                 }
@@ -142,6 +146,9 @@ class AppMaintenanceDualServerTest {
 
     @After fun tearDown() {
         if (::viewModel.isInitialized) runBlocking { viewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        if (::accountAccessViewModel.isInitialized) {
+            runBlocking { accountAccessViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
         if (::keepAliveViewModel.isInitialized) runBlocking { keepAliveViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         if (::eventMuteViewModel.isInitialized) runBlocking { eventMuteViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         aRelease.countDown()
@@ -347,19 +354,17 @@ class AppMaintenanceDualServerTest {
         }
         compose.onNodeWithTag("settings-entry-account-server").performScrollTo().performClick()
         val field = compose.onNodeWithTag("settings-api-address-field").performScrollTo()
-        // 不走 performClick+逐字输入：点击会唤起软键盘并遮住下方「保存」按钮，
-        // 后续坐标点击落到键盘上，地址始终未保存（实测状态无重置）。
-        // 与同仓登录用例同款：文本替换写值 → 收起键盘 → 再点保存。
+        // 地址编辑、连接探测和保存由同一个账号表单完成。
         field.performTextReplacement(newUrl)
         closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            accountAccessViewModel.state.value.serverAddress == newUrl &&
+                !accountAccessViewModel.state.value.isBusy
+        }
         compose.waitForIdle()
-        assertTrue(
-            "保存后地址框应为新地址（apiAddress=${viewModel.state.value.apiAddress} " +
-                "apiStatus=${viewModel.state.value.apiStatus} apiError=${viewModel.state.value.apiError}）",
-            viewModel.state.value.apiAddress == newUrl
-        )
+        assertTrue(viewModel.state.value.apiAddress == newUrl)
     }
 
     // ---- 装配（真实生产类；仅网络响应与双服脚本受控） ------------------------
@@ -402,6 +407,13 @@ class AppMaintenanceDualServerTest {
             anonymousClient = OkHttpClient(), authenticatedClient = OkHttpClient(),
             tokenSource = ProbeTokenSource { null },
             wallClockMillis = { 1_000L }, monotonicNanos = { 0L }
+        )
+        accountAccessViewModel = AccountAccessViewModel(
+            serverSettingsStore = serverSettings,
+            tokenManager = tokenManager,
+            loginCoordinator = coordinator,
+            connectionProbeService = probeService,
+            api = apiService,
         )
         val scheduler = MobileSyncScheduler(context, tracking)
         val permissionRepo = PermissionStatusRepository(context, UsageAccessChecker(context))
@@ -521,6 +533,7 @@ class AppMaintenanceDualServerTest {
             PimTheme {
                 SettingsScreen(
                     viewModel = viewModel,
+                    accountAccessViewModel = accountAccessViewModel,
                     keepAliveViewModel = keepAliveViewModel,
                     eventMuteViewModel = eventMuteViewModel
                 )
@@ -547,6 +560,8 @@ class AppMaintenanceDualServerTest {
 
     private fun jsonResponse(body: String): MockResponse =
         MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)
+
+    private fun versionResponse() = jsonResponse("""{"version":"test","capabilities":["mobileItemResultsV1"]}""")
 
     private companion object {
     }

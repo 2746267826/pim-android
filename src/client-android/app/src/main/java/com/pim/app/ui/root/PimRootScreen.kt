@@ -12,11 +12,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -24,6 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.pim.app.files.FilesScreen
+import com.pim.app.ui.account.AccountAccessScreen
+import com.pim.app.ui.account.AccountAccessViewModel
+import com.pim.app.ui.account.AccountGateDestination
+import com.pim.app.ui.account.accountGateDestination
 import com.pim.app.ui.location.LocationScreen
 import com.pim.app.nativework.NativeWorkbenchScreen
 import com.pim.app.search.GlobalSearchScreen
@@ -42,8 +49,18 @@ fun PimRootScreen(
     appearance: AppearanceMode = AppearanceMode.FollowSystem,
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
+    skipAccountGate: Boolean = false,
 ) {
+    val accountViewModel: AccountAccessViewModel = hiltViewModel()
+    val accountState by accountViewModel.state.collectAsStateWithLifecycle()
+    val gateDestination = accountGateDestination(
+        isServerConfigured = accountState.isServerConfigured,
+        hasSessionForCurrentServer = accountState.hasCurrentSession,
+    )
     var selected by rememberSaveable(initialDestination.name) { mutableStateOf(initialDestination) }
+    var accountGateWasActive by rememberSaveable {
+        mutableStateOf(!skipAccountGate && gateDestination != AccountGateDestination.Main)
+    }
     var savedTracksUrl by rememberSaveable { mutableStateOf<String?>(null) }
     // WO-ANDROID-POLICY-TRANSITION-20260928 REQ-3（D-10）：状态页写入失败告警的动作按钮
     // 要把用户带到设置页「策略切换历史」板块（不新建二级页面）。
@@ -55,9 +72,20 @@ fun PimRootScreen(
         statusSource = selected
         selected = PimDestination.Status
     }
+    LaunchedEffect(skipAccountGate, gateDestination) {
+        if (skipAccountGate) return@LaunchedEffect
+        if (gateDestination == AccountGateDestination.Main) {
+            if (accountGateWasActive) selected = PimDestination.Today
+            accountGateWasActive = false
+        } else {
+            accountGateWasActive = true
+        }
+    }
 
     PimAppTheme(appearance = appearance) {
-      BoxWithConstraints {
+      if (!skipAccountGate && gateDestination != AccountGateDestination.Main) {
+        AccountAccessScreen(accountViewModel)
+      } else BoxWithConstraints {
         val wide = maxWidth >= 600.dp
         if (selected in PimDestination.more) BackHandler {
           selected = if (selected == PimDestination.Status) statusSource else PimDestination.More

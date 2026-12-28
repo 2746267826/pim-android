@@ -206,6 +206,10 @@ class SettingsViewModel @Inject constructor(
         refresh(runProbe = true)
     }
 
+    fun refreshConfirmedServerAddress() {
+        reloadPersistedServerState(apiError = null, apiStatus = state.value.apiStatus)
+    }
+
     private fun refresh(runProbe: Boolean) {
         reloadOperationalState()
         viewModelScope.launch {

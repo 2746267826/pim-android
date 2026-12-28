@@ -1,0 +1,25 @@
+{
+  "operations": [
+    {
+      "apiService": "getAdminUsers",
+      "method": "GET",
+      "path": "/api/v1/admin/users"
+    },
+    {
+      "apiService": "createAdminUser",
+      "method": "POST",
+      "path": "/api/v1/admin/users"
+    },
+    {
+      "apiService": "updateAdminUserRole",
+      "method": "POST",
+      "path": "/api/v1/admin/users/{id}/role"
+    },
+    {
+      "apiService": "updateAdminUserStatus",
+      "method": "POST",
+      "path": "/api/v1/admin/users/{id}/status"
+    }
+  ],
+  "schemaVersion": 1
+}

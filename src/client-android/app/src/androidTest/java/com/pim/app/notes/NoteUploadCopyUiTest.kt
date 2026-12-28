@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,9 +39,10 @@ class NoteUploadCopyUiTest {
             }
         }
 
-        val card = "note-upload-${job.id}"
-        compose.onNodeWithTag(card).assertTextContains("上传未完成，可重试")
-        compose.onNodeWithTag(card).assertTextContains("网络连接中断，请检查网络后重试。")
+        compose.onNodeWithText("上传未完成，可重试", substring = true, useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose.onNodeWithText("网络连接中断，请检查网络后重试。", substring = true, useUnmergedTree = true)
+            .assertIsDisplayed()
         assertTrue(compose.onAllNodesWithText("保存时版本：${job.revision} · 材料标识：${job.versionId}", useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-upload-resume-${job.id}").assertIsDisplayed().performClick()

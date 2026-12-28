@@ -223,7 +223,7 @@ class NoteA03StateMatrixTest {
 
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-${note.id}"))
         compose.onNodeWithTag("note-upload-notice-${note.id}", useUnmergedTree = true)
-            .assertTextContains("上传冲突", substring = true)
+            .assertTextContains("上传遇到冲突", substring = true)
         compose.onNodeWithTag("note-upload-issue-${note.id}").performClick()
         compose.onNodeWithText("两份材料都已保留。请打开已保存的材料，查看内容后选择要保留的一份。")
             .assertExists()

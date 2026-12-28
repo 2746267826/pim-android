@@ -74,7 +74,11 @@ class NoteProcessingStatusUiTest {
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-processing-details-ui").performClick()
         compose.onNodeWithTag("note-processing-diagnostic-ui").assertIsDisplayed()
-        compose.onNodeWithTag("note-processing-diagnostic-ui").assertTextContains("22222222-2222-4222-8222-222222222222")
+        compose.onNodeWithText(
+            "处理记录：22222222-2222-4222-8222-222222222222",
+            substring = true,
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
         compose.onNodeWithTag("note-processing-refresh-ui").performClick()
         compose.runOnIdle { assertEquals(1, refreshes) }
     }

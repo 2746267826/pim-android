@@ -57,7 +57,7 @@ class NoteArtifactEntryCopyUiTest {
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         assertTrue(compose.onAllNodesWithText("模型标识：$modelId", useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
-        assertTrue(compose.onAllNodesWithText("https://models.example/process", useUnmergedTree = true)
+        assertTrue(compose.onAllNodesWithText("https://models.example/process", substring = true, useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
 
         compose.onNodeWithTag("note-artifact-entry-source-details", useUnmergedTree = true)
@@ -67,7 +67,8 @@ class NoteArtifactEntryCopyUiTest {
 
         compose.onNodeWithTag("note-artifact-entry-destination-details-$modelId", useUnmergedTree = true)
             .performScrollTo().performClick()
-        compose.onNodeWithText("https://models.example/process", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("https://models.example/process", substring = true, useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("模型标识：$modelId", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("模型版本：revision-12", useUnmergedTree = true).assertIsDisplayed()
     }

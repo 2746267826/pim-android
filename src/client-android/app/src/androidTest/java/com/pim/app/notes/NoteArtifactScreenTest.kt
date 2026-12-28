@@ -82,6 +82,7 @@ class NoteArtifactScreenTest {
         compose.setContent { PimTheme { NoteArtifactScreen(state = state) } }
 
         compose.onNodeWithTag("note-artifact-problem-FullRecord")
+            .performScrollTo()
             .assertTextContains("服务器暂时无法读取处理情况，请刷新重试。")
         assertTrue(compose.onAllNodesWithText(taskId, useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())

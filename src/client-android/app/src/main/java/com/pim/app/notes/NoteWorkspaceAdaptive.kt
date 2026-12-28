@@ -24,18 +24,24 @@ internal data class NoteWorkspaceAdaptiveState(
     val posture: Posture
         get() = windowInfo.windowPosture
 
-    /**
-     * Material Adaptive reports hinge bounds in window pixels. The workspace inserts the
-     * separating hinge width between panes so neither pane renders under a vertical fold.
-     */
-    fun verticalHingeGap(windowWidth: Dp, density: Density): Dp {
-        val windowWidthPx = with(density) { windowWidth.toPx() }
-        val hinge = directive.excludedBounds.firstOrNull { bounds ->
-            bounds.left > 0f && bounds.right < windowWidthPx && bounds.right > bounds.left
-        } ?: return 0.dp
-        return with(density) { (hinge.right - hinge.left).toDp() }
-    }
+    fun verticalHingePlacement(
+        windowWidth: Dp,
+        density: Density,
+        workspaceWindowLeftPx: Float,
+    ): NoteWorkspaceHingePlacement? = separatingVerticalHingePlacement(
+        excludedBounds = directive.excludedBounds,
+        windowWidth = windowWidth,
+        density = density,
+        workspaceWindowLeftPx = workspaceWindowLeftPx,
+    )
 }
+
+@Immutable
+internal data class NoteWorkspaceHingePlacement(
+    /** Horizontal start of the hinge's left edge, relative to this workspace. */
+    val left: Dp,
+    val gap: Dp,
+)
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -52,14 +58,23 @@ internal fun noteWorkspaceUsesTwoPanes(
     directive: PaneScaffoldDirective,
 ): Boolean = directive.maxHorizontalPartitions > 1 && !windowInfo.windowPosture.isTabletop
 
-internal fun separatingVerticalHingeGap(
+internal fun separatingVerticalHingePlacement(
     excludedBounds: List<Rect>,
     windowWidth: Dp,
     density: Density,
-): Dp {
+    workspaceWindowLeftPx: Float = 0f,
+): NoteWorkspaceHingePlacement? {
     val windowWidthPx = with(density) { windowWidth.toPx() }
     val hinge = excludedBounds.firstOrNull { bounds ->
-        bounds.left > 0f && bounds.right < windowWidthPx && bounds.right > bounds.left
-    } ?: return 0.dp
-    return with(density) { (hinge.right - hinge.left).toDp() }
+        val localLeft = bounds.left - workspaceWindowLeftPx
+        val localRight = bounds.right - workspaceWindowLeftPx
+        val isVertical = bounds.height > bounds.width
+        isVertical && localLeft > 0f && localRight < windowWidthPx && localRight > localLeft
+    } ?: return null
+    return with(density) {
+        NoteWorkspaceHingePlacement(
+            left = (hinge.left - workspaceWindowLeftPx).toDp(),
+            gap = (hinge.right - hinge.left).toDp(),
+        )
+    }
 }

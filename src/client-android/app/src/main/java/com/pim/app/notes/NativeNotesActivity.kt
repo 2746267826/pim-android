@@ -49,7 +49,7 @@ class NativeNotesActivity : ComponentActivity() {
     lateinit var appearancePreference: AppearancePreference
 
     @Inject
-    lateinit var bodyPhotoLoader: PimBodyPhotoLoader
+    internal lateinit var bodyPhotoLoader: PimBodyPhotoLoader
 
     private val workspacePreferenceStore by lazy { NoteWorkspacePreferenceStore.at(this) }
     private val workspaceDeviceId: String by lazy {

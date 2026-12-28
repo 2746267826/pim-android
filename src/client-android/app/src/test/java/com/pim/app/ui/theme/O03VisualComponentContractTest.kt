@@ -131,15 +131,24 @@ class O03VisualComponentContractTest {
         assertContains(adaptive, "calculatePaneScaffoldDirective(windowInfo)")
         assertContains(adaptive, "windowPosture.isTabletop")
         assertContains(adaptive, "directive.excludedBounds")
+        assertContains(workspace, "Modifier.width(hingePlacement.left).fillMaxHeight()")
+        assertContains(workspace, "Spacer(Modifier.width(hingeGap))")
 
         val bodyPhoto = mainFile("java/com/pim/app/notes/NoteDocumentBlocks.kt").readText()
         assertContains(bodyPhoto, "AsyncImage")
         assertContains(bodyPhoto, "resolveRemoteUrl")
+        assertContains(bodyPhoto, "collectAsState()")
+        assertContains(bodyPhoto, "sessionGeneration, serverBinding)")
+        assertContains(bodyPhoto, "key(localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis)")
+        assertContains(bodyPhoto, "catch (cancelled: CancellationException)")
         val photoLoader = repoFile("src/client-android/app/src/main/java/com/pim/app/files/PimBodyPhotoLoader.kt").readText()
+        assertContains(photoLoader, "interface PimBodyPhotoSource")
         assertContains(photoLoader, "memoryCacheKey(identity.cacheKey())")
         assertContains(photoLoader, "diskCacheKey(identity.cacheKey())")
         assertContains(photoLoader, "NOTE_BODY_DISPLAY_PURPOSE")
         assertContains(photoLoader, "session.ownerId ?: session.sessionIdentity ?: UNBOUND_ACCOUNT")
+        val activity = mainFile("java/com/pim/app/notes/NativeNotesActivity.kt").readText()
+        assertContains(activity, "bodyPhotoLoader = bodyPhotoLoader")
     }
 
     private fun assertContains(text: String, needle: String) {

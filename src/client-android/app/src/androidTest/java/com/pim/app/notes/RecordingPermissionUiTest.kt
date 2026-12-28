@@ -163,6 +163,7 @@ class RecordingPermissionUiTest {
                     onChange = { _, change -> currentDocument = change(currentDocument) },
                     onRetry = {},
                     photoFile = { _, _ -> error("No photo") },
+                    bodyPhotoLoader = testPimBodyPhotoSource(),
                     onInsertPhoto = { _, _, _ -> },
                     onRecord = { recordingAttempts.incrementAndGet() },
                     onPauseResume = {},

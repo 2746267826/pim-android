@@ -62,6 +62,7 @@ import com.pim.app.ui.theme.PimTheme
 internal fun NoteWorkspaceSidebar(
     width: Dp,
     availableWidth: Dp,
+    maximumWidth: Dp = NoteWorkspaceLayoutPolicy.MAX_WIDTH_DP.dp,
     mode: NoteWorkspaceSidebarMode,
     onModeChange: (NoteWorkspaceSidebarMode) -> Unit,
     allowModeChange: Boolean = true,
@@ -73,6 +74,7 @@ internal fun NoteWorkspaceSidebar(
 ) {
     val maximum = minOf(
         NoteWorkspaceLayoutPolicy.MAX_WIDTH_DP.dp,
+        maximumWidth,
         availableWidth * 0.45f,
         availableWidth - NoteWorkspaceLayoutPolicy.MIN_EDITOR_WIDTH_DP.dp,
     ).coerceAtLeast(NoteWorkspaceLayoutPolicy.MIN_WIDTH_DP.dp)

@@ -5,7 +5,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.pim.app.files.PimBodyPhotoCacheIdentity
 import com.pim.app.files.PimBodyPhotoLoader
-import com.pim.app.notes.separatingVerticalHingeGap
+import com.pim.app.notes.NoteWorkspaceHingePlacement
+import com.pim.app.notes.separatingVerticalHingePlacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -73,16 +74,39 @@ class O03VisualComponentSafetyTest {
     }
 
     @Test
-    fun verticalSeparatingHingeBecomesAWorkspaceGap() {
-        assertEquals(20.dp, separatingVerticalHingeGap(
-            excludedBounds = listOf(Rect(left = 600f, top = 0f, right = 620f, bottom = 1_000f)),
-            windowWidth = 1_200.dp,
-            density = Density(1f),
-        ))
-        assertEquals(0.dp, separatingVerticalHingeGap(
-            excludedBounds = listOf(Rect(left = 0f, top = 0f, right = 20f, bottom = 1_000f)),
-            windowWidth = 1_200.dp,
-            density = Density(1f),
-        ))
+    fun verticalSeparatingHingePositionsTheEditorAfterItsWindowBounds() {
+        assertEquals(
+            NoteWorkspaceHingePlacement(left = 600.dp, gap = 20.dp),
+            separatingVerticalHingePlacement(
+                excludedBounds = listOf(Rect(left = 600f, top = 0f, right = 620f, bottom = 1_000f)),
+                windowWidth = 1_200.dp,
+                density = Density(1f),
+            ),
+        )
+        assertEquals(
+            NoteWorkspaceHingePlacement(left = 600.dp, gap = 20.dp),
+            separatingVerticalHingePlacement(
+                excludedBounds = listOf(Rect(left = 700f, top = 0f, right = 720f, bottom = 1_000f)),
+                windowWidth = 1_200.dp,
+                density = Density(1f),
+                workspaceWindowLeftPx = 100f,
+            ),
+        )
+        assertEquals(
+            null,
+            separatingVerticalHingePlacement(
+                excludedBounds = listOf(Rect(left = 400f, top = 500f, right = 800f, bottom = 520f)),
+                windowWidth = 1_200.dp,
+                density = Density(1f),
+            ),
+        )
+        assertEquals(
+            null,
+            separatingVerticalHingePlacement(
+                excludedBounds = listOf(Rect(left = 0f, top = 0f, right = 20f, bottom = 1_000f)),
+                windowWidth = 1_200.dp,
+                density = Density(1f),
+            ),
+        )
     }
 }

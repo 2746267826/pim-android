@@ -37,52 +37,57 @@ import com.pim.app.ui.theme.PimLightColorScheme
 import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.theme.pimColor
-import com.pim.app.files.PimBodyPhotoLoader
+import com.pim.app.files.PimBodyPhotoSource
 import java.io.File
+import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun PhotoBlockView(
     localFile: File?,
     remoteFileId: String?,
     contentIdentity: String,
-    bodyPhotoLoader: PimBodyPhotoLoader,
+    bodyPhotoLoader: PimBodyPhotoSource,
     motion: PimMotionSettings,
     testTag: String? = null,
 ) {
     val context = LocalContext.current
-    val identity = remember(bodyPhotoLoader, contentIdentity) {
+    val sessionGeneration by bodyPhotoLoader.sessionIdentityChanges.collectAsState()
+    val serverBinding by bodyPhotoLoader.serverBindingChanges.collectAsState()
+    val identity = remember(bodyPhotoLoader, contentIdentity, sessionGeneration, serverBinding) {
         bodyPhotoLoader.cacheIdentity(contentIdentity)
     }
-    val request by produceState<coil.request.ImageRequest?>(
-        initialValue = null,
-        localFile?.path,
-        remoteFileId,
-        identity,
-        motion.enabled,
-        motion.panelDurationMillis,
-    ) {
-        val source = if (remoteFileId != null) {
-            runCatching { bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity) }.getOrNull()
-        } else {
-            localFile?.takeIf { it.isFile }
+    // Start with a blank request immediately when identity changes so a previous account's photo cannot linger.
+    key(localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis) {
+        val request by produceState<coil.request.ImageRequest?>(initialValue = null) {
+            val source = if (remoteFileId != null) {
+                try {
+                    bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            } else {
+                localFile?.takeIf { it.isFile }
+            }
+            value = source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
         }
-        value = source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
-    }
-    var failed by remember(request) { mutableStateOf(false) }
-    val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
-        .clip(MaterialTheme.shapes.medium)
-        .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
-    if (request != null && !failed) {
-        AsyncImage(
-            model = request,
-            imageLoader = bodyPhotoLoader.imageLoader,
-            contentDescription = "笔记照片",
-            modifier = imageModifier,
-            contentScale = ContentScale.Fit,
-            onError = { failed = true },
-        )
-    } else {
-        Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+        var failed by remember(request) { mutableStateOf(false) }
+        val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
+            .clip(MaterialTheme.shapes.medium)
+            .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
+        if (request != null && !failed) {
+            AsyncImage(
+                model = request,
+                imageLoader = bodyPhotoLoader.imageLoader,
+                contentDescription = "笔记照片",
+                modifier = imageModifier,
+                contentScale = ContentScale.Fit,
+                onError = { failed = true },
+            )
+        } else {
+            Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

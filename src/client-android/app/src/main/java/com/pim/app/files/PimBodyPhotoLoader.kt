@@ -5,14 +5,16 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.request.ImageRequest
 import com.pim.app.ui.theme.PimMotionSettings
-import com.pim.core.auth.AuthSessionStore
+import com.pim.core.auth.TokenManager
 import com.pim.core.settings.PimServerEndpoints
+import com.pim.core.settings.ServerBindingSnapshot
 import com.pim.core.settings.ServerSettingsStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.StateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 
@@ -25,10 +27,13 @@ internal class PimBodyPhotoLoader @Inject constructor(
     @ApplicationContext private val context: Context,
     private val filesRepository: FilesRepository,
     private val httpClient: OkHttpClient,
-    private val sessions: AuthSessionStore,
+    private val sessions: TokenManager,
     private val settings: ServerSettingsStore,
-) {
-    val imageLoader: ImageLoader by lazy {
+) : PimBodyPhotoSource {
+    override val sessionIdentityChanges: StateFlow<Long> get() = sessions.sessionIdentityChanges
+    override val serverBindingChanges: StateFlow<ServerBindingSnapshot?> get() = settings.serverBindingChanges
+
+    override val imageLoader: ImageLoader by lazy {
         ImageLoader.Builder(context.applicationContext)
             .callFactory(httpClient)
             .diskCache {
@@ -40,9 +45,9 @@ internal class PimBodyPhotoLoader @Inject constructor(
             .build()
     }
 
-    fun cacheIdentity(
+    override fun cacheIdentity(
         contentIdentity: String,
-        displayPurpose: String = NOTE_BODY_DISPLAY_PURPOSE,
+        displayPurpose: String,
     ): PimBodyPhotoCacheIdentity {
         require(contentIdentity.isNotBlank())
         require(displayPurpose.isNotBlank())
@@ -55,7 +60,7 @@ internal class PimBodyPhotoLoader @Inject constructor(
         )
     }
 
-    suspend fun resolveRemoteUrl(
+    override suspend fun resolveRemoteUrl(
         fileId: String,
         expectedIdentity: PimBodyPhotoCacheIdentity,
     ): String {
@@ -74,7 +79,7 @@ internal class PimBodyPhotoLoader @Inject constructor(
         return url.toString()
     }
 
-    fun request(
+    override fun request(
         context: Context,
         source: Any,
         identity: PimBodyPhotoCacheIdentity,
@@ -127,6 +132,30 @@ internal class PimBodyPhotoLoader @Inject constructor(
                 .digest(value.toByteArray(Charsets.UTF_8))
                 .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
+}
+
+/** Authenticated photo-loading contract consumed by the note editor and focused UI tests. */
+internal interface PimBodyPhotoSource {
+    val imageLoader: ImageLoader
+    val sessionIdentityChanges: StateFlow<Long>
+    val serverBindingChanges: StateFlow<ServerBindingSnapshot?>
+
+    fun cacheIdentity(
+        contentIdentity: String,
+        displayPurpose: String = PimBodyPhotoLoader.NOTE_BODY_DISPLAY_PURPOSE,
+    ): PimBodyPhotoCacheIdentity
+
+    suspend fun resolveRemoteUrl(
+        fileId: String,
+        expectedIdentity: PimBodyPhotoCacheIdentity,
+    ): String
+
+    fun request(
+        context: Context,
+        source: Any,
+        identity: PimBodyPhotoCacheIdentity,
+        motion: PimMotionSettings,
+    ): ImageRequest
 }
 
 internal data class PimBodyPhotoCacheIdentity(

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.app.ui.theme.PimTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +37,7 @@ class NoteWorkspaceChromeTest {
                     onWidthChange = {},
                     onResetWidth = {},
                     onCollapse = { collapsed = true },
+                    motion = PimMotionSettings(enabled = false, durationScale = 0f),
                 ) {
                     androidx.compose.material3.Text("内容")
                 }

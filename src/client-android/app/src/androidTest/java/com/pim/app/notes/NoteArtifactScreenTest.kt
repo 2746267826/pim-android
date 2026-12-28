@@ -14,12 +14,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.ui.theme.PimTheme
@@ -81,26 +84,33 @@ class NoteArtifactScreenTest {
         )
         compose.setContent { PimTheme { NoteArtifactScreen(state = state) } }
 
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasTestTag("note-artifact-problem-FullRecord"))
         compose.onNodeWithTag("note-artifact-problem-FullRecord")
-            .performScrollTo()
             .assertTextContains("服务器暂时无法读取处理情况，请刷新重试。")
         assertTrue(compose.onAllNodesWithText(taskId, useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         assertTrue(compose.onAllNodesWithText("服务器处理阶段：Running", useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasTestTag("note-artifact-processing-details-FullRecord"))
         compose.onNodeWithTag("note-artifact-processing-details-FullRecord")
-            .performScrollTo().performClick()
+            .performClick()
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasText(taskId, substring = true))
         compose.onNodeWithText(taskId, useUnmergedTree = true)
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
 
-        compose.onNodeWithTag("note-artifact-candidate-details-FullRecord-candidate-1")
-            .performScrollTo()
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasTestTag("note-artifact-candidate-details-FullRecord-candidate-1"))
         assertTrue(compose.onAllNodesWithText("server-version-candidate-1", useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-artifact-candidate-details-FullRecord-candidate-1")
             .performClick()
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasText("server-version-candidate-1", substring = true))
         compose.onNodeWithText("server-version-candidate-1", useUnmergedTree = true)
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
     }
 
     @Test

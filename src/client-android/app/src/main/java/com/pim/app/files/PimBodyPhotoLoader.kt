@@ -49,7 +49,7 @@ internal class PimBodyPhotoLoader @Inject constructor(
         val session = sessions.snapshot()
         return PimBodyPhotoCacheIdentity(
             environment = session.serverIdentity ?: settings.getServerBinding()?.identity ?: UNBOUND_ENVIRONMENT,
-            account = session.ownerId ?: UNBOUND_ACCOUNT,
+            account = session.ownerId ?: session.sessionIdentity ?: UNBOUND_ACCOUNT,
             contentIdentity = contentIdentity,
             displayPurpose = displayPurpose,
         )

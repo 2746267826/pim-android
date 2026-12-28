@@ -139,6 +139,7 @@ class O03VisualComponentContractTest {
         assertContains(photoLoader, "memoryCacheKey(identity.cacheKey())")
         assertContains(photoLoader, "diskCacheKey(identity.cacheKey())")
         assertContains(photoLoader, "NOTE_BODY_DISPLAY_PURPOSE")
+        assertContains(photoLoader, "session.ownerId ?: session.sessionIdentity ?: UNBOUND_ACCOUNT")
     }
 
     private fun assertContains(text: String, needle: String) {

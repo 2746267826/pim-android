@@ -5,10 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,7 +28,7 @@ class RecycleBinScreenTest {
         setContent()
 
         listOf("notes", "files", "tasks", "calendar").forEach { domain ->
-            compose.onNodeWithTag("recycle-bin-group-$domain").assertExists()
+            compose.onNodeWithTag("recycle-bin-group-$domain").assertIsDisplayed()
         }
         compose.onNodeWithTag("recycle-bin-item-notes|note-1|note").performClick()
         compose.onNodeWithTag("recycle-bin-item-files|file-1|file").performClick()
@@ -45,8 +45,8 @@ class RecycleBinScreenTest {
         compose.onNodeWithText("将按领域逐项提交恢复，并保留冲突、来源待处理和部分失败回执。")
             .assertIsDisplayed()
         compose.onNodeWithTag("recycle-bin-confirm").performClick()
-        compose.onNodeWithTag("recycle-bin-receipt-notes|note-1|note").assertExists()
-        compose.onNodeWithText("恢复 · succeeded · 已恢复", substring = true).assertExists()
+        compose.onNodeWithTag("recycle-bin-receipt-notes|note-1|note").assertIsDisplayed()
+        compose.onNodeWithText("恢复 · succeeded · 已恢复", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -58,7 +58,7 @@ class RecycleBinScreenTest {
         compose.onNodeWithText("将按领域逐项永久清理已选择的项目。来源网盘项目仍以来源回执为准，此操作无法撤销。")
             .assertIsDisplayed()
         compose.onNodeWithTag("recycle-bin-cancel").performClick()
-        compose.onNodeWithTag("recycle-bin-confirm").assertDoesNotExist()
+        compose.onAllNodesWithTag("recycle-bin-confirm").assertCountEquals(0)
     }
 
     @Test

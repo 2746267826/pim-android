@@ -656,6 +656,7 @@ class A02A04AcceptanceRedTest {
         )
         startSyntheticSearchSession(local, remoteId, remoteNote = remote)
 
+        compose.onNodeWithTag("notes-library").performScrollToIndex(0)
         compose.onNodeWithTag("notes-fulltext-open").performScrollTo().performClick()
         compose.onNode(hasTestTag("note-fulltext-search-query") and hasSetTextAction())
             .performScrollTo().performTextReplacement("梯度")

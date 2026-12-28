@@ -13,9 +13,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.fetchSemanticsNodes
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,8 +52,10 @@ class NoteArtifactScreenTest {
         }
 
         compose.onNodeWithTag("note-artifact-material").assertIsDisplayed()
-        compose.onNodeWithText("https://pim.example", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("44444444-4444-4444-8444-444444444444", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText("https://pim.example", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("44444444-4444-4444-8444-444444444444", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-artifact-material-details", useUnmergedTree = true)
             .assertIsDisplayed().performClick()
         compose.onNodeWithText("https://pim.example", useUnmergedTree = true).assertIsDisplayed()
@@ -81,8 +84,10 @@ class NoteArtifactScreenTest {
 
         compose.onNodeWithTag("note-artifact-problem-FullRecord")
             .assertTextContains("服务器暂时无法读取处理情况，请刷新重试。")
-        compose.onNodeWithText(taskId, useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("服务器处理阶段：Running", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText(taskId, useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("服务器处理阶段：Running", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-artifact-processing-details-FullRecord")
             .performScrollTo().performClick()
         compose.onNodeWithText(taskId, useUnmergedTree = true)
@@ -90,7 +95,8 @@ class NoteArtifactScreenTest {
 
         compose.onNodeWithTag("note-artifact-candidate-details-FullRecord-candidate-1")
             .performScrollTo()
-        compose.onNodeWithText("server-version-candidate-1", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText("server-version-candidate-1", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-artifact-candidate-details-FullRecord-candidate-1")
             .performClick()
         compose.onNodeWithText("server-version-candidate-1", useUnmergedTree = true)

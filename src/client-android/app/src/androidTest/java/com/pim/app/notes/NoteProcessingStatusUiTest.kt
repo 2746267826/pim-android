@@ -1,9 +1,10 @@
 package com.pim.app.notes
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.fetchSemanticsNodes
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +15,7 @@ import com.pim.core.contract.NoteProcessingState
 import com.pim.core.contract.NoteProcessingStatusDto
 import com.pim.core.contract.NoteProcessingTaskKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -69,7 +71,8 @@ class NoteProcessingStatusUiTest {
         compose.onNodeWithTag("note-processing-derived-ui").assertTextContains("本机 整理：等待转写完成", substring = true)
         compose.onNodeWithTag("note-processing-server-asr-ui").assertTextContains("转写：处理中", substring = true)
         compose.onNodeWithTag("note-processing-server-derived-ui").assertTextContains("整理：等待转写完成", substring = true)
-        compose.onNodeWithTag("note-processing-diagnostic-ui").assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithTag("note-processing-diagnostic-ui")
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-processing-details-ui").performClick()
         compose.onNodeWithTag("note-processing-diagnostic-ui").assertIsDisplayed()
         compose.onNodeWithTag("note-processing-diagnostic-ui").assertTextContains("22222222-2222-4222-8222-222222222222")

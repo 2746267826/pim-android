@@ -1086,6 +1086,7 @@ class NativeNoteAsrTest {
     private data class QaModel(
         val displayName: String,
         val model: String,
+        val modelId: String,
         val modelRevision: String,
         val endpoint: String,
         val presetId: String,
@@ -1098,6 +1099,7 @@ class NativeNoteAsrTest {
         return QaTarget(QaModel(
             model.getValue("displayName").jsonPrimitive.content,
             model.getValue("model").jsonPrimitive.content,
+            model.getValue("modelId").jsonPrimitive.content,
             model.getValue("modelRevision").jsonPrimitive.content,
             model.getValue("endpoint").jsonPrimitive.content,
             model.getValue("presetId").jsonPrimitive.content,

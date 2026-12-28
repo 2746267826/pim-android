@@ -1,14 +1,16 @@
 package com.pim.app.notes
 
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.fetchSemanticsNodes
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.ui.theme.PimTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,9 +54,12 @@ class NoteArtifactEntryCopyUiTest {
         }
 
         compose.onNodeWithText("会议记录").assertIsDisplayed()
-        compose.onNodeWithText("笔记标识：$noteId", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("模型标识：$modelId", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("https://models.example/process", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText("笔记标识：$noteId", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("模型标识：$modelId", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("https://models.example/process", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
 
         compose.onNodeWithTag("note-artifact-entry-source-details", useUnmergedTree = true)
             .performClick()

@@ -3,17 +3,20 @@ package com.pim.app.notes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.fetchSemanticsNodes
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.ui.theme.PimTheme
 import com.pim.core.network.BoundUploadSession
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,8 +44,8 @@ class NoteUploadCopyUiTest {
         val card = "note-upload-${job.id}"
         compose.onNodeWithTag(card).assertTextContains("上传未完成，可重试")
         compose.onNodeWithTag(card).assertTextContains("网络连接中断，请检查网络后重试。")
-        compose.onNodeWithText("保存时版本：${job.revision} · 材料标识：${job.versionId}", useUnmergedTree = true)
-            .assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText("保存时版本：${job.revision} · 材料标识：${job.versionId}", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-upload-resume-${job.id}").assertIsDisplayed().performClick()
         compose.runOnIdle { assert(retried == job.id) }
 
@@ -79,10 +82,12 @@ class NoteUploadCopyUiTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("这次上传只属于原账号和服务器。请切回后查看原因并继续。").assertIsDisplayed()
-        compose.onNodeWithTag("note-upload-receipt-toggle-${job.id}").assertDoesNotExist()
-        compose.onNodeWithText("账号：测试账号 · 服务器：https://pim.example", useUnmergedTree = true)
-            .assertDoesNotExist()
-        compose.onNodeWithText("上传记录：${job.id}", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithTag("note-upload-receipt-toggle-${job.id}")
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("账号：测试账号 · 服务器：https://pim.example", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("上传记录：${job.id}", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         compose.onNodeWithTag("note-upload-resume-${job.id}").assertIsNotEnabled()
     }
 

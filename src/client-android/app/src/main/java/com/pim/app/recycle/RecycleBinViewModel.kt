@@ -271,7 +271,7 @@ class RecycleBinViewModel @Inject constructor(
                     key = item.key,
                     title = it.title,
                     domain = item.domain.title,
-                    action = it.action.ifBlank { RecycleBinAction.Purge.title },
+                    action = RecycleBinAction.Purge.title,
                     status = it.status,
                     message = it.message ?: response.message,
                     source = it.source ?: item.item.source,

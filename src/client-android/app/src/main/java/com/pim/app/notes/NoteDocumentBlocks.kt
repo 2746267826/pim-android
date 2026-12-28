@@ -2,6 +2,7 @@ package com.pim.app.notes
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import androidx.compose.foundation.background
@@ -113,22 +114,40 @@ internal fun PhotoBlockView(
                 BodyPhotoFailureNotice(testTag) { retryGeneration++ }
             }
             is BodyPhotoRequestState.Ready -> {
+                var painterState by remember(current.request) {
+                    mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+                }
                 val painter = rememberAsyncImagePainter(
                     model = current.request,
                     imageLoader = bodyPhotoLoader.imageLoader,
+                    onState = { painterState = it },
                 )
-                val painterState = painter.state
-                when (painterState) {
-                    is AsyncImagePainter.State.Success -> Image(
+                Box(modifier = imageModifier) {
+                    Image(
                         painter = painter,
-                        contentDescription = "笔记照片",
-                        modifier = imageModifier,
+                        contentDescription = if (painterState is AsyncImagePainter.State.Success) {
+                            "笔记照片"
+                        } else {
+                            null
+                        },
+                        modifier = if (painterState is AsyncImagePainter.State.Success) {
+                            Modifier.fillMaxWidth()
+                        } else {
+                            Modifier.size(1.dp)
+                        },
                         contentScale = ContentScale.Fit,
                     )
-                    is AsyncImagePainter.State.Error -> {
-                        BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+                    when (painterState) {
+                        is AsyncImagePainter.State.Success -> Unit
+                        is AsyncImagePainter.State.Error -> BodyPhotoFailureNotice(testTag) {
+                            retryGeneration++
+                        }
+                        else -> Text(
+                            "照片正在加载",
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
-                    else -> Text("照片正在加载", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

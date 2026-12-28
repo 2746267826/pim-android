@@ -15,7 +15,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.5" }
+    // Keep the library module on the same Kotlin/Compose compiler pair as the app.
+    composeOptions { kotlinCompilerExtensionVersion = "1.5.15" }
     kotlinOptions {
         jvmTarget = "17"
     }
@@ -24,6 +25,7 @@ android {
 dependencies {
     implementation(project(":core"))
 
-    implementation("androidx.compose.ui:ui:1.5.4")
-    implementation("androidx.compose.material3:material3:1.1.2")
+    implementation(platform("androidx.compose:compose-bom:2024.09.03"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
 }

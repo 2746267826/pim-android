@@ -1,7 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,24 +34,56 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimLightColorScheme
+import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.theme.pimColor
+import com.pim.app.files.PimBodyPhotoLoader
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PhotoBlockView(file: File, testTag: String? = null) {
-    val bitmap by produceState<android.graphics.Bitmap?>(null, file.path) {
-        value = withContext(Dispatchers.IO) { runCatching { NoteFileStore.photoPreview(file) }.getOrNull() }
+internal fun PhotoBlockView(
+    localFile: File?,
+    remoteFileId: String?,
+    contentIdentity: String,
+    bodyPhotoLoader: PimBodyPhotoLoader,
+    motion: PimMotionSettings,
+    testTag: String? = null,
+) {
+    val context = LocalContext.current
+    val identity = remember(bodyPhotoLoader, contentIdentity) {
+        bodyPhotoLoader.cacheIdentity(contentIdentity)
     }
-    val image = bitmap
-    if (image != null) Image(image.asImageBitmap(), "笔记照片",
-        Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
-            .clip(MaterialTheme.shapes.medium)
-            .then(if (testTag == null) Modifier else Modifier.testTag(testTag)),
-        contentScale = ContentScale.Fit)
-    else Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+    val request by produceState<coil.request.ImageRequest?>(
+        initialValue = null,
+        localFile?.path,
+        remoteFileId,
+        identity,
+        motion.enabled,
+        motion.panelDurationMillis,
+    ) {
+        val source = if (remoteFileId != null) {
+            runCatching { bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity) }.getOrNull()
+        } else {
+            localFile?.takeIf { it.isFile }
+        }
+        value = source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
+    }
+    var failed by remember(request) { mutableStateOf(false) }
+    val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
+        .clip(MaterialTheme.shapes.medium)
+        .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
+    if (request != null && !failed) {
+        AsyncImage(
+            model = request,
+            imageLoader = bodyPhotoLoader.imageLoader,
+            contentDescription = "笔记照片",
+            modifier = imageModifier,
+            contentScale = ContentScale.Fit,
+            onError = { failed = true },
+        )
+    } else {
+        Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 private data class InkColorChoice(val key: String, val label: String, val color: String)

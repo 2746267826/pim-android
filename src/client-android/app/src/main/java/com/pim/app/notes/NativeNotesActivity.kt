@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.pim.app.files.PimBodyPhotoLoader
 import com.pim.app.recording.*
 import com.pim.app.status.NetworkAvailability
 import com.pim.app.ui.theme.AppearancePreference
@@ -46,6 +47,9 @@ class NativeNotesActivity : ComponentActivity() {
 
     @Inject
     lateinit var appearancePreference: AppearancePreference
+
+    @Inject
+    lateinit var bodyPhotoLoader: PimBodyPhotoLoader
 
     private val workspacePreferenceStore by lazy { NoteWorkspacePreferenceStore.at(this) }
     private val workspaceDeviceId: String by lazy {
@@ -286,7 +290,7 @@ class NativeNotesActivity : ComponentActivity() {
                     },
                     readDocument = { model.notes.state.value.documents[it] }, onProblem = model::tell,
                     onChange = { id, change -> model.notes.update(id, change) },
-                    onRetry = model.notes::retry, photoFile = model.notes::photoFile,
+                    onRetry = model.notes::retry, photoFile = model.notes::photoFile, bodyPhotoLoader = bodyPhotoLoader,
                     onInsertPhoto = { id, anchor, capture ->
                         if (capture) takePhoto(id, anchor) else {
                             try { model.prepareMaterial(id, anchor); gallery.launch("image/*") }

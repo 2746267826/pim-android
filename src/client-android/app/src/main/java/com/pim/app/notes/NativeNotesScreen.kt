@@ -3,6 +3,14 @@ package com.pim.app.notes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import com.pim.app.files.PimBodyPhotoLoader
 import com.pim.app.notifications.hasHiddenManualAttentionJobs
 import com.pim.app.recording.*
 import com.pim.app.ui.components.PimRecordingEntry
@@ -32,6 +41,7 @@ import com.pim.app.ui.components.PimRecordingPill
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
+import com.pim.app.ui.theme.rememberPimMotionSettings
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -48,6 +58,7 @@ internal fun NativeNotesScreen(
     readDocument: (String) -> NoteDocument?, onProblem: (String) -> Unit,
     onChange: (String, (NoteDocument) -> NoteDocument) -> Unit, onRetry: (String) -> Unit,
     photoFile: (String, String) -> File,
+    bodyPhotoLoader: PimBodyPhotoLoader,
     onInsertPhoto: (String, NoteInsertion, Boolean) -> Unit, onRecord: (String) -> Unit,
     onPauseResume: () -> Unit, onFinish: (String) -> Unit,
     onPlaybackToggle: (RecordingSession) -> Unit, onPlaybackSeek: (RecordingSession, Long) -> Unit,
@@ -99,6 +110,8 @@ internal fun NativeNotesScreen(
     onWorkspacePreferenceChange: (NoteWorkspacePreference) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
+    val motion = rememberPimMotionSettings()
+    val adaptive = rememberNoteWorkspaceAdaptiveState()
     val note = state.documents[selectedId]
     val uploadHistoryJobs = rememberUploadJobsForTarget(uploads, uploadTarget)
     val hasHiddenUploadJobs = hasHiddenManualAttentionJobs(uploads.jobs, uploadTarget?.binding) ||
@@ -157,34 +170,54 @@ internal fun NativeNotesScreen(
         color = if (note == null) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-            val availableWorkspaceWidth = maxWidth
-            val showWideSidebar = maxWidth >= d.noteWideBreakpoint && workspacePreference.sidebarExpanded
+            val showTwoPaneWorkspace = adaptive.usesTwoPanes
+            val hingeGap = adaptive.verticalHingeGap(maxWidth, density)
+            val availableWorkspaceWidth = (maxWidth - hingeGap).coerceAtLeast(0.dp)
+            val showWideSidebar = showTwoPaneWorkspace && workspacePreference.sidebarExpanded
             val sidebarWidth = with(density) {
-                NoteWorkspaceLayoutPolicy.effectiveWidth(workspacePreference.sidebarWidthDp, maxWidth.value).dp
+                NoteWorkspaceLayoutPolicy.effectiveWidth(workspacePreference.sidebarWidthDp, availableWorkspaceWidth.value).dp
             }
             if (note == null) {
-                if (maxWidth >= d.noteWideBreakpoint) {
+                if (showTwoPaneWorkspace) {
                     Row(Modifier.fillMaxSize().testTag("note-workspace")) {
-                        if (showWideSidebar) NoteWorkspaceSidebar(
-                            width = sidebarWidth,
-                            availableWidth = availableWorkspaceWidth,
-                            mode = workspacePreference.sidebarMode,
-                            allowModeChange = selectedId != null,
-                            onModeChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarMode = it)) },
-                            onWidthChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarWidthDp = it.value)) },
-                            onResetWidth = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarWidthDp = NoteWorkspaceLayoutPolicy.DEFAULT_WIDTH_DP)) },
-                            onCollapse = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarExpanded = false)) },
+                        AnimatedVisibility(
+                            visible = showWideSidebar,
+                            enter = if (motion.enabled) {
+                                slideInHorizontally(
+                                    animationSpec = tween(motion.panelDurationMillis),
+                                    initialOffsetX = { -it },
+                                ) + fadeIn(animationSpec = tween(motion.panelDurationMillis))
+                            } else EnterTransition.None,
+                            exit = if (motion.enabled) {
+                                slideOutHorizontally(
+                                    animationSpec = tween(motion.panelDurationMillis),
+                                    targetOffsetX = { -it },
+                                ) + fadeOut(animationSpec = tween(motion.panelDurationMillis))
+                            } else ExitTransition.None,
                         ) {
-                            if (workspacePreference.sidebarMode == NoteWorkspaceSidebarMode.Notes || selectedId == null) {
-                                libraryPane(Modifier.fillMaxSize(), false, onOpen, onOpenNoteSearchResult)
-                            } else {
-                                Column(Modifier.fillMaxSize().padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-                                    Text("先从笔记列表选择一篇", style = MaterialTheme.typography.titleMedium)
-                                    Text("选中笔记后，这里会显示该篇的录音、照片和手写卡片。",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            NoteWorkspaceSidebar(
+                                width = sidebarWidth,
+                                availableWidth = availableWorkspaceWidth,
+                                mode = workspacePreference.sidebarMode,
+                                allowModeChange = selectedId != null,
+                                onModeChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarMode = it)) },
+                                onWidthChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarWidthDp = it.value)) },
+                                onResetWidth = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarWidthDp = NoteWorkspaceLayoutPolicy.DEFAULT_WIDTH_DP)) },
+                                onCollapse = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarExpanded = false)) },
+                                motion = motion,
+                            ) { sidebarMode ->
+                                if (sidebarMode == NoteWorkspaceSidebarMode.Notes || selectedId == null) {
+                                    libraryPane(Modifier.fillMaxSize(), false, onOpen, onOpenNoteSearchResult)
+                                } else {
+                                    Column(Modifier.fillMaxSize().padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
+                                        Text("先从笔记列表选择一篇", style = MaterialTheme.typography.titleMedium)
+                                        Text("选中笔记后，这里会显示该篇的录音、照片和手写卡片。",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }
+                        if (hingeGap > 0.dp) Spacer(Modifier.width(hingeGap))
                         NoteWorkspaceEmptyEditor(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             onCreate = onCreate,
@@ -289,13 +322,14 @@ internal fun NativeNotesScreen(
                 }
 
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val wide = maxWidth >= d.noteWideBreakpoint
-                    val availableWorkspaceWidth = maxWidth
+                    val wide = adaptive.usesTwoPanes
+                    val hingeGap = adaptive.verticalHingeGap(maxWidth, density)
+                    val availableWorkspaceWidth = (maxWidth - hingeGap).coerceAtLeast(0.dp)
                     val showWorkspaceSidebar = wide && workspacePreference.sidebarExpanded
                     val workspaceSidebarWidth = with(density) {
                         NoteWorkspaceLayoutPolicy.effectiveWidth(
                             workspacePreference.sidebarWidthDp,
-                            maxWidth.value,
+                            availableWorkspaceWidth.value,
                         ).dp
                     }
                     fun openMaterials() {
@@ -319,41 +353,59 @@ internal fun NativeNotesScreen(
                         Modifier.widthIn(max = narrowRecordingMaxWidth.coerceAtMost(264.dp))
                     }
                     Row(Modifier.fillMaxSize().testTag("note-workspace")) {
-                    if (showWorkspaceSidebar) NoteWorkspaceSidebar(
-                        width = workspaceSidebarWidth,
-                        availableWidth = availableWorkspaceWidth,
-                        mode = workspacePreference.sidebarMode,
-                        onModeChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarMode = it)) },
-                        onWidthChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarWidthDp = it.value)) },
-                        onResetWidth = {
-                            onWorkspacePreferenceChange(
-                                workspacePreference.copy(sidebarWidthDp = NoteWorkspaceLayoutPolicy.DEFAULT_WIDTH_DP),
-                            )
-                        },
-                        onCollapse = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarExpanded = false)) },
-                    ) {
-                        if (workspacePreference.sidebarMode == NoteWorkspaceSidebarMode.Notes) {
-                            libraryPane(
-                                Modifier.fillMaxSize(),
-                                true,
-                                { id -> afterInput { onOpen(id) } },
-                                { hit -> afterInput { onOpenNoteSearchResult(hit) } },
-                            )
-                        } else {
-                            NoteWorkspaceMaterialsPane(
-                                note = note,
-                                sessions = sessions,
-                                onRecordings = { leaveInput(); showRecordings = true },
-                                onMaterials = { leaveInput(); showMaterials = true },
-                                onBlock = { id ->
-                                    val index = note.blocks.indexOfFirst { it.string("id") == id }
-                                    if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
-                                },
-                            )
+                    AnimatedVisibility(
+                        visible = showWorkspaceSidebar,
+                        enter = if (motion.enabled) {
+                            slideInHorizontally(
+                                animationSpec = tween(motion.panelDurationMillis),
+                                initialOffsetX = { -it },
+                            ) + fadeIn(animationSpec = tween(motion.panelDurationMillis))
+                        } else EnterTransition.None,
+                        exit = if (motion.enabled) {
+                            slideOutHorizontally(
+                                animationSpec = tween(motion.panelDurationMillis),
+                                targetOffsetX = { -it },
+                            ) + fadeOut(animationSpec = tween(motion.panelDurationMillis))
+                        } else ExitTransition.None,
+                        ) {
+                        NoteWorkspaceSidebar(
+                            width = workspaceSidebarWidth,
+                            availableWidth = availableWorkspaceWidth,
+                            mode = workspacePreference.sidebarMode,
+                            onModeChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarMode = it)) },
+                            onWidthChange = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarWidthDp = it.value)) },
+                            onResetWidth = {
+                                onWorkspacePreferenceChange(
+                                    workspacePreference.copy(sidebarWidthDp = NoteWorkspaceLayoutPolicy.DEFAULT_WIDTH_DP),
+                                )
+                            },
+                            onCollapse = { onWorkspacePreferenceChange(workspacePreference.copy(sidebarExpanded = false)) },
+                            motion = motion,
+                        ) { sidebarMode ->
+                            if (sidebarMode == NoteWorkspaceSidebarMode.Notes) {
+                                libraryPane(
+                                    Modifier.fillMaxSize(),
+                                    true,
+                                    { id -> afterInput { onOpen(id) } },
+                                    { hit -> afterInput { onOpenNoteSearchResult(hit) } },
+                                )
+                            } else {
+                                NoteWorkspaceMaterialsPane(
+                                    note = note,
+                                    sessions = sessions,
+                                    onRecordings = { leaveInput(); showRecordings = true },
+                                    onMaterials = { leaveInput(); showMaterials = true },
+                                    onBlock = { id ->
+                                        val index = note.blocks.indexOfFirst { it.string("id") == id }
+                                        if (index >= 0) scope.launch { list.animateScrollToItem(index + 2) }
+                                    },
+                                )
+                            }
                         }
                     }
+                    if (hingeGap > 0.dp) Spacer(Modifier.width(hingeGap))
                     Box(
-                        if (showWorkspaceSidebar) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxSize(),
+                        if (wide) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxSize(),
                     ) {
                     Box(Modifier.fillMaxSize().padding(top = d.noteHeaderClearance)) {
                         Layout(
@@ -524,7 +576,15 @@ internal fun NativeNotesScreen(
                                                 if (kotlin.math.abs(distance) > 1f) list.scrollBy(distance)
                                             } })
                                         "photo" -> PhotoBlockView(
-                                            photoFile(note.id, block.string("assetId")),
+                                            localFile = if (block.optionalString("fileId") == null) {
+                                                photoFile(note.id, block.string("assetId"))
+                                            } else null,
+                                            remoteFileId = block.optionalString("fileId"),
+                                            contentIdentity = block.optionalString("sha256")
+                                                ?: block.optionalString("fileId")
+                                                ?: block.string("assetId"),
+                                            bodyPhotoLoader = bodyPhotoLoader,
+                                            motion = motion,
                                             testTag = "note-photo-$blockId",
                                         )
                                         "ink" -> InkCard(

@@ -8,6 +8,8 @@ internal val NoteJson = Json { encodeDefaults = true }
 internal fun newNoteId(): String = UUID.randomUUID().toString()
 internal fun validNoteId(value: String): Boolean = runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)
 internal fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
+internal fun JsonObject.optionalString(key: String): String? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
 
 /**
  * 本机材料记账：录音会话身份 -> 该会话首次计入本篇时的保存时刻。与 `lastEditedAtMillis`

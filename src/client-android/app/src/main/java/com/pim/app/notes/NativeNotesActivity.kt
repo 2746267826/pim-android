@@ -291,6 +291,8 @@ class NativeNotesActivity : ComponentActivity() {
                     readDocument = { model.notes.state.value.documents[it] }, onProblem = model::tell,
                     onChange = { id, change -> model.notes.update(id, change) },
                     onRetry = model.notes::retry, photoFile = model.notes::photoFile, bodyPhotoLoader = bodyPhotoLoader,
+                    onRememberEditorInsertion = model::retainEditorInsertion,
+                    restoreEditorInsertion = model::editorInsertion,
                     onInsertPhoto = { id, anchor, capture ->
                         if (capture) takePhoto(id, anchor) else {
                             try { model.prepareMaterial(id, anchor); gallery.launch("image/*") }

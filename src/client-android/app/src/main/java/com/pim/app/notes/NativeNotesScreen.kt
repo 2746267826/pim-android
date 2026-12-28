@@ -109,6 +109,8 @@ internal fun NativeNotesScreen(
     onNoteSearchReturnFocus: (NoteSearchReturnFocus) -> Unit = {},
     workspacePreference: NoteWorkspacePreference = NoteWorkspacePreference(),
     onWorkspacePreferenceChange: (NoteWorkspacePreference) -> Unit = {},
+    onRememberEditorInsertion: (String, NoteInsertion?) -> Unit = { _, _ -> },
+    restoreEditorInsertion: (String) -> NoteInsertion? = { null },
 ) {
     val d = PimTheme.dimensions
     val motion = rememberPimMotionSettings()
@@ -248,7 +250,20 @@ internal fun NativeNotesScreen(
                 key(note.id) {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
-                val editor = rememberSaveable(saver = remember(scope) { NoteEditorCoordinator.saver(scope) }) { NoteEditorCoordinator(scope) }
+                val retainInsertion = remember(note.id) {
+                    { anchor: NoteInsertion? -> onRememberEditorInsertion(note.id, anchor) }
+                }
+                val restoreInsertion = remember(note.id) { { restoreEditorInsertion(note.id) } }
+                val editorSaver = remember(scope, note.id) {
+                    NoteEditorCoordinator.saver(scope, retainInsertion, restoreInsertion)
+                }
+                val editor = rememberSaveable(saver = editorSaver) {
+                    NoteEditorCoordinator(
+                        scope = scope,
+                        restoredInsertion = restoreInsertion(),
+                        onInsertionChanged = retainInsertion,
+                    )
+                }
                 var committing by remember { mutableStateOf(false) }
                 var showMaterials by rememberSaveable { mutableStateOf(false) }
                 var showRecordings by rememberSaveable { mutableStateOf(false) }

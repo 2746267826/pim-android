@@ -47,6 +47,25 @@ class NotesViewModel @Inject constructor(
     private val searchBindings: NoteSearchBindingStore,
     private val localSearch: NoteLocalSearchRepository,
 ) : ViewModel() {
+    // Keep the active rich-Markdown insertion context across Activity recreation without copying
+    // its potentially large before/after source fragments into SavedStateHandle or a Bundle.
+    private var retainedEditorInsertion: Pair<String, NoteInsertion>? = null
+
+    @Synchronized
+    fun retainEditorInsertion(noteId: String, anchor: NoteInsertion?) {
+        require(validNoteId(noteId))
+        if (anchor == null) {
+            if (retainedEditorInsertion?.first == noteId) retainedEditorInsertion = null
+            return
+        }
+        anchor.validate()
+        retainedEditorInsertion = noteId to anchor
+    }
+
+    @Synchronized
+    fun editorInsertion(noteId: String): NoteInsertion? =
+        retainedEditorInsertion?.takeIf { it.first == noteId }?.second
+
     val networkAvailability = networkStatus.availability.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,

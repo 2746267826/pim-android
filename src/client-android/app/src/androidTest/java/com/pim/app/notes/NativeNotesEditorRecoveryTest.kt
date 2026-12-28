@@ -37,6 +37,31 @@ class NativeNotesEditorRecoveryTest {
     private val model get() = compose.activity.model
     private fun note() = model.notes.state.value.documents.getValue(model.selectedId.value!!)
 
+    @Test
+    fun rotationKeepsSelectedBlockAndRichInsertionAnchor() {
+        val text = "first **bold** block"
+        create(listOf(markdownBlock(text), markdownBlock("last block")))
+        val current = note()
+        val noteId = current.id
+        val firstBlockId = current.blocks.first().string("id")
+        ready(firstBlockId)
+        focus(firstBlockId)
+        compose.waitUntil(10_000) {
+            model.editorInsertion(noteId)?.let { it.blockId == firstBlockId && it.expectedText == text } == true
+        }
+        val anchor = checkNotNull(model.editorInsertion(noteId))
+
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(15_000) {
+            model.notes.state.value.loaded && model.selectedId.value == noteId &&
+                compose.onAllNodesWithTag("rich-markdown-$firstBlockId").fetchSemanticsNodes().isNotEmpty() &&
+                model.editorInsertion(noteId) == anchor
+        }
+
+        assertEquals(anchor, model.editorInsertion(noteId))
+        assertEquals(noteId, model.selectedId.value)
+    }
+
     @After fun stopOnlyOwnRecording() {
         model.recordings.state.value.session?.takeIf { it.active }?.let {
             RecordingController.finish(compose.activity, it.id)

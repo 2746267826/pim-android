@@ -15,7 +15,11 @@ private val testPimBodyPhotoImageLoader by lazy {
     ImageLoader.Builder(ApplicationProvider.getApplicationContext<Context>()).build()
 }
 
-internal fun testPimBodyPhotoSource(): PimBodyPhotoSource {
+internal fun testPimBodyPhotoSource(
+    remoteUrl: suspend (String, PimBodyPhotoCacheIdentity) -> String = { _, _ ->
+        error("Recording UI tests do not load remote body photos")
+    },
+): PimBodyPhotoSource {
     val context = ApplicationProvider.getApplicationContext<Context>()
     return object : PimBodyPhotoSource {
         private val sessionChanges = MutableStateFlow(0L)
@@ -38,7 +42,7 @@ internal fun testPimBodyPhotoSource(): PimBodyPhotoSource {
         override suspend fun resolveRemoteUrl(
             fileId: String,
             expectedIdentity: PimBodyPhotoCacheIdentity,
-        ): String = error("Recording UI tests do not load remote body photos")
+        ): String = remoteUrl(fileId, expectedIdentity)
 
         override fun request(
             context: Context,

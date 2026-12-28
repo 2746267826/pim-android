@@ -41,6 +41,23 @@ import com.pim.app.files.PimBodyPhotoSource
 import java.io.File
 import kotlinx.coroutines.CancellationException
 
+private sealed class BodyPhotoRequestState {
+    data object Loading : BodyPhotoRequestState()
+    data object Failed : BodyPhotoRequestState()
+    data class Ready(val request: coil.request.ImageRequest) : BodyPhotoRequestState()
+}
+
+@Composable
+private fun BodyPhotoFailureNotice(testTag: String?, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceExtraSmall)) {
+        Text("照片读取失败；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+        TextButton(
+            onClick = onRetry,
+            modifier = Modifier.testTag(testTag?.let { "$it-retry" } ?: "body-photo-retry"),
+        ) { Text("重试") }
+    }
+}
+
 @Composable
 internal fun PhotoBlockView(
     localFile: File?,
@@ -56,37 +73,52 @@ internal fun PhotoBlockView(
     val identity = remember(bodyPhotoLoader, contentIdentity, sessionGeneration, serverBinding) {
         bodyPhotoLoader.cacheIdentity(contentIdentity)
     }
-    // Start with a blank request immediately when identity changes so a previous account's photo cannot linger.
-    key(localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis) {
-        val request by produceState<coil.request.ImageRequest?>(initialValue = null) {
+    // A new identity or explicit retry creates a blank request before the replacement photo is resolved.
+    var retryGeneration by remember(
+        localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis,
+    ) { mutableIntStateOf(0) }
+    val requestState by produceState<BodyPhotoRequestState>(
+        initialValue = BodyPhotoRequestState.Loading,
+        localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis, retryGeneration,
+    ) {
+        val request = try {
             val source = if (remoteFileId != null) {
-                try {
-                    bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                }
+                bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity)
             } else {
                 localFile?.takeIf { it.isFile }
             }
-            value = source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
+            source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
-        var failed by remember(request) { mutableStateOf(false) }
-        val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
-            .clip(MaterialTheme.shapes.medium)
-            .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
-        if (request != null && !failed) {
-            AsyncImage(
-                model = request,
-                imageLoader = bodyPhotoLoader.imageLoader,
-                contentDescription = "笔记照片",
-                modifier = imageModifier,
-                contentScale = ContentScale.Fit,
-                onError = { failed = true },
-            )
-        } else {
-            Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+        value = request?.let(BodyPhotoRequestState::Ready) ?: BodyPhotoRequestState.Failed
+    }
+    var imageFailed by remember(requestState, retryGeneration) { mutableStateOf(false) }
+    val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
+        .clip(MaterialTheme.shapes.medium)
+        .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
+    when (val current = requestState) {
+        BodyPhotoRequestState.Loading -> {
+            Text("照片正在加载", style = MaterialTheme.typography.bodySmall)
+        }
+        BodyPhotoRequestState.Failed -> {
+            BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+        }
+        is BodyPhotoRequestState.Ready -> {
+            if (imageFailed) {
+                BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+            } else {
+                AsyncImage(
+                    model = current.request,
+                    imageLoader = bodyPhotoLoader.imageLoader,
+                    contentDescription = "笔记照片",
+                    modifier = imageModifier,
+                    contentScale = ContentScale.Fit,
+                    onError = { imageFailed = true },
+                )
+            }
         }
     }
 }

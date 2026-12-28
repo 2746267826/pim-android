@@ -3,8 +3,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +45,6 @@ import com.pim.core.contract.UnifiedRecycleBinItemDto
 import com.pim.core.contract.NativeNoteBulkItem
 import com.pim.core.contract.NativeNoteBulkReceiptStatus
 import com.pim.core.contract.NativeNoteBulkResultStatus
-import kotlinx.coroutines.withTimeoutOrNull
 
 data class NoteOrganizationActions(
     val refresh: () -> Unit = {},
@@ -432,22 +427,23 @@ private fun FolderOrganizationRow(
 ) {
     var expanded by rememberSaveable(folder.folderId) { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).organizationLongPress(enabled) {
-            if (selectionMode) {
-                if (selectionEnabled) onToggleSelection()
-            } else if (selectionEnabled) {
-                onToggleSelection()
-            } else {
-                expanded = true
-            }
-        }.clickable(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickable(
             enabled = enabled,
             onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else if (navigationEnabled) onOpen() },
-        ).testTag("note-folder-" + folder.folderId),
+            onLongClick = {
+                if (selectionMode) {
+                    if (selectionEnabled) onToggleSelection()
+                } else if (selectionEnabled) {
+                    onToggleSelection()
+                } else {
+                    expanded = true
+                }
+            },
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selectionMode) Checkbox(checked = selected, enabled = selectionEnabled, onCheckedChange = { onToggleSelection() })
-        Text("文件夹  " + folder.name, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("文件夹  " + folder.name, modifier = Modifier.weight(1f).padding(start = 12.dp).testTag("note-folder-" + folder.folderId), maxLines = 1, overflow = TextOverflow.Ellipsis)
         TextButton(onClick = { expanded = true }, enabled = enabled) { Text("更多") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("重命名") }, enabled = actionsEnabled, onClick = { expanded = false; onRename() })
@@ -476,22 +472,23 @@ private fun OrganizationNoteRow(
 ) {
     var expanded by rememberSaveable(item.noteId) { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).organizationLongPress(enabled) {
-            if (selectionMode) {
-                if (selectionEnabled) onToggleSelection()
-            } else if (selectionEnabled) {
-                onToggleSelection()
-            } else {
-                expanded = true
-            }
-        }.clickable(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(
             enabled = enabled,
             onClick = { if (selectionMode) { if (selectionEnabled) onToggleSelection() } else onOpen() },
-        ).testTag("note-organization-item-" + item.noteId),
+            onLongClick = {
+                if (selectionMode) {
+                    if (selectionEnabled) onToggleSelection()
+                } else if (selectionEnabled) {
+                    onToggleSelection()
+                } else {
+                    expanded = true
+                }
+            },
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selectionMode) Checkbox(checked = selected, enabled = selectionEnabled, onCheckedChange = { onToggleSelection() })
-        Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
+        Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp).testTag("note-organization-item-" + item.noteId)) {
             Text(item.title.ifBlank { "未命名笔记" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val markers = listOfNotNull(
                 if (item.isPinned == true) "置顶" else null,
@@ -519,42 +516,6 @@ private fun OrganizationNoteRow(
 }
 
 private fun Boolean?.orFalse(): Boolean = this == true
-
-/**
- * Observes long presses during the initial pointer pass so action buttons inside a row do not
- * prevent the row from entering bulk selection. A short press remains available to the row and
- * its child buttons through their regular clickable modifiers.
- */
-private fun Modifier.organizationLongPress(
-    enabled: Boolean,
-    onLongPress: () -> Unit,
-): Modifier = if (!enabled) {
-    this
-} else {
-    pointerInput(onLongPress) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            val gestureResult = withTimeoutOrNull<Boolean>(viewConfiguration.longPressTimeoutMillis) {
-                var gestureCancelled = false
-                while (!gestureCancelled) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull { it.id == down.id }
-                    gestureCancelled = change == null ||
-                        !change.pressed ||
-                        change.positionChangedIgnoreConsumed()
-                }
-                true
-            }
-            if (gestureResult == null) {
-                onLongPress()
-                do {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    event.changes.forEach { it.consume() }
-                } while (event.changes.any { it.pressed })
-            }
-        }
-    }
-}
 
 internal fun currentOrganizationBulkScope(showingFavorites: Boolean): String =
     if (showingFavorites) "favorites" else "directory"

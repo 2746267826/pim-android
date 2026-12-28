@@ -51,7 +51,7 @@ class NoteOrganizationBulkUiTest {
 
         compose.onNodeWithTag("note-organization-toggle").performClick()
         compose.onNodeWithTag("note-folder-$folderId").performTouchInput { longClick() }
-        compose.onNodeWithText("批量选择测试").performTouchInput { longClick() }
+        compose.onNodeWithTag("note-organization-item-$noteId").performTouchInput { longClick() }
 
         compose.runOnIdle {
             assertEquals(

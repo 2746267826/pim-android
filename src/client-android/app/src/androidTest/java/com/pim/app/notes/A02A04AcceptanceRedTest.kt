@@ -619,8 +619,9 @@ class A02A04AcceptanceRedTest {
         editNoteRaw(note) { document ->
             document.replaceBlock(hitId) { JsonObject(it + ("text" to JsonPrimitive("原段落换成了新内容。"))) }
         }
-        compose.onNodeWithTag("note-document").performScrollToNode(hasText("原段落换成了新内容", substring = true))
-        compose.onNode(hasText("原段落换成了新内容", substring = true)).assertIsDisplayed()
+        val updatedNotice = hasText("该处已更新") and hasAnyAncestor(hasTestTag("note-search-context-$hitId"))
+        compose.onNodeWithTag("note-document").performScrollToNode(updatedNotice)
+        compose.onNode(updatedNotice).assertIsDisplayed()
         compose.onAllNodes(hitExcerpt, useUnmergedTree = true).assertCountEquals(0)
         compose.onNode(preview).assertIsDisplayed()
 

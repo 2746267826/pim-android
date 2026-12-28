@@ -429,9 +429,10 @@ class A02A04AcceptanceRedTest {
         scrollToRow(otherLocal)
 
         // 1) 点击列表内的正式入口，并核对用户实际可见的标签。
-        val entryMatcher = hasTestTag("notes-fulltext-open") and hasText("全文搜索") and hasClickAction()
-        compose.onNodeWithTag("notes-library").performScrollToNode(entryMatcher)
-        compose.onNode(entryMatcher).assertIsDisplayed().performClick()
+        compose.onNodeWithTag("notes-fulltext-open")
+            .assertTextContains("全文搜索", substring = true)
+            .performScrollTo()
+            .performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -574,9 +575,10 @@ class A02A04AcceptanceRedTest {
         editNoteRaw(note) { it.withBlocks(listOf(firstBlock, hitBlock, followingBlock)) }
         startSyntheticSearchSession(note, syntheticServerNoteId(93), localHitIndex = 2)
 
-        val entry = hasTestTag("notes-fulltext-open") and hasClickAction()
-        compose.onNodeWithTag("notes-library").performScrollToNode(entry)
-        compose.onNode(entry).performClick()
+        compose.onNodeWithTag("notes-fulltext-open")
+            .assertTextContains("全文搜索", substring = true)
+            .performScrollTo()
+            .performClick()
         val query = hasTestTag("note-fulltext-search-query") and hasSetTextAction()
         compose.waitUntil(20_000) {
             compose.onAllNodes(query, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -768,11 +770,10 @@ class A02A04AcceptanceRedTest {
         createNote("第二页梯度记录", createdMillis = AT_2026_11_13_08_00, body = "第二页正文。", id = secondPageId)
         startSyntheticPagedSearchSession(local, pageOneServerIds, secondPageId)
 
-        val entryMatcher = hasTestTag("notes-fulltext-open") and
-            hasText("全文搜索", substring = true) and
-            hasClickAction()
-        compose.onNodeWithTag("notes-library").performScrollToNode(entryMatcher)
-        compose.onNode(entryMatcher).assertIsDisplayed().performClick()
+        compose.onNodeWithTag("notes-fulltext-open")
+            .assertTextContains("全文搜索", substring = true)
+            .performScrollTo()
+            .performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
         }

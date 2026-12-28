@@ -768,8 +768,11 @@ class A02A04AcceptanceRedTest {
         createNote("第二页梯度记录", createdMillis = AT_2026_11_13_08_00, body = "第二页正文。", id = secondPageId)
         startSyntheticPagedSearchSession(local, pageOneServerIds, secondPageId)
 
-        val entryMatcher = hasText("全文搜索", substring = true) and hasClickAction()
-        compose.onAllNodes(entryMatcher)[0].performScrollTo().performClick()
+        val entryMatcher = hasTestTag("notes-fulltext-open") and
+            hasText("全文搜索", substring = true) and
+            hasClickAction()
+        compose.onNodeWithTag("notes-library").performScrollToNode(entryMatcher)
+        compose.onNode(entryMatcher).assertIsDisplayed().performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
         }

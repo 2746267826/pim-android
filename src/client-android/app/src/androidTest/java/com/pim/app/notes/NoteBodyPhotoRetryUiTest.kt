@@ -1,8 +1,11 @@
 package com.pim.app.notes
 
+import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -10,8 +13,10 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.app.ui.theme.PimTheme
+import com.pim.core.settings.ServerBindingSnapshot
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,5 +87,73 @@ class NoteBodyPhotoRetryUiTest {
         }
         compose.onNodeWithTag(retryTag).assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { resolutions.get() >= 2 }
+    }
+
+    @Test
+    fun sessionAndServerChangesClearThePreviousPhotoWhileResolving() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val photo = createTinyPhoto(context)
+        val sessionResolution = CompletableDeferred<Unit>()
+        val serverResolution = CompletableDeferred<Unit>()
+        val resolutions = AtomicInteger()
+        val bodyPhotoSource = testPimBodyPhotoSource { _, _ ->
+            when (resolutions.incrementAndGet()) {
+                1 -> photo.toURI().toString()
+                2 -> {
+                    sessionResolution.await()
+                    photo.toURI().toString()
+                }
+                else -> {
+                    serverResolution.await()
+                    photo.toURI().toString()
+                }
+            }
+        }
+
+        compose.setContent {
+            PimTheme {
+                PhotoBlockView(
+                    localFile = null,
+                    remoteFileId = "remote-photo-id",
+                    contentIdentity = "photo-sha",
+                    bodyPhotoLoader = bodyPhotoSource,
+                    motion = PimMotionSettings(enabled = false, durationScale = 0f),
+                    testTag = "note-photo-identity-test",
+                )
+            }
+        }
+        waitForPhoto()
+
+        bodyPhotoSource.changeSession()
+        compose.waitUntil(10_000) { resolutions.get() >= 2 }
+        assertLoadingWithoutPreviousPhoto()
+        sessionResolution.complete(Unit)
+        waitForPhoto()
+
+        bodyPhotoSource.changeServer(ServerBindingSnapshot(identity = "https://second-pim.invalid", generation = 1))
+        compose.waitUntil(10_000) { resolutions.get() >= 3 }
+        assertLoadingWithoutPreviousPhoto()
+        serverResolution.complete(Unit)
+    }
+
+    private fun waitForPhoto() {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription("笔记照片").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun assertLoadingWithoutPreviousPhoto() {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("照片正在加载").fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithContentDescription("笔记照片").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    private fun createTinyPhoto(context: Context): File {
+        val file = File(context.cacheDir, "o03-${System.nanoTime()}-body-photo.png")
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { output -> check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) }
+        bitmap.recycle()
+        return file
     }
 }

@@ -139,7 +139,10 @@ class O03VisualComponentContractTest {
         assertContains(bodyPhoto, "resolveRemoteUrl")
         assertContains(bodyPhoto, "collectAsState()")
         assertContains(bodyPhoto, "sessionGeneration, serverBinding)")
-        assertContains(bodyPhoto, "localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis,")
+        assertContains(
+            bodyPhoto,
+            "key(localFile?.path, remoteFileId, identity, sessionGeneration, serverBinding, motion.enabled, motion.panelDurationMillis)",
+        )
         assertContains(bodyPhoto, "catch (cancelled: CancellationException)")
         assertContains(bodyPhoto, "retryGeneration++")
         assertContains(bodyPhoto, "Text(\"重试\")")

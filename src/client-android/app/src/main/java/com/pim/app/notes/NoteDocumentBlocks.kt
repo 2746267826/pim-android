@@ -73,51 +73,49 @@ internal fun PhotoBlockView(
     val identity = remember(bodyPhotoLoader, contentIdentity, sessionGeneration, serverBinding) {
         bodyPhotoLoader.cacheIdentity(contentIdentity)
     }
-    // A new identity or explicit retry creates a blank request before the replacement photo is resolved.
-    var retryGeneration by remember(
-        localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis,
-    ) { mutableIntStateOf(0) }
-    val requestState by produceState<BodyPhotoRequestState>(
-        initialValue = BodyPhotoRequestState.Loading,
-        localFile?.path, remoteFileId, identity, motion.enabled, motion.panelDurationMillis, retryGeneration,
-    ) {
-        val request = try {
-            val source = if (remoteFileId != null) {
-                bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity)
-            } else {
-                localFile?.takeIf { it.isFile }
+    key(localFile?.path, remoteFileId, identity, sessionGeneration, serverBinding, motion.enabled, motion.panelDurationMillis) {
+        // Disposing this keyed subtree clears old image state before a changed identity resolves.
+        var retryGeneration by remember { mutableIntStateOf(0) }
+        val requestState by produceState<BodyPhotoRequestState>(initialValue = BodyPhotoRequestState.Loading, retryGeneration) {
+            value = BodyPhotoRequestState.Loading
+            val request = try {
+                val source = if (remoteFileId != null) {
+                    bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity)
+                } else {
+                    localFile?.takeIf { it.isFile }
+                }
+                source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
-            source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
+            value = request?.let(BodyPhotoRequestState::Ready) ?: BodyPhotoRequestState.Failed
         }
-        value = request?.let(BodyPhotoRequestState::Ready) ?: BodyPhotoRequestState.Failed
-    }
-    var imageFailed by remember(requestState, retryGeneration) { mutableStateOf(false) }
-    val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
-        .clip(MaterialTheme.shapes.medium)
-        .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
-    when (val current = requestState) {
-        BodyPhotoRequestState.Loading -> {
-            Text("照片正在加载", style = MaterialTheme.typography.bodySmall)
-        }
-        BodyPhotoRequestState.Failed -> {
-            BodyPhotoFailureNotice(testTag) { retryGeneration++ }
-        }
-        is BodyPhotoRequestState.Ready -> {
-            if (imageFailed) {
+        var imageFailed by remember(requestState, retryGeneration) { mutableStateOf(false) }
+        val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
+            .clip(MaterialTheme.shapes.medium)
+            .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
+        when (val current = requestState) {
+            BodyPhotoRequestState.Loading -> {
+                Text("照片正在加载", style = MaterialTheme.typography.bodySmall)
+            }
+            BodyPhotoRequestState.Failed -> {
                 BodyPhotoFailureNotice(testTag) { retryGeneration++ }
-            } else {
-                AsyncImage(
-                    model = current.request,
-                    imageLoader = bodyPhotoLoader.imageLoader,
-                    contentDescription = "笔记照片",
-                    modifier = imageModifier,
-                    contentScale = ContentScale.Fit,
-                    onError = { imageFailed = true },
-                )
+            }
+            is BodyPhotoRequestState.Ready -> {
+                if (imageFailed) {
+                    BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+                } else {
+                    AsyncImage(
+                        model = current.request,
+                        imageLoader = bodyPhotoLoader.imageLoader,
+                        contentDescription = "笔记照片",
+                        modifier = imageModifier,
+                        contentScale = ContentScale.Fit,
+                        onError = { imageFailed = true },
+                    )
+                }
             }
         }
     }

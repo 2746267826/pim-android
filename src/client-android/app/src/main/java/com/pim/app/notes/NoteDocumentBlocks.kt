@@ -121,7 +121,11 @@ internal fun PhotoBlockView(
                         contentDescription = "笔记照片",
                         modifier = imageModifier,
                         contentScale = ContentScale.Fit,
-                        onError = { imageFailed = true },
+                        onState = { state ->
+                            if (state is coil.compose.AsyncImagePainter.State.Error) {
+                                imageFailed = true
+                            }
+                        },
                     )
                 }
             }

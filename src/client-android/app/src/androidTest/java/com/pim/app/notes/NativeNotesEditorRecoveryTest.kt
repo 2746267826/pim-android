@@ -222,7 +222,14 @@ class NativeNotesEditorRecoveryTest {
 
     private fun create(blocks: List<JsonObject>) {
         compose.waitUntil(15_000) { model.notes.state.value.loaded && model.materials.state.value.loaded }
-        compose.onNodeWithTag("notes-create").performClick()
+        val createTag = if (compose.onAllNodesWithTag("workspace-create-note")
+                .fetchSemanticsNodes().isNotEmpty()
+        ) {
+            "workspace-create-note"
+        } else {
+            "notes-create"
+        }
+        compose.onNodeWithTag(createTag).assertIsDisplayed().performClick()
         compose.waitUntil(5000) { model.selectedId.value != null }
         compose.runOnUiThread { model.notes.update(note().id) { it.withBlocks(blocks) } }
         closeSoftKeyboard()

@@ -809,12 +809,14 @@ class A02A04AcceptanceRedTest {
 
     @Test
     fun libraryFullTextSearchKeepsWordAcrossSortsPagesAndBack() {
+        logLibraryEntryStage("paged-search-start")
         val local = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
         val pageOneServerIds = (1..19).map(::syntheticServerNoteId)
         val secondPageId = syntheticServerNoteId(20)
         // 第二页命中也是本机可打开的真实笔记，才能核“命中返回”而不是只核结果卡片。
         createNote("第二页梯度记录", createdMillis = AT_2026_11_13_08_00, body = "第二页正文。", id = secondPageId)
         startSyntheticPagedSearchSession(local, pageOneServerIds, secondPageId)
+        logLibraryEntryStage("paged-search-session-ready")
 
         compose.onNodeWithTag("notes-library").performScrollToIndex(0)
         compose.onNodeWithTag("notes-fulltext-open")
@@ -834,6 +836,7 @@ class A02A04AcceptanceRedTest {
             searchRequests.size == 1 &&
                 searchResultIds().size == 20
         }
+        logLibraryEntryStage("paged-search-first-page-loaded")
         assertSearchRequest(searchRequests[0], expectedSort = "relevance", expectedPage = "1")
         assertEquals("默认相关度应使用响应行序", pageOneServerIds + local, searchResultIds())
 
@@ -849,6 +852,7 @@ class A02A04AcceptanceRedTest {
                 searchResultIds().firstOrNull() == pageOneServerIds[0] &&
                 searchResultIds().getOrNull(1) == local
         }
+        logLibraryEntryStage("paged-search-recent-edited-loaded")
         assertSearchRequest(searchRequests[1], expectedSort = "recent_edited", expectedPage = "1")
         assertEquals("最近编辑应使用响应行序", listOf(pageOneServerIds[0], local) + pageOneServerIds.drop(1), searchResultIds())
 
@@ -863,6 +867,7 @@ class A02A04AcceptanceRedTest {
             searchRequests.size == 3 &&
                 searchResultIds().firstOrNull() == local
         }
+        logLibraryEntryStage("paged-search-recent-created-loaded")
         assertSearchRequest(searchRequests[2], expectedSort = "recent_created", expectedPage = "1")
         val createdOrder = listOf(local) + pageOneServerIds
         assertEquals("最近创建应使用响应行序", createdOrder, searchResultIds())
@@ -877,6 +882,7 @@ class A02A04AcceptanceRedTest {
         compose.waitUntil(30_000) {
             compose.onAllNodes(hasText("服务暂不可用（503）", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
+        logLibraryEntryStage("paged-search-second-page-failed")
         assertEquals("后页失败应保留第一页的所有身份及行序", createdOrder, searchResultIds())
         assertTrue(
             "后页失败不得丢掉已加载的第一页：${visibleTexts()}",
@@ -904,6 +910,7 @@ class A02A04AcceptanceRedTest {
             searchRequests.size == 5 &&
                 compose.onAllNodes(hasTestTag("note-fulltext-result-$secondPageId")).fetchSemanticsNodes().isNotEmpty()
         }
+        logLibraryEntryStage("paged-search-second-page-retried")
         assertEquals("重试仍续第 2 页", "2", searchRequests[4].requestUrl?.queryParameter("page"))
         assertEquals("重试沿用最近创建排序", "recent_created", searchRequests[4].requestUrl?.queryParameter("sort"))
         assertEquals("重试沿用同一关键词", "梯度", searchRequests[4].requestUrl?.queryParameter("q"))
@@ -945,8 +952,10 @@ class A02A04AcceptanceRedTest {
         compose.waitForIdle()
         val topBeforeOpen = resultTop(secondPageId)
         assertNotNull("打开前应能定位第二页命中", topBeforeOpen)
+        logLibraryEntryStage("paged-search-open-second-page-hit")
         hit.performClick()
         val editor = awaitResumedActivity(NativeNotesActivity::class.java)
+        logLibraryEntryStage("paged-search-editor-resumed")
         assertEquals("结果必须打开被返回的笔记身份", secondPageId, editor.intent.data?.lastPathSegment)
         assertEquals("导航必须携带当前查询词", "梯度", editor.intent.getStringExtra("native_note_search_query"))
         assertEquals("导航必须携带命中字段", "body", editor.intent.getStringExtra("native_note_search_field"))
@@ -954,6 +963,7 @@ class A02A04AcceptanceRedTest {
 
         Espresso.pressBack()
         awaitResumedActivity(MainActivity::class.java)
+        logLibraryEntryStage("paged-search-returned-to-library")
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -986,6 +996,7 @@ class A02A04AcceptanceRedTest {
             "返回后应保持命中行位置：before=$topBeforeOpen after=$topAfterBack",
             kotlin.math.abs(topAfterBack!! - topBeforeOpen!!) <= 24f,
         )
+        logLibraryEntryStage("paged-search-acceptance-complete")
     }
 
     @Test
@@ -1363,6 +1374,8 @@ class A02A04AcceptanceRedTest {
 
     private fun restoreSyntheticSearchSession() {
         logSearchReturnStage("restore-session-start")
+        runCatching { searchMock?.shutdown() }
+        logSearchReturnStage("restore-session-mock-stopped")
         val tokens = searchTokens
         val settings = searchSettings
         val previous = oldSearchSession
@@ -1408,8 +1421,6 @@ class A02A04AcceptanceRedTest {
         oldSearchSession = null
         oldBaseUrl = null
         logSearchReturnStage("restore-session-references-cleared")
-        runCatching { searchMock?.shutdown() }
-        logSearchReturnStage("restore-session-mock-stopped")
         searchMock = null
         searchRequests.clear()
         logSearchReturnStage("restore-session-complete")

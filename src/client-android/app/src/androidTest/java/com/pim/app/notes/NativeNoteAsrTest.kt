@@ -1099,7 +1099,7 @@ class NativeNoteAsrTest {
         return QaTarget(QaModel(
             model.getValue("displayName").jsonPrimitive.content,
             model.getValue("model").jsonPrimitive.content,
-            model.getValue("modelId").jsonPrimitive.content,
+            model.getValue("id").jsonPrimitive.content,
             model.getValue("modelRevision").jsonPrimitive.content,
             model.getValue("endpoint").jsonPrimitive.content,
             model.getValue("presetId").jsonPrimitive.content,

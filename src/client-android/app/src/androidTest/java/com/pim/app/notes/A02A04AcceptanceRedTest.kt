@@ -20,6 +20,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
@@ -429,6 +430,7 @@ class A02A04AcceptanceRedTest {
         scrollToRow(otherLocal)
 
         // 1) 点击列表内的正式入口，并核对用户实际可见的标签。
+        compose.onNodeWithTag("notes-library").performScrollToIndex(0)
         compose.onNodeWithTag("notes-fulltext-open")
             .assertTextContains("全文搜索", substring = true)
             .performScrollTo()
@@ -575,6 +577,7 @@ class A02A04AcceptanceRedTest {
         editNoteRaw(note) { it.withBlocks(listOf(firstBlock, hitBlock, followingBlock)) }
         startSyntheticSearchSession(note, syntheticServerNoteId(93), localHitIndex = 2)
 
+        compose.onNodeWithTag("notes-library").performScrollToIndex(0)
         compose.onNodeWithTag("notes-fulltext-open")
             .assertTextContains("全文搜索", substring = true)
             .performScrollTo()
@@ -770,6 +773,7 @@ class A02A04AcceptanceRedTest {
         createNote("第二页梯度记录", createdMillis = AT_2026_11_13_08_00, body = "第二页正文。", id = secondPageId)
         startSyntheticPagedSearchSession(local, pageOneServerIds, secondPageId)
 
+        compose.onNodeWithTag("notes-library").performScrollToIndex(0)
         compose.onNodeWithTag("notes-fulltext-open")
             .assertTextContains("全文搜索", substring = true)
             .performScrollTo()

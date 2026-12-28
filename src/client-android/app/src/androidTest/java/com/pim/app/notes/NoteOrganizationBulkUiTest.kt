@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.NativeNoteBulkItem
 import com.pim.core.contract.NativeNoteBulkPreviewDto
@@ -32,7 +32,7 @@ class NoteOrganizationBulkUiTest {
     fun longPressAddsFolderAndNoteToBulkSelection() {
         val folderId = "00000000-0000-0000-0000-000000000101"
         val noteId = "00000000-0000-0000-0000-000000000102"
-        val selected = mutableStateListOf<NativeNoteBulkItem>()
+        val bulk = mutableStateOf(NoteBulkState())
         compose.setContent {
             PimTheme {
                 NoteOrganizationPanel(
@@ -42,8 +42,18 @@ class NoteOrganizationBulkUiTest {
                         items = listOf(organizationItem(noteId)),
                     ),
                     busy = false,
+                    bulk = bulk.value,
                     actions = NoteOrganizationActions(
-                        toggleBulkSelection = { kind, id -> selected += NativeNoteBulkItem(kind = kind, id = id) },
+                        toggleBulkSelection = { kind, id ->
+                            val current = bulk.value
+                            val alreadySelected = current.selection.any { it.kind == kind && it.id == id }
+                            val selection = if (alreadySelected) {
+                                current.selection.filterNot { it.kind == kind && it.id == id }
+                            } else {
+                                current.selection + NativeNoteBulkItem(kind = kind, id = id)
+                            }
+                            bulk.value = current.copy(selection = selection, selectionMode = true)
+                        },
                     ),
                 )
             }
@@ -51,14 +61,16 @@ class NoteOrganizationBulkUiTest {
 
         compose.onNodeWithTag("note-organization-toggle").performClick()
         compose.onNodeWithTag("note-folder-$folderId").performTouchInput { longClick() }
-        compose.onNodeWithTag("note-organization-item-$noteId").performTouchInput { longClick() }
+        compose.onNodeWithTag("note-organization-item-$noteId").performClick()
 
         compose.runOnIdle {
             assertEquals(
                 listOf(NativeNoteBulkItem(kind = "folder", id = folderId), NativeNoteBulkItem(kind = "note", id = noteId)),
-                selected.toList(),
+                bulk.value.selection,
             )
+            assertEquals(true, bulk.value.selectionMode)
         }
+        compose.onNodeWithText("已选 2 项").assertExists()
     }
 
     @Test

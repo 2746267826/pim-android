@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -568,6 +569,7 @@ class A02A04AcceptanceRedTest {
 
     @Test
     fun readingUpdatesTheOriginalBodyHitAndKeepsItsContextAfterDeletion() {
+        logSearchReturnStage("create-note")
         val note = createNote("阅读中更新", createdMillis = AT_2026_11_14_08_00, body = "开头段落。")
         val firstBlock = markdownBlock("开头段落。")
         val hitBlock = markdownBlock("原段落中的梯度。")
@@ -576,6 +578,7 @@ class A02A04AcceptanceRedTest {
         val followingId = followingBlock.string("id")
         editNoteRaw(note) { it.withBlocks(listOf(firstBlock, hitBlock, followingBlock)) }
         startSyntheticSearchSession(note, syntheticServerNoteId(93), localHitIndex = 2)
+        logSearchReturnStage("open-search")
 
         compose.onNodeWithTag("notes-library").performScrollToIndex(0)
         compose.onNodeWithTag("notes-fulltext-open")
@@ -591,18 +594,26 @@ class A02A04AcceptanceRedTest {
             .performScrollTo().performClick()
         val row = hasTestTag("note-fulltext-result-$note") and hasClickAction()
         compose.waitUntil(20_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        logSearchReturnStage("open-result")
         compose.onNode(row).performScrollTo().performClick()
+        logSearchReturnStage("result-click-returned")
         val editor = awaitResumedActivity(NativeNotesActivity::class.java)
+        logSearchReturnStage("editor-resumed")
         assertEquals(note, editor.intent.data?.lastPathSegment)
         val hitExcerpt = hasTestTag("note-search-excerpt-$hitId")
+        logSearchReturnStage("wait-for-initial-excerpt")
         compose.waitUntil(20_000) {
             compose.onAllNodes(hitExcerpt, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
+        logSearchReturnStage("initial-excerpt-visible")
         compose.onNode(hitExcerpt, useUnmergedTree = true).assertTextContains("原段落中的梯度", substring = true)
+        logSearchReturnStage("toggle-preview")
         compose.onNodeWithTag("note-preview").performClick()
         val preview = hasContentDescription("编辑笔记")
         compose.waitUntil(20_000) { compose.onAllNodes(preview).fetchSemanticsNodes().isNotEmpty() }
+        logSearchReturnStage("preview-visible")
 
+        logSearchReturnStage("move-hit-and-save")
         val insertedBlock = markdownBlock("插入段落也包含梯度。")
         val updatedHit = JsonObject(hitBlock + ("text" to JsonPrimitive("更新后的原段落仍包含梯度。")))
         editNoteRaw(note) { it.withBlocks(listOf(firstBlock, insertedBlock, updatedHit, followingBlock)) }
@@ -616,10 +627,12 @@ class A02A04AcceptanceRedTest {
             .assertCountEquals(0)
         compose.onNode(preview).assertIsDisplayed()
 
+        logSearchReturnStage("replace-hit-text-and-save")
         editNoteRaw(note) { document ->
             document.replaceBlock(hitId) { JsonObject(it + ("text" to JsonPrimitive("原段落换成了新内容。"))) }
         }
         val updatedContext = hasTestTag("note-search-context-$hitId")
+        logSearchReturnStage("scroll-to-updated-context")
         compose.onNodeWithTag("note-document").performScrollToNode(updatedContext)
         compose.onNode(updatedContext, useUnmergedTree = true).assertIsDisplayed()
         compose.onNode(hasText("该处已更新", substring = true) and hasAnyAncestor(updatedContext), useUnmergedTree = true)
@@ -627,8 +640,10 @@ class A02A04AcceptanceRedTest {
         compose.onAllNodes(hitExcerpt, useUnmergedTree = true).assertCountEquals(0)
         compose.onNode(preview).assertIsDisplayed()
 
+        logSearchReturnStage("delete-hit-and-save")
         editNoteRaw(note) { it.withBlocks(listOf(firstBlock, insertedBlock, followingBlock)) }
         val deletedContext = hasTestTag("note-search-context-$followingId")
+        logSearchReturnStage("scroll-to-deleted-context")
         compose.onNodeWithTag("note-document").performScrollToNode(deletedContext)
         compose.onNode(deletedContext, useUnmergedTree = true).assertIsDisplayed()
         compose.onNode(hasText("该段已删除", substring = true) and hasAnyAncestor(deletedContext), useUnmergedTree = true)
@@ -636,6 +651,7 @@ class A02A04AcceptanceRedTest {
         compose.onAllNodes(hitExcerpt or hasTestTag("note-search-excerpt-$followingId"), useUnmergedTree = true)
             .assertCountEquals(0)
         compose.onNode(preview).assertIsDisplayed()
+        logSearchReturnStage("complete")
     }
 
     @Test
@@ -1507,6 +1523,10 @@ class A02A04AcceptanceRedTest {
             .flatMap { node ->
                 node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
             }
+
+    private fun logSearchReturnStage(stage: String) {
+        Log.i("A02A04SearchReturn", stage)
+    }
 
     private fun <T : android.app.Activity> awaitResumedActivity(type: Class<T>): T {
         val deadline = System.currentTimeMillis() + 30_000

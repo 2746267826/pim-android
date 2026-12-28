@@ -163,7 +163,7 @@ class NoteArtifactControllerTest {
         }
         val missing = store.read(record.taskId)
         assertEquals(NoteArtifactIntentPhase.VerificationPending, missing.localPhase)
-        assertTrue(missing.lastProblem.orEmpty().contains("不会自动另建任务"))
+        assertTrue(missing.lastProblem.orEmpty().contains("不会自动新建任务"))
         assertEquals(1, store.tasks().size)
         assertEquals(1, transport.starts.size)
     }

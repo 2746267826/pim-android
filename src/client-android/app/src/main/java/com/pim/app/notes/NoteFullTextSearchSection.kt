@@ -91,16 +91,8 @@ internal fun NoteFullTextSearchSection(
     val queryInView = remember { BringIntoViewRequester() }
     val resultInView = remember { BringIntoViewRequester() }
     val returnFocus = state.returnFocus
-    var pendingResult by remember { mutableStateOf<NoteSearchHit?>(null) }
     fun openResult(hit: NoteSearchHit) {
-        pendingResult = hit
-    }
-
-    LaunchedEffect(pendingResult) {
-        val hit = pendingResult ?: return@LaunchedEffect
-        withFrameNanos {}
         onOpenResult(hit)
-        pendingResult = null
     }
 
     LaunchedEffect(returnFocus) {

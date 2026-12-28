@@ -45,7 +45,7 @@ class NoteEditorCoordinatorTest {
             val saverScope = object : SaverScope {
                 override fun canBeSaved(value: Any): Boolean = true
             }
-            val saved = with(saverScope) { saver.save(editor) }
+            val saved = with(saver) { with(saverScope) { save(editor) } }
             val restored = saver.restore(checkNotNull(saved))
 
             assertEquals(anchor, retained)

@@ -96,6 +96,7 @@ import java.util.Locale
 private data class TaskEditorTarget(
     val session: NativeWorkbenchSession?,
     val task: TaskResponse? = null,
+    val taskBookId: String? = task?.taskBookId,
 )
 private data class EventEditorTarget(
     val session: NativeWorkbenchSession?,
@@ -308,6 +309,10 @@ fun NativeWorkbenchScreen(
             editorSession = target.session,
             task = target.task,
             taskBooks = state.taskBooks,
+            taskBookId = target.taskBookId,
+            onTaskBookSelected = { taskBookId ->
+                taskEditor = target.copy(taskBookId = taskBookId)
+            },
             editorSessionCurrent = target.session?.let(viewModel::isCurrentEditorSession) == true,
             isSaving = state.busyAction != null,
             operationError = if (taskSavePending) state.error else null,
@@ -617,6 +622,10 @@ internal fun NativeWorkbenchTodaySection(
             editorSession = target.session,
             task = target.task,
             taskBooks = state.taskBooks,
+            taskBookId = target.taskBookId,
+            onTaskBookSelected = { taskBookId ->
+                taskEditor = target.copy(taskBookId = taskBookId)
+            },
             editorSessionCurrent = target.session?.let(viewModel::isCurrentEditorSession) == true,
             isSaving = state.busyAction != null,
             operationError = if (taskSavePending) state.error else null,
@@ -2229,6 +2238,8 @@ private fun TaskEditorDialog(
     editorSession: NativeWorkbenchSession?,
     task: TaskResponse?,
     taskBooks: List<TaskBookDto>,
+    taskBookId: String?,
+    onTaskBookSelected: (String) -> Unit,
     editorSessionCurrent: Boolean,
     isSaving: Boolean = false,
     operationError: String? = null,
@@ -2240,7 +2251,6 @@ private fun TaskEditorDialog(
     var priority by remember(editorSession, task?.id) { mutableStateOf((task?.priority ?: DEFAULT_TASK_PRIORITY).toString()) }
     var due by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.due)) }
     var start by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.dtStart)) }
-    var taskBookId by remember(editorSession, task?.id) { mutableStateOf(task?.taskBookId) }
     var validation by remember(editorSession, task?.id) { mutableStateOf<String?>(null) }
     var confirmDiscard by remember(editorSession, task?.id) { mutableStateOf(false) }
     val dirty = taskEditorHasChanges(task, title, description, priority, due, start, taskBookId)
@@ -2281,7 +2291,7 @@ private fun TaskEditorDialog(
                         items(taskBooks, key = { it.id }) { book ->
                             FilterChip(
                                 selected = taskBookId == book.id,
-                                onClick = { if (!isSaving && editorSessionCurrent) taskBookId = book.id },
+                                onClick = { onTaskBookSelected(book.id) },
                                 enabled = !isSaving && editorSessionCurrent,
                                 label = { Text(book.name) }
                             )

@@ -1,7 +1,9 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.Canvas
-import coil.compose.SubcomposeAsyncImage
+import androidx.compose.foundation.Image
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -111,15 +113,23 @@ internal fun PhotoBlockView(
                 BodyPhotoFailureNotice(testTag) { retryGeneration++ }
             }
             is BodyPhotoRequestState.Ready -> {
-                SubcomposeAsyncImage(
+                val painter = rememberAsyncImagePainter(
                     model = current.request,
                     imageLoader = bodyPhotoLoader.imageLoader,
-                    contentDescription = "笔记照片",
-                    modifier = imageModifier,
-                    contentScale = ContentScale.Fit,
-                    loading = { Text("照片正在加载", style = MaterialTheme.typography.bodySmall) },
-                    error = { BodyPhotoFailureNotice(testTag) { retryGeneration++ } },
                 )
+                val painterState by painter.state.collectAsState()
+                when (painterState) {
+                    is AsyncImagePainter.State.Success -> Image(
+                        painter = painter,
+                        contentDescription = "笔记照片",
+                        modifier = imageModifier,
+                        contentScale = ContentScale.Fit,
+                    )
+                    is AsyncImagePainter.State.Error -> {
+                        BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+                    }
+                    else -> Text("照片正在加载", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }

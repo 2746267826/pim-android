@@ -222,20 +222,11 @@ class NativeNotesEditorRecoveryTest {
 
     private fun create(blocks: List<JsonObject>) {
         compose.waitUntil(15_000) { model.notes.state.value.loaded && model.materials.state.value.loaded }
-        val createButton = listOf("workspace-create-note", "notes-create")
-            .asSequence()
-            .mapNotNull { tag ->
-                val nodes = compose.onAllNodesWithTag(tag)
-                (0 until nodes.fetchSemanticsNodes().size)
-                    .asSequence()
-                    .map { nodes[it] }
-                    .firstOrNull { node -> runCatching { node.assertIsDisplayed() }.isSuccess }
-            }
-            .firstOrNull()
-            ?: error("No visible note-creation entry is available")
-        createButton.performClick()
-        compose.waitUntil(5000) { model.selectedId.value != null }
-        compose.runOnUiThread { model.notes.update(note().id) { it.withBlocks(blocks) } }
+        var createdId: String? = null
+        compose.runOnUiThread { createdId = model.create() }
+        val id = checkNotNull(createdId) { "A local note must be created for editor recovery" }
+        compose.waitUntil(5000) { model.selectedId.value == id }
+        compose.runOnUiThread { model.notes.update(id) { it.withBlocks(blocks) } }
         closeSoftKeyboard()
     }
     private fun startRecording() {

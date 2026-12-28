@@ -619,16 +619,20 @@ class A02A04AcceptanceRedTest {
         editNoteRaw(note) { document ->
             document.replaceBlock(hitId) { JsonObject(it + ("text" to JsonPrimitive("原段落换成了新内容。"))) }
         }
-        val updatedNotice = hasText("该处已更新") and hasAnyAncestor(hasTestTag("note-search-context-$hitId"))
-        compose.onNodeWithTag("note-document").performScrollToNode(updatedNotice)
-        compose.onNode(updatedNotice).assertIsDisplayed()
+        val updatedContext = hasTestTag("note-search-context-$hitId")
+        compose.onNodeWithTag("note-document").performScrollToNode(updatedContext)
+        compose.onNode(updatedContext, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText("该处已更新", substring = true) and hasAnyAncestor(updatedContext), useUnmergedTree = true)
+            .assertIsDisplayed()
         compose.onAllNodes(hitExcerpt, useUnmergedTree = true).assertCountEquals(0)
         compose.onNode(preview).assertIsDisplayed()
 
         editNoteRaw(note) { it.withBlocks(listOf(firstBlock, insertedBlock, followingBlock)) }
-        val deletedNotice = hasText("该段已删除") and hasAnyAncestor(hasTestTag("note-search-context-$followingId"))
-        compose.onNodeWithTag("note-document").performScrollToNode(deletedNotice)
-        compose.onNode(deletedNotice).assertIsDisplayed()
+        val deletedContext = hasTestTag("note-search-context-$followingId")
+        compose.onNodeWithTag("note-document").performScrollToNode(deletedContext)
+        compose.onNode(deletedContext, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText("该段已删除", substring = true) and hasAnyAncestor(deletedContext), useUnmergedTree = true)
+            .assertIsDisplayed()
         compose.onAllNodes(hitExcerpt or hasTestTag("note-search-excerpt-$followingId"), useUnmergedTree = true)
             .assertCountEquals(0)
         compose.onNode(preview).assertIsDisplayed()

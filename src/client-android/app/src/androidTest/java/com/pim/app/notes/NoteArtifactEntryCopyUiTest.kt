@@ -1,7 +1,6 @@
 package com.pim.app.notes
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -72,8 +71,7 @@ class NoteArtifactEntryCopyUiTest {
             .performScrollToNode(hasTestTag("note-artifact-entry-destination-$modelId"))
         compose.onNodeWithTag("note-artifact-entry-destination-details-$modelId", useUnmergedTree = true)
             .performClick()
-        compose.onNodeWithTag("note-artifact-entry-destination-details-$modelId", useUnmergedTree = true)
-            .assertTextContains("收起服务详情")
+        compose.onNodeWithText("收起服务详情", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("note-artifact-entry-list")
             .performScrollToNode(hasText("https://models.example/process", substring = true))
         compose.onNodeWithText("https://models.example/process", substring = true, useUnmergedTree = true)

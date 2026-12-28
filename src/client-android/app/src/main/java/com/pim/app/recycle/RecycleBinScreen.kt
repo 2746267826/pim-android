@@ -109,7 +109,11 @@ internal fun RecycleBinContent(
                     }
                 }
                 Text("回收站", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = onRefresh, modifier = Modifier.testTag("recycle-bin-refresh")) {
+                TextButton(
+                    onClick = onRefresh,
+                    enabled = state.canSearchOrRefresh,
+                    modifier = Modifier.testTag("recycle-bin-refresh"),
+                ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null)
                     Text("刷新")
                 }
@@ -119,10 +123,17 @@ internal fun RecycleBinContent(
             OutlinedTextField(
                 value = state.query,
                 onValueChange = onQueryChange,
+                enabled = state.canSearchOrRefresh,
                 label = { Text("搜索回收项") },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = { TextButton(onClick = onSearch, modifier = Modifier.testTag("recycle-bin-search")) { Text("搜索") } },
+                trailingIcon = {
+                    TextButton(
+                        onClick = onSearch,
+                        enabled = state.canSearchOrRefresh,
+                        modifier = Modifier.testTag("recycle-bin-search"),
+                    ) { Text("搜索") }
+                },
                 modifier = Modifier.fillMaxWidth().testTag("recycle-bin-query"),
             )
 
@@ -140,7 +151,11 @@ internal fun RecycleBinContent(
                         Text("打开账号与服务器设置")
                     }
                 } else {
-                    OutlinedButton(onClick = onRefresh, modifier = Modifier.testTag("recycle-bin-retry")) {
+                    OutlinedButton(
+                        onClick = onRefresh,
+                        enabled = state.canSearchOrRefresh,
+                        modifier = Modifier.testTag("recycle-bin-retry"),
+                    ) {
                         Text("重试")
                     }
                 }
@@ -172,6 +187,7 @@ internal fun RecycleBinContent(
                         RecycleBinItemCard(
                             item = item,
                             selected = item.key in state.selectedKeys,
+                            enabled = state.canInteractWithItems,
                             onToggle = { onToggleSelection(item) },
                         )
                     }
@@ -224,7 +240,7 @@ internal fun RecycleBinContent(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f).testTag("recycle-bin-selection-summary"),
                         )
-                        if (state.busyAction == null) {
+                        if (state.canInteractWithItems) {
                             TextButton(
                                 onClick = onClearSelection,
                                 modifier = Modifier.testTag("recycle-bin-clear-selection"),
@@ -233,7 +249,7 @@ internal fun RecycleBinContent(
                             }
                         }
                     }
-                    if (state.busyAction == null) {
+                    if (state.canInteractWithItems) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
@@ -253,11 +269,13 @@ internal fun RecycleBinContent(
                                 Text("永久清理")
                             }
                         }
-                    } else {
+                    } else if (state.busyAction != null) {
                         Text(
                             "正在${state.busyAction.title}，等待服务器逐项回执…",
                             modifier = Modifier.testTag("recycle-bin-busy"),
                         )
+                    } else if (state.loading || state.loadingMore) {
+                        Text("正在加载回收项…", modifier = Modifier.testTag("recycle-bin-loading-selection"))
                     }
                 }
             }
@@ -292,12 +310,13 @@ internal fun RecycleBinContent(
 private fun RecycleBinItemCard(
     item: RecycleBinItemUi,
     selected: Boolean,
+    enabled: Boolean,
     onToggle: () -> Unit,
 ) {
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onToggle() }
+            .clickable(enabled = enabled) { onToggle() }
             .testTag("recycle-bin-item-${item.key}"),
     ) {
         Row(
@@ -305,7 +324,7 @@ private fun RecycleBinItemCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall),
         ) {
-            Checkbox(checked = selected, onCheckedChange = { onToggle() })
+            Checkbox(checked = selected, onCheckedChange = { onToggle() }, enabled = enabled)
             Column(Modifier.weight(1f)) {
                 Text(item.item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${item.domain.title} · ${item.item.type} · 来源 ${item.item.source}", style = MaterialTheme.typography.bodySmall)

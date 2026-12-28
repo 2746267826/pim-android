@@ -40,8 +40,14 @@ data class RecycleBinUiState(
     val selectedItems: List<RecycleBinItemUi>
         get() = allItems.filter { it.key in selectedKeys }
 
+    val canSearchOrRefresh: Boolean
+        get() = busyAction == null && pendingAction == null
+
+    val canInteractWithItems: Boolean
+        get() = !loading && !loadingMore && canSearchOrRefresh
+
     val canLoadMore: Boolean
-        get() = page > 0 && page * pageSize < totalCount && !loading && !loadingMore
+        get() = page > 0 && page * pageSize < totalCount && canInteractWithItems
 }
 
 enum class RecycleBinAccessError {
@@ -68,16 +74,19 @@ class RecycleBinViewModel @Inject constructor(
     }
 
     fun updateQuery(value: String) {
+        if (!mutableState.value.canSearchOrRefresh) return
         mutableState.value = mutableState.value.copy(query = value.take(120))
     }
 
     fun submitSearch() {
+        if (!mutableState.value.canSearchOrRefresh) return
         val query = mutableState.value.query.trim()
         mutableState.value = mutableState.value.copy(appliedQuery = query)
         refresh()
     }
 
     fun refresh() {
+        if (!mutableState.value.canSearchOrRefresh) return
         val gen = ++generation
         loadJob?.cancel()
         mutableState.value = mutableState.value.copy(
@@ -103,6 +112,7 @@ class RecycleBinViewModel @Inject constructor(
     }
 
     fun toggleSelection(item: RecycleBinItemUi) {
+        if (!mutableState.value.canInteractWithItems) return
         val selected = mutableState.value.selectedKeys
         mutableState.value = mutableState.value.copy(
             selectedKeys = if (item.key in selected) selected - item.key else selected + item.key,
@@ -110,12 +120,15 @@ class RecycleBinViewModel @Inject constructor(
     }
 
     fun clearSelection() {
+        if (!mutableState.value.canInteractWithItems) return
         mutableState.value = mutableState.value.copy(selectedKeys = emptySet())
     }
 
     fun requestAction(action: RecycleBinAction) {
-        if (mutableState.value.selectedItems.isNotEmpty()) {
-            mutableState.value = mutableState.value.copy(pendingAction = action)
+        val current = mutableState.value
+        if (!current.canInteractWithItems) return
+        if (current.selectedItems.isNotEmpty()) {
+            mutableState.value = current.copy(pendingAction = action)
         }
     }
 
@@ -273,14 +286,14 @@ class RecycleBinViewModel @Inject constructor(
         receipts: List<RecycleBinReceiptUi>,
     ) {
         val successful = receipts.filter { isSuccessful(action, it.status) }.map { it.key }.toSet()
-        val selectedKeys = selected.map { it.key }.toSet()
-        val remaining = mutableState.value.items.mapValues { (_, values) ->
+        val current = mutableState.value
+        val remaining = current.items.mapValues { (_, values) ->
             values.filterNot { it.key in successful }
         }
-        mutableState.value = mutableState.value.copy(
+        mutableState.value = current.copy(
             busyAction = null,
             items = remaining,
-            selectedKeys = (selectedKeys - successful),
+            selectedKeys = current.selectedKeys - successful,
             receipts = receipts,
             error = if (successful.size == selected.size) null else "部分项目${action.title}未完成，请查看逐项回执并重试",
         )

@@ -144,13 +144,15 @@ class A02A04AcceptanceRedTest {
     @After
     fun cleanUp() {
         logSearchReturnStage("cleanup-start")
-        restoreSyntheticSearchSession()
-        logSearchReturnStage("cleanup-search-session-restored")
         runCatching {
             compose.runOnUiThread { if (recordings.state.value.active) recordings.finish() }
             compose.waitUntil(10_000) { !recordings.state.value.active }
         }
         logSearchReturnStage("cleanup-recording-state-settled")
+        finishAppActivities()
+        logSearchReturnStage("cleanup-app-activities-finished")
+        restoreSyntheticSearchSession()
+        logSearchReturnStage("cleanup-search-session-restored")
         restoredWritable.forEach { it.setWritable(true, true); it.setReadable(true, false) }
         restoredWritable.clear()
         logSearchReturnStage("cleanup-file-permissions-restored")
@@ -165,6 +167,19 @@ class A02A04AcceptanceRedTest {
         logSearchReturnStage("cleanup-notes-removed")
         runCatching { runBlocking { notes.reload() } }
         logSearchReturnStage("cleanup-notes-reloaded")
+    }
+
+    private fun finishAppActivities() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val lifecycleMonitor = ActivityLifecycleMonitorRegistry.getInstance()
+            Stage.values()
+                .flatMap { stage -> lifecycleMonitor.getActivitiesInStage(stage) }
+                .filter { activity -> activity.applicationContext.packageName == context.packageName }
+                .distinct()
+                .forEach { activity -> activity.finish() }
+        }
+        instrumentation.waitForIdleSync()
     }
 
     // --- A02-01 / A02-02 双时间与两种排序 -----------------------------------------------------

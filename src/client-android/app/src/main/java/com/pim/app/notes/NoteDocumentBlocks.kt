@@ -68,15 +68,23 @@ internal fun PhotoBlockView(
     testTag: String? = null,
 ) {
     val context = LocalContext.current
+    val currentMotion by rememberUpdatedState(motion)
     val sessionGeneration by bodyPhotoLoader.sessionIdentityChanges.collectAsState()
     val serverBinding by bodyPhotoLoader.serverBindingChanges.collectAsState()
     val identity = remember(bodyPhotoLoader, contentIdentity, sessionGeneration, serverBinding) {
         bodyPhotoLoader.cacheIdentity(contentIdentity)
     }
-    key(localFile?.path, remoteFileId, identity, sessionGeneration, serverBinding, motion.enabled, motion.panelDurationMillis) {
+    key(localFile?.path, remoteFileId, identity, sessionGeneration, serverBinding) {
+        // Motion settings apply to future requests without discarding an already visible photo.
         // Disposing this keyed subtree clears old image state before a changed identity resolves.
         var retryGeneration by remember { mutableIntStateOf(0) }
-        val requestState by produceState<BodyPhotoRequestState>(initialValue = BodyPhotoRequestState.Loading, retryGeneration) {
+        val requestState by produceState<BodyPhotoRequestState>(
+            initialValue = BodyPhotoRequestState.Loading,
+            localFile?.path,
+            remoteFileId,
+            identity,
+            retryGeneration,
+        ) {
             value = BodyPhotoRequestState.Loading
             val request = try {
                 val source = if (remoteFileId != null) {
@@ -84,7 +92,7 @@ internal fun PhotoBlockView(
                 } else {
                     localFile?.takeIf { it.isFile }
                 }
-                source?.let { bodyPhotoLoader.request(context, it, identity, motion) }
+                source?.let { bodyPhotoLoader.request(context, it, identity, currentMotion) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

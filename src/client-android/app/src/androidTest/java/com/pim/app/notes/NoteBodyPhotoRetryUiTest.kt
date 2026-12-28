@@ -1,6 +1,8 @@
 package com.pim.app.notes
 
+import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -9,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.app.ui.theme.PimTheme
@@ -17,6 +18,7 @@ import com.pim.core.settings.ServerBindingSnapshot
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,6 +89,44 @@ class NoteBodyPhotoRetryUiTest {
         }
         compose.onNodeWithTag(retryTag).assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { resolutions.get() >= 2 }
+    }
+
+    @Test
+    fun motionSettingChangesKeepTheLoadedPhotoWithoutResolvingItsUrlAgain() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val photo = createTinyPhoto(context)
+        val retryResolution = CompletableDeferred<Unit>()
+        val resolutions = AtomicInteger()
+        val bodyPhotoSource = testPimBodyPhotoSource { _, _ ->
+            if (resolutions.incrementAndGet() == 1) {
+                photo.toURI().toString()
+            } else {
+                retryResolution.await()
+                photo.toURI().toString()
+            }
+        }
+        val motion = mutableStateOf(PimMotionSettings(enabled = false, durationScale = 0f))
+        val photoTag = "note-photo-motion-test"
+
+        compose.setContent {
+            PimTheme {
+                PhotoBlockView(
+                    localFile = null,
+                    remoteFileId = "remote-photo-id",
+                    contentIdentity = "photo-sha",
+                    bodyPhotoLoader = bodyPhotoSource,
+                    motion = motion.value,
+                    testTag = photoTag,
+                )
+            }
+        }
+        waitForPhoto()
+
+        compose.runOnIdle { motion.value = PimMotionSettings(enabled = true, durationScale = 1f) }
+        compose.waitForIdle()
+
+        assertEquals(1, resolutions.get())
+        compose.onNodeWithTag(photoTag).assertIsDisplayed()
     }
 
     @Test

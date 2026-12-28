@@ -93,8 +93,6 @@ internal fun NoteFullTextSearchSection(
     val returnFocus = state.returnFocus
     var pendingResult by remember { mutableStateOf<NoteSearchHit?>(null) }
     fun openResult(hit: NoteSearchHit) {
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
         pendingResult = hit
     }
 

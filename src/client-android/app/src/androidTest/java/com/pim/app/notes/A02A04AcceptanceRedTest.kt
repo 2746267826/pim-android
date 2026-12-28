@@ -118,19 +118,27 @@ class A02A04AcceptanceRedTest {
 
     @Before
     fun openProductionNoteLibrary() {
+        logLibraryEntryStage("setup-start")
         val deps = EntryPointAccessors.fromApplication(context, NotesDepsEntryPoint::class.java)
         notes = deps.notes()
         recordings = deps.recordings()
         uploads = deps.uploads()
+        logLibraryEntryStage("setup-dependencies-ready")
         compose.waitForIdle()
-        compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction()).fetchSemanticsNodes()
+        logLibraryEntryStage("setup-activity-idle")
+        val noteNavigation = compose.onAllNodes(hasTestTag("pim-nav-notes") and hasClickAction())
+        val navigationNodes = noteNavigation.fetchSemanticsNodes()
+        logLibraryEntryStage("setup-note-navigation-count=${navigationNodes.size}")
         compose.onAllNodes(hasTestTag("pim-nav-notes"))[0].performClick()
+        logLibraryEntryStage("setup-note-navigation-clicked")
         compose.waitUntil(30_000) {
             notes.state.value.loaded && recordings.state.value.initialized && uploads.state.value.loaded
         }
+        logLibraryEntryStage("setup-repositories-loaded")
         compose.waitUntil(30_000) {
             compose.onAllNodes(hasTestTag("notes-library")).fetchSemanticsNodes().isNotEmpty()
         }
+        logLibraryEntryStage("setup-library-visible")
     }
 
     @After
@@ -417,9 +425,11 @@ class A02A04AcceptanceRedTest {
 
     @Test
     fun libraryOpensFullTextSearchFromTheNoteList() {
+        logLibraryEntryStage("library-test-start")
         // 正文刻意不含“全文搜索”，避免点到的其实是笔记卡片而不是搜索入口。
         val note = createNote("梯度实验记录", createdMillis = AT_2026_11_14_08_00, body = "本机笔记正文。")
         val otherLocal = createNote("另一篇本机笔记", createdMillis = AT_2026_11_13_08_00, body = "另一篇正文。")
+        logLibraryEntryStage("library-local-notes-created")
         // 先建立合成会话。切换账号或服务器时旧查询应被清空。
         val serverNoteId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
         startSyntheticSearchSession(note, serverNoteId, localHitIndex = 3)
@@ -427,8 +437,10 @@ class A02A04AcceptanceRedTest {
         val materialBlock = inkBlock(320f)
         val hitBlock = markdownBlock("第三段包含梯度与学习率的本机正文。")
         editNoteRaw(note) { it.withBlocks(listOf(firstBlock, materialBlock, hitBlock)) }
+        logLibraryEntryStage("library-note-blocks-saved")
         scrollToRow(note)
         scrollToRow(otherLocal)
+        logLibraryEntryStage("library-rows-scrolled")
 
         // 1) 点击列表内的正式入口，并核对用户实际可见的标签。
         compose.onNodeWithTag("notes-library").performScrollToIndex(0)
@@ -436,9 +448,11 @@ class A02A04AcceptanceRedTest {
             .assertTextContains("全文搜索", substring = true)
             .performScrollTo()
             .performClick()
+        logLibraryEntryStage("library-search-entry-clicked")
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("note-fulltext-search-panel")).fetchSemanticsNodes().isNotEmpty()
         }
+        logLibraryEntryStage("library-search-panel-visible")
 
         // 2) 进入真实搜索面：有独立于本地过滤框的查询输入面。
         assertTrue(
@@ -1526,6 +1540,10 @@ class A02A04AcceptanceRedTest {
 
     private fun logSearchReturnStage(stage: String) {
         Log.i("A02A04SearchReturn", stage)
+    }
+
+    private fun logLibraryEntryStage(stage: String) {
+        Log.i("A02A04LibraryEntry", stage)
     }
 
     private fun <T : android.app.Activity> awaitResumedActivity(type: Class<T>): T {

@@ -1,11 +1,16 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListPrefetchScope
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.layout.NestedPrefetchScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -32,7 +37,23 @@ import java.util.Locale
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The note library keeps mutable read and retry state in the visible rows. Compose's default
+ * lazy-list prefetcher measures an off-screen row on the platform prefetch thread, which can
+ * overlap a row update during connected tests and trip SnapshotStateObserver's thread check.
+ * The library does not contain nested lazy content that needs prefetching, so keeping prefetch
+ * disabled preserves the visible list behavior without scheduling those off-screen measurements.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private object NoteLibraryPrefetchStrategy : LazyListPrefetchStrategy {
+    override fun LazyListPrefetchScope.onScroll(delta: Float, layoutInfo: LazyListLayoutInfo) = Unit
+
+    override fun LazyListPrefetchScope.onVisibleItemsUpdated(layoutInfo: LazyListLayoutInfo) = Unit
+
+    override fun NestedPrefetchScope.onNestedPrefetch(firstVisibleItemIndex: Int) = Unit
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteLibraryScreen(
     state: NotesState, selectedId: String?, recording: RecordingState, busy: Boolean,
@@ -136,7 +157,7 @@ internal fun NoteLibraryScreen(
         }
         LazyColumn(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = d.noteDocumentMaxWidth).weight(1f).fillMaxWidth().testTag("notes-library"),
-            state = rememberLazyListState(),
+            state = rememberLazyListState(prefetchStrategy = NoteLibraryPrefetchStrategy),
             contentPadding = PaddingValues(start = d.spaceLarge, end = d.spaceLarge, bottom = d.spaceLarge),
             verticalArrangement = Arrangement.spacedBy(d.spaceMedium)
         ) {

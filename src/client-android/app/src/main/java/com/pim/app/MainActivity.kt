@@ -85,7 +85,11 @@ class MainActivity : AppCompatActivity() {
                         NotificationNavigationTarget.NotificationCenter -> Unit
                     }
                     activeNotificationId.value = null
-                    intent = Intent(intent).removeExtra(EXTRA_NOTIFICATION_OPEN_TOKEN)
+                    setIntent(
+                        Intent(this@MainActivity.intent).apply {
+                            removeExtra(EXTRA_NOTIFICATION_OPEN_TOKEN)
+                        }
+                    )
                 },
             )
         }

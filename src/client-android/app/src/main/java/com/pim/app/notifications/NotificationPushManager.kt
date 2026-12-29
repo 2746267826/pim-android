@@ -292,7 +292,8 @@ class NotificationPushManager @Inject constructor(
             cancelAllLocalNotifications()
             return
         }
-        val active = NotificationManagerCompat.from(context).activeNotifications
+        val active = context.getSystemService(NotificationManager::class.java)
+            ?.activeNotifications.orEmpty()
             .mapNotNull { it.tag?.takeIf { tag -> tag.startsWith(NOTIFICATION_TAG_PREFIX) } }
             .map { it.removePrefix(NOTIFICATION_TAG_PREFIX) }
             .distinct()
@@ -354,7 +355,9 @@ class NotificationPushManager @Inject constructor(
             }
         val manager = NotificationManagerCompat.from(context)
         val tag = notificationTag(notification.id)
-        val alreadyVisible = manager.activeNotifications.any { it.tag == tag }
+        val alreadyVisible = context.getSystemService(NotificationManager::class.java)
+            ?.activeNotifications
+            ?.any { it.tag == tag } == true
         if (silentUpdate && !alreadyVisible) {
             return NotificationSystemPostOutcome.SILENT_UPDATE_WITHOUT_VISIBLE_NOTIFICATION
         }
@@ -444,8 +447,9 @@ class NotificationPushManager @Inject constructor(
 
     fun cancelAllLocalNotifications() {
         openTokens.clear()
-        val manager = NotificationManagerCompat.from(context)
-        val active = runCatching { manager.activeNotifications }.getOrNull() ?: return
+        val active = context.getSystemService(NotificationManager::class.java)
+            ?.let { manager -> runCatching { manager.activeNotifications }.getOrNull() }
+            ?: return
         active
             .mapNotNull { it.tag?.takeIf { tag -> tag.startsWith(NOTIFICATION_TAG_PREFIX) } }
             .forEach { tag ->

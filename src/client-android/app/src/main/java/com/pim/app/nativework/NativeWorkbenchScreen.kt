@@ -2288,8 +2288,11 @@ private fun TaskEditorDialog(
                 DateTimeField("开始时间（可空）", start, enabled = !isSaving && editorSessionCurrent) { start = it }
                 if (taskBooks.isNotEmpty()) {
                     Text("任务本", style = MaterialTheme.typography.bodySmall)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(taskBooks, key = { it.id }) { book ->
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        taskBooks.forEach { book ->
                             FilterChip(
                                 selected = selectedTaskBookId == book.id,
                                 onClick = {

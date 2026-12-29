@@ -702,7 +702,6 @@ class L04TasksNativeAcceptanceTest {
     private fun selectTaskBook(name: String) {
         compose.onNode(
             hasText(name) and hasAnyAncestor(isDialog()),
-            useUnmergedTree = true,
         ).performClick().assertIsSelected()
     }
 

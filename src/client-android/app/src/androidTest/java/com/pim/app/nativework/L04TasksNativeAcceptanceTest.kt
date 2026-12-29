@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -700,9 +699,18 @@ class L04TasksNativeAcceptanceTest {
     private fun awaitNoDialog() = compose.awaitNoDialog()
 
     private fun selectTaskBook(name: String) {
-        compose.onNode(
-            hasText(name) and hasAnyAncestor(isDialog()),
-        ).performClick().assertIsSelected()
+        val bookId = when (name) {
+            "工作任务本" -> BOOK_A
+            "生活任务本" -> BOOK_B
+            else -> error("unknown synthetic task book: $name")
+        }
+        val tag = "task-book-$bookId"
+        compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
+        awaitCondition("task book $name selected") {
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Selected) == true
+            }
+        }
     }
 
     private fun setDialogField(fieldIndexByTop: Int, value: String) =

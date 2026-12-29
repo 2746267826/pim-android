@@ -2251,9 +2251,10 @@ private fun TaskEditorDialog(
     var priority by remember(editorSession, task?.id) { mutableStateOf((task?.priority ?: DEFAULT_TASK_PRIORITY).toString()) }
     var due by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.due)) }
     var start by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.dtStart)) }
+    var selectedTaskBookId by remember(editorSession, task?.id, taskBookId) { mutableStateOf(taskBookId) }
     var validation by remember(editorSession, task?.id) { mutableStateOf<String?>(null) }
     var confirmDiscard by remember(editorSession, task?.id) { mutableStateOf(false) }
-    val dirty = taskEditorHasChanges(task, title, description, priority, due, start, taskBookId)
+    val dirty = taskEditorHasChanges(task, title, description, priority, due, start, selectedTaskBookId)
     val requestDismiss = {
         if (!isSaving) {
             if (dirty) confirmDiscard = true else onDismiss()
@@ -2290,8 +2291,11 @@ private fun TaskEditorDialog(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(taskBooks, key = { it.id }) { book ->
                             FilterChip(
-                                selected = taskBookId == book.id,
-                                onClick = { onTaskBookSelected(book.id) },
+                                selected = selectedTaskBookId == book.id,
+                                onClick = {
+                                    selectedTaskBookId = book.id
+                                    onTaskBookSelected(book.id)
+                                },
                                 enabled = !isSaving && editorSessionCurrent,
                                 label = { Text(book.name) }
                             )
@@ -2328,7 +2332,7 @@ private fun TaskEditorDialog(
                             priority = parsedPriority,
                             due = if (due == toDateTimeInput(task?.due)) task?.due else parsedDue,
                             dtStart = if (start == toDateTimeInput(task?.dtStart)) task?.dtStart else parsedStart,
-                            taskBookId = taskBookId,
+                            taskBookId = selectedTaskBookId,
                         )
                     )
                 }

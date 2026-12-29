@@ -1371,19 +1371,25 @@ class A02A04AcceptanceRedTest {
             .joinToString("") { "%02x".format(it) }
 
     private fun installSyntheticSearchServer(dispatcher: Dispatcher) {
+        logLibraryEntryStage("synthetic-session-dependencies-start")
         val deps = EntryPointAccessors.fromApplication(context, SyncDepsEntryPoint::class.java)
         val settings = deps.serverSettingsStore()
         val tokens = deps.tokenManager()
+        logLibraryEntryStage("synthetic-session-dependencies-ready")
         val server = MockWebServer()
         server.dispatcher = dispatcher
+        logLibraryEntryStage("synthetic-session-server-start")
         server.start()
+        logLibraryEntryStage("synthetic-session-server-started")
         searchMock = server
         oldBaseUrl = settings.getBaseUrl()
         oldSearchSession = tokens.snapshot()
         searchSettings = settings
         searchTokens = tokens
+        logLibraryEntryStage("synthetic-session-previous-state-saved")
         val baseUrl = server.url("/api/v1/").toString()
         settings.setBaseUrl(baseUrl)
+        logLibraryEntryStage("synthetic-session-server-selected")
         check(
             tokens.saveTokens(
                 accessToken = SEARCH_TOKEN,
@@ -1394,9 +1400,7 @@ class A02A04AcceptanceRedTest {
                 ownerName = "合成搜索账号",
             ),
         ) { "合成搜索账号未能写入隔离会话" }
-        // 真实列表可能仍在显示旧会话的云端结果，切到合成会话后重新载入列表状态。
-        runBlocking { notes.reload() }
-        compose.waitForIdle()
+        logLibraryEntryStage("synthetic-session-account-saved")
     }
 
     private fun restoreSyntheticSearchSession() {

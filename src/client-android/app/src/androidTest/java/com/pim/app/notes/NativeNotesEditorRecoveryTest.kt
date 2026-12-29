@@ -222,13 +222,15 @@ class NativeNotesEditorRecoveryTest {
 
     private fun create(blocks: List<JsonObject>) {
         compose.waitUntil(15_000) { model.notes.state.value.loaded && model.materials.state.value.loaded }
-        val selectedId = model.selectedId.value
-            ?.takeIf { it in model.notes.state.value.documents }
         var createdId: String? = null
-        if (selectedId == null) compose.runOnUiThread { createdId = model.create() }
-        val id = selectedId ?: checkNotNull(createdId) { "A local note must be created for editor recovery" }
+        compose.runOnUiThread { createdId = model.create() }
+        val id = checkNotNull(createdId) { "A local note must be created for editor recovery" }
         compose.waitUntil(5000) { model.selectedId.value == id }
         compose.runOnUiThread { model.notes.update(id) { it.withBlocks(blocks) } }
+        compose.waitUntil(15_000) {
+            model.notes.state.value.savedRevisions[id] ==
+                model.notes.state.value.documents[id]?.revision
+        }
         closeSoftKeyboard()
     }
     private fun startRecording() {

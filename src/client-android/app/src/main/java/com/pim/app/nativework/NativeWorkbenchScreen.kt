@@ -2297,7 +2297,8 @@ private fun TaskEditorDialog(
                                     onTaskBookSelected(book.id)
                                 },
                                 enabled = !isSaving && editorSessionCurrent,
-                                label = { Text(book.name) }
+                                label = { Text(book.name) },
+                                modifier = Modifier.testTag("task-book-${book.id}"),
                             )
                         }
                     }

@@ -705,6 +705,10 @@ class L04TasksNativeAcceptanceTest {
             else -> error("unknown synthetic task book: $name")
         }
         val tag = "task-book-$bookId"
+        compose.onNodeWithTag("native-task-editor-content")
+            .performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("task-book-row")
+            .performScrollToNode(hasTestTag(tag))
         compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
         awaitCondition("task book $name selected") {
             compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->

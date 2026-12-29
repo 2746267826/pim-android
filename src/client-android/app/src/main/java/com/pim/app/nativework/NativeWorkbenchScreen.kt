@@ -2291,7 +2291,9 @@ private fun TaskEditorDialog(
                 if (taskBooks.isNotEmpty()) {
                     Text("任务本", style = MaterialTheme.typography.bodySmall)
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .testTag("task-book-row"),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         taskBooks.forEach { book ->

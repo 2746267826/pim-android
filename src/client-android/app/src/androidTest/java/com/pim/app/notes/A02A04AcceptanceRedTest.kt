@@ -149,8 +149,10 @@ class A02A04AcceptanceRedTest {
             compose.waitUntil(10_000) { !recordings.state.value.active }
         }
         logSearchReturnStage("cleanup-recording-state-settled")
-        finishAppActivities()
-        logSearchReturnStage("cleanup-app-activities-finished")
+        finishNoteEditorActivities()
+        logSearchReturnStage("cleanup-note-editor-activities-finished")
+        closeFullTextSearchPanel()
+        logSearchReturnStage("cleanup-search-panel-closed")
         restoreSyntheticSearchSession()
         logSearchReturnStage("cleanup-search-session-restored")
         restoredWritable.forEach { it.setWritable(true, true); it.setReadable(true, false) }
@@ -169,17 +171,27 @@ class A02A04AcceptanceRedTest {
         logSearchReturnStage("cleanup-notes-reloaded")
     }
 
-    private fun finishAppActivities() {
+    private fun finishNoteEditorActivities() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val lifecycleMonitor = ActivityLifecycleMonitorRegistry.getInstance()
             Stage.values()
+                .filterNot { stage -> stage == Stage.DESTROYED }
                 .flatMap { stage -> lifecycleMonitor.getActivitiesInStage(stage) }
-                .filter { activity -> activity.applicationContext.packageName == context.packageName }
+                .filterIsInstance<NativeNotesActivity>()
                 .distinct()
                 .forEach { activity -> activity.finish() }
         }
         instrumentation.waitForIdleSync()
+    }
+
+    private fun closeFullTextSearchPanel() {
+        val closeButton = hasTestTag("note-fulltext-search-close") and hasClickAction()
+        val closeButtons = compose.onAllNodes(closeButton)
+        if (closeButtons.fetchSemanticsNodes().isNotEmpty()) {
+            closeButtons[0].performClick()
+            compose.waitForIdle()
+        }
     }
 
     // --- A02-01 / A02-02 双时间与两种排序 -----------------------------------------------------

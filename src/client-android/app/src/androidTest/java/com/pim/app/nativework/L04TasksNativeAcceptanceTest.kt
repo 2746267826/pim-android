@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -699,8 +700,10 @@ class L04TasksNativeAcceptanceTest {
     private fun awaitNoDialog() = compose.awaitNoDialog()
 
     private fun selectTaskBook(name: String) {
-        val dialogChoice = compose.onAllNodesWithText(name, useUnmergedTree = true)
-            .filter(hasAnyAncestor(isDialog()))
+        val dialogChoice = compose.onAllNodes(
+            hasText(name) and hasAnyAncestor(isDialog()),
+            useUnmergedTree = true,
+        )
         dialogChoice.assertCountEquals(1)
         dialogChoice.onFirst().performClick().assertIsSelected()
     }

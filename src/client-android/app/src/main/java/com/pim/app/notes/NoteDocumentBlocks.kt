@@ -1,10 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import coil.compose.AsyncImagePainter
-import coil.compose.rememberAsyncImagePainter
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -103,6 +100,7 @@ internal fun PhotoBlockView(
             }
             value = request?.let(BodyPhotoRequestState::Ready) ?: BodyPhotoRequestState.Failed
         }
+        var imageFailed by remember(requestState, retryGeneration) { mutableStateOf(false) }
         val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
             .clip(MaterialTheme.shapes.medium)
             .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
@@ -114,40 +112,21 @@ internal fun PhotoBlockView(
                 BodyPhotoFailureNotice(testTag) { retryGeneration++ }
             }
             is BodyPhotoRequestState.Ready -> {
-                var painterState by remember(current.request) {
-                    mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
-                }
-                val painter = rememberAsyncImagePainter(
-                    model = current.request,
-                    imageLoader = bodyPhotoLoader.imageLoader,
-                    onState = { painterState = it },
-                )
-                Box(modifier = imageModifier) {
-                    Image(
-                        painter = painter,
-                        contentDescription = if (painterState is AsyncImagePainter.State.Success) {
-                            "笔记照片"
-                        } else {
-                            null
-                        },
-                        modifier = if (painterState is AsyncImagePainter.State.Success) {
-                            Modifier.fillMaxWidth()
-                        } else {
-                            Modifier.size(1.dp)
-                        },
+                if (imageFailed) {
+                    BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+                } else {
+                    AsyncImage(
+                        model = current.request,
+                        imageLoader = bodyPhotoLoader.imageLoader,
+                        contentDescription = "笔记照片",
+                        modifier = imageModifier,
                         contentScale = ContentScale.Fit,
+                        onState = { state ->
+                            if (state is coil.compose.AsyncImagePainter.State.Error) {
+                                imageFailed = true
+                            }
+                        },
                     )
-                    when (painterState) {
-                        is AsyncImagePainter.State.Success -> Unit
-                        is AsyncImagePainter.State.Error -> BodyPhotoFailureNotice(testTag) {
-                            retryGeneration++
-                        }
-                        else -> Text(
-                            "照片正在加载",
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                 }
             }
         }

@@ -135,8 +135,9 @@ class O03VisualComponentContractTest {
         assertContains(workspace, "Spacer(Modifier.width(hingeGap))")
 
         val bodyPhoto = mainFile("java/com/pim/app/notes/NoteDocumentBlocks.kt").readText()
-        assertContains(bodyPhoto, "rememberAsyncImagePainter")
-        assertContains(bodyPhoto, "onState = { painterState = it }")
+        assertContains(bodyPhoto, "AsyncImage(")
+        assertContains(bodyPhoto, "onState = { state ->")
+        assertContains(bodyPhoto, "imageFailed = true")
         assertContains(bodyPhoto, "resolveRemoteUrl")
         assertContains(bodyPhoto, "collectAsState()")
         assertContains(bodyPhoto, "sessionGeneration, serverBinding)")

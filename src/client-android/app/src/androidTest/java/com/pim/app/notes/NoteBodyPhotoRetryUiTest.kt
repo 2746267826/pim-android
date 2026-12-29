@@ -41,7 +41,7 @@ class NoteBodyPhotoRetryUiTest {
                 PhotoBlockView(
                     localFile = null,
                     remoteFileId = "remote-photo-id",
-                    contentIdentity = "photo-sha",
+                    contentIdentity = "missing-photo-${missingPhoto.name}",
                     bodyPhotoLoader = bodyPhotoSource,
                     motion = PimMotionSettings(enabled = false, durationScale = 0f),
                     testTag = "note-photo-retry-test",

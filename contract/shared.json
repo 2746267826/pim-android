@@ -175,23 +175,6 @@
         ],
         "type": "object"
       },
-      "NativeNoteFolderPathSegmentDto": {
-        "additionalProperties": false,
-        "properties": {
-          "folderId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "folderId",
-          "name"
-        ],
-        "type": "object"
-      },
       "OperationConfirmationDto": {
         "additionalProperties": false,
         "properties": {

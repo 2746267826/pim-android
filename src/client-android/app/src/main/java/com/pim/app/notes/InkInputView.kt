@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.view.MotionEvent
 import android.view.View
@@ -23,6 +24,16 @@ class InkInputView(context: Context) : View(context) {
     private var gestureWidth = INK_WIDTH_MEDIUM
 
     init { contentDescription = "手写画布"; isFocusable = true; setLayerType(LAYER_TYPE_SOFTWARE, null) }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Appearance changes are dispatched to the existing view tree so the note
+        // editor can keep its Activity and in-progress input. A software-layer
+        // canvas must still be invalidated explicitly after that dispatch because
+        // its cached display list may otherwise remain empty until the next input.
+        invalidate()
+        postInvalidateOnAnimation()
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)

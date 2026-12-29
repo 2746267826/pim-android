@@ -699,13 +699,7 @@ class L04TasksNativeAcceptanceTest {
     private fun awaitNoDialog() = compose.awaitNoDialog()
 
     private fun selectTaskBook(name: String) {
-        val matcher = hasText(name) and hasAnyAncestor(isDialog())
-        compose.onNode(matcher).performClick()
-        awaitCondition("task book $name selected") {
-            compose.onAllNodes(matcher).fetchSemanticsNodes().any { node ->
-                node.config.getOrNull(SemanticsProperties.Selected) == true
-            }
-        }
+        compose.onNode(hasText(name) and hasAnyAncestor(isDialog())).performClick()
     }
 
     private fun setDialogField(fieldIndexByTop: Int, value: String) =

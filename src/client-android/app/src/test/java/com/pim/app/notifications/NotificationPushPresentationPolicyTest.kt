@@ -117,7 +117,13 @@ class NotificationPushPresentationPolicyTest {
     @Test
     fun knownCategoryPreferencesUseServerValuesAndUnknownCategoriesStayClosed() {
         val preferences = preferences(
-            categories = mapOf("notes.summary_ready" to false),
+            categories = mapOf(
+                "notes.summary_ready" to false,
+                "notes.organizing_review" to true,
+                "notes.transcription_attention" to true,
+                "uploads.attention_digest" to true,
+                "calendar.reminder_due" to true,
+            ),
             noteDerivedCompleted = true,
             noteTranscriptionCompleted = true,
             calendarReminder = true

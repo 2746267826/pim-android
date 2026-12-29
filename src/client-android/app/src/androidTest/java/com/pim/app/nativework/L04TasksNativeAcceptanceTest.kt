@@ -220,8 +220,7 @@ class L04TasksNativeAcceptanceTest {
         assertEquals("invalid priority must not trigger a POST", 0, taskCreatePosts().size)
         assertEquals("10", dialogFieldText(PRIORITY_FIELD))
         setDialogField(PRIORITY_FIELD, "1")
-        compose.onNodeWithText("工作任务本").performClick()
-        compose.onNodeWithText("工作任务本").assertIsSelected()
+        selectTaskBook("工作任务本")
         compose.onNodeWithText("保存").performClick()
 
         awaitTextDisplayed("任务已创建")
@@ -292,7 +291,7 @@ class L04TasksNativeAcceptanceTest {
         setDialogField(TITLE_FIELD, "设计任务页已修订")
         setDialogField(DESCRIPTION_FIELD, "修订后的设计说明")
         assertEquals("4", dialogFieldText(PRIORITY_FIELD))
-        compose.onNodeWithText("生活任务本").performClick()
+        selectTaskBook("生活任务本")
         compose.onNodeWithText("保存").performClick()
 
         awaitTextDisplayed("任务已保存")
@@ -503,8 +502,7 @@ class L04TasksNativeAcceptanceTest {
         setDialogField(TITLE_FIELD, "重试后保存的任务")
         setDialogField(DESCRIPTION_FIELD, "故障恢复描述")
         setDialogField(PRIORITY_FIELD, "4")
-        compose.onNodeWithText("生活任务本").performClick()
-        compose.onNodeWithText("生活任务本").assertIsSelected()
+        selectTaskBook("生活任务本")
 
         failNextSave.set(true)
         compose.onNodeWithText("保存").performClick()
@@ -699,6 +697,13 @@ class L04TasksNativeAcceptanceTest {
     private fun awaitDialogOpen() = compose.awaitDialogOpen()
 
     private fun awaitNoDialog() = compose.awaitNoDialog()
+
+    private fun selectTaskBook(name: String) {
+        val dialogChoice = compose.onAllNodesWithText(name, useUnmergedTree = true)
+            .filter(hasAnyAncestor(isDialog()))
+        dialogChoice.assertCountEquals(1)
+        dialogChoice.onFirst().performClick().assertIsSelected()
+    }
 
     private fun setDialogField(fieldIndexByTop: Int, value: String) =
         compose.setDialogField(fieldIndexByTop, value)

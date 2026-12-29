@@ -52,14 +52,18 @@ class NativeNotesEditorRecoveryTest {
         }
         val anchor = checkNotNull(model.editorInsertion(noteId))
 
+        closeSoftKeyboard()
+        compose.waitForIdle()
         compose.activityRule.scenario.recreate()
         compose.waitUntil(15_000) {
-            model.notes.state.value.loaded && model.selectedId.value == noteId &&
-                compose.onAllNodesWithTag("rich-markdown-$firstBlockId").fetchSemanticsNodes().isNotEmpty() &&
-                model.editorInsertion(noteId) == anchor
+            model.notes.state.value.loaded && noteId in model.notes.state.value.documents &&
+                model.selectedId.value == noteId
         }
+        ready(firstBlockId)
 
-        assertEquals(anchor, model.editorInsertion(noteId))
+        var restoredAnchor: NoteInsertion? = null
+        compose.runOnUiThread { restoredAnchor = model.editorInsertion(noteId) }
+        assertEquals("The restored insertion anchor should remain attached to the focused block", anchor, restoredAnchor)
         assertEquals(noteId, model.selectedId.value)
     }
 

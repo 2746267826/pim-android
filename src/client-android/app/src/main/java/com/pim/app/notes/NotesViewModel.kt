@@ -54,10 +54,10 @@ class NotesViewModel @Inject constructor(
     @Synchronized
     fun retainEditorInsertion(noteId: String, anchor: NoteInsertion?) {
         require(validNoteId(noteId))
-        if (anchor == null) {
-            if (retainedEditorInsertion?.first == noteId) retainedEditorInsertion = null
-            return
-        }
+        // A retiring or newly recreated editor can report no selected block while the old
+        // coordinator is still being saved. Keep the last validated anchor until a replacement
+        // snapshot arrives. NoteEditorCoordinator checks expectedText before using it.
+        if (anchor == null) return
         anchor.validate()
         retainedEditorInsertion = noteId to anchor
     }

@@ -2265,7 +2265,9 @@ private fun TaskEditorDialog(
         title = { Text(if (task == null) "新建任务" else "编辑任务") },
         text = {
             Column(
-                Modifier.verticalScroll(rememberScrollState()),
+                Modifier
+                    .testTag("native-task-editor-content")
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(title, { title = it }, label = { Text("标题") }, singleLine = true, enabled = !isSaving && editorSessionCurrent)

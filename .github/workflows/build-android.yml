@@ -159,14 +159,24 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_FILE 未设置 —— 以未签名方式构建（仅验证代码）。"
             unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
           fi
-          ./gradlew :app:testDebugUnitTest --no-daemon &
+          UNIT_TEST_LOG="$RUNNER_TEMP/testDebugUnitTest.log"
+          ./gradlew :app:testDebugUnitTest --no-daemon >"$UNIT_TEST_LOG" 2>&1 &
           PID1=$!
           ./gradlew assembleRelease --no-daemon &
           PID2=$!
-          STATUS=0
-          wait $PID1 || STATUS=$?
-          wait $PID2 || STATUS=$?
-          exit $STATUS
+          UNIT_TEST_STATUS=0
+          RELEASE_STATUS=0
+          wait $PID1 || UNIT_TEST_STATUS=$?
+          wait $PID2 || RELEASE_STATUS=$?
+          if [ "$UNIT_TEST_STATUS" -ne 0 ]; then
+            echo "::group::testDebugUnitTest failure output"
+            tail -n 250 "$UNIT_TEST_LOG"
+            echo "::endgroup::"
+          fi
+          if [ "$UNIT_TEST_STATUS" -ne 0 ]; then
+            exit "$UNIT_TEST_STATUS"
+          fi
+          exit "$RELEASE_STATUS"
 
       - name: Stage APK
         run: |

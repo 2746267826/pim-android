@@ -700,12 +700,10 @@ class L04TasksNativeAcceptanceTest {
     private fun awaitNoDialog() = compose.awaitNoDialog()
 
     private fun selectTaskBook(name: String) {
-        val dialogChoice = compose.onAllNodes(
+        compose.onNode(
             hasText(name) and hasAnyAncestor(isDialog()),
             useUnmergedTree = true,
-        )
-        dialogChoice.assertCountEquals(1)
-        dialogChoice.onFirst().performClick().assertIsSelected()
+        ).performClick().assertIsSelected()
     }
 
     private fun setDialogField(fieldIndexByTop: Int, value: String) =

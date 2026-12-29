@@ -447,8 +447,8 @@ class NotificationPushManager @Inject constructor(
 
     fun cancelAllLocalNotifications() {
         openTokens.clear()
-        val active = context.getSystemService(NotificationManager::class.java)
-            ?.let { manager -> runCatching { manager.activeNotifications }.getOrNull() }
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val active = runCatching { manager.activeNotifications }.getOrNull()
             ?: return
         active
             .mapNotNull { it.tag?.takeIf { tag -> tag.startsWith(NOTIFICATION_TAG_PREFIX) } }

@@ -220,7 +220,15 @@ class TokenManager(
         return synchronized(lock) {
             try {
                 if (prefs == null) throw IllegalStateException("Secure storage is unavailable")
-                val committed = prefs!!.edit().clear().commit()
+                val committed = prefs!!.edit()
+                    .remove("access_token")
+                    .remove("refresh_token")
+                    .remove("expires_at")
+                    .remove("server_identity")
+                    .remove("owner_id")
+                    .remove("owner_name")
+                    .remove(KEY_SESSION_IDENTITY)
+                    .commit()
                 if (!committed) throw IllegalStateException("Secure token storage clear failed")
                 updateSnapshot(AuthSessionSnapshot(null))
                 true

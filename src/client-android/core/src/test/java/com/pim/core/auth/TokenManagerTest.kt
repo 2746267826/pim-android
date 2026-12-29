@@ -396,6 +396,27 @@ class TokenManagerTest {
     }
 
     @Test
+    fun clearRemovesEveryPersistedSessionField() {
+        val prefs = InMemorySharedPreferences()
+        val factory = FakeSecurePreferencesFactory(prefs)
+        val manager = TokenManager(factory, nowMillis = { 1_000L })
+        assertTrue(manager.saveOwned(
+            "access-a",
+            "refresh-a",
+            4_000L,
+            "https://pim.example",
+            "11111111-1111-4111-8111-111111111111",
+            "alice",
+        ))
+        assertTrue(prefs.all.isNotEmpty())
+
+        assertTrue(manager.clear())
+
+        assertTrue(prefs.all.isEmpty())
+        assertNull(manager.snapshot().tokens)
+    }
+
+    @Test
     fun clearFailureClearsInMemoryState() {
         val delegate = InMemorySharedPreferences()
         val failingClear = CommittingSharedPreferences(delegate, succeeds = true) { false }

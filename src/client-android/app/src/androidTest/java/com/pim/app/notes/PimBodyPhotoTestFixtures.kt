@@ -8,8 +8,11 @@ import com.pim.app.files.PimBodyPhotoCacheIdentity
 import com.pim.app.files.PimBodyPhotoSource
 import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.core.settings.ServerBindingSnapshot
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+private val nextTestPimBodyPhotoAccount = AtomicLong()
 
 private val testPimBodyPhotoImageLoader by lazy {
     ImageLoader.Builder(ApplicationProvider.getApplicationContext<Context>()).build()
@@ -18,6 +21,7 @@ private val testPimBodyPhotoImageLoader by lazy {
 internal class TestPimBodyPhotoSource(
     private val remoteUrl: suspend (String, PimBodyPhotoCacheIdentity) -> String,
 ) : PimBodyPhotoSource {
+    private val testAccountIdentity = "android-ui-test-${nextTestPimBodyPhotoAccount.incrementAndGet()}"
     private val sessionChanges = MutableStateFlow(0L)
     private val serverChanges = MutableStateFlow<ServerBindingSnapshot?>(null)
 
@@ -33,7 +37,7 @@ internal class TestPimBodyPhotoSource(
         displayPurpose: String,
     ) = PimBodyPhotoCacheIdentity(
         environment = serverChanges.value?.identity ?: "https://pim-test.invalid",
-        account = "android-ui-test-${sessionChanges.value}",
+        account = "$testAccountIdentity-${sessionChanges.value}",
         contentIdentity = contentIdentity,
         displayPurpose = displayPurpose,
     )

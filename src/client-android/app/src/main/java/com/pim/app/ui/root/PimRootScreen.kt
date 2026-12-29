@@ -36,6 +36,7 @@ import com.pim.app.ui.theme.PimAppTheme
 import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.today.TodayScreen
 import com.pim.app.ui.tracks.TracksScreen
+import com.pim.core.contract.NotificationDto
 
 @Composable
 fun PimRootScreen(
@@ -43,6 +44,8 @@ fun PimRootScreen(
     appearance: AppearanceMode = AppearanceMode.FollowSystem,
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
+    initialNotificationId: String? = null,
+    onOpenNotification: (NotificationDto) -> Unit = {},
 ) {
     var selected by rememberSaveable(initialDestination.name) { mutableStateOf(initialDestination) }
     var savedTracksUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -132,6 +135,8 @@ fun PimRootScreen(
                     appearance = appearance,
                     appearanceSaveError = appearanceSaveError,
                     onAppearanceChange = onAppearanceChange,
+                    initialNotificationId = initialNotificationId,
+                    onOpenNotification = onOpenNotification,
                 )
             }
             }

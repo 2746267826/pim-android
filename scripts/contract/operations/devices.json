@@ -19,6 +19,61 @@
       "apiService": "sendEndpointNotificationAction",
       "method": "POST",
       "path": "/api/v1/endpoints/{deviceId}/notification-actions"
+    },
+    {
+      "apiService": "getNotifications",
+      "method": "GET",
+      "path": "/api/v1/notifications"
+    },
+    {
+      "apiService": "getNotificationCapabilities",
+      "method": "GET",
+      "path": "/api/v1/notifications/capabilities"
+    },
+    {
+      "apiService": "getNotificationPreferences",
+      "method": "GET",
+      "path": "/api/v1/notifications/preferences"
+    },
+    {
+      "apiService": "updateNotificationPreferences",
+      "method": "PUT",
+      "path": "/api/v1/notifications/preferences"
+    },
+    {
+      "apiService": "markAllNotificationsRead",
+      "method": "POST",
+      "path": "/api/v1/notifications/read-all"
+    },
+    {
+      "apiService": "upsertNotificationSubscription",
+      "method": "POST",
+      "path": "/api/v1/notifications/subscriptions"
+    },
+    {
+      "apiService": "revokeCurrentNotificationSubscription",
+      "method": "POST",
+      "path": "/api/v1/notifications/subscriptions/revoke-current"
+    },
+    {
+      "apiService": "getNotification",
+      "method": "GET",
+      "path": "/api/v1/notifications/{id}"
+    },
+    {
+      "apiService": "markNotificationClicked",
+      "method": "POST",
+      "path": "/api/v1/notifications/{id}/clicked"
+    },
+    {
+      "apiService": "dismissNotification",
+      "method": "POST",
+      "path": "/api/v1/notifications/{id}/dismiss"
+    },
+    {
+      "apiService": "markNotificationRead",
+      "method": "POST",
+      "path": "/api/v1/notifications/{id}/read"
     }
   ],
   "schemaVersion": 1

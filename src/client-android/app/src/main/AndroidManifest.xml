@@ -87,6 +87,18 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notifications.NotificationDismissReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".notifications.PimFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <receiver
             android:name=".notes.QuickNoteWidgetProvider"
             android:exported="false"
             android:label="@string/quick_note_label">

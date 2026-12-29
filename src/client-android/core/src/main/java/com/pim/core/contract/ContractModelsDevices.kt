@@ -11,12 +11,16 @@ data class ClientShellLatestResponse(
     val androidVersion: String? = null,
     val checkedAt: String? = null,
     val error: String? = null,
-    val shellAndroidUrl: String? = null,
-    val shellAndroidVersion: String? = null,
-    val shellWindowsUrl: String? = null,
-    val shellWindowsVersion: String? = null,
     val windowsUrl: String? = null,
     val windowsVersion: String? = null,
+)
+
+@Serializable
+data class CreateNotificationSubscriptionRequest(
+    val channel: String,
+    val deviceId: String,
+    val endpoint: String,
+    val keys: NotificationSubscriptionKeysDto? = null,
 )
 
 @Serializable
@@ -128,4 +132,213 @@ data class EndpointStatusDtoApiResponse(
     val data: EndpointStatusDto? = null,
     val message: String,
     val timestamp: String,
+)
+
+@Serializable
+data class NotificationCapabilitiesDto(
+    val eventTypes: List<String>,
+    val fcmConfigured: Boolean,
+    val sseEnabled: Boolean,
+    val webPushConfigured: Boolean,
+    val webPushPublicKey: String? = null,
+    val wnsConfigured: Boolean,
+)
+
+@Serializable
+data class NotificationCapabilitiesDtoApiResponse(
+    val code: Int,
+    val data: NotificationCapabilitiesDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationClickedResponse(
+    val clickedAt: String,
+    val deviceId: String,
+    val id: String,
+)
+
+@Serializable
+data class NotificationClickedResponseApiResponse(
+    val code: Int,
+    val data: NotificationClickedResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationDismissResponse(
+    val deviceId: String,
+    val dismissedAt: String,
+    val id: String,
+)
+
+@Serializable
+data class NotificationDismissResponseApiResponse(
+    val code: Int,
+    val data: NotificationDismissResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationDndWindowDto(
+    val dayOfWeek: Int,
+    val end: String,
+    val start: String,
+)
+
+@Serializable
+data class NotificationDto(
+    val body: String,
+    val categoryKey: String? = null,
+    val createdAt: String,
+    val cursor: Long,
+    val detailUrl: String? = null,
+    val id: String,
+    val isDeviceSuppressed: Boolean? = null,
+    val isDismissed: Boolean? = null,
+    val isInvalidated: Boolean? = null,
+    val isRead: Boolean,
+    val readAt: String? = null,
+    val resolvedAt: String? = null,
+    val sourceNoteId: String? = null,
+    val sourceObjectId: String? = null,
+    val sourceRunId: String? = null,
+    val sourceVersionId: String? = null,
+    val title: String,
+    val type: String,
+)
+
+@Serializable
+data class NotificationDtoApiResponse(
+    val code: Int,
+    val data: NotificationDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationListResponse(
+    val items: List<NotificationDto>,
+    val unreadCount: Int,
+)
+
+@Serializable
+data class NotificationListResponseApiResponse(
+    val code: Int,
+    val data: NotificationListResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationPreferenceDto(
+    val calendarReminder: Boolean,
+    val categories: Map<String, Boolean>? = null,
+    val deviceId: String? = null,
+    val dndSchedule: List<NotificationDndWindowDto>? = null,
+    val inAppEnabled: Boolean,
+    val noteDerivedCompleted: Boolean,
+    val noteTranscriptionCompleted: Boolean,
+    val pushEnabled: Boolean,
+    val systemPermissionGranted: Boolean? = null,
+    val taskCompleted: Boolean,
+    val timeZoneId: String? = null,
+    val updatedAt: String,
+)
+
+@Serializable
+data class NotificationPreferenceDtoApiResponse(
+    val code: Int,
+    val data: NotificationPreferenceDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationReadAllResponse(
+    val updated: Int,
+)
+
+@Serializable
+data class NotificationReadAllResponseApiResponse(
+    val code: Int,
+    val data: NotificationReadAllResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationReadResponse(
+    val id: String,
+    val readAt: String? = null,
+)
+
+@Serializable
+data class NotificationReadResponseApiResponse(
+    val code: Int,
+    val data: NotificationReadResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationSubscriptionDto(
+    val channel: String,
+    val createdAt: String,
+    val deviceId: String,
+    val endpointHost: String,
+    val id: String,
+    val lastSeenAt: String? = null,
+    val revokedAt: String? = null,
+    val status: String,
+)
+
+@Serializable
+data class NotificationSubscriptionDtoApiResponse(
+    val code: Int,
+    val data: NotificationSubscriptionDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NotificationSubscriptionKeysDto(
+    val auth: String,
+    val p256Dh: String,
+)
+
+@Serializable
+data class NotificationSubscriptionRevokeResponse(
+    val revoked: Int,
+)
+
+@Serializable
+data class NotificationSubscriptionRevokeResponseApiResponse(
+    val code: Int,
+    val data: NotificationSubscriptionRevokeResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class RevokeCurrentNotificationSubscriptionRequest(
+    val deviceId: String? = null,
+    val endpoint: String? = null,
+)
+
+@Serializable
+data class UpdateNotificationPreferencesRequest(
+    val calendarReminder: Boolean? = null,
+    val categories: Map<String, Boolean>? = null,
+    val dndSchedule: List<NotificationDndWindowDto>? = null,
+    val inAppEnabled: Boolean? = null,
+    val noteDerivedCompleted: Boolean? = null,
+    val noteTranscriptionCompleted: Boolean? = null,
+    val pushEnabled: Boolean? = null,
+    val systemPermissionGranted: Boolean? = null,
+    val taskCompleted: Boolean? = null,
+    val timeZoneId: String? = null,
 )

@@ -159,6 +159,26 @@ class Q08HostSessionBridgeTest {
     }
 
     @Test
+    fun `page logout attempts device subscription revoke while the authenticated session exists`() = runBlocking {
+        val store = TestSessionStore()
+        store.save(ACCESS, REFRESH, FAR_FUTURE, origin)
+        var revokeSawAuthenticatedSession = false
+        val bridge = bridge(store, beforeLogout = {
+            revokeSawAuthenticatedSession = store.snapshot().tokens != null
+        })
+        bridge.handleMessage(LEGAL_PAGE_READY, origin, true)
+
+        bridge.handleMessage(
+            """{"v":1,"type":"page.logout","requestId":"req-logout-revoke"}""",
+            origin,
+            true,
+        )
+
+        assertTrue(revokeSawAuthenticatedSession)
+        assertNull(store.snapshot().tokens)
+    }
+
+    @Test
     fun `host frames from another origin are rejected before any session read`() = runBlocking {
         val store = TestSessionStore()
         store.save(ACCESS, REFRESH, FAR_FUTURE, origin)
@@ -374,6 +394,7 @@ class Q08HostSessionBridgeTest {
         refresh: suspend (String, String) -> AuthRefreshResult = { _, _ ->
             AuthRefreshResult.Rejected
         },
+        beforeLogout: (suspend () -> Unit)? = null,
     ): AndroidWebMessageBridge {
         val settings = ServerSettingsStore(context, store)
         settings.setBaseUrl(serverUrl)
@@ -386,6 +407,7 @@ class Q08HostSessionBridgeTest {
                 refreshOperation = AuthRefreshOperation { token, identity -> refresh(token, identity) },
                 nowMillis = { 0L },
             ),
+            beforeLogout = beforeLogout,
         )
     }
 

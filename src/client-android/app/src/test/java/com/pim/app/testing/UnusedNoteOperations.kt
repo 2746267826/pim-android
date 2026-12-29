@@ -52,6 +52,10 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getTaskBooks(): TaskBookDtoIReadOnlyListApiResponse = error("Unexpected task-book read")
     override suspend fun createTaskBook(request: CreateTaskBookRequest): TaskBookDtoApiResponse = error("Unexpected task-book create")
     override suspend fun getManagedDevices(sortBy: String?): DeviceListDtoIReadOnlyListApiResponse = error("Unexpected device list")
+    override suspend fun dismissNotification(
+        id: String,
+        deviceId: String,
+    ): NotificationDismissResponseApiResponse = error("Unexpected notification dismiss")
     override suspend fun getPcDetail(
         dateFrom: String?,
         dateTo: String?,

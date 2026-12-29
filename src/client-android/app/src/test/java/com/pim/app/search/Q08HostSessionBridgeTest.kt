@@ -391,10 +391,10 @@ class Q08HostSessionBridgeTest {
 
     private fun bridge(
         store: TestSessionStore,
+        beforeLogout: (suspend () -> Unit)? = null,
         refresh: suspend (String, String) -> AuthRefreshResult = { _, _ ->
             AuthRefreshResult.Rejected
         },
-        beforeLogout: (suspend () -> Unit)? = null,
     ): AndroidWebMessageBridge {
         val settings = ServerSettingsStore(context, store)
         settings.setBaseUrl(serverUrl)

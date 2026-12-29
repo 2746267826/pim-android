@@ -355,7 +355,7 @@ internal fun NativeNotesScreen(
                         workspaceWindowLeftPx = coordinates.positionInWindow().x
                     },
                 ) {
-                    val wide = adaptive.usesTwoPanes
+                    val wide = adaptive.usesTwoPanes && maxWidth >= 1000.dp
                     val hingePlacement = adaptive.verticalHingePlacement(maxWidth, density, workspaceWindowLeftPx)
                         .takeIf { wide }
                     val hingeGap = hingePlacement?.gap ?: 0.dp

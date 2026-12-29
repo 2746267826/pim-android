@@ -30,12 +30,10 @@ class NoteBodyPhotoRetryUiTest {
 
     @Test
     fun retryRepeatsRemoteResolutionAfterCoilFailure() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
         val resolutions = AtomicInteger()
-        val missingPhoto = File(context.cacheDir, "o03-missing-${System.nanoTime()}-body-photo.png")
         val bodyPhotoSource = testPimBodyPhotoSource { _, _ ->
             resolutions.incrementAndGet()
-            missingPhoto.toURI().toString()
+            "pim-ui-test://unavailable-photo"
         }
 
         compose.setContent {

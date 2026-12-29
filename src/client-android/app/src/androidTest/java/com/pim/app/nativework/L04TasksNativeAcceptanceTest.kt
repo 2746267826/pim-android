@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -220,6 +221,7 @@ class L04TasksNativeAcceptanceTest {
         assertEquals("10", dialogFieldText(PRIORITY_FIELD))
         setDialogField(PRIORITY_FIELD, "1")
         compose.onNodeWithText("工作任务本").performClick()
+        compose.onNodeWithText("工作任务本").assertIsSelected()
         compose.onNodeWithText("保存").performClick()
 
         awaitTextDisplayed("任务已创建")
@@ -502,6 +504,7 @@ class L04TasksNativeAcceptanceTest {
         setDialogField(DESCRIPTION_FIELD, "故障恢复描述")
         setDialogField(PRIORITY_FIELD, "4")
         compose.onNodeWithText("生活任务本").performClick()
+        compose.onNodeWithText("生活任务本").assertIsSelected()
 
         failNextSave.set(true)
         compose.onNodeWithText("保存").performClick()

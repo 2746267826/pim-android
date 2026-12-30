@@ -15,6 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Description
@@ -48,22 +55,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pim.app.recording.RecordingSession
+import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.app.ui.theme.PimTheme
 
 @Composable
 internal fun NoteWorkspaceSidebar(
     width: Dp,
     availableWidth: Dp,
+    maximumWidth: Dp = NoteWorkspaceLayoutPolicy.MAX_WIDTH_DP.dp,
     mode: NoteWorkspaceSidebarMode,
     onModeChange: (NoteWorkspaceSidebarMode) -> Unit,
     allowModeChange: Boolean = true,
     onWidthChange: (Dp) -> Unit,
     onResetWidth: () -> Unit,
     onCollapse: () -> Unit,
-    content: @Composable () -> Unit,
+    motion: PimMotionSettings,
+    content: @Composable (NoteWorkspaceSidebarMode) -> Unit,
 ) {
     val maximum = minOf(
         NoteWorkspaceLayoutPolicy.MAX_WIDTH_DP.dp,
+        maximumWidth,
         availableWidth * 0.45f,
         availableWidth - NoteWorkspaceLayoutPolicy.MIN_EDITOR_WIDTH_DP.dp,
     ).coerceAtLeast(NoteWorkspaceLayoutPolicy.MIN_WIDTH_DP.dp)
@@ -99,7 +110,21 @@ internal fun NoteWorkspaceSidebar(
                 }
             }
             Divider(color = MaterialTheme.colorScheme.outlineVariant)
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            AnimatedContent(
+                targetState = mode,
+                transitionSpec = {
+                    if (motion.enabled) {
+                        fadeIn(animationSpec = tween(motion.panelDurationMillis)) togetherWith
+                            fadeOut(animationSpec = tween(motion.panelDurationMillis))
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
+                },
+                label = "note-workspace-sidebar-content",
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { targetMode ->
+                content(targetMode)
+            }
         }
         Box(
             Modifier.align(Alignment.CenterEnd)

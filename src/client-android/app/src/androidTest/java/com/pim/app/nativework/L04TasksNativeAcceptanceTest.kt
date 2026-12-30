@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -219,7 +220,7 @@ class L04TasksNativeAcceptanceTest {
         assertEquals("invalid priority must not trigger a POST", 0, taskCreatePosts().size)
         assertEquals("10", dialogFieldText(PRIORITY_FIELD))
         setDialogField(PRIORITY_FIELD, "1")
-        compose.onNodeWithText("工作任务本").performClick()
+        selectTaskBook("工作任务本")
         compose.onNodeWithText("保存").performClick()
 
         awaitTextDisplayed("任务已创建")
@@ -290,7 +291,7 @@ class L04TasksNativeAcceptanceTest {
         setDialogField(TITLE_FIELD, "设计任务页已修订")
         setDialogField(DESCRIPTION_FIELD, "修订后的设计说明")
         assertEquals("4", dialogFieldText(PRIORITY_FIELD))
-        compose.onNodeWithText("生活任务本").performClick()
+        selectTaskBook("生活任务本")
         compose.onNodeWithText("保存").performClick()
 
         awaitTextDisplayed("任务已保存")
@@ -501,7 +502,7 @@ class L04TasksNativeAcceptanceTest {
         setDialogField(TITLE_FIELD, "重试后保存的任务")
         setDialogField(DESCRIPTION_FIELD, "故障恢复描述")
         setDialogField(PRIORITY_FIELD, "4")
-        compose.onNodeWithText("生活任务本").performClick()
+        selectTaskBook("生活任务本")
 
         failNextSave.set(true)
         compose.onNodeWithText("保存").performClick()
@@ -696,6 +697,25 @@ class L04TasksNativeAcceptanceTest {
     private fun awaitDialogOpen() = compose.awaitDialogOpen()
 
     private fun awaitNoDialog() = compose.awaitNoDialog()
+
+    private fun selectTaskBook(name: String) {
+        val bookId = when (name) {
+            "工作任务本" -> BOOK_A
+            "生活任务本" -> BOOK_B
+            else -> error("unknown synthetic task book: $name")
+        }
+        val tag = "task-book-$bookId"
+        compose.onNodeWithTag("native-task-editor-content")
+            .performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("task-book-row")
+            .performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
+        awaitCondition("task book $name selected") {
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Selected) == true
+            }
+        }
+    }
 
     private fun setDialogField(fieldIndexByTop: Int, value: String) =
         compose.setDialogField(fieldIndexByTop, value)

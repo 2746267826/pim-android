@@ -13,7 +13,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Keeps retiring input owners alive until their final acknowledgement reaches the native source. */
-internal class NoteEditorCoordinator(private val scope: CoroutineScope, restoredReviews: Set<String> = emptySet()) {
+internal class NoteEditorCoordinator(
+    private val scope: CoroutineScope,
+    restoredReviews: Set<String> = emptySet(),
+    restoredSelectedBlock: String? = null,
+    restoredInsertion: NoteInsertion? = null,
+    private val onInsertionChanged: (NoteInsertion?) -> Unit = {},
+) {
     private class Entry(val id: String, val view: OfflineMarkdownView) {
         val activated = CompletableDeferred<Unit>()
         var retirement: Deferred<Unit>? = null
@@ -36,6 +42,10 @@ internal class NoteEditorCoordinator(private val scope: CoroutineScope, restored
         private set
     var selectedBlock: String? = null
         private set
+    init {
+        restoredInsertion?.let { insertions[it.blockId] = it }
+        selectedBlock = restoredSelectedBlock ?: restoredInsertion?.blockId
+    }
 
     fun register(id: String, view: OfflineMarkdownView) {
         val predecessors = entries.values.filter { it.id == id }.toList()
@@ -77,11 +87,19 @@ internal class NoteEditorCoordinator(private val scope: CoroutineScope, restored
             finally { completeRetirement(entry) }
         }
     }
-    fun select(anchor: NoteInsertion) { selectedBlock = anchor.blockId; insertions[anchor.blockId] = anchor; activeRichBlock = null }
-    fun remember(anchor: NoteInsertion, focused: Boolean, marks: Set<String>) {
+    fun select(anchor: NoteInsertion) {
+        selectedBlock = anchor.blockId
         insertions[anchor.blockId] = anchor
+        activeRichBlock = null
+        onInsertionChanged(restorationAnchor())
+    }
+    fun remember(anchor: NoteInsertion, focused: Boolean, marks: Set<String>) {
+        // A newly recreated WebView first reports its default unfocused caret. Keep the restored
+        // selected anchor until the user focuses or moves the selection in that block.
+        if (focused || selectedBlock != anchor.blockId) insertions[anchor.blockId] = anchor
         if (focused) { selectedBlock = anchor.blockId; activeRichBlock = anchor.blockId; activeMarks = marks }
         else if (activeRichBlock == anchor.blockId) activeRichBlock = null
+        onInsertionChanged(restorationAnchor())
     }
     fun pending(view: OfflineMarkdownView, value: Boolean) {
         if (view in entries) pendingViews = if (value) pendingViews + view else pendingViews - view
@@ -96,9 +114,13 @@ internal class NoteEditorCoordinator(private val scope: CoroutineScope, restored
         val block = note.blocks.firstOrNull { it.string("id") == selectedBlock && it.string("kind") == "markdown" }
             ?: note.blocks.last { it.string("kind") == "markdown" }
         val text = block.string("text")
-        return insertions[block.string("id")]?.takeIf { it.expectedText == null || it.expectedText == text }
+        return insertions[block.string("id")]?.takeIf {
+            it.offset <= text.length && (it.expectedText == null || it.expectedText == text)
+        }
             ?: NoteInsertion(block.string("id"), text.length)
     }
+
+    private fun restorationAnchor(): NoteInsertion? = selectedBlock?.let(insertions::get)
 
     suspend fun <T> withCommitted(before: () -> Unit = {}, action: () -> T): T = gate.withLock {
         committing = true
@@ -131,9 +153,34 @@ internal class NoteEditorCoordinator(private val scope: CoroutineScope, restored
 
     companion object {
         const val REVIEW_MESSAGE = "有一段正文未能确认输入完成。下方保留了最近收到的 Markdown 原文；可能未送达的字符无法自动恢复。请核对或补充后确认继续。"
-        fun saver(scope: CoroutineScope) = Saver<NoteEditorCoordinator, ArrayList<String>>(
-            save = { editor -> ArrayList((editor.reviews.keys + editor.pendingViews.mapNotNull { editor.entries[it]?.id }).toSet()) },
-            restore = { NoteEditorCoordinator(scope, it.toSet()) }
+        private const val SAVER_VERSION = "note-editor-state-v2"
+
+        fun saver(
+            scope: CoroutineScope,
+            onInsertionChanged: (NoteInsertion?) -> Unit = {},
+            restoreInsertion: () -> NoteInsertion? = { null },
+        ) = Saver<NoteEditorCoordinator, ArrayList<String>>(
+            save = { editor ->
+                onInsertionChanged(editor.restorationAnchor())
+                ArrayList<String>().apply {
+                    add(SAVER_VERSION)
+                    add(editor.selectedBlock.orEmpty())
+                    addAll((editor.reviews.keys + editor.pendingViews.mapNotNull { editor.entries[it]?.id }).toSet())
+                }
+            },
+            restore = { saved ->
+                val hasVersion = saved.firstOrNull() == SAVER_VERSION
+                val selectedBlock = if (hasVersion) saved.getOrNull(1)?.ifEmpty { null } else null
+                val restoredReviews = if (hasVersion) saved.drop(2).toSet() else saved.toSet()
+                val insertion = restoreInsertion()
+                NoteEditorCoordinator(
+                    scope = scope,
+                    restoredReviews = restoredReviews,
+                    restoredSelectedBlock = selectedBlock,
+                    restoredInsertion = insertion,
+                    onInsertionChanged = onInsertionChanged,
+                )
+            }
         )
     }
 }

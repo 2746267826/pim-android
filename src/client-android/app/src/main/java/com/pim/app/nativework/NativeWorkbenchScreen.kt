@@ -96,6 +96,7 @@ import java.util.Locale
 private data class TaskEditorTarget(
     val session: NativeWorkbenchSession?,
     val task: TaskResponse? = null,
+    val taskBookId: String? = task?.taskBookId,
 )
 private data class EventEditorTarget(
     val session: NativeWorkbenchSession?,
@@ -308,6 +309,10 @@ fun NativeWorkbenchScreen(
             editorSession = target.session,
             task = target.task,
             taskBooks = state.taskBooks,
+            taskBookId = target.taskBookId,
+            onTaskBookSelected = { taskBookId ->
+                taskEditor = target.copy(taskBookId = taskBookId)
+            },
             editorSessionCurrent = target.session?.let(viewModel::isCurrentEditorSession) == true,
             isSaving = state.busyAction != null,
             operationError = if (taskSavePending) state.error else null,
@@ -617,6 +622,10 @@ internal fun NativeWorkbenchTodaySection(
             editorSession = target.session,
             task = target.task,
             taskBooks = state.taskBooks,
+            taskBookId = target.taskBookId,
+            onTaskBookSelected = { taskBookId ->
+                taskEditor = target.copy(taskBookId = taskBookId)
+            },
             editorSessionCurrent = target.session?.let(viewModel::isCurrentEditorSession) == true,
             isSaving = state.busyAction != null,
             operationError = if (taskSavePending) state.error else null,
@@ -2229,6 +2238,8 @@ private fun TaskEditorDialog(
     editorSession: NativeWorkbenchSession?,
     task: TaskResponse?,
     taskBooks: List<TaskBookDto>,
+    taskBookId: String?,
+    onTaskBookSelected: (String) -> Unit,
     editorSessionCurrent: Boolean,
     isSaving: Boolean = false,
     operationError: String? = null,
@@ -2240,10 +2251,10 @@ private fun TaskEditorDialog(
     var priority by remember(editorSession, task?.id) { mutableStateOf((task?.priority ?: DEFAULT_TASK_PRIORITY).toString()) }
     var due by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.due)) }
     var start by remember(editorSession, task?.id) { mutableStateOf(toDateTimeInput(task?.dtStart)) }
-    var taskBookId by remember(editorSession, task?.id) { mutableStateOf(task?.taskBookId) }
+    var selectedTaskBookId by remember(editorSession, task?.id, taskBookId) { mutableStateOf(taskBookId) }
     var validation by remember(editorSession, task?.id) { mutableStateOf<String?>(null) }
     var confirmDiscard by remember(editorSession, task?.id) { mutableStateOf(false) }
-    val dirty = taskEditorHasChanges(task, title, description, priority, due, start, taskBookId)
+    val dirty = taskEditorHasChanges(task, title, description, priority, due, start, selectedTaskBookId)
     val requestDismiss = {
         if (!isSaving) {
             if (dirty) confirmDiscard = true else onDismiss()
@@ -2254,7 +2265,9 @@ private fun TaskEditorDialog(
         title = { Text(if (task == null) "新建任务" else "编辑任务") },
         text = {
             Column(
-                Modifier.verticalScroll(rememberScrollState()),
+                Modifier
+                    .testTag("native-task-editor-content")
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(title, { title = it }, label = { Text("标题") }, singleLine = true, enabled = !isSaving && editorSessionCurrent)
@@ -2277,13 +2290,22 @@ private fun TaskEditorDialog(
                 DateTimeField("开始时间（可空）", start, enabled = !isSaving && editorSessionCurrent) { start = it }
                 if (taskBooks.isNotEmpty()) {
                     Text("任务本", style = MaterialTheme.typography.bodySmall)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(taskBooks, key = { it.id }) { book ->
+                    Row(
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .testTag("task-book-row"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        taskBooks.forEach { book ->
                             FilterChip(
-                                selected = taskBookId == book.id,
-                                onClick = { if (!isSaving && editorSessionCurrent) taskBookId = book.id },
+                                selected = selectedTaskBookId == book.id,
+                                onClick = {
+                                    selectedTaskBookId = book.id
+                                    onTaskBookSelected(book.id)
+                                },
                                 enabled = !isSaving && editorSessionCurrent,
-                                label = { Text(book.name) }
+                                label = { Text(book.name) },
+                                modifier = Modifier.testTag("task-book-${book.id}"),
                             )
                         }
                     }
@@ -2318,7 +2340,7 @@ private fun TaskEditorDialog(
                             priority = parsedPriority,
                             due = if (due == toDateTimeInput(task?.due)) task?.due else parsedDue,
                             dtStart = if (start == toDateTimeInput(task?.dtStart)) task?.dtStart else parsedStart,
-                            taskBookId = taskBookId,
+                            taskBookId = selectedTaskBookId,
                         )
                     )
                 }

@@ -878,6 +878,7 @@ class C07RecordingControlUiTest {
                         onChange = { _, _ -> },
                         onRetry = {},
                         photoFile = { _, _ -> error("No photo") },
+                        bodyPhotoLoader = testPimBodyPhotoSource(),
                         onInsertPhoto = { _, _, _ -> },
                         onRecord = onRecord,
                         onPauseResume = {},

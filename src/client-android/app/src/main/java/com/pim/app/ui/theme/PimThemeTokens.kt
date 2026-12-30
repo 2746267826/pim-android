@@ -28,7 +28,6 @@ data class PimDimensions(
     val notePhotoMaxHeight: Dp = 360.dp,
     val floatingElevation: Dp = 4.dp,
     val noteDocumentMaxWidth: Dp = 760.dp,
-    val noteWideBreakpoint: Dp = 1000.dp,
     val noteMaterialsRailWidth: Dp = 208.dp,
     val noteEditorMinHeight: Dp = 200.dp,
     val noteDockClearance: Dp = 88.dp,

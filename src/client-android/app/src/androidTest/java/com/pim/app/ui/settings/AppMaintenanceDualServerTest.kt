@@ -103,6 +103,8 @@ class AppMaintenanceDualServerTest {
     private val bRelease = CountDownLatch(1)
     private val aClientResultHandled = CountDownLatch(1)
     private val aClientStaleDropped = AtomicBoolean(false)
+    private val bVersionRequests = AtomicInteger(0)
+    @Volatile private var serverConnectFailure: Throwable? = null
     @Volatile private var bShouldFail: Boolean = false
     @Volatile private var bVersion: String = "1.0.1"
 
@@ -128,7 +130,10 @@ class AppMaintenanceDualServerTest {
         serverB = MockWebServer()
         serverB.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.path == "/api/version") return versionResponse()
+                if (request.path == "/api/version") {
+                    bVersionRequests.incrementAndGet()
+                    return versionResponse()
+                }
                 if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
                     return MockResponse().setResponseCode(404).setBody("{}")
                 }
@@ -360,6 +365,9 @@ class AppMaintenanceDualServerTest {
         field.performTextReplacement(newUrl)
         closeSoftKeyboard()
         compose.waitForIdle()
+        accountAccessViewModel.observeServerConnectFailureForTest { failure ->
+            serverConnectFailure = failure
+        }
         compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
         val connected = runCatching {
             compose.waitUntil(10_000) {
@@ -370,9 +378,13 @@ class AppMaintenanceDualServerTest {
         val state = accountAccessViewModel.state.value
         assertTrue(
             "服务器切换等待未完成：地址=${state.serverAddress}，busy=${state.isBusy}，" +
-                "状态=${state.status}，已保存地址=${serverSettingsStore.getBaseUrl()}",
+                "状态=${state.status}，已保存地址=${serverSettingsStore.getBaseUrl()}，" +
+                "B version requests=${bVersionRequests.get()}，连接异常=${serverConnectFailure?.let {
+                    it.javaClass.name + " cause=" + it.cause?.javaClass?.name + " message=" + it.message
+                } ?: "none"}",
             connected
         )
+        accountAccessViewModel.observeServerConnectFailureForTest(null)
         compose.waitForIdle()
         assertTrue(viewModel.state.value.apiAddress == newUrl)
     }

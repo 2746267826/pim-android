@@ -50,6 +50,9 @@ class AccountAccessViewModel @Inject constructor(
     private val connectionProbeService: ConnectionProbeService,
     private val api: ApiService,
 ) : ViewModel() {
+    @Volatile
+    private var serverConnectFailureObserverForTest: ((Throwable) -> Unit)? = null
+
     private val initialAddress = serverSettingsStore.getBaseUrl()
     private val initialAddressValidation = ServerUrlValidator.validate(initialAddress)
     private val _state = MutableStateFlow(
@@ -132,12 +135,17 @@ class AccountAccessViewModel @Inject constructor(
                 }
             } catch (failure: CancellationException) {
                 throw failure
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                serverConnectFailureObserverForTest?.invoke(failure)
                 _state.update {
                     it.copy(isBusy = false, status = probeMessage ?: "无法连接服务器，请检查地址和网络。")
                 }
             }
         }
+    }
+
+    internal fun observeServerConnectFailureForTest(observer: ((Throwable) -> Unit)?) {
+        serverConnectFailureObserverForTest = observer
     }
 
     fun login(username: String, password: String) {

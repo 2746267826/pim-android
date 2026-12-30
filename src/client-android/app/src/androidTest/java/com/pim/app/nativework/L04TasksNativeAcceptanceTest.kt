@@ -699,7 +699,22 @@ class L04TasksNativeAcceptanceTest {
     private fun awaitNoDialog() = compose.awaitNoDialog()
 
     private fun selectTaskBook(name: String) {
-        compose.onNode(hasText(name) and hasAnyAncestor(isDialog())).performClick()
+        val bookId = when (name) {
+            "工作任务本" -> BOOK_A
+            "生活任务本" -> BOOK_B
+            else -> error("unknown synthetic task book: $name")
+        }
+        val tag = "task-book-$bookId"
+        compose.onNodeWithTag("native-task-editor-content")
+            .performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("task-book-row")
+            .performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
+        awaitCondition("task book $name selected") {
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Selected) == true
+            }
+        }
     }
 
     private fun setDialogField(fieldIndexByTop: Int, value: String) =

@@ -43,6 +43,7 @@ import com.pim.app.ui.theme.PimAppTheme
 import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.today.TodayScreen
 import com.pim.app.ui.tracks.TracksScreen
+import com.pim.core.contract.NotificationDto
 
 @Composable
 fun PimRootScreen(
@@ -51,6 +52,10 @@ fun PimRootScreen(
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
     skipAccountGate: Boolean = false,
+    initialNotificationId: String? = null,
+    initialNotificationOpenToken: String? = null,
+    initialNotificationOpenAttempt: Int = 0,
+    onOpenNotification: (NotificationDto) -> Unit = {},
 ) {
     val accountViewModel: AccountAccessViewModel = hiltViewModel()
     val accountState by accountViewModel.state.collectAsStateWithLifecycle()
@@ -76,7 +81,13 @@ fun PimRootScreen(
     LaunchedEffect(skipAccountGate, gateDestination) {
         if (skipAccountGate) return@LaunchedEffect
         if (gateDestination == AccountGateDestination.Main) {
-            if (accountGateWasActive) selected = PimDestination.Today
+            if (accountGateWasActive) {
+                selected = if (initialNotificationId.isNullOrBlank()) {
+                    PimDestination.Today
+                } else {
+                    PimDestination.Settings
+                }
+            }
             accountGateWasActive = false
         } else {
             accountGateWasActive = true
@@ -160,6 +171,10 @@ fun PimRootScreen(
                     appearance = appearance,
                     appearanceSaveError = appearanceSaveError,
                     onAppearanceChange = onAppearanceChange,
+                    initialNotificationId = initialNotificationId,
+                    initialNotificationOpenToken = initialNotificationOpenToken,
+                    initialNotificationOpenAttempt = initialNotificationOpenAttempt,
+                    onOpenNotification = onOpenNotification,
                 )
             }
             }

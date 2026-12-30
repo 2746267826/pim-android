@@ -154,6 +154,17 @@ val hasCiSigning = listOf(
     ciKeyPassword
 ).all { !it.isNullOrBlank() }
 
+// Firebase client values identify the Android app and do not contain the server service-account
+// credential. Keep them externally configurable so the repository can build without a project
+// identity and never needs a committed google-services.json.
+fun buildConfigString(value: String): String =
+    "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+
+val fcmApiKey = System.getenv("PIM_FCM_API_KEY").orEmpty()
+val fcmApplicationId = System.getenv("PIM_FCM_APPLICATION_ID").orEmpty()
+val fcmSenderId = System.getenv("PIM_FCM_SENDER_ID").orEmpty()
+val fcmProjectId = System.getenv("PIM_FCM_PROJECT_ID").orEmpty()
+
 android {
     namespace = "com.pim.app"
     compileSdk = 36
@@ -172,6 +183,10 @@ android {
             "DISPLAY_VERSION",
             "\"${System.getenv("CI_DISPLAY_VERSION") ?: "0.0.0-local"}\""
         )
+        buildConfigField("String", "FCM_API_KEY", buildConfigString(fcmApiKey))
+        buildConfigField("String", "FCM_APPLICATION_ID", buildConfigString(fcmApplicationId))
+        buildConfigField("String", "FCM_SENDER_ID", buildConfigString(fcmSenderId))
+        buildConfigField("String", "FCM_PROJECT_ID", buildConfigString(fcmProjectId))
         testInstrumentationRunner = "com.pim.app.PimAndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
@@ -273,6 +288,8 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":features:calendar"))
     implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     implementation("com.jakewharton.timber:timber:5.0.1")
 

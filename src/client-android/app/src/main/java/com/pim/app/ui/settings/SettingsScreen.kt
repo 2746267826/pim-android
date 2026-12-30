@@ -106,6 +106,7 @@ internal enum class SettingsPage(val key: String, val title: String) {
     SyncNetwork("sync-network", "同步与网络"),
     BackgroundRunning("background-running", "后台运行"),
     EventMute("event-mute", "日程静音"),
+    Notifications("notifications", "通知"),
     Permissions("permissions", "权限"),
     LogsDiagnostics("logs-diagnostics", "日志与诊断"),
     AccountServer("account-server", "账号与服务器"),
@@ -147,6 +148,10 @@ fun SettingsScreen(
     appearance: AppearanceMode = AppearanceMode.FollowSystem,
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
+    initialNotificationId: String? = null,
+    initialNotificationOpenToken: String? = null,
+    initialNotificationOpenAttempt: Int = 0,
+    onOpenNotification: (com.pim.core.contract.NotificationDto) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     accountAccessViewModel: AccountAccessViewModel = hiltViewModel(),
     keepAliveViewModel: KeepAliveViewModel = hiltViewModel(),
@@ -176,6 +181,10 @@ fun SettingsScreen(
     }
     val homeScrollState = rememberScrollState()
     val policyHistoryRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(initialNotificationId) {
+        if (!initialNotificationId.isNullOrBlank()) pageKey = SettingsPage.Notifications.key
+    }
 
     BackHandler(
         enabled = page != SettingsPage.Home ||
@@ -259,6 +268,18 @@ fun SettingsScreen(
             onToggleManual = keepAliveViewModel::setManualCompleted,
             onBack = { showGuidance = false },
             modifier = modifier
+        )
+        return
+    }
+
+    if (page == SettingsPage.Notifications) {
+        com.pim.app.notifications.NotificationCenterScreen(
+            modifier = modifier,
+            initialNotificationId = initialNotificationId,
+            initialNotificationOpenToken = initialNotificationOpenToken,
+            initialNotificationOpenAttempt = initialNotificationOpenAttempt,
+            onBack = { pageKey = SettingsPage.Home.key },
+            onOpenNotification = onOpenNotification
         )
         return
     }
@@ -819,6 +840,7 @@ private fun settingsEntrySummary(
         KeepAliveSectionReadState.Loaded -> if (keepAliveState.enabled) "保活已开启" else "保活已关闭"
     }
     SettingsPage.EventMute -> if (eventMuteState.followRuleEnabled) "按日程自动静音已开启" else "按日程自动静音已关闭"
+    SettingsPage.Notifications -> "本 Android 设备的推送权限、功能类别和通知收件箱"
     SettingsPage.Permissions -> {
         val rows = permissionSettingRows(state.permissions)
         val granted = rows.count { it.granted }

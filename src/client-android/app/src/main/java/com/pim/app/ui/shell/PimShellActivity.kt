@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pim.app.recovery.ForegroundRecoveryObserver
 import com.pim.app.recovery.RunningStateRestorer
+import com.pim.app.notifications.NotificationPushManager
 import com.pim.app.ui.permissions.PermissionCenterScreen
 import com.pim.app.ui.theme.AppearanceMode
 import com.pim.app.ui.theme.AppearancePreference
@@ -64,6 +65,9 @@ class PimShellActivity : AppCompatActivity() {
     @Inject
     lateinit var appearancePreference: AppearancePreference
 
+    @Inject
+    lateinit var notificationPushManager: NotificationPushManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -73,6 +77,11 @@ class PimShellActivity : AppCompatActivity() {
             scope = lifecycleScope,
             authSessionStore = authSessionStore,
             authRefreshCoordinator = authRefreshCoordinator,
+            beforeLogout = {
+                if (!notificationPushManager.revokeCurrentSubscription()) {
+                    timber.log.Timber.i("Web 页面退出时服务端推送订阅撤销未确认")
+                }
+            },
         )
         setContent {
             val appearance by appearancePreference.mode.collectAsStateWithLifecycle()

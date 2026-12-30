@@ -9,6 +9,7 @@ import com.pim.app.location.PolicyTransitionWriteFailure
 import com.pim.app.location.PolicyTransitionWriteFailureSource
 import com.pim.app.location.service.ForegroundLocationController
 import com.pim.app.mobile.sync.MobileSyncScheduler
+import com.pim.app.notifications.NotificationPushManager
 import com.pim.app.permissions.PermissionStatusRepository
 import com.pim.app.settings.TrackingSettings
 import com.pim.app.settings.TrackingSettingsStore
@@ -121,7 +122,8 @@ class SettingsViewModel @Inject constructor(
     private val api: ApiService,
     private val policyTransitionHistorySource: PolicyTransitionHistorySource,
     private val policyTransitionWriteFailureSource: PolicyTransitionWriteFailureSource,
-    @ApplicationContext private val appContext: Context
+    @ApplicationContext private val appContext: Context,
+    private val notificationPushManager: NotificationPushManager? = null
 ) : ViewModel() {
     private var resumeRecovery: Job? = null
     private val _state = MutableStateFlow(SettingsUiState())
@@ -350,31 +352,54 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun logout() {
-        val oldOrigin = extractOrigin(serverSettingsStore.getBaseUrl())
-        if (!tokenManager.clear()) {
-            _state.update {
-                it.copy(
-                    isLoggedIn = hasCurrentServerSession(),
-                    loginStatus = "退出失败：安全存储暂时不可用。"
-                )
+        if (state.value.isBusy) return
+        _state.update { it.copy(isBusy = true, loginStatus = null) }
+        viewModelScope.launch {
+            try {
+                val subscriptionRevoked = notificationPushManager?.revokeCurrentSubscription() ?: true
+                val oldOrigin = extractOrigin(serverSettingsStore.getBaseUrl())
+                if (!tokenManager.clear()) {
+                    if (notificationPushManager != null) {
+                        notificationPushManager.syncCurrentSubscription()
+                    }
+                    _state.update {
+                        it.copy(
+                            isBusy = false,
+                            isLoggedIn = hasCurrentServerSession(),
+                            loginStatus = "退出失败：安全存储暂时不可用。"
+                        )
+                    }
+                    return@launch
+                }
+                if (oldOrigin != null) {
+                    runCatching { webViewSiteDataCleaner.clearOrigin(oldOrigin) }
+                }
+                val collectionIntent = persistedCollectionEnabled()
+                _state.update {
+                    it.copy(
+                        isBusy = false,
+                        isLoggedIn = false,
+                        loginStatus = if (subscriptionRevoked) "已退出登录。"
+                            else "已退出登录；服务端推送订阅撤销未确认。",
+                        continuousCollectionEnabled = collectionIntent,
+                        collectionStatus = "已退出登录，持续采集设置保持不变。"
+                    )
+                }
+                val identity = serverIdentityFor(serverSettingsStore.getBaseUrl())
+                if (identity != null) {
+                    scheduleCacheStore.clear(identity)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        isBusy = false,
+                        isLoggedIn = hasCurrentServerSession(),
+                        loginStatus = "退出登录暂时失败，请重试。"
+                    )
+                }
             }
-            return
-        }
-        if (oldOrigin != null) {
-            runCatching { webViewSiteDataCleaner.clearOrigin(oldOrigin) }
-        }
-        val collectionIntent = persistedCollectionEnabled()
-        _state.update {
-            it.copy(
-                isLoggedIn = false,
-                loginStatus = "已退出登录。",
-                continuousCollectionEnabled = collectionIntent,
-                collectionStatus = "已退出登录，持续采集设置保持不变。"
-            )
-        }
-        val identity = serverIdentityFor(serverSettingsStore.getBaseUrl())
-        if (identity != null) {
-            scheduleCacheStore.clear(identity)
         }
     }
 

@@ -107,7 +107,7 @@ class PimRootScreenNavTest {
 
         pressBack()
 
-        composeTestRule.onNodeWithText("全局搜索、原生工作台、文件、日程、定位、轨迹和设备状态")
+        composeTestRule.onNodeWithText("全局搜索、原生工作台、文件、回收站、日程、定位、轨迹和设备状态")
             .assertIsDisplayed()
         composeTestRule.onNodeWithTag("pim-more-status").performScrollTo().assertIsDisplayed()
     }
@@ -119,10 +119,19 @@ class PimRootScreenNavTest {
 
         composeTestRule.onNodeWithTag("files-screen").assertIsDisplayed()
         composeTestRule.onNodeWithText("文件").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("files-open-recycle-bin").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("recycle-bin-screen").assertIsDisplayed()
+    }
+
+    @Test
+    fun recycleBinIsReachableFromMoreAndBackReturnsToMore() {
+        composeTestRule.onNodeWithTag("pim-nav-more").performClick()
+        composeTestRule.onNodeWithTag("pim-more-recyclebin").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("recycle-bin-screen").assertIsDisplayed()
 
         pressBack()
 
-        composeTestRule.onNodeWithText("全局搜索、原生工作台、文件、日程、定位、轨迹和设备状态")
+        composeTestRule.onNodeWithText("全局搜索、原生工作台、文件、回收站、日程、定位、轨迹和设备状态")
             .assertIsDisplayed()
         composeTestRule.onNodeWithTag("pim-more-files").performScrollTo().assertIsDisplayed()
     }

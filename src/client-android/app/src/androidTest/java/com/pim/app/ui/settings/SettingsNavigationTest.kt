@@ -20,6 +20,18 @@ class SettingsNavigationTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun recycleBinIsReachableFromSettingsAndReturnsToSettings() {
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-entry-recycle-bin").performScrollTo().performClick()
+        compose.onNodeWithTag("recycle-bin-screen").assertIsDisplayed()
+        compose.onNodeWithTag("recycle-bin-back").performClick()
+        compose.onNodeWithTag("settings-root").assertIsDisplayed()
+    }
+
+    @Test
     fun everySettingsEntryOpensItsOwnDetailAndReturnsToTheList() {
         compose.onNodeWithTag("pim-nav-settings").performClick()
         compose.waitUntil(10_000) {

@@ -158,7 +158,15 @@ internal fun MarkdownBlockView(
                     if (coordinator.isCurrent(id, view)) caret = Rect(0f, start * density.density,
                         density.density, (bottom + d.spaceSmall.value).coerceAtLeast(start + 1f) * density.density)
                 }
-                view.onHeight = { height = it.dp.coerceAtLeast(minimumHeight) }
+                view.onHeight = { measuredHeight ->
+                    val nextHeight = measuredHeight.dp.coerceAtLeast(minimumHeight)
+                    // WebView bridge events can arrive during AndroidView layout.
+                    host.post {
+                        if (coordinator.isCurrent(id, view) && height != nextHeight) {
+                            height = nextHeight
+                        }
+                    }
+                }
                 view.onFailure = { reason = it; sourceMode = true }
                 view.onReviewRequired = { coordinator.review(id, it) }
                 view.onNotice = onProblem

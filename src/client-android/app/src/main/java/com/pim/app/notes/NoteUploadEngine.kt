@@ -92,4 +92,4 @@ class NoteUploadEngine(private val jobs: NoteUploadStore, private val materials:
     }
 }
 
-class UploadPausedException : IOException("后续上传已暂停，已保存材料保留")
+class UploadPausedException : IOException("上传已暂停，已保存材料保留")

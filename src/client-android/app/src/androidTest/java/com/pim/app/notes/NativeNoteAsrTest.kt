@@ -90,6 +90,8 @@ class NativeNoteAsrTest {
         compose.onNodeWithTag("note-asr-source-${fixture.versionA}").assertExists()
         compose.onNodeWithText(qaTarget.model.displayName).assertExists()
         assertTrue(compose.onAllNodesWithText(qaTarget.model.model, substring = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("note-asr-service-details-${qaTarget.model.modelId}")
+            .performScrollTo().performClick()
         assertTrue(
             compose.onAllNodesWithText(qaTarget.model.modelRevision, substring = true).fetchSemanticsNodes().isNotEmpty()
         )
@@ -427,7 +429,7 @@ class NativeNoteAsrTest {
         waitForEnabledTag("note-asr-refresh")
         compose.onNodeWithTag("note-asr-refresh").performClick()
         scrollToNodeEventually("note-asr-tasks", hasTestTag("note-asr-task-open-${task.taskId}"))
-        assertTaskPhase(task.taskId, "NeedsAttention", "存在失败或未确认片段")
+        assertTaskPhase(task.taskId, "NeedsAttention", "有转写内容需要核对")
         shot("unknown-list-needs-attention")
         compose.onNodeWithTag("note-asr-task-open-${task.taskId}").performClick()
         compose.waitUntil(20_000) {
@@ -1084,6 +1086,7 @@ class NativeNoteAsrTest {
     private data class QaModel(
         val displayName: String,
         val model: String,
+        val modelId: String,
         val modelRevision: String,
         val endpoint: String,
         val presetId: String,
@@ -1096,6 +1099,7 @@ class NativeNoteAsrTest {
         return QaTarget(QaModel(
             model.getValue("displayName").jsonPrimitive.content,
             model.getValue("model").jsonPrimitive.content,
+            model.getValue("id").jsonPrimitive.content,
             model.getValue("modelRevision").jsonPrimitive.content,
             model.getValue("endpoint").jsonPrimitive.content,
             model.getValue("presetId").jsonPrimitive.content,

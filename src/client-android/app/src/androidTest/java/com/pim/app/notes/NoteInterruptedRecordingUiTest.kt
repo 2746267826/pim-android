@@ -79,11 +79,11 @@ class NoteInterruptedRecordingUiTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         compose.onNodeWithTag("recording-storage-too-low")
             .assertTextContains(
-                "本机可用空间 ${Formatter.formatShortFileSize(context, available)}",
+                "当前可用 ${Formatter.formatShortFileSize(context, available)}",
                 substring = true,
             )
             .assertTextContains(
-                "录音至少需要 ${Formatter.formatShortFileSize(context, required)}",
+                "本次至少需要 ${Formatter.formatShortFileSize(context, required)}",
                 substring = true,
             )
         compose.onNodeWithTag("recording-manage-storage").performClick()

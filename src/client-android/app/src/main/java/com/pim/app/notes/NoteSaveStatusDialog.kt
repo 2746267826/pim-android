@@ -30,14 +30,14 @@ internal fun NoteSaveStatusDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("note-save-status-dialog"),
-        title = { Text("保存与上传状态") },
+        title = { Text("保存情况") },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).testTag("note-save-status-details"),
                 verticalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall),
             ) {
                 Text(
-                    "本机保存：${noteSaveStateLabel(state)}",
+                    "本机：${noteSaveStateLabel(state)}",
                     Modifier.testTag("note-save-status-local"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (state == NoteSaveState.SaveFailed) MaterialTheme.colorScheme.error
@@ -58,7 +58,7 @@ internal fun NoteSaveStatusDialog(
                 Divider(Modifier.padding(vertical = 4.dp))
                 bodySync?.let { sync ->
                     Text(
-                        "当前正文：${sync.label} · r${sync.revision}",
+                        "正文：${sync.label}",
                         Modifier.testTag("note-save-status-body-sync"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = when (sync.tone) {
@@ -79,7 +79,7 @@ internal fun NoteSaveStatusDialog(
                     Divider(Modifier.padding(vertical = 4.dp))
                 }
                 Text(
-                    latestUpload?.let { "材料上传：${uploadPhaseText(it.phase)}" } ?: "材料上传：暂无上传任务",
+                    latestUpload?.let { "材料上传：${uploadPhaseText(it.phase)}" } ?: "材料上传：尚未开始",
                     Modifier.testTag("note-save-status-upload"),
                     style = MaterialTheme.typography.bodyMedium,
                 )

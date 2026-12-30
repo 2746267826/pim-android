@@ -63,12 +63,12 @@ internal fun latestUploadJobForNote(jobs: List<NoteUploadJob>, noteId: String): 
     )
 
 internal fun noteUploadNotice(job: NoteUploadJob?): NoteUploadNotice? = when (job?.phase) {
-    NoteUploadPhase.Conflict -> NoteUploadNotice("上传冲突 · 需核对版本", NoteUploadNoticeTone.Error)
-    NoteUploadPhase.Failed -> NoteUploadNotice("上传未完成 · 需重试", NoteUploadNoticeTone.Error)
-    NoteUploadPhase.NeedsLogin -> NoteUploadNotice("上传需原账号登录", NoteUploadNoticeTone.Warning)
+    NoteUploadPhase.Conflict -> NoteUploadNotice("上传遇到冲突 · 请核对材料", NoteUploadNoticeTone.Error)
+    NoteUploadPhase.Failed -> NoteUploadNotice("上传未完成 · 可以重试", NoteUploadNoticeTone.Error)
+    NoteUploadPhase.NeedsLogin -> NoteUploadNotice("请登录原账号继续上传", NoteUploadNoticeTone.Warning)
     NoteUploadPhase.Paused -> NoteUploadNotice("上传已暂停", NoteUploadNoticeTone.Info)
-    NoteUploadPhase.WaitingForNetwork -> NoteUploadNotice("等待网络上传", NoteUploadNoticeTone.Info)
-    NoteUploadPhase.Uploading -> NoteUploadNotice("正在上传材料", NoteUploadNoticeTone.Info)
-    NoteUploadPhase.Queued -> NoteUploadNotice("等待上传材料", NoteUploadNoticeTone.Info)
+    NoteUploadPhase.WaitingForNetwork -> NoteUploadNotice("等待网络恢复后上传", NoteUploadNoticeTone.Info)
+    NoteUploadPhase.Uploading -> NoteUploadNotice("正在上传", NoteUploadNoticeTone.Info)
+    NoteUploadPhase.Queued -> NoteUploadNotice("等待上传", NoteUploadNoticeTone.Info)
     NoteUploadPhase.Uploaded, null -> null
 }

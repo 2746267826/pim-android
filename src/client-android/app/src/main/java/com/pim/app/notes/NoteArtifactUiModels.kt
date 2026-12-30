@@ -98,23 +98,22 @@ data class NoteArtifactCoverageUi(
 
     val gapMessages: List<String>
         get() = buildList {
-            addCountGap("转写", transcriptSegments, completedTranscriptSegments)
-            addCountGap("照片", photos, completedPhotos)
-            addCountGap("墨迹预览", inkPreviews, completedInkPreviews)
-            addCountGap("图像识别批次", visionBatches, completedVisionBatches)
+            addCountGap("录音转写", "段", transcriptSegments, completedTranscriptSegments)
+            addCountGap("照片", "张", photos, completedPhotos)
+            addCountGap("手写内容", "份", inkPreviews, completedInkPreviews)
+            addCountGap("照片识别", "项", visionBatches, completedVisionBatches)
             if (!serverReportsComplete && isEmpty()) {
-                add("服务端仍将该来源标记为未完整覆盖")
+                add("服务器尚未确认所有材料都已处理完成，请刷新确认。")
             }
             issues.forEach { issue ->
-                val code = issue.code.takeIf(String::isNotBlank)?.let { "$it：" }.orEmpty()
-                add("$code${issue.message.ifBlank { "未提供覆盖问题说明" }}")
+                add(issue.message.ifBlank { "服务器发现材料处理问题，请刷新后核对。" })
             }
         }
 
-    private fun MutableList<String>.addCountGap(label: String, total: Int, completed: Int) {
+    private fun MutableList<String>.addCountGap(label: String, unit: String, total: Int, completed: Int) {
         when {
-            completed < total -> add("${label}缺少 ${total - completed}/$total")
-            completed > total -> add("${label}完成数 $completed 超过总数 $total（服务端数据异常）")
+            completed < total -> add("还有 ${total - completed} ${unit}${label}未完成（共${total}${unit}）")
+            completed > total -> add("服务器报告的${label}数量不一致，请刷新确认。")
         }
     }
 }
@@ -171,7 +170,7 @@ data class NoteArtifactEditorUiState(
 
     val localBaseLabel: String
         get() = draft?.baseServerArtifactVersionId?.takeIf(String::isNotBlank)
-            ?: "尚无服务端基线"
+            ?: "尚无服务器结果"
 
     fun canSelectCandidate(candidateId: String): Boolean =
         pendingSelectionCandidateId == null &&

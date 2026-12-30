@@ -156,7 +156,7 @@ class NativeNotesActivity : ComponentActivity() {
     private val exportMaterials = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val id = model.consumeMaterialExport()
         if (uri != null && id != null) model.exportMaterial(id) { contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write material export") }
-        else if (uri != null) model.tell("无法确认固定版本，未导出；不会改用当前新稿，请重新选择版本")
+        else if (uri != null) model.tell("无法确认已保存材料，未导出；不会改用当前新稿，请重新选择材料")
     }
     private val importPackage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) model.tell("已取消导入文档包")
@@ -397,7 +397,7 @@ class NativeNotesActivity : ComponentActivity() {
                                 }
                                 if (!record.isBoundTo(model.uploads.target())) {
                                     remotePlayback.source.release()
-                                    model.tell("账号或服务器已切换，已停止读取此固定版本录音")
+                                    model.tell("账号或服务器已切换，已停止读取这份已保存材料中的录音")
                                     return@launch
                                 }
                                 val latestCaptureActive = RecordingPlaybackController.captureActive(
@@ -421,7 +421,7 @@ class NativeNotesActivity : ComponentActivity() {
                                 throw error
                             } catch (error: Exception) {
                                 prepared?.source?.release()
-                                model.tell(error.message?.takeIf(String::isNotBlank) ?: "无法读取固定版本中的已同步录音")
+                                model.tell(error.message?.takeIf(String::isNotBlank) ?: "无法读取已保存材料中的已同步录音")
                             }
                         }
                     },

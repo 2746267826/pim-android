@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ fun NoteArtifactEntrySheet(
     actions: NoteArtifactEntryActions,
 ) {
     val dimensions = PimTheme.dimensions
+    var sourceDetailsExpanded by rememberSaveable(entry.noteId, entry.materialVersionId) { mutableStateOf(false) }
     var selectedDestinationId by rememberSaveable { mutableStateOf<String?>(null) }
     var fullRecordSelected by rememberSaveable { mutableStateOf(true) }
     var analysisSelected by rememberSaveable { mutableStateOf(true) }
@@ -85,7 +87,7 @@ fun NoteArtifactEntrySheet(
                 Column(Modifier.weight(1f)) {
                     Text("生成笔记结果", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "固定材料 · 明确目标 · 每次任务同时生成两类结果",
+                        "使用已保存材料 · 确认后发送给所选服务",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -95,7 +97,7 @@ fun NoteArtifactEntrySheet(
                     enabled = !state.syncing && !starting,
                     modifier = Modifier.testTag("note-artifact-entry-refresh"),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新目标目录")
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新处理服务")
                 }
             }
             if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -116,25 +118,23 @@ fun NoteArtifactEntrySheet(
                             verticalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
                         ) {
                             Text(
-                                entry.title.ifBlank { "固定材料版本" },
+                                entry.title.ifBlank { "已保存的笔记材料" },
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                "笔记 ${entry.noteId}",
+                                if (entry.asrTaskId != null) "会使用这份材料已有的转写，不会重新转写。"
+                                else "结果会根据这份已保存材料生成。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(
-                                "材料版本 ${entry.materialVersionId}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (entry.asrTaskId != null) {
-                                Text(
-                                    "复用已完成的转写 ${entry.asrTaskId.take(8)}，不会重跑转写",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            TextButton(
+                                onClick = { sourceDetailsExpanded = !sourceDetailsExpanded },
+                                modifier = Modifier.testTag("note-artifact-entry-source-details"),
+                            ) { Text(if (sourceDetailsExpanded) "收起来源详情" else "查看来源详情") }
+                            if (sourceDetailsExpanded) {
+                                Text("笔记标识：${entry.noteId}", style = MaterialTheme.typography.bodySmall)
+                                Text("材料标识：${entry.materialVersionId}", style = MaterialTheme.typography.bodySmall)
+                                entry.asrTaskId?.let { Text("转写记录：$it", style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                     }
@@ -178,12 +178,12 @@ fun NoteArtifactEntrySheet(
                         Modifier.testTag("note-artifact-entry-charge-notice"),
                     )
                 }
-                item { Text("模型与服务器目标", style = MaterialTheme.typography.titleMedium) }
+                item { Text("选择处理服务", style = MaterialTheme.typography.titleMedium) }
                 if (state.destinations.isEmpty()) {
                     item {
                         PimStatusBanner(
                             state.destinationProblem
-                                ?: "当前账号没有可用的派生目标；不能创建收费任务。",
+                                ?: "当前账号没有可用的结果整理服务，请更换账号或稍后重试。",
                             PimStatusTone.Error,
                             Modifier.testTag("note-artifact-entry-no-destination"),
                         )
@@ -194,6 +194,7 @@ fun NoteArtifactEntrySheet(
                     key = { "${it.modelId}:${it.modelRevision}" },
                 ) { option ->
                     val selected = destination == option
+                    var serviceDetailsExpanded by rememberSaveable(option.modelId, option.modelRevision) { mutableStateOf(false) }
                     OutlinedCard(
                         Modifier.fillMaxWidth()
                             .selectable(
@@ -223,14 +224,24 @@ fun NoteArtifactEntrySheet(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Text(
-                                    option.endpoint,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                if (option.capabilities.isNotEmpty()) {
+                                TextButton(
+                                    onClick = { serviceDetailsExpanded = !serviceDetailsExpanded },
+                                    modifier = Modifier.testTag("note-artifact-entry-destination-details-${option.modelId}"),
+                                ) { Text(if (serviceDetailsExpanded) "收起服务详情" else "查看服务详情") }
+                                if (serviceDetailsExpanded) {
+                                    Text("服务地址：${option.endpoint}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("模型标识：${option.modelId}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("模型版本：${option.modelRevision}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (serviceDetailsExpanded && option.capabilities.isNotEmpty()) {
                                     Text(
-                                        option.capabilities.joinToString(" · "),
+                                        "支持的处理能力：${option.capabilities.joinToString(" · ")}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -249,7 +260,7 @@ fun NoteArtifactEntrySheet(
                         enabled = destination != null && selectedKinds.isNotEmpty() && !starting,
                         modifier = Modifier.fillMaxWidth().testTag("note-artifact-entry-confirm"),
                     ) {
-                        Text(if (starting) "正在提交…" else "同意并开始生成")
+                        Text(if (starting) "正在开始…" else "同意并开始生成")
                     }
                 }
             }

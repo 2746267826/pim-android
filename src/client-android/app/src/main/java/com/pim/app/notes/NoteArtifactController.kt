@@ -4,7 +4,7 @@ import com.pim.core.network.BoundUploadSession
 import java.io.IOException
 import retrofit2.HttpException
 
-class NoteArtifactBindingChangedException : IOException("派生任务绑定的账号或服务器已变化")
+class NoteArtifactBindingChangedException : IOException("结果任务绑定的账号或服务器已变化")
 
 class NoteArtifactTaskMissingException(message: String) : IOException(message)
 
@@ -94,7 +94,7 @@ class NoteArtifactController(
     )
 
     suspend fun start(id: String, freshlyConfirmed: Boolean): NoteArtifactTaskRecord {
-        require(freshlyConfirmed) { "页面重建后必须重新确认固定材料与目标" }
+        require(freshlyConfirmed) { "页面重建后必须重新确认已保存材料和处理服务" }
         val record = bound(id)
         require(record.localPhase in PENDING_START_PHASES) { "只有尚未确认创建的任务可以发送" }
         tasks.update(id) {
@@ -115,10 +115,10 @@ class NoteArtifactController(
                     it.copy(
                         localPhase = if (it.localPhase in PENDING_START_PHASES)
                             NoteArtifactIntentPhase.VerificationPending else NoteArtifactIntentPhase.Unavailable,
-                        lastProblem = "服务器未返回该 TaskId。不会自动另建任务；请核对后显式使用同一标识。",
+                        lastProblem = "服务器没有找到这条结果任务。不会自动新建任务；请核对后继续使用原任务。",
                     )
                 }
-                throw NoteArtifactTaskMissingException("服务器没有返回该 TaskId")
+                throw NoteArtifactTaskMissingException("服务器没有找到这条结果任务")
             }
             if (error.code() in setOf(401, 403)) {
                 tasks.update(id) {
@@ -133,7 +133,7 @@ class NoteArtifactController(
     }
 
     suspend fun replayStart(id: String, freshlyConfirmed: Boolean): NoteArtifactTaskRecord {
-        require(freshlyConfirmed) { "页面重建后必须重新确认固定材料与目标" }
+        require(freshlyConfirmed) { "页面重建后必须重新确认已保存材料和处理服务" }
         val record = bound(id)
         require(record.localPhase in PENDING_START_PHASES) { "只有回执未确认的任务可以按原标识核对" }
         tasks.update(id) {
@@ -171,7 +171,7 @@ class NoteArtifactController(
                         NoteArtifactIntentPhase.Rejected ->
                             "服务器拒绝了停止请求；没有改用新稿或另建任务。"
                         else ->
-                            "停止回执未确认。已发出的服务商调用不保证撤销费用；请刷新核对，不自动重发。"
+                            "停止结果还没确认。已经发给处理服务的请求不保证能撤回费用；请刷新核对，不自动重发。"
                     },
                 )
             }
@@ -184,10 +184,10 @@ class NoteArtifactController(
         stepKeys: List<String>,
         duplicateChargeConfirmed: Boolean,
     ): NoteArtifactTaskRecord {
-        require(duplicateChargeConfirmed) { "恢复前必须确认可能重复计费" }
+        require(duplicateChargeConfirmed) { "重试前必须确认可能再次收费" }
         val record = bound(id)
         require(record.pendingRetry?.requiresExplicitReplay() != true) {
-            "已有待核对的恢复请求；必须使用原恢复标识明确核对，不能新选步骤覆盖"
+            "已有待核对的重试请求；必须核对原请求，不能用新选择的内容覆盖"
         }
         val remote = record.remote ?: throw NoteArtifactTaskMissingException("尚无已确认任务")
         require(stepKeys.isNotEmpty() && stepKeys.size <= 500 && stepKeys.distinct().size == stepKeys.size)
@@ -211,10 +211,10 @@ class NoteArtifactController(
     }
 
     suspend fun replayRetry(id: String, freshlyConfirmed: Boolean): NoteArtifactTaskRecord {
-        require(freshlyConfirmed) { "恢复回执核对前必须重新确认可能重复计费" }
+        require(freshlyConfirmed) { "核对重试结果前必须重新确认可能重复收费" }
         val record = bound(id)
-        val retry = record.pendingRetry ?: throw NoteArtifactTaskMissingException("没有待核对的恢复请求")
-        require(retry.phase in PENDING_START_PHASES) { "该恢复请求已结束，请先刷新核对" }
+        val retry = record.pendingRetry ?: throw NoteArtifactTaskMissingException("没有待核对的重试请求")
+        require(retry.phase in PENDING_START_PHASES) { "该重试请求已结束，请先刷新核对" }
         tasks.update(id) {
             it.copy(
                 pendingRetry = retry.copy(phase = NoteArtifactIntentPhase.Submitting),
@@ -249,9 +249,9 @@ class NoteArtifactController(
                     localPhase = if (phase == NoteArtifactIntentPhase.NeedsLogin)
                         NoteArtifactIntentPhase.NeedsLogin else it.localPhase,
                     lastProblem = if (phase == NoteArtifactIntentPhase.Rejected)
-                        (error.message?.takeIf(String::isNotBlank) ?: "服务器拒绝了恢复请求") +
+                        (error.message?.takeIf(String::isNotBlank) ?: "服务器没有接受这次重试") +
                             "；已有结果保留。"
-                    else "恢复请求结果未确认。请先核对任务进度，不自动重发。",
+                    else "重试结果还没确认。请先核对任务进度，不会自动再次发送。",
                 )
             }
             throw error
@@ -265,12 +265,12 @@ class NoteArtifactController(
                 localPhase = phase,
                 lastProblem = when (phase) {
                     NoteArtifactIntentPhase.NeedsLogin ->
-                        "登录已失效或当前账号不能访问该派生任务；固定材料与本机稿保留。"
+                        "登录已失效或当前账号不能访问这条结果任务；已保存材料和本机稿保留。"
                     NoteArtifactIntentPhase.Rejected ->
-                        (error.message?.takeIf(String::isNotBlank) ?: "服务器拒绝了该派生任务") +
+                        (error.message?.takeIf(String::isNotBlank) ?: "服务器拒绝了这条结果任务") +
                             "；没有改用新稿或另建任务。"
                     else ->
-                        "请求可能已发出，但结果未确认。请按同一 TaskId 查询，不自动重发。"
+                        "请求可能已发出，但结果未确认。请按原任务查询，不自动重发。"
                 },
             )
         }

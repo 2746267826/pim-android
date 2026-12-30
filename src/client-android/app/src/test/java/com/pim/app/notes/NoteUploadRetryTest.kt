@@ -15,8 +15,8 @@ class NoteUploadRetryTest {
 
         assertTrue(visibility.allowResume)
         assertTrue(visibility.allowPause)
-        assertEquals("立即重试此版本", uploadResumeLabel(job.phase))
-        assertEquals("核对此版本并继续", uploadResumeLabel(NoteUploadPhase.Failed))
+        assertEquals("重试上传", uploadResumeLabel(job.phase))
+        assertEquals("继续上传", uploadResumeLabel(NoteUploadPhase.Failed))
     }
 
     @Test fun explicitRetryKeepsJobAndVersionIdentityAndOnlyClearsClientBackoff() {

@@ -169,11 +169,11 @@ fun NoteArtifactScreen(
                 item(key = "note-artifact-candidates-heading-${kind.name}") {
                     Column(verticalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceExtraSmall)) {
                         Text(
-                            text = "服务端候选",
+                            text = "服务器提供的结果",
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "模型原稿、人工稿和后续候选分别标明来源与基线。查看原文不会混入本机未同步修改。",
+                            text = "每份结果都会标明来源和时间。查看服务器原文时，不会混入本机尚未同步的修改。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -183,7 +183,7 @@ fun NoteArtifactScreen(
                     item(key = "note-artifact-candidates-empty-${kind.name}") {
                         OutlinedCard(Modifier.fillMaxWidth()) {
                             Text(
-                                text = "尚未加载服务端候选。本机稿仍可继续查看和保存。",
+                                text = "还没有读取到服务器上的结果。本机稿仍可继续查看和保存。",
                                 modifier = Modifier.padding(PimTheme.dimensions.spaceLarge),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -207,9 +207,9 @@ fun NoteArtifactScreen(
                 item(key = "note-artifact-candidate-boundary-${kind.name}") {
                     Text(
                         text = if (editor.isDirty) {
-                            "本机稿有未同步修改。刷新或切换候选都只更新服务端视图；输入框、未同步文字和编辑基线保持不变，直到你明确保存或选择应用方式。"
+                            "本机稿有未同步修改。刷新或切换结果只会更新服务器上的显示；本机文字会保留，直到你明确保存或选择采用其他结果。"
                         } else {
-                            "刷新只读取服务端状态；选择候选是显式操作。本机稿与服务端原文始终分开显示。"
+                            "刷新只读取服务器状态；选择结果需要你确认。本机稿与服务器原文会分开显示。"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (editor.isDirty) MaterialTheme.colorScheme.error
@@ -245,13 +245,13 @@ private fun NoteArtifactHeader(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                text = "笔记派生结果",
+                text = "笔记结果",
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${kind.displayName()} · 固定来源 · 本机稿独立",
+                text = "${kind.displayName()} · 基于已保存材料 · 本机稿单独保存",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -263,7 +263,7 @@ private fun NoteArtifactHeader(
             enabled = !loading,
             modifier = Modifier.testTag("note-artifact-refresh-${kind.name}"),
         ) {
-            Icon(Icons.Default.Refresh, contentDescription = "刷新服务端状态")
+            Icon(Icons.Default.Refresh, contentDescription = "刷新服务器状态")
         }
     }
 }
@@ -323,10 +323,11 @@ private fun ArtifactTabLabel(label: String, dirty: Boolean) {
 @Composable
 private fun FixedArtifactMaterialCard(material: NoteArtifactMaterialUi) {
     val dimensions = PimTheme.dimensions
+    var detailsExpanded by rememberSaveable(material.materialVersionId) { mutableStateOf(false) }
     OutlinedCard(
         Modifier.fillMaxWidth()
             .semantics(mergeDescendants = true) {
-                stateDescription = "固定材料来源，不随当前草稿变化"
+                stateDescription = "已保存材料来源，不随当前草稿变化"
             }
             .testTag("note-artifact-material"),
     ) {
@@ -343,7 +344,7 @@ private fun FixedArtifactMaterialCard(material: NoteArtifactMaterialUi) {
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
-                Text("固定材料与来源", style = MaterialTheme.typography.titleMedium)
+                Text("结果来源", style = MaterialTheme.typography.titleMedium)
             }
             Text(
                 text = material.title.ifBlank { "未命名材料来源" },
@@ -356,11 +357,20 @@ private fun FixedArtifactMaterialCard(material: NoteArtifactMaterialUi) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            ArtifactFact("服务端", material.serverLabel)
-            ArtifactFact("账号", material.ownerLabel)
-            ArtifactFact("笔记 ID", material.noteId)
-            ArtifactFact("材料版本 ID", material.materialVersionId)
-            ArtifactFact("固定时间", material.fixedAtLabel)
+            Text("来自“${material.title.ifBlank { "未命名材料" }}”保存时的内容，之后的编辑不会改变这份来源。",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("保存时间：${material.fixedAtLabel}",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(
+                onClick = { detailsExpanded = !detailsExpanded },
+                modifier = Modifier.testTag("note-artifact-material-details"),
+            ) { Text(if (detailsExpanded) "收起来源详情" else "查看来源详情") }
+            if (detailsExpanded) {
+                ArtifactFact("账号", material.ownerLabel)
+                ArtifactFact("服务器", material.serverLabel)
+                ArtifactFact("笔记标识", material.noteId)
+                ArtifactFact("材料标识", material.materialVersionId)
+            }
         }
     }
 }
@@ -371,7 +381,7 @@ private fun ArtifactCoverageCard(coverage: NoteArtifactCoverageUi) {
     OutlinedCard(
         Modifier.fillMaxWidth()
             .semantics(mergeDescendants = true) {
-                stateDescription = if (coverage.complete) "材料完整覆盖" else "材料存在明确缺口"
+                stateDescription = if (coverage.complete) "材料已全部处理" else "材料还有未完成项"
             }
             .testTag("note-artifact-coverage"),
     ) {
@@ -390,32 +400,32 @@ private fun ArtifactCoverageCard(coverage: NoteArtifactCoverageUi) {
                     tint = if (coverage.complete) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.error,
                 )
-                Text("全部材料覆盖", style = MaterialTheme.typography.titleMedium)
+                Text("材料处理情况", style = MaterialTheme.typography.titleMedium)
             }
             Text(
-                text = if (coverage.complete) "材料完整覆盖，无已知缺口。"
-                else "材料覆盖未完成；以下缺口会参与派生结果的状态判断。",
+                text = if (coverage.complete) "所需材料都已处理完成。"
+                else "还有材料未处理完成，结果可能不完整。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (coverage.complete) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.error,
             )
-            CoverageCount("文本块", coverage.textBlocks, null)
+            CoverageCount("正文内容", coverage.textBlocks, null)
             CoverageCount(
                 "转写段",
                 coverage.transcriptSegments,
                 coverage.completedTranscriptSegments,
             )
             CoverageCount("照片", coverage.photos, coverage.completedPhotos)
-            CoverageCount("墨迹预览", coverage.inkPreviews, coverage.completedInkPreviews)
+            CoverageCount("手写内容", coverage.inkPreviews, coverage.completedInkPreviews)
             CoverageCount(
-                "图像识别批次",
+                "照片内容",
                 coverage.visionBatches,
                 coverage.completedVisionBatches,
             )
-            Text("明确缺口", style = MaterialTheme.typography.titleSmall)
+            Text("尚未完成", style = MaterialTheme.typography.titleSmall)
             if (coverage.gapMessages.isEmpty()) {
                 Text(
-                    text = "无缺口：服务端覆盖完整且各项完成数未超过总数。",
+                    text = "目前没有发现未完成的材料。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -469,6 +479,7 @@ private fun ArtifactWorkCard(
     val dimensions = PimTheme.dimensions
     var confirmRegenerate by rememberSaveable(editor.kind) { mutableStateOf(false) }
     var confirmRetry by rememberSaveable(editor.kind, editor.taskId) { mutableStateOf(false) }
+    var detailsExpanded by rememberSaveable(editor.kind, editor.taskId) { mutableStateOf(false) }
     var selectedStepKeys by rememberSaveable(editor.kind, editor.taskId) {
         mutableStateOf(emptyList<String>())
     }
@@ -478,11 +489,11 @@ private fun ArtifactWorkCard(
     if (confirmRegenerate) {
         AlertDialog(
             onDismissRequest = { confirmRegenerate = false },
-            title = { Text("重新生成候选") },
+            title = { Text("重新生成结果") },
             text = {
                 Text(
-                    "重新生成会创建新的模型候选，可能产生额外费用。不会覆盖本机稿或已有人工版本；" +
-                        "只有你之后显式选择候选，才会改变当前版本。",
+                    "重新生成会创建一份新结果，可能产生额外费用。不会覆盖本机稿或已保存的结果；" +
+                        "只有你之后明确选择，才会改变当前结果。",
                 )
             },
             confirmButton = {
@@ -508,21 +519,14 @@ private fun ArtifactWorkCard(
                 text = "${editor.kind.displayName()} · ${editor.workPhase.displayName()}",
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (!editor.workDetail.isNullOrBlank()) {
-                Text(
-                    text = editor.workDetail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (confirmRetry) {
                 AlertDialog(
                     onDismissRequest = { confirmRetry = false },
-                    title = { Text("仅重试所选步骤？") },
+                    title = { Text("仅重试所选内容？") },
                     text = {
                         Text(
-                            "只会重跑已选中的非成功、非执行中步骤；成功和执行中的步骤不会重发。" +
-                                "这可能产生额外费用，并可能重复调用同一模型端点。" +
+                            "只会重试已选中的未完成内容；已完成和正在处理的内容不会再次发送。" +
+                                "这可能产生额外费用，并可能再次请求同一个处理服务。" +
                                 "原任务、成功结果与本机稿都会保留。",
                         )
                     },
@@ -534,7 +538,7 @@ private fun ArtifactWorkCard(
                             },
                             enabled = selectedRetryableStepKeys.isNotEmpty() && editor.canRetrySelectedSteps,
                             modifier = Modifier.testTag("note-artifact-confirm-retry-${editor.kind.name}"),
-                        ) { Text("确认仅重试") }
+                        ) { Text("确认重试所选内容") }
                     },
                     dismissButton = {
                         TextButton(onClick = { confirmRetry = false }) { Text("取消") }
@@ -548,14 +552,11 @@ private fun ArtifactWorkCard(
                     modifier = Modifier.testTag("note-artifact-problem-${editor.kind.name}"),
                 )
             }
-            ArtifactFact(
-                label = "服务端当前版本",
-                value = confirmedHeadVersionLabel(editor),
-            )
-            ArtifactFact(
-                label = "本机编辑基线",
-                value = editor.localBaseLabel,
-            )
+            val failedSteps = editor.recoverySteps.filter { it.status !in setOf("Succeeded", "Running", "Queued") }
+            failedSteps.firstOrNull()?.failureLabel?.let { reason ->
+                Text("有内容未处理完成：$reason",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             Button(
                 onClick = { confirmRegenerate = true },
                 enabled = editor.canRegenerate,
@@ -575,7 +576,7 @@ private fun ArtifactWorkCard(
             if (editor.canRecover) {
                 PimStatusBanner(
                     text = if (editor.retryReceiptPending) {
-                        "恢复回执尚未确认；必须使用原恢复标识核对，不会自动创建新的恢复请求。"
+                        "上次重试结果还没确认；请先核对原请求，不会自动创建新的重试请求。"
                     } else {
                         "上次结果${editor.workPhase.displayName()}。系统不会自动重发；可先核对原任务状态。"
                     },
@@ -587,16 +588,34 @@ private fun ArtifactWorkCard(
                     modifier = Modifier.fillMaxWidth()
                         .testTag("note-artifact-recover-${editor.kind.name}"),
                 ) {
-                    Text(if (editor.retryReceiptPending) "核对原恢复请求" else "核对原任务状态")
+                    Text(if (editor.retryReceiptPending) "核对原重试请求" else "核对原任务状态")
                 }
             }
-            if (editor.recoverySteps.isNotEmpty()) {
-                StepRecoveryPanel(
-                    editor = editor,
-                    selectedStepKeys = selectedRetryableStepKeys,
-                    onSelectionChanged = { selectedStepKeys = it },
-                    onAskConfirm = { confirmRetry = true },
-                )
+            if (editor.taskId != null || editor.workDetail != null || editor.recoverySteps.isNotEmpty()) {
+                TextButton(
+                    onClick = { detailsExpanded = !detailsExpanded },
+                    modifier = Modifier.testTag("note-artifact-processing-details-${editor.kind.name}"),
+                ) { Text(if (detailsExpanded) "收起处理详情" else "查看处理详情") }
+            }
+            if (detailsExpanded) {
+                editor.workDetail?.let { detail ->
+                    Text(detail, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                editor.taskId?.let { taskId ->
+                    ArtifactFact("处理记录", taskId)
+                    editor.taskPhase?.let { ArtifactFact("服务器状态", it) }
+                }
+                ArtifactFact("服务器当前结果", confirmedHeadVersionLabel(editor))
+                ArtifactFact("本机编辑基线", editor.localBaseLabel)
+                if (editor.recoverySteps.isNotEmpty()) {
+                    StepRecoveryPanel(
+                        editor = editor,
+                        selectedStepKeys = selectedRetryableStepKeys,
+                        onSelectionChanged = { selectedStepKeys = it },
+                        onAskConfirm = { confirmRetry = true },
+                    )
+                }
             }
         }
     }
@@ -618,12 +637,14 @@ private fun StepRecoveryPanel(
             modifier = Modifier.padding(dimensions.spaceLarge),
             verticalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
         ) {
-            Text("步骤恢复", style = MaterialTheme.typography.titleMedium)
+            Text("重试未完成内容", style = MaterialTheme.typography.titleMedium)
             Text(
                 if (editor.taskPhase == "Blocked") {
-                    "任务存在输入级阻断；服务端不接受步骤重试，请先修复固定输入问题。"
+                    "这项处理被材料问题挡住了。请先修复已保存材料，再重试。"
+                } else if (selectedStepKeys.size >= 20 && retryableCount > selectedStepKeys.size) {
+                    "一次最多重试 20 项。请先完成当前选择，再处理其他失败步骤。"
                 } else {
-                    "服务器当前报告 ${editor.recoverySteps.size} 个步骤；仅非成功、非执行中步骤可选，每次最多20步。"
+                    "只可选择尚未完成的步骤。已完成或正在处理的步骤不会再次发送。"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -723,18 +744,18 @@ private fun ArtifactContentViewSwitch(
                 onClick = { onViewChanged(NoteArtifactContentView.ServerOriginal) },
                 modifier = Modifier.fillMaxWidth().testTag("note-artifact-view-server"),
             ) {
-                Text("服务端原文")
+                Text("服务器原文")
             }
         } else {
             OutlinedButton(
                 onClick = { onViewChanged(NoteArtifactContentView.ServerOriginal) },
                 modifier = Modifier.fillMaxWidth().testTag("note-artifact-view-server"),
             ) {
-                Text("服务端原文")
+                Text("服务器原文")
             }
         }
         Text(
-            text = "两个来源分开显示；服务端原文只读，本机稿可编辑并独立标注未同步状态。",
+            text = "两个来源分开显示；服务器原文只读，本机稿可编辑并单独标明是否已同步。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -750,6 +771,7 @@ private fun LocalDraftPanel(
 ) {
     val dimensions = PimTheme.dimensions
     val draft = editor.draft
+    var baseDetailsExpanded by rememberSaveable(editor.kind, draft?.localDraftId) { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth().testTag("note-artifact-local-${editor.kind.name}")) {
         Column(
             modifier = Modifier.padding(dimensions.spaceLarge),
@@ -757,7 +779,11 @@ private fun LocalDraftPanel(
         ) {
             Text("本机稿 · 全文编辑", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "本机编辑基线：${editor.localBaseLabel}",
+                text = if (draft?.baseServerArtifactVersionId.isNullOrBlank()) {
+                    "编辑基线：尚未关联服务器结果"
+                } else {
+                    "编辑基线：基于已有服务器结果"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("note-artifact-base-${editor.kind.name}"),
@@ -771,9 +797,9 @@ private fun LocalDraftPanel(
             } else {
                 PimStatusBanner(
                     text = if (draft.dirty) {
-                        "本机未同步：输入框基于 ${draft.baseServerArtifactVersionId ?: "尚无服务端基线"}。刷新或切换候选不会覆盖这些文字。"
+                        "本机稿尚未同步。刷新或切换结果不会覆盖这些文字。"
                     } else {
-                        "本机稿已保存，尚未同步服务端；编辑后会在本机立即标记为未同步。"
+                        "本机稿已保存，尚未同步到服务器；编辑后会立即标明尚未同步。"
                     },
                     tone = if (draft.dirty) PimStatusTone.Warning else PimStatusTone.Info,
                     modifier = Modifier.testTag("note-artifact-dirty-state-${editor.kind.name}"),
@@ -794,9 +820,7 @@ private fun LocalDraftPanel(
                         .heightIn(min = 240.dp)
                         .testTag("note-artifact-editor-${editor.kind.name}"),
                     label = { Text("全文内容（本机稿）") },
-                    supportingText = {
-                        Text("${draft.text.length} 字符 · 本机版本 ${draft.localRevision}")
-                    },
+                    supportingText = { Text("保存在本机") },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     maxLines = Int.MAX_VALUE,
                 )
@@ -833,11 +857,20 @@ private fun LocalDraftPanel(
                 ) {
                     Text(
                         when {
-                            draft.dirty -> "先保存本机稿再同步服务端"
-                            editor.confirmedHeadCandidate == null -> "请先选择服务端版本"
-                            else -> "保存人工稿到服务端"
+                            draft.dirty -> "先保存本机稿再同步到服务器"
+                            editor.confirmedHeadCandidate == null -> "请先选择服务器上的当前结果"
+                            else -> "将本机稿保存到服务器"
                         },
                     )
+                }
+                if (!draft.baseServerArtifactVersionId.isNullOrBlank()) {
+                    TextButton(
+                        onClick = { baseDetailsExpanded = !baseDetailsExpanded },
+                        modifier = Modifier.testTag("note-artifact-base-details-${editor.kind.name}"),
+                    ) { Text(if (baseDetailsExpanded) "收起版本信息" else "查看版本信息") }
+                    if (baseDetailsExpanded) {
+                        ArtifactFact("服务器结果标识", draft.baseServerArtifactVersionId)
+                    }
                 }
             }
         }
@@ -848,15 +881,16 @@ private fun LocalDraftPanel(
 private fun ServerOriginalPanel(editor: NoteArtifactEditorUiState) {
     val dimensions = PimTheme.dimensions
     val candidate = editor.viewedCandidate
+    var sourceDetailsExpanded by rememberSaveable(editor.kind, candidate?.candidateId) { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth().testTag("note-artifact-server-original-${editor.kind.name}")) {
         Column(
             modifier = Modifier.padding(dimensions.spaceLarge),
             verticalArrangement = Arrangement.spacedBy(dimensions.spaceSmall),
         ) {
-            Text("服务端原文 · 只读", style = MaterialTheme.typography.titleMedium)
+            Text("服务器原文 · 只读", style = MaterialTheme.typography.titleMedium)
             if (candidate == null) {
                 Text(
-                    text = "尚未选择要查看的服务端候选。请从下方候选列表明确选择“查看服务端原文”。",
+                    text = "尚未选择要查看的结果。请从下方列表选择“查看服务器原文”。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -865,19 +899,22 @@ private fun ServerOriginalPanel(editor: NoteArtifactEditorUiState) {
                     text = "${candidate.origin.displayName()} · ${candidate.createdAtLabel}",
                     style = MaterialTheme.typography.titleSmall,
                 )
-                ArtifactFact("服务端版本 ID", candidate.serverVersionId)
-                ArtifactFact(
-                    "候选基线",
-                    candidate.baseServerArtifactVersionId ?: "尚无服务端基线",
-                )
+                TextButton(
+                    onClick = { sourceDetailsExpanded = !sourceDetailsExpanded },
+                    modifier = Modifier.testTag("note-artifact-server-source-details-${editor.kind.name}"),
+                ) { Text(if (sourceDetailsExpanded) "收起来源详情" else "查看来源详情") }
+                if (sourceDetailsExpanded) {
+                    ArtifactFact("结果标识", candidate.serverVersionId)
+                    ArtifactFact("来源基线", candidate.baseServerArtifactVersionId ?: "尚无服务器基线")
+                }
                 Text(
-                    text = "此区域只显示服务端候选原文，不包含本机未同步修改。",
+                    text = "此处只显示服务器原文，不包含本机尚未同步的修改。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SelectionContainer {
                     Text(
-                        text = candidate.text.ifBlank { "（服务端原文为空）" },
+                        text = candidate.text.ifBlank { "（这份结果没有可显示的文字）" },
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.testTag(
                             "note-artifact-server-text-${editor.kind.name}-${candidate.candidateId}",
@@ -898,14 +935,15 @@ private fun CandidateCard(
     onSelect: () -> Unit,
 ) {
     val dimensions = PimTheme.dimensions
+    var sourceDetailsExpanded by rememberSaveable(editor.kind, candidate.candidateId) { mutableStateOf(false) }
     val isCurrent = editor.confirmedHeadCandidateId == candidate.candidateId
     val isPending = editor.isSelectingCandidate(candidate.candidateId)
     OutlinedCard(
         Modifier.fillMaxWidth()
             .semantics {
                 stateDescription = when {
-                    isCurrent && editor.isDirty -> "服务端当前版本；本机稿有未同步修改"
-                    isCurrent -> "服务端当前版本"
+                    isCurrent && editor.isDirty -> "服务器当前结果；本机稿有未同步修改"
+                    isCurrent -> "服务器当前结果"
                     isPending -> "正在确认选择"
                     else -> "未选用"
                 }
@@ -933,7 +971,7 @@ private fun CandidateCard(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "服务端当前版本",
+                        text = "当前服务器结果",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.testTag(
@@ -947,33 +985,37 @@ private fun CandidateCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ArtifactFact(
-                "候选基线",
-                candidate.baseServerArtifactVersionId ?: "尚无服务端基线",
-            )
+            TextButton(
+                onClick = { sourceDetailsExpanded = !sourceDetailsExpanded },
+                modifier = Modifier.testTag("note-artifact-candidate-details-${editor.kind.name}-${candidate.candidateId}"),
+            ) { Text(if (sourceDetailsExpanded) "收起来源详情" else "查看来源详情") }
+            if (sourceDetailsExpanded) {
+                ArtifactFact("来源基线", candidate.baseServerArtifactVersionId ?: "尚无服务器基线")
+                ArtifactFact("结果标识", candidate.serverVersionId)
+            }
             if (candidate.isServerHead) {
                 Text(
-                    text = "服务端头版本",
+                    text = "服务器当前结果",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
             if (candidate.hasConflict) {
                 Text(
-                    text = "该候选标记为冲突版本；选择前请核对基线。",
+                    text = "这份结果与当前版本存在冲突。选择前请核对来源详情。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             Text(
-                text = candidate.text.ifBlank { "（候选原文为空）" },
+                text = candidate.text.ifBlank { "（这份结果没有可显示的文字）" },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 8,
                 overflow = TextOverflow.Ellipsis,
             )
             if (editor.isDirty) {
                 Text(
-                    text = "本机稿有未同步修改。选择会请求服务端确认此版本；成功后更新服务端当前版本，不会覆盖输入框或改变本机编辑基线。",
+                    text = "本机稿有未同步修改。选择后会更新服务器当前结果，但不会覆盖本机文字或改变编辑基线。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -983,7 +1025,7 @@ private fun CandidateCard(
                 modifier = Modifier.fillMaxWidth()
                     .testTag("note-artifact-view-source-${editor.kind.name}-${candidate.candidateId}"),
             ) {
-                Text("查看服务端原文")
+                Text("查看服务器原文")
             }
             OutlinedButton(
                 onClick = onTaskSuggestions,
@@ -1000,10 +1042,10 @@ private fun CandidateCard(
             ) {
                 Text(
                     when {
-                        isCurrent -> "服务端当前版本"
+                        isCurrent -> "服务器当前结果"
                         isPending -> "正在确认选择…"
-                        editor.isDirty -> "选为当前版本（保留本机稿）"
-                        else -> "选择此稿"
+                        editor.isDirty -> "采用此结果（保留本机稿）"
+                        else -> "采用这份结果"
                     },
                 )
             }
@@ -1029,10 +1071,10 @@ private fun ArtifactFact(label: String, value: String) {
 private fun confirmedHeadVersionLabel(editor: NoteArtifactEditorUiState): String {
     val selected = editor.confirmedHeadCandidate
     return when {
-        selected != null -> "${selected.origin.displayName()} · ${selected.serverVersionId}"
+        selected != null -> selected.origin.displayName()
         !editor.confirmedHeadCandidateId.isNullOrBlank() ->
-            "${editor.confirmedHeadCandidateId}（当前候选列表未包含）"
-        else -> "尚未确认服务端当前版本"
+            "当前结果尚未加载到列表"
+        else -> "尚未确认当前结果"
     }
 }
 
@@ -1042,9 +1084,9 @@ private fun NoteArtifactKind.displayName(): String = when (this) {
 }
 
 private fun NoteArtifactCandidateOrigin.displayName(): String = when (this) {
-    NoteArtifactCandidateOrigin.ModelOriginal -> "模型原稿"
-    NoteArtifactCandidateOrigin.ManualRevision -> "人工稿"
-    NoteArtifactCandidateOrigin.FollowUpCandidate -> "后续候选"
+    NoteArtifactCandidateOrigin.ModelOriginal -> "模型生成"
+    NoteArtifactCandidateOrigin.ManualRevision -> "手动修改"
+    NoteArtifactCandidateOrigin.FollowUpCandidate -> "后续生成"
 }
 
 private fun NoteArtifactWorkPhase.displayName(): String = when (this) {

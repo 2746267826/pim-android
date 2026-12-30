@@ -373,6 +373,8 @@ class NativeNoteDerivedE2ETest {
         )
         compose.onNodeWithTag("note-artifact-entry-destination-${destination.modelId}")
             .assertIsDisplayed()
+        compose.onNodeWithTag("note-artifact-entry-destination-details-${destination.modelId}")
+            .performScrollTo().performClick()
         assertTargetConsentVisible(destination)
         return Fixture(
             prepared.model,

@@ -52,7 +52,7 @@ enum class NoteMaterialPhase { Preparing, Ready, Failed }
 enum class NoteMaterialProblem(val message: String) {
     Incomplete("材料缺失、损坏或格式不支持；没有生成完整版本，原材料保留。请检查材料后重试"),
     Storage("本地材料准备失败；请检查剩余空间后重试，重试不会改用当前新稿"),
-    Unreadable("固定版本无法读取，原文件保留；不会用空白或当前新稿替代它")
+    Unreadable("已保存材料无法读取，原文件保留；不会用空白或当前新稿替代它")
 }
 
 @Serializable

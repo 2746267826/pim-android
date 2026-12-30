@@ -52,7 +52,7 @@ class NoteArtifactTaskStore(private val root: File) {
         require(validArtifactTaskId(noteId) && validArtifactTaskId(materialVersionId))
         require(asrTaskId == null || validNoteId(asrTaskId))
         val requestedKinds = kinds.toSet()
-        require(requestedKinds.isNotEmpty()) { "派生任务至少需要一种结果" }
+        require(requestedKinds.isNotEmpty()) { "结果任务至少需要一种结果" }
         val primaryKind = NoteArtifactKind.entries.first { it in requestedKinds }
         require(sourceTitle.length <= 500)
         require(materialCreatedAtMillis == null || materialCreatedAtMillis >= 0)
@@ -69,7 +69,7 @@ class NoteArtifactTaskStore(private val root: File) {
                 it.localPhase in PENDING_INTENT_PHASES
         }
         if (sameIntent != null) return@synchronized sameIntent
-        require(existing.size < MAX_TASKS) { "本机保留的派生任务已达 $MAX_TASKS 个" }
+        require(existing.size < MAX_TASKS) { "本机保留的结果任务已达 $MAX_TASKS 个" }
         val record = NoteArtifactTaskRecord(
             taskId = newNoteId(),
             noteId = noteId,
@@ -182,7 +182,7 @@ class NoteArtifactTaskStore(private val root: File) {
     }
 
     private fun validateRemote(view: NoteArtifactRemoteTaskView) {
-        requireOpaqueId(view.revision, "服务端修订")
+        requireOpaqueId(view.revision, "服务器结果修订")
         require(view.phase.isNotBlank() && view.phase.length <= 120)
         require(view.inputSha256 == null || validMaterialDigest(view.inputSha256.lowercase()))
         require(view.manifestSha256 == null || validMaterialDigest(view.manifestSha256.lowercase()))

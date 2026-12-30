@@ -43,7 +43,7 @@ class NoteA03CleanupTest {
         compose.onNodeWithText("笔记").assertDoesNotExist()
         compose.onNodeWithText("1 篇记录，保存在这台设备").assertDoesNotExist()
         compose.onNodeWithText(
-            "笔记和原始材料保存在本机。上传只保存固定材料；录音转写需单独核对 ASR 目标并明确同意。",
+            "笔记和原始材料保存在本机。上传只发送已保存的材料；录音转写需单独核对 ASR 目标并明确同意。",
         ).assertDoesNotExist()
         compose.onNodeWithTag("note-upload-${job.id}").assertDoesNotExist()
 
@@ -186,7 +186,7 @@ class NoteA03CleanupTest {
         compose.onNodeWithTag("note-list-status-toggle-${first.id}", useUnmergedTree = true)
             .performClick()
         compose.onNodeWithTag("note-list-status-details-${first.id}", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("上传：上传未完成，请核对后重试").assertExists()
+        compose.onNodeWithText("上传：上传未完成，可重试").assertExists()
         compose.onNodeWithText("测试网络错误").assertExists()
         compose.onNodeWithTag("note-duration-${first.id}", useUnmergedTree = true)
             .assertTextContains("正在录音", substring = true)
@@ -435,7 +435,7 @@ class NoteA03CleanupTest {
 
         compose.onNodeWithTag("note-save-status-local").assertTextContains("保存失败", substring = true)
         compose.onNodeWithText("本机存储空间不足").assertExists()
-        compose.onNodeWithText("材料上传：上传未完成，请核对后重试").assertExists()
+        compose.onNodeWithText("材料上传：上传未完成，可重试").assertExists()
         compose.onNode(hasText("正文已同步", substring = true)).assertDoesNotExist()
         compose.onNodeWithTag("note-save-status-retry").performClick()
         compose.runOnIdle { assertEquals(1, retries) }

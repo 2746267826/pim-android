@@ -56,11 +56,10 @@ class NoteProcessingStatusTest {
         assertEquals(noteId, view.noteId)
         assertEquals(versionId, view.versionId)
         assertEquals("处理中", noteProcessingStateLabel(view.state))
-        assertEquals("转写（ASR）：处理中 · 2/5 项 · 阶段 transcribing",
-            noteProcessingChainLine("转写（ASR）", view.asr))
-        assertEquals("整理（派生）：等待转写完成 · 0/2 项 · 等待转写完成",
-            noteProcessingChainLine("整理（派生）", view.derived))
-        assertEquals("材料上传回执：整版已确认", noteProcessingMaterialLine("整版已确认"))
+        assertEquals("转写：处理中", noteProcessingChainLine("转写", view.asr))
+        assertEquals("整理：等待转写完成", noteProcessingChainLine("整理", view.derived))
+        assertEquals("上传：服务器已确认材料保存完成",
+            noteProcessingMaterialLine("服务器已确认材料保存完成"))
     }
 
     @Test
@@ -164,8 +163,8 @@ class NoteProcessingStatusTest {
         assertEquals(NoteProcessingTaskKind.DERIVED, view.derived.kind)
         assertEquals(NoteProcessingChainState.WAITINGFORASR, view.derived.state)
         assertEquals("asr-retry", view.issues.single().code)
-        assertEquals("转写（ASR）：处理中 · 2/5 项 · 失败 1 项 · synthetic ASR warning",
-            noteProcessingChainLine("转写（ASR）", view.asr))
+        assertEquals("转写：处理中 · synthetic ASR warning",
+            noteProcessingChainLine("转写", view.asr))
     }
 
     @Test
@@ -215,7 +214,7 @@ class NoteProcessingStatusTest {
         val entry = repository.refresh(noteId, versionId, target.binding, target.generation)
 
         assertNull(entry.status)
-        assertTrue(entry.problem.orEmpty().contains("固定版本"))
+        assertTrue(entry.problem.orEmpty().contains("已保存材料"))
     }
 
     @Test

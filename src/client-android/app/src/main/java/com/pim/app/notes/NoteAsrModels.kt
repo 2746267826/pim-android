@@ -144,7 +144,7 @@ internal fun NoteAsrDestinationDto.displayLabel(): String =
 
 const val NOTE_ASR_SAMPLE_RATE = 16_000
 const val SAFE_DESTINATION_PENDING =
-    "请登录并读取当前账号的安全 ASR 目标目录；未选择并明确同意前不会创建收费任务。"
+    "请登录并读取当前账号可用的转写服务。选择服务并确认前，不会创建可能收费的任务。"
 
 fun NoteAsrTaskRecord.isBoundTo(target: NoteUploadTarget?): Boolean = target?.binding == binding
 
@@ -168,7 +168,7 @@ fun NoteAsrTaskRecord.listPresentation(currentTarget: NoteUploadTarget?): NoteAs
     } else {
         NoteAsrTaskListPresentation(
             title = sourceTitle.ifBlank { "录音转写" },
-            subtitle = if (task != null) "服务器转写任务" else "本机保留，待服务器核对",
+            subtitle = if (task != null) "已提交的转写任务" else "保存在本机，等待服务器核对",
             showProgress = task != null,
         )
     }
@@ -200,47 +200,47 @@ fun NoteAsrTaskRecord.statusView(currentTarget: NoteUploadTarget?): NoteAsrStatu
     if (localPhase == NoteAsrIntentPhase.NeedsLogin) return NoteAsrStatusView(
         NoteAsrStatus.BindingUnavailable,
         "当前账号无法访问",
-        lastProblem ?: "请重新登录或核对原账号权限；旧任务和已缓存成功片段保留。",
+        lastProblem ?: "请重新登录原账号；任务和已完成内容都会保留。",
     )
     if (localPhase == NoteAsrIntentPhase.Unavailable) return NoteAsrStatusView(
         NoteAsrStatus.Unknown,
-        "服务器未确认该任务",
-        lastProblem ?: "服务器没有返回该 TaskId；不会自动另建任务。请保留原标识并显式核对。",
+        "服务器暂时没有找到这个任务",
+        lastProblem ?: "不会自动新建任务。请刷新并核对原任务。",
     )
     pendingRetry?.takeIf { it.phase == NoteAsrIntentPhase.NeedsLogin }?.let {
         return NoteAsrStatusView(
             NoteAsrStatus.BindingUnavailable,
-            "恢复请求需要原账号",
-            lastProblem ?: "登录或权限已变化；已成功片段保留。",
+            "重试需要原账号",
+            lastProblem ?: "登录状态或权限已变化；已完成内容保留。",
         )
     }
     pendingRetry?.takeIf { it.phase == NoteAsrIntentPhase.Rejected }?.let {
         return NoteAsrStatusView(
             NoteAsrStatus.NeedsAttention,
-            "恢复请求未接受",
-            lastProblem ?: "服务器未接受恢复请求；已成功片段保留，可重新选择失败片。",
+            "重试没有开始",
+            lastProblem ?: "服务器没有接受这次重试；已完成内容保留，可重新选择失败片段。",
         )
     }
     pendingRetry?.takeIf { it.requiresExplicitReplay() }?.let {
         return NoteAsrStatusView(
             NoteAsrStatus.VerificationPending,
-            "恢复回执待核对",
+            "重试结果待核对",
             if (it.phase == NoteAsrIntentPhase.VerificationPending)
-                "恢复请求结果未确认；不会自动重发。请先核对同一任务的进度与尝试。"
-            else "正在发送恢复请求；请勿重复操作。",
+                "重试结果还没确认，不会自动再次发送。请先查看原任务进度。"
+            else "正在发送重试请求，请稍候。",
         )
     }
     if (task == null) return when (localPhase) {
-        NoteAsrIntentPhase.Prepared -> NoteAsrStatusView(NoteAsrStatus.Prepared, "已保存，尚未发送", "固定版本和全部同意条件已落盘；发送前仍需当前页面重新确认。")
+        NoteAsrIntentPhase.Prepared -> NoteAsrStatusView(NoteAsrStatus.Prepared, "已保存，尚未发送", "已保存材料和全部同意条件已记录；发送前仍需当前页面重新确认。")
         NoteAsrIntentPhase.Submitting -> NoteAsrStatusView(NoteAsrStatus.VerificationPending, "正在核对任务", "请求可能已发出；不会创建另一个任务。")
         NoteAsrIntentPhase.VerificationPending -> NoteAsrStatusView(
             NoteAsrStatus.VerificationPending,
-            "回执未知，待核对",
-            "没有收到可确认的服务器回执。请按同一 TaskId 查询；不会自动重发未知请求。",
+            "等待核对",
+            "还没有收到服务器确认。请核对原任务，不会自动再次发送。",
         )
-        NoteAsrIntentPhase.NeedsLogin -> NoteAsrStatusView(NoteAsrStatus.BindingUnavailable, "需要原账号登录", lastProblem ?: "请登录任务原绑定的账号和服务器。")
+        NoteAsrIntentPhase.NeedsLogin -> NoteAsrStatusView(NoteAsrStatus.BindingUnavailable, "请登录原账号继续", lastProblem ?: "请登录创建此任务的账号和服务器。")
         NoteAsrIntentPhase.Unavailable -> NoteAsrStatusView(NoteAsrStatus.Unknown, "当前不可发起", lastProblem ?: SAFE_DESTINATION_PENDING)
-        NoteAsrIntentPhase.Rejected -> NoteAsrStatusView(NoteAsrStatus.NeedsAttention, "未创建任务", lastProblem ?: "服务器未接受该任务；固定版本和本机录音保留。")
+        NoteAsrIntentPhase.Rejected -> NoteAsrStatusView(NoteAsrStatus.NeedsAttention, "未创建任务", lastProblem ?: "服务器未接受该任务；已保存材料和本机录音保留。")
         NoteAsrIntentPhase.Accepted -> NoteAsrStatusView(NoteAsrStatus.VerificationPending, "等待任务回执", "服务器曾接受，但本机尚无任务快照；请刷新核对。")
     }
     val remote = checkNotNull(task)
@@ -252,22 +252,22 @@ fun NoteAsrTaskRecord.statusView(currentTarget: NoteUploadTarget?): NoteAsrStatu
         "Succeeded" -> NoteAsrStatus.Succeeded
         else -> NoteAsrStatus.Unknown
     }
-    val coverage = "${remote.completedSegments}/${remote.totalSegments} 个片段成功 · " +
+    val coverage = "已完成 ${remote.completedSegments}/${remote.totalSegments} 段 · " +
         "${asrDuration(remote.completedSamples, remote.sampleRate)}/${asrDuration(remote.totalSamples, remote.sampleRate)}"
     val detail = when (status) {
-        NoteAsrStatus.Queued -> "$coverage；已排队，尚无模型结果。"
+        NoteAsrStatus.Queued -> "$coverage；已排队，还没有结果。"
         NoteAsrStatus.Running -> "$coverage；后台正在逐片处理。"
-        NoteAsrStatus.Stopped -> "$coverage；停止不撤销已发送调用，成功文字继续保留。"
-        NoteAsrStatus.NeedsAttention -> "$coverage；${remote.failedSegments} 片失败、未确认或被阻止，不能视为整篇完成。"
+        NoteAsrStatus.Stopped -> "$coverage；停止不会撤回已发送的请求，已完成文字会保留。"
+        NoteAsrStatus.NeedsAttention -> "$coverage；还有 ${remote.failedSegments} 段失败或待核对，整篇尚未完成。"
         NoteAsrStatus.Succeeded -> when {
             !segmentsComplete -> "$coverage；服务器标记成功，但录音转写尚未全部加载，不能确认全篇完整。"
             segments.any { it.status == "Succeeded" && it.transcript.isNullOrBlank() } ->
                 "$coverage；有 ${segments.count { it.status == "Succeeded" && it.transcript.isNullOrBlank() }} 片空文字，请试听，不视为完整结果。"
             segments.any { it.status != "Succeeded" } -> "$coverage；逐段状态与总状态不一致，请核对缺口。"
-            !canClaimWholeComplete() -> "$coverage；覆盖或逐段状态仍有缺口，不能视为整篇完成。"
+            !canClaimWholeComplete() -> "$coverage；还有材料或片段没有完成，不能视为整篇完成。"
             else -> "$coverage；全部片段均有非空文字。"
         }
-        NoteAsrStatus.Unknown -> "$coverage；服务器返回未识别阶段“${remote.phase}”，不推断为成功。"
+        NoteAsrStatus.Unknown -> "$coverage；服务器返回了暂时无法识别的处理情况，请刷新确认。"
         else -> coverage
     }
     return NoteAsrStatusView(status, phaseLabel(status, remote.phase), detail)
@@ -276,12 +276,12 @@ fun NoteAsrTaskRecord.statusView(currentTarget: NoteUploadTarget?): NoteAsrStatu
 private fun phaseLabel(status: NoteAsrStatus, wire: String): String = when (status) {
     NoteAsrStatus.Queued -> "已排队"
     NoteAsrStatus.Running -> "正在转写"
-    NoteAsrStatus.Stopped -> "已停止，保留成功文字"
-    NoteAsrStatus.NeedsAttention -> "存在失败或未确认片段"
-    NoteAsrStatus.Succeeded -> if (wire == "Succeeded") "服务器标记成功" else wire
-    NoteAsrStatus.Unknown -> "状态未知：$wire"
+    NoteAsrStatus.Stopped -> "已停止，已完成内容保留"
+    NoteAsrStatus.NeedsAttention -> "有转写内容需要核对"
+    NoteAsrStatus.Succeeded -> if (wire == "Succeeded") "服务器报告已完成" else "状态待核对"
+    NoteAsrStatus.Unknown -> "状态待核对"
     NoteAsrStatus.VerificationPending -> "待核对"
-    NoteAsrStatus.BindingUnavailable -> "原账号不可用"
+    NoteAsrStatus.BindingUnavailable -> "请登录原账号继续"
     NoteAsrStatus.Prepared -> "尚未发送"
 }
 

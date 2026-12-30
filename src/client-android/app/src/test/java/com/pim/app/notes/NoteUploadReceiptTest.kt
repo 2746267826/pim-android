@@ -153,23 +153,23 @@ class NoteUploadReceiptTest {
         val pending = playbackJob()
             .withReceipt(phase = "Uploading", hasConflict = false)
             .copy(phase = NoteUploadPhase.Uploading)
-        assertEquals("尚无服务器分块回执；整版尚未确认", uploadReceiptPhaseText(pending))
+        assertEquals("尚未收到材料确认，整份材料仍在上传", uploadReceiptPhaseText(pending))
 
         val withPart = pending.copy(serverUpload = pending.serverUpload!!.copy(files = listOf(
             NoteMaterialUploadFileDto(0, "input", 1, "input.json", "a".repeat(64), 1, listOf(0)),
         )))
-        assertEquals("分块已确认；整版尚未确认", uploadReceiptPhaseText(withPart))
+        assertEquals("部分材料已收到，整份材料仍在上传", uploadReceiptPhaseText(withPart))
 
         val uploaded = pending.withReceipt(phase = "Uploaded", hasConflict = false)
             .copy(phase = NoteUploadPhase.Uploaded)
-        assertEquals("整版已确认；尚无服务器分块回执", uploadReceiptPhaseText(uploaded))
+        assertEquals("服务器已确认材料保存完成", uploadReceiptPhaseText(uploaded))
 
         val conflict = pending.withReceipt(phase = "Conflict", hasConflict = true)
             .copy(phase = NoteUploadPhase.Conflict)
-        assertEquals("尚无服务器分块回执；存在版本冲突", uploadReceiptPhaseText(conflict))
-        assertEquals("尚无服务器分块回执；冲突已解决，当前保留另一版本",
+        assertEquals("材料已收到，但与另一份材料有冲突", uploadReceiptPhaseText(conflict))
+        assertEquals("冲突已处理，当前保留另一份材料",
             uploadReceiptPhaseText(conflict.copy(resolutionVersionId = conflict.serverUpload!!.currentVersionId)))
-        assertEquals("尚无服务器分块回执；本地累计字节不视为完整确认",
+        assertEquals("尚未收到服务器确认",
             uploadReceiptPhaseText(pending.copy(serverUpload = null)))
 
         assertEquals("转写：未发起", processingStatusLabel("转写", asr = null, artifact = null))

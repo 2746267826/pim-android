@@ -213,8 +213,8 @@ class NoteMaterialCleanupCoordinator(
             val updated = protectPendingRecords(
                 records = records,
                 status = NoteMaterialCleanupStatus.Failed,
-                reason = "本机笔记已产生新版本，固定版本原件保留，可在当前版本上传后重试",
-                error = "本机笔记已产生新版本，固定版本原件保留",
+                reason = "本机笔记已产生新版本，之前保存的材料会保留。请先上传当前版本后再试",
+                error = "本机笔记已产生新版本，之前保存的材料会保留",
             )
             return NoteMaterialCleanupRun(updated, retryable = true)
         }
@@ -290,7 +290,7 @@ class NoteMaterialCleanupCoordinator(
                     it.copy(
                         status = NoteMaterialCleanupStatus.Failed,
                         stage = NoteMaterialCleanupStage.Deleting,
-                        reason = "固定版本元数据删除失败，笔记身份仍保留，可重试",
+                        reason = "已保存材料的信息删除失败，笔记身份仍保留，可重试",
                         error = cleanupRetryReason(error),
                         lastAttemptAtMillis = nowMillis(),
                     )

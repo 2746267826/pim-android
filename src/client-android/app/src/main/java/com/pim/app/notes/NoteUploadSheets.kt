@@ -15,14 +15,14 @@ import com.pim.core.network.BoundUploadSession
 import com.pim.app.ui.theme.PimTheme
 
 internal fun uploadPhaseText(phase: NoteUploadPhase): String = when (phase) {
-    NoteUploadPhase.Queued -> "等待网络上传"
-    NoteUploadPhase.Uploading -> "正在上传材料"
-    NoteUploadPhase.WaitingForNetwork -> "等待网络或服务器确认"
-    NoteUploadPhase.Paused -> "后续上传已暂停"
-    NoteUploadPhase.NeedsLogin -> "等待原账号登录"
-    NoteUploadPhase.Failed -> "上传未完成，请核对后重试"
-    NoteUploadPhase.Uploaded -> "服务器已接收完整材料"
-    NoteUploadPhase.Conflict -> "材料已保存，存在版本冲突"
+    NoteUploadPhase.Queued -> "等待上传"
+    NoteUploadPhase.Uploading -> "正在上传"
+    NoteUploadPhase.WaitingForNetwork -> "等待网络恢复"
+    NoteUploadPhase.Paused -> "上传已暂停"
+    NoteUploadPhase.NeedsLogin -> "请登录原账号继续"
+    NoteUploadPhase.Failed -> "上传未完成，可重试"
+    NoteUploadPhase.Uploaded -> "已保存到服务器"
+    NoteUploadPhase.Conflict -> "两份材料有冲突，等待选择"
 }
 
 internal data class NoteUploadCardVisibility(
@@ -45,7 +45,7 @@ private val resumableUploadPhases = setOf(
 )
 
 internal fun uploadResumeLabel(phase: NoteUploadPhase): String =
-    if (phase == NoteUploadPhase.WaitingForNetwork) "立即重试此版本" else "核对此版本并继续"
+    if (phase == NoteUploadPhase.WaitingForNetwork) "重试上传" else "继续上传"
 
 @Composable
 internal fun rememberUploadJobsForTarget(uploads: NoteUploadsState, target: NoteUploadTarget?): List<NoteUploadJob> {
@@ -119,25 +119,29 @@ internal fun NoteUploadJobs(
             val busy = job.id in state.busyJobIds
             val visibility = job.cardVisibility(target, busy, showConflictActions)
             val receipt = job.serverUpload
-            var showReceipt by rememberSaveable(job.id) { mutableStateOf(false) }
+            var detailsExpanded by rememberSaveable(job.id) { mutableStateOf(false) }
+            val materialTitle = job.localVersion?.title?.takeIf(String::isNotBlank)
+                ?: "这份材料"
             OutlinedCard(Modifier.fillMaxWidth().testTag("note-upload-${job.id}")) {
                 Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-                    Text("r${job.revision} · ${if (visibility.sameTarget) uploadPhaseText(job.phase) else "任务绑定原账号和服务器"}",
+                    Text("$materialTitle · ${if (visibility.sameTarget) uploadPhaseText(job.phase) else "请切回原账号继续"}",
                         style = MaterialTheme.typography.titleSmall)
-                    Text(if (visibility.sameTarget) "${job.ownerName.ifBlank { "当前账号" }} · ${job.serverIdentity}" else "任务绑定原账号和服务器，请切回原目标查看或继续。",
+                    Text(if (visibility.sameTarget) "上传到当前账号" else "这次上传只属于原账号和服务器。请切回后查看原因并继续。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (job.phase in activeUploadPhases) {
                         if (visibility.showProgress) {
-                            val confirmed = receipt?.confirmedBytes() ?: 0
-                            LinearProgressIndicator(if (job.totalBytes == 0L) 0f else (confirmed.toDouble() / job.totalBytes).toFloat(), Modifier.fillMaxWidth())
+                            val progressBytes = receipt?.confirmedBytes() ?: job.uploadedBytes
+                            val progress = if (job.totalBytes == 0L) 0f
+                                else (progressBytes.toDouble() / job.totalBytes).toFloat().coerceIn(0f, 1f)
+                            LinearProgressIndicator(progress, Modifier.fillMaxWidth())
                             Text(
-                                if (receipt == null) "本地累计 ${job.uploadedBytes / 1024} / ${job.totalBytes / 1024} KiB；尚无服务器分块回执，不能视为服务器完整确认"
-                                else "服务器已确认 ${confirmed / 1024} / ${job.totalBytes / 1024} KiB",
+                                if (receipt == null) "正在传送材料；尚未收到服务器确认"
+                                else "材料正在传送，服务器已收到部分内容",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         TextButton(onClick = { onPause(job.id) }, enabled = visibility.allowPause,
-                            modifier = Modifier.testTag("note-upload-pause-${job.id}")) { Text("暂停后续上传") }
+                            modifier = Modifier.testTag("note-upload-pause-${job.id}")) { Text("暂停上传") }
                     }
                     if (job.phase in resumableUploadPhases)
                         TextButton(onClick = { onResume(job.id) }, enabled = visibility.allowResume,
@@ -147,37 +151,42 @@ internal fun NoteUploadJobs(
                             color = if (job.phase == NoteUploadPhase.Conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("note-upload-receipt-status-${job.id}"))
                     }
-                    if (!visibility.sameTarget) {
-                        Text("服务器逐文件回执、处理状态与冲突摘要仅原账号和服务器可查看；本机固定材料仍保留。",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else if (receipt != null) {
-                        val completeFiles = receipt.files.count { it.isComplete() }
-                        Text("逐文件回执：$completeFiles/${receipt.files.size} 个文件已确认完整",
-                            style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { showReceipt = !showReceipt }, enabled = !busy,
-                            modifier = Modifier.testTag("note-upload-receipt-toggle-${job.id}")) {
-                            Text(if (showReceipt) "收起逐块回执" else "查看逐文件逐分块回执")
-                        }
-                        if (showReceipt) receipt.files.forEach { file ->
-                            Column(Modifier.fillMaxWidth().testTag("note-upload-receipt-file-${job.id}-${file.index}"),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("${file.kind} · ${file.path}", style = MaterialTheme.typography.bodySmall)
-                                Text(
-                                    "分块 ${file.uploadedParts.size}/${file.partCount}：${formatUploadedPartIndexes(file.uploadedParts)}" +
-                                        if (file.isComplete()) " · 文件已完整" else " · 文件未完整",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        TextButton(onClick = { onRefreshReceipt(job.id) }, enabled = visibility.allowRefreshReceipt,
-                            modifier = Modifier.testTag("note-upload-receipt-refresh-${job.id}")) { Text("重新核对服务器回执") }
-                    } else {
-                        Text("尚无服务器分块回执；本地累计字节不会被当作完整确认。",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (visibility.sameTarget) {
                         TextButton(onClick = { onRefreshReceipt(job.id) }, enabled = visibility.allowRefreshReceipt,
                             modifier = Modifier.testTag("note-upload-receipt-refresh-${job.id}")) {
-                            Text(if (busy) "正在核对服务器回执" else "从服务器恢复回执")
+                            Text(if (busy) "正在核对上传情况" else "重新核对上传情况")
+                        }
+                    }
+                    if (visibility.sameTarget) {
+                        TextButton(
+                            onClick = { detailsExpanded = !detailsExpanded },
+                            modifier = Modifier.testTag("note-upload-receipt-toggle-${job.id}"),
+                        ) { Text(if (detailsExpanded) "收起上传详情" else "查看上传详情") }
+                        if (detailsExpanded) {
+                            Text("保存时版本：${job.revision} · 材料标识：${job.versionId}",
+                                style = MaterialTheme.typography.bodySmall)
+                            Text("上传记录：${job.id}", style = MaterialTheme.typography.bodySmall)
+                            Text("账号：${job.ownerName.ifBlank { job.ownerId }} · 服务器：${job.serverIdentity}",
+                                style = MaterialTheme.typography.bodySmall)
+                            Text("已传送 ${job.uploadedBytes} / ${job.totalBytes} 字节",
+                                style = MaterialTheme.typography.bodySmall)
+                            receipt?.let { uploaded ->
+                                Text("服务器收到 ${uploaded.files.count { it.isComplete() }} / ${uploaded.files.size} 个完整文件",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text("服务器原始状态：${uploaded.phase}", style = MaterialTheme.typography.bodySmall)
+                                uploaded.files.forEach { file ->
+                                    Column(Modifier.fillMaxWidth().testTag("note-upload-receipt-file-${job.id}-${file.index}"),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("${file.kind} · ${file.path}", style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "分块 ${file.uploadedParts.size}/${file.partCount}：${formatUploadedPartIndexes(file.uploadedParts)}" +
+                                                if (file.isComplete()) " · 文件完整" else " · 文件未完整",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            } ?: Text("尚未收到服务器分块确认。", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     if (visibility.sameTarget && showProcessingStatuses) {
@@ -196,11 +205,11 @@ internal fun NoteUploadJobs(
                     if (visibility.showConflict) {
                         if (showConflictActions) NoteUploadConflictPanel(job, localMaterial, busy,
                             visibility.allowPromotion, visibility.allowRefreshReceipt, onRefreshReceipt, onPromoteConflict)
-                        else Text("服务器保留了双方完整材料；请在材料版本中查看双方摘要并显式选择保留版本。",
+                        else Text("两份材料都已保留。请打开已保存的材料，查看内容后选择要保留的一份。",
                             style = MaterialTheme.typography.bodySmall)
                     }
                     if (visibility.sameTarget && job.phase == NoteUploadPhase.Uploaded)
-                        Text("仅确认原始材料保存成功；不代表转写或分析已完成。", style = MaterialTheme.typography.bodySmall)
+                        Text("材料已保存到服务器。录音转写和结果整理还需单独进行。", style = MaterialTheme.typography.bodySmall)
                     if (visibility.sameTarget) state.jobMessages[job.id]?.let { message ->
                         Text(message, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("note-upload-message-${job.id}"))
@@ -208,7 +217,7 @@ internal fun NoteUploadJobs(
                 }
             }
         }
-        if (state.jobs.size > 3) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起上传记录" else "查看全部 ${state.jobs.size} 个上传任务") }
+        if (state.jobs.size > 3) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起上传记录" else "查看全部上传记录") }
     }
 }
 
@@ -235,9 +244,9 @@ internal fun NoteLibraryStatusDetails(
         if (job == null || target == null) {
             Text("上传：${sync?.label ?: "登录后核对"}", style = style)
             val waiting = when (sync?.state) {
-                null, NoteBodySyncState.BoundElsewhere -> "登录原账号后核对"
+                null, NoteBodySyncState.BoundElsewhere -> "请登录原账号后核对"
                 NoteBodySyncState.Unknown -> "状态未知"
-                else -> "等待当前版本上传"
+                else -> "上传完成后可查看"
             }
             Text("转写：$waiting", style = style)
             Text("整理：$waiting", style = style)
@@ -265,10 +274,10 @@ internal fun NoteLibraryStatusDetails(
             }
             val fallback = when {
                 processing?.syncing == true -> "正在读取"
-                processing?.problem != null -> "读取失败"
-                !hasCompleteReceipt -> "等待当前版本上传"
-                offline -> "离线，状态待核对"
-                else -> "状态待核对"
+                processing?.problem != null -> "暂时无法读取"
+                !hasCompleteReceipt -> "上传完成后可查看"
+                offline -> "当前离线，联网后可核对"
+                else -> "等待核对"
             }
             val server = processing?.status
             val localAsr = asr.latestTaskFor(job, target)
@@ -288,7 +297,7 @@ internal fun NoteLibraryStatusDetails(
             processing?.problem?.let { Text(it, style = style, color = MaterialTheme.colorScheme.error) }
             if (canReadServer) {
                 TextButton(onClick = refresh, enabled = processing?.syncing != true) {
-                    Text(if (processing?.problem != null) "重试读取处理状态" else "刷新处理状态")
+                    Text(if (processing?.problem != null) "重试读取" else "刷新处理情况")
                 }
             }
         }
@@ -320,8 +329,8 @@ private fun NoteProcessingStatuses(
     NoteProcessingStatusDetails(
         tag = job.id,
         materialReceipt = uploadReceiptPhaseText(job),
-        localAsr = "本机任务 · ${processingStatusLabel("转写", asrTask, null, target)}",
-        localDerived = "本机任务 · ${processingStatusLabel("整理", null, artifactTask, target)}",
+        localAsr = "本机 ${processingStatusLabel("转写", asrTask, null, target)}",
+        localDerived = "本机 ${processingStatusLabel("整理", null, artifactTask, target)}",
         server = entry?.status,
         problem = entry?.problem,
         syncing = entry?.syncing == true,
@@ -342,53 +351,62 @@ private fun NoteUploadConflictPanel(
     onPromoteConflict: (String, String) -> Unit,
 ) {
     val d = PimTheme.dimensions
-    Text("版本冲突 · 双方材料均保留", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
-    Text("必须显式选择一个保留版本。服务器用上次看到的当前版本做 CAS；若期间又被另一端更新，会拒绝并保留双方。",
+    var detailsExpanded by rememberSaveable(job.id) { mutableStateOf(false) }
+    Text("两份材料需要核对", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+    Text("两份材料都已保留。请查看内容后选择要保留的一份。如果服务器内容又有更新，选择可能无法提交，请重新核对后再试。",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    TextButton(
+        onClick = { detailsExpanded = !detailsExpanded },
+        modifier = Modifier.testTag("note-upload-conflict-details-${job.id}"),
+    ) { Text(if (detailsExpanded) "收起冲突详情" else "查看冲突详情") }
     val local = job.localVersion
     OutlinedCard(Modifier.fillMaxWidth().testTag("note-upload-conflict-local-${job.id}")) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-            Text("本机固定版本", style = MaterialTheme.typography.titleSmall)
-            Text(local?.let { "${it.title} · r${it.revision}" }
-                ?: localMaterial?.let { "r${it.revision} · ${it.fileCount} 个文件" }
-                ?: "本机固定版本 ${job.versionId.take(8)}",
+            Text("本机保存的材料", style = MaterialTheme.typography.titleSmall)
+            Text(local?.title?.takeIf(String::isNotBlank) ?: "本机材料",
                 style = MaterialTheme.typography.bodyMedium)
-            Text(local?.let {
-                "${it.fileCount} 个文件 · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, it.sizeBytes)} · " +
-                    "${it.recordingCount} 次录音 · ${it.segmentCount} 段"
-            } ?: localMaterial?.let {
-                "${it.fileCount} 个文件 · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, it.sizeBytes)} · " +
-                    "${it.recordingCount} 次录音 · ${it.segmentCount} 段"
-            } ?: "摘要暂时不可用，但本机材料未删除",
+            Text(local?.let { "${it.recordingCount} 条录音 · ${it.fileCount} 项内容" }
+                ?: localMaterial?.let { "${it.recordingCount} 条录音 · ${it.fileCount} 项内容" }
+                ?: "材料摘要暂时无法读取，本机材料仍保留",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Version ${job.versionId}", style = MaterialTheme.typography.bodySmall)
+            if (detailsExpanded) {
+                Text("保存时版本：${job.revision} · 材料标识：${job.versionId}",
+                    style = MaterialTheme.typography.bodySmall)
+                Text(local?.let { "材料大小：${android.text.format.Formatter.formatShortFileSize(LocalContext.current, it.sizeBytes)}" }
+                    ?: localMaterial?.let { "材料大小：${android.text.format.Formatter.formatShortFileSize(LocalContext.current, it.sizeBytes)}" }
+                    ?: "本机材料摘要暂不可用", style = MaterialTheme.typography.bodySmall)
+            }
             Button(onClick = { onPromoteConflict(job.id, job.versionId) }, enabled = promotionEnabled,
                 modifier = Modifier.fillMaxWidth().testTag("note-conflict-keep-local-${job.id}")) {
-                Text(if (busy) "正在提交 CAS" else "保留本机版本")
+                Text(if (busy) "正在保存选择" else "保留本机材料")
             }
         }
     }
     val remote = job.conflictRemoteVersion
     OutlinedCard(Modifier.fillMaxWidth().testTag("note-upload-conflict-server-${job.id}")) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-            Text("服务器当前版本", style = MaterialTheme.typography.titleSmall)
+            Text("服务器上的材料", style = MaterialTheme.typography.titleSmall)
             if (remote == null) {
-                Text("尚未取得服务器当前版本摘要；请先重新核对，不会猜测另一端内容。",
+                Text("还没有读到服务器上的材料信息。请先重新核对，再选择要保留的一份。",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             } else {
-                Text("${remote.title} · r${remote.revision}", style = MaterialTheme.typography.bodyMedium)
-                Text("${remote.fileCount} 个文件 · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, remote.sizeBytes)} · " +
-                    "${remote.recordingCount} 次录音 · ${remote.segmentCount} 段",
+                Text(remote.title.ifBlank { "服务器上的材料" }, style = MaterialTheme.typography.bodyMedium)
+                Text("${remote.recordingCount} 条录音 · ${remote.fileCount} 项内容",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Version ${remote.versionId}", style = MaterialTheme.typography.bodySmall)
+                if (detailsExpanded) {
+                    Text("保存时版本：${remote.revision} · 材料标识：${remote.versionId}",
+                        style = MaterialTheme.typography.bodySmall)
+                    Text("材料大小：${android.text.format.Formatter.formatShortFileSize(LocalContext.current, remote.sizeBytes)}",
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 Button(onClick = { onPromoteConflict(job.id, remote.versionId) }, enabled = promotionEnabled,
                     modifier = Modifier.fillMaxWidth().testTag("note-conflict-keep-server-${job.id}")) {
-                    Text(if (busy) "正在提交 CAS" else "保留服务器版本")
+                    Text(if (busy) "正在保存选择" else "保留服务器材料")
                 }
             }
             TextButton(onClick = { onRefreshReceipt(job.id) }, enabled = refreshEnabled,
                 modifier = Modifier.testTag("note-conflict-refresh-${job.id}")) {
-                Text(if (busy) "正在核对双方摘要" else "重新核对双方摘要")
+                Text(if (busy) "正在核对双方材料" else "重新核对双方材料")
             }
         }
     }
@@ -406,9 +424,9 @@ internal fun NoteUploadConsentSheet(version: NoteMaterialEntry, target: NoteUplo
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(d.spaceLarge).testTag("note-upload-consent"),
             verticalArrangement = Arrangement.spacedBy(d.spaceMedium)) {
-            Text("上传固定材料版本", style = MaterialTheme.typography.titleLarge)
-            Text("r${version.revision} · ${version.fileCount} 个文件 · ${version.recordingCount} 次录音", style = MaterialTheme.typography.bodyMedium)
-            Text("包含当时的正文、原照片（可能含EXIF）、可编辑笔迹及全部录音。此后的编辑和补录不会改变本次版本。", style = MaterialTheme.typography.bodyMedium)
+            Text("上传已保存的材料", style = MaterialTheme.typography.titleLarge)
+            Text("${version.recordingCount} 条录音 · ${version.fileCount} 项内容", style = MaterialTheme.typography.bodyMedium)
+            Text("包含保存时的正文、原照片（可能带有拍摄信息）、手写内容和全部录音。之后的编辑和补录不会改变这份材料。", style = MaterialTheme.typography.bodyMedium)
             if (pinnedTarget == null) Text("请先从设置登录。旧登录若缺少可靠账号标识，需要重新登录后才能上传。", color = MaterialTheme.colorScheme.error)
             else {
                 Text("账号：${pinnedTarget.name.ifBlank { "当前登录账号" }}", style = MaterialTheme.typography.titleSmall)
@@ -418,7 +436,7 @@ internal fun NoteUploadConsentSheet(version: NoteMaterialEntry, target: NoteUplo
             Text("本次只将材料保存至上述服务器，不自动调用模型。录音和笔记仍保留本机；上传进度可在材料版本与笔记库查看。", style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(consent, { consent = it }, enabled = same && version.phase == NoteMaterialPhase.Ready, modifier = Modifier.testTag("note-upload-consent-check"))
-                Text("确认将该固定版本的全部原始材料上传至上述账号和服务器", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text("确认将这份已保存材料中的全部原始内容上传至上述账号和服务器", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             }
             Button(onClick = { if (consent && same) { onSubmit(version.id, pinnedTarget!!); onDismiss() } },
                 enabled = consent && same && version.phase == NoteMaterialPhase.Ready,

@@ -14,11 +14,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.ui.theme.PimTheme
@@ -50,14 +54,63 @@ class NoteArtifactScreenTest {
         }
 
         compose.onNodeWithTag("note-artifact-material").assertIsDisplayed()
-        compose.onNodeWithText("https://pim.example").assertIsDisplayed()
-        compose.onNodeWithText("44444444-4444-4444-8444-444444444444").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("https://pim.example", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("44444444-4444-4444-8444-444444444444", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        compose.onNodeWithTag("note-artifact-material-details", useUnmergedTree = true)
+            .assertIsDisplayed().performClick()
+        compose.onNodeWithText("https://pim.example", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("44444444-4444-4444-8444-444444444444", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("note-artifact-coverage").assertIsDisplayed()
-        compose.onNodeWithText("转写缺少 2/4").assertIsDisplayed()
-        compose.onNodeWithText("照片缺少 2/3").assertIsDisplayed()
+        compose.onNodeWithText("还有 2 段录音转写未完成（共4段）").assertIsDisplayed()
+        compose.onNodeWithText("还有 2 张照片未完成（共3张）").assertIsDisplayed()
         compose.onNodeWithTag("note-artifact-kind-FullRecord").assertIsSelected()
         compose.onNodeWithTag("note-artifact-kind-Analysis").performClick()
         assertEquals(NoteArtifactKind.Analysis, selectedKind)
+    }
+
+    @Test
+    fun resultSourceAndProcessingDiagnosticsStartCollapsedAndCanBeOpened() {
+        val taskId = "55555555-5555-4555-8555-555555555555"
+        val initialState = sampleState()
+        val state = initialState.withEditor(
+            initialState.fullRecord.copy(
+                taskId = taskId,
+                taskPhase = "Running",
+                workDetail = "服务器处理阶段：Running",
+                problem = "服务器暂时无法读取处理情况，请刷新重试。",
+            ),
+        )
+        compose.setContent { PimTheme { NoteArtifactScreen(state = state) } }
+
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasTestTag("note-artifact-problem-FullRecord"))
+        compose.onNodeWithTag("note-artifact-problem-FullRecord")
+            .assertTextContains("服务器暂时无法读取处理情况，请刷新重试。")
+        assertTrue(compose.onAllNodesWithText(taskId, useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        assertTrue(compose.onAllNodesWithText("服务器处理阶段：Running", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasTestTag("note-artifact-processing-details-FullRecord"))
+        compose.onNodeWithTag("note-artifact-processing-details-FullRecord")
+            .performClick()
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasText(taskId, substring = true))
+        compose.onNodeWithText(taskId, useUnmergedTree = true)
+            .assertIsDisplayed()
+
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasTestTag("note-artifact-candidate-details-FullRecord-candidate-1"))
+        assertTrue(compose.onAllNodesWithText("server-version-candidate-1", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        compose.onNodeWithTag("note-artifact-candidate-details-FullRecord-candidate-1")
+            .performClick()
+        compose.onNodeWithTag("note-artifact-list")
+            .performScrollToNode(hasText("server-version-candidate-1", substring = true))
+        compose.onNodeWithText("server-version-candidate-1", useUnmergedTree = true)
+            .assertIsDisplayed()
     }
 
     @Test
@@ -96,13 +149,16 @@ class NoteArtifactScreenTest {
         compose.onNodeWithTag("note-artifact-editor-FullRecord", useUnmergedTree = true)
             .assertTextContains("本机未同步草稿")
         compose.onNodeWithTag("note-artifact-base-FullRecord")
-            .assertTextContains("server-base-1")
+            .assertTextContains("编辑基线：基于已有服务器结果")
+        compose.onNodeWithTag("note-artifact-base-details-FullRecord")
+            .performScrollTo().performClick()
+        compose.onNodeWithText("server-base-1", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("note-artifact-view-source-FullRecord-candidate-1")
             .performScrollTo()
             .performClick()
         compose.onNodeWithTag("note-artifact-server-text-FullRecord-candidate-1")
             .assertTextContains("服务端候选原文一")
-        compose.onNodeWithText("此区域只显示服务端候选原文，不包含本机未同步修改。")
+        compose.onNodeWithText("此处只显示服务器原文，不包含本机尚未同步的修改。")
             .assertIsDisplayed()
 
         compose.onNodeWithTag("note-artifact-select-FullRecord-candidate-2")
@@ -112,7 +168,7 @@ class NoteArtifactScreenTest {
         compose.onNodeWithTag("note-artifact-editor-FullRecord", useUnmergedTree = true)
             .assertTextContains("本机未同步草稿")
         compose.onNodeWithTag("note-artifact-base-FullRecord")
-            .assertTextContains("server-base-1")
+            .assertTextContains("编辑基线：基于已有服务器结果")
         compose.onNodeWithTag("note-artifact-dirty-state-FullRecord")
             .assertTextContains("本机未同步")
     }
@@ -244,7 +300,7 @@ class NoteArtifactScreenTest {
         return NoteArtifactUiState(
             material = NoteArtifactMaterialUi(
                 title = "固定材料标题",
-                summary = "2 次录音 · 固定版本，不随当前草稿变化",
+                summary = "2 次录音 · 已保存材料，不随当前草稿变化",
                 serverLabel = "https://pim.example",
                 ownerLabel = "测试账号",
                 noteId = "33333333-3333-4333-8333-333333333333",

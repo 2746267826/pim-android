@@ -47,6 +47,7 @@ data class CloneNoteMaterialVersionRequest(
 
 @Serializable
 data class ConfirmNoteTaskSuggestionRequest(
+    val createSeparate: Boolean? = null,
     val expectedRevision: String,
     val requestId: String,
 )
@@ -606,12 +607,13 @@ data class NoteDerivedTaskDtoIReadOnlyListApiResponse(
 
 @Serializable
 data class NoteDerivedTaskSuggestionDraft(
+    val actionReference: String? = null,
     val description: String? = null,
     val due: String? = null,
     val end: String? = null,
     val kind: String,
     val priority: Int,
-    val sourceReference: String,
+    val sourceReference: String? = null,
     val start: String? = null,
     val timeZoneId: String? = null,
     val title: String,
@@ -647,6 +649,8 @@ data class NoteDerivedVersionDto(
     val modelProfileId: String? = null,
     val modelRevision: String? = null,
     val observedHeadVersionId: String? = null,
+    val overviewHeadline: String? = null,
+    val overviewIntroduction: String? = null,
     val overviewModules: List<NoteDerivedOverviewModuleDto>? = null,
     val parentVersionId: String? = null,
     val planVersion: String,
@@ -920,6 +924,7 @@ enum class NoteProcessingTaskKind {
 
 @Serializable
 data class NoteTaskSuggestionDto(
+    val actionReference: String? = null,
     val artifactId: String,
     val calendarId: String? = null,
     val confirmedAt: String? = null,
@@ -932,14 +937,20 @@ data class NoteTaskSuggestionDto(
     val extractionId: String,
     val id: String,
     val kind: NoteTaskSuggestionKindDto,
+    val linkHistory: List<NoteTaskSuggestionLinkDto>? = null,
+    val linkedObject: NoteTaskSuggestionLinkedObjectDto? = null,
     val noteId: String,
     val ordinal: Int,
+    val possibleDuplicates: List<NoteTaskSuggestionDuplicateCandidateDto>? = null,
     val priority: Int,
+    val resolution: String? = null,
     val revision: String,
     val sourceContentSha256: String,
     val sourceGenerationTaskId: String? = null,
     val sourceInputSha256: String,
     val sourceManifestSha256: String,
+    val sourceReference: String? = null,
+    val stableItemKey: String? = null,
     val start: String? = null,
     val status: NoteTaskSuggestionStatusDto,
     val taskBookId: String? = null,
@@ -956,6 +967,16 @@ data class NoteTaskSuggestionDtoApiResponse(
     val data: NoteTaskSuggestionDto? = null,
     val message: String,
     val timestamp: String,
+)
+
+@Serializable
+data class NoteTaskSuggestionDuplicateCandidateDto(
+    val confirmedAt: String? = null,
+    val kind: NoteTaskSuggestionKindDto,
+    val linkedObject: NoteTaskSuggestionLinkedObjectDto,
+    val resolution: String,
+    val suggestionId: String,
+    val targetId: String,
 )
 
 @Serializable
@@ -978,6 +999,7 @@ data class NoteTaskSuggestionExtractionDto(
     val sourceContentSha256: String,
     val sourceGenerationTaskId: String? = null,
     val sourceInputSha256: String,
+    val sourceKind: NoteTaskSuggestionSourceKindDto? = null,
     val sourceManifestSha256: String,
     val startedAt: String? = null,
     val status: NoteTaskSuggestionExtractionStatusDto,
@@ -1021,6 +1043,33 @@ enum class NoteTaskSuggestionKindDto {
 }
 
 @Serializable
+data class NoteTaskSuggestionLinkDto(
+    val isCurrent: Boolean,
+    val kind: NoteTaskSuggestionKindDto,
+    val linkedAt: String,
+    val replacedAt: String? = null,
+    val resolution: String,
+    val targetId: String,
+)
+
+@Serializable
+data class NoteTaskSuggestionLinkedObjectDto(
+    val calendarId: String? = null,
+    val completedAt: String? = null,
+    val description: String? = null,
+    val due: String? = null,
+    val end: String? = null,
+    val isAllDay: Boolean? = null,
+    val location: String? = null,
+    val priority: Int? = null,
+    val start: String? = null,
+    val state: NoteTaskSuggestionObjectStateDto,
+    val taskBookId: String? = null,
+    val timeZoneId: String? = null,
+    val title: String? = null,
+)
+
+@Serializable
 data class NoteTaskSuggestionListDto(
     val items: List<NoteTaskSuggestionDto>,
     val total: Int,
@@ -1033,6 +1082,34 @@ data class NoteTaskSuggestionListDtoApiResponse(
     val message: String,
     val timestamp: String,
 )
+
+/**
+ * 契约枚举 `NoteTaskSuggestionObjectStateDto`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NoteTaskSuggestionObjectStateDto {
+    @SerialName("Active")
+    ACTIVE,
+    @SerialName("Completed")
+    COMPLETED,
+    @SerialName("Cancelled")
+    CANCELLED,
+    @SerialName("Deleted")
+    DELETED,
+    @SerialName("Missing")
+    MISSING,
+}
+
+/**
+ * 契约枚举 `NoteTaskSuggestionSourceKindDto`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NoteTaskSuggestionSourceKindDto {
+    @SerialName("TextModel")
+    TEXTMODEL,
+    @SerialName("DerivedRecommendations")
+    DERIVEDRECOMMENDATIONS,
+}
 
 /**
  * 契约枚举 `NoteTaskSuggestionStatusDto`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
@@ -1077,8 +1154,12 @@ data class RetryNoteDerivedTaskRequest(
 @Serializable
 data class SaveNoteDerivedManualRevisionRequest(
     val contentMarkdown: String,
+    val editSessionId: String? = null,
     val expectedHeadRevision: String,
     val expectedHeadVersionId: String? = null,
+    val overviewHeadline: String? = null,
+    val overviewIntroduction: String? = null,
+    val overviewModules: List<NoteDerivedOverviewModuleDto>? = null,
     val revisionId: String,
 )
 

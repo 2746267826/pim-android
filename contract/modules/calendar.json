@@ -899,6 +899,11 @@
           "undoAvailable": {
             "type": "boolean"
           },
+          "updatedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "userMessage": {
             "nullable": true,
             "type": "string"
@@ -2850,6 +2855,14 @@
             "in": "query",
             "name": "expectedEtag",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expectedUpdatedAt",
+            "schema": {
+              "format": "date-time",
               "type": "string"
             }
           }

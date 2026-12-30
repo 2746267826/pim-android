@@ -241,6 +241,7 @@ data class EventResponse(
     val title: String,
     val uid: String,
     val undoAvailable: Boolean? = null,
+    val updatedAt: String? = null,
     val userMessage: String? = null,
 )
 

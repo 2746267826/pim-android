@@ -74,6 +74,9 @@
       "ConfirmNoteTaskSuggestionRequest": {
         "additionalProperties": false,
         "properties": {
+          "createSeparate": {
+            "type": "boolean"
+          },
           "expectedRevision": {
             "format": "uuid",
             "type": "string"
@@ -2036,6 +2039,10 @@
       "NoteDerivedTaskSuggestionDraft": {
         "additionalProperties": false,
         "properties": {
+          "actionReference": {
+            "nullable": true,
+            "type": "string"
+          },
           "description": {
             "nullable": true,
             "type": "string"
@@ -2056,6 +2063,7 @@
             "type": "integer"
           },
           "sourceReference": {
+            "nullable": true,
             "type": "string"
           },
           "start": {
@@ -2073,7 +2081,6 @@
         "required": [
           "kind",
           "priority",
-          "sourceReference",
           "title"
         ],
         "type": "object"
@@ -2149,6 +2156,14 @@
           },
           "observedHeadVersionId": {
             "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "overviewHeadline": {
+            "nullable": true,
+            "type": "string"
+          },
+          "overviewIntroduction": {
             "nullable": true,
             "type": "string"
           },
@@ -2963,6 +2978,10 @@
       "NoteTaskSuggestionDto": {
         "additionalProperties": false,
         "properties": {
+          "actionReference": {
+            "nullable": true,
+            "type": "string"
+          },
           "artifactId": {
             "format": "uuid",
             "type": "string"
@@ -3016,6 +3035,22 @@
           "kind": {
             "$ref": "#/components/schemas/NoteTaskSuggestionKindDto"
           },
+          "linkHistory": {
+            "items": {
+              "$ref": "#/components/schemas/NoteTaskSuggestionLinkDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "linkedObject": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoteTaskSuggestionLinkedObjectDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
           "noteId": {
             "format": "uuid",
             "type": "string"
@@ -3024,9 +3059,20 @@
             "format": "int32",
             "type": "integer"
           },
+          "possibleDuplicates": {
+            "items": {
+              "$ref": "#/components/schemas/NoteTaskSuggestionDuplicateCandidateDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "priority": {
             "format": "int32",
             "type": "integer"
+          },
+          "resolution": {
+            "nullable": true,
+            "type": "string"
           },
           "revision": {
             "format": "uuid",
@@ -3044,6 +3090,14 @@
             "type": "string"
           },
           "sourceManifestSha256": {
+            "type": "string"
+          },
+          "sourceReference": {
+            "nullable": true,
+            "type": "string"
+          },
+          "stableItemKey": {
+            "nullable": true,
             "type": "string"
           },
           "start": {
@@ -3125,6 +3179,41 @@
         ],
         "type": "object"
       },
+      "NoteTaskSuggestionDuplicateCandidateDto": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteTaskSuggestionKindDto"
+          },
+          "linkedObject": {
+            "$ref": "#/components/schemas/NoteTaskSuggestionLinkedObjectDto"
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "suggestionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "targetId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "linkedObject",
+          "resolution",
+          "suggestionId",
+          "targetId"
+        ],
+        "type": "object"
+      },
       "NoteTaskSuggestionExtractionDto": {
         "additionalProperties": false,
         "properties": {
@@ -3198,6 +3287,9 @@
           },
           "sourceInputSha256": {
             "type": "string"
+          },
+          "sourceKind": {
+            "$ref": "#/components/schemas/NoteTaskSuggestionSourceKindDto"
           },
           "sourceManifestSha256": {
             "type": "string"
@@ -3286,6 +3378,108 @@
         ],
         "type": "string"
       },
+      "NoteTaskSuggestionLinkDto": {
+        "additionalProperties": false,
+        "properties": {
+          "isCurrent": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteTaskSuggestionKindDto"
+          },
+          "linkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "replacedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "targetId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isCurrent",
+          "kind",
+          "linkedAt",
+          "resolution",
+          "targetId"
+        ],
+        "type": "object"
+      },
+      "NoteTaskSuggestionLinkedObjectDto": {
+        "additionalProperties": false,
+        "properties": {
+          "calendarId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "due": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "isAllDay": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "location": {
+            "nullable": true,
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/NoteTaskSuggestionObjectStateDto"
+          },
+          "taskBookId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "timeZoneId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
       "NoteTaskSuggestionListDto": {
         "additionalProperties": false,
         "properties": {
@@ -3330,6 +3524,23 @@
           "timestamp"
         ],
         "type": "object"
+      },
+      "NoteTaskSuggestionObjectStateDto": {
+        "enum": [
+          "Active",
+          "Completed",
+          "Cancelled",
+          "Deleted",
+          "Missing"
+        ],
+        "type": "string"
+      },
+      "NoteTaskSuggestionSourceKindDto": {
+        "enum": [
+          "TextModel",
+          "DerivedRecommendations"
+        ],
+        "type": "string"
       },
       "NoteTaskSuggestionStatusDto": {
         "enum": [
@@ -3447,6 +3658,11 @@
             "minLength": 1,
             "type": "string"
           },
+          "editSessionId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "expectedHeadRevision": {
             "format": "uuid",
             "type": "string"
@@ -3455,6 +3671,23 @@
             "format": "uuid",
             "nullable": true,
             "type": "string"
+          },
+          "overviewHeadline": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "overviewIntroduction": {
+            "maxLength": 4000,
+            "nullable": true,
+            "type": "string"
+          },
+          "overviewModules": {
+            "items": {
+              "$ref": "#/components/schemas/NoteDerivedOverviewModuleDto"
+            },
+            "nullable": true,
+            "type": "array"
           },
           "revisionId": {
             "format": "uuid",

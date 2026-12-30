@@ -12,8 +12,6 @@ data class ApiVersionResponse(
     val checkedAt: String? = null,
     val error: String? = null,
     val latestVersion: String? = null,
-    val shellAndroidVersion: String? = null,
-    val shellWindowsVersion: String? = null,
     val version: String,
     val webBuiltAt: String? = null,
     val webSha: String? = null,

@@ -762,6 +762,15 @@ class NotesViewModel @Inject constructor(
     fun loadAsrSegments(id: String) { viewModelScope.launch { asr.loadSegments(id) } }
     fun stopAsr(id: String) { viewModelScope.launch { asr.stop(id) } }
     fun retryAsr(id: String, indexes: List<Int>) { viewModelScope.launch { asr.retry(id, indexes, true) } }
+    fun retranscribeAsrSegment(id: String, segmentIndex: Int) {
+        viewModelScope.launch { asr.retranscribeSegment(id, segmentIndex) }
+    }
+    fun markAsrSegmentNoContent(id: String, segmentIndex: Int) {
+        viewModelScope.launch { asr.markNoContent(id, segmentIndex) }
+    }
+    fun restoreAsrSegmentNoContent(id: String, segmentIndex: Int) {
+        viewModelScope.launch { asr.restoreNoContent(id, segmentIndex) }
+    }
     fun startAsr(versionId: String, destination: NoteAsrDestinationDto, language: String) {
         viewModelScope.launch {
             try {

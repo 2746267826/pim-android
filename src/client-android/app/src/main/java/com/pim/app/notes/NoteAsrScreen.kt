@@ -39,6 +39,9 @@ data class NoteAsrActions(
     val loadSegments: (String) -> Unit = {},
     val stop: (String) -> Unit = {},
     val retry: (String, List<Int>) -> Unit = { _, _ -> },
+    val retranscribeSegment: (String, Int) -> Unit = { _, _ -> },
+    val markNoContent: (String, Int) -> Unit = { _, _ -> },
+    val restoreNoContent: (String, Int) -> Unit = { _, _ -> },
     val start: (String, NoteAsrDestinationDto, String) -> Unit = { _, _, _ -> },
     val replayStart: (String) -> Unit = {},
     val replayRetry: (String) -> Unit = {},
@@ -133,6 +136,9 @@ internal fun NoteAsrSurface(
                 onLoadSegments = actions.loadSegments,
                 onStop = actions.stop,
                 onRetry = { indexes -> actions.retry(selected.taskId, indexes) },
+                onRetranscribeSegment = { index -> actions.retranscribeSegment(selected.taskId, index) },
+                onMarkNoContent = { index -> actions.markNoContent(selected.taskId, index) },
+                onRestoreNoContent = { index -> actions.restoreNoContent(selected.taskId, index) },
                 onReplayStart = actions.replayStart,
                 onReplayRetry = actions.replayRetry,
                 onOpenDerived = actions.openDerived,
@@ -381,6 +387,9 @@ private fun NoteAsrTaskDetail(
     onLoadSegments: (String) -> Unit,
     onStop: (String) -> Unit,
     onRetry: (List<Int>) -> Unit,
+    onRetranscribeSegment: (Int) -> Unit,
+    onMarkNoContent: (Int) -> Unit,
+    onRestoreNoContent: (Int) -> Unit,
     onReplayStart: (String) -> Unit,
     onReplayRetry: (String) -> Unit,
     onOpenDerived: (String, String, String?) -> Unit,
@@ -574,7 +583,8 @@ private fun NoteAsrTaskDetail(
                     OutlinedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                             Text("转写进度", style = MaterialTheme.typography.titleMedium)
-                            Text("已完成 ${task.completedSegments} 段 · ${task.failedSegments} 段失败或待核对",
+                            val noContentSegments = task.noContentSegments ?: record.segments.count { it.isNoContentMarked() }
+                            Text("已完成 ${task.completedSegments} 段 · 无内容 ${noContentSegments} 段 · ${task.failedSegments} 段失败或待核对",
                                 style = MaterialTheme.typography.bodyMedium)
                             Text("已转写时长 " +
                                 "${asrDuration(task.completedSamples, task.sampleRate)}/${asrDuration(task.totalSamples, task.sampleRate)}",
@@ -583,7 +593,10 @@ private fun NoteAsrTaskDetail(
                             else (task.completedSamples.toDouble() / task.totalSamples).toFloat().coerceIn(0f, 1f)
                             LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth()
                                 .testTag("note-asr-progress-${record.taskId}"))
-                            Text(if (record.canClaimWholeComplete()) "全部片段已有非空文字。" else
+                            Text(if (record.canClaimWholeComplete()) {
+                                if (noContentSegments > 0) "全部片段均已处理，其中 ${noContentSegments} 段标记为无内容。"
+                                else "全部片段已有非空文字。"
+                            } else
                                 "还有空白、缺失、失败或尚未读取的片段，整篇还未完成。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (record.canClaimWholeComplete()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -662,6 +675,9 @@ private fun NoteAsrTaskDetail(
                             selected = setOf(segment.index)
                             selectingRetry = true
                         },
+                        onRetranscribeThisSegment = { onRetranscribeSegment(segment.index) },
+                        onMarkNoContent = { onMarkNoContent(segment.index) },
+                        onRestoreNoContent = { onRestoreNoContent(segment.index) },
                         onPlayFromSegment = { session, samples ->
                             if (session == null) {
                                 onSyncedRecordingPlayFrom(record, group.recordingId, samples)
@@ -692,7 +708,7 @@ private fun NoteAsrTaskDetail(
                 }
             }
             item {
-                Text("时间标记表示这段转写对应的录音范围，不代表每个字的时间。点击文字可从对应位置播放。",
+                Text("有有效句级时间时会显示句子时间和说话人，并从句子位置播放。时间轴无效时会显示完整片段正文，并回退到片段起点播放。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -884,10 +900,18 @@ internal fun TranscriptSegmentRow(
     onSelection: (Boolean) -> Unit,
     onRetryThisSegment: () -> Unit,
     onPlayFromSegment: (RecordingSession?, Long) -> Unit,
+    onRetranscribeThisSegment: () -> Unit = {},
+    onMarkNoContent: () -> Unit = {},
+    onRestoreNoContent: () -> Unit = {},
 ) {
     val d = PimTheme.dimensions
     val eligible = record.isRetryEligible(segment)
+    val noContent = segment.isNoContentMarked()
+    val retranscriptionRunning = segment.isRetranscriptionRunning()
+    val retranscriptionEligible = record.canRetranscribeSegment(segment)
     var detailsExpanded by rememberSaveable(record.taskId, segment.index) { mutableStateOf(false) }
+    var actionMenuExpanded by rememberSaveable(record.taskId, segment.index) { mutableStateOf(false) }
+    var pendingAction by rememberSaveable(record.taskId, segment.index) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth().testTag("note-asr-segment-${record.taskId}-${segment.index}")) {
         Column(Modifier.padding(vertical = d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
             Row(verticalAlignment = Alignment.CenterVertically,
@@ -900,17 +924,67 @@ internal fun TranscriptSegmentRow(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "${recordingSegmentRange(segment)} · ${noteAsrWireStatusLabel(segment.status)}",
+                        "${recordingSegmentRange(segment)} · ${noteAsrSegmentStatusLabel(segment)}",
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier
                             .testTag("note-asr-segment-status-${record.taskId}-${segment.index}")
-                            .semantics { stateDescription = segment.status },
+                            .semantics { stateDescription = noteAsrSegmentStatusLabel(segment) },
                     )
+                }
+                Box {
+                    IconButton(
+                        onClick = { actionMenuExpanded = true },
+                        enabled = enabled,
+                        modifier = Modifier.testTag("note-asr-segment-actions-${record.taskId}-${segment.index}"),
+                    ) {
+                        Icon(Icons.Default.MoreVert, "片段操作")
+                    }
+                    DropdownMenu(
+                        expanded = actionMenuExpanded,
+                        onDismissRequest = { actionMenuExpanded = false },
+                    ) {
+                        if (retranscriptionEligible) DropdownMenuItem(
+                            text = { Text("重新转写此段") },
+                            onClick = { actionMenuExpanded = false; pendingAction = "retranscribe" },
+                            modifier = Modifier.testTag("note-asr-retranscribe-segment-${record.taskId}-${segment.index}"),
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (noContent) "撤销无内容标记" else "标为无内容") },
+                            onClick = {
+                                actionMenuExpanded = false
+                                pendingAction = if (noContent) "restore" else "mark"
+                            },
+                            modifier = Modifier.testTag("note-asr-no-content-segment-${record.taskId}-${segment.index}"),
+                        )
+                        if (eligible) DropdownMenuItem(
+                            text = { Text("重试此段") },
+                            onClick = { actionMenuExpanded = false; onRetryThisSegment() },
+                        )
+                    }
                 }
             }
             val transcript = segment.transcript.orEmpty()
-            if (transcript.isBlank()) {
+            if (noContent) {
+                Text("无内容", style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("note-asr-segment-no-content-${record.taskId}-${segment.index}"))
+                Text("原文字和人工修改状态已保留，撤销标记后恢复。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "录音内 ${asrDuration(segment.recordingOffsetSamples)} · 全篇 ${asrDuration(segment.timelineOffsetSamples)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { onPlayFromSegment(session, segment.recordingOffsetSamples) },
+                    enabled = canPlayFromSegment,
+                    modifier = Modifier.testTag("note-asr-audio-preview-${record.taskId}-${segment.index}"),
+                ) { Text("试听原音频") }
+            } else if (transcript.isBlank()) {
                 Text("未识别到文字", style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("待核实", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     "录音内 ${asrDuration(segment.recordingOffsetSamples)} · 全篇 ${asrDuration(segment.timelineOffsetSamples)}",
@@ -923,14 +997,57 @@ internal fun TranscriptSegmentRow(
                     modifier = Modifier.testTag("note-asr-audio-preview-${record.taskId}-${segment.index}"),
                 ) { Text("试听原音频") }
             } else {
-                Text(
-                    transcript,
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable(enabled = canPlayFromSegment, role = Role.Button) {
-                            onPlayFromSegment(session, segment.recordingOffsetSamples)
+                val sentenceTimeline = record.validSentenceTimeline(segment)
+                if (sentenceTimeline == null) {
+                    segment.sentenceTimelineFallbackReason()?.let { reason ->
+                        Text(
+                            reason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("note-asr-segment-timeline-fallback-${record.taskId}-${segment.index}"),
+                        )
+                    }
+                    Text(
+                        transcript,
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable(enabled = canPlayFromSegment, role = Role.Button) {
+                                onPlayFromSegment(session, segment.recordingOffsetSamples)
+                            }
+                            .testTag("note-asr-segment-transcript-${record.taskId}-${segment.index}"),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().testTag("note-asr-segment-transcript-${record.taskId}-${segment.index}"),
+                        verticalArrangement = Arrangement.spacedBy(d.spaceSmall),
+                    ) {
+                        sentenceTimeline.forEach { sentence ->
+                            val sentenceOffset = record.sentencePlaybackOffset(segment, sentence)
+                            Text(
+                                "${sentenceRecordingRange(record, segment, sentence)} · ${sentence.speakerLabel()}" +
+                                    if (sentence.timestampEstimated != false) " · 估算" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                sentence.text,
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable(enabled = canPlayFromSegment && sentenceOffset != null, role = Role.Button) {
+                                        sentenceOffset?.let { onPlayFromSegment(session, it) }
+                                    }
+                                    .testTag("note-asr-sentence-${record.taskId}-${segment.index}-${sentence.ordinal}"),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
                         }
-                        .testTag("note-asr-segment-transcript-${record.taskId}-${segment.index}"),
-                    style = MaterialTheme.typography.bodyLarge,
+                    }
+                }
+            }
+            segment.retranscriptionError?.takeIf(String::isNotBlank)?.let { reason ->
+                Text(
+                    "重新转写：$reason",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("note-asr-retranscription-problem-${record.taskId}-${segment.index}"),
                 )
             }
             segment.attempts.lastOrNull()?.errorMessage?.takeIf(String::isNotBlank)?.let { reason ->
@@ -979,6 +1096,65 @@ internal fun TranscriptSegmentRow(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+    when (pendingAction) {
+        "retranscribe" -> AlertDialog(
+            onDismissRequest = { pendingAction = null },
+            title = { Text("重新转写这一段？") },
+            text = { Text("会使用原任务的处理服务重新发送这一段，可能再次收费。原文字和人工修改状态会保留，返回结果后请核对。") },
+            confirmButton = {
+                TextButton(onClick = { pendingAction = null; onRetranscribeThisSegment() }) { Text("确认重新转写") }
+            },
+            dismissButton = { TextButton(onClick = { pendingAction = null }) { Text("取消") } },
+        )
+        "mark" -> AlertDialog(
+            onDismissRequest = { pendingAction = null },
+            title = { Text("标记为无内容？") },
+            text = { Text("服务器会保存当前文字、人工修改状态和说话人信息。标记后仍可试听原音频，也可以撤销标记。") },
+            confirmButton = {
+                TextButton(onClick = { pendingAction = null; onMarkNoContent() }) { Text("确认标记") }
+            },
+            dismissButton = { TextButton(onClick = { pendingAction = null }) { Text("取消") } },
+        )
+        "restore" -> AlertDialog(
+            onDismissRequest = { pendingAction = null },
+            title = { Text("撤销无内容标记？") },
+            text = { Text("会恢复服务器保存的原文字和人工修改状态。如果此前没有文字，片段会显示待重新转写。") },
+            confirmButton = {
+                TextButton(onClick = { pendingAction = null; onRestoreNoContent() }) { Text("确认撤销") }
+            },
+            dismissButton = { TextButton(onClick = { pendingAction = null }) { Text("取消") } },
+        )
+    }
+}
+
+private fun noteAsrSegmentStatusLabel(segment: NoteAsrSegmentDto): String = when {
+    segment.isNoContentMarked() -> "无内容"
+    segment.isRetranscriptionRunning() -> "重新转写中"
+    segment.awaitingExplicitRetranscription == true -> "待重新转写"
+    segment.transcript.isNullOrBlank() -> "未识别到文字，待核实"
+    else -> noteAsrWireStatusLabel(segment.status)
+}
+
+private fun sentenceRecordingRange(
+    record: NoteAsrTaskRecord,
+    segment: NoteAsrSegmentDto,
+    sentence: com.pim.core.contract.NoteAsrTranscriptSentenceDto,
+): String {
+    val sampleRate = record.effectiveSampleRate.toDouble()
+    val startWithin = (sentence.startSeconds * sampleRate).toLong()
+    val endWithin = (sentence.endSeconds * sampleRate).toLong()
+    val start = startWithin
+    val end = endWithin
+    return if (startWithin < 0L || endWithin < 0L ||
+        segment.recordingOffsetSamples < 0L ||
+        segment.samples > Long.MAX_VALUE - segment.recordingOffsetSamples ||
+        start < segment.recordingOffsetSamples ||
+        end > segment.recordingOffsetSamples + segment.samples ||
+        end <= start || start < 0L || end < 0L) {
+        "录音时间范围待核对"
+    } else {
+        "录音内 ${asrDuration(start)}–${asrDuration(end)}"
     }
 }
 

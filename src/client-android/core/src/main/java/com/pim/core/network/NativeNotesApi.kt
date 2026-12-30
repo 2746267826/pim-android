@@ -6,6 +6,7 @@ import com.pim.core.contract.ConfirmNoteTaskSuggestionRequest
 import com.pim.core.contract.DismissNoteTaskSuggestionRequest
 import com.pim.core.contract.NativeNotePageDtoApiResponse
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
+import com.pim.core.contract.NoteAsrSegmentDispositionRequest
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourcesDtoApiResponse
 import com.pim.core.contract.NoteAsrSourcesSnapshotDtoApiResponse
@@ -129,6 +130,27 @@ interface NativeNotesApi {
     suspend fun retryNoteAsrTask(
         @Path("taskId") taskId: String,
         @Body request: RetryNoteAsrRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/retranscribe")
+    suspend fun retranscribeNoteAsrSegment(
+        @Path("taskId") taskId: String,
+        @Path("segmentIndex") segmentIndex: Int,
+        @Body request: RetryNoteAsrRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/no-content")
+    suspend fun markNoteAsrSegmentNoContent(
+        @Path("taskId") taskId: String,
+        @Path("segmentIndex") segmentIndex: Int,
+        @Body request: NoteAsrSegmentDispositionRequest
+    ): NoteAsrTaskDtoApiResponse
+
+    @POST("native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/restore-no-content")
+    suspend fun restoreNoteAsrSegmentNoContent(
+        @Path("taskId") taskId: String,
+        @Path("segmentIndex") segmentIndex: Int,
+        @Body request: NoteAsrSegmentDispositionRequest
     ): NoteAsrTaskDtoApiResponse
 
     // Fixed native-note derived artifacts. The same bound owner/server route family covers these calls.

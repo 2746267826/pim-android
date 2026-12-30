@@ -298,6 +298,45 @@ class NoteAsrRepository @Inject constructor(
             }
         }
 
+    suspend fun retranscribeSegment(id: String, segmentIndex: Int) = withContext(Dispatchers.IO) {
+        initialize()
+        try {
+            val record = store.read(id)
+            val current = targetFor(record)
+            client(current).retranscribeSegment(id, segmentIndex)
+            publish(message = "已提交第 ${segmentIndex + 1} 段重新转写；原文字和人工修改状态会保留，结果请在原任务中核对。")
+        } catch (error: CancellationException) { throw error }
+        catch (error: Exception) {
+            publish(message = describe(error, "重新转写第 ${segmentIndex + 1} 段"))
+        }
+    }
+
+    suspend fun markNoContent(id: String, segmentIndex: Int) = withContext(Dispatchers.IO) {
+        initialize()
+        try {
+            val record = store.read(id)
+            val current = targetFor(record)
+            client(current).markNoContent(id, segmentIndex)
+            publish(message = "已将第 ${segmentIndex + 1} 段标记为无内容；原文字和人工修改状态已保留。")
+        } catch (error: CancellationException) { throw error }
+        catch (error: Exception) {
+            publish(message = describe(error, "标记第 ${segmentIndex + 1} 段无内容"))
+        }
+    }
+
+    suspend fun restoreNoContent(id: String, segmentIndex: Int) = withContext(Dispatchers.IO) {
+        initialize()
+        try {
+            val record = store.read(id)
+            val current = targetFor(record)
+            client(current).restoreNoContent(id, segmentIndex)
+            publish(message = "已撤销第 ${segmentIndex + 1} 段的无内容标记；请核对恢复后的文字。")
+        } catch (error: CancellationException) { throw error }
+        catch (error: Exception) {
+            publish(message = describe(error, "撤销第 ${segmentIndex + 1} 段无内容标记"))
+        }
+    }
+
     suspend fun replayStart(id: String, freshlyConfirmed: Boolean) = withContext(Dispatchers.IO) {
         initialize()
         try {

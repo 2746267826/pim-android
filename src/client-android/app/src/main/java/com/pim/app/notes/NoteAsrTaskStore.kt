@@ -119,9 +119,12 @@ class NoteAsrTaskStore(private val root: File) {
         val segmentIdentityChanged = old?.task?.let {
             it.revision != task.revision || it.totalSegments != task.totalSegments
         } == true
+        val preserveDispositionSnapshots = segmentIdentityChanged &&
+            old?.task?.totalSegments == task.totalSegments &&
+            old?.task?.noContentSegments != task.noContentSegments
         val record = old?.copy(
             task = task,
-            segments = if (segmentIdentityChanged) emptyList() else old.segments,
+            segments = if (segmentIdentityChanged && !preserveDispositionSnapshots) emptyList() else old.segments,
             segmentsComplete = if (segmentIdentityChanged) false else old.segmentsComplete,
             sourceRecordings = material?.recordings?.map { it.sourceSnapshot() } ?: old.sourceRecordings,
             sourceRecordingsComplete = material != null || old.sourceRecordingsComplete,
@@ -187,7 +190,22 @@ class NoteAsrTaskStore(private val root: File) {
             require(segment.samples >= 0 && segment.recordingOffsetSamples >= 0 &&
                 segment.timelineOffsetSamples >= 0 && segment.sourceOffsetSamples >= 0)
         }
-        val merged = (record.segments + incoming)
+        val previous = record.segments.associateBy { it.index }
+        val merged = (record.segments + incoming.map { segment ->
+            val old = previous[segment.index]
+            if (old != null && segment.transcript == null &&
+                (segment.isNoContentMarked() || segment.awaitingExplicitRetranscription == true ||
+                    segment.status.equals("Retranscribing", ignoreCase = true))) {
+                segment.copy(
+                    transcript = old.transcript,
+                    sentences = segment.sentences ?: old.sentences,
+                    transcriptManuallyModified = segment.transcriptManuallyModified
+                        ?: old.transcriptManuallyModified,
+                    transcriptManuallyCleared = segment.transcriptManuallyCleared
+                        ?: old.transcriptManuallyCleared,
+                )
+            } else segment
+        })
             .associateBy { it.index }
             .values
             .sortedBy { it.index }

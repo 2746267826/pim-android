@@ -2,6 +2,7 @@ package com.pim.app.notes
 
 import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
+import com.pim.core.contract.NoteAsrSegmentDispositionRequest
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourceDto
 import com.pim.core.contract.NoteAsrSourcesSnapshotDto
@@ -14,6 +15,7 @@ import com.pim.core.contract.StartNoteAsrRequest
 import com.pim.core.network.ApiService
 import com.pim.core.network.BoundUploadSession
 import java.io.IOException
+import java.util.UUID
 import retrofit2.HttpException
 
 class NoteAsrBindingChangedException : IOException("转写任务绑定的账号或服务器已变化")
@@ -206,6 +208,97 @@ class NoteAsrClient(
         return sendRetry(id, intent)
     }
 
+    suspend fun retranscribeSegment(id: String, segmentIndex: Int): NoteAsrTaskRecord {
+        val record = tasks.read(id)
+        require(record.binding == binding)
+        val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+        val segment = record.segments.firstOrNull { it.index == segmentIndex }
+            ?: throw NoteAsrTaskMissingException("尚未读取这个片段")
+        require(record.canRetranscribeSegment(segment)) { "当前片段不能重新转写" }
+        val retryId = stableSegmentOperationId(id, segmentIndex, task.revision, "retranscribe")
+        require(retryId != id)
+        val request = RetryNoteAsrRequest(
+            acknowledgePossibleDuplicateCharge = true,
+            consent = record.destination,
+            expectedRevision = task.revision,
+            expectedUserId = record.expectedUserId,
+            retryId = retryId,
+            segmentIndexes = listOf(segmentIndex),
+        )
+        val response = api.retranscribeNoteAsrSegment(id, segmentIndex, request)
+        if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
+        val child = response.data ?: throw IOException("服务器未返回重新转写任务")
+        require(child.taskId == retryId && child.sourceSegmentIndex == segmentIndex &&
+            child.noteId == record.noteId && child.versionId == record.versionId) {
+            "服务器返回的重新转写任务与原片段不一致"
+        }
+        import(child)
+        return reloadSegmentsPreservingCachedTranscript(id, record.segments)
+    }
+
+    suspend fun markNoContent(id: String, segmentIndex: Int): NoteAsrTaskRecord =
+        applySegmentDisposition(id, segmentIndex, "no-content") { taskId, index, request ->
+            api.markNoteAsrSegmentNoContent(taskId, index, request)
+        }
+
+    suspend fun restoreNoContent(id: String, segmentIndex: Int): NoteAsrTaskRecord =
+        applySegmentDisposition(id, segmentIndex, "restore-no-content") { taskId, index, request ->
+            api.restoreNoteAsrSegmentNoContent(taskId, index, request)
+        }
+
+    private suspend fun applySegmentDisposition(
+        id: String,
+        segmentIndex: Int,
+        action: String,
+        send: suspend (String, Int, NoteAsrSegmentDispositionRequest) -> NoteAsrTaskDtoApiResponse,
+    ): NoteAsrTaskRecord {
+        val record = tasks.read(id)
+        require(record.binding == binding)
+        val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+        require(record.segments.any { it.index == segmentIndex }) { "尚未读取这个片段" }
+        val request = NoteAsrSegmentDispositionRequest(
+            expectedRevision = task.revision,
+            expectedUserId = record.expectedUserId,
+            operationId = stableSegmentOperationId(id, segmentIndex, task.revision, action),
+        )
+        val response = send(id, segmentIndex, request)
+        if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
+        val remote = response.data ?: throw IOException("服务器未返回片段处理结果")
+        require(remote.taskId == id && remote.noteId == record.noteId && remote.versionId == record.versionId) {
+            "服务器返回的片段处理结果与原任务不一致"
+        }
+        import(remote)
+        return reloadSegmentsPreservingCachedTranscript(id, record.segments)
+    }
+
+    private suspend fun reloadSegmentsPreservingCachedTranscript(
+        id: String,
+        cachedSegments: List<com.pim.core.contract.NoteAsrSegmentDto>,
+    ): NoteAsrTaskRecord {
+        val loaded = segments(id)
+        val cached = cachedSegments.associateBy { it.index }
+        val preserved = loaded.segments.map { incoming ->
+            val old = cached[incoming.index]
+            if (old != null && incoming.transcript == null &&
+                (incoming.isNoContentMarked() || incoming.awaitingExplicitRetranscription == true ||
+                    incoming.status.equals("Retranscribing", ignoreCase = true))) {
+                incoming.copy(
+                    transcript = old.transcript,
+                    sentences = incoming.sentences ?: old.sentences,
+                    transcriptManuallyModified = incoming.transcriptManuallyModified
+                        ?: old.transcriptManuallyModified,
+                    transcriptManuallyCleared = incoming.transcriptManuallyCleared
+                        ?: old.transcriptManuallyCleared,
+                )
+            } else incoming
+        }
+        if (preserved != loaded.segments) {
+            val totalSegments = checkNotNull(loaded.task).totalSegments
+            tasks.mergeSegments(id, preserved, totalSegments)
+        }
+        return tasks.read(id)
+    }
+
     suspend fun replayRetry(id: String, freshlyConfirmed: Boolean): NoteAsrTaskRecord {
         require(freshlyConfirmed) { "核对重试结果前必须重新确认可能再次收费" }
         val record = tasks.read(id)
@@ -317,6 +410,16 @@ class NoteAsrClient(
 
     private fun localMaterial(versionId: String): NoteMaterialInput? =
         runCatching { materials.read(versionId) }.getOrNull()
+
+    private fun stableSegmentOperationId(
+        taskId: String,
+        segmentIndex: Int,
+        revision: String,
+        action: String,
+    ): String = UUID.nameUUIDFromBytes(
+        listOf(taskId, segmentIndex.toString(), revision, action).joinToString("\u0000")
+            .toByteArray(Charsets.UTF_8),
+    ).toString()
 
     private fun data(response: NoteAsrTaskDtoApiResponse): NoteAsrTaskDto {
         if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)

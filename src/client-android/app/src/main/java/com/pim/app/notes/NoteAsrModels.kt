@@ -261,11 +261,15 @@ fun NoteAsrTaskRecord.statusView(currentTarget: NoteUploadTarget?): NoteAsrStatu
         NoteAsrStatus.NeedsAttention -> "$coverage；还有 ${remote.failedSegments} 段失败或待核对，整篇尚未完成。"
         NoteAsrStatus.Succeeded -> when {
             !segmentsComplete -> "$coverage；服务器标记成功，但录音转写尚未全部加载，不能确认全篇完整。"
-            segments.any { it.status == "Succeeded" && it.transcript.isNullOrBlank() } ->
-                "$coverage；有 ${segments.count { it.status == "Succeeded" && it.transcript.isNullOrBlank() }} 片空文字，请试听，不视为完整结果。"
-            segments.any { it.status != "Succeeded" } -> "$coverage；逐段状态与总状态不一致，请核对缺口。"
+            segments.any { !it.isNoContentMarked() && it.transcript.isNullOrBlank() } ->
+                "$coverage；有 ${segments.count { !it.isNoContentMarked() && it.transcript.isNullOrBlank() }} 片空文字，请试听，不视为完整结果。"
+            segments.any { !it.isProcessedForCompletion() } ->
+                "$coverage；有 ${segments.count { !it.isProcessedForCompletion() }} 段仍需核对，请试听或重新处理。"
             !canClaimWholeComplete() -> "$coverage；还有材料或片段没有完成，不能视为整篇完成。"
-            else -> "$coverage；全部片段均有非空文字。"
+            else -> {
+                val noContent = segments.count { it.isNoContentMarked() }
+                "$coverage；全部片段均已处理${if (noContent > 0) "，其中 ${noContent} 段标记为无内容" else ""}。"
+            }
         }
         NoteAsrStatus.Unknown -> "$coverage；服务器返回了暂时无法识别的处理情况，请刷新确认。"
         else -> coverage
@@ -291,12 +295,81 @@ fun NoteAsrTaskRecord.canClaimWholeComplete(): Boolean {
         remote.completedSegments == remote.totalSegments &&
         remote.completedSamples == remote.totalSamples &&
         segments.size == remote.totalSegments &&
-        segments.all { it.status == "Succeeded" && !it.transcript.isNullOrBlank() }
+        segments.all { it.isProcessedForCompletion() }
 }
 
 fun NoteAsrTaskRecord.isRetryEligible(segment: NoteAsrSegmentDto): Boolean =
     task != null && segment.status in RETRYABLE_SEGMENT_STATUSES && segment.attempts.size < 10 &&
+    !segment.isNoContentMarked() && !segment.isRetranscriptionRunning() &&
     !segment.status.equals("Running", ignoreCase = true) && !segment.status.equals("Succeeded", ignoreCase = true)
+
+internal fun NoteAsrTaskRecord.canRetranscribeSegment(segment: NoteAsrSegmentDto): Boolean =
+    task != null && !segment.isNoContentMarked() && !segment.isRetranscriptionRunning() &&
+        (segment.status.equals("Succeeded", ignoreCase = true) ||
+            segment.status.equals("Incomplete", ignoreCase = true) ||
+            segment.awaitingExplicitRetranscription == true)
+
+internal fun NoteAsrSegmentDto.isNoContentMarked(): Boolean =
+    noContentMarked == true || status.equals("NoContent", ignoreCase = true)
+
+internal fun NoteAsrSegmentDto.isRetranscriptionRunning(): Boolean =
+    status.equals("Retranscribing", ignoreCase = true) ||
+        retranscriptionStatus?.trim()?.lowercase(java.util.Locale.ROOT) in
+        setOf("queued", "running", "prepared", "submitting", "verificationpending")
+
+private fun NoteAsrSegmentDto.isProcessedForCompletion(): Boolean =
+    isNoContentMarked() || (status.equals("Succeeded", ignoreCase = true) && !transcript.isNullOrBlank())
+
+internal fun NoteAsrTaskRecord.validSentenceTimeline(
+    segment: NoteAsrSegmentDto,
+): List<com.pim.core.contract.NoteAsrTranscriptSentenceDto>? {
+    val sentences = segment.sentences.orEmpty()
+    if (sentences.isEmpty() || segment.transcript.isNullOrBlank()) return null
+    if (!segment.sentenceTimelineIssue.isNullOrBlank() ||
+        segment.sentenceTimelineHasGaps == true || segment.sentenceTimelineHasOverlaps == true) return null
+    if (sentences.any { it.id.isBlank() || it.text.isBlank() } ||
+        sentences.map { it.id }.distinct().size != sentences.size ||
+        sentences.withIndex().any { (index, sentence) -> sentence.ordinal != index }) return null
+    val sampleRate = effectiveSampleRate.toDouble()
+    val segmentEndSamples = segment.recordingOffsetSamples + segment.samples
+    if (!sampleRate.isFinite() || sampleRate <= 0.0 || segment.recordingOffsetSamples < 0L ||
+        segment.samples <= 0L || segmentEndSamples < segment.recordingOffsetSamples) return null
+    val recordingStartSeconds = segment.recordingOffsetSamples.toDouble() / sampleRate
+    val recordingEndSeconds = segmentEndSamples.toDouble() / sampleRate
+    if (!recordingStartSeconds.isFinite() || !recordingEndSeconds.isFinite() ||
+        recordingEndSeconds <= recordingStartSeconds) return null
+    if (sentences.any { sentence ->
+            !sentence.startSeconds.isFinite() || !sentence.endSeconds.isFinite() ||
+                sentence.startSeconds < recordingStartSeconds ||
+                sentence.endSeconds <= sentence.startSeconds ||
+                sentence.endSeconds > recordingEndSeconds
+        }) return null
+    if (sentences.zipWithNext().any { (left, right) -> left.endSeconds > right.startSeconds }) return null
+    val transcriptText = segment.transcript.filterNot { it.isWhitespace() }
+    val sentenceText = sentences.joinToString(separator = "") { it.text.filterNot { character -> character.isWhitespace() } }
+    if (transcriptText != sentenceText) return null
+    return sentences
+}
+
+internal fun NoteAsrSegmentDto.sentenceTimelineFallbackReason(): String? {
+    if (sentences.isNullOrEmpty()) return sentenceTimelineIssue?.takeIf(String::isNotBlank)
+    return sentenceTimelineIssue?.takeIf(String::isNotBlank)
+        ?: "句级时间无效，已回退到片段定位"
+}
+
+internal fun NoteAsrTaskRecord.sentencePlaybackOffset(
+    segment: NoteAsrSegmentDto,
+    sentence: com.pim.core.contract.NoteAsrTranscriptSentenceDto,
+): Long? {
+    if (validSentenceTimeline(segment)?.contains(sentence) != true || !canPlaySegment(segment)) return null
+    val position = (sentence.startSeconds * effectiveSampleRate.toDouble()).toLong()
+    val segmentEnd = segment.recordingOffsetSamples + segment.samples
+    if (position < segment.recordingOffsetSamples || position >= segmentEnd) return null
+    return position
+}
+
+internal fun com.pim.core.contract.NoteAsrTranscriptSentenceDto.speakerLabel(): String =
+    speakerName?.takeIf(String::isNotBlank) ?: modelSpeaker?.takeIf(String::isNotBlank) ?: "未标注"
 
 data class NoteAsrRecordingGroup(
     val recordingId: String,

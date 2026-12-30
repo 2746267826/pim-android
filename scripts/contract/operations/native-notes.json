@@ -41,6 +41,21 @@
       "path": "/api/v1/native-notes/asr-tasks/{taskId}/segments"
     },
     {
+      "apiService": "markNoteAsrSegmentNoContent",
+      "method": "POST",
+      "path": "/api/v1/native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/no-content"
+    },
+    {
+      "apiService": "restoreNoteAsrSegmentNoContent",
+      "method": "POST",
+      "path": "/api/v1/native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/restore-no-content"
+    },
+    {
+      "apiService": "retranscribeNoteAsrSegment",
+      "method": "POST",
+      "path": "/api/v1/native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/retranscribe"
+    },
+    {
       "apiService": "stopNoteAsrTask",
       "method": "POST",
       "path": "/api/v1/native-notes/asr-tasks/{taskId}/stop"

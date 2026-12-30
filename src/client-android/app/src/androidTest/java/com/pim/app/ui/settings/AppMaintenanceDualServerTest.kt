@@ -193,7 +193,7 @@ class AppMaintenanceDualServerTest {
         // 返回设置页正式改地址并保存（真实输入框路径）：A 完整地址 → B 完整地址（不同端口）。
         compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
-        switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
+        switchServerViaSettingsForm(loopbackUrl(serverB, "/api/v1/"))
         // 保存后必须已重置：页面状态回到未检查，A 可信结果不得残留。
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
         assertHolds("切服后无残留", checking = null, status = UpdateStatus.NotChecked,
@@ -241,7 +241,7 @@ class AppMaintenanceDualServerTest {
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
-        switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
+        switchServerViaSettingsForm(loopbackUrl(serverB, "/api/v1/"))
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
 
         // 进入维护页点检查启动 B（正式按钮路径）。先等 B 服务实收并挂起，
@@ -395,7 +395,7 @@ class AppMaintenanceDualServerTest {
         )
         serverSettingsStore = serverSettings
         // 初始化绑定 A 的完整地址（独立端口）；保存切服时表单改为 B 的完整地址。
-        serverSettings.setBaseUrl(serverA.url("/api/v1/").toString())
+        serverSettings.setBaseUrl(loopbackUrl(serverA, "/api/v1/"))
         // 生产同款装配：Hilt 提供的 ApiService 即 dynamicApiService() 代理，每次调用按当前
         // 已确认 baseUrl 实时路由，故切到 B 后检查必达 B 服务——不得用固定单地址 apiService() 冒充双服。
         val apiProvider = ApiClientProvider(
@@ -405,7 +405,7 @@ class AppMaintenanceDualServerTest {
         )
         apiService = apiProvider.dynamicApiService()
         // 会话绑定到 A 的真实 origin（保存切 B 时按生产路径自动清理旧会话）。
-        check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, serverA.url("/").toString().trimEnd('/')))
+        check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, loopbackUrl(serverA, "/").trimEnd('/')))
 
         val tracking = TrackingSettingsStore(prefsTracking)
         tracking.setContinuousCollectionEnabled(true)
@@ -553,6 +553,9 @@ class AppMaintenanceDualServerTest {
     }
 
     private fun prefsName(suffix: String) = "dual-maint-$suffix"
+
+    private fun loopbackUrl(target: MockWebServer, path: String): String =
+        target.url(path).newBuilder().host("127.0.0.1").build().toString()
 
     private fun newerBody() =
         "{\"androidVersion\":\"2999.01.9999\",\"androidUrl\":\"https://example.invalid/a.apk\",\"checkedAt\":\"2026-12-12T00:00:00Z\",\"error\":null}"

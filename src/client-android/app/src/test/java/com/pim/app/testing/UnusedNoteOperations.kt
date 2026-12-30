@@ -55,6 +55,10 @@ internal interface UnusedNoteOperations : ApiService {
         error("Unexpected admin user create")
     override suspend fun getAdminUsers(): AdminUserDtoIReadOnlyListApiResponse =
         error("Unexpected admin user list")
+    override suspend fun updateAdminUserRole(
+        id: String,
+        request: UpdateUserRoleRequest,
+    ): AdminUserDtoApiResponse = error("Unexpected admin role update")
     override suspend fun getManagedDevices(sortBy: String?): DeviceListDtoIReadOnlyListApiResponse = error("Unexpected device list")
     override suspend fun getPcDetail(
         dateFrom: String?,

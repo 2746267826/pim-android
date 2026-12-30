@@ -30,12 +30,42 @@ import com.pim.app.RequiresDevice
 /** Real renderer termination and lazy-view replacement; bridge and retirement delays are injected faults. */
 class NativeNotesEditorRecoveryTest {
     private val compose = createAndroidComposeRule<NativeNotesActivity>()
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*(
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(NoteWorkspacePreferenceResetRule())
+        .around(GrantPermissionRule.grant(*(
         if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
         else arrayOf(Manifest.permission.RECORD_AUDIO)
     ))).around(compose)
     private val model get() = compose.activity.model
     private fun note() = model.notes.state.value.documents.getValue(model.selectedId.value!!)
+
+    @Test
+    fun rotationKeepsSelectedBlockAndRichInsertionAnchor() {
+        val text = "first **bold** block"
+        create(listOf(markdownBlock(text), markdownBlock("last block")))
+        val current = note()
+        val noteId = current.id
+        val firstBlockId = current.blocks.first().string("id")
+        ready(firstBlockId)
+        focus(firstBlockId)
+        compose.waitUntil(10_000) {
+            model.editorInsertion(noteId)?.let { it.blockId == firstBlockId && it.expectedText == text } == true
+        }
+        val anchor = checkNotNull(model.editorInsertion(noteId))
+
+        closeSoftKeyboard()
+        compose.waitForIdle()
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(15_000) {
+            model.notes.state.value.loaded && noteId in model.notes.state.value.documents &&
+                model.selectedId.value == noteId
+        }
+        ready(firstBlockId)
+
+        var restoredAnchor: NoteInsertion? = null
+        compose.runOnUiThread { restoredAnchor = model.editorInsertion(noteId) }
+        assertEquals("The restored insertion anchor should remain attached to the focused block", anchor, restoredAnchor)
+        assertEquals(noteId, model.selectedId.value)
+    }
 
     @After fun stopOnlyOwnRecording() {
         model.recordings.state.value.session?.takeIf { it.active }?.let {
@@ -196,9 +226,15 @@ class NativeNotesEditorRecoveryTest {
 
     private fun create(blocks: List<JsonObject>) {
         compose.waitUntil(15_000) { model.notes.state.value.loaded && model.materials.state.value.loaded }
-        compose.onNodeWithTag("notes-create").performClick()
-        compose.waitUntil(5000) { model.selectedId.value != null }
-        compose.runOnUiThread { model.notes.update(note().id) { it.withBlocks(blocks) } }
+        var createdId: String? = null
+        compose.runOnUiThread { createdId = model.create() }
+        val id = checkNotNull(createdId) { "A local note must be created for editor recovery" }
+        compose.waitUntil(5000) { model.selectedId.value == id }
+        compose.runOnUiThread { model.notes.update(id) { it.withBlocks(blocks) } }
+        compose.waitUntil(15_000) {
+            model.notes.state.value.savedRevisions[id] ==
+                model.notes.state.value.documents[id]?.revision
+        }
         closeSoftKeyboard()
     }
     private fun startRecording() {

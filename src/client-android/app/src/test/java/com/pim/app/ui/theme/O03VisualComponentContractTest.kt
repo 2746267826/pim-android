@@ -107,14 +107,56 @@ class O03VisualComponentContractTest {
     }
 
     @Test
-    fun noNewVisualDependenciesBeyondExistingMaterial3() {
+    fun confirmedVisualDependenciesAreVersionAlignedAndUsed() {
         val build = repoFile("src/client-android/app/build.gradle.kts").readText()
-        assertContains(build, "androidx.compose.material3:material3")
+        val calendarBuild = repoFile("src/client-android/features/calendar/build.gradle.kts").readText()
+        assertContains(build, "androidx.compose:compose-bom:2024.09.03")
+        assertContains(calendarBuild, "androidx.compose:compose-bom:2024.09.03")
+        assertContains(build, "kotlinCompilerExtensionVersion = \"1.5.15\"")
+        assertContains(calendarBuild, "kotlinCompilerExtensionVersion = \"1.5.15\"")
+        assertContains(build, "androidx.compose.animation:animation")
+        assertContains(build, "androidx.compose.material3.adaptive:adaptive")
+        assertContains(build, "androidx.compose.material3.adaptive:adaptive-layout")
+        assertContains(build, "io.coil-kt:coil-compose:2.6.0")
         val lowered = build.lowercase()
-        assertFalse("coil must not be added by O03", lowered.contains("coil"))
-        assertFalse("lottie must not be added by O03", lowered.contains("lottie"))
-        assertFalse("compose animation must not be added by O03", lowered.contains("androidx.compose.animation"))
-        assertFalse("adaptive must not be added by O03", lowered.contains("adaptive"))
+        assertFalse("O06 has no confirmed Lottie state UI yet", lowered.contains("lottie"))
+
+        val workspace = mainFile("java/com/pim/app/notes/NativeNotesScreen.kt").readText()
+        assertContains(workspace, "AnimatedVisibility")
+        assertContains(workspace, "rememberPimMotionSettings()")
+        assertContains(workspace, "motion.enabled")
+
+        val adaptive = mainFile("java/com/pim/app/notes/NoteWorkspaceAdaptive.kt").readText()
+        assertContains(adaptive, "currentWindowAdaptiveInfo()")
+        assertContains(adaptive, "calculatePaneScaffoldDirective(windowInfo)")
+        assertContains(adaptive, "windowPosture.isTabletop")
+        assertContains(adaptive, "directive.excludedBounds")
+        assertContains(workspace, "Modifier.width(hingePlacement.left).fillMaxHeight()")
+        assertContains(workspace, "Spacer(Modifier.width(hingeGap))")
+
+        val bodyPhoto = mainFile("java/com/pim/app/notes/NoteDocumentBlocks.kt").readText()
+        assertContains(bodyPhoto, "AsyncImage(")
+        assertContains(bodyPhoto, "onState = { state ->")
+        assertContains(bodyPhoto, "imageFailed = true")
+        assertContains(bodyPhoto, "resolveRemoteUrl")
+        assertContains(bodyPhoto, "collectAsState()")
+        assertContains(bodyPhoto, "sessionGeneration, serverBinding)")
+        assertContains(bodyPhoto, "val currentMotion by rememberUpdatedState(motion)")
+        assertContains(
+            bodyPhoto,
+            "key(localFile?.path, remoteFileId, identity, sessionGeneration, serverBinding)",
+        )
+        assertContains(bodyPhoto, "catch (cancelled: CancellationException)")
+        assertContains(bodyPhoto, "retryGeneration++")
+        assertContains(bodyPhoto, "Text(\"重试\")")
+        val photoLoader = repoFile("src/client-android/app/src/main/java/com/pim/app/files/PimBodyPhotoLoader.kt").readText()
+        assertContains(photoLoader, "interface PimBodyPhotoSource")
+        assertContains(photoLoader, "memoryCacheKey(identity.cacheKey())")
+        assertContains(photoLoader, "diskCacheKey(identity.cacheKey())")
+        assertContains(photoLoader, "NOTE_BODY_DISPLAY_PURPOSE")
+        assertContains(photoLoader, "session.ownerId ?: session.sessionIdentity ?: UNBOUND_ACCOUNT")
+        val activity = mainFile("java/com/pim/app/notes/NativeNotesActivity.kt").readText()
+        assertContains(activity, "bodyPhotoLoader = bodyPhotoLoader")
     }
 
     private fun assertContains(text: String, needle: String) {

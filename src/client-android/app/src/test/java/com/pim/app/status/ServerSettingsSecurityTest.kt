@@ -162,10 +162,13 @@ class ServerSettingsSecurityTest {
 
         settings.setBaseUrl(SERVER_A_URL)
         val atA = settings.getServerBinding()
+        assertEquals(atA, settings.serverBindingChanges.value)
         settings.setBaseUrl(SERVER_B_URL)
         val atB = settings.getServerBinding()
+        assertEquals(atB, settings.serverBindingChanges.value)
         settings.setBaseUrl(SERVER_A_URL)
         val backAtA = settings.getServerBinding()
+        assertEquals(backAtA, settings.serverBindingChanges.value)
 
         assertEquals(SERVER_A_IDENTITY, atA?.identity)
         assertEquals(SERVER_B_IDENTITY, atB?.identity)
@@ -175,6 +178,9 @@ class ServerSettingsSecurityTest {
 
         val reloaded = ServerSettingsStore(context, sessions)
         assertEquals(backAtA, reloaded.getServerBinding())
+
+        settings.clearBaseUrl()
+        assertNull(settings.serverBindingChanges.value)
     }
 
     @Test

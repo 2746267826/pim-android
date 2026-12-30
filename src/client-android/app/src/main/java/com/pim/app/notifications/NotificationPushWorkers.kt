@@ -12,8 +12,12 @@ import com.pim.app.mobile.logs.StructuredLogRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import java.util.concurrent.Executor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import retrofit2.HttpException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import java.util.concurrent.TimeUnit
 
 class NotificationDeliveryWorker @AssistedInject constructor(
@@ -108,16 +112,26 @@ class NotificationOpenReceiptWorker @AssistedInject constructor(
         private const val TAG = "q06-notification-open"
         private const val NOTIFICATION_ID = "notificationId"
 
-        fun enqueue(context: Context, notificationId: String) {
+        suspend fun enqueue(context: Context, notificationId: String) {
             val request = OneTimeWorkRequestBuilder<NotificationOpenReceiptWorker>()
                 .setInputData(workDataOf(NOTIFICATION_ID to notificationId))
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(
+            val operation = WorkManager.getInstance(context).enqueueUniqueWork(
                 "q06-notification-open-$notificationId",
                 ExistingWorkPolicy.KEEP,
                 request
             )
+            suspendCancellableCoroutine<Unit> { continuation ->
+                operation.result.addListener({
+                    try {
+                        operation.result.get()
+                        if (continuation.isActive) continuation.resume(Unit)
+                    } catch (failure: Exception) {
+                        if (continuation.isActive) continuation.resumeWithException(failure)
+                    }
+                }, Executor { command -> command.run() })
+            }
         }
     }
 }

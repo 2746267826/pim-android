@@ -11,17 +11,18 @@ import org.junit.Test
 
 class NotificationPushPresentationPolicyTest {
     @Test
-    fun summaryPushUsesTheNoteTitleAndNeverUsesResultBody() {
+    fun systemNotificationUsesFixedPrivacySafeTitleAndBody() {
         val notification = notification(
             categoryKey = "notes.summary_ready",
-            title = "项目讨论",
+            title = "私密笔记标题",
             body = "私密完整总结文本"
         )
 
         val presentation = NotificationPushPresentationPolicy.from(notification)
 
-        assertEquals("项目讨论", presentation?.title)
-        assertEquals("整理结果已就绪，请打开 PIM 查看。", presentation?.body)
+        assertEquals("PIM 通知", presentation?.title)
+        assertEquals("有一条新通知，请打开 PIM 查看。", presentation?.body)
+        assertFalse(presentation?.title?.contains(notification.title) == true)
         assertFalse(presentation?.body?.contains(notification.body) == true)
     }
 
@@ -43,13 +44,12 @@ class NotificationPushPresentationPolicyTest {
     }
 
     @Test
-    fun titleIsNormalizedAndBounded() {
+    fun everySupportedCategoryUsesTheSameFixedPresentation() {
         val presentation = NotificationPushPresentationPolicy.from(
-            notification("calendar.reminder_due", "A\nB".repeat(100), "private body")
+            notification("calendar.reminder_due", "Private event title", "Private event details")
         )
 
-        assertEquals(120, presentation?.title?.length)
-        assertFalse(presentation?.title?.contains('\n') == true)
+        assertEquals(NotificationPushPresentation("PIM 通知", "有一条新通知，请打开 PIM 查看。"), presentation)
     }
 
     @Test

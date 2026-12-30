@@ -46,6 +46,8 @@ import com.pim.core.contract.NotificationDto
 fun NotificationCenterScreen(
     modifier: Modifier = Modifier,
     initialNotificationId: String? = null,
+    initialNotificationOpenToken: String? = null,
+    initialNotificationOpenAttempt: Int = 0,
     onBack: () -> Unit,
     onOpenNotification: (NotificationDto) -> Unit
 ) {
@@ -69,8 +71,10 @@ fun NotificationCenterScreen(
         viewModel.refresh()
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(initialNotificationId) {
-        initialNotificationId?.takeIf(String::isNotBlank)?.let(viewModel::open)
+    LaunchedEffect(initialNotificationId, initialNotificationOpenToken, initialNotificationOpenAttempt) {
+        initialNotificationId?.takeIf(String::isNotBlank)?.let { notificationId ->
+            viewModel.open(notificationId, initialNotificationOpenToken)
+        }
     }
     LaunchedEffect(state.openedNotification?.id) {
         state.openedNotification?.let(onOpenNotification)

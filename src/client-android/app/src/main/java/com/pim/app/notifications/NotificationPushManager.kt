@@ -223,9 +223,6 @@ class NotificationPushManager @Inject constructor(
             cancelLocalNotification(notificationId)
             return NotificationSystemPostOutcome.DEVICE_POLICY_BLOCKED
         }
-        if (foregroundRouter.routeToActiveNote(notification)) {
-            return NotificationSystemPostOutcome.IN_APP_NOTE_UPDATE_QUEUED
-        }
         if (notification.isInvalidated == true || notification.isDismissed == true ||
             notification.isRead || notification.isDeviceSuppressed == true
         ) {
@@ -236,6 +233,9 @@ class NotificationPushManager @Inject constructor(
         val categoryKey = notification.categoryKey ?: notification.type
         if (preferences == null) {
             return NotificationSystemPostOutcome.DEVICE_POLICY_BLOCKED
+        }
+        if (foregroundRouter.routeToActiveNote(notification, preferences)) {
+            return NotificationSystemPostOutcome.IN_APP_NOTE_UPDATE_QUEUED
         }
         if (!hasSystemPermission()) {
             if (preferences.systemPermissionGranted != false) {
@@ -257,16 +257,32 @@ class NotificationPushManager @Inject constructor(
         return post(notification, silentUpdate)
     }
 
-    suspend fun open(notificationId: String): NotificationDto? {
+    suspend fun open(notificationId: String, openToken: String? = null): NotificationDto? {
         if (sessions.snapshot().tokens == null) return null
         val api = clients.apiService()
         val deviceId = devices.current().deviceId
-        val notification = api.getNotification(notificationId, deviceId).data ?: return null
-        if (!notificationMatchesRequestedId(notificationId, notification)) return null
-        if (notification.isInvalidated == true || notification.isDismissed == true ||
-            notification.isDeviceSuppressed == true
-        ) return null
-        NotificationOpenReceiptWorker.enqueue(context, notificationId)
+        suspend fun readDetail(): NotificationDto? {
+            val notification = api.getNotification(notificationId, deviceId).data ?: return null
+            if (!notificationMatchesRequestedId(notificationId, notification)) return null
+            if (notification.isInvalidated == true || notification.isDismissed == true ||
+                notification.isDeviceSuppressed == true
+            ) return null
+            return notification
+        }
+
+        val notification = if (openToken == null) {
+            val detail = readDetail() ?: return null
+            NotificationOpenReceiptWorker.enqueue(context, notificationId)
+            detail
+        } else {
+            consumeNotificationOpenTokenAfterSuccessfulOpen(
+                openTokens = openTokens,
+                token = openToken,
+                notificationId = notificationId,
+                readDetail = ::readDetail,
+                enqueueReceipt = { NotificationOpenReceiptWorker.enqueue(context, notificationId) }
+            ) ?: return null
+        }
         cancelLocalNotification(notificationId)
         return notification
     }

@@ -45,6 +45,8 @@ fun PimRootScreen(
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
     initialNotificationId: String? = null,
+    initialNotificationOpenToken: String? = null,
+    initialNotificationOpenAttempt: Int = 0,
     onOpenNotification: (NotificationDto) -> Unit = {},
 ) {
     var selected by rememberSaveable(initialDestination.name) { mutableStateOf(initialDestination) }
@@ -136,6 +138,8 @@ fun PimRootScreen(
                     appearanceSaveError = appearanceSaveError,
                     onAppearanceChange = onAppearanceChange,
                     initialNotificationId = initialNotificationId,
+                    initialNotificationOpenToken = initialNotificationOpenToken,
+                    initialNotificationOpenAttempt = initialNotificationOpenAttempt,
                     onOpenNotification = onOpenNotification,
                 )
             }

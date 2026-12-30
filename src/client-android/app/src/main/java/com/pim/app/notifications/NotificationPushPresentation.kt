@@ -73,35 +73,19 @@ internal fun notificationSubscriptionSyncAction(
 internal object NotificationPushPresentationPolicy {
     fun from(notification: NotificationDto): NotificationPushPresentation? {
         val categoryKey = notification.categoryKey ?: notification.type
-        val body = when (categoryKey) {
-            "notes.summary_ready" -> "整理结果已就绪，请打开 PIM 查看。"
-            "notes.transcription_attention" -> "笔记转写需要处理，请打开 PIM 查看具体问题。"
-            "notes.organizing_review" -> "整理结果待复核，请打开 PIM 查看。"
-            "uploads.attention_digest" -> "有笔记材料上传需要处理，请打开 PIM 查看。"
-            "calendar.reminder_due" -> "有一条日历提醒已到期，请打开 PIM 查看。"
-            else -> return null
-        }
-        val title = safeTitle(notification.title).ifBlank { fallbackTitle(categoryKey) }
-        return NotificationPushPresentation(title, body)
+        if (categoryKey !in SUPPORTED_CATEGORIES) return null
+        return NotificationPushPresentation(NOTIFICATION_TITLE, NOTIFICATION_BODY)
     }
 
-    private fun safeTitle(value: String): String = value
-        .map { character -> if (character.isISOControl()) ' ' else character }
-        .joinToString("")
-        .replace(Regex("\\s+"), " ")
-        .trim()
-        .take(MAX_TITLE_LENGTH)
-
-    private fun fallbackTitle(categoryKey: String): String = when (categoryKey) {
-        "notes.summary_ready" -> "笔记整理完成"
-        "notes.transcription_attention" -> "笔记转写需要处理"
-        "notes.organizing_review" -> "笔记整理待复核"
-        "uploads.attention_digest" -> "笔记上传需要处理"
-        "calendar.reminder_due" -> "日历提醒"
-        else -> "PIM 通知"
-    }
-
-    private const val MAX_TITLE_LENGTH = 120
+    private const val NOTIFICATION_TITLE = "PIM 通知"
+    private const val NOTIFICATION_BODY = "有一条新通知，请打开 PIM 查看。"
+    private val SUPPORTED_CATEGORIES = setOf(
+        "notes.summary_ready",
+        "notes.transcription_attention",
+        "notes.organizing_review",
+        "uploads.attention_digest",
+        "calendar.reminder_due"
+    )
 }
 
 internal object NotificationPreferencePolicy {

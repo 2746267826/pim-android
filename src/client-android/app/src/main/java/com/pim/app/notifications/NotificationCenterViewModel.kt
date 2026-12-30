@@ -231,11 +231,11 @@ class NotificationCenterViewModel @Inject constructor(
         }
     }
 
-    fun open(notificationId: String) {
+    fun open(notificationId: String, openToken: String? = null) {
         viewModelScope.launch {
             _state.update { it.copy(isSaving = true, error = null, status = null, openedNotification = null) }
             try {
-                val notification = pushManager.open(notificationId)
+                val notification = pushManager.open(notificationId, openToken)
                 if (notification == null) {
                     _state.update {
                         it.copy(isSaving = false, error = "通知已失效、已关闭，或当前设备无权打开。")

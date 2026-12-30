@@ -1,6 +1,7 @@
 package com.pim.app.notifications
 
 import com.pim.core.contract.NotificationDto
+import com.pim.core.contract.NotificationPreferenceDto
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.channels.Channel
@@ -8,11 +9,17 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 internal fun shouldRouteNotificationToActiveNote(
     notification: NotificationDto,
-    activeNoteId: String?
+    activeNoteId: String?,
+    preferences: NotificationPreferenceDto
 ): Boolean {
+    if (notification.isRead || notification.isInvalidated == true ||
+        notification.isDismissed == true || notification.isDeviceSuppressed == true
+    ) return false
     val sourceNoteId = notification.sourceNoteId ?: return false
     val categoryKey = notification.categoryKey ?: notification.type
-    return !activeNoteId.isNullOrBlank() &&
+    return preferences.inAppEnabled &&
+        NotificationPreferencePolicy.categoryEnabled(preferences, categoryKey) &&
+        !activeNoteId.isNullOrBlank() &&
         sourceNoteId.equals(activeNoteId, ignoreCase = true) &&
         notificationInAppUpdateMessage(categoryKey) != null
 }
@@ -40,9 +47,12 @@ class NotificationForegroundRouter @Inject constructor() {
         }
     }
 
-    fun routeToActiveNote(notification: NotificationDto): Boolean {
+    fun routeToActiveNote(
+        notification: NotificationDto,
+        preferences: NotificationPreferenceDto
+    ): Boolean {
         val isCurrentNote = synchronized(lock) {
-            shouldRouteNotificationToActiveNote(notification, activeNote?.noteId)
+            shouldRouteNotificationToActiveNote(notification, activeNote?.noteId, preferences)
         }
         if (!isCurrentNote) return false
         return updates.trySend(notification).isSuccess

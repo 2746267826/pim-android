@@ -52,12 +52,15 @@ class MainActivity : AppCompatActivity() {
 
     private val activeDestination = mutableStateOf(PimDestination.Today)
     private val activeNotificationId = mutableStateOf<String?>(null)
+    private val activeNotificationOpenToken = mutableStateOf<String?>(null)
+    private val notificationOpenAttempt = mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val notificationId = consumeNotificationOpenToken(intent)
-        activeDestination.value = if (notificationId == null) resolveDestination(intent) else PimDestination.Settings
-        activeNotificationId.value = notificationId
+        val notificationOpen = resolveNotificationOpenToken(intent)
+        activeDestination.value = if (notificationOpen == null) resolveDestination(intent) else PimDestination.Settings
+        activeNotificationId.value = notificationOpen?.notificationId
+        activeNotificationOpenToken.value = notificationOpen?.token
         setContent {
             val appearance by appearancePreference.mode.collectAsStateWithLifecycle()
             val appearanceSaveError by appearancePreference.saveError.collectAsStateWithLifecycle()
@@ -67,6 +70,8 @@ class MainActivity : AppCompatActivity() {
                 appearanceSaveError = appearanceSaveError,
                 onAppearanceChange = { mode -> appearancePreference.select(mode) },
                 initialNotificationId = activeNotificationId.value,
+                initialNotificationOpenToken = activeNotificationOpenToken.value,
+                initialNotificationOpenAttempt = notificationOpenAttempt.value,
                 onOpenNotification = { notification ->
                     when (val target = NotificationNavigationTargetResolver.resolve(notification)) {
                         is NotificationNavigationTarget.Note -> startActivity(
@@ -85,11 +90,11 @@ class MainActivity : AppCompatActivity() {
                         NotificationNavigationTarget.NotificationCenter -> Unit
                     }
                     activeNotificationId.value = null
-                    setIntent(
-                        Intent(this@MainActivity.intent).apply {
-                            removeExtra(EXTRA_NOTIFICATION_OPEN_TOKEN)
-                        }
-                    )
+                    activeNotificationOpenToken.value = null
+                    val clearedIntent = Intent(this@MainActivity.intent).apply {
+                        removeExtra(EXTRA_NOTIFICATION_OPEN_TOKEN)
+                    }
+                    setIntent(clearedIntent)
                 },
             )
         }
@@ -118,9 +123,11 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         if (intent == null) return
         setIntent(intent)
-        val notificationId = consumeNotificationOpenToken(intent)
-        activeDestination.value = if (notificationId == null) resolveDestination(intent) else PimDestination.Settings
-        activeNotificationId.value = notificationId
+        val notificationOpen = resolveNotificationOpenToken(intent)
+        activeDestination.value = if (notificationOpen == null) resolveDestination(intent) else PimDestination.Settings
+        activeNotificationId.value = notificationOpen?.notificationId
+        activeNotificationOpenToken.value = notificationOpen?.token
+        if (notificationOpen != null) notificationOpenAttempt.value += 1
     }
 
     override fun onStart() {
@@ -145,13 +152,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun consumeNotificationOpenToken(intent: Intent?): String? {
+    private fun resolveNotificationOpenToken(intent: Intent?): NotificationOpenLaunch? {
         val token = intent?.getStringExtra(EXTRA_NOTIFICATION_OPEN_TOKEN)
             ?.takeIf(String::isNotBlank)
             ?: return null
-        intent.removeExtra(EXTRA_NOTIFICATION_OPEN_TOKEN)
-        return notificationOpenTokenStore.consume(token)
+        val notificationId = notificationOpenTokenStore.resolve(token) ?: return null
+        return NotificationOpenLaunch(notificationId, token)
     }
+
+    private data class NotificationOpenLaunch(val notificationId: String, val token: String)
 
     companion object {
         const val EXTRA_NOTIFICATION_OPEN_TOKEN = "com.pim.app.extra.NOTIFICATION_OPEN_TOKEN"

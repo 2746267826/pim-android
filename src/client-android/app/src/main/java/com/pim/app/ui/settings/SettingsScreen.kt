@@ -150,6 +150,8 @@ fun SettingsScreen(
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
     initialNotificationId: String? = null,
+    initialNotificationOpenToken: String? = null,
+    initialNotificationOpenAttempt: Int = 0,
     onOpenNotification: (com.pim.core.contract.NotificationDto) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     keepAliveViewModel: KeepAliveViewModel = hiltViewModel(),
@@ -271,6 +273,8 @@ fun SettingsScreen(
         com.pim.app.notifications.NotificationCenterScreen(
             modifier = modifier,
             initialNotificationId = initialNotificationId,
+            initialNotificationOpenToken = initialNotificationOpenToken,
+            initialNotificationOpenAttempt = initialNotificationOpenAttempt,
             onBack = { pageKey = SettingsPage.Home.key },
             onOpenNotification = onOpenNotification
         )

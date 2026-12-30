@@ -97,6 +97,8 @@ data class NativeNoteSummaryDto(
     val createdAt: String,
     val currentVersionId: String,
     val hasConflict: Boolean,
+    val isFavorite: Boolean? = null,
+    val isPinned: Boolean? = null,
     val lastModifiedAt: String? = null,
     val noteId: String,
     val processing: NativeNoteProcessingSummaryDto,
@@ -156,12 +158,23 @@ data class NoteAsrRouteConsent(
 
 @Serializable
 data class NoteAsrSegmentDto(
+    val adoptedDestination: AiAsrDestinationConsent? = null,
+    val adoptedExecutionMode: String? = null,
+    val adoptedRoute: String? = null,
     val attempts: List<NoteAsrAttemptDto>,
+    val awaitingExplicitRetranscription: Boolean? = null,
     val chunkIndex: Int,
     val coverageJson: String? = null,
     val decoderVersion: String? = null,
     val evidenceId: String? = null,
+    val hasPreviousTranscript: Boolean? = null,
     val index: Int,
+    val noContentMarked: Boolean? = null,
+    val pendingSentenceTimelineHasGaps: Boolean? = null,
+    val pendingSentenceTimelineHasOverlaps: Boolean? = null,
+    val pendingSentenceTimelineIssue: String? = null,
+    val pendingSentences: List<NoteAsrTranscriptSentenceDto>? = null,
+    val pendingTranscript: String? = null,
     val providerAudioFormat: String? = null,
     val providerAudioSha256: String? = null,
     val providerHandle: String? = null,
@@ -169,15 +182,27 @@ data class NoteAsrSegmentDto(
     val recordingId: String,
     val recordingOffsetSamples: Long,
     val recordingSegment: Int,
+    val retranscriptionError: String? = null,
+    val retranscriptionStatus: String? = null,
+    val retranscriptionTaskId: String? = null,
     val samples: Long,
+    val sentenceTimelineHasGaps: Boolean? = null,
+    val sentenceTimelineHasOverlaps: Boolean? = null,
+    val sentenceTimelineIssue: String? = null,
+    val sentences: List<NoteAsrTranscriptSentenceDto>? = null,
     val sourceFileIndex: Int,
     val sourceOffsetSamples: Long,
     val sourcePath: String,
     val sourceSha256: String,
     val sourceSpans: List<NoteAsrSourceSpanDto>? = null,
+    val speakers: List<NoteAsrSpeakerDto>? = null,
     val status: String,
     val timelineOffsetSamples: Long,
     val transcript: String? = null,
+    val transcriptEditing: Boolean? = null,
+    val transcriptManuallyCleared: Boolean? = null,
+    val transcriptManuallyModified: Boolean? = null,
+    val transcriptResultIdentity: String? = null,
 )
 
 @Serializable
@@ -267,6 +292,13 @@ data class NoteAsrSourcesSnapshotDtoApiResponse(
 )
 
 @Serializable
+data class NoteAsrSpeakerDto(
+    val name: String,
+    val sentenceCount: Int,
+    val speakerId: String,
+)
+
+@Serializable
 data class NoteAsrTaskDto(
     val attemptId: String? = null,
     val backgroundProcessingAvailable: Boolean? = null,
@@ -281,6 +313,7 @@ data class NoteAsrTaskDto(
     val isCanonicalInitial: Boolean,
     val language: String,
     val manifestSha256: String,
+    val noContentSegments: Int? = null,
     val noteId: String,
     val phase: String,
     val revision: String,
@@ -288,6 +321,7 @@ data class NoteAsrTaskDto(
     val routeConfigRevision: String? = null,
     val routeConsentVersion: String? = null,
     val sampleRate: Int,
+    val sourceSegmentIndex: Int? = null,
     val stopRequested: Boolean,
     val taskId: String,
     val totalSamples: Long,
@@ -310,6 +344,21 @@ data class NoteAsrTaskDtoIReadOnlyListApiResponse(
     val data: List<NoteAsrTaskDto>? = null,
     val message: String,
     val timestamp: String,
+)
+
+@Serializable
+data class NoteAsrTranscriptSentenceDto(
+    val endSeconds: Double,
+    val hasSpeakerOverride: Boolean? = null,
+    val id: String,
+    val modelSpeaker: String? = null,
+    val ordinal: Int,
+    val sourceRequestId: String? = null,
+    val speakerId: String? = null,
+    val speakerName: String? = null,
+    val startSeconds: Double,
+    val text: String,
+    val timestampEstimated: Boolean? = null,
 )
 
 @Serializable
@@ -461,6 +510,20 @@ data class NoteDerivedMutationDtoApiResponse(
     val timestamp: String,
 )
 
+@Serializable
+data class NoteDerivedOrganizationConfiguration(
+    val instruction: String,
+    val mode: NoteOrganizationMode,
+)
+
+@Serializable
+data class NoteDerivedOverviewModuleDto(
+    val contentMarkdown: String,
+    val key: String,
+    val kind: String,
+    val title: String,
+)
+
 /**
  * 契约枚举 `NoteDerivedStepDisplayKind`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
  */
@@ -514,6 +577,7 @@ data class NoteDerivedTaskDto(
     val issues: List<NoteDerivedIssueDto>,
     val manifestSha256: String,
     val noteId: String,
+    val organizationMode: NoteOrganizationMode? = null,
     val phase: String,
     val planVersion: String,
     val revision: String,
@@ -538,6 +602,19 @@ data class NoteDerivedTaskDtoIReadOnlyListApiResponse(
     val data: List<NoteDerivedTaskDto>? = null,
     val message: String,
     val timestamp: String,
+)
+
+@Serializable
+data class NoteDerivedTaskSuggestionDraft(
+    val description: String? = null,
+    val due: String? = null,
+    val end: String? = null,
+    val kind: String,
+    val priority: Int,
+    val sourceReference: String,
+    val start: String? = null,
+    val timeZoneId: String? = null,
+    val title: String,
 )
 
 /**
@@ -570,11 +647,15 @@ data class NoteDerivedVersionDto(
     val modelProfileId: String? = null,
     val modelRevision: String? = null,
     val observedHeadVersionId: String? = null,
+    val overviewModules: List<NoteDerivedOverviewModuleDto>? = null,
     val parentVersionId: String? = null,
     val planVersion: String,
     val promptVersion: String,
+    val recommendations: List<NoteDerivedTaskSuggestionDraft>? = null,
     val sourceCompleteRecordVersionId: String? = null,
     val sourceVersionId: String,
+    val tags: List<String>? = null,
+    val titleSuggestion: String? = null,
     val versionId: String,
 )
 
@@ -663,6 +744,21 @@ data class NoteMaterialVersionDtoApiResponse(
     val message: String,
     val timestamp: String,
 )
+
+/**
+ * 契约枚举 `NoteOrganizationMode`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NoteOrganizationMode {
+    @SerialName("Auto")
+    AUTO,
+    @SerialName("Class")
+    CLASS,
+    @SerialName("Meeting")
+    MEETING,
+    @SerialName("General")
+    GENERAL,
+}
 
 @Serializable
 data class NoteProcessingArtifactDto(
@@ -954,6 +1050,7 @@ enum class NoteTaskSuggestionStatusDto {
 @Serializable
 data class PromoteNoteMaterialVersionRequest(
     val expectedCurrentVersionId: String? = null,
+    val operationId: String? = null,
 )
 
 @Serializable
@@ -963,6 +1060,7 @@ data class RetryNoteAsrRequest(
     val expectedRevision: String,
     val expectedUserId: String,
     val retryId: String,
+    val route: NoteAsrRouteConsent? = null,
     val segmentIndexes: List<Int>,
 )
 
@@ -1007,6 +1105,7 @@ data class StartNoteDerivedTaskRequest(
     val asrTaskId: String? = null,
     val consent: NoteDerivedGenerationConsent,
     val expectedUserId: String,
+    val organization: NoteDerivedOrganizationConfiguration? = null,
     val taskId: String,
     val versionId: String,
 )

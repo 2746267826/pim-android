@@ -26,7 +26,8 @@ class SecureStorageUnavailableException(
 ) : Exception(message, cause)
 
 class AndroidSecurePreferencesFactory(
-    private val context: Context
+    private val context: Context,
+    private val preferencesName: String = PREFS_NAME
 ) : SecurePreferencesFactory {
     override fun open(): SharedPreferences {
         val masterKey = try {
@@ -39,7 +40,7 @@ class AndroidSecurePreferencesFactory(
         return try {
             EncryptedSharedPreferences.create(
                 context,
-                PREFS_NAME,
+                preferencesName,
                 masterKey,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM

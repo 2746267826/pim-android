@@ -32,6 +32,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -169,8 +170,8 @@ class Q01AccountGateAcceptanceTest {
                 }
             }
         }
-        server.start()
-        val serverUrl = server.url("/api/v1/").toString()
+        server.start(InetAddress.getByName("127.0.0.1"), 0)
+        val serverUrl = loopbackUrl(server, "/api/v1/")
         try {
             compose.onNodeWithTag("settings-api-address-field").performTextInput(serverUrl)
             compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
@@ -234,9 +235,9 @@ class Q01AccountGateAcceptanceTest {
                         jsonResponse("""{"version":"test","capabilities":["mobileItemResultsV1"]}""")
                     } else MockResponse().setResponseCode(404).setBody("{}")
             }
-            otherServer.start()
+            otherServer.start(InetAddress.getByName("127.0.0.1"), 0)
             try {
-                val otherServerUrl = otherServer.url("/api/v1/").toString()
+                val otherServerUrl = loopbackUrl(otherServer, "/api/v1/")
                 compose.onNodeWithTag("settings-api-address-field")
                     .performTextReplacement(otherServerUrl)
                 compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
@@ -264,6 +265,9 @@ class Q01AccountGateAcceptanceTest {
         .setResponseCode(200)
         .setHeader("Content-Type", "application/json")
         .setBody(body)
+
+    private fun loopbackUrl(target: MockWebServer, path: String): String =
+        target.url(path).newBuilder().host("127.0.0.1").build().toString()
 
     private fun adminUserJson(id: String, username: String, email: String, role: String, isActive: Boolean) =
         """{"createdAt":"2026-12-28T00:00:00Z","displayName":"$username","email":"$email","id":"$id","isActive":$isActive,"role":"$role","username":"$username"}"""

@@ -42,6 +42,7 @@ class NotesViewModel @Inject constructor(
     val taskSuggestions: NoteTaskSuggestionRepository,
     val legacyQuickNoteMigration: LegacyQuickNoteMigrationRepository,
     val cloudNotes: CloudNoteRepository,
+    val noteOrganization: NoteOrganizationRepository,
     val noteSearch: NoteSearchRepository,
     networkStatus: NetworkStatusProvider,
     private val searchBindings: NoteSearchBindingStore,
@@ -172,6 +173,31 @@ class NotesViewModel @Inject constructor(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) { tell(error.message ?: "云端笔记安全校验未通过，未安装空白或损坏内容") }
             finally { mutableBusy.value = false }
+        }
+    }
+
+    fun openOrganizationNote(noteId: String, onReady: (String) -> Unit) {
+        if (busy.value) return
+        val target = noteOrganization.target()
+        if (target == null) {
+            tell("账号或服务器已切换，请刷新服务器笔记库后重试")
+            return
+        }
+        val currentNotes = notes.state.value
+        val localEntry = currentNotes.entries.firstOrNull { it.id == noteId }
+        if (localEntry != null && !localEntry.cloudOnly) {
+            if (currentNotes.ownerBindings[noteId] != target.binding) {
+                tell("这篇本机笔记与当前账号或服务器的归属不一致，或无法确认归属")
+                return
+            }
+            if (noteOrganization.target() != target) {
+                tell("账号或服务器已切换，请刷新服务器笔记库后重试")
+                return
+            }
+            open(noteId)
+            onReady(noteId)
+        } else {
+            openCloudNote(noteId, onReady)
         }
     }
 

@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -47,8 +48,16 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
         }
     }
     val target = rememberUploadTarget(model.uploads)
+    var cloudNotesBinding by remember(model) { mutableStateOf(target?.binding) }
+    LaunchedEffect(model, target?.binding) {
+        if (cloudNotesBinding != target?.binding) {
+            cloudNotesBinding = target?.binding
+            model.refreshCloudNotes()
+        }
+    }
     val visibleNotes = remember(notes, target?.binding) { notes.visibleTo(target?.binding) }
     var showAsr by remember { mutableStateOf(false) }
+    var showOrganizationLibrary by rememberSaveable { mutableStateOf(false) }
     var launchingNote by remember { mutableStateOf(false) }
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -111,6 +120,7 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
             } },
             onRetryLoad = model::retryLibraryLoad, onRetryReadNote = model::retryReadNote,
             onRefreshNotes = model::refreshLibrary,
+            onOpenOrganizationLibrary = { showOrganizationLibrary = true },
             noteSearch = noteSearch,
             onOpenNoteSearch = model::openNoteSearch,
             onCloseNoteSearch = model::closeNoteSearch,
@@ -132,6 +142,18 @@ fun NotesHomeScreen(modifier: Modifier = Modifier, model: NotesViewModel = hiltV
                     )
                 }
             })
+        if (showOrganizationLibrary) {
+            NoteOrganizationDialog(
+                repository = model.noteOrganization,
+                onDismiss = { showOrganizationLibrary = false },
+                onMarkersChanged = model::refreshCloudNotes,
+                onOpenNote = { noteId ->
+                    model.openOrganizationNote(noteId) { readyId ->
+                        context.startActivity(NativeNotesActivity.intent(context, readyId, true))
+                    }
+                },
+            )
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(com.pim.app.ui.theme.PimTheme.dimensions.spaceLarge)
             .padding(bottom = com.pim.app.ui.theme.PimTheme.dimensions.noteDockClearance))
         if (showAsr) NoteAsrSurface(

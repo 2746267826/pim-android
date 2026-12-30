@@ -38,6 +38,11 @@ data class NoteSearchHit(
     val localCache: Boolean = false,
 )
 
+data class NoteSearchMarkers(
+    val isPinned: Boolean,
+    val isFavorite: Boolean,
+)
+
 data class NoteSearchFailure(
     val message: String,
     val code: String? = null,

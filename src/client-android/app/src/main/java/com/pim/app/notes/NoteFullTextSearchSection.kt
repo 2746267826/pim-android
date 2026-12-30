@@ -58,6 +58,7 @@ internal fun NoteFullTextSearchSection(
     onRetry: () -> Unit,
     onOpenResult: (NoteSearchHit) -> Unit,
     onReturnFocusHandled: (NoteSearchReturnFocus) -> Unit = {},
+    markerByNoteId: Map<String, NoteSearchMarkers> = emptyMap(),
 ) {
     val d = PimTheme.dimensions
     var query by rememberSaveable(state.sessionGeneration) { mutableStateOf(state.query) }
@@ -183,6 +184,7 @@ internal fun NoteFullTextSearchSection(
             key(hit.noteId) {
                 NoteSearchResultCard(
                     hit,
+                    markers = markerByNoteId[hit.noteId],
                     onOpen = { onOpenResult(hit) },
                     modifier = if (hit.noteId == returnFocus?.noteId) {
                         Modifier.bringIntoViewRequester(resultInView)
@@ -245,7 +247,12 @@ private fun NoteSearchFailureNotice(
 }
 
 @Composable
-private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit, modifier: Modifier) {
+private fun NoteSearchResultCard(
+    hit: NoteSearchHit,
+    markers: NoteSearchMarkers?,
+    onOpen: () -> Unit,
+    modifier: Modifier,
+) {
     val d = PimTheme.dimensions
     OutlinedCard(
         onClick = onOpen,
@@ -253,6 +260,16 @@ private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit, modifie
     ) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
             Text(hit.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (markers != null && (markers.isPinned || markers.isFavorite)) {
+                Text(
+                    listOfNotNull(
+                        if (markers.isPinned) "置顶" else null,
+                        if (markers.isFavorite) "收藏" else null,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             if (hit.snippet.isNotBlank()) {
                 Text(
                     hit.snippet,

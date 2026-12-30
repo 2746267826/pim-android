@@ -38,6 +38,7 @@ data class CloudNotesState(
     val loading: Boolean = false,
     val unsupported: Boolean = false,
     val problem: String? = null,
+    val binding: BoundUploadSession? = null,
 )
 
 data class CloudNoteTarget(val binding: BoundUploadSession, val generation: Long)
@@ -80,7 +81,12 @@ class CloudNoteRepository @Inject constructor(
                 mutableState.value = CloudNotesState(loaded = true, problem = "登录后可查看云端笔记")
                 return@withLock
             }
-            mutableState.value = state.value.copy(loading = true, problem = null, unsupported = false)
+            val current = state.value
+            mutableState.value = if (current.binding == target.binding) {
+                current.copy(loading = true, problem = null, unsupported = false)
+            } else {
+                CloudNotesState(loading = true, binding = target.binding)
+            }
             try {
                 val api = clients.noteUploadApiService(target.binding)
                 val collected = mutableListOf<CloudNoteEntry>()
@@ -97,14 +103,23 @@ class CloudNoteRepository @Inject constructor(
                     require(data.items.size <= PAGE_SIZE && offset <= total && offset < MAX_NOTES)
                 } while (offset < total && collected.size < MAX_NOTES)
                 checkCurrent(target)
-                mutableState.value = CloudNotesState(loaded = true, entries = collected)
+                mutableState.value = CloudNotesState(loaded = true, entries = collected, binding = target.binding)
             } catch (error: CancellationException) { throw error }
             catch (error: retrofit2.HttpException) {
-                if (error.code() == 404) mutableState.value = CloudNotesState(
-                    loaded = true, unsupported = true, problem = "当前服务器暂不支持同步，仍可本机记录"
-                ) else mutableState.value = state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+                mutableState.value = if (this@CloudNoteRepository.target() == target) {
+                    if (error.code() == 404) CloudNotesState(
+                        loaded = true, unsupported = true, problem = "当前服务器暂不支持同步，仍可本机记录",
+                        binding = target.binding,
+                    ) else state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+                } else {
+                    CloudNotesState(loaded = true, problem = "账号或服务器已切换")
+                }
             } catch (_: Exception) {
-                if (target() == target) mutableState.value = state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+                mutableState.value = if (this@CloudNoteRepository.target() == target) {
+                    state.value.copy(loaded = true, loading = false, problem = "云端笔记暂时无法读取")
+                } else {
+                    CloudNotesState(loaded = true, problem = "账号或服务器已切换")
+                }
             }
         }
     }
@@ -112,7 +127,9 @@ class CloudNoteRepository @Inject constructor(
     suspend fun restore(noteId: String): NoteDocument = withContext(Dispatchers.IO) {
         mutex.withLock {
             val target = target() ?: throw IOException("请登录后打开云端笔记")
-            val entry = state.value.entries.firstOrNull { it.summary.noteId == noteId }
+            val current = state.value
+            if (current.binding != target.binding) throw IOException("账号或服务器已切换，请刷新云端笔记后重试")
+            val entry = current.entries.firstOrNull { it.summary.noteId == noteId }
                 ?: throw IOException("云端笔记已不在当前列表中，请刷新")
             val summary = entry.summary
             checkCurrent(target)

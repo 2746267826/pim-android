@@ -116,9 +116,34 @@
       "path": "/api/v1/native-notes/derived-tasks/{taskId}/stop"
     },
     {
+      "apiService": "getNativeNoteDirectory",
+      "method": "GET",
+      "path": "/api/v1/native-notes/directory"
+    },
+    {
+      "apiService": "getNativeNoteFavorites",
+      "method": "GET",
+      "path": "/api/v1/native-notes/favorites"
+    },
+    {
+      "apiService": "getNativeNoteFolders",
+      "method": "GET",
+      "path": "/api/v1/native-notes/folders"
+    },
+    {
       "apiService": "getNoteProcessingStatus",
       "method": "GET",
       "path": "/api/v1/native-notes/processing"
+    },
+    {
+      "apiService": "getNativeNoteTags",
+      "method": "GET",
+      "path": "/api/v1/native-notes/tags"
+    },
+    {
+      "apiService": "getNativeNoteTagDirectory",
+      "method": "GET",
+      "path": "/api/v1/native-notes/tags/{tagId}/directory"
     },
     {
       "apiService": "listNoteTaskSuggestions",
@@ -194,6 +219,16 @@
       "apiService": "getCurrentNativeNoteVersion",
       "method": "GET",
       "path": "/api/v1/native-notes/{noteId}/current"
+    },
+    {
+      "apiService": "moveNativeNoteToFolder",
+      "method": "PUT",
+      "path": "/api/v1/native-notes/{noteId}/folder"
+    },
+    {
+      "apiService": "setNativeNoteMarkers",
+      "method": "PUT",
+      "path": "/api/v1/native-notes/{noteId}/markers"
     }
   ],
   "schemaVersion": 1

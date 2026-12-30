@@ -5,6 +5,12 @@ import com.pim.core.contract.CloneNoteMaterialVersionRequest
 import com.pim.core.contract.ConfirmNoteTaskSuggestionRequest
 import com.pim.core.contract.DismissNoteTaskSuggestionRequest
 import com.pim.core.contract.NativeNotePageDtoApiResponse
+import com.pim.core.contract.NativeNoteDirectoryPageDtoApiResponse
+import com.pim.core.contract.NativeNoteFolderAssignmentDtoApiResponse
+import com.pim.core.contract.NativeNoteFolderDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NativeNoteOrganizationDtoApiResponse
+import com.pim.core.contract.NativeNoteTagBrowsePageDtoApiResponse
+import com.pim.core.contract.NativeNoteTagDtoIReadOnlyListApiResponse
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourcesDtoApiResponse
@@ -22,6 +28,7 @@ import com.pim.core.contract.NoteDerivedTaskDtoIReadOnlyListApiResponse
 import com.pim.core.contract.NoteDerivedVersionDtoApiResponse
 import com.pim.core.contract.NoteMaterialUploadDtoApiResponse
 import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
+import com.pim.core.contract.MoveNativeNoteToFolderRequest
 import com.pim.core.contract.NoteProcessingStatusDtoApiResponse
 import com.pim.core.contract.NoteTaskSuggestionDtoApiResponse
 import com.pim.core.contract.NoteTaskSuggestionExtractionDtoApiResponse
@@ -31,6 +38,7 @@ import com.pim.core.contract.RetryNoteAsrRequest
 import com.pim.core.contract.RetryNoteDerivedTaskRequest
 import com.pim.core.contract.SaveNoteDerivedManualRevisionRequest
 import com.pim.core.contract.SelectNoteDerivedVersionRequest
+import com.pim.core.contract.SetNativeNoteMarkersRequest
 import com.pim.core.contract.StartNoteAsrRequest
 import com.pim.core.contract.StartNoteDerivedTaskRequest
 import com.pim.core.contract.StartNoteTaskSuggestionExtractionRequest
@@ -54,6 +62,51 @@ interface NativeNotesApi {
         @Query("offset") offset: Int = 0,
         @Query("limit") limit: Int = 20
     ): NativeNotePageDtoApiResponse
+
+    @GET("native-notes/directory")
+    suspend fun getNativeNoteDirectory(
+        @Query("folderId") folderId: String? = null,
+        @Query("includeDescendants") includeDescendants: Boolean = true,
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 50,
+        @Query("sort") sort: String = "recent_edited",
+        @Query("cursor") cursor: String? = null,
+    ): NativeNoteDirectoryPageDtoApiResponse
+
+    @GET("native-notes/folders")
+    suspend fun getNativeNoteFolders(): NativeNoteFolderDtoIReadOnlyListApiResponse
+
+    @GET("native-notes/tags")
+    suspend fun getNativeNoteTags(): NativeNoteTagDtoIReadOnlyListApiResponse
+
+    @GET("native-notes/tags/{tagId}/directory")
+    suspend fun getNativeNoteTagDirectory(
+        @Path("tagId") tagId: String,
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 50,
+        @Query("sort") sort: String = "recent_edited",
+        @Query("cursor") cursor: String? = null,
+    ): NativeNoteTagBrowsePageDtoApiResponse
+
+    @GET("native-notes/favorites")
+    suspend fun getNativeNoteFavorites(
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 50,
+        @Query("sort") sort: String = "recent_edited",
+        @Query("cursor") cursor: String? = null,
+    ): NativeNoteDirectoryPageDtoApiResponse
+
+    @PUT("native-notes/{noteId}/folder")
+    suspend fun moveNativeNoteToFolder(
+        @Path("noteId") noteId: String,
+        @Body request: MoveNativeNoteToFolderRequest,
+    ): NativeNoteFolderAssignmentDtoApiResponse
+
+    @PUT("native-notes/{noteId}/markers")
+    suspend fun setNativeNoteMarkers(
+        @Path("noteId") noteId: String,
+        @Body request: SetNativeNoteMarkersRequest,
+    ): NativeNoteOrganizationDtoApiResponse
 
     @GET("native-notes/{noteId}/current")
     suspend fun getCurrentNativeNoteVersion(@Path("noteId") noteId: String): NoteMaterialVersionDtoApiResponse

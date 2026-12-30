@@ -51,6 +51,7 @@ internal fun NoteLibraryScreen(
     onReloadUploads: () -> Unit = {},
     onRetryLoad: () -> Unit = {}, onRetryReadNote: (String) -> Unit = {},
     onRefreshNotes: () -> Unit = {},
+    onOpenOrganizationLibrary: () -> Unit = {},
     noteSearch: NoteSearchUiState = NoteSearchUiState(),
     onOpenNoteSearch: (() -> Unit)? = null,
     onCloseNoteSearch: () -> Unit = {},
@@ -68,6 +69,7 @@ internal fun NoteLibraryScreen(
     hasHiddenUploadJobs: Boolean = false,
 ) {
     val d = PimTheme.dimensions
+    val visibleCloudNotes = if (cloudNotes.binding == currentTarget?.binding) cloudNotes else CloudNotesState()
     val historyJobs = rememberUploadJobsForTarget(uploads, currentTarget)
     var search by rememberSaveable { mutableStateOf("") }
     var showMore by rememberSaveable { mutableStateOf(false) }
@@ -184,6 +186,13 @@ internal fun NoteLibraryScreen(
                     }
                 }
                 Spacer(Modifier.height(d.spaceSmall))
+                OutlinedButton(
+                    onClick = onOpenOrganizationLibrary,
+                    modifier = Modifier.fillMaxWidth().testTag("notes-organization-open"),
+                ) {
+                    Text("服务器笔记库 · 目录、标签与收藏")
+                }
+                Spacer(Modifier.height(d.spaceSmall))
                 if (state.importQuarantine.retainedCount > 0) {
                     PimStatusBanner(
                         "有导入失败的文件包暂存在本机。请重新选择文件后再试；较早的失败文件包可能会清理，已保存的笔记不会受影响。",
@@ -214,6 +223,14 @@ internal fun NoteLibraryScreen(
                         onRetry = onRetryNoteSearch,
                         onOpenResult = onOpenNoteSearchResult,
                         onReturnFocusHandled = onNoteSearchReturnFocus,
+                        markerByNoteId = remember(visibleCloudNotes.entries) {
+                            visibleCloudNotes.entries.associate { entry ->
+                                entry.summary.noteId to NoteSearchMarkers(
+                                    isPinned = entry.summary.isPinned == true,
+                                    isFavorite = entry.summary.isFavorite == true,
+                                )
+                            }
+                        },
                     )
                 }
             }
@@ -482,17 +499,17 @@ internal fun NoteLibraryScreen(
                 Spacer(Modifier.height(d.spaceMedium))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("云端笔记", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onRefreshCloudNotes, enabled = !cloudNotes.loading && !busy) {
-                        Text(if (cloudNotes.loading) "正在刷新" else "刷新")
+                    TextButton(onClick = onRefreshCloudNotes, enabled = !visibleCloudNotes.loading && !busy) {
+                        Text(if (visibleCloudNotes.loading) "正在刷新" else "刷新")
                     }
                 }
                 Text("列表会自动查找云端副本；点选后校验并下载。已有同一笔记时不会覆盖。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                cloudNotes.problem?.let { problem ->
-                    PimStatusBanner(problem, if (cloudNotes.unsupported) PimStatusTone.Info else PimStatusTone.Warning)
+                visibleCloudNotes.problem?.let { problem ->
+                    PimStatusBanner(problem, if (visibleCloudNotes.unsupported) PimStatusTone.Info else PimStatusTone.Warning)
                 }
-                if (cloudNotes.loading && cloudNotes.entries.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
-                cloudNotes.entries.forEach { cloud ->
+                if (visibleCloudNotes.loading && visibleCloudNotes.entries.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+                visibleCloudNotes.entries.forEach { cloud ->
                     OutlinedCard(
                         onClick = {
                             cloudRequestStarted = false
@@ -509,7 +526,7 @@ internal fun NoteLibraryScreen(
                         }
                     }
                 }
-                if (cloudNotes.loaded && cloudNotes.entries.isEmpty() && cloudNotes.problem == null) {
+                if (visibleCloudNotes.loaded && visibleCloudNotes.entries.isEmpty() && visibleCloudNotes.problem == null) {
                     Text("暂无云端笔记", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 NoteAutoSubmitControl(currentTarget, autoSubmitAuthorization, onEnableAutoSubmit, onRevokeAutoSubmit)

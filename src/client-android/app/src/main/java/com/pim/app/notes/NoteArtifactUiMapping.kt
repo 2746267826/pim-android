@@ -25,8 +25,8 @@ fun NoteArtifactRepositoryState.toUiState(
     val newestTask = scopedTasks.maxByOrNull { it.updatedAtMillis }
     val material = NoteArtifactMaterialUi(
         title = newestTask?.sourceTitle?.takeIf(String::isNotBlank)
-            ?: entry.title.ifBlank { "未命名固定材料" },
-        summary = "完整记录与独立分析使用同一固定材料版本；本机稿与服务端原文分开保留。",
+            ?: entry.title.ifBlank { "未命名已保存材料" },
+        summary = "完整记录与独立分析使用同一份已保存材料；本机稿与服务器原文分开保留。",
         serverLabel = newestTask?.serverIdentity
             ?: destinationBinding?.serverIdentity
             ?: "当前未登录",
@@ -134,7 +134,7 @@ private fun NoteArtifactRepositoryState.editor(
         workDetail = task?.let { record ->
             val phase = record.remote?.phase ?: record.localPhase.name
             val attempts = taskSteps.sumOf { it.attemptCount }
-            "TaskId ${record.taskId.take(8)} · $phase · ${taskSteps.size} 个步骤 / $attempts 次尝试"
+            "处理记录 ${record.taskId.take(8)} · $phase · ${taskSteps.size} 项内容 / $attempts 次尝试"
         },
         problem = task?.lastProblem,
     )

@@ -145,7 +145,7 @@ class NoteArtifactRepositoryTest {
         )
 
         assertTrue(transport.manualRevisionHeads.isEmpty())
-        assertTrue(repository.state.value.message.orEmpty().contains("其他固定材料"))
+        assertTrue(repository.state.value.message.orEmpty().contains("另一份材料"))
         assertEquals(draft, repository.state.value.drafts.single { it.localDraftId == draft.localDraftId })
     }
 
@@ -292,7 +292,7 @@ class NoteArtifactRepositoryTest {
             duplicateChargeConfirmed = true,
         )
         assertEquals(1, transport.retryStepKeys.size)
-        assertTrue(repository.state.value.message.orEmpty().contains("核对原恢复请求"))
+        assertTrue(repository.state.value.message.orEmpty().contains("上次重试结果还没确认"))
 
         repository.replayRetry(task.taskId, freshlyConfirmed = true)
 
@@ -328,7 +328,7 @@ class NoteArtifactRepositoryTest {
             duplicateChargeConfirmed = true,
         )
         assertTrue(transport.retryStepKeys.isEmpty())
-        assertTrue(repository.state.value.message.orEmpty().contains("进度已变化"))
+        assertTrue(repository.state.value.message.orEmpty().contains("进度已经变化"))
 
         transport.detail = detailView(
             NoteArtifactRemoteTaskView("task-rev-new", "NeedsAttention", observedAtMillis = 2_100),
@@ -344,7 +344,7 @@ class NoteArtifactRepositoryTest {
         )
 
         assertTrue(transport.retryStepKeys.isEmpty())
-        assertTrue(repository.state.value.message.orEmpty().contains("已成功或执行中"))
+        assertTrue(repository.state.value.message.orEmpty().contains("已完成或正在处理"))
 
         transport.detail = detailView(
             NoteArtifactRemoteTaskView("task-rev-running", "Running", observedAtMillis = 2_200),
@@ -360,7 +360,7 @@ class NoteArtifactRepositoryTest {
         )
 
         assertTrue(transport.retryStepKeys.isEmpty())
-        assertTrue(repository.state.value.message.orEmpty().contains("仍在执行中"))
+        assertTrue(repository.state.value.message.orEmpty().contains("仍在处理中"))
     }
 
     @Test fun inputBlockedTaskRejectsStepRetryBeforeTransport() = runBlocking {
@@ -386,7 +386,7 @@ class NoteArtifactRepositoryTest {
         )
 
         assertTrue(transport.retryStepKeys.isEmpty())
-        assertTrue(repository.state.value.message.orEmpty().contains("输入级阻断"))
+        assertTrue(repository.state.value.message.orEmpty().contains("处理因材料问题暂停"))
     }
 
     @Test fun manualRevisionConflictKeepsLocalDraftAndObservedServerHead() = runBlocking {
@@ -447,7 +447,7 @@ class NoteArtifactRepositoryTest {
         assertEquals("head-1", repository.state.value.artifactRefs[NoteArtifactKind.FullRecord]?.headVersionId)
         assertTrue(repository.state.value.versions[NoteArtifactKind.FullRecord].orEmpty()
             .any { it.versionId == "manual-conflict" && it.hasConflict && !it.isHead })
-        assertTrue(repository.state.value.message.orEmpty().contains("双方内容均保留"))
+        assertTrue(repository.state.value.message.orEmpty().contains("两份内容都保留"))
     }
 
     @Test fun detailHeadChangeRefreshesFormalArtifactMetadataBeforeExposingIt() = runBlocking {
@@ -606,7 +606,7 @@ class NoteArtifactRepositoryTest {
         val problem = repository.state.value.message
         assertNotNull(problem)
         assertTrue(problem.orEmpty().contains("保留"))
-        assertTrue(problem.orEmpty().contains("未确认"))
+        assertTrue(problem.orEmpty().contains("没有得到确认"))
     }
 
     @Test fun failedCandidateSelectionKeepsDirtyDraftAndRetryCanConfirmServerHead() = runBlocking {
@@ -1105,7 +1105,7 @@ class NoteArtifactRepositoryTest {
 
         assertTrue(transport.selectHeads.isEmpty())
         assertEquals("dirty stays local", repository.state.value.drafts.single { it.localDraftId == draft.localDraftId }.text)
-        assertTrue(repository.state.value.message.orEmpty().contains("固定材料"))
+        assertTrue(repository.state.value.message.orEmpty().contains("已保存材料"))
     }
 
     private fun repository(

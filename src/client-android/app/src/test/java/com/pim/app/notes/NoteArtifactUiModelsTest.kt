@@ -26,11 +26,11 @@ class NoteArtifactUiModelsTest {
         assertFalse(coverage.complete)
         assertEquals(
             listOf(
-                "转写缺少 2/4",
-                "照片缺少 2/3",
-                "墨迹预览缺少 2/2",
-                "图像识别批次缺少 1/5",
-                "ImageMissing：照片文件不可读",
+                "还有 2 段录音转写未完成（共4段）",
+                "还有 2 张照片未完成（共3张）",
+                "还有 2 份手写内容未完成（共2份）",
+                "还有 1 项照片识别未完成（共5项）",
+                "照片文件不可读",
             ),
             coverage.gapMessages,
         )
@@ -54,7 +54,7 @@ class NoteArtifactUiModelsTest {
         assertTrue(coverage.hasCountAnomaly)
         assertFalse(coverage.complete)
         assertEquals(
-            listOf("转写完成数 3 超过总数 2（服务端数据异常）"),
+            listOf("服务器报告的录音转写数量不一致，请刷新确认。"),
             coverage.gapMessages,
         )
     }

@@ -56,7 +56,7 @@ internal data class NoteAsrPlaybackPlan(
 
             val sessionMatches = input.recordings.filter { it.id == recordingId }
             val session = sessionMatches.singleOrNull()
-                ?: throw IllegalArgumentException("固定材料中没有对应的录音身份")
+            ?: throw IllegalArgumentException("已保存材料中没有对应的录音")
             require(session.noteId == record.noteId && session.samples > 0L && session.materializable)
             require(session.chunks.isNotEmpty() && session.chunks.all {
                 it.segment > 0 && it.index > 0 && it.samples >= 0L
@@ -101,7 +101,7 @@ internal data class NoteAsrPlaybackPlan(
                         (file.samples == null || file.samples == chunk.samples)
                 }
                 val (fileIndex, file) = matching.singleOrNull()
-                    ?: throw IllegalArgumentException("固定材料中的录音分块映射不完整")
+                    ?: throw IllegalArgumentException("已保存材料中的录音分块信息不完整")
                 SyncedRecordingAudioAsset(
                     chunk = chunk,
                     fileIndex = fileIndex,

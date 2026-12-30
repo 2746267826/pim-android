@@ -125,7 +125,7 @@ class NativeNoteMaterialsTest {
         assertEquals(first.id, exportId)
         val target = File(compose.activity.cacheDir, "synthetic-material-test-${first.id}.zip")
         compose.runOnUiThread { model.exportMaterial(exportId!!) { target.outputStream() } }
-        compose.waitUntil(20_000) { !model.busy.value && model.message.value?.contains("固定材料包已导出") == true }
+        compose.waitUntil(20_000) { !model.busy.value && model.message.value?.contains("已保存材料包已导出") == true }
         assertTrue(target.isFile && target.length() > 0)
         assertEquals(store.read(first.id).document, NoteDocument.decode(exportedFiles(first.id).getValue("note.json").toString(Charsets.UTF_8)))
         assertEquals("Still editable B", note().title)

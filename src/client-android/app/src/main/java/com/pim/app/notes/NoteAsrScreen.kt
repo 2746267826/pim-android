@@ -220,7 +220,7 @@ internal fun NoteAsrTaskList(
             }
             item(key = "note-asr-upload-consent-notice") {
                 PimStatusBanner(
-                    "上传同意只表示保存材料，不代表同意发送给模型。ASR 是独立的有费用、第三方发送操作。",
+                    "同意上传只表示保存材料，不代表同意转写。转写会把录音发送给第三方服务，可能产生费用，需要单独确认。",
                     PimStatusTone.Info,
                     Modifier.testTag("note-asr-after-upload-notice"),
                 )
@@ -245,7 +245,7 @@ internal fun NoteAsrTaskList(
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
                         Text("没有已保存的转写任务", style = MaterialTheme.typography.titleMedium)
-                        Text("从笔记材料打开录音转写。选择目标并明确同意前，不会发送任何录音。",
+                        Text("从已保存的笔记材料打开录音转写。选择服务并确认前，不会发送录音。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -269,12 +269,12 @@ internal fun NoteAsrTaskList(
                 if (record.pendingRetry?.requiresExplicitReplay() == true) {
                     TextButton(onClick = { onOpen(record.taskId) },
                         modifier = Modifier.testTag("note-asr-replay-retry-${record.taskId}")) {
-                        Text("查看并核对恢复")
+                        Text("查看并核对重试")
                     }
                 }
             }
             item(key = "note-asr-footer") {
-                Text("录音转写由服务器任务保存；切换账号或服务器后，原账号任务仍保留且需切回原账号访问。",
+                Text("录音转写任务会保存在服务器上；切换账号或服务器后，原账号任务仍保留，需要切回原账号查看。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -304,18 +304,18 @@ internal fun FixedSourceCard(versionId: String, source: NoteAsrSourceDto?) {
                 Text("转写来源", style = MaterialTheme.typography.titleMedium)
             }
             if (source == null) {
-                Text("已选的原始材料暂无法核对；不会改用当前新稿或猜测录音数。",
+                Text("已保存材料暂时无法核对，无法确认录音范围。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             } else {
                 Text(source.title.ifBlank { "未命名记录" }, style = MaterialTheme.typography.titleSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${source.recordings} 次录音 · ${asrDuration(source.totalSamples, source.sampleRate)} · " +
-                    "${source.sampleRate} Hz", style = MaterialTheme.typography.bodyMedium)
+                Text("${source.recordings} 条录音 · ${asrDuration(source.totalSamples, source.sampleRate)}",
+                    style = MaterialTheme.typography.bodyMedium)
                 Text(
                     when {
-                        source.hasConflict -> "来源有同步冲突；转写仍使用发起时固定的材料"
-                        source.isCurrent -> "当前已同步材料"
-                        else -> "转写仍使用发起时固定的原始材料"
+                        source.hasConflict -> "材料有冲突；转写仍使用开始时选定的材料"
+                        source.isCurrent -> "当前已保存的材料"
+                        else -> "转写仍使用开始时选定的材料"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (source.hasConflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -356,14 +356,14 @@ private fun TaskCard(record: NoteAsrTaskRecord, currentTarget: NoteUploadTarget?
             Text(status.label, style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier
                     .testTag("note-asr-phase-${record.taskId}")
-                    .semantics { stateDescription = task?.phase ?: record.localPhase.name })
+                    .semantics { stateDescription = status.label })
             Text(status.detail, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (presentation.showProgress && task != null) {
                 val progress = if (task.totalSamples <= 0) 0f
                 else (task.completedSamples.toDouble() / task.totalSamples).toFloat().coerceIn(0f, 1f)
                 LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
-                Text("成功片段 ${task.completedSegments}/${task.totalSegments} · 成功时长 ${asrDuration(task.completedSamples, task.sampleRate)}",
+                Text("已完成 ${task.completedSegments}/${task.totalSegments} 段 · 已转写 ${asrDuration(task.completedSamples, task.sampleRate)}",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("note-asr-progress-${record.taskId}"))
             }
@@ -484,8 +484,8 @@ private fun NoteAsrTaskDetail(
                                 excerpt != null -> "已定位到当前任务中的同一转写片段。"
                                 record.segments.isEmpty() -> "当前任务还没有可显示的转写文字；不会伪造命中片段。"
                                 targetSegmentIndex != null && !targetSegmentKnown ->
-                                    "当前本机任务没有服务端声明的第 ${targetSegmentIndex + 1} 段；不会拿其他片段冒充。"
-                                else -> "服务端声明的转写片段未包含该搜索词；不会伪造高亮。"
+                                    "当前本机任务没有服务器记录的第 ${targetSegmentIndex + 1} 段；不会拿其他片段冒充。"
+                                else -> "服务器记录的转写片段未包含该搜索词；不会伪造高亮。"
                             },
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -509,7 +509,7 @@ private fun NoteAsrTaskDetail(
             }
             if (status.status == NoteAsrStatus.VerificationPending) item {
                 PimStatusBanner(
-                    "回执未知不等于未执行。请先核对原任务；系统未自动重发，也不会另建任务。",
+                    "还没有确认任务是否开始。请先核对原任务，系统不会自动再次发送或另建任务。",
                     PimStatusTone.Warning,
                     Modifier.testTag("note-asr-verification-pending-${record.taskId}"),
                 )
@@ -517,11 +517,11 @@ private fun NoteAsrTaskDetail(
                     onClick = { replayStart = true },
                     enabled = bound,
                     modifier = Modifier.testTag("note-asr-replay-start-${record.taskId}"),
-                ) { Text("明确重试原任务") }
+                ) { Text("核对并重试原任务") }
             }
             if (task?.backgroundProcessingAvailable == false) item {
                 PimStatusBanner(
-                    "服务器报告后台调度不可用。任务和材料可保留，但当前不能宣称正在后台执行。",
+                    "服务器暂不支持后台处理。任务和材料仍会保留，当前不会继续执行。",
                     PimStatusTone.Warning,
                     Modifier.testTag("note-asr-background-unavailable-${record.taskId}"),
                 )
@@ -529,16 +529,16 @@ private fun NoteAsrTaskDetail(
             item {
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-                        Text("转写来源与目标", style = MaterialTheme.typography.titleMedium)
+                        Text("录音与处理服务", style = MaterialTheme.typography.titleMedium)
                         Text(
                             (if (record.sourceRecordings.isEmpty()) "录音来源暂无法核对 · "
-                            else "${record.sourceRecordings.size} 次录音 · ") +
+                            else "${record.sourceRecordings.size} 条录音 · ") +
                                 asrDuration(record.effectiveTotalSamples, record.effectiveSampleRate),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text("语言：${record.language}", style = MaterialTheme.typography.bodyMedium)
                         if (record.destinationDisplayName.isNotBlank()) {
-                            Text("处理目标：${record.destinationDisplayName}", style = MaterialTheme.typography.bodySmall)
+                            Text("处理服务：${record.destinationDisplayName}", style = MaterialTheme.typography.bodySmall)
                         }
                         val localRoute = task?.route == "local"
                         if (localRoute) {
@@ -554,7 +554,7 @@ private fun NoteAsrTaskDetail(
                         TextButton(
                             onClick = { processingDetailsExpanded = !processingDetailsExpanded },
                             modifier = Modifier.testTag("note-asr-processing-details-${record.taskId}"),
-                        ) { Text(if (processingDetailsExpanded) "收起处理详情" else "处理详情") }
+                        ) { Text(if (processingDetailsExpanded) "收起处理详情" else "查看处理详情") }
                         if (processingDetailsExpanded) {
                             Text("材料标识：${record.versionId}", style = MaterialTheme.typography.bodySmall)
                             if (record.destinationModel.isNotBlank()) {
@@ -573,8 +573,8 @@ private fun NoteAsrTaskDetail(
                 item {
                     OutlinedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-                            Text("覆盖与缺口", style = MaterialTheme.typography.titleMedium)
-                            Text("成功片段 ${task.completedSegments}/${task.totalSegments} · 失败/未确认 ${task.failedSegments}",
+                            Text("转写进度", style = MaterialTheme.typography.titleMedium)
+                            Text("已完成 ${task.completedSegments} 段 · ${task.failedSegments} 段失败或待核对",
                                 style = MaterialTheme.typography.bodyMedium)
                             Text("已转写时长 " +
                                 "${asrDuration(task.completedSamples, task.sampleRate)}/${asrDuration(task.totalSamples, task.sampleRate)}",
@@ -584,7 +584,7 @@ private fun NoteAsrTaskDetail(
                             LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth()
                                 .testTag("note-asr-progress-${record.taskId}"))
                             Text(if (record.canClaimWholeComplete()) "全部片段已有非空文字。" else
-                                "仍有空文字、缺失、失败或未加载的片段；不能视为整篇完成。",
+                                "还有空白、缺失、失败或尚未读取的片段，整篇还未完成。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (record.canClaimWholeComplete()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -602,7 +602,7 @@ private fun NoteAsrTaskDetail(
                         }
                         if (record.segments.any(record::isRetryEligible) && !pendingRetryNeedsReplay) {
                             TextButton(onClick = { selectingRetry = true }, enabled = bound,
-                                modifier = Modifier.testTag("note-asr-retry-${record.taskId}")) { Text("选择失败片恢复") }
+                                modifier = Modifier.testTag("note-asr-retry-${record.taskId}")) { Text("选择失败片段重试") }
                         }
                     }
                 }
@@ -611,7 +611,7 @@ private fun NoteAsrTaskDetail(
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             if (selectingRetry && !pendingRetryNeedsReplay) item {
-                Text("只恢复已选择的失败或待核实片段；已完成、排队与运行中的片段不会再次发送。",
+                Text("只重试选中的失败或待核对片段。已完成或正在处理的内容不会再次发送。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             if (groups.isEmpty() && task != null) item {
@@ -677,22 +677,22 @@ private fun NoteAsrTaskDetail(
                     TextButton(onClick = { selectingRetry = false; selected = emptySet() }) { Text("取消选择") }
                     Button(onClick = { confirmRetry = true }, enabled = bound && selected.isNotEmpty(),
                         modifier = Modifier.testTag("note-asr-retry-continue-${record.taskId}")) {
-                        Text("核对 ${selected.size} 个片段的恢复")
+                        Text("核对并重试 ${selected.size} 段")
                     }
                 }
             }
             if (pendingRetryNeedsReplay) item {
                 PimStatusBanner(
-                    "恢复回执未确认（包括发送中进程中断）。必须先按原 retryId 核对；不会自动重发或新选片段。",
+                    "重试结果还没确认。请先核对原重试请求，不会自动再次发送或更换片段。",
                     PimStatusTone.Warning,
                 )
                 TextButton(onClick = { replayRetry = true }, enabled = bound,
                     modifier = Modifier.testTag("note-asr-replay-retry-${record.taskId}")) {
-                    Text("用原恢复标识明确核对")
+                    Text("核对原重试请求")
                 }
             }
             item {
-                Text("时间标记表示转写片段覆盖的录音范围，不代表逐字时间。点击文字可从对应片段起点播放。",
+                Text("时间标记表示这段转写对应的录音范围，不代表每个字的时间。点击文字可从对应位置播放。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -702,24 +702,24 @@ private fun NoteAsrTaskDetail(
     if (confirmStop) AlertDialog(
         onDismissRequest = { confirmStop = false },
         title = { Text("停止后续转写？") },
-        text = { Text("不会再发送下一片；已成功片段保留。已发出的服务商调用仍可能计费，停止不保证撤销费用。") },
+        text = { Text("不会再发送下一段录音；已完成内容会保留。已经发送给第三方服务的请求仍可能收费，停止无法撤回这些请求。") },
         confirmButton = {
             TextButton(onClick = { confirmStop = false; onStop(record.taskId) }) { Text("确认停止") }
         },
-        dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("继续处理") } },
+        dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("继续转写") } },
     )
     if (confirmRetry) {
         var chargeConsent by remember(confirmRetry) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { confirmRetry = false },
-            title = { Text("恢复所选片段？") },
+            title = { Text("重试选中的片段？") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-                    Text("目标仍为任务固定的模型版本、endpoint 和 preset。恢复可能重复调用并重复计费，成功片段不会重跑。")
+                    Text("仍使用开始转写时选择的服务和语言。重试可能再次发送并重复收费，已完成的片段不会重做。")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(chargeConsent, { chargeConsent = it },
                             modifier = Modifier.testTag("note-asr-retry-charge-check"))
-                        Text("我确认所选失败/未知片段可能重复计费", Modifier.weight(1f))
+                        Text("我确认重试失败或待核对的片段可能再次收费", Modifier.weight(1f))
                     }
                 }
             },
@@ -728,21 +728,21 @@ private fun NoteAsrTaskDetail(
                     onClick = { confirmRetry = false; selectingRetry = false; onRetry(selected.toList()); selected = emptySet() },
                     enabled = chargeConsent,
                     modifier = Modifier.testTag("note-asr-retry-confirm"),
-                ) { Text("按原目标恢复") }
+                ) { Text("确认重试") }
             },
             dismissButton = { TextButton(onClick = { confirmRetry = false }) { Text("取消") } },
         )
     }
     if (replayStart) FreshConfirmationDialog(
-        title = "明确重试原任务？",
-        body = "先刷新核对；仅在服务器仍未确认原任务时，才会再次提交相同材料、目标、语言和同意条件。不会另建任务。",
+        title = "确认后重试原任务？",
+        body = "先刷新核对。只有服务器仍未确认原任务时，才会再次提交相同材料、服务、语言和同意条件，不会另建任务。",
         tag = "note-asr-replay-start-confirm",
         onDismiss = { replayStart = false },
         onConfirm = { replayStart = false; onReplayStart(record.taskId) },
     )
     if (replayRetry) FreshConfirmationDialog(
-        title = "用原恢复标识明确重试？",
-        body = "恢复请求结果未知时可能已执行。再次使用原恢复请求和同一片段选择；可能重复计费，已成功或仍在运行的片段不会重发。",
+        title = "核对并重试原请求？",
+        body = "原重试请求可能已经执行。继续会核对并重试同一请求和同一组片段，可能再次收费。已完成或仍在处理的片段不会重发。",
         tag = "note-asr-replay-retry-confirm",
         onDismiss = { replayRetry = false },
         onConfirm = { replayRetry = false; onReplayRetry(record.taskId) },
@@ -816,7 +816,7 @@ private fun RecordingTranscriptHeader(
                 null
             }
             Text(
-                if (syncedPlaybackAvailable) "已同步 · 在线读取固定版本录音"
+                if (syncedPlaybackAvailable) "已同步 · 在线读取已保存材料中的录音"
                 else "本机录音原件不可用，当前任务没有已同步录音可读取",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -993,7 +993,7 @@ private fun recordingSegmentRange(segment: NoteAsrSegmentDto): String {
 private fun DestinationDetails(destination: AiAsrDestinationConsent?, localRoute: Boolean) {
     if (destination == null) {
         Text(
-            if (localRoute) "执行位置：本机节点（无云端目标）" else "云端目标：未记录；不会自动发送",
+            if (localRoute) "在本机处理，没有发送到云端" else "处理服务未记录，录音不会自动发送",
             style = MaterialTheme.typography.bodySmall,
             color = if (localRoute) MaterialTheme.colorScheme.onSurfaceVariant
             else MaterialTheme.colorScheme.error,
@@ -1001,10 +1001,10 @@ private fun DestinationDetails(destination: AiAsrDestinationConsent?, localRoute
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall)) {
-        Text("模型 ID：${destination.modelId}", style = MaterialTheme.typography.bodySmall)
-        Text("模型 revision：${destination.modelRevision}", style = MaterialTheme.typography.bodySmall)
-        Text("endpoint：${destination.endpoint}", style = MaterialTheme.typography.bodySmall)
-        Text("preset：${destination.presetId} · ${destination.presetVersion}", style = MaterialTheme.typography.bodySmall)
+        Text("服务标识：${destination.modelId}", style = MaterialTheme.typography.bodySmall)
+        Text("模型版本：${destination.modelRevision}", style = MaterialTheme.typography.bodySmall)
+        Text("服务地址：${destination.endpoint}", style = MaterialTheme.typography.bodySmall)
+        Text("服务配置：${destination.presetId} · ${destination.presetVersion}", style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -1066,11 +1066,11 @@ internal fun NoteAsrConsentSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(d.spaceLarge)
             .testTag("note-asr-consent-$versionId"), verticalArrangement = Arrangement.spacedBy(d.spaceMedium)) {
-            Text("确认发送固定材料至 ASR", style = MaterialTheme.typography.titleLarge)
+            Text("确认发送录音进行转写", style = MaterialTheme.typography.titleLarge)
             Text("已锁定所选原始材料，不会改用其他材料。", style = MaterialTheme.typography.bodySmall)
-            Text(source?.let { "${it.recordings} 次录音 · ${asrDuration(it.totalSamples, it.sampleRate)} · " +
-                (if (it.hasConflict) "冲突版本" else if (it.isCurrent) "当前版本" else "旧版本") }
-                ?: "尚未读取服务器固定材料源，不能确认材料范围。",
+            Text(source?.let { "${it.recordings} 条录音 · ${asrDuration(it.totalSamples, it.sampleRate)} · " +
+                (if (it.hasConflict) "材料有冲突" else if (it.isCurrent) "当前保存的材料" else "较早保存的材料") }
+                ?: "还没有读到服务器上的材料信息，暂时无法确认录音范围。",
                 style = MaterialTheme.typography.bodyMedium)
             if (pinnedTarget == null) Text("请先登录。", color = MaterialTheme.colorScheme.error)
             else {
@@ -1080,9 +1080,9 @@ internal fun NoteAsrConsentSheet(
                 if (!same) Text("账号或服务器已变化，请关闭后重新核对。", color = MaterialTheme.colorScheme.error)
             }
             if (destinations.isEmpty()) {
-                PimStatusBanner("当前账号没有可用的 ASR 目标。", PimStatusTone.Warning)
+                PimStatusBanner("当前账号没有可用的转写服务。", PimStatusTone.Warning)
             } else {
-                Text("选择 ASR 目标", style = MaterialTheme.typography.titleMedium)
+                Text("选择转写服务", style = MaterialTheme.typography.titleMedium)
                 destinations.forEachIndexed { index, option ->
                     Row(
                         Modifier.fillMaxWidth()
@@ -1096,7 +1096,7 @@ internal fun NoteAsrConsentSheet(
                         )
                         Column(Modifier.weight(1f)) {
                             Text(option.displayLabel(), style = MaterialTheme.typography.titleSmall)
-                            Text("${option.model} · preset ${option.presetId}/${option.presetVersion}",
+                            Text(option.model,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1106,8 +1106,8 @@ internal fun NoteAsrConsentSheet(
                     DestinationDetails(it)
                     Text(
                         if (it.backgroundProcessingAvailable)
-                            "后台处理：服务端报告可用"
-                        else "后台处理：服务端未报告可用；任务可能只保存而不执行。",
+                            "可以在后台继续处理"
+                        else "服务器暂不支持后台处理，任务可能只保存而不会执行。",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (it.backgroundProcessingAvailable) MaterialTheme.colorScheme.onSurfaceVariant
                         else MaterialTheme.colorScheme.error,
@@ -1124,14 +1124,14 @@ internal fun NoteAsrConsentSheet(
                             Text(option)
                         }
                     }
-                    Text("发送后果：该固定版本的全部录音片段会出现或复制到第三方 ASR 服务，并可能产生费用。上传同意不覆盖本项同意。",
+                    Text("发送后，整份材料中的录音会交给所选第三方服务，可能产生费用。上传同意不代表同意转写。",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(consent, { consent = it }, enabled = same && selected != null && language.isNotBlank(),
                     modifier = Modifier.testTag("note-asr-consent-check"))
-                Text("我明确同意将上述固定版本的全部录音发送至所示目标，并知悉费用和第三方发送后果。",
+                Text("我同意将这份已保存材料中的全部录音发送给所选服务，并知悉可能产生费用及第三方处理。",
                     Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             }
             Button(
@@ -1146,14 +1146,21 @@ internal fun NoteAsrConsentSheet(
 
 @Composable
 private fun DestinationDetails(destination: NoteAsrDestinationDto) {
+    var detailsExpanded by rememberSaveable(destination.modelId, destination.modelRevision) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceSmall)) {
-        Text("显示名：${destination.displayName}", style = MaterialTheme.typography.bodySmall)
+        Text("服务：${destination.displayName}", style = MaterialTheme.typography.bodySmall)
         Text("模型：${destination.model}", style = MaterialTheme.typography.bodySmall)
-        Text("模型 ID：${destination.modelId}", style = MaterialTheme.typography.bodySmall)
-        Text("模型 revision：${destination.modelRevision}", style = MaterialTheme.typography.bodySmall)
-        Text("endpoint：${destination.endpoint}", style = MaterialTheme.typography.bodySmall)
-        Text("preset：${destination.presetId} · ${destination.presetVersion}", style = MaterialTheme.typography.bodySmall)
         Text("语言：${destination.languages.joinToString(" / ")}", style = MaterialTheme.typography.bodySmall)
+        TextButton(
+            onClick = { detailsExpanded = !detailsExpanded },
+            modifier = Modifier.testTag("note-asr-service-details-${destination.modelId}"),
+        ) { Text(if (detailsExpanded) "收起服务详情" else "查看服务详情") }
+        if (detailsExpanded) {
+            Text("服务地址：${destination.endpoint}", style = MaterialTheme.typography.bodySmall)
+            Text("服务标识：${destination.modelId}", style = MaterialTheme.typography.bodySmall)
+            Text("模型版本：${destination.modelRevision}", style = MaterialTheme.typography.bodySmall)
+            Text("服务配置：${destination.presetId} · ${destination.presetVersion}", style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

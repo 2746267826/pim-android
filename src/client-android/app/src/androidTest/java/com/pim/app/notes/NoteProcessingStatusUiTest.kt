@@ -3,7 +3,9 @@ package com.pim.app.notes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.NoteProcessingChainDto
@@ -12,6 +14,7 @@ import com.pim.core.contract.NoteProcessingState
 import com.pim.core.contract.NoteProcessingStatusDto
 import com.pim.core.contract.NoteProcessingTaskKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -25,9 +28,9 @@ class NoteProcessingStatusUiTest {
             PimTheme {
                 NoteProcessingStatusDetails(
                     tag = "ui",
-                    materialReceipt = "整版已确认；尚无服务器分块回执",
-                    localAsr = "本机任务 · 转写：处理中",
-                    localDerived = "本机任务 · 整理：等待转写完成",
+                    materialReceipt = "服务器已确认材料保存完成",
+                    localAsr = "本机 转写：处理中",
+                    localDerived = "本机 整理：等待转写完成",
                     server = NoteProcessingStatusDto(
                         artifacts = emptyList(),
                         asr = chain(NoteProcessingTaskKind.ASR, NoteProcessingChainState.RUNNING, 2, 5),
@@ -62,12 +65,44 @@ class NoteProcessingStatusUiTest {
         }
 
         compose.onNodeWithTag("note-processing-overall-ui").assertIsDisplayed()
-        compose.onNodeWithTag("note-processing-material-ui").assertTextContains("材料上传回执", substring = true)
-        compose.onNodeWithTag("note-processing-asr-ui").assertTextContains("本机任务 · 转写：处理中", substring = true)
-        compose.onNodeWithTag("note-processing-derived-ui").assertTextContains("本机任务 · 整理：等待转写完成", substring = true)
-        compose.onNodeWithTag("note-processing-server-asr-ui").assertTextContains("转写（ASR）：处理中", substring = true)
-        compose.onNodeWithTag("note-processing-server-derived-ui").assertTextContains("整理（派生）：等待转写完成", substring = true)
+        compose.onNodeWithTag("note-processing-material-ui").assertTextContains("上传：服务器已确认材料保存完成", substring = true)
+        compose.onNodeWithTag("note-processing-asr-ui").assertTextContains("本机 转写：处理中", substring = true)
+        compose.onNodeWithTag("note-processing-derived-ui").assertTextContains("本机 整理：等待转写完成", substring = true)
+        compose.onNodeWithTag("note-processing-server-asr-ui").assertTextContains("转写：处理中", substring = true)
+        compose.onNodeWithTag("note-processing-server-derived-ui").assertTextContains("整理：等待转写完成", substring = true)
+        assertTrue(compose.onAllNodesWithTag("note-processing-diagnostic-ui")
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        compose.onNodeWithTag("note-processing-details-ui").performClick()
+        compose.onNodeWithTag("note-processing-diagnostic-ui").assertIsDisplayed()
+        compose.onNodeWithText(
+            "处理记录：22222222-2222-4222-8222-222222222222",
+            substring = true,
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
         compose.onNodeWithTag("note-processing-refresh-ui").performClick()
+        compose.runOnIdle { assertEquals(1, refreshes) }
+    }
+
+    @Test
+    fun serverProblemRemainsVisibleWhenDiagnosticsAreCollapsed() {
+        var refreshes = 0
+        compose.setContent {
+            PimTheme {
+                NoteProcessingStatusDetails(
+                    tag = "problem",
+                    materialReceipt = "尚未收到服务器确认",
+                    localAsr = "本机 转写：等待核对",
+                    localDerived = "本机 整理：等待处理",
+                    server = null,
+                    problem = "服务器暂时无法读取，请联网后重试。",
+                    syncing = false,
+                    onRefresh = { refreshes++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("服务器暂时无法读取，请联网后重试。").assertIsDisplayed()
+        compose.onNodeWithTag("note-processing-refresh-problem").performClick()
         compose.runOnIdle { assertEquals(1, refreshes) }
     }
 

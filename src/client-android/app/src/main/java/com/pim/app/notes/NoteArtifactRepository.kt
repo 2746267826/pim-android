@@ -91,7 +91,7 @@ class NoteArtifactRepository(
             ).any { it != requestedBinding }
         if (requestedScopeChanged) {
             val scopeMessage = if (requestedTarget == null) {
-                "请先登录；旧派生结果仍保留本机，但不会用当前或空账号访问。"
+                "请先登录；旧结果仍保留在本机，不会使用当前或空账号访问。"
             } else null
             mutableState.update {
                 it.copy(
@@ -130,14 +130,14 @@ class NoteArtifactRepository(
                         tasks = emptyList(),
                         drafts = emptyList(),
                         destinations = emptyList(),
-                        destinationProblem = "请先登录；旧派生结果仍保留本机，但不会用当前或空账号访问。",
+                        destinationProblem = "请先登录；旧结果仍保留在本机，不会使用当前或空账号访问。",
                         destinationBinding = null,
                         artifactBinding = null,
                         artifactRefs = emptyMap(),
                         versions = emptyMap(),
                         selectedTaskId = null,
                         detail = null,
-                        message = "请先登录后核对固定材料与派生目标。",
+                        message = "请先登录后核对已保存材料和结果整理服务。",
                     )
                 }
                 return@withLock
@@ -180,7 +180,7 @@ class NoteArtifactRepository(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                destinationProblem = describe(error, "读取派生目标目录")
+                destinationProblem = describe(error, "读取结果整理服务")
                 emptyList()
             }
             if (!isCurrentRefresh()) {
@@ -248,10 +248,10 @@ class NoteArtifactRepository(
                     throw error
                 } catch (error: Exception) {
                     detailProblem = if (detail != null) {
-                        "服务端任务详情已读取，但无法持久化最新状态；保留原 TaskId 与本地旧状态，" +
+                        "已读到服务器任务详情，但无法保存最新状态；原任务和本机记录仍保留，" +
                             "不宣称已完成。"
                     } else {
-                        describe(error, "读取任务步骤与覆盖")
+                        describe(error, "读取任务进度与结果")
                     }
                 }
             }
@@ -291,13 +291,13 @@ class NoteArtifactRepository(
                 }
             ) {
                 artifactProblem =
-                    "任务详情只包含派生结果的部分引用；未用其覆盖完整服务端元数据，本机稿保留。请刷新后重试。"
+                    "任务详情里的结果信息不完整；没有覆盖已有服务器记录，本机稿仍保留。请刷新后重试。"
             }
 
             val loadedDrafts = if (fixedVersionId != null) {
                 runCatching { ensureDrafts(target.binding, noteId, fixedVersionId, refs, versions) }
                     .getOrElse {
-                        artifactProblem = it.message ?: "本机派生稿无法准备"
+                        artifactProblem = it.message ?: "本机结果草稿无法准备"
                         runCatching {
                             drafts.drafts(target.binding).filter { draft ->
                                 draft.noteId == noteId && draft.materialVersionId == fixedVersionId
@@ -362,13 +362,13 @@ class NoteArtifactRepository(
         sync.withLock {
             val target = targetProvider() ?: error("请先登录")
             check(state.value.destinationBinding == target.binding) {
-                "账号或服务器已变化，请重新读取派生目标目录"
+                "账号或服务器已变化，请重新读取结果整理服务列表"
             }
             check(state.value.destinations.any { it == destination }) {
-                "派生目标已变化，请刷新并重新确认"
+                "结果整理服务已变化，请刷新并重新确认"
             }
             val snapshot = materials.uploadSnapshot(materialVersionId)
-            require(snapshot.noteId == noteId) { "固定材料属于其他笔记" }
+            require(snapshot.noteId == noteId) { "已保存材料属于其他笔记" }
             val controller = controller(target)
             val created = controller.prepare(
                 noteId = noteId,
@@ -398,11 +398,11 @@ class NoteArtifactRepository(
             }
             try {
                 controller.start(created.taskId, freshlyConfirmed = true)
-                publish("任务已保存；固定材料、完整记录与独立分析来源不会随新稿变化。")
+                publish("任务已保存；完整记录和独立分析会使用选定的材料，不受之后笔记修改影响。")
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                publish(describe(error, "创建派生任务"))
+                publish(describe(error, "创建结果"))
             }
             created.taskId
         }
@@ -412,11 +412,11 @@ class NoteArtifactRepository(
         initialize()
         try {
             controllerFor(id).verify(id)
-            publish("已按同一 TaskId 核对派生任务状态。")
+            publish("已核对原处理任务。")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "核对派生任务"))
+            publish(describe(error, "核对处理任务"))
         }
     }
 
@@ -424,11 +424,11 @@ class NoteArtifactRepository(
         initialize()
         try {
             controllerFor(id).replayStart(id, freshlyConfirmed)
-            publish("已使用原 TaskId 核对创建结果，没有生成第二个任务。")
+            publish("已核对原任务的创建结果，没有创建第二个任务。")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "按原 TaskId 核对创建"))
+            publish(describe(error, "核对原任务创建结果"))
         }
     }
 
@@ -436,11 +436,11 @@ class NoteArtifactRepository(
         initialize()
         try {
             controllerFor(id).stop(id)
-            publish("停止已保存；已发出的模型调用不保证撤销费用。")
+            publish("已停止后续处理。已经发送给第三方服务的请求仍可能收费。")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "停止派生任务"))
+            publish(describe(error, "停止处理任务"))
         }
     }
 
@@ -452,11 +452,11 @@ class NoteArtifactRepository(
         initialize()
         try {
             controllerFor(id).retry(id, stepKeys, duplicateChargeConfirmed)
-            publish("已保存所选步骤的恢复请求；已完成步骤不会重跑。")
+            publish("已保存重试请求；已完成内容不会重复处理。")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "恢复失败步骤"))
+            publish(describe(error, "重试未完成内容"))
         }
     }
 
@@ -473,7 +473,7 @@ class NoteArtifactRepository(
         duplicateChargeConfirmed: Boolean,
     ) = withContext(Dispatchers.IO) {
         if (!retrySelectedStepsMutex.tryLock()) {
-            publish("步骤恢复正在提交；不会排队发送重复恢复请求。")
+            publish("重试请求正在提交；请稍候，不会重复发送。")
             return@withContext
         }
         try {
@@ -498,68 +498,68 @@ class NoteArtifactRepository(
     ) {
         initialize()
         if (!duplicateChargeConfirmed) {
-            publish("请先确认仅重试失败步骤可能产生额外费用。")
+            publish("请先确认重试未完成内容可能产生额外费用。")
             return
         }
         if (stepKeys.isEmpty() || stepKeys.size > 20 || stepKeys.distinct().size != stepKeys.size) {
-            publish("所选恢复步骤无效；原任务与已有结果保留。")
+            publish("一次最多重试 20 项，请减少选择后重试。原任务与已有结果保留。")
             return
         }
         val target = targetProvider() ?: return
         val task = runCatching { tasks.read(taskId) }.getOrElse {
-            publish("未找到原派生任务；不会另建任务。")
+            publish("没有找到原处理任务，不会另建任务。请刷新后核对。")
             return
         }
         if (task.binding != target.binding) {
-            publish("账号或服务器已变化；未发送恢复请求，原任务与本机稿保留。")
+            publish("账号或服务器已变化；没有发送重试请求，原任务与本机稿保留。")
             return
         }
         if (task.noteId != noteId || task.materialVersionId != materialVersionId) {
-            publish("原任务属于其他笔记或固定材料；未发送恢复请求。")
+            publish("原任务属于另一篇笔记或另一份已保存材料；没有发送重试请求。")
             return
         }
         if (task.pendingRetry?.requiresExplicitReplay() == true) {
-            publish("已有恢复回执尚未确认；请核对原恢复请求，不能创建新的恢复标识。")
+            publish("上次重试结果还没确认。请先核对原请求，不会创建新的重试请求。")
             return
         }
         if (task.remote?.phase == "Blocked") {
-            publish("任务存在输入级阻断，服务端不接受步骤重试；原任务和本机稿保留。")
+            publish("处理因材料问题暂停，服务器暂不接受重试。请先修复材料；原任务和本机稿保留。")
             return
         }
         if (task.remote?.phase?.let(::isRunningTaskPhase) == true) {
-            publish("任务仍在执行中；请刷新核对后再选择步骤，不能重跑执行中的步骤。")
+            publish("任务仍在处理中。请刷新后再选择要重试的内容，正在处理的内容不会重复发送。")
             return
         }
         val detail = state.value.detail?.takeIf { state.value.selectedTaskId == taskId }
             ?: run {
-                publish("当前没有该任务的完整步骤列表；请刷新后再选择。")
+                publish("还没有读取到完整的处理内容。请刷新后再选择。")
                 return
             }
         if (task.remote?.revision != detail.view.revision) {
-            publish("任务进度已变化；请刷新后再选择步骤，不会自动重发。")
+            publish("任务进度已经变化。请刷新后重新选择，不会自动再次发送。")
             return
         }
         val allSteps = detail.steps.associateBy { it.key }
         val missing = stepKeys.filter { allSteps[it] == null }
         if (missing.isNotEmpty()) {
-            publish("所选步骤不属于当前任务；请刷新后重试。")
+            publish("所选内容不属于当前任务。请刷新后重新选择。")
             return
         }
         val notRetryable = stepKeys.filter { key ->
             !isRetryableDerivedStepStatus(allSteps.getValue(key).status)
         }
         if (notRetryable.isNotEmpty()) {
-            publish("包含已成功或执行中的步骤；未发送恢复请求，成功结果不会重发。")
+            publish("所选内容中有已完成或正在处理的部分；没有发送重试请求。")
             return
         }
         try {
             controllerFor(taskId).retry(taskId, stepKeys, duplicateChargeConfirmed = true)
-            publish("已提交所选步骤的恢复；成功步骤未重发。")
+            publish("已提交重试；已完成内容不会重复处理。")
             refresh(noteId, materialVersionId, selectedTaskId = taskId)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "恢复所选失败步骤"))
+            publish(describe(error, "重试所选内容"))
         }
     }
 
@@ -567,11 +567,11 @@ class NoteArtifactRepository(
         initialize()
         try {
             controllerFor(id).replayRetry(id, freshlyConfirmed)
-            publish("已使用原恢复标识核对，没有另建恢复意图。")
+            publish("已核对原重试请求，没有另发新的重试请求。")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "按原恢复标识核对"))
+            publish(describe(error, "核对原重试请求"))
         }
     }
 
@@ -597,7 +597,7 @@ class NoteArtifactRepository(
                 (pinnedVersionId == null || it.materialVersionId == pinnedVersionId)
         }.maxByOrNull { it.updatedAtMillis }
         if (latest == null) {
-            publish("当前固定材料尚未创建该结果的派生任务，请先明确选择目标并开始生成。")
+            publish("这份材料还没有对应的结果任务。请选择处理服务并开始生成。")
             return@withContext
         }
         if (latest.localPhase in setOf(
@@ -605,12 +605,12 @@ class NoteArtifactRepository(
                 NoteArtifactIntentPhase.VerificationPending,
             )
         ) {
-            publish("上一次请求的回执仍未确认；请先按同一 TaskId 核对，不另建任务。")
+            publish("上次请求还没有确认结果。请先核对原任务，不会另建任务。")
             return@withContext
         }
         val destination = state.value.destinations.firstOrNull { it.asConsent() == latest.consent }
         if (destination == null) {
-            publish("原目标已不在当前账号目录中；请刷新并重新明确同意目标。")
+            publish("原处理服务已不在当前账号可用列表中。请刷新并重新确认服务。")
             return@withContext
         }
         val taskId = start(
@@ -621,7 +621,7 @@ class NoteArtifactRepository(
             freshlyConfirmed = true,
         )
         refresh(noteId, latest.materialVersionId, taskId)
-        publish("已提交新的候选生成；人工稿与服务端当前版本保持不变。")
+        publish("已开始生成新结果；本机稿和服务器当前结果都会保留。")
     }
 
     suspend fun stageText(
@@ -648,7 +648,7 @@ class NoteArtifactRepository(
     ) = withContext(Dispatchers.IO) {
         val target = targetProvider() ?: return@withContext
         when (val result = drafts.save(target.binding, localDraftId, expectedLocalRevision, text)) {
-            is NoteArtifactDraftWriteResult.Written -> publish("本机稿已保存；尚未同步服务端。")
+            is NoteArtifactDraftWriteResult.Written -> publish("本机稿已保存，尚未同步到服务器。")
             is NoteArtifactDraftWriteResult.Conflict -> {
                 publish("本机稿版本已变化；本次全文与当前稿都保留，请核对后再保存。")
             }
@@ -660,13 +660,13 @@ class NoteArtifactRepository(
             val target = targetProvider() ?: return@withContext
             when (val result = drafts.acceptRemote(target.binding, localDraftId, expectedLocalRevision)) {
                 is NoteArtifactRemoteAcceptResult.Accepted ->
-                    publish("已显式采用服务端候选；本机编辑基线已更新。")
+                    publish("已采用服务器上的结果；本机稿的关联版本已更新。")
                 is NoteArtifactRemoteAcceptResult.BlockedByDirty ->
-                    publish("本机稿有未同步修改；服务端候选保留，未覆盖本机文字。")
+                    publish("本机稿有未同步修改；服务器上的结果仍保留，本机文字没有被覆盖。")
                 is NoteArtifactRemoteAcceptResult.StaleRevision ->
-                    publish("本机稿版本已变化；候选保留，本次未应用。")
+                    publish("本机稿已经变化；原结果仍保留，本次没有应用。")
                 is NoteArtifactRemoteAcceptResult.NoPendingSnapshot ->
-                    publish("没有待采用的服务端候选。")
+                    publish("没有可采用的服务器结果。")
             }
         }
 
@@ -686,7 +686,7 @@ class NoteArtifactRepository(
     ) = withContext(Dispatchers.IO) {
         val target = targetProvider() ?: return@withContext
         val draft = runCatching { drafts.read(target.binding, localDraftId) }.getOrElse {
-            publish("本机稿不属于当前账号或服务器；未发送人工稿。")
+            publish("本机稿不属于当前账号或服务器；没有发送到服务器。")
             return@withContext
         }
         val artifact = state.value.artifactRefs[kind]
@@ -699,20 +699,20 @@ class NoteArtifactRepository(
             state.value.taskBinding != target.binding ||
                 state.value.noteId != draft.noteId ||
                 state.value.materialVersionId != draft.materialVersionId ->
-                "固定材料上下文已变化；未发送人工稿。"
+                "已保存材料已变化；没有发送本机稿。请刷新后核对。"
             draft.kind != kind || draft.localRevision != expectedLocalRevision ->
-                "本机稿回调已过期；未发送人工稿。"
+                "本机稿已经变化；没有发送旧内容。请重新保存后再试。"
             draft.dirty || draft.text != contentMarkdown ->
-                "本机稿尚未保存或已变化；未发送人工稿。"
+                "本机稿尚未保存或已经变化；请先保存后再试。"
             artifact == null || artifact.artifactId != artifactId ||
                 artifact.revision != expectedHeadRevision ->
-                "服务端 artifact 或 revision 已变化；未发送人工稿。"
+                "服务器上的结果已经变化；没有发送本机稿。请刷新后核对。"
             expectedHeadVersionId == null || artifact.headVersionId != expectedHeadVersionId ->
-                "服务端 head 尚未确认；未发送人工稿。"
+                "服务器当前结果尚未确认；没有发送本机稿。请先刷新核对。"
             confirmedHead == null || confirmedHead.artifactId != artifactId ->
-                "服务端 head 未匹配当前 artifact；未发送人工稿。"
+                "服务器当前结果与这份笔记不匹配；没有发送本机稿。请刷新后重试。"
             confirmedHead.sourceVersionId != draft.materialVersionId ->
-                "服务端 head 属于其他固定材料；未发送人工稿。"
+                "服务器当前结果来自另一份材料；没有发送本机稿。请重新核对来源。"
             else -> null
         }
         if (guardProblem != null) {
@@ -737,13 +737,13 @@ class NoteArtifactRepository(
                     receipt.artifactRevision,
                 )) {
                     is NoteArtifactServerAcceptResult.Accepted ->
-                        "人工全文已保存为当前版本，本机编辑基线已同步。"
+                        "本机全文已保存到服务器，之后会基于这份结果继续编辑。"
                     is NoteArtifactServerAcceptResult.StaleRevision ->
-                        "人工全文已保存，但本机稿在保存期间又变化；新输入仍保留，未覆盖。"
+                        "本机全文已保存，但保存期间本机稿又有变化；新内容仍保留，没有被覆盖。"
                 }
             } else {
-                "服务器已保留本机全文与原版本，但本机稿未成为当前版本；双方内容均保留，" +
-                    "本机编辑基线未改变。"
+                "服务器已保留本机全文和原结果，但本机稿没有成为当前结果；两份内容都保留，" +
+                    "本机稿的关联版本没有改变。"
             }
             if (targetProvider()?.binding != target.binding) {
                 clearStaleScope(target.binding, draft.noteId)
@@ -762,7 +762,7 @@ class NoteArtifactRepository(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "保存人工全文"))
+            publish(describe(error, "保存本机全文"))
         }
     }
 
@@ -779,7 +779,7 @@ class NoteArtifactRepository(
             artifact?.revision != expectedHeadRevision || candidate == null || candidate.artifactId != artifactId ||
             candidate.sourceVersionId != snapshot.materialVersionId
         ) {
-            publish("账号、固定材料或服务端版本基线已变化；未选择候选，本机稿保留。")
+            publish("账号、已保存材料或服务器结果已经变化；没有采用这份结果，本机稿保留。请刷新后核对。")
             return@withContext
         }
         try {
@@ -791,12 +791,12 @@ class NoteArtifactRepository(
             if (state.value.taskBinding != snapshot.taskBinding || state.value.noteId != snapshot.noteId ||
                 state.value.materialVersionId != snapshot.materialVersionId
             ) return@withContext
-            publish("已显式选用该版本；本机稿文字与编辑基线没有被改写。")
+            publish("已采用这份结果；本机稿文字和关联版本没有改变。")
             refresh(snapshot.noteId, snapshot.materialVersionId, selectedTaskId = snapshot.selectedTaskId)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            publish(describe(error, "选择服务端版本"))
+            publish(describe(error, "采用服务器结果"))
         }
     }
 
@@ -841,14 +841,14 @@ class NoteArtifactRepository(
                 tasks = emptyList(),
                 drafts = emptyList(),
                 destinations = emptyList(),
-                destinationProblem = "账号或服务器已变化；旧请求回执未应用到当前页面。",
+                destinationProblem = "账号或服务器已变化；旧请求结果没有用到当前页面。",
                 destinationBinding = null,
                 artifactBinding = null,
                 artifactRefs = emptyMap(),
                 versions = emptyMap(),
                 selectedTaskId = null,
                 detail = null,
-                message = "账号或服务器已变化；旧请求回执未应用到当前页面。",
+                message = "账号或服务器已变化；旧请求结果没有用到当前页面。",
             )
         }
     }
@@ -856,9 +856,9 @@ class NoteArtifactRepository(
     private fun abandonStaleRefresh(requestGeneration: Long, noteId: String) {
         if (refreshGeneration.get() != requestGeneration) return
         val message = if (targetProvider() == null) {
-            "请先登录；旧派生结果仍保留本机，但不会用当前或空账号访问。"
+            "请先登录；旧结果仍保留在本机，不会使用当前或空账号访问。"
         } else {
-            "账号或服务器已变化；旧请求回执未应用到当前页面。"
+            "账号或服务器已变化；旧请求结果没有用到当前页面。"
         }
         mutableState.update { current ->
             if (refreshGeneration.get() != requestGeneration) return@update current
@@ -975,23 +975,23 @@ class NoteArtifactRepository(
         error is HttpException && error.code() == 401 ->
             "$action 需要重新登录；没有使用新账号访问旧任务。"
         error is HttpException && error.code() == 403 ->
-            "$action 被拒绝：当前账号尚未开放派生入口或没有权限。"
+            "服务器暂不允许此账号使用结果整理服务。请确认账号权限后重试。"
         error is HttpException && error.code() == 404 ->
-            "$action 未找到任务；保留原 TaskId，不会自动另建。"
+            "$action 没有找到原任务，不会自动新建任务。请刷新后核对。"
         error is HttpException && error.code() == 409 ->
-            "$action 遇到固定输入或版本冲突；本机与服务端记录均保留，请刷新核对。"
+            "$action 遇到材料或版本冲突。相关记录仍保留，请刷新后核对。"
         error is HttpException && error.code() == 413 ->
-            "$action 触及上限；没有扩大范围或删除记录。"
+            "$action 超出服务器允许的材料范围。原材料仍保留，请检查后重试。"
         error is HttpException && error.code() == 429 ->
-            "$action 被要求稍后重试；未自动重发。"
+            "$action 暂时无法继续，请稍后重试；没有自动再次发送。"
         error is NoteArtifactTaskMissingException -> error.message ?: "$action 未确认。"
         error is NoteArtifactRequestRejectedException -> error.message ?: "$action 被服务器拒绝。"
-        error is IOException -> "$action 的网络或回执未确认；不会把超时或缺失当作成功。"
-        else -> "$action 未确认；固定材料与已有结果保留，请刷新后核对。"
+        error is IOException -> "$action 暂时没有得到确认。请刷新核对原任务，不会把超时当作成功。"
+        else -> "$action 暂时没有得到确认。已保存材料和已有结果仍保留，请刷新后核对。"
     }
 
     private fun describeArtifactMetadataProblem(error: Exception) =
-        describe(error, "刷新派生结果元数据") +
+        describe(error, "刷新结果信息") +
             "；不会用任务详情里的部分引用覆盖完整元数据，已有引用与本机稿保留。"
 
     private data class ArtifactMetadata(

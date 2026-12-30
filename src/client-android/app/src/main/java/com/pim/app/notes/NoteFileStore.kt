@@ -133,7 +133,7 @@ class NoteFileStore(private val root: File) {
     fun deletePersistedMaterial(note: NoteDocument, path: String, serverVersionId: String?): Long =
         withFileLock {
             note.validate()
-            require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，固定版本原件保留" }
+            require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，已保存材料的原件会保留" }
             val target = when {
                 path == "note.json" -> File(directory(note.id), "note.json")
                 path.startsWith("assets/") && path.split('/').size == 2 -> File(directory(note.id), path)

@@ -254,7 +254,7 @@ class NativeNoteUploadTest {
         openMaterialVersions()
         compose.onNodeWithTag("note-upload-pause-${waiting.id}").performScrollTo().assertIsEnabled().performClick()
         val paused = awaitPhase(versionId, NoteUploadPhase.Paused)
-        awaitText("note-upload-${paused.id}", "r${paused.revision} · 后续上传已暂停")
+        awaitText("note-upload-${paused.id}", "上传已暂停")
         compose.onNodeWithTag("note-upload-resume-${paused.id}").performScrollTo().assertIsEnabled()
         return paused
     }
@@ -266,7 +266,7 @@ class NativeNoteUploadTest {
         val withinVersion = hasAnyAncestor(version)
         compose.onNode(hasText("r${job.revision} · 本机材料已齐备") and withinVersion, useUnmergedTree = true).assertExists()
         compose.onAllNodesWithTag("note-upload-${job.id}", useUnmergedTree = true).assertCountEquals(0)
-        compose.onNode(hasText("r${job.revision} · 任务绑定原账号和服务器") and withinVersion, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasText("这次上传只属于原账号和服务器。请切回后查看原因并继续。") and withinVersion, useUnmergedTree = true).assertDoesNotExist()
         compose.onNode(hasText("本机材料已齐备 · 尚未加入服务器上传队列") and withinVersion, useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("note-upload-resume-${job.id}").assertDoesNotExist()
         compose.onNodeWithTag("note-upload-pause-${job.id}").assertDoesNotExist()
@@ -279,7 +279,7 @@ class NativeNoteUploadTest {
         val original = signInWithoutLeavingPage(job.ownerName, base)
         assertEquals(job.ownerId, original.ownerId)
         assertEquals(job.serverIdentity, original.serverIdentity)
-        awaitText("note-upload-${job.id}", "r${job.revision} · 后续上传已暂停")
+        awaitText("note-upload-${job.id}", "上传已暂停")
         assertEquals(job, jobs.read(job.id))
         qa("fault?kind=none")
         compose.onNodeWithTag("note-upload-resume-${job.id}").performScrollTo().assertIsEnabled().performClick()
@@ -342,7 +342,7 @@ class NativeNoteUploadTest {
         fun checkOwnerRow() {
             compose.onNodeWithTag(card).performScrollTo().assertIsDisplayed()
             assertTrue(textOf(card).contains("r${job.revision}"))
-            assertTrue(textOf(card).contains("服务器已接收完整材料"))
+            assertTrue(textOf(card).contains("服务器已确认材料保存完成"))
         }
         val directory = File(context.noBackupFilesDir, "note-uploads").toPath()
         val original = Files.getPosixFilePermissions(directory)
@@ -452,8 +452,8 @@ class NativeNoteUploadTest {
         val details = "note-list-status-details-$noteId"
         expandLibraryStatus(noteId)
         awaitText(details, "上传：正文待同步")
-        awaitText(details, "转写：等待当前版本上传")
-        awaitText(details, "整理：等待当前版本上传")
+        awaitText(details, "转写：上传完成后可查看")
+        awaitText(details, "整理：上传完成后可查看")
         compose.onNodeWithTag("note-list-upload-receipt-${uploaded.id}", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("notes-sort-created").performClick()
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
@@ -466,7 +466,7 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("note-upload-${uploaded.id}").performScrollTo().assertIsDisplayed()
         val historyText = textOf("note-upload-${uploaded.id}")
         event("history-card job=${uploaded.id} version=${uploaded.versionId} text='$historyText'")
-        assertTrue("上传记录应把成功归属给 R1", historyText.contains("服务器已接收完整材料"))
+        assertTrue("上传记录应把成功归属给 R1", historyText.contains("服务器已确认材料保存完成"))
         assertTrue("上传记录不得出现 R2 任务", jobs.jobs().none { it.versionId == r2 })
         shot("r1-history-after-release")
         compose.onNodeWithTag("note-upload-history-close").performClick()
@@ -497,7 +497,7 @@ class NativeNoteUploadTest {
         compose.onNodeWithTag("notes-library").performScrollToNode(hasTestTag("note-open-$noteId"))
         awaitText("note-sync-line-$noteId", "同步需重试")
         expandLibraryStatus(noteId)
-        awaitText(details, "上传：等待网络或服务器确认")
+        awaitText(details, "上传：等待网络恢复")
         awaitText(details, "服务器暂时未确认保存")
         compose.onNodeWithTag("note-list-upload-receipt-${uploaded.id}", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("note-upload-issue-$noteId").performScrollTo().performClick()
@@ -537,7 +537,7 @@ class NativeNoteUploadTest {
         expandLibraryStatus(noteId)
         val processing = runBlocking { reader().getNoteProcessingStatus(noteId, r2).data!! }
             .toNoteProcessingStatusView(noteId, r2)
-        awaitText("note-list-upload-receipt-${confirmed.id}", "整版已确认")
+        awaitText("note-list-upload-receipt-${confirmed.id}", "服务器已确认材料保存完成")
         awaitText(details, noteProcessingChainLine("转写", processing.asr))
         awaitText(details, noteProcessingChainLine("整理", processing.derived))
         compose.onNodeWithTag("note-list-upload-receipt-${uploaded.id}", useUnmergedTree = true).assertDoesNotExist()
@@ -564,7 +564,7 @@ class NativeNoteUploadTest {
         val card = "note-upload-${waiting.id}"
         compose.onNodeWithTag(card).performScrollTo().assertIsDisplayed()
         val problem = textOf(card)
-        assertTrue("任务卡片应显示等待状态，实际内容为 $problem", problem.contains("等待网络或服务器确认"))
+        assertTrue("任务卡片应显示等待状态，实际内容为 $problem", problem.contains("等待网络恢复"))
         assertTrue("任务卡片应显示失败原因，实际内容为 $problem", problem.contains("服务器暂时未确认保存"))
         assertTrue("等待期间应记录失败尝试：${waiting.consecutiveFailures}", waiting.consecutiveFailures >= 1)
         shot("waiting-before-user-action")
@@ -607,7 +607,7 @@ class NativeNoteUploadTest {
         awaitText("note-sync-line-$noteId", "同步需重试")
         expandLibraryStatus(noteId)
         val details = "note-list-status-details-$noteId"
-        awaitText(details, "上传：等待网络或服务器确认")
+        awaitText(details, "上传：等待网络恢复")
         awaitText(details, "服务器暂时未确认保存")
         compose.onNodeWithTag("note-list-status-upload-history-$noteId")
             .performScrollTo().performClick()
@@ -1021,7 +1021,7 @@ class NativeNoteUploadTest {
         showLibrary()
         expandLibraryStatus(noteId)
         val details = "note-list-status-details-$noteId"
-        awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+        awaitText("note-list-upload-receipt-${uploaded.id}", "服务器已确认材料保存完成")
         val beforeStart = readProcessing(noteId, versionId)
         assertEquals("上传完整时处理任务尚未完成", NoteProcessingState.PENDINGPROCESSING, beforeStart.state)
         assertEquals(NoteProcessingChainState.PENDINGSTART, beforeStart.asr.state)
@@ -1063,7 +1063,7 @@ class NativeNoteUploadTest {
         val asrDoneView = asrDone.toNoteProcessingStatusView(noteId, versionId)
         awaitText(details, noteProcessingChainLine("转写", asrDoneView.asr))
         awaitText(details, noteProcessingChainLine("整理", asrDoneView.derived))
-        awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+        awaitText("note-list-upload-receipt-${uploaded.id}", "服务器已确认材料保存完成")
         shot("f06-asr-done-derived-waiting")
 
         val derivedReceipt = driveProcessing(owner, asrTaskId, derivedTaskId, stage = "derived")
@@ -1077,7 +1077,7 @@ class NativeNoteUploadTest {
         val completeView = complete.toNoteProcessingStatusView(noteId, versionId)
         awaitText(details, noteProcessingChainLine("转写", completeView.asr))
         awaitText(details, noteProcessingChainLine("整理", completeView.derived))
-        awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+        awaitText("note-list-upload-receipt-${uploaded.id}", "服务器已确认材料保存完成")
         shot("f06-both-complete")
 
         // A newer fixed version owns a different task identity. The earlier success must not be
@@ -1107,7 +1107,7 @@ class NativeNoteUploadTest {
         assertEquals(derivedTaskId, stillOld.derived.taskId)
         showLibrary()
         expandLibraryStatus(noteId)
-        awaitText("note-list-upload-receipt-${newerUpload.id}", "整版已确认")
+        awaitText("note-list-upload-receipt-${newerUpload.id}", "服务器已确认材料保存完成")
         val newerView = newerStatus.toNoteProcessingStatusView(noteId, newerVersion)
         awaitText(details, noteProcessingChainLine("转写", newerView.asr))
         awaitText(details, noteProcessingChainLine("整理", newerView.derived))
@@ -1154,7 +1154,7 @@ class NativeNoteUploadTest {
             showLibrary()
             expandLibraryStatus(noteId)
             val details = "note-list-status-details-$noteId"
-            awaitText("note-list-upload-receipt-${uploaded.id}", "整版已确认")
+            awaitText("note-list-upload-receipt-${uploaded.id}", "服务器已确认材料保存完成")
             refreshLibraryProcessing(noteId)
             val view = failed.toNoteProcessingStatusView(noteId, versionId)
             awaitText(details, noteProcessingChainLine("转写", view.asr))
@@ -1366,7 +1366,7 @@ class NativeNoteUploadTest {
     private fun refreshLibraryProcessing(noteId: String) {
         val details = "note-list-status-details-$noteId"
         expandLibraryStatus(noteId)
-        val refresh = (hasText("刷新处理状态") or hasText("重试读取处理状态")) and
+        val refresh = (hasText("刷新处理情况") or hasText("重试读取")) and
             hasAnyAncestor(hasTestTag(details))
         compose.onNode(refresh, useUnmergedTree = true).performScrollTo().performClick()
     }

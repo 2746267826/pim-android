@@ -86,11 +86,11 @@ class NoteAsrRepository @Inject constructor(
                     sourceProblem = "请先登录；旧任务仍保留本机，但不会用当前或空账号访问。",
                     sourceBinding = null,
                     destinations = emptyList(),
-                    destinationProblem = "请先登录；不会使用旧账号的目标目录。",
+                    destinationProblem = "请先登录；不会使用旧账号的转写服务。",
                     destinationBinding = null,
                     newTaskAvailable = false,
-                    newTaskProblem = "请先登录后读取当前账号的 ASR 目标目录。",
-                    message = "请先登录后核对固定版本和转写任务。",
+                    newTaskProblem = "请先登录后查看当前账号可用的转写服务。",
+                    message = "请先登录后核对已保存材料和转写任务。",
                 ) }
                 return@withLock
             }
@@ -102,7 +102,7 @@ class NoteAsrRepository @Inject constructor(
                 destinations = client.destinations()
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                destinationError = describe(error, "读取 ASR 目标目录")
+                destinationError = describe(error, "读取转写服务")
             }
             var sourceError: String? = null
             var sourceTotal = state.value.sourcesTotal
@@ -110,7 +110,7 @@ class NoteAsrRepository @Inject constructor(
                 client.sources().also { sourceTotal = it.second }.first
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                sourceError = describe(error, "读取固定版本源")
+                sourceError = describe(error, "读取已保存材料")
                 state.value.sources
             }
             var taskError: String? = null
@@ -119,7 +119,7 @@ class NoteAsrRepository @Inject constructor(
                 remoteTasks = client.list()
                 remoteTasks.forEach { task ->
                     try { client.import(task) } catch (_: Exception) {
-                        taskError = "部分服务器任务无法与本地固定身份核对，已保留本机记录。"
+                        taskError = "部分服务器任务无法与本机记录对应，原有记录仍保留。"
                     }
                 }
             } catch (error: CancellationException) { throw error }
@@ -134,7 +134,7 @@ class NoteAsrRepository @Inject constructor(
                         store.update(record.taskId) {
                             it.copy(
                                 localPhase = NoteAsrIntentPhase.VerificationPending,
-                                lastProblem = "服务器列表未返回该 TaskId；不会自动另建任务。",
+                                lastProblem = "服务器列表中没有找到这个任务；不会自动新建任务。",
                                 updatedAtMillis = System.currentTimeMillis(),
                             )
                         }
@@ -158,8 +158,8 @@ class NoteAsrRepository @Inject constructor(
                     newTaskProblem = when {
                         destinationError != null -> destinationError
                         sourceError != null -> sourceError
-                        destinations.isEmpty() -> "当前账号没有启用且凭据可用的 ASR 目标；不能创建收费任务。"
-                        else -> "请选择并明确同意一个 ASR 目标。"
+                        destinations.isEmpty() -> "当前账号没有可用的转写服务，无法创建任务。请切换账号或稍后重试。"
+                        else -> "请选择一个转写服务，并确认后发送录音。"
                     },
                     loadFailed = loaded.loadFailed,
                     message = problem,
@@ -174,7 +174,7 @@ class NoteAsrRepository @Inject constructor(
             val record = store.read(id)
             val current = targetFor(record)
             client(current).get(id)
-            publish(message = "已按同一 TaskId 核对任务状态。")
+            publish(message = "已核对原转写任务。")
         } catch (error: CancellationException) { throw error }
         catch (error: Exception) {
             publish(message = describe(error, "核对转写任务"))
@@ -189,8 +189,8 @@ class NoteAsrRepository @Inject constructor(
             val current = targetFor(record)
             val loaded = client(current).segments(id)
             publish(message = if (loaded.segmentsComplete)
-                "已加载全部 ${loaded.segments.size} 个内部片段。"
-            else "只加载了部分内部片段，缺口仍保留。")
+                "已加载全部 ${loaded.segments.size} 段转写。"
+            else "只读到部分转写内容，未读取的部分仍保留原状态。")
         } catch (error: CancellationException) { throw error }
         catch (error: Exception) {
             publish(message = describe(error, "读取逐段结果"))
@@ -234,7 +234,7 @@ class NoteAsrRepository @Inject constructor(
         val body = response.body() ?: throw IOException("已同步录音内容为空")
         body.use { content ->
             val declaredLength = content.contentLength()
-            require(declaredLength < 0L || declaredLength == asset.sizeBytes) { "已同步录音长度与固定材料不符" }
+            require(declaredLength < 0L || declaredLength == asset.sizeBytes) { "已同步录音长度与已保存材料不符" }
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
             destination.parentFile?.let { parent ->
@@ -249,7 +249,7 @@ class NoteAsrRepository @Inject constructor(
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= asset.sizeBytes) { "已同步录音超出固定材料长度" }
+                        require(total <= asset.sizeBytes) { "已同步录音超出已保存材料长度" }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
                     }
@@ -277,7 +277,7 @@ class NoteAsrRepository @Inject constructor(
             val record = store.read(id)
             val current = targetFor(record)
             client(current).stop(id)
-            publish(message = "停止已保存；已成功片段保留，已发出的服务商调用不保证撤销费用。")
+            publish(message = "已停止后续转写；已完成内容保留。已经发送给第三方服务的请求仍可能收费。")
         } catch (error: CancellationException) { throw error }
         catch (error: Exception) {
             publish(message = describe(error, "停止转写任务"))
@@ -291,10 +291,10 @@ class NoteAsrRepository @Inject constructor(
                 val record = store.read(id)
                 val current = targetFor(record)
                 client(current).retry(id, segmentIndexes, duplicateChargeConfirmed)
-                publish(message = "已保存所选片段的恢复请求；原成功片段不会重跑。")
+                publish(message = "已保存重试请求；已完成内容不会重复处理。")
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                publish(message = describe(error, "恢复失败片"))
+                publish(message = describe(error, "重试失败片段"))
             }
         }
 
@@ -304,10 +304,10 @@ class NoteAsrRepository @Inject constructor(
             val record = store.read(id)
             val current = targetFor(record)
             client(current).replayStart(id, freshlyConfirmed)
-            publish(message = "已使用原 TaskId 核对创建结果，没有生成第二个任务。")
+            publish(message = "已核对原任务的创建结果，没有创建第二个任务。")
         } catch (error: CancellationException) { throw error }
         catch (error: Exception) {
-            publish(message = describe(error, "按原 TaskId 核对创建"))
+            publish(message = describe(error, "核对原任务创建结果"))
         }
     }
 
@@ -317,10 +317,10 @@ class NoteAsrRepository @Inject constructor(
             val record = store.read(id)
             val current = targetFor(record)
             client(current).replayRetry(id, freshlyConfirmed)
-            publish(message = "已使用原恢复标识核对，没有另建恢复意图。")
+            publish(message = "已核对原重试请求，没有另发新的重试请求。")
         } catch (error: CancellationException) { throw error }
         catch (error: Exception) {
-            publish(message = describe(error, "按原恢复标识核对"))
+            publish(message = describe(error, "核对原重试请求"))
         }
     }
 
@@ -336,15 +336,15 @@ class NoteAsrRepository @Inject constructor(
     ): String = withContext(Dispatchers.IO) {
         initialize()
         check(state.value.newTaskAvailable) { state.value.newTaskProblem }
-        require(freshlyConfirmed) { "上传同意不能替代 ASR 发送同意" }
+        require(freshlyConfirmed) { "上传同意不能替代转写发送同意" }
         sync.withLock {
             val current = target() ?: error("请先登录")
-            check(state.value.destinationBinding == current.binding) { "账号或服务器已变化，请重新读取 ASR 目标目录" }
-            check(state.value.sourceBinding == current.binding) { "账号或服务器已变化，请重新读取固定版本源" }
-            check(state.value.destinations.any { it == destination }) { "ASR 目标已变化，请刷新并重新确认" }
+            check(state.value.destinationBinding == current.binding) { "账号或服务器已变化，请重新读取转写服务列表" }
+            check(state.value.sourceBinding == current.binding) { "账号或服务器已变化，请重新读取已保存材料" }
+            check(state.value.destinations.any { it == destination }) { "转写服务已变化，请刷新并重新确认" }
             require(language in destination.languages) { "当前目标不支持所选语言" }
             val source = state.value.sources.firstOrNull { it.versionId == versionId }
-                ?: error("该固定版本不在服务器 ASR 源列表中")
+                ?: error("服务器上找不到这份已保存材料，请刷新后重试")
             val material = runCatching { materials.read(versionId) }.getOrNull()
             val record = store.createIntent(
                 source = source,
@@ -358,7 +358,7 @@ class NoteAsrRepository @Inject constructor(
             publish()
             try {
                 client(current).start(record)
-                publish(message = "任务已保存；固定版本和 ASR 目标不会随当前新稿变化。")
+                publish(message = "任务已保存；开始时选择的材料和转写服务不会随笔记修改而改变。")
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 publish(message = describe(error, "创建转写任务"))
@@ -395,23 +395,23 @@ class NoteAsrRepository @Inject constructor(
 
     private fun describe(error: Exception, action: String): String = when {
         error is UploadSessionChangedException || error is NoteAsrBindingChangedException ->
-            "账号或服务器已变化；$action 未继续。旧任务和成功片段保留。"
+            "账号或服务器已变化；$action 未继续。旧任务和已完成内容保留。"
         error is HttpException && error.code() == 401 ->
             "$action 需要重新登录；没有使用新账号访问旧任务。"
         error is HttpException && error.code() == 403 ->
-            "$action 被拒绝：服务端普通账号 ASR 入口或当前账号权限尚未开放。"
+            "服务器暂不允许此账号使用转写服务。请确认账号权限后重试。"
         error is HttpException && error.code() == 404 ->
-            "$action 未找到任务；保留原 TaskId，不会自动另建。"
+            "$action 没有找到原任务，不会自动新建任务。请刷新后核对。"
         error is HttpException && error.code() == 409 ->
-            "$action 遇到固定输入或进度冲突；本机与服务端记录均保留，请刷新核对。"
+            "$action 遇到材料或任务进度冲突。相关记录仍保留，请刷新后核对。"
         error is HttpException && error.code() == 413 ->
-            "$action 触及任务或材料上限；没有扩大范围或删除记录。"
+            "$action 超出服务器允许的材料范围。原材料仍保留，请检查材料范围后重试。"
         error is HttpException && error.code() == 429 ->
-            "$action 被要求稍后重试；未自动重发。"
+            "$action 暂时无法继续，请稍后重试；没有自动再次发送。"
         error is NoteAsrTaskMissingException -> error.message ?: "$action 未确认。"
         error is NoteAsrRequestRejectedException -> error.message ?: "$action 被服务器拒绝。"
-        error is IOException -> "$action 的网络或回执未确认；不会把超时或缺失当作成功。"
-        else -> "$action 未确认；固定版本与已有结果保留，请刷新后核对。"
+        error is IOException -> "$action 暂时没有得到确认。请刷新核对原任务，不会把超时当作成功。"
+        else -> "$action 暂时没有得到确认。已保存材料和已有结果仍保留，请刷新后核对。"
     }
 
     companion object {

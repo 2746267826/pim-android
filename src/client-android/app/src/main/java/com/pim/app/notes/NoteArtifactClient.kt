@@ -37,7 +37,7 @@ class NoteArtifactClient(
     override suspend fun destinations(): List<NoteArtifactDestination> {
         val response = api.getNoteDerivedDestinations()
         if (response.code != 0) throw NoteArtifactRequestRejectedException(response.message)
-        val data = response.data ?: throw IOException("服务器未返回派生目标目录")
+        val data = response.data ?: throw IOException("服务器没有提供可用的结果整理服务")
         require(data.total >= 0 && data.total == data.items.size)
         require(data.items.map { "${it.modelId}:${it.modelRevision}" }.distinct().size == data.items.size)
         return data.items.map { destination ->
@@ -67,30 +67,30 @@ class NoteArtifactClient(
             versionId = record.materialVersionId,
         )
         val remote = taskData(api.startNoteDerivedTask(request))
-        require(remote.taskId == record.taskId) { "服务器返回了不同的 TaskId" }
-        require(remote.sourceVersionId == record.materialVersionId) { "服务器任务绑定了不同的固定材料版本" }
+        require(remote.taskId == record.taskId) { "服务器返回了不同的任务标识" }
+        require(remote.sourceVersionId == record.materialVersionId) { "服务器任务绑定了另一份已保存材料" }
         require(remote.noteId == record.noteId) { "服务器任务绑定了不同的笔记" }
         require(remote.destination == request.consent) { "服务器任务绑定了不同的目标" }
         require(remote.inputSha256.equals(record.inputSha256, ignoreCase = true) &&
             remote.manifestSha256.equals(record.manifestSha256, ignoreCase = true)) {
-            "服务器任务的材料摘要与本地固定版本不一致"
+            "服务器任务的材料摘要与本地已保存材料不一致"
         }
         return remote.asView()
     }
 
     override suspend fun get(taskId: String): NoteArtifactRemoteTaskView {
         val remote = taskData(api.getNoteDerivedTask(taskId))
-        require(remote.taskId == taskId) { "服务器返回了不同的 TaskId" }
+        require(remote.taskId == taskId) { "服务器返回了不同的任务标识" }
         return remote.asView()
     }
 
     override suspend fun detail(taskId: String): NoteArtifactTaskDetail {
         val remote = taskData(api.getNoteDerivedTask(taskId))
-        require(remote.taskId == taskId) { "服务器返回了不同的 TaskId" }
+        require(remote.taskId == taskId) { "服务器返回了不同的任务标识" }
         val steps = mergeSteps(taskId, remote.steps)
         val artifacts = remote.artifacts.map { it.asRefProjection() }
         require(artifacts.map { it.kind }.distinct().size == artifacts.size) {
-            "服务器同一任务返回了重复的产物类型"
+            "服务器同一任务返回了重复的结果类型"
         }
         val issues = (remote.issues + remote.coverage.issues).map { it.asProjection() }.distinct()
         return NoteArtifactTaskDetail(
@@ -108,7 +108,7 @@ class NoteArtifactClient(
         val items = response.data.orEmpty()
         require(items.map { it.artifactId }.distinct().size == items.size)
         return items.map { artifact ->
-            require(artifact.noteId == noteId) { "服务器返回了其他笔记的派生结果" }
+            require(artifact.noteId == noteId) { "服务器返回了其他笔记的结果" }
             require(artifact.revision.isNotBlank())
             requireOpaqueId(artifact.headVersionId)
             NoteArtifactArtifactRefProjection(
@@ -122,14 +122,14 @@ class NoteArtifactClient(
 
     override suspend fun versions(artifactId: String): List<NoteArtifactVersionProjection> {
         val artifact = artifactData(api.getNoteDerivedArtifact(artifactId))
-        require(artifact.artifactId == artifactId) { "服务器返回了不同的产物" }
+        require(artifact.artifactId == artifactId) { "服务器返回了不同的结果" }
         return artifact.versions
             .sortedByDescending { it.createdAt }
             .take(MAX_VERSION_HISTORY)
             .map { summary ->
                 val version = versionData(api.getNoteDerivedVersion(artifactId, summary.versionId))
                 require(version.versionId == summary.versionId && version.artifactId == artifactId)
-                require(version.kind.toLocal() == artifact.kind.toLocal()) { "版本与产物类型不一致" }
+                require(version.kind.toLocal() == artifact.kind.toLocal()) { "版本与结果类型不一致" }
                 require(version.contentSha256.equals(summary.contentSha256, ignoreCase = true)) {
                     "版本内容摘要与历史声明不一致"
                 }
@@ -139,7 +139,7 @@ class NoteArtifactClient(
 
     override suspend fun stop(taskId: String): NoteArtifactRemoteTaskView {
         val remote = taskData(api.stopNoteDerivedTask(taskId))
-        require(remote.taskId == taskId) { "服务器返回了不同的 TaskId" }
+        require(remote.taskId == taskId) { "服务器返回了不同的任务标识" }
         return remote.asView()
     }
 
@@ -160,7 +160,7 @@ class NoteArtifactClient(
             stepKeys = retry.stepKeys,
         )
         val remote = taskData(api.retryNoteDerivedTask(record.taskId, request))
-        require(remote.taskId == record.taskId) { "服务器返回了不同的 TaskId" }
+        require(remote.taskId == record.taskId) { "服务器返回了不同的任务标识" }
         return remote.asView()
     }
 
@@ -183,8 +183,8 @@ class NoteArtifactClient(
             ),
         )
         if (response.code != 0) throw NoteArtifactRequestRejectedException(response.message)
-        val mutation = response.data ?: throw IOException("服务器未返回人工修订回执")
-        require(mutation.artifact.artifactId == artifactId) { "人工修订回执指向了其他产物" }
+        val mutation = response.data ?: throw IOException("服务器未返回本机全文的保存结果")
+        require(mutation.artifact.artifactId == artifactId) { "本机全文的保存结果指向了其他结果" }
         require(mutation.versionId.isNotBlank() && mutation.artifact.revision.isNotBlank())
         require(mutation.isHead || mutation.hasConflict) {
             "服务器返回的冲突稿既未成为当前版本，也没有标记冲突"
@@ -211,7 +211,7 @@ class NoteArtifactClient(
             ),
         )
         if (response.code != 0) throw NoteArtifactRequestRejectedException(response.message)
-        val artifact = response.data ?: throw IOException("服务器未返回选择后的产物")
+        val artifact = response.data ?: throw IOException("服务器未返回选择后的结果")
         require(artifact.artifactId == artifactId) { "选择回执指向了其他产物" }
         require(artifact.headVersionId == versionId) { "服务器未把所选版本设为当前版本" }
         return artifact.headVersionId
@@ -247,7 +247,7 @@ class NoteArtifactClient(
     }
 
     private fun requireBound(record: NoteArtifactTaskRecord) {
-        require(record.binding == binding) { "派生任务绑定的账号或服务器已变化" }
+        require(record.binding == binding) { "结果任务绑定的账号或服务器已变化" }
         require(record.expectedUserId == binding.ownerId)
     }
 
@@ -352,22 +352,22 @@ class NoteArtifactClient(
 
     private fun taskData(response: NoteDerivedTaskDtoApiResponse): NoteDerivedTaskDto {
         if (response.code != 0) throw NoteArtifactRequestRejectedException(response.message)
-        return response.data ?: throw IOException("服务器未返回派生任务")
+        return response.data ?: throw IOException("服务器没有返回结果任务")
     }
 
     private fun artifactData(response: NoteDerivedArtifactDtoApiResponse): NoteDerivedArtifactDto {
         if (response.code != 0) throw NoteArtifactRequestRejectedException(response.message)
-        return response.data ?: throw IOException("服务器未返回派生结果")
+        return response.data ?: throw IOException("服务器没有返回结果")
     }
 
     private fun versionData(response: NoteDerivedVersionDtoApiResponse): NoteDerivedVersionDto {
         if (response.code != 0) throw NoteArtifactRequestRejectedException(response.message)
-        return response.data ?: throw IOException("服务器未返回派生版本原文")
+        return response.data ?: throw IOException("服务器没有返回结果原文")
     }
 
     private fun stepsData(response: NoteDerivedStepsDtoApiResponse) = run {
         if (response.code != 0) throw NoteArtifactRequestRejectedException(response.message)
-        response.data ?: throw IOException("服务器未返回派生步骤")
+        response.data ?: throw IOException("服务器没有返回结果处理步骤")
     }
 
     companion object {

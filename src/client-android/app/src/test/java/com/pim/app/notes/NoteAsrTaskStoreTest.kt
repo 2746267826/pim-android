@@ -185,7 +185,7 @@ class NoteAsrTaskStoreTest {
         )
         val status = store.read(intent.taskId).statusView(target())
         assertEquals(NoteAsrStatus.NeedsAttention, status.status)
-        assertEquals("存在失败或未确认片段", status.label)
+        assertEquals("有转写内容需要核对", status.label)
         assertTrue(status.detail.contains("失败"))
         assertFalse(store.read(intent.taskId).canClaimWholeComplete())
     }

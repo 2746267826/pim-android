@@ -210,7 +210,7 @@ internal fun noteBodySyncStatus(
         NoteUploadPhase.WaitingForNetwork -> bodySyncStatus(
             if (offline) NoteBodySyncState.OfflinePending else NoteBodySyncState.NeedsRetry,
             revision,
-            detail = current.problem ?: "等待网络或服务器确认",
+            detail = current.problem ?: "等待网络恢复后继续上传",
             job = current,
         )
         NoteUploadPhase.Queued, NoteUploadPhase.Uploading -> bodySyncStatus(

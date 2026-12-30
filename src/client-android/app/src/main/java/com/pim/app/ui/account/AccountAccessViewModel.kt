@@ -75,7 +75,7 @@ class AccountAccessViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(serverSettingsStore.changeFlow, tokenManager.sessionIdentityChanges) { _, _ -> Unit }
+            combine(serverSettingsStore.serverBindingChanges, tokenManager.sessionIdentityChanges) { _, _ -> Unit }
                 .collect { refreshCurrentSession() }
         }
     }

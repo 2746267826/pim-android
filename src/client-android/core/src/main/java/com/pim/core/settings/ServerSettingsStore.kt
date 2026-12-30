@@ -9,7 +9,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class ServerSessionCommitResult {
@@ -41,10 +40,8 @@ class ServerSettingsStore @Inject constructor(
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private var confirmedState: ConfirmedServerState = loadConfirmedState()
     private var setupBindingUnavailable: Boolean = false
-    private val serverChanges = MutableStateFlow(confirmedState.generation)
-
-    /** Changes only after a server address has been persisted and confirmed. */
-    val changeFlow: StateFlow<Long> = serverChanges.asStateFlow()
+    private val mutableServerBindingChanges = MutableStateFlow(confirmedState.binding)
+    val serverBindingChanges = mutableServerBindingChanges.asStateFlow()
 
     @Synchronized
     fun getBaseUrl(): String {
@@ -141,7 +138,7 @@ class ServerSettingsStore @Inject constructor(
             identity = serverIdentity
         )
         setupBindingUnavailable = false
-        serverChanges.value = nextGeneration
+        mutableServerBindingChanges.value = confirmedState.binding
         return confirmedState.baseUrl
     }
 
@@ -210,6 +207,7 @@ class ServerSettingsStore @Inject constructor(
             .putLong(KEY_SERVER_GENERATION, previous.generation)
             .commit()
         setupBindingUnavailable = !rolledBack
+        if (!rolledBack) mutableServerBindingChanges.value = null
     }
 
     private fun loadConfirmedState(): ConfirmedServerState {

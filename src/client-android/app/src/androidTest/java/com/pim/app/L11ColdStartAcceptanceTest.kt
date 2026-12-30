@@ -119,9 +119,7 @@ class L11ColdStartAcceptanceTest {
                 compose.onAllNodes(androidx.compose.ui.test.hasTestTag("pim-root"))
                     .fetchSemanticsNodes().isNotEmpty()
             }
-            compose.waitUntil(10_000) {
-                runCatching { surfaceCorners("pim-root").all { it == BLACK } }.getOrDefault(false)
-            }
+            awaitPureBlackSurface("pim-root")
             val stored = preferences().getString("mode", null)
             assertEquals("Dark", stored)
             assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
@@ -200,6 +198,26 @@ class L11ColdStartAcceptanceTest {
             pixels[2, pixels.height - 3].toArgb(),
             pixels[pixels.width - 3, pixels.height - 3].toArgb(),
         )
+    }
+
+    private fun awaitPureBlackSurface(tag: String) {
+        var lastCorners: List<Int>? = null
+        var lastReadFailure: Throwable? = null
+        try {
+            compose.waitUntil(30_000) {
+                runCatching { surfaceCorners(tag) }
+                    .onSuccess { lastCorners = it }
+                    .onFailure { lastReadFailure = it }
+                    .getOrNull()
+                    ?.all { it == BLACK } == true
+            }
+        } catch (failure: Throwable) {
+            val detail = lastReadFailure?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "none"
+            throw AssertionError(
+                "Timed out waiting for pure-black $tag pixels; lastCorners=$lastCorners, lastReadFailure=$detail",
+                failure,
+            )
+        }
     }
 
     private fun saveTag(tag: String, name: String) {

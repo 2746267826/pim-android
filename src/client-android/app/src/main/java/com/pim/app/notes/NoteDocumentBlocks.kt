@@ -1,7 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,24 +34,103 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimLightColorScheme
+import com.pim.app.ui.theme.PimMotionSettings
 import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.theme.pimColor
+import com.pim.app.files.PimBodyPhotoSource
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+
+private sealed class BodyPhotoRequestState {
+    data object Loading : BodyPhotoRequestState()
+    data object Failed : BodyPhotoRequestState()
+    data class Ready(val request: coil.request.ImageRequest) : BodyPhotoRequestState()
+}
 
 @Composable
-internal fun PhotoBlockView(file: File, testTag: String? = null) {
-    val bitmap by produceState<android.graphics.Bitmap?>(null, file.path) {
-        value = withContext(Dispatchers.IO) { runCatching { NoteFileStore.photoPreview(file) }.getOrNull() }
+private fun BodyPhotoFailureNotice(testTag: String?, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(PimTheme.dimensions.spaceExtraSmall)) {
+        Text("照片读取失败；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+        TextButton(
+            onClick = onRetry,
+            modifier = Modifier.testTag(testTag?.let { "$it-retry" } ?: "body-photo-retry"),
+        ) { Text("重试") }
     }
-    val image = bitmap
-    if (image != null) Image(image.asImageBitmap(), "笔记照片",
-        Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
+}
+
+@Composable
+internal fun PhotoBlockView(
+    localFile: File?,
+    remoteFileId: String?,
+    contentIdentity: String,
+    bodyPhotoLoader: PimBodyPhotoSource,
+    motion: PimMotionSettings,
+    testTag: String? = null,
+) {
+    val context = LocalContext.current
+    val currentMotion by rememberUpdatedState(motion)
+    val sessionGeneration by bodyPhotoLoader.sessionIdentityChanges.collectAsState()
+    val serverBinding by bodyPhotoLoader.serverBindingChanges.collectAsState()
+    val identity = remember(bodyPhotoLoader, contentIdentity, sessionGeneration, serverBinding) {
+        bodyPhotoLoader.cacheIdentity(contentIdentity)
+    }
+    key(localFile?.path, remoteFileId, identity, sessionGeneration, serverBinding) {
+        // Motion settings apply to future requests without discarding an already visible photo.
+        // Disposing this keyed subtree clears old image state before a changed identity resolves.
+        var retryGeneration by remember { mutableIntStateOf(0) }
+        val requestState by produceState<BodyPhotoRequestState>(
+            initialValue = BodyPhotoRequestState.Loading,
+            localFile?.path,
+            remoteFileId,
+            identity,
+            retryGeneration,
+        ) {
+            value = BodyPhotoRequestState.Loading
+            val request = try {
+                val source = if (remoteFileId != null) {
+                    bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity)
+                } else {
+                    localFile?.takeIf { it.isFile }
+                }
+                source?.let { bodyPhotoLoader.request(context, it, identity, currentMotion) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            value = request?.let(BodyPhotoRequestState::Ready) ?: BodyPhotoRequestState.Failed
+        }
+        var imageFailed by remember(requestState, retryGeneration) { mutableStateOf(false) }
+        val imageModifier = Modifier.fillMaxWidth().heightIn(max = PimTheme.dimensions.notePhotoMaxHeight)
             .clip(MaterialTheme.shapes.medium)
-            .then(if (testTag == null) Modifier else Modifier.testTag(testTag)),
-        contentScale = ContentScale.Fit)
-    else Text("照片读取中或原文件不可读取；原材料仍保留", style = MaterialTheme.typography.bodySmall)
+            .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
+        when (val current = requestState) {
+            BodyPhotoRequestState.Loading -> {
+                Text("照片正在加载", style = MaterialTheme.typography.bodySmall)
+            }
+            BodyPhotoRequestState.Failed -> {
+                BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+            }
+            is BodyPhotoRequestState.Ready -> {
+                if (imageFailed) {
+                    BodyPhotoFailureNotice(testTag) { retryGeneration++ }
+                } else {
+                    AsyncImage(
+                        model = current.request,
+                        imageLoader = bodyPhotoLoader.imageLoader,
+                        contentDescription = "笔记照片",
+                        modifier = imageModifier,
+                        contentScale = ContentScale.Fit,
+                        onState = { state ->
+                            if (state is coil.compose.AsyncImagePainter.State.Error) {
+                                imageFailed = true
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 private data class InkColorChoice(val key: String, val label: String, val color: String)

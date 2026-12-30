@@ -823,6 +823,7 @@ internal fun TodayNativeContent(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun TasksNativeContent(
     state: NativeWorkbenchUiState,
     viewModel: NativeWorkbenchViewModel,

@@ -47,6 +47,9 @@ class PimApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // FCM can start this process directly from a service delivery while no Activity exists.
+        // Empty build configuration is a supported state and leaves push explicitly unavailable.
+        com.pim.app.notifications.NotificationFirebaseBootstrap.ensureInitialized(this)
         com.pim.app.ui.theme.AppearancePreference.applyAtStartup(this)
         try {
             crashForensics.install()

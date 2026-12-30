@@ -1,6 +1,21 @@
 {
   "operations": [
     {
+      "apiService": "listRecycleBin",
+      "method": "GET",
+      "path": "/api/v1/recycle-bin"
+    },
+    {
+      "apiService": "purgeRecycleBin",
+      "method": "POST",
+      "path": "/api/v1/recycle-bin/purge"
+    },
+    {
+      "apiService": "restoreRecycleBin",
+      "method": "POST",
+      "path": "/api/v1/recycle-bin/restore"
+    },
+    {
       "apiService": "search",
       "method": "GET",
       "path": "/api/v1/search"

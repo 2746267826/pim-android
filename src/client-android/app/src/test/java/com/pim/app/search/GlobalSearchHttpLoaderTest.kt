@@ -5,6 +5,11 @@ import com.pim.core.contract.GlobalSearchResultApiResponse
 import com.pim.core.contract.SearchGroup
 import com.pim.core.contract.SearchGroupFailure
 import com.pim.core.contract.SearchResult
+import com.pim.core.contract.RecycleBinBatchReceiptDtoApiResponse
+import com.pim.core.contract.RecycleBinPurgeRequest
+import com.pim.core.contract.UnifiedRecycleBinPageDtoApiResponse
+import com.pim.core.contract.UnifiedRecycleBinRestoreRequest
+import com.pim.core.contract.UnifiedRecycleBinRestoreResponseApiResponse
 import com.pim.core.network.WorkspaceApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -400,5 +405,20 @@ class GlobalSearchHttpLoaderTest {
             assertNull(noteFields)
             return handler(request)
         }
+
+        override suspend fun listRecycleBin(
+            domain: String?,
+            search: String?,
+            page: Int?,
+            pageSize: Int?,
+        ): UnifiedRecycleBinPageDtoApiResponse = error("Unexpected recycle-bin list")
+
+        override suspend fun restoreRecycleBin(
+            request: UnifiedRecycleBinRestoreRequest,
+        ): UnifiedRecycleBinRestoreResponseApiResponse = error("Unexpected recycle-bin restore")
+
+        override suspend fun purgeRecycleBin(
+            request: RecycleBinPurgeRequest,
+        ): RecycleBinBatchReceiptDtoApiResponse = error("Unexpected recycle-bin purge")
     }
 }

@@ -7,6 +7,7 @@ import com.pim.app.recording.RecordingRepository
 import com.pim.app.status.NetworkAvailability
 import com.pim.app.status.NetworkStatusProvider
 import com.pim.core.contract.NoteAsrDestinationDto
+import com.pim.core.contract.NotificationDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -754,6 +755,32 @@ class NotesViewModel @Inject constructor(
             catch (_: Exception) {
                 tell("未能读取服务器处理情况；材料状态与本机任务保留")
             }
+        }
+    }
+
+    fun applyForegroundNotificationUpdate(notification: NotificationDto) {
+        val noteId = notification.sourceNoteId ?: return
+        if (!noteId.equals(selectedId.value, ignoreCase = true)) return
+        val categoryKey = notification.categoryKey ?: notification.type
+        val message = com.pim.app.notifications.notificationInAppUpdateMessage(categoryKey) ?: return
+        tell(message)
+
+        when (categoryKey) {
+            "notes.transcription_attention" -> {
+                val taskId = notification.sourceRunId
+                if (taskId.isNullOrBlank()) refreshAsr() else refreshAsrTask(taskId)
+            }
+            "notes.summary_ready", "notes.organizing_review" -> {
+                val versionId = notification.sourceVersionId
+                val target = uploads.target()
+                if (!versionId.isNullOrBlank() && target != null) {
+                    refreshProcessing(noteId, versionId, target)
+                }
+                if (mutableArtifactEntry.value?.noteId?.equals(noteId, ignoreCase = true) == true) {
+                    refreshArtifacts()
+                }
+            }
+            "uploads.attention_digest" -> viewModelScope.launch { uploads.reload() }
         }
     }
 

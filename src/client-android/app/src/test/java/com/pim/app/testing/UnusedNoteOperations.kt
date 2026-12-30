@@ -52,6 +52,45 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getTaskBooks(): TaskBookDtoIReadOnlyListApiResponse = error("Unexpected task-book read")
     override suspend fun createTaskBook(request: CreateTaskBookRequest): TaskBookDtoApiResponse = error("Unexpected task-book create")
     override suspend fun getManagedDevices(sortBy: String?): DeviceListDtoIReadOnlyListApiResponse = error("Unexpected device list")
+    override suspend fun sendEndpointNotificationAction(
+        deviceId: String,
+        request: EndpointNotificationActionRequest,
+    ): EndpointNotificationActionResponseApiResponse = error("Unexpected endpoint notification action")
+    override suspend fun getNotificationCapabilities(): NotificationCapabilitiesDtoApiResponse = error("Unexpected notification capabilities read")
+    override suspend fun getNotificationPreferences(deviceId: String): NotificationPreferenceDtoApiResponse = error("Unexpected notification preferences read")
+    override suspend fun updateNotificationPreferences(
+        deviceId: String,
+        request: UpdateNotificationPreferencesRequest,
+    ): NotificationPreferenceDtoApiResponse = error("Unexpected notification preferences update")
+    override suspend fun upsertNotificationSubscription(
+        request: CreateNotificationSubscriptionRequest,
+    ): NotificationSubscriptionDtoApiResponse = error("Unexpected notification subscription")
+    override suspend fun revokeCurrentNotificationSubscription(
+        request: RevokeCurrentNotificationSubscriptionRequest,
+    ): NotificationSubscriptionRevokeResponseApiResponse = error("Unexpected notification subscription revoke")
+    override suspend fun getNotifications(
+        deviceId: String,
+        limit: Int,
+        before: Long?,
+    ): NotificationListResponseApiResponse = error("Unexpected notification list read")
+    override suspend fun getNotification(
+        id: String,
+        deviceId: String,
+    ): NotificationDtoApiResponse = error("Unexpected notification read")
+    override suspend fun markNotificationRead(id: String): NotificationReadResponseApiResponse = error("Unexpected notification read receipt")
+    override suspend fun markAllNotificationsRead(): NotificationReadAllResponseApiResponse = error("Unexpected notification read-all receipt")
+    override suspend fun dismissNotification(
+        id: String,
+        deviceId: String,
+    ): NotificationDismissResponseApiResponse = error("Unexpected notification dismiss")
+    override suspend fun markNotificationClicked(
+        id: String,
+        deviceId: String,
+    ): NotificationClickedResponseApiResponse = error("Unexpected notification click receipt")
+    override suspend fun markNotificationLocalPostAccepted(
+        id: String,
+        deviceId: String,
+    ): NotificationLocalPostAcceptedResponseApiResponse = error("Unexpected local notification post receipt")
     override suspend fun getPcDetail(
         dateFrom: String?,
         dateTo: String?,
@@ -146,4 +185,14 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getNoteDerivedVersion(artifactId: String, versionId: String): NoteDerivedVersionDtoApiResponse = error("Unexpected derived version")
     override suspend fun saveNoteDerivedManualRevision(artifactId: String, request: SaveNoteDerivedManualRevisionRequest): NoteDerivedMutationDtoApiResponse = error("Unexpected derived manual revision")
     override suspend fun selectNoteDerivedVersion(artifactId: String, request: SelectNoteDerivedVersionRequest): NoteDerivedArtifactDtoApiResponse = error("Unexpected derived select")
+    override suspend fun listRecycleBin(
+        domain: String?,
+        search: String?,
+        page: Int?,
+        pageSize: Int?,
+    ): UnifiedRecycleBinPageDtoApiResponse = error("Unexpected recycle-bin list")
+    override suspend fun restoreRecycleBin(request: UnifiedRecycleBinRestoreRequest): UnifiedRecycleBinRestoreResponseApiResponse =
+        error("Unexpected recycle-bin restore")
+    override suspend fun purgeRecycleBin(request: RecycleBinPurgeRequest): RecycleBinBatchReceiptDtoApiResponse =
+        error("Unexpected recycle-bin purge")
 }

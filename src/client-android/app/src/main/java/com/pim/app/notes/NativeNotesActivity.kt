@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.pim.app.files.PimBodyPhotoLoader
+import com.pim.app.notifications.NotificationForegroundRouter
 import com.pim.app.recording.*
 import com.pim.app.status.NetworkAvailability
 import com.pim.app.ui.theme.AppearancePreference
@@ -50,6 +51,9 @@ class NativeNotesActivity : ComponentActivity() {
 
     @Inject
     internal lateinit var bodyPhotoLoader: PimBodyPhotoLoader
+
+    @Inject
+    lateinit var notificationForegroundRouter: NotificationForegroundRouter
 
     private val workspacePreferenceStore by lazy { NoteWorkspacePreferenceStore.at(this) }
     private val workspaceDeviceId: String by lazy {
@@ -96,6 +100,20 @@ class NativeNotesActivity : ComponentActivity() {
                     // Permission completion only moves the request to document confirmation.
                     // The user must tap the recording action again before the microphone opens.
                     attemptPendingRecording()
+                }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                launch {
+                    model.selectedId.collect { noteId ->
+                        notificationForegroundRouter.setActiveNote(this@NativeNotesActivity, noteId)
+                    }
+                }
+                launch {
+                    notificationForegroundRouter.noteUpdates.collect(
+                        model::applyForegroundNotificationUpdate
+                    )
                 }
             }
         }
@@ -550,6 +568,10 @@ class NativeNotesActivity : ComponentActivity() {
         // attemptPendingRecording never starts capture and only issues the explicit re-tap prompt.
         attemptPendingRecording()
     }
+    override fun onPause() {
+        notificationForegroundRouter.clearActiveNote(this)
+        super.onPause()
+    }
     override fun onSaveInstanceState(outState: Bundle) {
         val pending = recordingRequests.pending()
         outState.putString(PENDING_PERMISSION_NOTE, pending?.noteId)
@@ -562,6 +584,7 @@ class NativeNotesActivity : ComponentActivity() {
     }
     override fun onStop() { super.onStop() }
     override fun onDestroy() {
+        notificationForegroundRouter.clearActiveNote(this)
         if (isFinishing) recordingRequests.cancel()
         recordingPlayback.stop()
         playbackMediaSession?.release()

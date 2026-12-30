@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.pim.app.files.FilesScreen
+import com.pim.app.recycle.RecycleBinScreen
 import com.pim.app.ui.location.LocationScreen
 import com.pim.app.nativework.NativeWorkbenchScreen
 import com.pim.app.search.GlobalSearchScreen
@@ -35,6 +36,7 @@ import com.pim.app.ui.theme.PimAppTheme
 import com.pim.app.ui.theme.PimTheme
 import com.pim.app.ui.today.TodayScreen
 import com.pim.app.ui.tracks.TracksScreen
+import com.pim.core.contract.NotificationDto
 
 @Composable
 fun PimRootScreen(
@@ -42,6 +44,10 @@ fun PimRootScreen(
     appearance: AppearanceMode = AppearanceMode.FollowSystem,
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
+    initialNotificationId: String? = null,
+    initialNotificationOpenToken: String? = null,
+    initialNotificationOpenAttempt: Int = 0,
+    onOpenNotification: (NotificationDto) -> Unit = {},
 ) {
     var selected by rememberSaveable(initialDestination.name) { mutableStateOf(initialDestination) }
     var savedTracksUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -94,7 +100,14 @@ fun PimRootScreen(
                     onOpenStatusCenter = ::openStatus,
                     onOpenSettings = { selected = PimDestination.Settings },
                 )
-                PimDestination.Files -> FilesScreen(modifier = modifier)
+                PimDestination.Files -> FilesScreen(
+                    modifier = modifier,
+                    onOpenRecycleBin = { selected = PimDestination.RecycleBin },
+                )
+                PimDestination.RecycleBin -> RecycleBinScreen(
+                    modifier = modifier,
+                    onOpenSettings = { selected = PimDestination.Settings },
+                )
                 PimDestination.Location -> LocationScreen(
                     modifier = modifier,
                     onOpenSettings = { selected = PimDestination.Settings }
@@ -124,6 +137,10 @@ fun PimRootScreen(
                     appearance = appearance,
                     appearanceSaveError = appearanceSaveError,
                     onAppearanceChange = onAppearanceChange,
+                    initialNotificationId = initialNotificationId,
+                    initialNotificationOpenToken = initialNotificationOpenToken,
+                    initialNotificationOpenAttempt = initialNotificationOpenAttempt,
+                    onOpenNotification = onOpenNotification,
                 )
             }
             }
@@ -170,7 +187,7 @@ private fun PimMoreScreen(onSelected: (PimDestination) -> Unit) {
     val d = PimTheme.dimensions
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(d.spaceLarge), verticalArrangement = Arrangement.spacedBy(d.spaceMedium)) {
         Text("更多", style = MaterialTheme.typography.headlineMedium)
-        Text("全局搜索、原生工作台、文件、日程、定位、轨迹和设备状态", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("全局搜索、原生工作台、文件、回收站、日程、定位、轨迹和设备状态", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PimDestination.more.forEach { destination ->
             OutlinedCard(onClick = { onSelected(destination) }, modifier = Modifier.fillMaxWidth().testTag("pim-more-${destination.name.lowercase()}")) {
                 Row(Modifier.padding(d.spaceLarge), verticalAlignment = Alignment.CenterVertically,

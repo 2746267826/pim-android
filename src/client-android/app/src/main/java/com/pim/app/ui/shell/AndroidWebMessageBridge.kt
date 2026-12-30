@@ -31,6 +31,7 @@ class AndroidWebMessageBridge(
     private val pageReportSink: ((Map<String, String?>) -> Unit)? = null,
     private val authSessionStore: AuthSessionStore? = null,
     private val authRefreshCoordinator: AuthRefreshCoordinator? = null,
+    private val beforeLogout: (suspend () -> Unit)? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val hostHandshakeLock = Any()
@@ -202,12 +203,19 @@ class AndroidWebMessageBridge(
         )
     }
 
-    private fun handlePageLogout(requestId: String?): String {
+    private suspend fun handlePageLogout(requestId: String?): String {
         if (requestId == null || !REQUEST_ID.matches(requestId)) {
             return errorJson(requestId, "invalid_request")
         }
         val handshakeId = synchronized(hostHandshakeLock) { hostHandshake?.handshakeId }
             ?: return errorJson(requestId, "invalid_request")
+        try {
+            beforeLogout?.invoke()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // A best-effort device-subscription revoke must not strand the user's local session.
+        }
         val cleared = authSessionStore?.clear() ?: false
         if (!cleared) {
             return errorJson(requestId, "host_logout_failed")

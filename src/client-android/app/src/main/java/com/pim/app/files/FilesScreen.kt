@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Refresh
@@ -40,15 +41,15 @@ import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.FileItemDto
 
 /**
- * Native read-only files page (first slice). Formal root navigation stays
- * with the later successor slice; this page is composed directly by tests
- * and by that successor. No upload/delete/move/rename/share/write actions
- * exist here.
+ * Native read-only files page. The root directory exposes the unified
+ * recycle-bin entry while file mutations remain owned by their existing
+ * flows. No upload/delete/move/rename/share/write actions exist here.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun FilesScreen(
     modifier: Modifier = Modifier,
+    onOpenRecycleBin: () -> Unit = {},
     viewModel: FilesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -62,6 +63,7 @@ fun FilesScreen(
         onLoadMore = viewModel::loadMore,
         onRetry = viewModel::retry,
         onCloseDetail = viewModel::closeDetail,
+        onOpenRecycleBin = onOpenRecycleBin,
         modifier = modifier,
     )
 }
@@ -78,6 +80,7 @@ internal fun FilesContent(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onCloseDetail: () -> Unit,
+    onOpenRecycleBin: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val dimensions = PimTheme.dimensions
@@ -107,6 +110,31 @@ internal fun FilesContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("files-path"),
         )
+
+        if (state.path.size == 1 && state.submittedQuery.isBlank()) {
+            OutlinedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenRecycleBin)
+                    .testTag("files-open-recycle-bin"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(dimensions.spaceLarge),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(dimensions.spaceMedium),
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null)
+                    Column {
+                        Text("回收站", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "查看笔记、文件、任务和日历的统一回收项",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
 
         if (state.providers.isNotEmpty()) {
             Row(

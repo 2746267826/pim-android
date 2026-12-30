@@ -656,6 +656,8 @@ data class NoteDerivedVersionDto(
     val modelProfileId: String? = null,
     val modelRevision: String? = null,
     val observedHeadVersionId: String? = null,
+    val overviewHeadline: String? = null,
+    val overviewIntroduction: String? = null,
     val overviewModules: List<NoteDerivedOverviewModuleDto>? = null,
     val parentVersionId: String? = null,
     val planVersion: String,
@@ -1159,8 +1161,12 @@ data class RetryNoteDerivedTaskRequest(
 @Serializable
 data class SaveNoteDerivedManualRevisionRequest(
     val contentMarkdown: String,
+    val editSessionId: String? = null,
     val expectedHeadRevision: String,
     val expectedHeadVersionId: String? = null,
+    val overviewHeadline: String? = null,
+    val overviewIntroduction: String? = null,
+    val overviewModules: List<NoteDerivedOverviewModuleDto>? = null,
     val revisionId: String,
 )
 

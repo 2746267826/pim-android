@@ -74,6 +74,7 @@ import com.pim.app.mobile.logs.StructuredLogEntry
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.mobile.sync.MobileSyncCoordinator
 import com.pim.app.mobile.sync.MobileSyncScheduler
+import com.pim.app.notifications.NotificationPushManager
 import com.pim.app.mobile.sync.MobileSyncState
 import com.pim.app.mobile.usage.UsageAccessChecker
 import com.pim.app.ui.theme.PimAppTheme
@@ -424,8 +425,8 @@ private fun SettingsTab(
                 Spacer(Modifier.width(8.dp))
                 Text(if (uiState.isLoginInProgress) "登录中" else "登录")
             }
-            OutlinedButton(onClick = onClearLogin) {
-                Text("清除登录")
+            OutlinedButton(onClick = onClearLogin, enabled = !uiState.isLoginInProgress) {
+                Text(if (uiState.isLoginInProgress) "正在清除..." else "清除登录")
             }
         }
         uiState.loginStatus?.let {
@@ -565,7 +566,8 @@ class MobileStatusViewModel @Inject constructor(
     private val database: AppDatabase,
     private val logs: StructuredLogRepository,
     private val mobileSyncCoordinator: MobileSyncCoordinator,
-    private val mobileSyncScheduler: MobileSyncScheduler
+    private val mobileSyncScheduler: MobileSyncScheduler,
+    private val notificationPushManager: NotificationPushManager? = null
 ) : ViewModel() {
     private val mobileDataDao = database.mobileDataDao()
 
@@ -729,20 +731,43 @@ class MobileStatusViewModel @Inject constructor(
     }
 
     fun clearLogin() {
-        if (!tokenManager.clear()) {
-            _state.update {
-                it.copy(
-                    isLoggedIn = hasCurrentServerSession(),
-                    loginStatus = "清除失败：安全存储暂时不可用。"
-                )
+        if (state.value.isLoginInProgress) return
+        _state.update { it.copy(isLoginInProgress = true, loginStatus = null) }
+        viewModelScope.launch {
+            try {
+                val subscriptionRevoked = notificationPushManager?.revokeCurrentSubscription() ?: true
+                if (!tokenManager.clear()) {
+                    if (notificationPushManager != null) {
+                        notificationPushManager.syncCurrentSubscription()
+                    }
+                    _state.update {
+                        it.copy(
+                            isLoginInProgress = false,
+                            isLoggedIn = hasCurrentServerSession(),
+                            loginStatus = "清除失败：安全存储暂时不可用。"
+                        )
+                    }
+                    return@launch
+                }
+                _state.update {
+                    it.copy(
+                        isLoginInProgress = false,
+                        isLoggedIn = false,
+                        loginStatus = if (subscriptionRevoked) "已清除登录令牌。"
+                            else "已清除登录令牌；服务端推送订阅撤销未确认。"
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        isLoginInProgress = false,
+                        isLoggedIn = hasCurrentServerSession(),
+                        loginStatus = "清除登录暂时失败，请重试。"
+                    )
+                }
             }
-            return
-        }
-        _state.update {
-            it.copy(
-                isLoggedIn = false,
-                loginStatus = "已清除登录令牌。"
-            )
         }
     }
 

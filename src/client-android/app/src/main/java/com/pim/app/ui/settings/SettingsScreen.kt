@@ -80,6 +80,7 @@ import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.mute.ui.EventMuteSection
 import com.pim.app.mute.ui.EventMuteSectionState
 import com.pim.app.mute.ui.EventMuteViewModel
+import com.pim.app.recycle.RecycleBinScreen
 import com.pim.app.settings.TrackingPresetCatalog
 import com.pim.app.status.CollectionPermissionAccess
 import com.pim.app.status.PermissionStatusSnapshot
@@ -106,6 +107,7 @@ internal enum class SettingsPage(val key: String, val title: String) {
     SyncNetwork("sync-network", "同步与网络"),
     BackgroundRunning("background-running", "后台运行"),
     EventMute("event-mute", "日程静音"),
+    Notifications("notifications", "通知"),
     Permissions("permissions", "权限"),
     LogsDiagnostics("logs-diagnostics", "日志与诊断"),
     AccountServer("account-server", "账号与服务器"),
@@ -114,6 +116,7 @@ internal enum class SettingsPage(val key: String, val title: String) {
     LocalModels("local-models", "本机模型与处理"),
     Appearance("appearance", "外观"),
     StorageCache("storage-cache", "存储与缓存"),
+    RecycleBin("recycle-bin", "回收站"),
     Maintenance("maintenance", "应用维护");
 
     val entryTag: String
@@ -146,6 +149,10 @@ fun SettingsScreen(
     appearance: AppearanceMode = AppearanceMode.FollowSystem,
     appearanceSaveError: String? = null,
     onAppearanceChange: (AppearanceMode) -> Unit = {},
+    initialNotificationId: String? = null,
+    initialNotificationOpenToken: String? = null,
+    initialNotificationOpenAttempt: Int = 0,
+    onOpenNotification: (com.pim.core.contract.NotificationDto) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     keepAliveViewModel: KeepAliveViewModel = hiltViewModel(),
     eventMuteViewModel: EventMuteViewModel = hiltViewModel(),
@@ -175,6 +182,10 @@ fun SettingsScreen(
     }
     val homeScrollState = rememberScrollState()
     val policyHistoryRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(initialNotificationId) {
+        if (!initialNotificationId.isNullOrBlank()) pageKey = SettingsPage.Notifications.key
+    }
 
     BackHandler(
         enabled = page != SettingsPage.Home ||
@@ -258,6 +269,18 @@ fun SettingsScreen(
         return
     }
 
+    if (page == SettingsPage.Notifications) {
+        com.pim.app.notifications.NotificationCenterScreen(
+            modifier = modifier,
+            initialNotificationId = initialNotificationId,
+            initialNotificationOpenToken = initialNotificationOpenToken,
+            initialNotificationOpenAttempt = initialNotificationOpenAttempt,
+            onBack = { pageKey = SettingsPage.Home.key },
+            onOpenNotification = onOpenNotification
+        )
+        return
+    }
+
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
@@ -317,6 +340,15 @@ fun SettingsScreen(
                 pageKey = SettingsPage.LogsDiagnostics.key
             },
             modifier = modifier,
+        )
+        return
+    }
+
+    if (page == SettingsPage.RecycleBin) {
+        RecycleBinScreen(
+            modifier = modifier,
+            onBack = { pageKey = SettingsPage.Home.key },
+            onOpenSettings = { pageKey = SettingsPage.AccountServer.key },
         )
         return
     }
@@ -436,10 +468,14 @@ fun SettingsScreen(
         if (page == SettingsPage.AccountServer) PimSection("账号") {
             if (state.isLoggedIn) {
                 Text("当前状态：已登录", color = MaterialTheme.colorScheme.primary)
-                OutlinedButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = viewModel::logout,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isBusy
+                ) {
                     Icon(Icons.Default.Logout, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text("退出登录")
+                    Text(if (state.isBusy) "正在退出..." else "退出登录")
                 }
             } else {
                 Text("当前状态：未登录")
@@ -875,6 +911,7 @@ private fun settingsEntrySummary(
         KeepAliveSectionReadState.Loaded -> if (keepAliveState.enabled) "保活已开启" else "保活已关闭"
     }
     SettingsPage.EventMute -> if (eventMuteState.followRuleEnabled) "按日程自动静音已开启" else "按日程自动静音已关闭"
+    SettingsPage.Notifications -> "本 Android 设备的推送权限、功能类别和通知收件箱"
     SettingsPage.Permissions -> {
         val rows = permissionSettingRows(state.permissions)
         val granted = rows.count { it.granted }
@@ -887,6 +924,7 @@ private fun settingsEntrySummary(
     SettingsPage.LocalModels -> "当前版本尚未接入本机模型与处理状态管理"
     SettingsPage.Appearance -> appearance.appearanceLabel()
     SettingsPage.StorageCache -> "本机材料与播放器、缩略图、页面恢复缓存"
+    SettingsPage.RecycleBin -> "笔记、文件、任务和日历的统一回收项"
     SettingsPage.Maintenance -> when (updateState.status) {
         UpdateStatus.Checking -> "正在检查更新…"
         UpdateStatus.UpToDate -> "已是最新版本"

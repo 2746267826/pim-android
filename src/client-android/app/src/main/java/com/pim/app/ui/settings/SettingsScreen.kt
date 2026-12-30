@@ -80,6 +80,7 @@ import com.pim.app.keepalive.ui.KeepAliveViewModel
 import com.pim.app.mute.ui.EventMuteSection
 import com.pim.app.mute.ui.EventMuteSectionState
 import com.pim.app.mute.ui.EventMuteViewModel
+import com.pim.app.recycle.RecycleBinScreen
 import com.pim.app.settings.TrackingPresetCatalog
 import com.pim.app.status.CollectionPermissionAccess
 import com.pim.app.status.PermissionStatusSnapshot
@@ -114,6 +115,7 @@ internal enum class SettingsPage(val key: String, val title: String) {
     LocalModels("local-models", "本机模型与处理"),
     Appearance("appearance", "外观"),
     StorageCache("storage-cache", "存储与缓存"),
+    RecycleBin("recycle-bin", "回收站"),
     Maintenance("maintenance", "应用维护");
 
     val entryTag: String
@@ -317,6 +319,15 @@ fun SettingsScreen(
                 pageKey = SettingsPage.LogsDiagnostics.key
             },
             modifier = modifier,
+        )
+        return
+    }
+
+    if (page == SettingsPage.RecycleBin) {
+        RecycleBinScreen(
+            modifier = modifier,
+            onBack = { pageKey = SettingsPage.Home.key },
+            onOpenSettings = { pageKey = SettingsPage.AccountServer.key },
         )
         return
     }
@@ -887,6 +898,7 @@ private fun settingsEntrySummary(
     SettingsPage.LocalModels -> "当前版本尚未接入本机模型与处理状态管理"
     SettingsPage.Appearance -> appearance.appearanceLabel()
     SettingsPage.StorageCache -> "本机材料与播放器、缩略图、页面恢复缓存"
+    SettingsPage.RecycleBin -> "笔记、文件、任务和日历的统一回收项"
     SettingsPage.Maintenance -> when (updateState.status) {
         UpdateStatus.Checking -> "正在检查更新…"
         UpdateStatus.UpToDate -> "已是最新版本"

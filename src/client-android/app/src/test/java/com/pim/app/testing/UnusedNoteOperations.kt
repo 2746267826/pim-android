@@ -143,4 +143,14 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getNoteDerivedVersion(artifactId: String, versionId: String): NoteDerivedVersionDtoApiResponse = error("Unexpected derived version")
     override suspend fun saveNoteDerivedManualRevision(artifactId: String, request: SaveNoteDerivedManualRevisionRequest): NoteDerivedMutationDtoApiResponse = error("Unexpected derived manual revision")
     override suspend fun selectNoteDerivedVersion(artifactId: String, request: SelectNoteDerivedVersionRequest): NoteDerivedArtifactDtoApiResponse = error("Unexpected derived select")
+    override suspend fun listRecycleBin(
+        domain: String?,
+        search: String?,
+        page: Int?,
+        pageSize: Int?,
+    ): UnifiedRecycleBinPageDtoApiResponse = error("Unexpected recycle-bin list")
+    override suspend fun restoreRecycleBin(request: UnifiedRecycleBinRestoreRequest): UnifiedRecycleBinRestoreResponseApiResponse =
+        error("Unexpected recycle-bin restore")
+    override suspend fun purgeRecycleBin(request: RecycleBinPurgeRequest): RecycleBinBatchReceiptDtoApiResponse =
+        error("Unexpected recycle-bin purge")
 }

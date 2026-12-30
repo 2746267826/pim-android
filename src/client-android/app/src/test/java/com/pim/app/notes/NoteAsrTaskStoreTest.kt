@@ -209,8 +209,22 @@ class NoteAsrTaskStoreTest {
         val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
         store.importRemote(task(intent.taskId, "Succeeded", completedSegments = 1, completedSamples = 192_000), binding, "alice", null)
         val sentences = listOf(
-            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.5, "你好", modelSpeaker = "A"),
-            NoteAsrTranscriptSentenceDto("sentence-b", 1, 2.5, 3.5, "世界", speakerName = "小明"),
+            NoteAsrTranscriptSentenceDto(
+                id = "sentence-a",
+                ordinal = 0,
+                startSeconds = 1.5,
+                endSeconds = 2.5,
+                text = "你好",
+                modelSpeaker = "A",
+            ),
+            NoteAsrTranscriptSentenceDto(
+                id = "sentence-b",
+                ordinal = 1,
+                startSeconds = 2.5,
+                endSeconds = 3.5,
+                text = "世界",
+                speakerName = "小明",
+            ),
         )
         val valid = segment(0, "record-a", "Succeeded", "你好世界").copy(
             samples = 3 * 16_000L,

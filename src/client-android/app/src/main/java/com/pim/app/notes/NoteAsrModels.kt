@@ -324,7 +324,8 @@ internal fun NoteAsrTaskRecord.validSentenceTimeline(
     segment: NoteAsrSegmentDto,
 ): List<com.pim.core.contract.NoteAsrTranscriptSentenceDto>? {
     val sentences = segment.sentences.orEmpty()
-    if (sentences.isEmpty() || segment.transcript.isNullOrBlank()) return null
+    val transcript = segment.transcript?.takeIf(String::isNotBlank) ?: return null
+    if (sentences.isEmpty()) return null
     if (!segment.sentenceTimelineIssue.isNullOrBlank() ||
         segment.sentenceTimelineHasGaps == true || segment.sentenceTimelineHasOverlaps == true) return null
     if (sentences.any { it.id.isBlank() || it.text.isBlank() } ||
@@ -345,7 +346,7 @@ internal fun NoteAsrTaskRecord.validSentenceTimeline(
                 sentence.endSeconds > recordingEndSeconds
         }) return null
     if (sentences.zipWithNext().any { (left, right) -> left.endSeconds > right.startSeconds }) return null
-    val transcriptText = segment.transcript.filterNot { it.isWhitespace() }
+    val transcriptText = transcript.filterNot { it.isWhitespace() }
     val sentenceText = sentences.joinToString(separator = "") { it.text.filterNot { character -> character.isWhitespace() } }
     if (transcriptText != sentenceText) return null
     return sentences

@@ -159,7 +159,7 @@ fun NotificationCenterScreen(
                 }
             )
             Text(
-                "FCM HTTP 2xx 只表示 provider 接受请求。NotificationManager.notify() 正常返回只表示 Android framework 接受本机发布调用，无法证明 OS 实际呈现或用户看见。当前查看同一笔记时，事件只进入页面内状态刷新而不弹系统通知。用户打开通知时记录点击和账号已读，主动标记已读只记录账号已读，划除时记录本设备关闭。当前 API 没有本机发布回执端点，因此服务端不能核对本机 handoff。",
+                "FCM HTTP 2xx 只表示 provider 接受请求。NotificationManager.notify() 正常返回只表示 Android framework 接受本机发布调用，无法证明 OS 实际呈现或用户看见。framework 接受后，应用会异步提交仅记录本设备 local_post_accepted_at 的回执，不会把它当作系统显示、点击、关闭或账号已读。当前查看同一笔记时，事件只进入页面内状态刷新而不弹系统通知。用户打开通知时记录点击和账号已读，主动标记已读只记录账号已读，划除时记录本设备关闭。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

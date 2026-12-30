@@ -87,6 +87,10 @@ internal interface UnusedNoteOperations : ApiService {
         id: String,
         deviceId: String,
     ): NotificationClickedResponseApiResponse = error("Unexpected notification click receipt")
+    override suspend fun markNotificationLocalPostAccepted(
+        id: String,
+        deviceId: String,
+    ): NotificationLocalPostAcceptedResponseApiResponse = error("Unexpected local notification post receipt")
     override suspend fun getPcDetail(
         dateFrom: String?,
         dateTo: String?,

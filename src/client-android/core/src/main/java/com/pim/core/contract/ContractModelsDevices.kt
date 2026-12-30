@@ -234,6 +234,21 @@ data class NotificationListResponseApiResponse(
 )
 
 @Serializable
+data class NotificationLocalPostAcceptedResponse(
+    val deviceId: String,
+    val id: String,
+    val localPostAcceptedAt: String,
+)
+
+@Serializable
+data class NotificationLocalPostAcceptedResponseApiResponse(
+    val code: Int,
+    val data: NotificationLocalPostAcceptedResponse? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
 data class NotificationPreferenceDto(
     val calendarReminder: Boolean,
     val categories: Map<String, Boolean>? = null,

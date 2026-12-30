@@ -135,6 +135,35 @@ class ApiServiceConverterTest {
     }
 
     @Test
+    fun `local notification post receipt sends the required device header`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"code":0,"data":{"id":"00000000-0000-0000-0000-000000000001","deviceId":"fixture-device","localPostAcceptedAt":"2026-12-30T00:00:00Z"},"message":"ok","timestamp":"2026-12-30T00:00:00Z"}"""
+                )
+        )
+
+        val response = uploadApi(server.url("/api/v1/").toString())
+            .markNotificationLocalPostAccepted(
+                id = "00000000-0000-0000-0000-000000000001",
+                deviceId = "fixture-device"
+            )
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals(
+            "/api/v1/notifications/00000000-0000-0000-0000-000000000001/local-post-accepted",
+            request.path
+        )
+        assertEquals("fixture-device", request.getHeader("X-Pim-Device-Id"))
+        assertEquals("00000000-0000-0000-0000-000000000001", response.data?.id)
+        assertEquals("fixture-device", response.data?.deviceId)
+        assertEquals("2026-12-30T00:00:00Z", response.data?.localPostAcceptedAt)
+    }
+
+    @Test
     fun `real Retrofit empty HTTP 202 body is an observable failure not a parsed null data envelope`() = runBlocking {
         server.enqueue(
             MockResponse()

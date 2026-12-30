@@ -13,6 +13,7 @@ import com.pim.core.contract.NotificationClickedResponseApiResponse
 import com.pim.core.contract.NotificationDismissResponseApiResponse
 import com.pim.core.contract.NotificationDtoApiResponse
 import com.pim.core.contract.NotificationListResponseApiResponse
+import com.pim.core.contract.NotificationLocalPostAcceptedResponseApiResponse
 import com.pim.core.contract.NotificationPreferenceDtoApiResponse
 import com.pim.core.contract.NotificationReadAllResponseApiResponse
 import com.pim.core.contract.NotificationReadResponseApiResponse
@@ -107,6 +108,12 @@ interface DevicesApi {
         @Path("id") id: String,
         @Header("X-Pim-Device-Id") deviceId: String
     ): NotificationClickedResponseApiResponse
+
+    @POST("notifications/{id}/local-post-accepted")
+    suspend fun markNotificationLocalPostAccepted(
+        @Path("id") id: String,
+        @Header("X-Pim-Device-Id") deviceId: String
+    ): NotificationLocalPostAcceptedResponseApiResponse
 
     @GET("/api/client/shell/latest")
     suspend fun getClientLatest(): ClientShellLatestResponse

@@ -254,7 +254,11 @@ class NotificationPushManager @Inject constructor(
             cancelLocalNotification(notificationId)
             return NotificationSystemPostOutcome.DEVICE_POLICY_BLOCKED
         }
-        return post(notification, silentUpdate)
+        val outcome = post(notification, silentUpdate)
+        if (outcome.shouldEnqueueLocalPostAcceptedReceipt()) {
+            NotificationLocalPostAcceptedWorker.enqueue(context, notification.id)
+        }
+        return outcome
     }
 
     suspend fun open(notificationId: String, openToken: String? = null): NotificationDto? {
@@ -293,6 +297,14 @@ class NotificationPushManager @Inject constructor(
         val api = clients.apiService()
         api.markNotificationClicked(notificationId, deviceId)
         api.markNotificationRead(notificationId)
+    }
+
+    internal suspend fun recordLocalPostAccepted(notificationId: String) {
+        if (sessions.snapshot().tokens == null) return
+        clients.apiService().markNotificationLocalPostAccepted(
+            notificationId,
+            devices.current().deviceId
+        )
     }
 
     suspend fun reconcileVisibleNotifications() {

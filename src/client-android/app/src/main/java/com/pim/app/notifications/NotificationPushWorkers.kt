@@ -13,12 +13,12 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import retrofit2.HttpException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import java.util.concurrent.TimeUnit
 
 class NotificationDeliveryWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -43,7 +43,7 @@ class NotificationDeliveryWorker @AssistedInject constructor(
             if (evidence.androidFrameworkAccepted) {
                 logs.info(
                     TAG,
-                    "Android framework accepted a local notification post; OS rendering and user visibility are unknown; server device receipt is unavailable"
+                    "Android framework accepted a local notification post; local-post receipt was queued; OS rendering and user visibility are unknown"
                 )
             } else if (evidence.inAppNoteUpdateQueued) {
                 logs.info(
@@ -75,6 +75,56 @@ class NotificationDeliveryWorker @AssistedInject constructor(
         private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429)
 
         fun uniqueName(notificationId: String) = "q06-notification-$notificationId"
+    }
+}
+
+class NotificationLocalPostAcceptedWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted parameters: WorkerParameters,
+    private val notifications: NotificationPushManager,
+    private val logs: StructuredLogRepository
+) : CoroutineWorker(context, parameters) {
+    @AssistedFactory
+    interface Factory {
+        fun create(context: Context, parameters: WorkerParameters): NotificationLocalPostAcceptedWorker
+    }
+
+    override suspend fun doWork(): Result {
+        val notificationId = inputData.getString(NOTIFICATION_ID)
+            ?.takeIf(String::isNotBlank) ?: return Result.failure()
+        return try {
+            notifications.recordLocalPostAccepted(notificationId)
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            val code = (failure as? HttpException)?.code()
+            if (code != null && code in 400..499 && code !in RETRYABLE_HTTP_CODES) {
+                logs.info(TAG, "Local notification handoff receipt ended without a retry (HTTP $code)")
+                Result.success()
+            } else {
+                logs.warn(TAG, "Local notification handoff receipt will retry" + (code?.let { " (HTTP $it)" } ?: ""))
+                Result.retry()
+            }
+        }
+    }
+
+    companion object {
+        internal const val TAG = "q06-notification-local-post"
+        private const val NOTIFICATION_ID = "notificationId"
+        private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429)
+
+        fun enqueue(context: Context, notificationId: String) {
+            val request = OneTimeWorkRequestBuilder<NotificationLocalPostAcceptedWorker>()
+                .setInputData(workDataOf(NOTIFICATION_ID to notificationId))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "q06-notification-local-post-$notificationId",
+                ExistingWorkPolicy.KEEP,
+                request
+            )
+        }
     }
 }
 

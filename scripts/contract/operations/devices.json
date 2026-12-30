@@ -71,6 +71,11 @@
       "path": "/api/v1/notifications/{id}/dismiss"
     },
     {
+      "apiService": "markNotificationLocalPostAccepted",
+      "method": "POST",
+      "path": "/api/v1/notifications/{id}/local-post-accepted"
+    },
+    {
       "apiService": "markNotificationRead",
       "method": "POST",
       "path": "/api/v1/notifications/{id}/read"

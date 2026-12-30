@@ -1,12 +1,12 @@
 {
-  "commit": "d75638a9310176345257f6ae786f0272c21299a3",
+  "commit": "5c2503442428e5471b6b32dd0dbba800fadfd7bd",
   "schemaVersion": 1,
-  "snapshotSha256": "8e88506f922ce633411bd22621e2087dc91f66424dd82f581c6d8af3f54ae6aa",
+  "snapshotSha256": "39d23d878e4039cd3422f27bdd014a2d99fa58661cc292b640a7e7bb8d039944",
   "source": {
-    "bytes": 71765,
-    "commit": "d75638a9310176345257f6ae786f0272c21299a3",
-    "sha256": "e262f097b9f233f348c12269dc8648b9ecc7d30904b2967515dfd8b06beb4d46",
+    "bytes": 75466,
+    "commit": "5c2503442428e5471b6b32dd0dbba800fadfd7bd",
+    "sha256": "a72a6a85589ad2bb508098bb6bfbd8118e77c5004d48cd1560c34cc4491159da",
     "sourcePath": "contract/modules/devices.json",
-    "sourceUrl": "https://raw.githubusercontent.com/2746267826/pim-api/d75638a9310176345257f6ae786f0272c21299a3/contract/modules/devices.json"
+    "sourceUrl": "https://raw.githubusercontent.com/2746267826/pim-api/5c2503442428e5471b6b32dd0dbba800fadfd7bd/contract/modules/devices.json"
   }
 }

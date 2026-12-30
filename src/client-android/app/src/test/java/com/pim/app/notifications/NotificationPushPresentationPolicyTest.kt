@@ -64,6 +64,22 @@ class NotificationPushPresentationPolicyTest {
     }
 
     @Test
+    fun localPostReceiptIsQueuedOnlyAfterFrameworkAcceptsThePost() {
+        assertTrue(
+            NotificationSystemPostOutcome.ACCEPTED_BY_ANDROID_FRAMEWORK
+                .shouldEnqueueLocalPostAcceptedReceipt()
+        )
+        assertFalse(
+            NotificationSystemPostOutcome.IN_APP_NOTE_UPDATE_QUEUED
+                .shouldEnqueueLocalPostAcceptedReceipt()
+        )
+        assertFalse(
+            NotificationSystemPostOutcome.DEVICE_POLICY_BLOCKED
+                .shouldEnqueueLocalPostAcceptedReceipt()
+        )
+    }
+
+    @Test
     fun notificationResponseMustMatchTheRequestedPushIdentity() {
         val requestedId = "00000000-0000-0000-0000-000000000001"
         val matchingNotification = notification("notes.summary_ready", "title", "body")

@@ -45,6 +45,9 @@ internal fun NotificationSystemPostOutcome.evidence(): NotificationPostEvidence 
         )
     }
 
+internal fun NotificationSystemPostOutcome.shouldEnqueueLocalPostAcceptedReceipt(): Boolean =
+    this == NotificationSystemPostOutcome.ACCEPTED_BY_ANDROID_FRAMEWORK
+
 internal fun notificationInAppUpdateMessage(categoryKey: String): String? = when (categoryKey) {
     "notes.summary_ready" -> "当前笔记的整理结果已更新。"
     "notes.transcription_attention" -> "当前笔记的转写状态已更新。"

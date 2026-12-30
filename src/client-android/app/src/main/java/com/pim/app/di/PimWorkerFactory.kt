@@ -8,6 +8,7 @@ import com.pim.app.mobile.sync.MobileSyncWorker
 import com.pim.app.notifications.NotificationActionWorker
 import com.pim.app.notifications.NotificationDeliveryWorker
 import com.pim.app.notifications.NotificationDismissWorker
+import com.pim.app.notifications.NotificationLocalPostAcceptedWorker
 import com.pim.app.notifications.NotificationOpenReceiptWorker
 import com.pim.app.notifications.NotificationSubscriptionSyncWorker
 import javax.inject.Inject
@@ -19,6 +20,7 @@ class PimWorkerFactory @Inject constructor(
     private val notificationActionWorkerFactory: NotificationActionWorker.Factory,
     private val notificationDeliveryWorkerFactory: NotificationDeliveryWorker.Factory,
     private val notificationDismissWorkerFactory: NotificationDismissWorker.Factory,
+    private val notificationLocalPostAcceptedWorkerFactory: NotificationLocalPostAcceptedWorker.Factory,
     private val notificationOpenReceiptWorkerFactory: NotificationOpenReceiptWorker.Factory,
     private val notificationSubscriptionSyncWorkerFactory: NotificationSubscriptionSyncWorker.Factory,
     private val noteUploadWorkerFactory: com.pim.app.notes.NoteUploadWorker.Factory,
@@ -39,6 +41,8 @@ class PimWorkerFactory @Inject constructor(
                 notificationDeliveryWorkerFactory.create(appContext, workerParameters)
             NotificationDismissWorker::class.java.name ->
                 notificationDismissWorkerFactory.create(appContext, workerParameters)
+            NotificationLocalPostAcceptedWorker::class.java.name ->
+                notificationLocalPostAcceptedWorkerFactory.create(appContext, workerParameters)
             NotificationOpenReceiptWorker::class.java.name ->
                 notificationOpenReceiptWorkerFactory.create(appContext, workerParameters)
             NotificationSubscriptionSyncWorker::class.java.name ->

@@ -200,6 +200,10 @@ internal interface UnusedNoteOperations : ApiService {
         page: Int?,
         pageSize: Int?,
     ): UnifiedRecycleBinPageDtoApiResponse = error("Unexpected recycle-bin list")
+    override suspend fun closeNativeNoteBulkAttempt(
+        operationId: String,
+        attemptId: String,
+    ): NativeNoteBulkReceiptDtoApiResponse = error("Unexpected bulk-attempt close")
     override suspend fun restoreRecycleBin(request: UnifiedRecycleBinRestoreRequest): UnifiedRecycleBinRestoreResponseApiResponse =
         error("Unexpected recycle-bin restore")
     override suspend fun purgeRecycleBin(request: RecycleBinPurgeRequest): RecycleBinBatchReceiptDtoApiResponse =

@@ -1595,11 +1595,15 @@ class NotesViewModel @Inject constructor(
         }
     }
 
-    fun finishLocal(id: String, sessionId: String?) {
-        if (busy.value) return
+    fun finishLocal(id: String, sessionId: String?, onFinished: (Boolean) -> Unit = {}) {
+        if (busy.value) {
+            onFinished(false)
+            return
+        }
         mutableBusy.value = true
         val savedAtMillis = System.currentTimeMillis()
         viewModelScope.launch {
+            var finished = false
             try {
                 if (sessionId != null) withTimeout(10_000) {
                     recordings.state.first { it.session?.id != sessionId || !it.active }
@@ -1607,6 +1611,7 @@ class NotesViewModel @Inject constructor(
                 // 保存时钟取用户按下结束的时刻；停止入口与整篇组包共用同一记账锁。
                 val (plan, snapshot) = materialSaves.accountWholeNoteFinish(id, savedAtMillis)
                 val versionId = materials.freeze(snapshot, plan.included)
+                finished = true
                 val registration = try { uploads.submitIfAuthorized(versionId) }
                 catch (error: CancellationException) { throw error }
                 catch (_: Exception) { NoteAutoSubmitRegistration(authorized = false, scheduled = false) }
@@ -1628,7 +1633,10 @@ class NotesViewModel @Inject constructor(
                 if (error is kotlinx.coroutines.TimeoutCancellationException) tell("录音尚未确认停止，请检查状态并重试") else throw error
             } catch (_: Exception) {
                 tell("本机记录保留，但未能安排完整材料准备；请检查保存、录音及存储状态后再次结束。没有上传或启动云处理")
-            } finally { mutableBusy.value = false }
+            } finally {
+                mutableBusy.value = false
+                onFinished(finished)
+            }
         }
     }
 }

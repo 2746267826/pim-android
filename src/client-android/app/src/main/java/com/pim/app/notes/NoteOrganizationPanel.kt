@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 import com.pim.core.contract.NativeNoteBulkItem
+import com.pim.core.contract.NativeNoteBulkPreviewStatus
 import com.pim.core.contract.NativeNoteBulkReceiptStatus
 import com.pim.core.contract.NativeNoteBulkResultStatus
 import com.pim.core.contract.NativeNoteDirectoryItemDto

@@ -881,7 +881,7 @@ class NoteOrganizationRepository @Inject constructor(
                     }
                     val folderPreview = preview.folder
                     val tagPreview = preview.tag
-                    val response = clients.recycleBinApiService(expected.binding).restoreRecycleBin(
+                    val response = clients.nativeNoteRecycleBinApiService(expected.binding).restoreRecycleBin(
                         UnifiedRecycleBinRestoreRequest(
                             listOf(
                                 UnifiedRecycleBinRestoreItem(
@@ -963,7 +963,7 @@ class NoteOrganizationRepository @Inject constructor(
                         domain = item.domain, id = item.id, expectedDeletedAt = deletedAt,
                     )
                 }
-                val response = clients.recycleBinApiService(expected.binding).purgeRecycleBin(
+                val response = clients.nativeNoteRecycleBinApiService(expected.binding).purgeRecycleBin(
                     com.pim.core.contract.RecycleBinPurgeRequest(refs, UUID.randomUUID().toString()),
                 )
                 requireResponse(response.code, response.message)
@@ -1083,7 +1083,7 @@ class NoteOrganizationRepository @Inject constructor(
     }
 
     private suspend fun refreshRecycleBinUnlocked(expected: Target) {
-        val api = clients.recycleBinApiService(expected.binding)
+        val api = clients.nativeNoteRecycleBinApiService(expected.binding)
         val items = mutableListOf<UnifiedRecycleBinItemDto>()
         var page = 1
         var total = 0

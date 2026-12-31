@@ -298,7 +298,7 @@ class GlobalSearchHostSessionConnectedTest {
                     .getActivitiesInStage(Stage.RESUMED)
                     .firstOrNull { activityClass.isInstance(it) }
             }
-            found[0]?.let { return activityClass.cast(it) }
+            found[0]?.let { return requireNotNull(activityClass.cast(it)) }
             Thread.sleep(100)
         }
         throw AssertionError("没有等到 ${activityClass.simpleName} RESUMED")

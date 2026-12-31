@@ -440,22 +440,28 @@ class NativeNotesAppearanceStateTest {
                 sample(paperPixels, x, y),
             )
         }
-        var latestStrokeSamples = emptyList<Int>()
+        var savedStrokePixels: PixelMap? = null
         compose.waitUntil(15_000) {
             val pixels = capturePixels()
-            latestStrokeSamples = colors.indices.map { index ->
+            val strokeSamples = colors.indices.map { index ->
                 sample(pixels, 160f, 40f + index * 50f)
             }
-            latestStrokeSamples.indices.all { index ->
-                latestStrokeSamples[index] == inkColorInt(colors[index])
+            val strokesMatch = strokeSamples.indices.all { index ->
+                strokeSamples[index] == inkColorInt(colors[index])
             }
+            if (strokesMatch) {
+                savedStrokePixels = pixels
+            }
+            strokesMatch
         }
-        val savedStrokePixels = capturePixels()
+        val renderedStrokePixels = requireNotNull(savedStrokePixels) {
+            "saved stroke capture must be available after the wait succeeds"
+        }
         colors.forEachIndexed { index, color ->
             assertEquals(
                 "saved stroke color $index",
                 inkColorInt(color),
-                sample(savedStrokePixels, 160f, 40f + index * 50f),
+                sample(renderedStrokePixels, 160f, 40f + index * 50f),
             )
         }
     }

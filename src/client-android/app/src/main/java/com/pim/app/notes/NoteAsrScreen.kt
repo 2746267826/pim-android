@@ -928,7 +928,7 @@ internal fun TranscriptSegmentRow(
     onPlayFromSegment: (RecordingSession?, Long) -> Unit,
     retranscriptionTargets: List<NoteAsrRetranscriptionTarget> = emptyList(),
     routeConfig: NoteAsrRouteConfigDto? = null,
-    onRetranscribeThisSegment: (AiAsrDestinationConsent?, NoteAsrRouteConsent) -> Unit = { _, _ -> },
+    onRetranscribeThisSegment: (NoteAsrRetranscriptionTarget, NoteAsrRouteConsent) -> Unit = { _, _ -> },
     onMarkNoContent: () -> Unit = {},
     onRestoreNoContent: () -> Unit = {},
     onResolveTranscriptResult: (String, String, String) -> Unit = { _, _, _ -> },
@@ -947,14 +947,19 @@ internal fun TranscriptSegmentRow(
         revision to segment.transcriptCandidateIdentity()
     }
     val segmentOperationUnresolved = pendingRetranscription?.requiresVerification == true ||
+        pendingRetranscription?.phase == NoteAsrIntentPhase.Prepared ||
         pendingRetranscription?.phase == NoteAsrIntentPhase.Accepted ||
         pendingResultChoice?.requiresVerification == true
     val defaultTarget = record.defaultRetranscriptionTarget(segment, retranscriptionTargets)
-    var selectedTargetKey by rememberSaveable(record.taskId, segment.index, retranscriptionTargets.map { it.key }) {
+    var selectedTargetKey by rememberSaveable(
+        record.taskId, segment.index, defaultTarget?.key, retranscriptionTargets.map { it.key },
+    ) {
         mutableStateOf(defaultTarget?.key.orEmpty())
     }
     val selectedTarget = retranscriptionTargets.firstOrNull { it.key == selectedTargetKey } ?: defaultTarget
-    var selectedExecutionMode by rememberSaveable(record.taskId, segment.index, defaultTarget?.key) {
+    var selectedExecutionMode by rememberSaveable(
+        record.taskId, segment.index, defaultTarget?.key, segment.adoptedExecutionMode,
+    ) {
         mutableStateOf(defaultTarget?.let(segment::defaultRetranscriptionExecutionMode) ?: "realtime")
     }
     var batchScopeConfirmed by rememberSaveable(record.taskId, segment.index) { mutableStateOf(false) }
@@ -973,11 +978,11 @@ internal fun TranscriptSegmentRow(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "${recordingSegmentRange(segment)} · ${noteAsrSegmentStatusLabel(segment)}",
+                        "${recordingSegmentRange(segment)} · ${noteAsrSegmentStatusLabel(record, segment)}",
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier
                             .testTag("note-asr-segment-status-${record.taskId}-${segment.index}")
-                            .semantics { stateDescription = noteAsrSegmentStatusLabel(segment) },
+                            .semantics { stateDescription = noteAsrSegmentStatusLabel(record, segment) },
                     )
                 }
                 Box {
@@ -1013,8 +1018,8 @@ internal fun TranscriptSegmentRow(
                     }
                 }
             }
-            if (pendingRetranscription?.requiresVerification == true) {
-                PimStatusBanner("重新转写回执未知。不会再次提交，请刷新原任务核对下方任务编号。",
+            if (pendingRetranscription?.blocksAnotherSubmission == true) {
+                PimStatusBanner("重新转写操作仍待核对。不会重复提交，请刷新原任务确认进度。",
                     PimStatusTone.Warning)
             }
             val transcript = segment.transcript.orEmpty()
@@ -1231,8 +1236,13 @@ internal fun TranscriptSegmentRow(
                     retranscriptionTargets.forEach { option ->
                         Row(Modifier.fillMaxWidth().clickable { selectedTargetKey = option.key },
                             verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = selectedTarget?.key == option.key,
-                                onClick = { selectedTargetKey = option.key })
+                            RadioButton(
+                                selected = selectedTarget?.key == option.key,
+                                onClick = { selectedTargetKey = option.key },
+                                modifier = Modifier.testTag(
+                                    "note-asr-retranscription-target-${record.taskId}-${segment.index}-${option.key}",
+                                ),
+                            )
                             Column(Modifier.weight(1f)) {
                                 Text(option.label, style = MaterialTheme.typography.titleSmall)
                                 Text(option.model + " · " + option.route,
@@ -1244,15 +1254,25 @@ internal fun TranscriptSegmentRow(
                     val selectedRoute = selectedTarget?.route
                     Row(Modifier.fillMaxWidth().clickable { selectedExecutionMode = "realtime" },
                         verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = selectedRoute == "local" || selectedExecutionMode != "batch",
-                            onClick = { selectedExecutionMode = "realtime" })
+                        RadioButton(
+                            selected = selectedRoute == "local" || selectedExecutionMode != "batch",
+                            onClick = { selectedExecutionMode = "realtime" },
+                            modifier = Modifier.testTag(
+                                "note-asr-retranscription-mode-${record.taskId}-${segment.index}-realtime",
+                            ),
+                        )
                         Text(if (selectedRoute == "local") "本机实时" else "普通调用")
                     }
                     if (selectedRoute == "cloud-multimodal") {
                         Row(Modifier.fillMaxWidth().clickable { selectedExecutionMode = "batch" },
                             verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = selectedExecutionMode == "batch",
-                                onClick = { selectedExecutionMode = "batch" })
+                            RadioButton(
+                                selected = selectedExecutionMode == "batch",
+                                onClick = { selectedExecutionMode = "batch" },
+                                modifier = Modifier.testTag(
+                                    "note-asr-retranscription-mode-${record.taskId}-${segment.index}-batch",
+                                ),
+                            )
                             Text("Batch")
                         }
                         if (selectedExecutionMode == "batch") {
@@ -1278,7 +1298,7 @@ internal fun TranscriptSegmentRow(
                         if (target != null && config != null) {
                             val mode = if (target.route == "cloud-multimodal") selectedExecutionMode else "realtime"
                             pendingAction = null
-                            onRetranscribeThisSegment(target.destination, NoteAsrRouteConsent(
+                            onRetranscribeThisSegment(target, NoteAsrRouteConsent(
                                 configRevision = config.revision,
                                 confirmed = true,
                                 consentVersion = config.consentVersion,
@@ -1315,7 +1335,9 @@ internal fun TranscriptSegmentRow(
 
 private fun noteAsrSegmentStatusLabel(record: NoteAsrTaskRecord, segment: NoteAsrSegmentDto): String = when {
     segment.isNoContentMarked() -> "无内容"
-    record.pendingRetranscriptionFor(segment.index)?.requiresVerification == true -> "重新转写待核对"
+    record.pendingRetranscriptionFor(segment.index)?.phase in setOf(
+        NoteAsrIntentPhase.Prepared, NoteAsrIntentPhase.Submitting, NoteAsrIntentPhase.VerificationPending,
+    ) -> "重新转写待核对"
     record.pendingRetranscriptionFor(segment.index)?.phase == NoteAsrIntentPhase.Accepted -> "重新转写已提交"
     segment.isRetranscriptionRunning() -> "重新转写中"
     segment.awaitingExplicitRetranscription == true -> "待重新转写"

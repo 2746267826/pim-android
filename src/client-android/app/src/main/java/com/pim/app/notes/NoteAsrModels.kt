@@ -58,6 +58,10 @@ data class NoteAsrRetranscriptionIntent(
         get() = phase == NoteAsrIntentPhase.Submitting || phase == NoteAsrIntentPhase.VerificationPending
 }
 
+internal val NoteAsrRetranscriptionIntent.blocksAnotherSubmission: Boolean
+    get() = phase == NoteAsrIntentPhase.Prepared || requiresVerification ||
+        phase == NoteAsrIntentPhase.Accepted
+
 @Serializable
 data class NoteAsrTranscriptResultIntent(
     val segmentIndex: Int,
@@ -273,10 +277,32 @@ internal fun NoteAsrTaskRecord.removePendingRetranscription(
 )
 
 internal fun NoteAsrSegmentDto.transcriptCandidateIdentity(): String {
+    val pendingSentencePayload = pendingSentences.orEmpty().joinToString(separator = "") { sentence ->
+        listOf(
+            sentence.id,
+            sentence.ordinal.toString(),
+            sentence.startSeconds.toBits().toString(),
+            sentence.endSeconds.toBits().toString(),
+            sentence.text,
+            sentence.modelSpeaker.orEmpty(),
+            sentence.speakerId.orEmpty(),
+            sentence.speakerName.orEmpty(),
+            sentence.hasSpeakerOverride?.toString().orEmpty(),
+            sentence.sourceRequestId.orEmpty(),
+            sentence.timestampEstimated?.toString().orEmpty(),
+        ).joinToString(separator = "") { value -> value.length.toString() + ":" + value }
+    }
     val payload = listOf(
+        index.toString(),
         transcriptResultIdentity.orEmpty(),
+        receiptKind.orEmpty(),
         transcript.orEmpty(),
         pendingTranscript.orEmpty(),
+        pendingSentencePayload,
+        pendingSentenceTimelineHasGaps?.toString().orEmpty(),
+        pendingSentenceTimelineHasOverlaps?.toString().orEmpty(),
+        pendingSentenceTimelineIssue.orEmpty(),
+        transcriptEditing?.toString().orEmpty(),
         transcriptManuallyModified?.toString().orEmpty(),
         transcriptManuallyCleared?.toString().orEmpty(),
     ).joinToString(separator = "") { it.length.toString() + ":" + it }
@@ -444,15 +470,13 @@ fun NoteAsrTaskRecord.canClaimWholeComplete(): Boolean {
 fun NoteAsrTaskRecord.isRetryEligible(segment: NoteAsrSegmentDto): Boolean =
     task != null && segment.status in RETRYABLE_SEGMENT_STATUSES && segment.attempts.size < 10 &&
     !segment.isNoContentMarked() && !segment.isRetranscriptionRunning() &&
-    pendingRetranscriptionFor(segment.index)?.requiresVerification != true &&
-    pendingRetranscriptionFor(segment.index)?.phase != NoteAsrIntentPhase.Accepted &&
+    pendingRetranscriptionFor(segment.index)?.blocksAnotherSubmission != true &&
     !segment.status.equals("Running", ignoreCase = true) && !segment.status.equals("Succeeded", ignoreCase = true)
 
 internal fun NoteAsrTaskRecord.canRetranscribeSegment(segment: NoteAsrSegmentDto): Boolean =
     task != null && !segment.isNoContentMarked() && !segment.isRetranscriptionRunning() &&
         segment.pendingTranscript.isNullOrBlank() &&
-        pendingRetranscriptionFor(segment.index)?.requiresVerification != true &&
-        pendingRetranscriptionFor(segment.index)?.phase != NoteAsrIntentPhase.Accepted &&
+        pendingRetranscriptionFor(segment.index)?.blocksAnotherSubmission != true &&
         (segment.status.equals("Succeeded", ignoreCase = true) ||
             segment.status.equals("Incomplete", ignoreCase = true) ||
             segment.awaitingExplicitRetranscription == true)
@@ -486,13 +510,15 @@ internal fun NoteAsrTaskRecord.validSentenceTimeline(
     val recordingEndSeconds = segmentEndSamples.toDouble() / sampleRate
     if (!recordingStartSeconds.isFinite() || !recordingEndSeconds.isFinite() ||
         recordingEndSeconds <= recordingStartSeconds) return null
-    if (sentences.any { sentence ->
+    if (segment.sentenceTimelineHasOverlaps == true || sentences.any { sentence ->
             !sentence.startSeconds.isFinite() || !sentence.endSeconds.isFinite() ||
                 sentence.startSeconds < recordingStartSeconds ||
                 sentence.endSeconds <= sentence.startSeconds ||
                 sentence.endSeconds > recordingEndSeconds
         }) return null
-    if (sentences.zipWithNext().any { (left, right) -> left.startSeconds > right.startSeconds }) return null
+    if (sentences.zipWithNext().any { (left, right) ->
+            left.startSeconds > right.startSeconds || left.endSeconds > right.startSeconds
+        }) return null
     val transcriptText = transcript.filterNot { it.isWhitespace() }
     val sentenceText = sentences.joinToString(separator = "") { it.text.filterNot { character -> character.isWhitespace() } }
     if (transcriptText != sentenceText) return null

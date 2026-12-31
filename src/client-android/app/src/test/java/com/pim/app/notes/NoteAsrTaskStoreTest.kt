@@ -242,16 +242,16 @@ class NoteAsrTaskStoreTest {
             sentences = sentences.map { it.copy(endSeconds = 4.0) },
             sentenceTimelineHasOverlaps = true,
         )
-        assertEquals(overlap.sentences, record.validSentenceTimeline(overlap))
+        assertNull(record.validSentenceTimeline(overlap))
     }
 
-    @Test fun sentenceTimelineGapsAndOverlapsRemainDiagnosticsWhileReverseStartOrderFallsBack() {
+    @Test fun sentenceTimelineGapsRemainValidWhileOverlapsAndOutOfBoundsFallBack() {
         val store = store()
         val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
         store.importRemote(task(intent.taskId, "Succeeded", completedSegments = 1, completedSamples = 192_000),
             binding, "alice", null)
         val sentences = listOf(
-            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.8, "你好"),
+            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.0, "你好"),
             NoteAsrTranscriptSentenceDto("sentence-b", 1, 2.5, 3.5, "世界"),
         )
         val segment = segment(0, "record-a", "Succeeded", "你好世界").copy(
@@ -259,13 +259,30 @@ class NoteAsrTaskStoreTest {
             recordingOffsetSamples = 16_000L,
             sentences = sentences,
             sentenceTimelineHasGaps = true,
-            sentenceTimelineHasOverlaps = true,
+            sentenceTimelineHasOverlaps = false,
         )
         store.mergeSegments(intent.taskId, listOf(segment), expectedTotal = 3)
         val record = store.read(intent.taskId)
 
         assertEquals(sentences, record.validSentenceTimeline(segment))
-        assertEquals(listOf("句级时间存在间隙", "句级时间存在重叠"), segment.sentenceTimelineDiagnostics())
+        assertEquals("句级时间存在间隙", segment.sentenceTimelineDiagnostics().single())
+        assertEquals(40_000L, record.sentencePlaybackOffset(segment, sentences[1]))
+
+        val overlap = segment.copy(sentences = listOf(
+            sentences[0].copy(endSeconds = 2.8),
+            sentences[1],
+        ), sentenceTimelineHasOverlaps = false)
+        assertNull(record.validSentenceTimeline(overlap))
+        assertNull(record.validSentenceTimeline(overlap.copy(sentenceTimelineHasOverlaps = true)))
+
+        assertNull(record.validSentenceTimeline(segment.copy(sentences = listOf(
+            sentences[0].copy(startSeconds = 0.5, endSeconds = 1.0),
+            sentences[1],
+        ))))
+        assertNull(record.validSentenceTimeline(segment.copy(sentences = listOf(
+            sentences[0],
+            sentences[1].copy(endSeconds = 4.5),
+        ))))
         assertNull(record.validSentenceTimeline(segment.copy(sentences = listOf(
             sentences[1].copy(ordinal = 0, startSeconds = 2.5),
             sentences[0].copy(ordinal = 1, startSeconds = 1.5),

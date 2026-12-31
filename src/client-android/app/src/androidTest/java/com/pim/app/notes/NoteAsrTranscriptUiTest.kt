@@ -3,6 +3,7 @@ package com.pim.app.notes
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,10 +14,12 @@ import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
 import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.NoteAsrAttemptDto
+import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrRouteConsent
 import com.pim.core.contract.NoteAsrRouteConfigDto
+import com.pim.core.contract.NoteAsrTranscriptSentenceDto
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -271,6 +274,133 @@ class NoteAsrTranscriptUiTest {
         compose.onNodeWithTag("note-asr-retranscribe-segment-$taskId-0").assertDoesNotExist()
 
         assertEquals(true, refreshed)
+    }
+
+    @Test
+    fun retranscriptionDialogDefaultsToTheSegmentAdoptedTargetAndExecutionMode() {
+        val destination = NoteAsrDestinationDto(
+            backgroundProcessingAvailable = true,
+            displayName = "已采用的多模态服务",
+            endpoint = "https://asr.example/v1/transcriptions",
+            languages = listOf("auto"),
+            model = "mimo-v2.6-flash",
+            modelId = "77777777-7777-4777-8777-777777777777",
+            modelRevision = "88888888-8888-4888-8888-888888888888",
+            presetId = "mimo-multimodal",
+            presetVersion = "1",
+        )
+        val routeConfig = NoteAsrRouteConfigDto(
+            cloudConfigured = true,
+            consentVersion = "consent-v2",
+            defaultRoute = "cloud-asr",
+            effectiveCloudRoute = "cloud-asr",
+            localModelId = "local-model",
+            localModelRevision = "local-revision",
+            revision = "99999999-9999-4999-8999-999999999999",
+            updatedAt = "2026-12-30T00:00:00Z",
+        )
+        val segment = segment("保留的原文").copy(
+            status = "Succeeded",
+            adoptedDestination = destination.asAsrConsent(),
+            adoptedExecutionMode = "batch",
+            adoptedRoute = "cloud-multimodal",
+        )
+        val cloudTargetKey = destination.modelId + ":" + destination.modelRevision + ":" + destination.presetVersion
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record().copy(task = task()),
+                    segment = segment,
+                    session = null,
+                    canPlayFromSegment = false,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, _ -> },
+                    retranscriptionTargets = configuredRetranscriptionTargets(routeConfig, listOf(destination)),
+                    routeConfig = routeConfig,
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-segment-actions-$taskId-0").performClick()
+        compose.onNodeWithTag("note-asr-retranscribe-segment-$taskId-0").performClick()
+        compose.onNodeWithTag("note-asr-retranscription-target-$taskId-0-$cloudTargetKey")
+            .assertIsSelected()
+        compose.onNodeWithTag("note-asr-retranscription-mode-$taskId-0-batch").assertIsSelected()
+    }
+
+    @Test
+    fun legalSentenceGapsKeepSentencePlaybackAndOverlapsFallBackToFullText() {
+        var playedOffset: Long? = null
+        val gapSentences = listOf(
+            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.0, "你好"),
+            NoteAsrTranscriptSentenceDto("sentence-b", 1, 2.5, 3.5, "世界"),
+        )
+        val gapSegment = segment("你好世界").copy(
+            samples = 3 * 16_000L,
+            sentences = gapSentences,
+            sentenceTimelineHasGaps = true,
+        )
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record().copy(task = task()),
+                    segment = gapSegment,
+                    session = session(),
+                    canPlayFromSegment = true,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, offset -> playedOffset = offset },
+                )
+            }
+        }
+        compose.onNodeWithTag("note-asr-sentence-$taskId-0-0").assertExists()
+        compose.onNodeWithTag("note-asr-sentence-$taskId-0-1").assertExists().performClick()
+        compose.onNodeWithTag("note-asr-segment-timeline-fallback-$taskId-0").assertDoesNotExist()
+        assertEquals(40_000L, playedOffset)
+    }
+
+    @Test
+    fun overlappingSentenceIntervalsShowFullSegmentTextAndPlayFromSegmentStart() {
+        var playedOffset: Long? = null
+        val sentences = listOf(
+            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.8, "你好"),
+            NoteAsrTranscriptSentenceDto("sentence-b", 1, 2.5, 3.5, "世界"),
+        )
+        val overlappingSegment = segment("你好世界").copy(
+            samples = 3 * 16_000L,
+            sentences = sentences,
+            sentenceTimelineHasOverlaps = false,
+        )
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record().copy(task = task()),
+                    segment = overlappingSegment,
+                    session = session(),
+                    canPlayFromSegment = true,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, offset -> playedOffset = offset },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-segment-timeline-fallback-$taskId-0").assertExists()
+        compose.onNodeWithTag("note-asr-sentence-$taskId-0-0").assertDoesNotExist()
+        compose.onNodeWithTag("note-asr-segment-transcript-$taskId-0")
+            .assertHasClickAction().performClick()
+        compose.onNodeWithText("你好世界").assertExists()
+        assertEquals(16_000L, playedOffset)
     }
 
     private fun record() = NoteAsrTaskRecord(

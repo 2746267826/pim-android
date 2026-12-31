@@ -189,8 +189,8 @@ class NoteAsrClient(
         require(duplicateChargeConfirmed) { "重试前必须确认可能再次收费" }
         require(segmentIndexes.isNotEmpty() && segmentIndexes.size <= 5_000 &&
             segmentIndexes.distinct().size == segmentIndexes.size)
-        val existing = tasks.read(id)
-        require(existing.binding == binding)
+        val existingRecord = tasks.read(id)
+        require(existingRecord.binding == binding)
         get(id)
         val record = reconcilePendingSegmentOperations(id, segmentIndexes.toSet())
         require(record.pendingRetry?.requiresExplicitReplay() != true) {
@@ -235,8 +235,7 @@ class NoteAsrClient(
         val segment = record.segments.firstOrNull { it.index == segmentIndex }
             ?: throw NoteAsrTaskMissingException("尚未读取这个片段")
         val pendingForSegment = record.pendingRetranscriptionFor(segmentIndex)
-        require(pendingForSegment?.requiresVerification != true &&
-            pendingForSegment?.phase != NoteAsrIntentPhase.Accepted) {
+        require(pendingForSegment?.blocksAnotherSubmission != true) {
             "上一条单片重转结果仍待核对，请刷新原任务后再操作"
         }
         require(record.canRetranscribeSegment(segment)) { "当前片段不能重新转写" }
@@ -245,7 +244,7 @@ class NoteAsrClient(
         require(route.executionMode != "batch" || route.route == "cloud-multimodal") {
             "Batch 仅支持 MiMo 多模态云端路由"
         }
-        require(route.executionMode != "batch" || route.batchScopeConfirmed) {
+        require(route.executionMode != "batch" || route.batchScopeConfirmed == true) {
             "提交 Batch 前必须确认本片范围与计费方式"
         }
         val retryId = UUID.randomUUID().toString()
@@ -260,19 +259,39 @@ class NoteAsrClient(
             phase = NoteAsrIntentPhase.Submitting,
             createdAtMillis = System.currentTimeMillis(),
         )
-        tasks.update(id) {
-            it.withPendingRetranscription(intent).copy(
+        val claimedRecord = tasks.update(id) { current ->
+            val currentTask = current.task
+                ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+            require(currentTask.taskId == intent.taskId && currentTask.revision == intent.expectedRevision) {
+                "原转写任务修订已变化，请刷新后重新核对片段"
+            }
+            val currentSegment = current.segments.singleOrNull { it.index == intent.segmentIndex }
+                ?: throw NoteAsrTaskMissingException("尚未读取这个片段")
+            val currentPending = current.pendingRetranscriptionFor(intent.segmentIndex)
+            require(current.canRetranscribeSegment(currentSegment) &&
+                currentPending?.blocksAnotherSubmission != true) {
+                "原片段已有重转操作或状态已变化，请刷新后核对"
+            }
+            current.withPendingRetranscription(intent).copy(
                 lastProblem = null,
                 updatedAtMillis = System.currentTimeMillis(),
             )
         }
-        return sendRetranscription(intent, record)
+        return sendRetranscription(intent, claimedRecord)
     }
 
     private suspend fun sendRetranscription(
         intent: NoteAsrRetranscriptionIntent,
         original: NoteAsrTaskRecord,
     ): NoteAsrTaskRecord {
+        val originalTask = original.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+        require(original.taskId == intent.taskId && originalTask.taskId == intent.taskId &&
+            originalTask.revision == intent.expectedRevision) {
+            "重新转写操作与原任务身份或修订不匹配"
+        }
+        require(original.segments.singleOrNull { it.index == intent.segmentIndex } != null) {
+            "重新转写操作与原片段入口不匹配"
+        }
         val request = RetryNoteAsrRequest(
             acknowledgePossibleDuplicateCharge = true,
             consent = intent.destination,

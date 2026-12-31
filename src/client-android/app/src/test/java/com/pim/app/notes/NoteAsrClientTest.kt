@@ -19,6 +19,7 @@ import com.pim.core.contract.NoteAsrSourcesSnapshotDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrTaskDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NoteAsrTranscriptSentenceDto
 import com.pim.core.contract.RetryNoteAsrRequest
 import com.pim.core.contract.StartNoteAsrRequest
 import com.pim.core.network.ApiService
@@ -285,6 +286,7 @@ class NoteAsrClientTest {
         val pending = checkNotNull(unknown.pendingRetranscriptionFor(0))
         assertTrue(pending.requiresVerification)
         assertEquals(1, server.retranscriptionRequests.size)
+        assertEquals(listOf(record.taskId to 0), server.retranscriptionEntryPoints)
         try {
             client(server).retranscribeSegment(record.taskId, 0, destination, route)
             fail("Unknown retranscription must not submit a second request")
@@ -296,6 +298,68 @@ class NoteAsrClientTest {
         assertNull(reconciled.pendingRetranscriptionFor(0))
         assertEquals(pending.retryId, reconciled.segments.single { it.index == 0 }.retranscriptionTaskId)
         assertEquals(pending.retryId, server.retranscriptionRequests.single().retryId)
+        assertEquals(listOf(record.taskId to 0), server.retranscriptionEntryPoints)
+    }
+
+    @Test fun retranscriptionVerifiesOriginalTaskAndSegmentEntryPointBeforeSending() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+
+        try {
+            client(server).retranscribeSegment("44444444-4444-4444-8444-444444444444", 1, destination, route)
+            fail("A retranscription cannot use a different original task ID")
+        } catch (_: Exception) { }
+        assertTrue(server.retranscriptionEntryPoints.isEmpty())
+
+        client(server).retranscribeSegment(record.taskId, 1, destination, route)
+
+        assertEquals(listOf(record.taskId to 1), server.retranscriptionEntryPoints)
+        assertEquals(1, server.retranscriptionRequests.size)
+        assertEquals(listOf(1), server.retranscriptionRequests.single().segmentIndexes)
+    }
+
+    @Test fun persistedPreparedRetranscriptionKeepsItsIdentityUntilOriginalTaskIsChecked() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        val originalIntent = NoteAsrRetranscriptionIntent(
+            taskId = record.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.Prepared,
+            createdAtMillis = 1L,
+        )
+        store().update(record.taskId) { it.withPendingRetranscription(originalIntent) }
+
+        try {
+            client(server).retranscribeSegment(record.taskId, 0, destination, route)
+            fail("A persisted operation must not be replaced by a new retry ID")
+        } catch (_: IllegalArgumentException) { }
+
+        assertTrue(server.retranscriptionRequests.isEmpty())
+        assertEquals(originalIntent.retryId, store().read(record.taskId).pendingRetranscriptionFor(0)?.retryId)
     }
 
     @Test fun unknownRetranscriptionDoesNotBlockAnotherSegmentAndUsesFreshTaskRevision() = runBlocking {
@@ -511,6 +575,44 @@ class NoteAsrClientTest {
         assertTrue(server.transcriptResultRequests.isEmpty())
     }
 
+    @Test fun staleDisplayedComparisonCannotAdoptChangedPendingSentenceTimeline() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        val pendingSentences = listOf(
+            NoteAsrTranscriptSentenceDto("pending-a", 0, 1.0, 2.0, "模型"),
+            NoteAsrTranscriptSentenceDto("pending-b", 1, 2.0, 3.0, "候选"),
+        )
+        server.segmentOverrides[0] = server.segment(0).copy(
+            pendingTranscript = "模型候选",
+            pendingSentences = pendingSentences,
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "stable-transcript-result-id",
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+        val displayedFence = displayedTranscriptFence(record.taskId, 0)
+
+        server.segmentOverrides[0] = server.segment(0).copy(
+            pendingTranscript = "模型候选",
+            pendingSentences = pendingSentences.map { sentence ->
+                if (sentence.id == "pending-b") sentence.copy(startSeconds = 2.25) else sentence
+            },
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "stable-transcript-result-id",
+        )
+
+        try {
+            client.resolveTranscriptResult(
+                record.taskId, 0, "new", displayedFence.first, displayedFence.second,
+            )
+            fail("A displayed candidate cannot adopt a changed sentence timeline")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message.orEmpty().contains("候选转写已变化"))
+        }
+        assertTrue(server.transcriptResultRequests.isEmpty())
+    }
+
     @Test fun unknownUnappliedTranscriptChoiceCannotSwitchToTheOtherChoice() = runBlocking {
         val record = intent()
         val server = Server(record.taskId)
@@ -676,6 +778,7 @@ class NoteAsrClientTest {
         var sourceSnapshotIdForCall: ((Int) -> String)? = null
         var segmentCalls = 0
         val retranscriptionRequests = mutableListOf<RetryNoteAsrRequest>()
+        val retranscriptionEntryPoints = mutableListOf<Pair<String, Int>>()
         val transcriptResultRequests = mutableListOf<NoteAsrSegmentResultRequest>()
         private val appliedTranscriptResultOperations = mutableSetOf<String>()
         val segmentOverrides = mutableMapOf<Int, NoteAsrSegmentDto>()
@@ -839,8 +942,10 @@ class NoteAsrClientTest {
                     }
                 }
                 "retranscribeNoteAsrSegment" -> {
-                    val segmentIndex = args!![1] as Int
+                    val originalTaskId = args!![0] as String
+                    val segmentIndex = args[1] as Int
                     val request = args[2] as RetryNoteAsrRequest
+                    retranscriptionEntryPoints += originalTaskId to segmentIndex
                     retranscriptionRequests += request
                     if (loseRetranscription) {
                         loseRetranscription = false

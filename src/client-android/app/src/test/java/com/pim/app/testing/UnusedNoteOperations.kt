@@ -166,6 +166,8 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun listNativeNotes(offset: Int, limit: Int): NativeNotePageDtoApiResponse = error("Unexpected cloud note list")
     override suspend fun getNativeNoteOrganization(noteId: String): NativeNoteOrganizationDtoApiResponse =
         error("Unexpected native-note organization read")
+    override suspend fun getNativeNoteTags(noteId: String): NativeNoteTagAssignmentDtoApiResponse =
+        error("Unexpected native-note tag read")
     override suspend fun createNativeNoteFolder(request: CreateNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse =
         error("Unexpected native-note folder create")
     override suspend fun deleteNativeNoteFolder(

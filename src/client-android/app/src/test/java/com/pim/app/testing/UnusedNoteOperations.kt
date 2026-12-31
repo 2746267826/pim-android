@@ -170,6 +170,9 @@ internal interface UnusedNoteOperations : ApiService {
         folderId: String,
         expectedPreviewToken: String,
     ): NativeNoteFolderRecycleDtoApiResponse = error("Unexpected native-note folder delete")
+    override suspend fun deleteNativeNoteTag(
+        tagId: String,
+    ): NativeNoteTagRecycleDtoApiResponse = error("Unexpected native-note tag delete")
     override suspend fun getCurrentNativeNoteVersion(noteId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected cloud note current read")
     override suspend fun cloneNativeNoteVersion(sourceVersionId: String, request: CloneNoteMaterialVersionRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected cloud note clone")
     override suspend fun getNoteMaterialVersion(versionId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected note read")

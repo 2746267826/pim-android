@@ -5,10 +5,15 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+internal class RecordingMaterialIdentityMismatchException : IOException(
+    "材料身份与已固定版本不一致，原件保留",
+)
 
 class RecordingFileStore(
     private val root: File,
@@ -273,6 +278,10 @@ class RecordingFileStore(
         id: String,
         relativePath: String,
         expectedChunk: RecordingChunk?,
+        expectedSha256: String? = null,
+        expectedSizeBytes: Long? = null,
+        expectedManifestSha256: String? = null,
+        expectedManifestSizeBytes: Long? = null,
     ): Long {
         require(validId(id))
         require(relativePath == "manifest.json" ||
@@ -282,6 +291,22 @@ class RecordingFileStore(
         val folder = directory(id)
         if (!folder.isDirectory) return 0L
         val target = File(folder, relativePath)
+        if (relativePath == "manifest.json") {
+            verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes, atomic = true)
+        } else {
+            verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+            val manifest = File(folder, "manifest.json")
+            if (expectedManifestSha256 != null || expectedManifestSizeBytes != null) {
+                if (manifest.isFile || File(manifest.path + ".bak").isFile) {
+                    verifyPinnedMaterial(
+                        manifest,
+                        expectedManifestSha256,
+                        expectedManifestSizeBytes,
+                        atomic = true,
+                    )
+                }
+            }
+        }
         var released = 0L
         fun remove(file: File) {
             if (!file.isFile) return
@@ -326,6 +351,28 @@ class RecordingFileStore(
         }
         if (folder.listFiles().orEmpty().isEmpty()) check(folder.delete()) { "Cannot remove empty recording directory" }
         return released
+    }
+
+    private fun verifyPinnedMaterial(
+        file: File,
+        expectedSha256: String?,
+        expectedSizeBytes: Long?,
+        atomic: Boolean = false,
+    ) {
+        if (expectedSha256 == null && expectedSizeBytes == null) return
+        if (expectedSha256 == null || expectedSizeBytes == null) {
+            throw RecordingMaterialIdentityMismatchException()
+        }
+        val bytes = try {
+            if (atomic) AtomicFile(file).readFully() else file.readBytes()
+        } catch (_: Exception) {
+            throw RecordingMaterialIdentityMismatchException()
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        if (bytes.size.toLong() != expectedSizeBytes || digest != expectedSha256) {
+            throw RecordingMaterialIdentityMismatchException()
+        }
     }
 
     /**

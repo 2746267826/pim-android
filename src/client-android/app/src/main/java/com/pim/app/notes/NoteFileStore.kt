@@ -130,7 +130,13 @@ class NoteFileStore(private val root: File) {
      * opened and restored.
      */
     @Synchronized
-    fun deletePersistedMaterial(note: NoteDocument, path: String, serverVersionId: String?): Long =
+    fun deletePersistedMaterial(
+        note: NoteDocument,
+        path: String,
+        serverVersionId: String?,
+        expectedSha256: String? = null,
+        expectedSizeBytes: Long? = null,
+    ): Long =
         withFileLock {
             note.validate()
             require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，已保存材料的原件会保留" }
@@ -141,6 +147,9 @@ class NoteFileStore(private val root: File) {
                 else -> throw IllegalArgumentException("Unsupported local note material path: $path")
             }
             if (path == "note.json") {
+                if (target?.isFile == true) {
+                    verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+                }
                 writeLocalIndex(note, serverVersionId)
                 deleteEditHistory(note.id)
                 val size = target?.length()?.takeIf { target.isFile } ?: 0L
@@ -153,12 +162,21 @@ class NoteFileStore(private val root: File) {
                     removeEmptyAssetsDirectory(it, path)
                     return@withFileLock 0L
                 }
+                verifyPinnedMaterial(it, expectedSha256, expectedSizeBytes)
                 val size = it.length()
                 check(it.delete()) { "Cannot delete local note material: $path" }
                 removeEmptyAssetsDirectory(it, path)
                 size
             } ?: 0L
         }
+
+    private fun verifyPinnedMaterial(file: File, expectedSha256: String?, expectedSizeBytes: Long?) {
+        if (expectedSha256 == null) return
+        if (expectedSizeBytes == null || !file.isFile || file.length() != expectedSizeBytes ||
+            file.inputStream().use { materialDigest(it) } != expectedSha256) {
+            throw NoteMaterialIdentityMismatchException()
+        }
+    }
 
     fun isCloudOnly(id: String): Boolean = withFileLock {
         val folder = directory(id)

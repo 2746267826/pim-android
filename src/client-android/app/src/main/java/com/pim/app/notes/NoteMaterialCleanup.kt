@@ -271,10 +271,11 @@ class NoteMaterialCleanupCoordinator(
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 val isShared = error.message == "共享材料仍被其他本机版本引用"
+                val isIdentityMismatch = error is NoteMaterialIdentityMismatchException
                 ledger.upsert(record.copy(
                     status = if (isShared) NoteMaterialCleanupStatus.Blocked else NoteMaterialCleanupStatus.Failed,
-                    stage = if (isShared) NoteMaterialCleanupStage.Inspection else NoteMaterialCleanupStage.Deleting,
-                    reason = if (isShared) error.message else "本机删除失败，原件保留，可重试",
+                    stage = if (isShared || isIdentityMismatch) NoteMaterialCleanupStage.Inspection else NoteMaterialCleanupStage.Deleting,
+                    reason = if (isShared || isIdentityMismatch) error.message else "本机删除失败，原件保留，可重试",
                     error = if (isShared) null else cleanupRetryReason(error),
                     lastAttemptAtMillis = attemptedAt,
                 ))

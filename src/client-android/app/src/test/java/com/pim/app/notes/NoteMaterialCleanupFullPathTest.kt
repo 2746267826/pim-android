@@ -221,6 +221,7 @@ class NoteMaterialCleanupFullPathTest {
         )
         val registered = coordinator.register(job.versionId)
         val documentHash = fixture.snapshot.files.single { it.path == "document.md" }.sha256
+        val photoHash = fixture.snapshot.files.single { it.path == "assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png" }.sha256
         val photoPath = "assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png"
         ledger.replace(NoteMaterialCleanupLedger(registered.map { record ->
             if (record.path == photoPath) record.copy(sha256 = documentHash) else record
@@ -232,7 +233,37 @@ class NoteMaterialCleanupFullPathTest {
         assertEquals(NoteMaterialCleanupStatus.Failed, photo.status)
         assertTrue(photo.reason.orEmpty().contains("身份"))
         assertTrue(File(temp.root, "notes/" + fixture.note.id + "/assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png").isFile)
+        assertTrue(File(temp.root, "note-material-versions/blobs/" + photoHash).isFile)
         assertTrue(File(temp.root, "note-material-versions/blobs/" + documentHash).isFile)
+    }
+
+    @Test
+    fun changedRecordingManifestRetainsTheManifestAndItsPinnedAudioChunk() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val manifestPath = "recordings/${fixture.session.id}/manifest.json"
+        val chunkPath = "recordings/${fixture.session.id}/${fixture.session.chunks.first().fileName}"
+        val manifestFile = File(temp.root, manifestPath)
+        manifestFile.writeBytes(byteArrayOf(' '.code.toByte()) + manifestFile.readBytes())
+        val ledger = NoteMaterialCleanupStore.at(temp.root)
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            ledger,
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+
+        val manifest = run.records.single { it.path == manifestPath }
+        val chunk = run.records.single { it.path == chunkPath }
+        assertEquals(NoteMaterialCleanupStatus.Failed, manifest.status)
+        assertEquals(NoteMaterialCleanupStatus.Failed, chunk.status)
+        assertTrue(manifest.reason.orEmpty().contains("身份"))
+        assertTrue(chunk.reason.orEmpty().contains("身份"))
+        assertTrue(manifestFile.isFile)
+        assertTrue(File(temp.root, chunkPath).isFile)
+        assertTrue(File(temp.root, "note-material-versions/blobs/${manifest.sha256}").isFile)
+        assertTrue(File(temp.root, "note-material-versions/blobs/${chunk.sha256}").isFile)
     }
 
     @Test

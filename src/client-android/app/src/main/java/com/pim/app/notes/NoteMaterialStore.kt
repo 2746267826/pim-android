@@ -183,15 +183,31 @@ class NoteMaterialStore(
         file: NoteMaterialFile,
         serverVersionId: String?,
     ): Long = synchronized(diskLock) {
-        if (file.sha256 in referencedBlobHashes(versionId)) {
+        val committed = manifest(input)
+        val pinnedFile = committed.files.singleOrNull { it.path == file.path }
+            ?: throw NoteMaterialIdentityMismatchException()
+        if (pinnedFile.sha256 != file.sha256 || pinnedFile.sizeBytes != file.sizeBytes) {
+            throw NoteMaterialIdentityMismatchException()
+        }
+        val source = sources(input).singleOrNull { it.path == pinnedFile.path }
+            ?: throw NoteMaterialIdentityMismatchException()
+        val sourceContent = source.open()
+        if (sourceContent.size != pinnedFile.sizeBytes ||
+            sourceContent.open().use { materialDigest(it) } != pinnedFile.sha256) {
+            throw NoteMaterialIdentityMismatchException()
+        }
+        blobs.verify(pinnedFile)
+        if (pinnedFile.sha256 in referencedBlobHashes(versionId)) {
             throw IllegalStateException("共享材料仍被其他本机版本引用")
         }
-        deleteMaterialBlockedForTest?.invoke(file)
+        deleteMaterialBlockedForTest?.invoke(pinnedFile)
         var released = when {
-            file.path == "note.json" || file.path == "document.md" || file.path.startsWith("assets/") ->
-                notes.deletePersistedMaterial(input.document, file.path, serverVersionId)
-            file.path.startsWith("recordings/") -> {
-                val parts = file.path.split('/')
+            pinnedFile.path == "note.json" || pinnedFile.path == "document.md" || pinnedFile.path.startsWith("assets/") ->
+                notes.deletePersistedMaterial(
+                    input.document, pinnedFile.path, serverVersionId, pinnedFile.sha256, pinnedFile.sizeBytes,
+                )
+            pinnedFile.path.startsWith("recordings/") -> {
+                val parts = pinnedFile.path.split('/')
                 require(parts.size == 3 && validNoteId(parts[1])) { "Invalid recording material path" }
                 val session = input.recordings.singleOrNull { it.id == parts[1] }
                     ?: throw IllegalArgumentException("Recording material is not in the frozen version")
@@ -201,13 +217,28 @@ class NoteMaterialStore(
                     session.chunks.singleOrNull { it.fileName == parts[2] }
                         ?: throw IllegalArgumentException("Recording chunk is not in the frozen version")
                 }
-                recordings.deleteMaterialPath(parts[1], parts[2], chunk)
+                val recordingManifestPath = "recordings/${parts[1]}/manifest.json"
+                val pinnedRecordingManifest = committed.files.singleOrNull { it.path == recordingManifestPath }
+                    ?: throw NoteMaterialIdentityMismatchException()
+                try {
+                    recordings.deleteMaterialPath(
+                        parts[1],
+                        parts[2],
+                        chunk,
+                        expectedSha256 = pinnedFile.sha256,
+                        expectedSizeBytes = pinnedFile.sizeBytes,
+                        expectedManifestSha256 = pinnedRecordingManifest.sha256,
+                        expectedManifestSizeBytes = pinnedRecordingManifest.sizeBytes,
+                    )
+                } catch (_: RecordingMaterialIdentityMismatchException) {
+                    throw NoteMaterialIdentityMismatchException()
+                }
             }
-            else -> throw IllegalArgumentException("Unsupported local material path: " + file.path)
+            else -> throw IllegalArgumentException("Unsupported local material path: " + pinnedFile.path)
         }
-        val blob = blobs.file(file.sha256)
+        val blob = blobs.file(pinnedFile.sha256)
         if (blob.isFile) {
-            released += deleteBlob(file.sha256)
+            released += deleteBlob(pinnedFile.sha256)
         }
         released
     }

@@ -45,6 +45,10 @@ data class NoteMaterialManifest(
     val schemaVersion: Int = 1
 )
 
+internal class NoteMaterialIdentityMismatchException : IllegalArgumentException(
+    "材料身份与已固定版本不一致，原件保留",
+)
+
 @Serializable
 enum class NoteMaterialPhase { Preparing, Ready, Failed }
 

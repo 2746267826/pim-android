@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +15,8 @@ import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.NoteAsrAttemptDto
 import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrTaskDto
+import com.pim.core.contract.NoteAsrRouteConsent
+import com.pim.core.contract.NoteAsrRouteConfigDto
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -110,6 +113,164 @@ class NoteAsrTranscriptUiTest {
         compose.onNodeWithTag("note-asr-retry-segment-$taskId-0")
             .assertExists().assertIsEnabled().performClick()
         assertEquals(true, retrySelected)
+    }
+
+    @Test
+    fun pendingTranscriptShowsBothCandidatesAndExplicitAdoptionChoices() {
+        val choices = mutableListOf<Triple<String, String, String>>()
+        val displayedRecord = record().copy(task = task())
+        val displayedSegment = segment("当前手改文字").copy(
+            pendingTranscript = "服务器的新转写",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "receipt-identity",
+        )
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = displayedRecord,
+                    segment = displayedSegment,
+                    session = null,
+                    canPlayFromSegment = false,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, _ -> },
+                    onResolveTranscriptResult = { choice, revision, resultIdentity ->
+                        choices += Triple(choice, revision, resultIdentity)
+                    },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-pending-transcript-$taskId-0").assertExists()
+        compose.onNodeWithText("当前手改文字").assertExists()
+        compose.onNodeWithText("服务器的新转写").assertExists()
+        compose.onNodeWithTag("note-asr-keep-current-transcript-$taskId-0").performClick()
+        compose.onNodeWithTag("note-asr-adopt-new-transcript-$taskId-0").performClick()
+
+        val displayedRevision = checkNotNull(displayedRecord.task).revision
+        val displayedIdentity = displayedSegment.transcriptCandidateIdentity()
+        assertEquals(
+            listOf(
+                Triple("current", displayedRevision, displayedIdentity),
+                Triple("new", displayedRevision, displayedIdentity),
+            ),
+            choices,
+        )
+    }
+
+    @Test
+    fun unknownTranscriptChoiceOffersRefreshAndSameChoiceReplayOnly() {
+        val record = record().copy(pendingTranscriptResult = NoteAsrTranscriptResultIntent(
+            segmentIndex = 0,
+            operationId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = "88888888-8888-4888-8888-888888888888",
+            resultIdentity = "a".repeat(64),
+            choice = "new",
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1_001L,
+        ))
+        var refreshed = false
+        var replayed = false
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record,
+                    segment = segment("当前文字").copy(pendingTranscript = "新文字"),
+                    session = null,
+                    canPlayFromSegment = false,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, _ -> },
+                    onResolveTranscriptResult = { error("unknown choice must not permit another choice") },
+                    onRefreshTask = { refreshed = true },
+                    onReplayTranscriptResult = { replayed = true },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-replay-result-choice-$taskId-0").performClick()
+        compose.onNodeWithTag("note-asr-refresh-result-choice-$taskId-0").performClick()
+
+        assertEquals(true, replayed)
+        assertEquals(true, refreshed)
+        compose.onNodeWithTag("note-asr-keep-current-transcript-$taskId-0").assertDoesNotExist()
+        compose.onNodeWithTag("note-asr-adopt-new-transcript-$taskId-0").assertDoesNotExist()
+    }
+
+    @Test
+    fun unknownRetranscriptionShowsChildTaskIdRefreshAndNoDuplicateAction() {
+        val retryId = "77777777-7777-4777-8777-777777777777"
+        var refreshed = false
+        val routeConfig = NoteAsrRouteConfigDto(
+            cloudConfigured = false,
+            consentVersion = "consent-v1",
+            defaultRoute = "local",
+            localModelId = "local-asr",
+            localModelRevision = "local-revision",
+            revision = "99999999-9999-4999-8999-999999999999",
+            updatedAt = "2026-12-30T00:00:00Z",
+        )
+        val record = record().copy(
+            task = task(),
+            pendingRetranscriptions = listOf(NoteAsrRetranscriptionIntent(
+                taskId = taskId,
+                segmentIndex = 0,
+                retryId = retryId,
+                expectedRevision = "88888888-8888-4888-8888-888888888888",
+                destination = null,
+                route = NoteAsrRouteConsent(
+                    batchScopeConfirmed = false,
+                    configRevision = "99999999-9999-4999-8999-999999999999",
+                    confirmed = true,
+                    consentVersion = "consent-v1",
+                    executionMode = "realtime",
+                    route = "local",
+                ),
+                phase = NoteAsrIntentPhase.VerificationPending,
+                createdAtMillis = 1_001L,
+            )),
+        )
+        compose.setContent {
+            PimTheme {
+                TranscriptSegmentRow(
+                    record = record,
+                    segment = segment("保留的原文").copy(
+                        status = "Succeeded",
+                        retranscriptionTaskId = retryId,
+                    ),
+                    session = null,
+                    canPlayFromSegment = false,
+                    selecting = false,
+                    selected = false,
+                    enabled = true,
+                    onSelection = {},
+                    onRetryThisSegment = {},
+                    onPlayFromSegment = { _, _ -> },
+                    retranscriptionTargets = listOf(NoteAsrRetranscriptionTarget(
+                        key = "local:local-asr:local-revision",
+                        label = "本机模型",
+                        model = "local-asr",
+                        route = "local",
+                        destination = null,
+                    )),
+                    routeConfig = routeConfig,
+                    onRefreshTask = { refreshed = true },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("note-asr-retranscription-task-id-$taskId-0").assertExists()
+        compose.onNodeWithTag("note-asr-refresh-retranscription-$taskId-0").performClick()
+        compose.onNodeWithTag("note-asr-segment-actions-$taskId-0").performClick()
+        compose.onNodeWithTag("note-asr-retranscribe-segment-$taskId-0").assertDoesNotExist()
+
+        assertEquals(true, refreshed)
     }
 
     private fun record() = NoteAsrTaskRecord(

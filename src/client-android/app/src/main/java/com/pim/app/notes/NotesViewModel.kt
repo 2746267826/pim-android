@@ -789,8 +789,29 @@ class NotesViewModel @Inject constructor(
     fun loadAsrSegments(id: String) { viewModelScope.launch { asr.loadSegments(id) } }
     fun stopAsr(id: String) { viewModelScope.launch { asr.stop(id) } }
     fun retryAsr(id: String, indexes: List<Int>) { viewModelScope.launch { asr.retry(id, indexes, true) } }
-    fun retranscribeAsrSegment(id: String, segmentIndex: Int) {
-        viewModelScope.launch { asr.retranscribeSegment(id, segmentIndex) }
+    fun retranscribeAsrSegment(
+        id: String,
+        segmentIndex: Int,
+        destination: com.pim.core.contract.AiAsrDestinationConsent?,
+        route: com.pim.core.contract.NoteAsrRouteConsent,
+    ) {
+        viewModelScope.launch { asr.retranscribeSegment(id, segmentIndex, destination, route) }
+    }
+    fun resolveAsrTranscriptResult(
+        id: String,
+        segmentIndex: Int,
+        choice: String,
+        displayedRevision: String,
+        displayedResultIdentity: String,
+    ) {
+        viewModelScope.launch {
+            asr.resolveTranscriptResult(
+                id, segmentIndex, choice, displayedRevision, displayedResultIdentity,
+            )
+        }
+    }
+    fun replayAsrTranscriptResult(id: String) {
+        viewModelScope.launch { asr.replayTranscriptResult(id) }
     }
     fun markAsrSegmentNoContent(id: String, segmentIndex: Int) {
         viewModelScope.launch { asr.markNoContent(id, segmentIndex) }

@@ -6,6 +6,11 @@
       "path": "/api/v1/native-notes"
     },
     {
+      "apiService": "getNoteAsrRouteConfig",
+      "method": "GET",
+      "path": "/api/v1/native-notes/asr-routing/config"
+    },
+    {
       "apiService": "getNoteAsrTasks",
       "method": "GET",
       "path": "/api/v1/native-notes/asr-tasks"
@@ -54,6 +59,11 @@
       "apiService": "retranscribeNoteAsrSegment",
       "method": "POST",
       "path": "/api/v1/native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/retranscribe"
+    },
+    {
+      "apiService": "resolveNoteAsrSegmentTranscript",
+      "method": "POST",
+      "path": "/api/v1/native-notes/asr-tasks/{taskId}/segments/{segmentIndex}/transcript-result"
     },
     {
       "apiService": "stopNoteAsrTask",

@@ -282,6 +282,8 @@ class NativeNotesActivity : ComponentActivity() {
                     start = model::startAsr,
                     replayStart = model::replayAsrStart,
                     replayRetry = model::replayAsrRetry,
+                    resolveTranscriptResult = model::resolveAsrTranscriptResult,
+                    replayTranscriptResult = model::replayAsrTranscriptResult,
                     openDerived = { versionId, noteId, asrTaskId ->
                         model.openArtifacts(versionId, noteId, asrTaskId, "")
                     },

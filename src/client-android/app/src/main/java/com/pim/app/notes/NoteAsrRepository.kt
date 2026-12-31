@@ -2,7 +2,9 @@ package com.pim.app.notes
 
 import android.content.Context
 import com.pim.core.auth.TokenManager
+import com.pim.core.contract.AiAsrDestinationConsent
 import com.pim.core.contract.NoteAsrDestinationDto
+import com.pim.core.contract.NoteAsrRouteConsent
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.UploadSessionChangedException
@@ -37,6 +39,7 @@ class NoteAsrRepository @Inject constructor(
     private val materials = NoteMaterialStore.at(context.noBackupFilesDir)
     private val initialization = Mutex()
     private val sync = Mutex()
+    private val segmentOperations = Mutex()
     private val mutableState = MutableStateFlow(NoteAsrRepositoryState())
     val state = mutableState.asStateFlow()
 
@@ -88,6 +91,9 @@ class NoteAsrRepository @Inject constructor(
                     destinations = emptyList(),
                     destinationProblem = "请先登录；不会使用旧账号的转写服务。",
                     destinationBinding = null,
+                    routeConfig = null,
+                    routeConfigProblem = "请先登录后读取当前 ASR 路由配置。",
+                    routeConfigBinding = null,
                     newTaskAvailable = false,
                     newTaskProblem = "请先登录后查看当前账号可用的转写服务。",
                     message = "请先登录后核对已保存材料和转写任务。",
@@ -103,6 +109,14 @@ class NoteAsrRepository @Inject constructor(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 destinationError = describe(error, "读取转写服务")
+            }
+            var routeConfigError: String? = null
+            var routeConfig = state.value.routeConfig
+            try {
+                routeConfig = client.routeConfig()
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                routeConfigError = describe(error, "读取 ASR 路由配置")
             }
             var sourceError: String? = null
             var sourceTotal = state.value.sourcesTotal
@@ -154,6 +168,9 @@ class NoteAsrRepository @Inject constructor(
                     destinations = destinations,
                     destinationProblem = destinationError,
                     destinationBinding = if (destinationError == null) current.binding else null,
+                    routeConfig = routeConfig,
+                    routeConfigProblem = routeConfigError,
+                    routeConfigBinding = if (routeConfigError == null) current.binding else null,
                     newTaskAvailable = destinationReady,
                     newTaskProblem = when {
                         destinationError != null -> destinationError
@@ -170,32 +187,46 @@ class NoteAsrRepository @Inject constructor(
 
     suspend fun refreshTask(id: String) = withContext(Dispatchers.IO) {
         initialize()
-        try {
-            val record = store.read(id)
-            val current = targetFor(record)
-            client(current).get(id)
-            publish(message = "已核对原转写任务。")
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) {
-            publish(message = describe(error, "核对转写任务"))
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                val boundClient = client(current)
+                boundClient.get(id)
+                if (record.segments.isNotEmpty() || record.allPendingRetranscriptions().isNotEmpty() ||
+                    record.pendingTranscriptResult != null) {
+                    boundClient.reconcilePendingSegmentOperations(id)
+                }
+                publish(message = "已核对原转写任务。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "核对转写任务"))
+            }
         }
     }
 
     suspend fun loadSegments(id: String) = withContext(Dispatchers.IO) {
         initialize()
         mutableState.update { it.copy(segmentsLoadingTaskId = id, message = null) }
-        try {
-            val record = store.read(id)
-            val current = targetFor(record)
-            val loaded = client(current).segments(id)
-            publish(message = if (loaded.segmentsComplete)
-                "已加载全部 ${loaded.segments.size} 段转写。"
-            else "只读到部分转写内容，未读取的部分仍保留原状态。")
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) {
-            publish(message = describe(error, "读取逐段结果"))
-        } finally {
-            mutableState.update { it.copy(segmentsLoadingTaskId = null) }
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                val boundClient = client(current)
+                val fetched = boundClient.segments(id)
+                val loaded = if (record.allPendingRetranscriptions().isNotEmpty() ||
+                    record.pendingTranscriptResult != null) {
+                    boundClient.reconcilePendingSegmentOperations(id, segmentsAlreadyLoaded = true)
+                } else fetched
+                publish(message = if (loaded.segmentsComplete)
+                    "已加载全部 ${loaded.segments.size} 段转写。"
+                else "只读到部分转写内容，未读取的部分仍保留原状态。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "读取逐段结果"))
+            } finally {
+                mutableState.update { it.copy(segmentsLoadingTaskId = null) }
+            }
         }
     }
 
@@ -273,67 +304,118 @@ class NoteAsrRepository @Inject constructor(
 
     suspend fun stop(id: String) = withContext(Dispatchers.IO) {
         initialize()
-        try {
-            val record = store.read(id)
-            val current = targetFor(record)
-            client(current).stop(id)
-            publish(message = "已停止后续转写；已完成内容保留。已经发送给第三方服务的请求仍可能收费。")
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) {
-            publish(message = describe(error, "停止转写任务"))
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                client(current).stop(id)
+                publish(message = "已停止后续转写；已完成内容保留。已经发送给第三方服务的请求仍可能收费。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "停止转写任务"))
+            }
         }
     }
 
     suspend fun retry(id: String, segmentIndexes: List<Int>, duplicateChargeConfirmed: Boolean) =
         withContext(Dispatchers.IO) {
             initialize()
-            try {
-                val record = store.read(id)
-                val current = targetFor(record)
-                client(current).retry(id, segmentIndexes, duplicateChargeConfirmed)
-                publish(message = "已保存重试请求；已完成内容不会重复处理。")
-            } catch (error: CancellationException) { throw error }
-            catch (error: Exception) {
-                publish(message = describe(error, "重试失败片段"))
+            segmentOperations.withLock {
+                try {
+                    val record = store.read(id)
+                    val current = targetFor(record)
+                    client(current).retry(id, segmentIndexes, duplicateChargeConfirmed)
+                    publish(message = "已保存重试请求；已完成内容不会重复处理。")
+                } catch (error: CancellationException) { throw error }
+                catch (error: Exception) {
+                    publish(message = describe(error, "重试失败片段"))
+                }
             }
         }
 
-    suspend fun retranscribeSegment(id: String, segmentIndex: Int) = withContext(Dispatchers.IO) {
+    suspend fun retranscribeSegment(
+        id: String,
+        segmentIndex: Int,
+        destination: AiAsrDestinationConsent?,
+        route: NoteAsrRouteConsent,
+    ) = withContext(Dispatchers.IO) {
         initialize()
-        try {
-            val record = store.read(id)
-            val current = targetFor(record)
-            client(current).retranscribeSegment(id, segmentIndex)
-            publish(message = "已提交第 ${segmentIndex + 1} 段重新转写；原文字和人工修改状态会保留，结果请在原任务中核对。")
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) {
-            publish(message = describe(error, "重新转写第 ${segmentIndex + 1} 段"))
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                require(state.value.routeConfigBinding == current.binding) { "账号路由配置未加载，请刷新后重试" }
+                require(state.value.routeConfig?.revision == route.configRevision) { "ASR 路由配置已变化，请刷新后重新确认" }
+                client(current).retranscribeSegment(id, segmentIndex, destination, route)
+                publish(message = "已提交第 ${segmentIndex + 1} 段重新转写；原文字和人工修改状态会保留，结果请在原任务中核对。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "重新转写第 ${segmentIndex + 1} 段"))
+            }
+        }
+    }
+
+    suspend fun resolveTranscriptResult(
+        id: String,
+        segmentIndex: Int,
+        choice: String,
+        displayedRevision: String,
+        displayedResultIdentity: String,
+    ) = withContext(Dispatchers.IO) {
+        initialize()
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                client(current).resolveTranscriptResult(
+                    id, segmentIndex, choice, displayedRevision, displayedResultIdentity,
+                )
+                publish(message = if (choice == "new") "已采用新的片段转写和句级时间。" else "已保留当前片段文字。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) { publish(message = describe(error, "选择片段转写结果")) }
+        }
+    }
+
+    suspend fun replayTranscriptResult(id: String) = withContext(Dispatchers.IO) {
+        initialize()
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                client(current).replayTranscriptResult(id)
+                publish(message = "已按原操作标识核对转写结果选择。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) { publish(message = describe(error, "核对转写结果选择")) }
         }
     }
 
     suspend fun markNoContent(id: String, segmentIndex: Int) = withContext(Dispatchers.IO) {
         initialize()
-        try {
-            val record = store.read(id)
-            val current = targetFor(record)
-            client(current).markNoContent(id, segmentIndex)
-            publish(message = "已将第 ${segmentIndex + 1} 段标记为无内容；原文字和人工修改状态已保留。")
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) {
-            publish(message = describe(error, "标记第 ${segmentIndex + 1} 段无内容"))
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                client(current).markNoContent(id, segmentIndex)
+                publish(message = "已将第 ${segmentIndex + 1} 段标记为无内容；原文字和人工修改状态已保留。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "标记第 ${segmentIndex + 1} 段无内容"))
+            }
         }
     }
 
     suspend fun restoreNoContent(id: String, segmentIndex: Int) = withContext(Dispatchers.IO) {
         initialize()
-        try {
-            val record = store.read(id)
-            val current = targetFor(record)
-            client(current).restoreNoContent(id, segmentIndex)
-            publish(message = "已撤销第 ${segmentIndex + 1} 段的无内容标记；请核对恢复后的文字。")
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) {
-            publish(message = describe(error, "撤销第 ${segmentIndex + 1} 段无内容标记"))
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                client(current).restoreNoContent(id, segmentIndex)
+                publish(message = "已撤销第 ${segmentIndex + 1} 段的无内容标记；请核对恢复后的文字。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "撤销第 ${segmentIndex + 1} 段无内容标记"))
+            }
         }
     }
 
@@ -352,14 +434,16 @@ class NoteAsrRepository @Inject constructor(
 
     suspend fun replayRetry(id: String, freshlyConfirmed: Boolean) = withContext(Dispatchers.IO) {
         initialize()
-        try {
-            val record = store.read(id)
-            val current = targetFor(record)
-            client(current).replayRetry(id, freshlyConfirmed)
-            publish(message = "已核对原重试请求，没有另发新的重试请求。")
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) {
-            publish(message = describe(error, "核对原重试请求"))
+        segmentOperations.withLock {
+            try {
+                val record = store.read(id)
+                val current = targetFor(record)
+                client(current).replayRetry(id, freshlyConfirmed)
+                publish(message = "已核对原重试请求，没有另发新的重试请求。")
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                publish(message = describe(error, "核对原重试请求"))
+            }
         }
     }
 

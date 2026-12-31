@@ -5,8 +5,12 @@ import com.pim.core.contract.AiAsrDestinationConsent
 import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.contract.NoteAsrDestinationsDto
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
+import com.pim.core.contract.NoteAsrRouteConfigDto
+import com.pim.core.contract.NoteAsrRouteConfigDtoApiResponse
+import com.pim.core.contract.NoteAsrRouteConsent
 import com.pim.core.contract.NoteAsrAttemptDto
 import com.pim.core.contract.NoteAsrSegmentDto
+import com.pim.core.contract.NoteAsrSegmentResultRequest
 import com.pim.core.contract.NoteAsrSegmentsDto
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourceDto
@@ -30,6 +34,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -256,6 +261,291 @@ class NoteAsrClientTest {
         assertFalse(stopped.canClaimWholeComplete())
     }
 
+    @Test fun unknownRetranscriptionReceiptBlocksResubmissionAndRefreshFindsTheOriginalChildTask() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        server.loseRetranscription = true
+        server.applyRetranscriptionBeforeLostReceipt = true
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+
+        try {
+            client(server).retranscribeSegment(record.taskId, 0, destination, route)
+            fail("Expected an unknown child task receipt")
+        } catch (_: IOException) { }
+        val unknown = store().read(record.taskId)
+        val pending = checkNotNull(unknown.pendingRetranscriptionFor(0))
+        assertTrue(pending.requiresVerification)
+        assertEquals(1, server.retranscriptionRequests.size)
+        try {
+            client(server).retranscribeSegment(record.taskId, 0, destination, route)
+            fail("Unknown retranscription must not submit a second request")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(1, server.retranscriptionRequests.size)
+
+        client(server).get(record.taskId)
+        val reconciled = client(server).reconcilePendingSegmentOperations(record.taskId)
+        assertNull(reconciled.pendingRetranscriptionFor(0))
+        assertEquals(pending.retryId, reconciled.segments.single { it.index == 0 }.retranscriptionTaskId)
+        assertEquals(pending.retryId, server.retranscriptionRequests.single().retryId)
+    }
+
+    @Test fun unknownRetranscriptionDoesNotBlockAnotherSegmentAndUsesFreshTaskRevision() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[1] = server.segment(1).copy(status = "Succeeded", awaitingExplicitRetranscription = true)
+        client(server).segments(record.taskId)
+        server.loseRetranscription = true
+        server.applyRetranscriptionBeforeLostReceipt = true
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+
+        try {
+            client(server).retranscribeSegment(record.taskId, 0, destination, route)
+            fail("Expected the first child-task receipt to be unknown")
+        } catch (_: IOException) { }
+
+        val first = checkNotNull(store().read(record.taskId).pendingRetranscriptionFor(0))
+        assertTrue(first.requiresVerification)
+        try {
+            client(server).retranscribeSegment(record.taskId, 0, destination, route)
+            fail("The same segment must remain fenced while its original child task is running")
+        } catch (_: IllegalArgumentException) { }
+
+        client(server).retranscribeSegment(record.taskId, 1, destination, route)
+
+        val requests = server.retranscriptionRequests
+        assertEquals(2, requests.size)
+        assertEquals(first.expectedRevision, requests[0].expectedRevision)
+        assertEquals("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", requests[1].expectedRevision)
+        assertEquals(first.retryId, store().read(record.taskId).segments.single { it.index == 0 }.retranscriptionTaskId)
+        assertEquals(requests[1].retryId, store().read(record.taskId).segments.single { it.index == 1 }.retranscriptionTaskId)
+        assertNull(store().read(record.taskId).pendingRetranscriptionFor(0))
+        assertNull(store().read(record.taskId).pendingRetranscriptionFor(1))
+    }
+
+    @Test fun unknownTranscriptChoiceReplaysOnlyTheSameRevisionFencedOperationId() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        val pendingSegment = server.segment(0).copy(
+            pendingTranscript = "新转写文字",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "result-identity-1",
+        )
+        server.segmentOverrides[0] = pendingSegment
+        client(server).segments(record.taskId)
+        val displayedFence = displayedTranscriptFence(record.taskId, 0)
+        server.loseTranscriptResult = true
+        server.applyTranscriptResultBeforeLostReceipt = true
+
+        try {
+            client(server).resolveTranscriptResult(
+                record.taskId, 0, "new", displayedFence.first, displayedFence.second,
+            )
+            fail("Expected an unknown result-choice receipt")
+        } catch (_: IOException) { }
+        val pending = checkNotNull(store().read(record.taskId).pendingTranscriptResult)
+        assertTrue(pending.requiresVerification)
+        assertEquals("new", pending.choice)
+        try {
+            client(server).resolveTranscriptResult(
+                record.taskId, 0, "current", displayedFence.first, displayedFence.second,
+            )
+            fail("Unknown receipt must fence out a different choice")
+        } catch (_: IllegalArgumentException) { }
+
+        client(server).replayTranscriptResult(record.taskId)
+        assertEquals(2, server.transcriptResultRequests.size)
+        assertEquals(server.transcriptResultRequests[0].operationId, server.transcriptResultRequests[1].operationId)
+        assertEquals(server.transcriptResultRequests[0].expectedRevision, server.transcriptResultRequests[1].expectedRevision)
+        assertEquals("new", server.transcriptResultRequests[1].choice)
+        val adopted = store().read(record.taskId).segments.single { it.index == 0 }
+        assertEquals("新转写文字", adopted.transcript)
+        assertNull(adopted.pendingTranscript)
+        assertNull(store().read(record.taskId).pendingTranscriptResult)
+    }
+
+    @Test fun unknownKeepCurrentChoiceReplaysItsOperationWithoutReplacingHandwrittenText() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "用户校订后的当前文字",
+            pendingTranscript = "模型新结果",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "result-identity-keep-current",
+        )
+        client(server).segments(record.taskId)
+        val displayedFence = displayedTranscriptFence(record.taskId, 0)
+        server.loseTranscriptResult = true
+        server.applyTranscriptResultBeforeLostReceipt = true
+
+        try {
+            client(server).resolveTranscriptResult(
+                record.taskId, 0, "current", displayedFence.first, displayedFence.second,
+            )
+            fail("Expected the keep-current receipt to be unknown")
+        } catch (_: IOException) { }
+        val pending = checkNotNull(store().read(record.taskId).pendingTranscriptResult)
+        assertEquals("current", pending.choice)
+
+        client(server).replayTranscriptResult(record.taskId)
+
+        assertEquals(2, server.transcriptResultRequests.size)
+        assertEquals(pending.operationId, server.transcriptResultRequests[1].operationId)
+        assertEquals(pending.expectedRevision, server.transcriptResultRequests[1].expectedRevision)
+        assertEquals("current", server.transcriptResultRequests[1].choice)
+        val restored = store().read(record.taskId).segments.single { it.index == 0 }
+        assertEquals("用户校订后的当前文字", restored.transcript)
+        assertTrue(restored.transcriptManuallyModified == true)
+        assertNull(restored.pendingTranscript)
+        assertNull(store().read(record.taskId).pendingTranscriptResult)
+    }
+
+    @Test fun refreshingAChangedRevisionDropsUnknownTranscriptChoiceBeforeItCanReplay() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            pendingTranscript = "待选择的新结果",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "result-identity-revision-fence",
+        )
+        client(server).segments(record.taskId)
+        val displayedFence = displayedTranscriptFence(record.taskId, 0)
+        server.loseTranscriptResult = true
+
+        try {
+            client(server).resolveTranscriptResult(
+                record.taskId, 0, "new", displayedFence.first, displayedFence.second,
+            )
+            fail("Expected an unknown result-choice receipt")
+        } catch (_: IOException) { }
+        assertNotNull(store().read(record.taskId).pendingTranscriptResult)
+
+        server.advanceRevision("dddddddd-dddd-4ddd-8ddd-dddddddddddd")
+        val refreshedClient = client(server)
+        refreshedClient.get(record.taskId)
+        val reconciled = refreshedClient.reconcilePendingSegmentOperations(record.taskId)
+
+        assertNull(reconciled.pendingTranscriptResult)
+        try {
+            refreshedClient.replayTranscriptResult(record.taskId)
+            fail("A result choice from a stale task revision must not be replayed")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(1, server.transcriptResultRequests.size)
+    }
+
+    @Test fun transcriptChoiceUsesTheLatestTaskRevisionAfterRefreshingSegments() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            pendingTranscript = "更新后的候选文字",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "result-identity-2",
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+        val oldRevision = checkNotNull(store().read(record.taskId).task).revision
+        server.advanceRevision("dddddddd-dddd-4ddd-8ddd-dddddddddddd")
+        client.get(record.taskId)
+        client.segments(record.taskId)
+        val currentRevision = checkNotNull(store().read(record.taskId).task).revision
+        assertNotEquals(oldRevision, currentRevision)
+
+        val currentFence = displayedTranscriptFence(record.taskId, 0)
+        client.resolveTranscriptResult(
+            record.taskId, 0, "current", currentFence.first, currentFence.second,
+        )
+
+        assertEquals(currentRevision, server.transcriptResultRequests.single().expectedRevision)
+        assertNotEquals(oldRevision, server.transcriptResultRequests.single().expectedRevision)
+    }
+
+    @Test fun staleDisplayedComparisonCannotChooseAfterCurrentTextChanges() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "初次比较时的手改文字",
+            pendingTranscript = "模型候选",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "candidate-with-stable-model-result",
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+        val displayedFence = displayedTranscriptFence(record.taskId, 0)
+
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "随后保存的手改文字",
+            pendingTranscript = "模型候选",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "candidate-with-stable-model-result",
+        )
+
+        try {
+            client.resolveTranscriptResult(
+                record.taskId, 0, "new", displayedFence.first, displayedFence.second,
+            )
+            fail("A selection from the previous candidate must be rejected")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message.orEmpty().contains("候选转写已变化"))
+        }
+        assertTrue(server.transcriptResultRequests.isEmpty())
+    }
+
+    @Test fun unknownUnappliedTranscriptChoiceCannotSwitchToTheOtherChoice() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            pendingTranscript = "模型候选",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "candidate-locked-choice",
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+        val displayedFence = displayedTranscriptFence(record.taskId, 0)
+        server.loseTranscriptResult = true
+
+        try {
+            client.resolveTranscriptResult(
+                record.taskId, 0, "new", displayedFence.first, displayedFence.second,
+            )
+            fail("Expected an unknown receipt before the server applies the choice")
+        } catch (_: IOException) { }
+
+        val pending = checkNotNull(store().read(record.taskId).pendingTranscriptResult)
+        assertTrue(pending.requiresVerification)
+        try {
+            client.resolveTranscriptResult(
+                record.taskId, 0, "current", displayedFence.first, displayedFence.second,
+            )
+            fail("An unknown choice must not be changed to another choice")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message.orEmpty().contains("回执仍待核对"))
+        }
+        assertEquals(1, server.transcriptResultRequests.size)
+        assertEquals(pending.operationId, server.transcriptResultRequests.single().operationId)
+    }
+
     @Test fun sourcePaginationDoesNotStopAtTheFirstServerPage() = runBlocking {
         val server = Server(newNoteId()).apply { sourceCount = 55 }
         val (sources, total) = client(server).sources()
@@ -362,9 +652,20 @@ class NoteAsrClientTest {
         store(), materials(), server.api, binding, "alice",
     )
 
+    private fun displayedTranscriptFence(taskId: String, segmentIndex: Int): Pair<String, String> {
+        val record = store().read(taskId)
+        val revision = checkNotNull(record.task).revision
+        val segment = checkNotNull(record.segments.firstOrNull { it.index == segmentIndex })
+        return revision to segment.transcriptCandidateIdentity()
+    }
+
     private inner class Server(private val taskId: String) {
         var loseStart = false
         var loseRetry = false
+        var loseRetranscription = false
+        var applyRetranscriptionBeforeLostReceipt = false
+        var loseTranscriptResult = false
+        var applyTranscriptResultBeforeLostReceipt = false
         var startStatus: Int? = null
         var getStatus: Int? = null
         var retryStatus: Int? = null
@@ -374,6 +675,10 @@ class NoteAsrClientTest {
         var sourceResponse: NoteAsrSourcesSnapshotDtoApiResponse? = null
         var sourceSnapshotIdForCall: ((Int) -> String)? = null
         var segmentCalls = 0
+        val retranscriptionRequests = mutableListOf<RetryNoteAsrRequest>()
+        val transcriptResultRequests = mutableListOf<NoteAsrSegmentResultRequest>()
+        private val appliedTranscriptResultOperations = mutableSetOf<String>()
+        val segmentOverrides = mutableMapOf<Int, NoteAsrSegmentDto>()
         var destinations = listOf(
             NoteAsrDestinationDto(
                 backgroundProcessingAvailable = true,
@@ -393,6 +698,10 @@ class NoteAsrClientTest {
         private var phase = "Queued"
         private var totalSegments = 3
         private var completedSegments = 0
+
+        fun advanceRevision(value: String) {
+            revision = value
+        }
 
         fun task(phase: String, totalSegments: Int, completedSegments: Int): NoteAsrTaskDto {
             this.phase = phase
@@ -459,6 +768,18 @@ class NoteAsrClientTest {
                     0, NoteAsrDestinationsDto(items = destinations, total = destinations.size),
                     "ok", "2026-10-29T00:00:00Z",
                 )
+                "getNoteAsrRouteConfig" -> NoteAsrRouteConfigDtoApiResponse(
+                    0,
+                    NoteAsrRouteConfigDto(
+                        cloudConfigured = true,
+                        consentVersion = routeConsentVersion,
+                        defaultRoute = "cloud-asr",
+                        effectiveCloudRoute = "cloud-asr",
+                        revision = routeConfigRevision,
+                        updatedAt = "2026-10-29T00:00:00Z",
+                    ),
+                    "ok", "2026-10-29T00:00:00Z",
+                )
                 "getNoteAsrSources" -> {
                     sourceCalls++
                     val fixed = sourceResponse
@@ -489,7 +810,9 @@ class NoteAsrClientTest {
                     segmentCalls++
                     val offset = args!![1] as Int
                     val limit = args[2] as Int
-                    val items = (offset until minOf(offset + limit, totalSegments)).map(::segment)
+                    val items = (offset until minOf(offset + limit, totalSegments)).map { index ->
+                        segmentOverrides[index] ?: segment(index)
+                    }
                     NoteAsrSegmentsDtoApiResponse(
                         0, NoteAsrSegmentsDto(items = items, offset = offset, total = totalSegments),
                         "ok", "2026-10-29T00:00:00Z",
@@ -515,11 +838,75 @@ class NoteAsrClientTest {
                         }
                     }
                 }
+                "retranscribeNoteAsrSegment" -> {
+                    val segmentIndex = args!![1] as Int
+                    val request = args[2] as RetryNoteAsrRequest
+                    retranscriptionRequests += request
+                    if (loseRetranscription) {
+                        loseRetranscription = false
+                        if (applyRetranscriptionBeforeLostReceipt) {
+                            revision = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                            segmentOverrides[segmentIndex] = segment(segmentIndex).copy(
+                                status = "Retranscribing",
+                                retranscriptionStatus = "unknown",
+                                retranscriptionTaskId = request.retryId,
+                            )
+                        }
+                        failCall(args, IOException("synthetic lost retranscription receipt"))
+                    } else {
+                        revision = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                        segmentOverrides[segmentIndex] = segment(segmentIndex).copy(
+                            status = "Retranscribing",
+                            retranscriptionStatus = "Queued",
+                            retranscriptionTaskId = request.retryId,
+                        )
+                        NoteAsrTaskDtoApiResponse(
+                            0,
+                            dto().copy(taskId = request.retryId, sourceSegmentIndex = segmentIndex),
+                            "ok", "2026-10-29T00:00:00Z",
+                        )
+                    }
+                }
+                "resolveNoteAsrSegmentTranscript" -> {
+                    val segmentIndex = args!![1] as Int
+                    val request = args[2] as NoteAsrSegmentResultRequest
+                    transcriptResultRequests += request
+                    if (request.operationId in appliedTranscriptResultOperations) {
+                        NoteAsrTaskDtoApiResponse(0, dto(), "replayed", "2026-10-29T00:00:00Z")
+                    } else if (loseTranscriptResult) {
+                        loseTranscriptResult = false
+                        if (applyTranscriptResultBeforeLostReceipt) {
+                            val current = segmentOverrides[segmentIndex] ?: segment(segmentIndex)
+                            revision = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+                            segmentOverrides[segmentIndex] = if (request.choice == "new") current.copy(
+                                transcript = current.pendingTranscript,
+                                sentences = current.pendingSentences,
+                                pendingTranscript = null,
+                                pendingSentences = null,
+                                transcriptManuallyModified = false,
+                            ) else current.copy(pendingTranscript = null, pendingSentences = null)
+                            appliedTranscriptResultOperations += request.operationId
+                        }
+                        failCall(args, IOException("synthetic lost result-choice receipt"))
+                    } else {
+                        val current = segmentOverrides[segmentIndex] ?: segment(segmentIndex)
+                        revision = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+                        segmentOverrides[segmentIndex] = if (request.choice == "new") current.copy(
+                            transcript = current.pendingTranscript,
+                            sentences = current.pendingSentences,
+                            pendingTranscript = null,
+                            pendingSentences = null,
+                            transcriptManuallyModified = false,
+                        ) else current.copy(pendingTranscript = null, pendingSentences = null)
+                        appliedTranscriptResultOperations += request.operationId
+                        NoteAsrTaskDtoApiResponse(0, dto(), "ok", "2026-10-29T00:00:00Z")
+                    }
+                }
                 else -> error("Unexpected operation ${method.name}")
             }
         } as ApiService
 
-        private fun segment(index: Int): NoteAsrSegmentDto {
+        fun segment(index: Int): NoteAsrSegmentDto {
             val status = when {
                 index == 0 -> "Succeeded"
                 index == 1 -> "Failed"

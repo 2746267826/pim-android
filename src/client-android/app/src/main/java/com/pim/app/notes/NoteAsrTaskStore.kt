@@ -256,6 +256,22 @@ class NoteAsrTaskStore(private val root: File) {
             require(validNoteId(it.retryId) && validNoteId(it.expectedRevision) && it.segmentIndexes.isNotEmpty() &&
                 it.segmentIndexes.size <= 5_000 && it.segmentIndexes.distinct().size == it.segmentIndexes.size)
         }
+        fun validateRetranscriptionIntent(intent: NoteAsrRetranscriptionIntent) {
+            require(intent.taskId == record.taskId && intent.segmentIndex >= 0 && validNoteId(intent.retryId) &&
+                intent.retryId != record.taskId && validNoteId(intent.expectedRevision) && intent.route.confirmed &&
+                validNoteId(intent.route.configRevision) && intent.route.consentVersion.isNotBlank())
+            require((intent.route.route == "local") == (intent.destination == null))
+            intent.destination?.let(::validateDestination)
+        }
+        record.allPendingRetranscriptions().forEach(::validateRetranscriptionIntent)
+        val pendingRetranscriptions = record.allPendingRetranscriptions()
+        require(pendingRetranscriptions.size <= 5_000 &&
+            pendingRetranscriptions.map { it.segmentIndex }.distinct().size == pendingRetranscriptions.size &&
+            pendingRetranscriptions.map { it.retryId }.distinct().size == pendingRetranscriptions.size)
+        record.pendingTranscriptResult?.let {
+            require(it.segmentIndex >= 0 && validNoteId(it.operationId) && validNoteId(it.expectedRevision) &&
+                it.choice in setOf("current", "new") && it.resultIdentity.length == 64)
+        }
         require(record.updatedAtMillis >= record.createdAtMillis)
     }
 

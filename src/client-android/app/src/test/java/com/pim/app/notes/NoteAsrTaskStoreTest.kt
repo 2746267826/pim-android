@@ -11,6 +11,8 @@ import com.pim.core.contract.NoteAsrAttemptDto
 import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrSourceDto
 import com.pim.core.contract.NoteAsrTaskDto
+import com.pim.core.contract.NoteAsrRouteConsent
+import com.pim.core.contract.NoteAsrRouteConfigDto
 import com.pim.core.contract.NoteAsrTranscriptSentenceDto
 import com.pim.core.network.BoundUploadSession
 import java.io.File
@@ -236,7 +238,146 @@ class NoteAsrTaskStoreTest {
         assertEquals(sentences, record.validSentenceTimeline(valid))
         assertEquals(24_000L, record.sentencePlaybackOffset(valid, sentences[0]))
         assertEquals("小明", sentences[1].speakerLabel())
-        assertNull(record.validSentenceTimeline(valid.copy(sentences = sentences.map { it.copy(endSeconds = 4.0) })))
+        val overlap = valid.copy(
+            sentences = sentences.map { it.copy(endSeconds = 4.0) },
+            sentenceTimelineHasOverlaps = true,
+        )
+        assertEquals(overlap.sentences, record.validSentenceTimeline(overlap))
+    }
+
+    @Test fun sentenceTimelineGapsAndOverlapsRemainDiagnosticsWhileReverseStartOrderFallsBack() {
+        val store = store()
+        val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
+        store.importRemote(task(intent.taskId, "Succeeded", completedSegments = 1, completedSamples = 192_000),
+            binding, "alice", null)
+        val sentences = listOf(
+            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.8, "你好"),
+            NoteAsrTranscriptSentenceDto("sentence-b", 1, 2.5, 3.5, "世界"),
+        )
+        val segment = segment(0, "record-a", "Succeeded", "你好世界").copy(
+            samples = 3 * 16_000L,
+            recordingOffsetSamples = 16_000L,
+            sentences = sentences,
+            sentenceTimelineHasGaps = true,
+            sentenceTimelineHasOverlaps = true,
+        )
+        store.mergeSegments(intent.taskId, listOf(segment), expectedTotal = 3)
+        val record = store.read(intent.taskId)
+
+        assertEquals(sentences, record.validSentenceTimeline(segment))
+        assertEquals(listOf("句级时间存在间隙", "句级时间存在重叠"), segment.sentenceTimelineDiagnostics())
+        assertNull(record.validSentenceTimeline(segment.copy(sentences = listOf(
+            sentences[1].copy(ordinal = 0, startSeconds = 2.5),
+            sentences[0].copy(ordinal = 1, startSeconds = 1.5),
+        ))))
+    }
+
+    @Test fun retranscriptionDefaultsToTheSegmentAdoptedConfiguredTargetAndExecutionMode() {
+        val store = store()
+        val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
+        store.importRemote(task(intent.taskId, "Succeeded", completedSegments = 1, completedSamples = 192_000),
+            binding, "alice", null)
+        val config = NoteAsrRouteConfigDto(
+            cloudConfigured = true,
+            cloudModelId = null,
+            consentVersion = "consent-v2",
+            defaultRoute = "cloud-asr",
+            effectiveCloudRoute = "cloud-asr",
+            localModelId = "local-model",
+            localModelRevision = "local-revision",
+            revision = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            updatedAt = "2026-12-30T00:00:00Z",
+        )
+        val multimodal = NoteAsrDestinationDto(
+            backgroundProcessingAvailable = true,
+            displayName = "MiMo 多模态",
+            endpoint = "https://asr.example/v1/transcriptions",
+            languages = listOf("auto"),
+            model = "mimo-v2.6-flash",
+            modelId = "77777777-7777-4777-8777-777777777777",
+            modelRevision = "88888888-8888-4888-8888-888888888888",
+            presetId = "mimo-multimodal",
+            presetVersion = "1",
+        )
+        val unsupported = multimodal.copy(
+            backgroundProcessingAvailable = false,
+            modelId = "99999999-9999-4999-8999-999999999999",
+            displayName = "未启用后台处理",
+        )
+        val targets = configuredRetranscriptionTargets(config, listOf(multimodal, unsupported))
+        val record = store.read(intent.taskId)
+        val segment = segment(0, "record-a", "Succeeded", "你好").copy(
+            adoptedDestination = multimodal.asAsrConsent(),
+            adoptedExecutionMode = "batch",
+            adoptedRoute = "cloud-multimodal",
+        )
+
+        assertEquals("local", targets.first().route)
+        assertEquals(2, targets.size)
+        assertFalse(targets.any { it.destination?.modelId == unsupported.modelId })
+        assertEquals("cloud-multimodal", record.defaultRetranscriptionTarget(segment, targets)?.route)
+        assertEquals(multimodal.asAsrConsent(), record.defaultRetranscriptionTarget(segment, targets)?.destination)
+        assertEquals("batch", segment.defaultRetranscriptionExecutionMode(checkNotNull(
+            record.defaultRetranscriptionTarget(segment, targets))))
+    }
+
+    @Test fun legacySingleRetranscriptionCheckpointCoexistsWithAnotherSegmentIntent() {
+        val store = store()
+        val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
+        store.importRemote(task(intent.taskId, "Succeeded", completedSegments = 2), binding, "alice", null)
+        val first = NoteAsrRetranscriptionIntent(
+            taskId = intent.taskId,
+            segmentIndex = 0,
+            retryId = "77777777-7777-4777-8777-777777777777",
+            expectedRevision = "88888888-8888-4888-8888-888888888888",
+            destination = destination,
+            route = NoteAsrRouteConsent(
+                batchScopeConfirmed = false,
+                configRevision = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                confirmed = true,
+                consentVersion = "consent-v1",
+                executionMode = "realtime",
+                route = "cloud-asr",
+            ),
+            phase = NoteAsrIntentPhase.VerificationPending,
+            createdAtMillis = 1_001L,
+        )
+        store.update(intent.taskId) {
+            it.copy(
+                segments = listOf(
+                    segment(0, "record-a", "Succeeded", "第一段文字"),
+                    segment(1, "record-a", "Succeeded", "第二段文字"),
+                ),
+                pendingRetranscription = first,
+            )
+        }
+        val withLegacy = store.read(intent.taskId)
+        assertFalse(withLegacy.canRetranscribeSegment(withLegacy.segments[0]))
+        assertTrue(withLegacy.canRetranscribeSegment(withLegacy.segments[1]))
+
+        val second = first.copy(
+            segmentIndex = 1,
+            retryId = "99999999-9999-4999-8999-999999999999",
+            phase = NoteAsrIntentPhase.Submitting,
+        )
+        val updated = store.update(intent.taskId) { it.withPendingRetranscription(second) }
+
+        assertEquals(first.retryId, updated.pendingRetranscriptionFor(0)?.retryId)
+        assertEquals(second.retryId, updated.pendingRetranscriptionFor(1)?.retryId)
+        assertEquals(2, updated.allPendingRetranscriptions().size)
+    }
+
+    @Test fun pendingTranscriptMustBeResolvedBeforeAnotherSegmentRetranscription() {
+        val store = store()
+        val intent = store.createIntent(source, null, binding, "alice", destination, "auto")
+        store.importRemote(task(intent.taskId, "Succeeded", completedSegments = 1), binding, "alice", null)
+        val segment = segment(0, "record-a", "Succeeded", "人工校订文字").copy(
+            pendingTranscript = "新的模型结果",
+            transcriptManuallyModified = true,
+        )
+        store.update(intent.taskId) { it.copy(segments = listOf(segment)) }
+
+        assertFalse(store.read(intent.taskId).canRetranscribeSegment(segment))
     }
 
     @Test fun needsAttentionUsesChineseFailureLabelWithoutClaimingSuccess() {

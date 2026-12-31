@@ -2,7 +2,10 @@ package com.pim.app.notes
 
 import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
+import com.pim.core.contract.AiAsrDestinationConsent
+import com.pim.core.contract.NoteAsrRouteConfigDto
 import com.pim.core.contract.NoteAsrSegmentDispositionRequest
+import com.pim.core.contract.NoteAsrSegmentResultRequest
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
 import com.pim.core.contract.NoteAsrSourceDto
 import com.pim.core.contract.NoteAsrSourcesSnapshotDto
@@ -10,6 +13,7 @@ import com.pim.core.contract.NoteAsrSourcesSnapshotDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrTaskDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDtoIReadOnlyListApiResponse
+import com.pim.core.contract.NoteAsrRouteConsent
 import com.pim.core.contract.RetryNoteAsrRequest
 import com.pim.core.contract.StartNoteAsrRequest
 import com.pim.core.network.ApiService
@@ -71,6 +75,12 @@ class NoteAsrClient(
             require(destination.languages.distinct().size == destination.languages.size)
         }
         return data.items
+    }
+
+    suspend fun routeConfig(): NoteAsrRouteConfigDto {
+        val response = api.getNoteAsrRouteConfig()
+        if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
+        return response.data ?: throw IOException("服务器没有返回当前 ASR 路由配置")
     }
 
     suspend fun list(): List<NoteAsrTaskDto> {
@@ -177,13 +187,16 @@ class NoteAsrClient(
         duplicateChargeConfirmed: Boolean,
     ): NoteAsrTaskRecord {
         require(duplicateChargeConfirmed) { "重试前必须确认可能再次收费" }
-        val record = tasks.read(id)
-        require(record.binding == binding)
+        require(segmentIndexes.isNotEmpty() && segmentIndexes.size <= 5_000 &&
+            segmentIndexes.distinct().size == segmentIndexes.size)
+        val existing = tasks.read(id)
+        require(existing.binding == binding)
+        get(id)
+        val record = reconcilePendingSegmentOperations(id, segmentIndexes.toSet())
         require(record.pendingRetry?.requiresExplicitReplay() != true) {
             "已有待核对的重试请求；必须核对原请求，不能用新选择的片段覆盖"
         }
         val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
-        require(segmentIndexes.isNotEmpty() && segmentIndexes.size <= 5_000 && segmentIndexes.distinct().size == segmentIndexes.size)
         val known = record.segments.associateBy { it.index }
         require(segmentIndexes.all { index ->
             val segment = known[index]
@@ -208,32 +221,253 @@ class NoteAsrClient(
         return sendRetry(id, intent)
     }
 
-    suspend fun retranscribeSegment(id: String, segmentIndex: Int): NoteAsrTaskRecord {
-        val record = tasks.read(id)
-        require(record.binding == binding)
+    suspend fun retranscribeSegment(
+        id: String,
+        segmentIndex: Int,
+        destination: AiAsrDestinationConsent?,
+        route: NoteAsrRouteConsent,
+    ): NoteAsrTaskRecord {
+        val existing = tasks.read(id)
+        require(existing.binding == binding)
+        get(id)
+        val record = reconcilePendingSegmentOperations(id, setOf(segmentIndex))
         val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
         val segment = record.segments.firstOrNull { it.index == segmentIndex }
             ?: throw NoteAsrTaskMissingException("尚未读取这个片段")
+        val pendingForSegment = record.pendingRetranscriptionFor(segmentIndex)
+        require(pendingForSegment?.requiresVerification != true &&
+            pendingForSegment?.phase != NoteAsrIntentPhase.Accepted) {
+            "上一条单片重转结果仍待核对，请刷新原任务后再操作"
+        }
         require(record.canRetranscribeSegment(segment)) { "当前片段不能重新转写" }
-        val retryId = stableSegmentOperationId(id, segmentIndex, task.revision, "retranscribe")
+        require(route.confirmed && route.configRevision.isNotBlank() && route.consentVersion.isNotBlank())
+        require((route.route == "local") == (destination == null)) { "本机与云端目标不匹配" }
+        require(route.executionMode != "batch" || route.route == "cloud-multimodal") {
+            "Batch 仅支持 MiMo 多模态云端路由"
+        }
+        require(route.executionMode != "batch" || route.batchScopeConfirmed) {
+            "提交 Batch 前必须确认本片范围与计费方式"
+        }
+        val retryId = UUID.randomUUID().toString()
         require(retryId != id)
+        val intent = NoteAsrRetranscriptionIntent(
+            taskId = id,
+            segmentIndex = segmentIndex,
+            retryId = retryId,
+            expectedRevision = task.revision,
+            destination = destination,
+            route = route,
+            phase = NoteAsrIntentPhase.Submitting,
+            createdAtMillis = System.currentTimeMillis(),
+        )
+        tasks.update(id) {
+            it.withPendingRetranscription(intent).copy(
+                lastProblem = null,
+                updatedAtMillis = System.currentTimeMillis(),
+            )
+        }
+        return sendRetranscription(intent, record)
+    }
+
+    private suspend fun sendRetranscription(
+        intent: NoteAsrRetranscriptionIntent,
+        original: NoteAsrTaskRecord,
+    ): NoteAsrTaskRecord {
         val request = RetryNoteAsrRequest(
             acknowledgePossibleDuplicateCharge = true,
-            consent = record.destination,
-            expectedRevision = task.revision,
-            expectedUserId = record.expectedUserId,
-            retryId = retryId,
-            segmentIndexes = listOf(segmentIndex),
+            consent = intent.destination,
+            expectedRevision = intent.expectedRevision,
+            expectedUserId = original.expectedUserId,
+            retryId = intent.retryId,
+            route = intent.route,
+            segmentIndexes = listOf(intent.segmentIndex),
         )
-        val response = api.retranscribeNoteAsrSegment(id, segmentIndex, request)
-        if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
-        val child = response.data ?: throw IOException("服务器未返回重新转写任务")
-        require(child.taskId == retryId && child.sourceSegmentIndex == segmentIndex &&
-            child.noteId == record.noteId && child.versionId == record.versionId) {
-            "服务器返回的重新转写任务与原片段不一致"
+        try {
+            val response = api.retranscribeNoteAsrSegment(intent.taskId, intent.segmentIndex, request)
+            if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
+            val child = response.data ?: throw IOException("服务器未返回重新转写任务")
+            require(child.taskId == intent.retryId && child.sourceSegmentIndex == intent.segmentIndex &&
+                child.noteId == original.noteId && child.versionId == original.versionId) {
+                "服务器返回的重新转写任务与原片段不一致"
+            }
+            import(child)
+            tasks.update(intent.taskId) {
+                it.replacePendingRetranscription(intent.copy(phase = NoteAsrIntentPhase.Accepted)).copy(
+                    lastProblem = null,
+                    updatedAtMillis = System.currentTimeMillis(),
+                )
+            }
+            get(intent.taskId)
+            val refreshed = reloadSegmentPreservingCachedTranscript(
+                intent.taskId, intent.segmentIndex, original.segments,
+            )
+            return clearAcceptedRetranscriptionWhenVisible(refreshed, intent)
+        } catch (error: Exception) {
+            val phase = when {
+                error is NoteAsrRequestRejectedException -> NoteAsrIntentPhase.Rejected
+                error is HttpException && error.code() in setOf(401, 403) -> NoteAsrIntentPhase.NeedsLogin
+                error is HttpException && error.code() !in setOf(408, 429) && error.code() < 500 ->
+                    NoteAsrIntentPhase.Rejected
+                else -> NoteAsrIntentPhase.VerificationPending
+            }
+            tasks.update(intent.taskId) {
+                it.replacePendingRetranscription(intent.copy(phase = phase)).copy(
+                    lastProblem = if (phase == NoteAsrIntentPhase.VerificationPending)
+                        "请求回执未知。请刷新原任务核对子任务 ${intent.retryId}，不会再次提交。"
+                    else error.message?.takeIf(String::isNotBlank) ?: "单片重转没有开始",
+                    updatedAtMillis = System.currentTimeMillis(),
+                )
+            }
+            throw error
         }
-        import(child)
-        return reloadSegmentsPreservingCachedTranscript(id, record.segments)
+    }
+
+    private fun clearAcceptedRetranscriptionWhenVisible(
+        record: NoteAsrTaskRecord,
+        intent: NoteAsrRetranscriptionIntent,
+    ): NoteAsrTaskRecord {
+        val segment = record.segments.firstOrNull { it.index == intent.segmentIndex }
+        if (segment?.retranscriptionTaskId != intent.retryId) return record
+        return tasks.update(intent.taskId) {
+            it.removePendingRetranscription(intent.retryId).copy(updatedAtMillis = System.currentTimeMillis())
+        }
+    }
+
+    suspend fun resolveTranscriptResult(
+        id: String,
+        segmentIndex: Int,
+        choice: String,
+        displayedRevision: String,
+        displayedResultIdentity: String,
+    ): NoteAsrTaskRecord {
+        require(choice == "current" || choice == "new")
+        val existingRecord = tasks.read(id)
+        require(existingRecord.binding == binding)
+        get(id)
+        val record = reconcilePendingSegmentOperations(id, setOf(segmentIndex))
+        val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+        val segment = record.segments.firstOrNull { it.index == segmentIndex }
+            ?: throw NoteAsrTaskMissingException("尚未读取这个片段")
+        require(!segment.pendingTranscript.isNullOrBlank()) { "这个片段没有待核对的新转写" }
+        require(task.revision == displayedRevision && segment.transcriptCandidateIdentity() == displayedResultIdentity) {
+            "任务修订或候选转写已变化，请刷新后重新比较"
+        }
+        val existing = record.pendingTranscriptResult
+        require(existing?.requiresVerification != true ||
+            (existing.segmentIndex == segmentIndex && existing.choice == choice)) {
+            "上一条结果选择回执仍待核对，请先核对原任务"
+        }
+        val resultIdentity = segment.transcriptCandidateIdentity()
+        val intent = existing?.takeIf { it.phase != NoteAsrIntentPhase.Rejected }
+            ?: NoteAsrTranscriptResultIntent(
+                segmentIndex = segmentIndex,
+                operationId = UUID.randomUUID().toString(),
+                expectedRevision = task.revision,
+                resultIdentity = resultIdentity,
+                choice = choice,
+                createdAtMillis = System.currentTimeMillis(),
+            )
+        require(intent.segmentIndex == segmentIndex && intent.choice == choice &&
+            intent.expectedRevision == task.revision && intent.resultIdentity == resultIdentity) {
+            "待核对结果或任务修订已变化，请刷新后重新选择"
+        }
+        return submitTranscriptResult(id, record, intent.copy(phase = NoteAsrIntentPhase.Submitting))
+    }
+
+    suspend fun replayTranscriptResult(id: String): NoteAsrTaskRecord {
+        val record = tasks.read(id)
+        require(record.binding == binding)
+        val intent = record.pendingTranscriptResult
+            ?: throw NoteAsrTaskMissingException("没有待核对的转写结果选择")
+        require(intent.requiresVerification)
+        val segment = record.segments.firstOrNull { it.index == intent.segmentIndex }
+            ?: throw NoteAsrTaskMissingException("尚未读取这个片段")
+        val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+        require(task.revision == intent.expectedRevision &&
+            segment.transcriptCandidateIdentity() == intent.resultIdentity) {
+            "任务或待核对结果已变化，请先刷新原任务"
+        }
+        return submitTranscriptResult(id, record, intent.copy(phase = NoteAsrIntentPhase.Submitting))
+    }
+
+    private suspend fun submitTranscriptResult(
+        id: String,
+        record: NoteAsrTaskRecord,
+        intent: NoteAsrTranscriptResultIntent,
+    ): NoteAsrTaskRecord {
+        tasks.update(id) {
+            it.copy(pendingTranscriptResult = intent, lastProblem = null, updatedAtMillis = System.currentTimeMillis())
+        }
+        try {
+            val response = api.resolveNoteAsrSegmentTranscript(id, intent.segmentIndex,
+                NoteAsrSegmentResultRequest(
+                    choice = intent.choice,
+                    expectedRevision = intent.expectedRevision,
+                    expectedUserId = record.expectedUserId,
+                    operationId = intent.operationId,
+                ))
+            if (response.code != 0) throw NoteAsrRequestRejectedException(response.message)
+            val remote = response.data ?: throw IOException("服务器未返回转写结果选择回执")
+            require(remote.taskId == id && remote.noteId == record.noteId && remote.versionId == record.versionId) {
+                "服务器返回的转写结果选择与原任务不一致"
+            }
+            import(remote)
+            tasks.update(id) {
+                it.copy(pendingTranscriptResult = null, lastProblem = null, updatedAtMillis = System.currentTimeMillis())
+            }
+            return reloadSegmentPreservingCachedTranscript(id, intent.segmentIndex, record.segments)
+        } catch (error: Exception) {
+            val phase = when {
+                error is NoteAsrRequestRejectedException -> NoteAsrIntentPhase.Rejected
+                error is HttpException && error.code() in setOf(401, 403) -> NoteAsrIntentPhase.NeedsLogin
+                error is HttpException && error.code() !in setOf(408, 429) && error.code() < 500 ->
+                    NoteAsrIntentPhase.Rejected
+                else -> NoteAsrIntentPhase.VerificationPending
+            }
+            tasks.update(id) {
+                it.copy(
+                    pendingTranscriptResult = intent.copy(phase = phase),
+                    lastProblem = if (phase == NoteAsrIntentPhase.VerificationPending)
+                        "结果选择回执未知。请刷新核对这个片段，不会改用其他选择。"
+                    else error.message?.takeIf(String::isNotBlank) ?: "转写结果选择没有完成",
+                    updatedAtMillis = System.currentTimeMillis(),
+                )
+            }
+            throw error
+        }
+    }
+
+    suspend fun reconcilePendingSegmentOperations(
+        id: String,
+        additionalSegmentIndexes: Set<Int> = emptySet(),
+        segmentsAlreadyLoaded: Boolean = false,
+    ): NoteAsrTaskRecord {
+        val before = tasks.read(id)
+        require(before.binding == binding)
+        val retranscriptions = before.allPendingRetranscriptions()
+        val segmentIndexes = retranscriptions.mapTo(mutableSetOf()) { it.segmentIndex }
+        before.pendingTranscriptResult?.let { segmentIndexes += it.segmentIndex }
+        segmentIndexes += additionalSegmentIndexes
+        val current = if (segmentsAlreadyLoaded) tasks.read(id) else refreshSegmentIndexes(id, segmentIndexes)
+        val visibleRetryIds = retranscriptions.filter { intent ->
+            current.segments.firstOrNull { it.index == intent.segmentIndex }?.retranscriptionTaskId == intent.retryId
+        }.mapTo(mutableSetOf()) { it.retryId }
+        if (visibleRetryIds.isNotEmpty()) {
+            tasks.update(id) { record ->
+                visibleRetryIds.fold(record) { pending, retryId -> pending.removePendingRetranscription(retryId) }
+                    .copy(updatedAtMillis = System.currentTimeMillis())
+            }
+        }
+        val afterRetranscription = tasks.read(id)
+        val resultIntent = afterRetranscription.pendingTranscriptResult ?: return afterRetranscription
+        val resultSegment = afterRetranscription.segments.firstOrNull { it.index == resultIntent.segmentIndex }
+        val taskRevision = afterRetranscription.task?.revision
+        if (resultSegment == null || resultSegment.pendingTranscript.isNullOrBlank() ||
+            resultSegment.transcriptCandidateIdentity() != resultIntent.resultIdentity ||
+            taskRevision != resultIntent.expectedRevision) {
+            tasks.update(id) { it.copy(pendingTranscriptResult = null, updatedAtMillis = System.currentTimeMillis()) }
+        }
+        return tasks.read(id)
     }
 
     suspend fun markNoContent(id: String, segmentIndex: Int): NoteAsrTaskRecord =
@@ -252,8 +486,10 @@ class NoteAsrClient(
         action: String,
         send: suspend (String, Int, NoteAsrSegmentDispositionRequest) -> NoteAsrTaskDtoApiResponse,
     ): NoteAsrTaskRecord {
-        val record = tasks.read(id)
-        require(record.binding == binding)
+        val existingRecord = tasks.read(id)
+        require(existingRecord.binding == binding)
+        get(id)
+        val record = reconcilePendingSegmentOperations(id, setOf(segmentIndex))
         val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
         require(record.segments.any { it.index == segmentIndex }) { "尚未读取这个片段" }
         val request = NoteAsrSegmentDispositionRequest(
@@ -268,33 +504,54 @@ class NoteAsrClient(
             "服务器返回的片段处理结果与原任务不一致"
         }
         import(remote)
-        return reloadSegmentsPreservingCachedTranscript(id, record.segments)
+        return reloadSegmentPreservingCachedTranscript(id, segmentIndex, record.segments)
     }
 
-    private suspend fun reloadSegmentsPreservingCachedTranscript(
+    private suspend fun reloadSegmentPreservingCachedTranscript(
         id: String,
+        segmentIndex: Int,
         cachedSegments: List<com.pim.core.contract.NoteAsrSegmentDto>,
     ): NoteAsrTaskRecord {
-        val loaded = segments(id)
-        val cached = cachedSegments.associateBy { it.index }
-        val preserved = loaded.segments.map { incoming ->
-            val old = cached[incoming.index]
-            if (old != null && incoming.transcript == null &&
-                (incoming.isNoContentMarked() || incoming.awaitingExplicitRetranscription == true ||
-                    incoming.status.equals("Retranscribing", ignoreCase = true))) {
-                incoming.copy(
-                    transcript = old.transcript,
-                    sentences = incoming.sentences ?: old.sentences,
-                    transcriptManuallyModified = incoming.transcriptManuallyModified
-                        ?: old.transcriptManuallyModified,
-                    transcriptManuallyCleared = incoming.transcriptManuallyCleared
-                        ?: old.transcriptManuallyCleared,
-                )
-            } else incoming
-        }
-        if (preserved != loaded.segments) {
+        val loaded = refreshSegmentIndexes(id, setOf(segmentIndex))
+        val incoming = loaded.segments.firstOrNull { it.index == segmentIndex }
+            ?: throw NoteAsrTaskMissingException("服务器没有返回第 ${segmentIndex + 1} 段转写")
+        val old = cachedSegments.firstOrNull { it.index == segmentIndex }
+        val preserved = if (old != null && incoming.transcript == null &&
+            (incoming.isNoContentMarked() || incoming.awaitingExplicitRetranscription == true ||
+                incoming.status.equals("Retranscribing", ignoreCase = true))) {
+            incoming.copy(
+                transcript = old.transcript,
+                sentences = incoming.sentences ?: old.sentences,
+                transcriptManuallyModified = incoming.transcriptManuallyModified
+                    ?: old.transcriptManuallyModified,
+                transcriptManuallyCleared = incoming.transcriptManuallyCleared
+                    ?: old.transcriptManuallyCleared,
+            )
+        } else incoming
+        if (preserved != incoming) {
             val totalSegments = checkNotNull(loaded.task).totalSegments
-            tasks.mergeSegments(id, preserved, totalSegments)
+            tasks.mergeSegments(id, listOf(preserved), totalSegments)
+        }
+        return tasks.read(id)
+    }
+
+    private suspend fun refreshSegmentIndexes(id: String, segmentIndexes: Set<Int>): NoteAsrTaskRecord {
+        val record = tasks.read(id)
+        require(record.binding == binding)
+        val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+        require(segmentIndexes.all { it in 0 until task.totalSegments }) { "片段编号超出当前任务范围" }
+        val pageSize = 20
+        val pageOffsets = segmentIndexes.map { (it / pageSize) * pageSize }.distinct().sorted()
+        for (offset in pageOffsets) {
+            val response = api.getNoteAsrSegments(id, offset, pageSize)
+            val page = data(response)
+            val pageEnd = minOf(offset + pageSize, task.totalSegments)
+            require(page.offset == offset && page.total == task.totalSegments &&
+                page.items.size <= pageSize && page.items.map { it.index }.distinct().size == page.items.size &&
+                page.items.all { it.index in offset until pageEnd }) {
+                "服务器片段页与当前任务修订不匹配"
+            }
+            tasks.mergeSegments(id, page.items, task.totalSegments)
         }
         return tasks.read(id)
     }

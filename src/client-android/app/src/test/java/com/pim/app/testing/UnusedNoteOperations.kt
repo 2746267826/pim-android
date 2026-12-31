@@ -201,6 +201,10 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getNoteDerivedArtifacts(noteId: String): NoteDerivedArtifactDtoIReadOnlyListApiResponse = error("Unexpected derived artifacts")
     override suspend fun getNoteDerivedArtifact(artifactId: String): NoteDerivedArtifactDtoApiResponse = error("Unexpected derived artifact")
     override suspend fun getNoteDerivedVersion(artifactId: String, versionId: String): NoteDerivedVersionDtoApiResponse = error("Unexpected derived version")
+    override suspend fun getNativeNoteOperation(
+        noteId: String,
+        requestId: String,
+    ): NativeNoteMcpOperationStatusDtoApiResponse = error("Unexpected native-note operation lookup")
     override suspend fun saveNoteDerivedManualRevision(artifactId: String, request: SaveNoteDerivedManualRevisionRequest): NoteDerivedMutationDtoApiResponse = error("Unexpected derived manual revision")
     override suspend fun selectNoteDerivedVersion(artifactId: String, request: SelectNoteDerivedVersionRequest): NoteDerivedArtifactDtoApiResponse = error("Unexpected derived select")
     override suspend fun listRecycleBin(

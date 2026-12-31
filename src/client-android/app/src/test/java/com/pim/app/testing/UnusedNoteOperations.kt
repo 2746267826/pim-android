@@ -177,6 +177,57 @@ internal interface UnusedNoteOperations : ApiService {
         sort: String?,
         cursor: String?,
     ): NativeNoteDirectoryPageDtoApiResponse = error("Unexpected native-note directory read")
+    override suspend fun setNativeNoteMarkers(
+        noteId: String,
+        request: SetNativeNoteMarkersRequest,
+    ): NativeNoteOrganizationDtoApiResponse = error("Unexpected native-note marker update")
+    override suspend fun moveNativeNoteFolder(
+        folderId: String,
+        request: MoveNativeNoteFolderRequest,
+    ): NativeNoteFolderDtoApiResponse = error("Unexpected native-note folder move")
+    override suspend fun previewDeleteNativeNoteFolder(
+        folderId: String,
+    ): NativeNoteFolderDeletePreviewDtoApiResponse = error("Unexpected native-note folder delete preview")
+    override suspend fun previewRestoreNativeNoteFolder(
+        folderId: String,
+        expectedDeletedAt: String,
+    ): NativeNoteFolderRestorePreviewDtoApiResponse = error("Unexpected native-note folder restore preview")
+    override suspend fun restoreNativeNoteFolder(
+        folderId: String,
+        request: RestoreNativeNoteFolderRequest,
+    ): NativeNoteFolderRecycleDtoApiResponse = error("Unexpected native-note folder restore")
+    override suspend fun moveNativeNoteToFolder(
+        noteId: String,
+        request: MoveNativeNoteToFolderRequest,
+    ): NativeNoteFolderAssignmentDtoApiResponse = error("Unexpected native-note folder assignment")
+    override suspend fun setNativeNoteTags(
+        noteId: String,
+        request: SetNativeNoteTagsRequest,
+    ): NativeNoteTagAssignmentDtoApiResponse = error("Unexpected native-note tag assignment")
+    override suspend fun renameNativeNoteFolder(
+        folderId: String,
+        request: RenameNativeNoteFolderRequest,
+    ): NativeNoteFolderDtoApiResponse = error("Unexpected native-note folder rename")
+    override suspend fun renameNativeNoteTag(
+        tagId: String,
+        request: RenameNativeNoteTagRequest,
+    ): NativeNoteTagDtoApiResponse = error("Unexpected native-note tag rename")
+    override suspend fun previewRestoreNativeNoteTag(
+        tagId: String,
+        expectedDeletedAt: String,
+    ): NativeNoteTagRestorePreviewDtoApiResponse = error("Unexpected native-note tag restore preview")
+    override suspend fun recycleNativeNote(
+        noteId: String,
+        request: NativeNoteMcpRecycleRequest,
+    ): NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse =
+        error("Unexpected native-note recycle")
+    override suspend fun restoreNativeNote(
+        noteId: String,
+        request: NativeNoteMcpRecycleRequest,
+    ): NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse =
+        error("Unexpected native-note restore")
+    override suspend fun permanentlyDeleteNativeNote(noteId: String): NativeNoteDeletedItemApiResponse =
+        error("Unexpected native-note permanent delete")
     override suspend fun listNativeNoteFolders(): NativeNoteFolderDtoIReadOnlyListApiResponse =
         error("Unexpected native-note folder list")
     override suspend fun listNativeNoteFavorites(
@@ -189,6 +240,15 @@ internal interface UnusedNoteOperations : ApiService {
         error("Unexpected native-note organization read")
     override suspend fun getNativeNoteTags(noteId: String): NativeNoteTagAssignmentDtoApiResponse =
         error("Unexpected native-note tag read")
+    override suspend fun listNativeNoteTags(): NativeNoteTagDtoIReadOnlyListApiResponse =
+        error("Unexpected native-note tag list")
+    override suspend fun listNativeNotesByTag(
+        tagId: String,
+        offset: Int,
+        limit: Int,
+        sort: String?,
+        cursor: String?,
+    ): NativeNoteTagBrowsePageDtoApiResponse = error("Unexpected native-note tag browse")
     override suspend fun createNativeNoteFolder(request: CreateNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse =
         error("Unexpected native-note folder create")
     override suspend fun deleteNativeNoteFolder(

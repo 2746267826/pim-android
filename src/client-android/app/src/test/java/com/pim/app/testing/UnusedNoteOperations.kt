@@ -209,6 +209,19 @@ internal interface UnusedNoteOperations : ApiService {
         page: Int?,
         pageSize: Int?,
     ): UnifiedRecycleBinPageDtoApiResponse = error("Unexpected recycle-bin list")
+    override suspend fun getNativeNoteBulkScope(
+        request: NativeNoteBulkScopeRequest,
+    ): NativeNoteBulkScopeDtoApiResponse = error("Unexpected bulk scope lookup")
+    override suspend fun previewNativeNoteBulk(
+        request: NativeNoteBulkPreviewRequest,
+    ): NativeNoteBulkPreviewDtoApiResponse = error("Unexpected bulk preview")
+    override suspend fun executeNativeNoteBulk(
+        request: NativeNoteBulkExecuteRequest,
+    ): NativeNoteBulkReceiptDtoApiResponse = error("Unexpected bulk execution")
+    override suspend fun getNativeNoteBulkReceipt(
+        operationId: String,
+        attemptId: String,
+    ): NativeNoteBulkReceiptDtoApiResponse = error("Unexpected bulk receipt lookup")
     override suspend fun closeNativeNoteBulkAttempt(
         operationId: String,
         attemptId: String,

@@ -189,13 +189,6 @@ class NoteMaterialStore(
         if (pinnedFile.sha256 != file.sha256 || pinnedFile.sizeBytes != file.sizeBytes) {
             throw NoteMaterialIdentityMismatchException()
         }
-        val source = sources(input).singleOrNull { it.path == pinnedFile.path }
-            ?: throw NoteMaterialIdentityMismatchException()
-        val sourceContent = source.open()
-        if (sourceContent.size != pinnedFile.sizeBytes ||
-            sourceContent.open().use { materialDigest(it) } != pinnedFile.sha256) {
-            throw NoteMaterialIdentityMismatchException()
-        }
         blobs.verify(pinnedFile)
         if (pinnedFile.sha256 in referencedBlobHashes(versionId)) {
             throw IllegalStateException("共享材料仍被其他本机版本引用")

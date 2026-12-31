@@ -292,9 +292,11 @@ class RecordingFileStore(
         if (!folder.isDirectory) return 0L
         val target = File(folder, relativePath)
         if (relativePath == "manifest.json") {
+            val backup = File(target.path + ".bak")
+            if (!target.exists() && !backup.exists()) return 0L
             verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes, atomic = true)
         } else {
-            verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+            if (target.exists()) verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
             val manifest = File(folder, "manifest.json")
             if (expectedManifestSha256 != null || expectedManifestSizeBytes != null) {
                 if (manifest.isFile || File(manifest.path + ".bak").isFile) {
@@ -342,7 +344,7 @@ class RecordingFileStore(
                 if (hasUnresolvedOpusRecovery(id)) {
                     throw IOException("Unsealed Opus checkpoint or recovery PCM must be retained")
                 }
-                validateSealedOpusChunkForMaterialCleanup(id, chunk, target)
+                if (target.isFile) validateSealedOpusChunkForMaterialCleanup(id, chunk, target)
             }
             remove(target)
             remove(File(target.path + ".checkpoint.json"))

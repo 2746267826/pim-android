@@ -267,6 +267,30 @@ class NoteMaterialCleanupFullPathTest {
     }
 
     @Test
+    fun missingRecordingManifestAndChunkCanFinishAnInterruptedCleanup() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val manifestPath = "recordings/${fixture.session.id}/manifest.json"
+        val chunkPath = "recordings/${fixture.session.id}/${fixture.session.chunks.first().fileName}"
+        assertTrue(File(temp.root, manifestPath).delete())
+        assertTrue(File(temp.root, chunkPath).delete())
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+
+        val manifest = run.records.single { it.path == manifestPath }
+        val chunk = run.records.single { it.path == chunkPath }
+        assertEquals(NoteMaterialCleanupStatus.Completed, manifest.status)
+        assertEquals(NoteMaterialCleanupStatus.Completed, chunk.status)
+        assertFalse(File(temp.root, "note-material-versions/blobs/${manifest.sha256}").exists())
+        assertFalse(File(temp.root, "note-material-versions/blobs/${chunk.sha256}").exists())
+    }
+
+    @Test
     fun cloudOnlyIndexCanBeRestoredWithValidatedAssetsAfterPersistentMaterialsAreRemoved() {
         val fixture = MixedMaterialFixture.install(temp.root)
         val assets = fixture.snapshot.files.filter { it.path.startsWith("assets/") }.associate { it.path to fixture.pinnedBytes(it) }

@@ -207,6 +207,15 @@ class NoteMaterialCleanupCoordinator(
 
         val records = existing.ifEmpty { register(versionId) }
         val input = materials.read(versionId)
+        val pinnedFiles = materials.cleanupPinnedFiles(input).associateBy { it.path }
+        val identityMismatches = records.filter { record ->
+            if (record.status == NoteMaterialCleanupStatus.Completed) return@filter false
+            val pinned = pinnedFiles[record.path]
+            pinned == null || pinned.sha256 != record.sha256 || pinned.sizeBytes != record.sizeBytes
+        }
+        val protectedByIdentityMismatch = identityMismatches.flatMap { record ->
+            listOfNotNull(record.sha256, pinnedFiles[record.path]?.sha256)
+        }.toSet()
         val protectedHashes = materials.referencedBlobHashes(versionId)
 
         if (!materials.currentNoteMaterialMatches(input)) {
@@ -238,13 +247,21 @@ class NoteMaterialCleanupCoordinator(
             val attemptedAt = nowMillis()
             val recordingId = record.path.removePrefix("recordings/").substringBefore('/')
             val recording = input.recordings.firstOrNull { it.id == recordingId }
-            val protection = protectedReason(versionId, record.path)
+            val pinned = pinnedFiles[record.path]
+            val identityMismatch = record in identityMismatches
+            val identityConflict = !identityMismatch && pinned != null &&
+                pinned.sha256 in protectedByIdentityMismatch
+            val protection = when {
+                identityMismatch -> "清理台账与固定材料身份不一致，原件保留"
+                identityConflict -> "清理台账存在身份冲突，相关材料保留"
+                else -> protectedReason(versionId, record.path)
+            }
                 ?: recording?.takeIf { it.id in unsafeRecordings }
                     ?.let { "录音仍在进行或尚未安全封口，原件保留" }
                 ?: sharedBlobProtection(record.sha256, protectedHashes)
             if (protection != null) {
                 ledger.upsert(record.copy(
-                    status = NoteMaterialCleanupStatus.Blocked,
+                    status = if (identityMismatch) NoteMaterialCleanupStatus.Failed else NoteMaterialCleanupStatus.Blocked,
                     stage = NoteMaterialCleanupStage.Inspection,
                     reason = protection,
                     error = null,

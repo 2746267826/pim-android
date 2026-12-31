@@ -130,6 +130,9 @@ class NoteMaterialStore(
     internal fun currentNoteMaterialMatches(input: NoteMaterialInput): Boolean =
         notes.localMaterialBelongsTo(input.document)
 
+    internal fun cleanupPinnedFiles(input: NoteMaterialInput): List<NoteMaterialFile> =
+        synchronized(diskLock) { manifest(input).files }
+
     /** Returns every pinned hash outside [versionId]. An unreadable version fails closed. */
     fun referencedBlobHashes(versionId: String): Set<String> = synchronized(diskLock) {
         folders().filter { it.name != versionId }.flatMap { folder ->
@@ -189,7 +192,13 @@ class NoteMaterialStore(
         if (pinnedFile.sha256 != file.sha256 || pinnedFile.sizeBytes != file.sizeBytes) {
             throw NoteMaterialIdentityMismatchException()
         }
-        blobs.verify(pinnedFile)
+        val blob = blobs.file(pinnedFile.sha256)
+        if (blob.exists()) {
+            if (!blob.isFile) throw NoteMaterialIdentityMismatchException()
+            blobs.verify(pinnedFile)
+        }
+        // A retry may find both copies gone after interruption between deletion and ledger update.
+        // The source store still verifies any copy that remains before removing it.
         if (pinnedFile.sha256 in referencedBlobHashes(versionId)) {
             throw IllegalStateException("共享材料仍被其他本机版本引用")
         }
@@ -229,7 +238,6 @@ class NoteMaterialStore(
             }
             else -> throw IllegalArgumentException("Unsupported local material path: " + pinnedFile.path)
         }
-        val blob = blobs.file(pinnedFile.sha256)
         if (blob.isFile) {
             released += deleteBlob(pinnedFile.sha256)
         }

@@ -8,10 +8,12 @@ import com.pim.core.contract.NoteMaterialUploadFileDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import java.io.File
 import java.io.IOException
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -39,7 +41,10 @@ class NoteMaterialCleanupFullPathTest {
             recordingStates = { listOf(fixture.session) },
         ).run(job.versionId)
 
-        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(
+            "Unexpected cleanup records: ${run.records}",
+            run.records.all { it.status == NoteMaterialCleanupStatus.Completed },
+        )
         assertFalse(File(temp.root, "note-material-versions/" + job.versionId).exists())
         assertTrue(File(temp.root, "notes/" + fixture.note.id + "/local-index.json").isFile)
         assertTrue(NoteFileStore(File(temp.root, "notes")).entries().single().cloudOnly)
@@ -72,7 +77,10 @@ class NoteMaterialCleanupFullPathTest {
             recordingStates = { listOf(fixture.session) },
         ).run(conflict.versionId)
 
-        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(
+            "Unexpected cleanup records: ${run.records}",
+            run.records.all { it.status == NoteMaterialCleanupStatus.Completed },
+        )
         assertFalse(File(temp.root, "notes/" + fixture.note.id + "/note.json").exists())
         assertFalse(File(temp.root, "notes/" + fixture.note.id + "/assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png").exists())
         val retainedJob = jobs.read(conflict.id)
@@ -131,7 +139,10 @@ class NoteMaterialCleanupFullPathTest {
 
         states = listOf(fixture.session)
         val retried = coordinator.run(job.versionId)
-        assertTrue(retried.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(
+            "Unexpected cleanup records after sealing: ${retried.records}",
+            retried.records.all { it.status == NoteMaterialCleanupStatus.Completed },
+        )
     }
 
     @Test
@@ -161,7 +172,10 @@ class NoteMaterialCleanupFullPathTest {
 
         fixture.materials.deleteMaterialBlockedForTest = null
         val retried = coordinator.run(job.versionId)
-        assertTrue(retried.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(
+            "Unexpected cleanup records after retry: ${retried.records}",
+            retried.records.all { it.status == NoteMaterialCleanupStatus.Completed },
+        )
         assertFalse(File(temp.root, "note-material-versions/" + job.versionId).exists())
     }
 
@@ -288,6 +302,63 @@ class NoteMaterialCleanupFullPathTest {
         assertEquals(NoteMaterialCleanupStatus.Completed, chunk.status)
         assertFalse(File(temp.root, "note-material-versions/blobs/${manifest.sha256}").exists())
         assertFalse(File(temp.root, "note-material-versions/blobs/${chunk.sha256}").exists())
+    }
+
+    @Test
+    fun cleanupRetryCompletesWhenBlobWasDeletedBeforeLedgerCompletion() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val coordinator = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        )
+        coordinator.register(job.versionId)
+        val pinnedNote = fixture.snapshot.files.single { it.path == "note.json" }
+
+        fixture.materials.deleteLocalMaterialIfUnreferenced(
+            versionId = job.versionId,
+            input = fixture.input,
+            file = pinnedNote,
+            serverVersionId = job.serverUpload?.currentVersionId,
+        )
+
+        assertFalse(File(temp.root, "note-material-versions/blobs/${pinnedNote.sha256}").exists())
+        assertFalse(File(temp.root, "notes/${fixture.note.id}/note.json").exists())
+        val retried = coordinator.run(job.versionId)
+
+        assertTrue(
+            "Unexpected cleanup records after interrupted deletion: ${retried.records}",
+            retried.records.all { it.status == NoteMaterialCleanupStatus.Completed },
+        )
+        assertFalse(File(temp.root, "note-material-versions/${job.versionId}").exists())
+    }
+
+    @Test
+    fun noteManifestBackupMustMatchPinnedIdentityBeforeAtomicDelete() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val pinnedNote = fixture.snapshot.files.single { it.path == "note.json" }
+        val noteFile = File(temp.root, "notes/${fixture.note.id}/note.json")
+        val backup = File(noteFile.path + ".bak")
+        val mismatchedBytes = noteFile.readBytes() + byteArrayOf(' '.code.toByte())
+        assertTrue(noteFile.delete())
+        backup.writeBytes(mismatchedBytes)
+
+        assertThrows(NoteMaterialIdentityMismatchException::class.java) {
+            fixture.notes.deletePersistedMaterial(
+                fixture.note,
+                "note.json",
+                "server-version",
+                pinnedNote.sha256,
+                pinnedNote.sizeBytes,
+            )
+        }
+
+        assertFalse(noteFile.exists())
+        assertArrayEquals(mismatchedBytes, backup.readBytes())
+        assertFalse(File(noteFile.parentFile, "local-index.json").exists())
     }
 
     @Test

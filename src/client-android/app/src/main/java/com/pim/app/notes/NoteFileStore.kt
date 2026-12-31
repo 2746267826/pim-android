@@ -139,7 +139,6 @@ class NoteFileStore(private val root: File) {
     ): Long =
         withFileLock {
             note.validate()
-            require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，已保存材料的原件会保留" }
             val target = when {
                 path == "note.json" -> File(directory(note.id), "note.json")
                 path.startsWith("assets/") && path.split('/').size == 2 -> File(directory(note.id), path)
@@ -150,6 +149,13 @@ class NoteFileStore(private val root: File) {
                 if (target?.isFile == true) {
                     verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
                 }
+                val backup = File(target!!.path + ".bak")
+                if (backup.isFile) {
+                    verifyPinnedMaterial(backup, expectedSha256, expectedSizeBytes)
+                }
+            }
+            require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，已保存材料的原件会保留" }
+            if (path == "note.json") {
                 writeLocalIndex(note, serverVersionId)
                 deleteEditHistory(note.id)
                 val size = target?.length()?.takeIf { target.isFile } ?: 0L

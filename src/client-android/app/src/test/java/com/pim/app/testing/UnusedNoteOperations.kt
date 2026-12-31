@@ -172,6 +172,12 @@ internal interface UnusedNoteOperations : ApiService {
         sort: String?,
         cursor: String?,
     ): NativeNoteDirectoryPageDtoApiResponse = error("Unexpected native-note directory read")
+    override suspend fun listNativeNoteFavorites(
+        offset: Int,
+        limit: Int,
+        sort: String?,
+        cursor: String?,
+    ): NativeNoteDirectoryPageDtoApiResponse = error("Unexpected native-note favorites read")
     override suspend fun getNativeNoteOrganization(noteId: String): NativeNoteOrganizationDtoApiResponse =
         error("Unexpected native-note organization read")
     override suspend fun getNativeNoteTags(noteId: String): NativeNoteTagAssignmentDtoApiResponse =

@@ -164,6 +164,11 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getSystemStatus(): SystemStatusDetailDtoApiResponse = error("Unexpected system status")
     override suspend fun beginNoteMaterialUpload(request: BeginNoteMaterialUploadRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected note upload")
     override suspend fun listNativeNotes(offset: Int, limit: Int): NativeNotePageDtoApiResponse = error("Unexpected cloud note list")
+    override suspend fun listNativeNoteMcpNotes(
+        status: String?,
+        offset: Int,
+        limit: Int,
+    ): NativeNoteMcpPageDtoApiResponse = error("Unexpected native-note MCP list")
     override suspend fun listNativeNoteDirectory(
         folderId: String?,
         includeDescendants: Boolean,

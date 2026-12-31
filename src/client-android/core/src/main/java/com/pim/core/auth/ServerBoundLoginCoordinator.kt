@@ -90,6 +90,7 @@ class ServerBoundLoginCoordinator @Inject constructor(
             }
         ) {
             ServerSessionCommitResult.Committed -> {
+                serverSettingsStore.rememberLoginUsername(auth.user.username, serverIdentity)
                 onSessionSaved(checkNotNull(committedGeneration))
                 ServerBoundLoginResult.Success
             }

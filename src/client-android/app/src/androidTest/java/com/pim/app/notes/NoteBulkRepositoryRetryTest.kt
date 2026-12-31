@@ -165,10 +165,14 @@ class NoteBulkRepositoryRetryTest {
         assertNull(beforeAttemptRestart.state.value.preview)
         first.executePreview()
 
-        val executeRequest = requests.single { it.requestUrl?.encodedPath == "/api/v1/native-notes/bulk/execute" }
-        val executePayload = JSONObject(executeRequest.body.clone().readUtf8())
-        val savedOperationId = executePayload.getString("operationId")
-        val savedAttemptId = executePayload.getString("attemptId")
+        val executeRequests = requests.filter { it.requestUrl?.encodedPath == "/api/v1/native-notes/bulk/execute" }
+        assertTrue(executeRequests.isNotEmpty())
+        val executePayloads = executeRequests.map { JSONObject(it.body.clone().readUtf8()) }
+        val savedOperationId = executePayloads.first().getString("operationId")
+        val savedAttemptId = executePayloads.first().getString("attemptId")
+        // Transport retries must reuse the same operation and attempt identities.
+        assertEquals(setOf(savedOperationId), executePayloads.map { it.getString("operationId") }.toSet())
+        assertEquals(setOf(savedAttemptId), executePayloads.map { it.getString("attemptId") }.toSet())
         assertNotNull(UUID.fromString(savedOperationId))
         assertNotNull(UUID.fromString(savedAttemptId))
         assertNull(first.state.value.receipt)
@@ -181,7 +185,7 @@ class NoteBulkRepositoryRetryTest {
         assertEquals(savedOperationId, recreated.state.value.operationId)
         assertEquals(savedAttemptId, recreated.state.value.attemptId)
         assertEquals(NativeNoteBulkReceiptStatus.CLOSED, recreated.state.value.receipt?.status)
-        assertEquals(1, requests.count { it.requestUrl?.encodedPath == "/api/v1/native-notes/bulk/execute" })
+        assertEquals(executeRequests.size, requests.count { it.requestUrl?.encodedPath == "/api/v1/native-notes/bulk/execute" })
         assertEquals(1, requests.count { it.requestUrl?.encodedPath?.endsWith("/close") == true })
         assertEquals(2, receiptReads.get())
     }

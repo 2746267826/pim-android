@@ -31,12 +31,6 @@ data class GlobalSearchResultApiResponse(
 )
 
 @Serializable
-data class NativeNoteFolderPathSegmentDto(
-    val folderId: String,
-    val name: String,
-)
-
-@Serializable
 data class RecycleBinBatchReceiptDto(
     val action: String,
     val failed: Int,

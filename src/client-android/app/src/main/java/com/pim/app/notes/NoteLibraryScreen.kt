@@ -87,6 +87,10 @@ internal fun NoteLibraryScreen(
     onRefreshProcessing: (String, String, NoteUploadTarget) -> Unit = { _, _, _ -> },
     uploadHistoryRequestCount: Int = 0,
     hasHiddenUploadJobs: Boolean = false,
+    organization: NoteOrganizationState = NoteOrganizationState(),
+    noteBulk: NoteBulkState = NoteBulkState(),
+    organizationActions: NoteOrganizationActions = NoteOrganizationActions(),
+    activeRecordingNoteId: String? = null,
 ) {
     val d = PimTheme.dimensions
     val historyJobs = rememberUploadJobsForTarget(uploads, currentTarget)
@@ -96,6 +100,7 @@ internal fun NoteLibraryScreen(
     var showUploadHistory by rememberSaveable { mutableStateOf(false) }
     var uploadHistoryNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudBusyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var bulkDialogOpen by rememberSaveable { mutableStateOf(false) }
     var cloudRequestStarted by remember { mutableStateOf(false) }
     var sortByCreated by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uploadHistoryRequestCount) {
@@ -105,6 +110,21 @@ internal fun NoteLibraryScreen(
         if (cloudBusyId == null) cloudRequestStarted = false
         else if (busy) cloudRequestStarted = true
         else if (cloudRequestStarted) cloudBusyId = null
+    }
+    LaunchedEffect(bulkDialogOpen, deviceOffline) {
+        if (bulkDialogOpen && !deviceOffline && !organization.loaded && !organization.loading) {
+            organizationActions.refresh()
+        }
+    }
+    LaunchedEffect(noteBulk.operationId, noteBulk.attemptId, noteBulk.receipt?.status) {
+        if (hasUnresolvedBulkAttempt(noteBulk) ||
+            noteBulk.receipt?.status == com.pim.core.contract.NativeNoteBulkReceiptStatus.PROCESSING
+        ) {
+            bulkDialogOpen = true
+        }
+    }
+    fun openBulkManager() {
+        bulkDialogOpen = true
     }
     val entries = state.entries.filter { entry -> search.isBlank() || entry.title.contains(search, true) ||
         state.documents[entry.id]?.blocks?.any { it.string("kind") == "markdown" && it.string("text").contains(search, true) } == true }
@@ -234,9 +254,37 @@ internal fun NoteLibraryScreen(
                         onLoadMore = onNoteSearchLoadMore,
                         onRetry = onRetryNoteSearch,
                         onOpenResult = onOpenNoteSearchResult,
+                        selectionMode = noteBulk.selectionMode,
+                        selectionCount = noteBulk.selection.size,
+                        bulkResultAvailable = noteBulk.receipt != null || hasUnresolvedBulkAttempt(noteBulk),
+                        selectedIds = remember(noteBulk.selection) {
+                            noteBulk.selection.asSequence().filter { it.kind == "note" }.map { it.id }.toSet()
+                        },
+                        selectionDisabled = deviceOffline || busy || organization.operation != null || noteBulk.loading || hasUnresolvedBulkAttempt(noteBulk) ||
+                            noteBulk.receipt?.status == com.pim.core.contract.NativeNoteBulkReceiptStatus.PROCESSING,
+                        onEnterSelection = organizationActions.enterBulkSelection,
+                        onToggleSelection = { organizationActions.toggleBulkSelection("note", it) },
+                        onAddSearchScope = {
+                            organizationActions.addBulkScope("search")
+                            openBulkManager()
+                        },
+                        onOpenBulkManager = ::openBulkManager,
                         onReturnFocusHandled = onNoteSearchReturnFocus,
                     )
                 }
+            }
+            if (currentTarget != null) item(key = "note-organization") {
+                NoteOrganizationPanel(
+                    state = organization,
+                    busy = busy,
+                    actions = organizationActions,
+                    activeRecordingNoteId = activeRecordingNoteId,
+                    bulk = noteBulk,
+                    offline = deviceOffline,
+                    onBulkDialogOpenChange = { open ->
+                        if (open) openBulkManager() else bulkDialogOpen = false
+                    },
+                )
             }
             if (showCurrentNote && selectedId != null) item(key = "workspace-current-note") {
                 val title = noteDisplayTitle(state, selectedId)
@@ -582,6 +630,19 @@ internal fun NoteLibraryScreen(
             onDismiss = { showUploadHistory = false },
         )
     }
+    if (bulkDialogOpen) NoteBulkDialog(
+        state = noteBulk,
+        folders = organization.folders,
+        busy = busy || deviceOffline || noteBulk.loading || organization.loading || organization.operation != null,
+        folderLoadFailure = organization.failure,
+        onDismiss = { bulkDialogOpen = false },
+        onPreview = organizationActions.previewBulk,
+        onExecute = organizationActions.executeBulk,
+        onRefreshReceipt = organizationActions.refreshBulkReceipt,
+        onRetryFailed = organizationActions.retryFailedBulk,
+        onRenameFolder = organizationActions.renameBulkFolder,
+        onRemove = { item -> organizationActions.toggleBulkSelection(item.kind, item.id) },
+    )
 }
 
 internal fun noteDate(note: NoteDocument): String = (note.source["createdAtMillis"] as? JsonPrimitive)?.longOrNull?.let {

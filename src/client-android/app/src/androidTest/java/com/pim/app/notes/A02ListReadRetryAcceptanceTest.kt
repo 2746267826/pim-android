@@ -354,9 +354,12 @@ class A02ListReadRetryAcceptanceTest {
     }
 
     private fun scrollToRow(id: String) {
-        val list = compose.onAllNodes(hasTestTag("notes-library"))
-        if (list.fetchSemanticsNodes().isEmpty()) return
-        runCatching { list[0].performScrollToNode(hasTestTag("note-open-$id")) }
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("notes-library")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasTestTag("notes-library"))[0]
+            .performScrollToNode(hasTestTag("note-open-$id"))
+        compose.waitUntil(30_000) { rowTexts(id).isNotEmpty() }
         compose.waitForIdle()
     }
 

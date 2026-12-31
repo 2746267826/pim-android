@@ -148,6 +148,10 @@ class ContractLabelClaimTests(unittest.TestCase):
         other["title"] = "Update devices contract WO-20261230-01"
         self.assertEqual([], contract_labels.conflicts(current, {"devices"}, [other]))
 
+        current["title"] = "Fix notification consumer WO-20261230-A09"
+        other["title"] = "Update devices contract WO-20261230-A09"
+        self.assertEqual([], contract_labels.conflicts(current, {"devices"}, [other]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,9 +28,11 @@ class InkInputView(context: Context) : View(context) {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Appearance changes are dispatched to the existing view tree so the note
-        // editor can keep its Activity and in-progress input. A software-layer
-        // canvas must still be invalidated explicitly after that dispatch because
-        // its cached display list may otherwise remain empty until the next input.
+        // editor can keep its Activity and in-progress input. Recreate the software
+        // layer so a stale or empty cached canvas cannot survive the configuration
+        // change, then schedule a draw with the current strokes and gesture state.
+        setLayerType(LAYER_TYPE_NONE, null)
+        setLayerType(LAYER_TYPE_SOFTWARE, null)
         invalidate()
         postInvalidateOnAnimation()
     }

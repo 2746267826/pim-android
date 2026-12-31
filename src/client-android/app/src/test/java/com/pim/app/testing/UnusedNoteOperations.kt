@@ -51,6 +51,18 @@ internal interface UnusedNoteOperations : ApiService {
     ): TaskResponsePagedResultApiResponse = error("Unexpected paged task read")
     override suspend fun getTaskBooks(): TaskBookDtoIReadOnlyListApiResponse = error("Unexpected task-book read")
     override suspend fun createTaskBook(request: CreateTaskBookRequest): TaskBookDtoApiResponse = error("Unexpected task-book create")
+    override suspend fun createAdminUser(request: CreateUserRequest): AdminUserDtoApiResponse =
+        error("Unexpected admin user create")
+    override suspend fun getAdminUsers(): AdminUserDtoIReadOnlyListApiResponse =
+        error("Unexpected admin user list")
+    override suspend fun updateAdminUserRole(
+        id: String,
+        request: UpdateUserRoleRequest,
+    ): AdminUserDtoApiResponse = error("Unexpected admin role update")
+    override suspend fun updateAdminUserStatus(
+        id: String,
+        request: UpdateUserStatusRequest,
+    ): AdminUserDtoApiResponse = error("Unexpected admin status update")
     override suspend fun getManagedDevices(sortBy: String?): DeviceListDtoIReadOnlyListApiResponse = error("Unexpected device list")
     override suspend fun sendEndpointNotificationAction(
         deviceId: String,
@@ -152,6 +164,15 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getSystemStatus(): SystemStatusDetailDtoApiResponse = error("Unexpected system status")
     override suspend fun beginNoteMaterialUpload(request: BeginNoteMaterialUploadRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected note upload")
     override suspend fun listNativeNotes(offset: Int, limit: Int): NativeNotePageDtoApiResponse = error("Unexpected cloud note list")
+    override suspend fun createNativeNoteFolder(request: CreateNativeNoteFolderRequest): NativeNoteFolderDtoApiResponse =
+        error("Unexpected native-note folder create")
+    override suspend fun deleteNativeNoteFolder(
+        folderId: String,
+        expectedPreviewToken: String,
+    ): NativeNoteFolderRecycleDtoApiResponse = error("Unexpected native-note folder delete")
+    override suspend fun deleteNativeNoteTag(
+        tagId: String,
+    ): NativeNoteTagRecycleDtoApiResponse = error("Unexpected native-note tag delete")
     override suspend fun getCurrentNativeNoteVersion(noteId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected cloud note current read")
     override suspend fun cloneNativeNoteVersion(sourceVersionId: String, request: CloneNoteMaterialVersionRequest): NoteMaterialUploadDtoApiResponse = error("Unexpected cloud note clone")
     override suspend fun getNoteMaterialVersion(versionId: String): NoteMaterialVersionDtoApiResponse = error("Unexpected note read")
@@ -188,6 +209,10 @@ internal interface UnusedNoteOperations : ApiService {
         page: Int?,
         pageSize: Int?,
     ): UnifiedRecycleBinPageDtoApiResponse = error("Unexpected recycle-bin list")
+    override suspend fun closeNativeNoteBulkAttempt(
+        operationId: String,
+        attemptId: String,
+    ): NativeNoteBulkReceiptDtoApiResponse = error("Unexpected bulk-attempt close")
     override suspend fun restoreRecycleBin(request: UnifiedRecycleBinRestoreRequest): UnifiedRecycleBinRestoreResponseApiResponse =
         error("Unexpected recycle-bin restore")
     override suspend fun purgeRecycleBin(request: RecycleBinPurgeRequest): RecycleBinBatchReceiptDtoApiResponse =

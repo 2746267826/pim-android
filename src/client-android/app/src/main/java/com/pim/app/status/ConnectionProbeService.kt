@@ -2,7 +2,9 @@ package com.pim.app.status
 
 import com.pim.core.auth.AuthMode
 import com.pim.core.settings.PimServerEndpoints
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -32,11 +34,15 @@ class ConnectionProbeService(
     private val probeMutex = Mutex()
 
     override suspend fun probe(serverUrl: String): ConnectionProbeResult =
-        probeMutex.withLock { probeLocked(serverUrl, nativeOnly = false) }
+        withContext(Dispatchers.IO) {
+            probeMutex.withLock { probeLocked(serverUrl, nativeOnly = false) }
+        }
 
     /** Native sign-in needs the anonymous API capability check only. */
     suspend fun probeNativeServer(serverUrl: String): ConnectionProbeResult =
-        probeMutex.withLock { probeLocked(serverUrl, nativeOnly = true) }
+        withContext(Dispatchers.IO) {
+            probeMutex.withLock { probeLocked(serverUrl, nativeOnly = true) }
+        }
 
     private suspend fun probeLocked(serverUrl: String, nativeOnly: Boolean): ConnectionProbeResult {
         val progress = ProbeProgress(checkedAtUtcMillis = wallClockMillis())

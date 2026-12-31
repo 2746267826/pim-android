@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -416,12 +417,14 @@ class NativeNotesAppearanceStateTest {
         ) { "note-document must expose its lazy reading position" }.value()
 
     private fun assertInkPaper(inkId: String, colors: List<String>) {
-        val pixels = compose.onNodeWithTag("ink-paper-$inkId").captureToImage().toPixelMap()
-        fun sample(xDp: Float, yDp: Float): Int {
+        val inkPaper = compose.onNodeWithTag("ink-paper-$inkId")
+        fun capturePixels(): PixelMap = inkPaper.captureToImage().toPixelMap()
+        fun sample(pixels: PixelMap, xDp: Float, yDp: Float): Int {
             val x = ((xDp / 320f) * pixels.width).toInt().coerceIn(0, pixels.width - 1)
             val y = ((yDp / 240f) * pixels.height).toInt().coerceIn(0, pixels.height - 1)
             return pixels[x, y].toArgb()
         }
+        val paperPixels = capturePixels()
         // The bottom-right corner holds the resize handle, so sample the two unobstructed
         // corners plus the right and bottom edges outside every stroke and the handle.
         listOf(
@@ -434,19 +437,25 @@ class NativeNotesAppearanceStateTest {
             assertEquals(
                 "handwritten paper at ${x}dp,${y}dp must stay #FFFFFFFF",
                 0xFFFFFFFF.toInt(),
-                sample(x, y),
+                sample(paperPixels, x, y),
             )
         }
+        var latestStrokeSamples = emptyList<Int>()
         compose.waitUntil(15_000) {
-            colors.indices.all { index ->
-                sample(160f, 40f + index * 50f) == inkColorInt(colors[index])
+            val pixels = capturePixels()
+            latestStrokeSamples = colors.indices.map { index ->
+                sample(pixels, 160f, 40f + index * 50f)
+            }
+            latestStrokeSamples.indices.all { index ->
+                latestStrokeSamples[index] == inkColorInt(colors[index])
             }
         }
+        val savedStrokePixels = capturePixels()
         colors.forEachIndexed { index, color ->
             assertEquals(
                 "saved stroke color $index",
                 inkColorInt(color),
-                sample(160f, 40f + index * 50f),
+                sample(savedStrokePixels, 160f, 40f + index * 50f),
             )
         }
     }

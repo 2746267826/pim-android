@@ -1239,17 +1239,25 @@ class SettingsServerMutationTest {
 
     @Test
     fun initializationDoesNotDuplicateVisibleScreenProbe() {
-        var probeAttempts = 0
+        val probeAttempts = AtomicInteger(0)
+        val probeStarted = CountDownLatch(1)
         val fixture = fixture(
             probeFailure = IllegalStateException("stop after counting"),
-            onProbeStarted = { probeAttempts++ }
+            onProbeStarted = {
+                probeAttempts.incrementAndGet()
+                probeStarted.countDown()
+            }
         )
 
-        assertEquals(0, probeAttempts)
+        assertEquals(0, probeAttempts.get())
 
         fixture.viewModel.refresh()
 
-        assertEquals(1, probeAttempts)
+        assertTrue(
+            "explicit settings refresh should start its connection probe",
+            probeStarted.await(10, TimeUnit.SECONDS)
+        )
+        assertEquals(1, probeAttempts.get())
     }
 
     @Test

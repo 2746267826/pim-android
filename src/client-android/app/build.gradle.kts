@@ -187,7 +187,7 @@ android {
         buildConfigField("String", "FCM_APPLICATION_ID", buildConfigString(fcmApplicationId))
         buildConfigField("String", "FCM_SENDER_ID", buildConfigString(fcmSenderId))
         buildConfigField("String", "FCM_PROJECT_ID", buildConfigString(fcmProjectId))
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.pim.app.PimAndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments["room.schemaLocation"] = "$projectDir/schemas"

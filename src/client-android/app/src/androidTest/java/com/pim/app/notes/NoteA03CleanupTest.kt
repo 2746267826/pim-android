@@ -258,6 +258,9 @@ class NoteA03CleanupTest {
             }
         }
 
+        compose.onNodeWithTag("notes-library").performScrollToNode(
+            hasTestTag("note-list-status-toggle-${first.id}"),
+        )
         compose.onNodeWithTag("note-upload-notice-${first.id}", useUnmergedTree = true)
             .assertTextContains("上传未完成", substring = true)
         compose.onNodeWithTag("note-upload-issue-${first.id}", useUnmergedTree = true)

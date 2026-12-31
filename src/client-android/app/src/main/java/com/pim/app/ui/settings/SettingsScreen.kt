@@ -29,13 +29,10 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,7 +62,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,6 +84,9 @@ import com.pim.app.status.PolicyTransitionDisplay
 import com.pim.app.status.StatusDisplayText
 import com.pim.app.status.StatusPermissionNavigator
 import com.pim.app.ui.components.PimSection
+import com.pim.app.ui.account.AccountAccessPanel
+import com.pim.app.ui.account.AccountAccessUiState
+import com.pim.app.ui.account.AccountAccessViewModel
 import com.pim.app.ui.permissions.DND_ACCESS_ISSUE_CODE
 import com.pim.app.ui.permissions.permissionSettingRows
 import com.pim.app.ui.status.StatusCenterScreen
@@ -154,19 +153,19 @@ fun SettingsScreen(
     initialNotificationOpenAttempt: Int = 0,
     onOpenNotification: (com.pim.core.contract.NotificationDto) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    accountAccessViewModel: AccountAccessViewModel = hiltViewModel(),
     keepAliveViewModel: KeepAliveViewModel = hiltViewModel(),
     eventMuteViewModel: EventMuteViewModel = hiltViewModel(),
     storageViewModel: NoteStorageViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val accountAccessState by accountAccessViewModel.state.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val keepAliveState by keepAliveViewModel.sectionState.collectAsStateWithLifecycle()
     val guidanceState by keepAliveViewModel.guidanceState.collectAsStateWithLifecycle()
     val eventMuteState by eventMuteViewModel.sectionState.collectAsStateWithLifecycle()
     var failedPermissionIssue by rememberSaveable { mutableStateOf<String?>(null) }
     var showGuidance by rememberSaveable { mutableStateOf(false) }
-    var username by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var openPolicyHistoryOnDiagnostics by rememberSaveable { mutableStateOf(false) }
@@ -243,6 +242,10 @@ fun SettingsScreen(
             }
             kotlinx.coroutines.delay(delayMs)
         }
+    }
+
+    LaunchedEffect(accountAccessState.serverAddress) {
+        viewModel.refreshConfirmedServerAddress()
     }
 
     DisposableEffect(lifecycleOwner, viewModel, keepAliveViewModel) {
@@ -356,6 +359,7 @@ fun SettingsScreen(
     if (page == SettingsPage.Home) {
         SettingsHomeList(
             state = state,
+            accountAccessState = accountAccessState,
             appearance = appearance,
             keepAliveState = keepAliveState,
             eventMuteState = eventMuteState,
@@ -422,91 +426,12 @@ fun SettingsScreen(
             modifier = Modifier.testTag("settings-detail-title"),
         )
 
-        if (page == SettingsPage.AccountServer) PimSection("API 地址") {
-            OutlinedTextField(
-                value = state.apiAddress,
-                onValueChange = viewModel::updateApiAddress,
-                modifier = Modifier.fillMaxWidth().testTag("settings-api-address-field"),
-                label = { Text("API 地址") },
-                placeholder = { Text("https://pim.example.com/api/v1/") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
-            )
-            if (state.apiWarnings.contains("real-device-localhost")) {
-                Text(
-                    text = "真机上的 127.0.0.1 指向手机本机，通常无法连接你的服务器。",
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-            if (state.apiWarnings.contains("cleartext-http")) {
-                Text(
-                    text = "当前使用本机或模拟器开发地址的 HTTP 连接；正式服务器必须使用 HTTPS。",
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-            state.apiError?.let { reason ->
-                Text("地址问题：${StatusDisplayText.apiReason(reason)}", color = MaterialTheme.colorScheme.error)
-            }
-            state.apiStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            Row(
+        if (page == SettingsPage.AccountServer) {
+            AccountAccessPanel(
+                viewModel = accountAccessViewModel,
+                state = accountAccessState,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(onClick = { viewModel.saveApiAddress() }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Save, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("保存")
-                }
-                OutlinedButton(onClick = viewModel::testConnection, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Sync, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("测试连接")
-                }
-            }
-        }
-
-        if (page == SettingsPage.AccountServer) PimSection("账号") {
-            if (state.isLoggedIn) {
-                Text("当前状态：已登录", color = MaterialTheme.colorScheme.primary)
-                OutlinedButton(
-                    onClick = viewModel::logout,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isBusy
-                ) {
-                    Icon(Icons.Default.Logout, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (state.isBusy) "正在退出..." else "退出登录")
-                }
-            } else {
-                Text("当前状态：未登录")
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("用户名") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("密码") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
-                )
-                Button(
-                    onClick = { viewModel.login(username, password) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isBusy && username.isNotBlank() && password.isNotBlank()
-                ) {
-                    Icon(Icons.Default.Login, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (state.isBusy) "登录中" else "登录")
-                }
-            }
-            state.loginStatus?.let { Text(it) }
+            )
         }
 
         if (page == SettingsPage.LocationCollection) PimSection("持续采集") {
@@ -810,6 +735,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHomeList(
     state: SettingsUiState,
+    accountAccessState: AccountAccessUiState,
     appearance: AppearanceMode,
     keepAliveState: KeepAliveSectionState,
     eventMuteState: EventMuteSectionState,
@@ -842,7 +768,9 @@ private fun SettingsHomeList(
                 Column(Modifier.weight(1f)) {
                     Text(page.title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        settingsEntrySummary(page, state, appearance, keepAliveState, eventMuteState, updateState),
+                        settingsEntrySummary(
+                            page, state, accountAccessState, appearance, keepAliveState, eventMuteState, updateState
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -897,6 +825,7 @@ private fun RuntimeStatusSettingsPage(
 private fun settingsEntrySummary(
     page: SettingsPage,
     state: SettingsUiState,
+    accountAccessState: AccountAccessUiState,
     appearance: AppearanceMode,
     keepAliveState: KeepAliveSectionState,
     eventMuteState: EventMuteSectionState,
@@ -918,7 +847,9 @@ private fun settingsEntrySummary(
         if (rows.isEmpty()) "查看采集所需权限" else granted.toString() + "/" + rows.size + " 项已授权"
     }
     SettingsPage.LogsDiagnostics -> if (state.verboseLoggingEnabled) "详细日志已开启" else "日志、诊断和策略历史"
-    SettingsPage.AccountServer -> if (state.isLoggedIn) "已登录 · " + state.apiAddress else state.apiAddress
+    SettingsPage.AccountServer -> if (accountAccessState.hasCurrentSession) {
+        "已登录 · " + accountAccessState.serverAddress
+    } else accountAccessState.serverAddress
     SettingsPage.AiAsr -> "当前版本尚未接入 Android 原生配置"
     SettingsPage.DataSources -> "查看 OneDrive 与 Google Drive 账号连接状态"
     SettingsPage.LocalModels -> "当前版本尚未接入本机模型与处理状态管理"

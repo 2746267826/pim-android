@@ -50,6 +50,66 @@ class NoteMaterialCleanupFullPathTest {
     }
 
     @Test
+    fun conflictReceiptAlsoCleansTheCompleteLocalVersionAndKeepsServerVersionBinding() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val uploaded = completedJob(jobs, fixture.snapshot)
+        val remoteCurrentVersionId = "22222222-2222-4222-8222-222222222222"
+        val conflict = jobs.update(uploaded.id) { job ->
+            val receipt = checkNotNull(job.serverUpload).copy(
+                phase = "Conflict",
+                hasConflict = true,
+                isCurrent = false,
+                currentVersionId = remoteCurrentVersionId,
+            )
+            job.copy(phase = NoteUploadPhase.Conflict, serverUpload = receipt)
+        }
+
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(conflict.versionId)
+
+        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertFalse(File(temp.root, "notes/" + fixture.note.id + "/note.json").exists())
+        assertFalse(File(temp.root, "notes/" + fixture.note.id + "/assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png").exists())
+        val retainedJob = jobs.read(conflict.id)
+        assertEquals(NoteUploadPhase.Conflict, retainedJob.phase)
+        assertEquals("Conflict", retainedJob.serverUpload?.phase)
+        assertEquals(remoteCurrentVersionId, retainedJob.serverUpload?.currentVersionId)
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/local-index.json").isFile)
+    }
+
+    @Test
+    fun unknownReceiptKeepsEveryLocalMaterialAndRecordsTheProtectionReason() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val uploaded = completedJob(jobs, fixture.snapshot)
+        val unknown = jobs.update(uploaded.id) { job ->
+            job.copy(
+                phase = NoteUploadPhase.WaitingForNetwork,
+                serverUpload = checkNotNull(job.serverUpload).copy(phase = "Uploading"),
+            )
+        }
+
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(unknown.versionId)
+
+        assertTrue(run.records.isNotEmpty())
+        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Blocked })
+        assertTrue(run.records.all { it.reason?.contains("只有完整上传回执可以清理") == true })
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/note.json").isFile)
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png").isFile)
+        assertTrue(File(temp.root, "recordings/" + fixture.session.id + "/" + fixture.session.chunks.first().fileName).isFile)
+    }
+
+    @Test
     fun activeRecordingBlocksEverySourceUntilASealedRetry() {
         val fixture = MixedMaterialFixture.install(temp.root)
         val jobs = NoteUploadStore.at(temp.root)
@@ -145,6 +205,34 @@ class NoteMaterialCleanupFullPathTest {
         assertTrue(File(temp.root, "note-material-versions/blobs/" + run.records.first().sha256).isFile)
         assertTrue(File(temp.root, "notes/" + fixture.note.id + "/note.json").isFile)
         assertNotNull(NoteUploadStore.at(temp.root).read(second.id))
+    }
+
+    @Test
+    fun cleanupLedgerHashMustMatchThePinnedMaterialBeforeItsPathCanBeDeleted() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val ledger = NoteMaterialCleanupStore.at(temp.root)
+        val coordinator = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            ledger,
+            recordingStates = { listOf(fixture.session) },
+        )
+        val registered = coordinator.register(job.versionId)
+        val documentHash = fixture.snapshot.files.single { it.path == "document.md" }.sha256
+        val photoPath = "assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png"
+        ledger.replace(NoteMaterialCleanupLedger(registered.map { record ->
+            if (record.path == photoPath) record.copy(sha256 = documentHash) else record
+        }))
+
+        val run = coordinator.run(job.versionId)
+        val photo = run.records.single { it.path == photoPath }
+
+        assertEquals(NoteMaterialCleanupStatus.Failed, photo.status)
+        assertTrue(photo.reason.orEmpty().contains("身份"))
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/assets/" + MixedMaterialFixture.PHOTO_ASSET_ID + ".png").isFile)
+        assertTrue(File(temp.root, "note-material-versions/blobs/" + documentHash).isFile)
     }
 
     @Test

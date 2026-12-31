@@ -285,6 +285,13 @@ class ForegroundLocationServiceTest {
         }
         val api = object : com.pim.app.testing.UnusedNoteOperations {
             override suspend fun listNativeNoteTags() = error("Unexpected native-note tag list")
+            override suspend fun listNativeNotesByTag(
+                tagId: String,
+                offset: Int,
+                limit: Int,
+                sort: String?,
+                cursor: String?,
+            ) = error("Unexpected native-note tag browse")
             override suspend fun getTaskSegments(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
             override suspend fun getTaskTimer(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
             override suspend fun startTaskTimer(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
@@ -888,6 +895,13 @@ class ForegroundLocationServiceTest {
 
         val apiService = object : com.pim.app.testing.UnusedNoteOperations {
             override suspend fun listNativeNoteTags() = error("Unexpected native-note tag list")
+            override suspend fun listNativeNotesByTag(
+                tagId: String,
+                offset: Int,
+                limit: Int,
+                sort: String?,
+                cursor: String?,
+            ) = error("Unexpected native-note tag browse")
             override suspend fun getTaskSegments(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
             override suspend fun getTaskTimer(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
             override suspend fun startTaskTimer(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
@@ -3679,6 +3693,13 @@ class ForegroundLocationServiceTest {
 
     private class GatedApiService : com.pim.app.testing.UnusedNoteOperations {
         override suspend fun listNativeNoteTags() = error("Unexpected native-note tag list")
+        override suspend fun listNativeNotesByTag(
+            tagId: String,
+            offset: Int,
+            limit: Int,
+            sort: String?,
+            cursor: String?,
+        ) = error("Unexpected native-note tag browse")
         override suspend fun getTaskSegments(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
         override suspend fun getTaskTimer(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")
         override suspend fun startTaskTimer(id: String) = error("not mocked: 任务计时由内嵌 web 工作台使用")

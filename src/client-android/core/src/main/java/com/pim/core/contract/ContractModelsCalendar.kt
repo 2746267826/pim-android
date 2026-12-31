@@ -191,6 +191,7 @@ data class EventResponse(
     val calendarId: String,
     val categories: List<String>? = null,
     val clientOperationId: String? = null,
+    val createdAt: String? = null,
     val description: String? = null,
     val descriptionFormat: String? = null,
     val displayLocalEnd: String? = null,
@@ -514,6 +515,7 @@ data class TaskExecutionSegmentResponseIReadOnlyListApiResponse(
 @Serializable
 data class TaskResponse(
     val calendarId: String? = null,
+    val createdAt: String? = null,
     val description: String? = null,
     val dtStart: String? = null,
     val due: String? = null,
@@ -530,6 +532,7 @@ data class TaskResponse(
     val taskBookId: String? = null,
     val title: String,
     val uid: String,
+    val updatedAt: String? = null,
 )
 
 @Serializable

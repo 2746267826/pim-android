@@ -697,6 +697,11 @@
             "nullable": true,
             "type": "string"
           },
+          "createdAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "description": {
             "nullable": true,
             "type": "string"
@@ -1845,6 +1850,11 @@
             "nullable": true,
             "type": "string"
           },
+          "createdAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "description": {
             "nullable": true,
             "type": "string"
@@ -1910,6 +1920,11 @@
             "type": "string"
           },
           "uid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "nullable": true,
             "type": "string"
           }
         },

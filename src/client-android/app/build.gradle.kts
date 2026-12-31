@@ -380,9 +380,7 @@ if (System.getenv("GITHUB_ACTIONS") == "true") {
             }
         }
     }
-    tasks.matching {
-        it.name == "installDebug" || it.name == "installDebugAndroidTest"
-    }.configureEach {
+    tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
         dependsOn(uninstallStaleCiDebugPackages)
     }
 }

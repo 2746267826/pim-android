@@ -199,10 +199,11 @@ class NoteMaterialCleanupFullPathTest {
     }
 
     @Test
-    fun duplicateBlobReferenceProtectsTheFirstVersionUntilTheOtherManifestDisappears() {
+    fun sharedMaterialsStayBlockedWhileUniqueMaterialsCleanAndRetryAfterReferenceDisappears() {
         val fixture = MixedMaterialFixture.install(temp.root)
         val secondInput = fixture.materials.create(fixture.note.nextRevision(), listOf(fixture.session))
         fixture.materials.prepare(secondInput.id)
+        val secondHashes = fixture.materials.uploadSnapshot(secondInput.id).files.map { it.sha256 }.toSet()
         val jobs = NoteUploadStore.at(temp.root)
         val first = completedJob(jobs, fixture.snapshot)
         val second = completedJob(jobs, fixture.materials.uploadSnapshot(secondInput.id))
@@ -215,10 +216,23 @@ class NoteMaterialCleanupFullPathTest {
 
         val run = coordinator.run(first.versionId)
         assertTrue(run.retryable)
-        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Blocked })
-        assertTrue(File(temp.root, "note-material-versions/blobs/" + run.records.first().sha256).isFile)
-        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/note.json").isFile)
+        val shared = run.records.filter { it.sha256 in secondHashes }
+        val unique = run.records.filterNot { it.sha256 in secondHashes }
+        assertTrue("Expected shared material records", shared.isNotEmpty())
+        assertTrue("Expected unique material records", unique.isNotEmpty())
+        assertTrue(shared.all { it.status == NoteMaterialCleanupStatus.Blocked })
+        assertTrue(unique.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(shared.all { File(temp.root, "note-material-versions/blobs/" + it.sha256).isFile })
+        assertFalse(File(temp.root, "notes/" + fixture.note.id + "/note.json").exists())
+        assertTrue(File(temp.root, "notes/" + fixture.note.id + "/local-index.json").isFile)
         assertNotNull(NoteUploadStore.at(temp.root).read(second.id))
+
+        fixture.materials.deleteVersionMetadata(second.versionId)
+        val retried = coordinator.run(first.versionId)
+        assertTrue(
+            "Unexpected cleanup records after the other version disappears: ${retried.records}",
+            retried.records.all { it.status == NoteMaterialCleanupStatus.Completed },
+        )
     }
 
     @Test
@@ -359,6 +373,58 @@ class NoteMaterialCleanupFullPathTest {
         assertFalse(noteFile.exists())
         assertArrayEquals(mismatchedBytes, backup.readBytes())
         assertFalse(File(noteFile.parentFile, "local-index.json").exists())
+    }
+
+    @Test
+    fun noteAtomicBackupMustMatchThePinnedIdentityBeforeCleanupCanRemoveIt() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val noteFile = File(temp.root, "notes/${fixture.note.id}/note.json")
+        val backup = File(noteFile.path + ".bak")
+        backup.writeBytes(byteArrayOf(' '.code.toByte()) + noteFile.readBytes())
+        assertTrue(backup.length() > 0)
+        assertTrue(noteFile.delete())
+
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+        val note = run.records.single { it.path == "note.json" }
+
+        assertEquals(NoteMaterialCleanupStatus.Failed, note.status)
+        assertTrue(note.reason.orEmpty().contains("身份"))
+        assertTrue(backup.isFile || noteFile.isFile)
+    }
+
+    @Test
+    fun retryAfterBlobRemovalBeforeLedgerCompletionFinishesThatMaterialIdempotently() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val input = fixture.materials.read(job.versionId)
+        val photo = fixture.snapshot.files.single { it.path.startsWith("assets/") }
+        fixture.materials.deleteLocalMaterialIfUnreferenced(
+            versionId = job.versionId,
+            input = input,
+            file = photo,
+            serverVersionId = job.serverUpload?.currentVersionId ?: job.serverUpload?.versionId,
+        )
+
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+        val photoRecord = run.records.single { it.path == photo.path }
+
+        assertEquals(NoteMaterialCleanupStatus.Completed, photoRecord.status)
+        assertTrue(run.records.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertFalse(File(temp.root, "notes/${fixture.note.id}/${photo.path}").exists())
+        assertFalse(File(temp.root, "note-material-versions/blobs/${photo.sha256}").exists())
     }
 
     @Test

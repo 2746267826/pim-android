@@ -37,6 +37,8 @@ internal interface UnusedNoteOperations : ApiService {
     ): CalendarLayerResponseApiResponse = error("Unexpected calendar layer read")
     override suspend fun createCalendar(request: CreateCalendarRequest): CalendarResponseApiResponse =
         error("Unexpected calendar create")
+    override suspend fun createEvent(request: CreateEventRequest): EventResponseApiResponse =
+        error("Unexpected event create")
 
     override suspend fun getTasksPaged(
         inbox: Boolean?,

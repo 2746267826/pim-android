@@ -21,6 +21,7 @@ data class BoundUploadSession(val serverIdentity: String, val ownerId: String) {
 
 internal enum class BoundUploadRoute {
     NativeNotes,
+    NativeNoteRecycleBin,
     MobileUsage,
     NativeWorkbench,
     NotificationAction,
@@ -31,6 +32,19 @@ internal enum class BoundUploadRoute {
             val path = request.url.encodedPath
             (request.method == "GET" && path == "/api/v1/native-notes") ||
                 path.startsWith("/api/v1/native-notes/")
+        }
+        NativeNoteRecycleBin -> {
+            val path = request.url.encodedPath
+            when {
+                request.method == "GET" && path == "/api/v1/recycle-bin" -> {
+                    val query = request.url
+                    query.queryParameterValues("domain") == listOf("notes") &&
+                        query.queryParameterNames.all { it in setOf("domain", "search", "page", "pageSize") }
+                }
+                request.method == "POST" && request.url.query == null ->
+                    path == "/api/v1/recycle-bin/restore" || path == "/api/v1/recycle-bin/purge"
+                else -> false
+            }
         }
         MobileUsage -> request.method == "POST" &&
             request.url.encodedPath == "/api/v1/mobile/usage/events"

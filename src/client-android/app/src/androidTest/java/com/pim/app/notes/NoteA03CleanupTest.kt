@@ -258,6 +258,9 @@ class NoteA03CleanupTest {
             }
         }
 
+        compose.onNodeWithTag("notes-library").performScrollToNode(
+            hasTestTag("note-list-status-toggle-${first.id}"),
+        )
         compose.onNodeWithTag("note-upload-notice-${first.id}", useUnmergedTree = true)
             .assertTextContains("上传未完成", substring = true)
         compose.onNodeWithTag("note-upload-issue-${first.id}", useUnmergedTree = true)
@@ -366,11 +369,13 @@ class NoteA03CleanupTest {
         val unqueued = hasText("本机材料已齐备 · 尚未加入服务器上传队列") and withinVersion
         compose.onNode(unqueued, useUnmergedTree = true).assertDoesNotExist()
         val oldVersion = hasTestTag("material-version-${older.versionId}")
+        compose.waitForIdle()
         sheet.performScrollToNode(oldVersion)
         compose.onNode(hasTestTag("note-upload-${older.id}") and hasAnyAncestor(oldVersion)).assertExists()
         compose.onNode(hasTestTag("note-upload-${original.id}") and hasAnyAncestor(oldVersion)).assertDoesNotExist()
 
         compose.runOnIdle { current = null }
+        compose.waitForIdle()
         sheet.performScrollToNode(version)
         compose.onNode(unqueued, useUnmergedTree = true).assertExists()
         compose.onNode(hasText("材料上传") and withinVersion, useUnmergedTree = true).assertDoesNotExist()

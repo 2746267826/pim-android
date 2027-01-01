@@ -1,22 +1,28 @@
 package com.pim.app.notes
 
 import android.content.Context
+
 import com.pim.app.recording.RecordingSession
 import com.pim.core.auth.TokenManager
+import com.pim.core.contract.NativeNoteDirectoryItemDto
 import com.pim.core.contract.NativeNoteSummaryDto
 import com.pim.core.contract.NoteMaterialVersionDto
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.PimServerEndpoints
-import com.pim.core.settings.ServerSettingsStore
 import com.pim.core.settings.ServerSessionCommitResult
+import com.pim.core.settings.ServerSettingsStore
+
 import dagger.hilt.android.qualifiers.ApplicationContext
+
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.time.OffsetDateTime
+
 import javax.inject.Inject
 import javax.inject.Singleton
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +60,7 @@ class CloudNoteRepository @Inject constructor(
     private val archiveRoot = File(context.noBackupFilesDir, "cloud-recording-archives")
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(CloudNotesState())
+    private var loadedBinding: BoundUploadSession? = null
     val state = mutableState.asStateFlow()
 
     fun target(): CloudNoteTarget? = runCatching {
@@ -77,6 +84,7 @@ class CloudNoteRepository @Inject constructor(
         mutex.withLock {
             val target = target()
             if (target == null) {
+                loadedBinding = null
                 mutableState.value = CloudNotesState(loaded = true, problem = "登录后可查看云端笔记")
                 return@withLock
             }
@@ -97,6 +105,7 @@ class CloudNoteRepository @Inject constructor(
                     require(data.items.size <= PAGE_SIZE && offset <= total && offset < MAX_NOTES)
                 } while (offset < total && collected.size < MAX_NOTES)
                 checkCurrent(target)
+                loadedBinding = target.binding
                 mutableState.value = CloudNotesState(loaded = true, entries = collected)
             } catch (error: CancellationException) { throw error }
             catch (error: retrofit2.HttpException) {
@@ -109,32 +118,64 @@ class CloudNoteRepository @Inject constructor(
         }
     }
 
+    fun applyMarkers(
+        expectedBinding: BoundUploadSession,
+        noteId: String,
+        isPinned: Boolean,
+        isFavorite: Boolean,
+    ) {
+        if (target()?.binding != expectedBinding || loadedBinding != expectedBinding) return
+        mutableState.value = mutableState.value.copy(
+            entries = mutableState.value.entries.map { entry ->
+                if (entry.summary.noteId != noteId) entry else entry.copy(
+                    summary = entry.summary.copy(isPinned = isPinned, isFavorite = isFavorite),
+                )
+            },
+        )
+    }
+
     suspend fun restore(noteId: String): NoteDocument = withContext(Dispatchers.IO) {
         mutex.withLock {
             val target = target() ?: throw IOException("请登录后打开云端笔记")
             val entry = state.value.entries.firstOrNull { it.summary.noteId == noteId }
                 ?: throw IOException("云端笔记已不在当前列表中，请刷新")
-            val summary = entry.summary
-            checkCurrent(target)
-            val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
-            val current = requireData(response.code, response.data, response.message)
-            require(current.upload.noteId == noteId && current.upload.versionId == summary.currentVersionId && current.upload.isCurrent) {
-                "云端版本已变化，请刷新后重试"
-            }
-            val restored = restoreVersion(current, target, summary.lastModifiedAt)
-            checkCurrent(target)
-            if (restored.third.isNotEmpty()) {
-                require(!File(archiveRoot, noteId).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
-            }
-            if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
-            store.installCloudDocument(restored.first, restored.second)
-            // The note body alone cannot prove its owner; record the restored revision so
-            // offline search and pending-edit overlays can fail closed after an identity switch.
-            runCatching {
-                searchBindings?.bind(restored.first.id, target.binding, restored.first.revision)
-            }
-            restored.first
+            restoreCurrentVersion(noteId, entry.summary.currentVersionId, entry.summary.lastModifiedAt, target)
         }
+    }
+
+    /** Restores a directory item against the version observed by its server-backed listing. */
+    suspend fun restoreDirectoryItem(item: NativeNoteDirectoryItemDto): NoteDocument = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val target = target() ?: throw IOException("请登录后打开云端笔记")
+            restoreCurrentVersion(item.noteId, item.currentVersionId, item.lastModifiedAt, target)
+        }
+    }
+
+    private suspend fun restoreCurrentVersion(
+        noteId: String,
+        expectedVersionId: String,
+        lastModifiedAt: String?,
+        target: CloudNoteTarget,
+    ): NoteDocument {
+        checkCurrent(target)
+        val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
+        val current = requireData(response.code, response.data, response.message)
+        require(current.upload.noteId == noteId && current.upload.versionId == expectedVersionId && current.upload.isCurrent) {
+            "云端版本已变化，请刷新后重试"
+        }
+        val restored = restoreVersion(current, target, lastModifiedAt)
+        checkCurrent(target)
+        if (restored.third.isNotEmpty()) {
+            require(!File(archiveRoot, noteId).exists()) { "该笔记的录音归档已存在；不会覆盖本机原件" }
+        }
+        if (restored.third.isNotEmpty()) installRecordingArchive(noteId, restored.third)
+        store.installCloudDocument(restored.first, restored.second)
+        // The note body alone cannot prove its owner; bind the restored revision so offline
+        // search and pending-edit overlays can fail closed after an identity switch.
+        runCatching {
+            searchBindings?.bind(restored.first.id, target.binding, restored.first.revision)
+        }
+        return restored.first
     }
 
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory

@@ -107,6 +107,10 @@ internal fun NativeNotesScreen(
     onRetryNoteSearch: () -> Unit = {},
     onOpenNoteSearchResult: (NoteSearchHit) -> Unit = {},
     onNoteSearchReturnFocus: (NoteSearchReturnFocus) -> Unit = {},
+    organization: NoteOrganizationState = NoteOrganizationState(),
+    noteBulk: NoteBulkState = NoteBulkState(),
+    organizationActions: NoteOrganizationActions = NoteOrganizationActions(),
+    activeRecordingNoteId: String? = null,
     workspacePreference: NoteWorkspacePreference = NoteWorkspacePreference(),
     onWorkspacePreferenceChange: (NoteWorkspacePreference) -> Unit = {},
     onRememberEditorInsertion: (String, NoteInsertion?) -> Unit = { _, _ -> },
@@ -158,6 +162,10 @@ internal fun NativeNotesScreen(
                 onRetryNoteSearch = onRetryNoteSearch,
                 onOpenNoteSearchResult = openSearchResult,
                 onNoteSearchReturnFocus = onNoteSearchReturnFocus,
+                organization = organization,
+                noteBulk = noteBulk,
+                organizationActions = organizationActions,
+                activeRecordingNoteId = activeRecordingNoteId,
             )
         }
     }

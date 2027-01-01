@@ -47,13 +47,448 @@ data class CloneNoteMaterialVersionRequest(
 
 @Serializable
 data class ConfirmNoteTaskSuggestionRequest(
+    val createSeparate: Boolean? = null,
     val expectedRevision: String,
     val requestId: String,
 )
 
 @Serializable
+data class CreateNativeNoteFolderRequest(
+    val folderId: String? = null,
+    val name: String,
+    val parentFolderId: String? = null,
+)
+
+@Serializable
 data class DismissNoteTaskSuggestionRequest(
     val expectedRevision: String,
+)
+
+@Serializable
+data class MoveNativeNoteFolderRequest(
+    val parentFolderId: String? = null,
+)
+
+@Serializable
+data class MoveNativeNoteToFolderRequest(
+    val folderId: String? = null,
+)
+
+@Serializable
+data class NativeNoteBulkExecuteRequest(
+    val action: String,
+    val attemptId: String,
+    val items: List<NativeNoteBulkItem>,
+    val operationId: String,
+    val previewToken: String,
+    val targetFolderId: String? = null,
+)
+
+@Serializable
+data class NativeNoteBulkItem(
+    val id: String,
+    val kind: String,
+    val newName: String? = null,
+)
+
+@Serializable
+data class NativeNoteBulkMemberDto(
+    val id: String,
+    val kind: String,
+    val name: String,
+    val path: List<NativeNoteFolderPathSegmentDto>,
+)
+
+@Serializable
+data class NativeNoteBulkPreviewDto(
+    val canSubmit: Boolean,
+    val folderCount: Int,
+    val items: List<NativeNoteBulkPreviewItemDto>,
+    val message: String? = null,
+    val noteCount: Int,
+    val previewToken: String,
+    val targetPath: List<NativeNoteFolderPathSegmentDto>,
+)
+
+@Serializable
+data class NativeNoteBulkPreviewDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteBulkPreviewDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteBulkPreviewItemDto(
+    val folderCount: Int,
+    val id: String,
+    val kind: String,
+    val members: List<NativeNoteBulkMemberDto>,
+    val message: String? = null,
+    val name: String,
+    val newName: String? = null,
+    val noteCount: Int,
+    val path: List<NativeNoteFolderPathSegmentDto>,
+    val status: NativeNoteBulkPreviewStatus,
+)
+
+@Serializable
+data class NativeNoteBulkPreviewRequest(
+    val action: String,
+    val items: List<NativeNoteBulkItem>,
+    val targetFolderId: String? = null,
+)
+
+/**
+ * 契约枚举 `NativeNoteBulkPreviewStatus`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NativeNoteBulkPreviewStatus {
+    @SerialName("ready")
+    READY,
+    @SerialName("unchanged")
+    UNCHANGED,
+    @SerialName("rename")
+    RENAME,
+    @SerialName("unavailable")
+    UNAVAILABLE,
+    @SerialName("recording")
+    RECORDING,
+}
+
+@Serializable
+data class NativeNoteBulkReceiptDto(
+    val attemptId: String,
+    val items: List<NativeNoteBulkResultDto>,
+    val operationId: String,
+    val recordedAt: String,
+    val status: NativeNoteBulkReceiptStatus,
+)
+
+@Serializable
+data class NativeNoteBulkReceiptDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteBulkReceiptDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+/**
+ * 契约枚举 `NativeNoteBulkReceiptStatus`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NativeNoteBulkReceiptStatus {
+    @SerialName("completed")
+    COMPLETED,
+    @SerialName("processing")
+    PROCESSING,
+    @SerialName("stale")
+    STALE,
+    @SerialName("closed")
+    CLOSED,
+}
+
+@Serializable
+data class NativeNoteBulkResultDto(
+    val id: String,
+    val kind: String,
+    val message: String? = null,
+    val status: NativeNoteBulkResultStatus,
+)
+
+/**
+ * 契约枚举 `NativeNoteBulkResultStatus`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NativeNoteBulkResultStatus {
+    @SerialName("succeeded")
+    SUCCEEDED,
+    @SerialName("unchanged")
+    UNCHANGED,
+    @SerialName("failed")
+    FAILED,
+    @SerialName("processing")
+    PROCESSING,
+}
+
+@Serializable
+data class NativeNoteBulkScopeDto(
+    val folderIds: List<String>,
+    val noteIds: List<String>,
+)
+
+@Serializable
+data class NativeNoteBulkScopeDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteBulkScopeDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteBulkScopeRequest(
+    val folderId: String? = null,
+    val includeDescendants: Boolean? = null,
+    val match: String? = null,
+    val noteFields: String? = null,
+    val q: String? = null,
+    val scope: String,
+    val tagId: String? = null,
+)
+
+@Serializable
+data class NativeNoteDeletedItem(
+    val currentVersionId: String,
+    val deletedAt: String,
+    val noteId: String,
+    val title: String,
+)
+
+@Serializable
+data class NativeNoteDeletedItemApiResponse(
+    val code: Int,
+    val data: NativeNoteDeletedItem? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteDirectoryItemDto(
+    val audio: NativeNoteRecordingSummaryDto,
+    val createdAt: String,
+    val currentVersionId: String,
+    val folderId: String? = null,
+    val folderPath: List<NativeNoteFolderPathSegmentDto>,
+    val hasConflict: Boolean,
+    val isFavorite: Boolean? = null,
+    val isPinned: Boolean? = null,
+    val lastModifiedAt: String? = null,
+    val noteId: String,
+    val processing: NativeNoteProcessingSummaryDto,
+    val tags: List<NativeNoteTagSummaryDto>? = null,
+    val title: String,
+)
+
+@Serializable
+data class NativeNoteDirectoryPageDto(
+    val folder: NativeNoteFolderDto? = null,
+    val folders: List<NativeNoteFolderDto>,
+    val items: List<NativeNoteDirectoryItemDto>,
+    val nextCursor: String? = null,
+    val offset: Int,
+    val path: List<NativeNoteFolderPathSegmentDto>,
+    val total: Int,
+)
+
+@Serializable
+data class NativeNoteDirectoryPageDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteDirectoryPageDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteFolderAssignmentDto(
+    val folderId: String? = null,
+    val folderPath: List<NativeNoteFolderPathSegmentDto>,
+    val noteId: String,
+)
+
+@Serializable
+data class NativeNoteFolderAssignmentDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteFolderAssignmentDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteFolderDeletePreviewDto(
+    val folderCount: Int,
+    val folderId: String,
+    val name: String,
+    val noteCount: Int,
+    val path: List<NativeNoteFolderPathSegmentDto>,
+    val previewToken: String,
+)
+
+@Serializable
+data class NativeNoteFolderDeletePreviewDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteFolderDeletePreviewDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteFolderDto(
+    val createdAt: String,
+    val folderId: String,
+    val name: String,
+    val parentFolderId: String? = null,
+    val updatedAt: String,
+)
+
+@Serializable
+data class NativeNoteFolderDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteFolderDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteFolderDtoIReadOnlyListApiResponse(
+    val code: Int,
+    val data: List<NativeNoteFolderDto>? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteFolderRecycleDto(
+    val changed: Boolean,
+    val deletedAt: String,
+    val folderCount: Int,
+    val folderId: String,
+    val name: String,
+    val noteCount: Int,
+    val pending: Boolean? = null,
+)
+
+@Serializable
+data class NativeNoteFolderRecycleDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteFolderRecycleDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteFolderRestorePreviewDto(
+    val folderCount: Int,
+    val folderId: String,
+    val name: String,
+    val nameWillChange: Boolean,
+    val noteCount: Int,
+    val parentMissing: Boolean,
+    val proposedName: String? = null,
+    val targetParentFolderId: String? = null,
+    val targetPath: List<NativeNoteFolderPathSegmentDto>,
+)
+
+@Serializable
+data class NativeNoteFolderRestorePreviewDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteFolderRestorePreviewDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteMcpNoteSummaryDto(
+    val conflictCount: Int,
+    val currentVersionId: String? = null,
+    val hasConflict: Boolean,
+    val noteId: String,
+    val recycledAt: String? = null,
+    val revision: String,
+    val status: String,
+    val title: String,
+    val updatedAt: String,
+    val versionCount: Int,
+)
+
+@Serializable
+data class NativeNoteMcpOperationStatusDto(
+    val noteId: String,
+    val operation: String,
+    val operationId: String,
+    val receipt: NativeNoteMcpReceiptDto,
+    val state: String,
+)
+
+@Serializable
+data class NativeNoteMcpOperationStatusDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteMcpOperationStatusDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteMcpPageDto(
+    val items: List<NativeNoteMcpNoteSummaryDto>,
+    val limit: Int,
+    val offset: Int,
+    val total: Int,
+)
+
+@Serializable
+data class NativeNoteMcpPageDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteMcpPageDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteMcpReceiptDto(
+    val at: String,
+    val errorCode: Int? = null,
+    val message: String,
+    val noteId: String,
+    val operation: String,
+    val operationId: String,
+    val replayed: Boolean,
+    val revision: String? = null,
+    val status: String,
+)
+
+@Serializable
+data class NativeNoteMcpRecycleDto(
+    val revision: String,
+    val status: String,
+    val updatedAt: String,
+)
+
+@Serializable
+data class NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDto(
+    val receipt: NativeNoteMcpReceiptDto,
+    val result: NativeNoteMcpRecycleDto? = null,
+)
+
+@Serializable
+data class NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteMcpRecycleDtoNativeNoteMcpOperationResultDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteMcpRecycleRequest(
+    val expectedRevision: String? = null,
+    val requestId: String,
+)
+
+@Serializable
+data class NativeNoteOrganizationDto(
+    val folderId: String? = null,
+    val folderPath: List<NativeNoteFolderPathSegmentDto>,
+    val isFavorite: Boolean,
+    val isPinned: Boolean,
+    val noteId: String,
+    val recordingDevice: String? = null,
+)
+
+@Serializable
+data class NativeNoteOrganizationDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteOrganizationDto? = null,
+    val message: String,
+    val timestamp: String,
 )
 
 @Serializable
@@ -103,6 +538,107 @@ data class NativeNoteSummaryDto(
     val noteId: String,
     val processing: NativeNoteProcessingSummaryDto,
     val title: String,
+)
+
+@Serializable
+data class NativeNoteTagAssignmentDto(
+    val noteId: String,
+    val tags: List<NativeNoteTagSummaryDto>,
+)
+
+@Serializable
+data class NativeNoteTagAssignmentDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteTagAssignmentDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteTagBrowsePageDto(
+    val items: List<NativeNoteDirectoryItemDto>,
+    val nextCursor: String? = null,
+    val offset: Int,
+    val tag: NativeNoteTagDto,
+    val total: Int,
+)
+
+@Serializable
+data class NativeNoteTagBrowsePageDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteTagBrowsePageDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteTagDto(
+    val createdAt: String,
+    val name: String,
+    val noteCount: Int,
+    val recycledNoteCount: Int? = null,
+    val tagId: String,
+    val updatedAt: String,
+)
+
+@Serializable
+data class NativeNoteTagDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteTagDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteTagDtoIReadOnlyListApiResponse(
+    val code: Int,
+    val data: List<NativeNoteTagDto>? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteTagRecycleDto(
+    val associatedNoteCount: Int,
+    val changed: Boolean,
+    val deletedAt: String,
+    val name: String,
+    val tagId: String,
+)
+
+@Serializable
+data class NativeNoteTagRecycleDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteTagRecycleDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteTagRestorePreviewDto(
+    val additionalAssociationCount: Int,
+    val associatedNoteCount: Int,
+    val existingTagId: String? = null,
+    val existingTagName: String? = null,
+    val name: String,
+    val recycledNoteCount: Int,
+    val remainingNoteCount: Int,
+    val requiresReuseConfirmation: Boolean,
+    val tagId: String,
+)
+
+@Serializable
+data class NativeNoteTagRestorePreviewDtoApiResponse(
+    val code: Int,
+    val data: NativeNoteTagRestorePreviewDto? = null,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+data class NativeNoteTagSummaryDto(
+    val name: String,
+    val tagId: String,
 )
 
 @Serializable
@@ -606,12 +1142,13 @@ data class NoteDerivedTaskDtoIReadOnlyListApiResponse(
 
 @Serializable
 data class NoteDerivedTaskSuggestionDraft(
+    val actionReference: String? = null,
     val description: String? = null,
     val due: String? = null,
     val end: String? = null,
     val kind: String,
     val priority: Int,
-    val sourceReference: String,
+    val sourceReference: String? = null,
     val start: String? = null,
     val timeZoneId: String? = null,
     val title: String,
@@ -647,6 +1184,8 @@ data class NoteDerivedVersionDto(
     val modelProfileId: String? = null,
     val modelRevision: String? = null,
     val observedHeadVersionId: String? = null,
+    val overviewHeadline: String? = null,
+    val overviewIntroduction: String? = null,
     val overviewModules: List<NoteDerivedOverviewModuleDto>? = null,
     val parentVersionId: String? = null,
     val planVersion: String,
@@ -920,6 +1459,7 @@ enum class NoteProcessingTaskKind {
 
 @Serializable
 data class NoteTaskSuggestionDto(
+    val actionReference: String? = null,
     val artifactId: String,
     val calendarId: String? = null,
     val confirmedAt: String? = null,
@@ -932,14 +1472,20 @@ data class NoteTaskSuggestionDto(
     val extractionId: String,
     val id: String,
     val kind: NoteTaskSuggestionKindDto,
+    val linkHistory: List<NoteTaskSuggestionLinkDto>? = null,
+    val linkedObject: NoteTaskSuggestionLinkedObjectDto? = null,
     val noteId: String,
     val ordinal: Int,
+    val possibleDuplicates: List<NoteTaskSuggestionDuplicateCandidateDto>? = null,
     val priority: Int,
+    val resolution: String? = null,
     val revision: String,
     val sourceContentSha256: String,
     val sourceGenerationTaskId: String? = null,
     val sourceInputSha256: String,
     val sourceManifestSha256: String,
+    val sourceReference: String? = null,
+    val stableItemKey: String? = null,
     val start: String? = null,
     val status: NoteTaskSuggestionStatusDto,
     val taskBookId: String? = null,
@@ -956,6 +1502,16 @@ data class NoteTaskSuggestionDtoApiResponse(
     val data: NoteTaskSuggestionDto? = null,
     val message: String,
     val timestamp: String,
+)
+
+@Serializable
+data class NoteTaskSuggestionDuplicateCandidateDto(
+    val confirmedAt: String? = null,
+    val kind: NoteTaskSuggestionKindDto,
+    val linkedObject: NoteTaskSuggestionLinkedObjectDto,
+    val resolution: String,
+    val suggestionId: String,
+    val targetId: String,
 )
 
 @Serializable
@@ -978,6 +1534,7 @@ data class NoteTaskSuggestionExtractionDto(
     val sourceContentSha256: String,
     val sourceGenerationTaskId: String? = null,
     val sourceInputSha256: String,
+    val sourceKind: NoteTaskSuggestionSourceKindDto? = null,
     val sourceManifestSha256: String,
     val startedAt: String? = null,
     val status: NoteTaskSuggestionExtractionStatusDto,
@@ -1021,6 +1578,33 @@ enum class NoteTaskSuggestionKindDto {
 }
 
 @Serializable
+data class NoteTaskSuggestionLinkDto(
+    val isCurrent: Boolean,
+    val kind: NoteTaskSuggestionKindDto,
+    val linkedAt: String,
+    val replacedAt: String? = null,
+    val resolution: String,
+    val targetId: String,
+)
+
+@Serializable
+data class NoteTaskSuggestionLinkedObjectDto(
+    val calendarId: String? = null,
+    val completedAt: String? = null,
+    val description: String? = null,
+    val due: String? = null,
+    val end: String? = null,
+    val isAllDay: Boolean? = null,
+    val location: String? = null,
+    val priority: Int? = null,
+    val start: String? = null,
+    val state: NoteTaskSuggestionObjectStateDto,
+    val taskBookId: String? = null,
+    val timeZoneId: String? = null,
+    val title: String? = null,
+)
+
+@Serializable
 data class NoteTaskSuggestionListDto(
     val items: List<NoteTaskSuggestionDto>,
     val total: Int,
@@ -1033,6 +1617,34 @@ data class NoteTaskSuggestionListDtoApiResponse(
     val message: String,
     val timestamp: String,
 )
+
+/**
+ * 契约枚举 `NoteTaskSuggestionObjectStateDto`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NoteTaskSuggestionObjectStateDto {
+    @SerialName("Active")
+    ACTIVE,
+    @SerialName("Completed")
+    COMPLETED,
+    @SerialName("Cancelled")
+    CANCELLED,
+    @SerialName("Deleted")
+    DELETED,
+    @SerialName("Missing")
+    MISSING,
+}
+
+/**
+ * 契约枚举 `NoteTaskSuggestionSourceKindDto`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
+ */
+@Serializable
+enum class NoteTaskSuggestionSourceKindDto {
+    @SerialName("TextModel")
+    TEXTMODEL,
+    @SerialName("DerivedRecommendations")
+    DERIVEDRECOMMENDATIONS,
+}
 
 /**
  * 契约枚举 `NoteTaskSuggestionStatusDto`：wire 值由 `@SerialName` 固定，写错取值编译期就不通过。
@@ -1051,6 +1663,26 @@ enum class NoteTaskSuggestionStatusDto {
 data class PromoteNoteMaterialVersionRequest(
     val expectedCurrentVersionId: String? = null,
     val operationId: String? = null,
+)
+
+@Serializable
+data class RenameNativeNoteFolderRequest(
+    val name: String,
+)
+
+@Serializable
+data class RenameNativeNoteTagRequest(
+    val expectedPreviewToken: String? = null,
+    val expectedTargetTagId: String? = null,
+    val mergeExisting: Boolean? = null,
+    val name: String,
+)
+
+@Serializable
+data class RestoreNativeNoteFolderRequest(
+    val confirmRootFallback: Boolean? = null,
+    val expectedDeletedAt: String,
+    val expectedRestoredName: String? = null,
 )
 
 @Serializable
@@ -1077,8 +1709,12 @@ data class RetryNoteDerivedTaskRequest(
 @Serializable
 data class SaveNoteDerivedManualRevisionRequest(
     val contentMarkdown: String,
+    val editSessionId: String? = null,
     val expectedHeadRevision: String,
     val expectedHeadVersionId: String? = null,
+    val overviewHeadline: String? = null,
+    val overviewIntroduction: String? = null,
+    val overviewModules: List<NoteDerivedOverviewModuleDto>? = null,
     val revisionId: String,
 )
 
@@ -1086,6 +1722,17 @@ data class SaveNoteDerivedManualRevisionRequest(
 data class SelectNoteDerivedVersionRequest(
     val expectedHeadRevision: String,
     val versionId: String,
+)
+
+@Serializable
+data class SetNativeNoteMarkersRequest(
+    val isFavorite: Boolean? = null,
+    val isPinned: Boolean? = null,
+)
+
+@Serializable
+data class SetNativeNoteTagsRequest(
+    val names: List<String>,
 )
 
 @Serializable

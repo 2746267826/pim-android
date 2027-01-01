@@ -12,9 +12,18 @@ import com.pim.app.notes.NoteUploadJob
 import com.pim.app.notes.NoteUploadStore
 import com.pim.app.recording.RecordingArchive
 import com.pim.app.recording.RecordingFileStore
+import com.pim.app.recording.ACTIVE_PLAYBACK_CACHE_LOCK_NAME
 import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.work.WorkManager
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
+import java.nio.channels.OverlappingFileLockException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import javax.inject.Inject
 import javax.inject.Singleton
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,14 +38,15 @@ private const val AUTO_CLEANUP_KEY = "note_material_auto_cleanup"
 
 internal fun cacheCategoryFor(name: String): NoteCacheCategory? = when {
     name.startsWith("note-asr-playback-") || name.startsWith("cloud-audio") -> NoteCacheCategory.Player
-    name == "note-thumbnails" || name == "thumbnails" -> NoteCacheCategory.Thumbnails
+    name == "note-thumbnails" || name == "thumbnails" || name == "cloud-note-materials" ->
+        NoteCacheCategory.Thumbnails
     name == "page-recovery" || name == "page_restore" || name == "web-page-recovery" -> NoteCacheCategory.PageRecovery
     else -> null
 }
 
 enum class NoteCacheCategory(val title: String, val description: String) {
     Player("播放器缓存", "在线播放生成的临时音频文件"),
-    Thumbnails("图片缩略图", "图片和手写预览的可再生缓存"),
+    Thumbnails("图片缩略图", "图片、手写预览和云端按需读取照片的可再生缓存"),
     PageRecovery("页面恢复", "页面恢复与临时编辑状态缓存"),
 }
 
@@ -91,16 +101,48 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
     fun autoCleanupEnabled(): Boolean = preferences.getBoolean(AUTO_CLEANUP_KEY, true)
 
     fun setAutoCleanupEnabled(enabled: Boolean) {
+        val wasEnabled = autoCleanupEnabled()
         preferences.edit().putBoolean(AUTO_CLEANUP_KEY, enabled).apply()
+        if (enabled && !wasEnabled) {
+            runCatching { jobs.load() }.getOrNull()?.jobs.orEmpty()
+                .filter { job ->
+                    job.phase in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict) &&
+                        job.serverUpload?.phase in setOf("Uploaded", "Conflict") &&
+                        runCatching { !cleanup.isCompleted(job.versionId) }.getOrDefault(true)
+                }
+                .distinctBy { it.versionId }
+                .forEach { com.pim.app.notes.enqueueNoteMaterialCleanup(workManager, it.versionId) }
+        }
     }
 
     suspend fun readState(): NoteStorageUiState = withContext(Dispatchers.IO) {
-        val records = cleanup.load().records
+        val cleanupRead = runCatching { cleanup.load() }
+        val records = cleanupRead.getOrNull()?.records.orEmpty()
         val representedVersions = records.map { it.versionId }.toSet()
         val uploadRead = runCatching { jobs.load() }
         val uploadJobs = uploadRead.getOrNull()?.jobs.orEmpty()
         val unregisteredJobs = uploadJobs.filter { it.versionId !in representedVersions }
+        val referenceStates = records.map { it.versionId }.distinct().associateWith { versionId ->
+            runCatching { materials.referencedBlobHashes(versionId) }.getOrNull()
+        }
+        val cleanupRecords = records.map { record ->
+            val job = uploadJobs.filter { it.versionId == record.versionId }
+                .maxByOrNull { it.createdAtMillis }
+            val referencedHashes = referenceStates[record.versionId]
+            record.copy(
+                serverVersionId = job?.serverUpload?.versionId ?: record.serverVersionId,
+                serverCurrentVersionId = job?.serverUpload?.currentVersionId
+                    ?: record.serverCurrentVersionId,
+                sharedReferenceStatus = referencedHashes?.let { hashes ->
+                    if (record.sha256 in hashes) "其他本机版本仍引用" else "无其他本机版本引用"
+                } ?: "引用状态未知，材料保留",
+            )
+        }
         val notices = buildList {
+            cleanupRead.exceptionOrNull()?.let { error ->
+                add("本机清理记录无法读取，清理状态未知，材料原件保留并可在存储恢复后重试：" +
+                    (error.message ?: error::class.java.simpleName))
+            }
             uploadRead.exceptionOrNull()?.let { error ->
                 add("上传队列无法读取，回执状态未知，相关本机材料保留：" + (error.message ?: error::class.java.simpleName))
             }
@@ -126,7 +168,9 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
             completedBytes = completed,
             pendingBytes = pending,
             protectedBytes = protected,
-            cleanupRecords = records.sortedWith(compareByDescending<NoteMaterialCleanupRecord> { it.lastAttemptAtMillis ?: 0L }.thenBy { it.path }),
+            cleanupRecords = cleanupRecords.sortedWith(
+                compareByDescending<NoteMaterialCleanupRecord> { it.lastAttemptAtMillis ?: 0L }.thenBy { it.path },
+            ),
             receiptStatuses = unregisteredJobs.map(::receiptStatus),
             recordingProtections = recordingProtections,
             storageNotices = notices,
@@ -139,21 +183,46 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
         var removed = 0L
         var preserved = 0L
         val errors = mutableListOf<String>()
-        roots.forEach { root ->
-            if (!root.exists()) return@forEach
-            val marker = File(root, ".in-use")
-            if (marker.isFile) {
-                preserved += root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                errors += root.name + "正在使用，已保留"
-                return@forEach
+        var playbackChannel: FileChannel? = null
+        var playbackLock: FileLock? = null
+        if (category == NoteCacheCategory.Player) {
+            try {
+                playbackChannel = RandomAccessFile(
+                    File(context.cacheDir, ACTIVE_PLAYBACK_CACHE_LOCK_NAME),
+                    "rw",
+                ).channel
+                playbackLock = playbackChannel?.tryLock()
+            } catch (_: OverlappingFileLockException) {
+                playbackLock = null
+            } catch (_: Exception) {
+                playbackLock = null
             }
-            val bytes = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-            if (!root.deleteRecursively()) {
-                preserved += bytes
-                errors += root.name + "删除失败，已保留"
-            } else {
-                removed += bytes
+            if (playbackLock == null) {
+                runCatching { playbackChannel?.close() }
+                preserved = roots.sumOf { root -> root.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+                errors += "播放器缓存正在使用或占用状态无法确认，已保留"
+                return@withContext NoteCacheClearResult(0L, preserved, errors.joinToString("；"))
             }
+        }
+        try {
+            roots.forEach { root ->
+                if (!root.exists()) return@forEach
+                if (cacheRootInUse(root)) {
+                    preserved += root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                    errors += root.name + "正在使用，已保留"
+                    return@forEach
+                }
+                val bytes = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                if (!root.deleteRecursively()) {
+                    preserved += bytes
+                    errors += root.name + "删除失败，已保留"
+                } else {
+                    removed += bytes
+                }
+            }
+        } finally {
+            runCatching { playbackLock?.release() }
+            runCatching { playbackChannel?.close() }
         }
         NoteCacheClearResult(removed, preserved, errors.takeIf { it.isNotEmpty() }?.joinToString("；"))
     }
@@ -239,12 +308,64 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
 
     private fun cacheState(category: NoteCacheCategory): NoteCacheCategoryState {
         val roots = cacheRoots(category)
+        val activePlayback = category == NoteCacheCategory.Player && playbackCacheLockInUse()
         return NoteCacheCategoryState(
             category = category,
             bytes = roots.sumOf { root -> root.walkTopDown().filter { it.isFile }.sumOf { it.length() } },
             fileCount = roots.sumOf { root -> root.walkTopDown().count { it.isFile } },
-            lastError = roots.firstOrNull { File(it, ".in-use").isFile }?.name?.let { it + "正在使用，清理时会保留" },
+            lastError = if (activePlayback) {
+                "播放器缓存正在使用，清理时会保留"
+            } else {
+                roots.firstOrNull(::cacheRootInUse)?.name?.let { it + "正在使用，清理时会保留" }
+            },
         )
+    }
+
+    private fun playbackCacheLockInUse(): Boolean {
+        val lockFile = File(context.cacheDir, ACTIVE_PLAYBACK_CACHE_LOCK_NAME)
+        if (!existsDefinitely(lockFile)) return false
+        val channel = try {
+            RandomAccessFile(lockFile, "rw").channel
+        } catch (_: Exception) {
+            return true
+        }
+        return try {
+            val probe = channel.tryLock() ?: return true
+            probe.release()
+            false
+        } catch (_: Exception) {
+            true
+        } finally {
+            runCatching { channel.close() }
+        }
+    }
+
+    private fun cacheRootInUse(root: File): Boolean {
+        val marker = File(root, ".in-use")
+        if (!existsDefinitely(marker)) return false
+        if (!marker.isFile) return true
+        return try {
+            RandomAccessFile(marker, "rw").channel.use { channel ->
+                val probe = channel.tryLock()
+                if (probe == null) {
+                    true
+                } else {
+                    probe.release()
+                    false
+                }
+            }
+        } catch (_: OverlappingFileLockException) {
+            true
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun existsDefinitely(file: File): Boolean = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        true
+    } catch (_: NoSuchFileException) {
+        false
     }
 
     private fun cacheRoots(category: NoteCacheCategory): List<File> {

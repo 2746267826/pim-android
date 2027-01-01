@@ -20,6 +20,9 @@ data class NoteMaterialCleanupRecord(
     val sha256: String,
     val sizeBytes: Long,
     val receipt: String? = null,
+    val serverVersionId: String? = null,
+    val serverCurrentVersionId: String? = null,
+    val sharedReferenceStatus: String? = null,
     val status: NoteMaterialCleanupStatus = NoteMaterialCleanupStatus.Pending,
     val stage: NoteMaterialCleanupStage = NoteMaterialCleanupStage.Authorization,
     val reason: String? = null,
@@ -47,10 +50,11 @@ internal fun cleanupAuthorization(job: NoteUploadJob): NoteMaterialCleanupAuthor
 }
 
 internal fun cleanupAuthorizationReason(job: NoteUploadJob): String = when {
-    job.phase !in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict) ->
-        "上传阶段为 " + job.phase.name + "，只有完整上传回执可以清理"
     job.serverUpload?.phase !in setOf("Uploaded", "Conflict") ->
-        "服务器回执未确认整版材料，原件保留"
+        "服务器回执未确认整版材料，原件保留；当前上传阶段为 " + job.phase.name +
+            "，只有完整上传回执可以清理"
+    job.phase !in setOf(NoteUploadPhase.Uploaded, NoteUploadPhase.Conflict) ->
+        "完整服务器回执已保存，但本机上传阶段为 " + job.phase.name + "，原件保留"
     else -> ""
 }
 
@@ -142,6 +146,8 @@ class NoteMaterialCleanupCoordinator(
     private val materials: NoteMaterialStore,
     private val ledger: NoteMaterialCleanupStore,
     private val recordingStates: () -> List<RecordingSession> = { emptyList() },
+    private val recordingStateKnown: () -> Boolean = { true },
+    private val unavailableRecordingIds: () -> Set<String> = { emptySet() },
     private val protectedReason: (String, String) -> String? = NoteMaterialUseRegistry::reason,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
@@ -166,6 +172,8 @@ class NoteMaterialCleanupCoordinator(
                 sha256 = file.sha256,
                 sizeBytes = file.sizeBytes,
                 receipt = authorizedJob.serverUpload?.phase,
+                serverVersionId = authorizedJob.serverUpload?.versionId,
+                serverCurrentVersionId = authorizedJob.serverUpload?.currentVersionId,
                 status = if (authorized) NoteMaterialCleanupStatus.Pending else NoteMaterialCleanupStatus.Blocked,
                 stage = if (authorized) NoteMaterialCleanupStage.Inspection else NoteMaterialCleanupStage.Authorization,
                 reason = blockedJob?.let(::cleanupAuthorizationReason)?.takeIf(String::isNotEmpty),
@@ -243,11 +251,14 @@ class NoteMaterialCleanupCoordinator(
             return NoteMaterialCleanupRun(updated, retryable = true)
         }
 
+        val knownRecordingState = recordingStateKnown()
+        val unavailableRecordings = unavailableRecordingIds()
         val unsafeRecordings = recordingStates().filterNot(::recordingCanBeCleaned).map { it.id }.toSet()
         var retryable = false
         records.filter { it.status != NoteMaterialCleanupStatus.Completed }.forEach { record ->
             val attemptedAt = nowMillis()
-            val recordingId = record.path.removePrefix("recordings/").substringBefore('/')
+            val isRecordingMaterial = record.path.startsWith("recordings/")
+            val recordingId = if (isRecordingMaterial) record.path.removePrefix("recordings/").substringBefore('/') else ""
             val recording = input.recordings.firstOrNull { it.id == recordingId }
             val pinned = pinnedFiles[record.path]
             val identityMismatch = record in identityMismatches
@@ -258,6 +269,9 @@ class NoteMaterialCleanupCoordinator(
                 identityConflict -> "清理台账存在身份冲突，相关材料保留"
                 else -> protectedReason(versionId, record.path)
             }
+                ?: if (isRecordingMaterial && (!knownRecordingState || recordingId in unavailableRecordings)) {
+                    "该录音清单无法读取或状态未知，录音原件保留"
+                } else null
                 ?: recording?.takeIf { it.id in unsafeRecordings }
                     ?.let { "录音仍在进行或尚未安全封口，原件保留" }
                 ?: sharedBlobProtection(record.sha256, protectedHashes)
@@ -350,9 +364,6 @@ class NoteMaterialCleanupCoordinator(
 
 internal fun recordingCanBeCleaned(session: RecordingSession): Boolean = session.materializable
 
-internal fun recordingArchiveScanCanBeUsedForCleanup(scan: RecordingFileStore.ArchiveScan): Boolean =
-    scan.retainIds != null && scan.archives.none { it.unavailable }
-
 private fun NoteMaterialCleanupRecord.toMaterialFile(): NoteMaterialFile = NoteMaterialFile(
     path = path,
     kind = when {
@@ -374,8 +385,8 @@ class NoteMaterialCleanupWorker(
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val versionId = inputData.getString(VERSION_ID)?.takeIf(::validNoteId)
                 ?: return@withContext androidx.work.ListenableWorker.Result.failure()
+            val noBackup = applicationContext.noBackupFilesDir
             try {
-                val noBackup = applicationContext.noBackupFilesDir
                 if (!inputData.getBoolean(FORCE, false) &&
                     !applicationContext.getSharedPreferences("note-storage-settings", android.content.Context.MODE_PRIVATE)
                         .getBoolean("note_material_auto_cleanup", true)) {
@@ -387,17 +398,17 @@ class NoteMaterialCleanupWorker(
                 }
                 val recordingScan = RecordingFileStore(File(noBackup, "recordings"))
                     .archiveScan(recover = false)
-                if (!recordingArchiveScanCanBeUsedForCleanup(recordingScan)) {
-                    return@withContext androidx.work.ListenableWorker.Result.retry()
-                }
                 val recordings = recordingScan.archives.mapNotNull { it.session }
+                val unavailableRecordingIds = recordingScan.archives.filter { it.unavailable }.map { it.id }.toSet()
                 val run = NoteMaterialCleanupCoordinator(
                     NoteUploadStore.at(noBackup),
                     NoteMaterialStore.at(noBackup),
                     cleanupStore,
                     recordingStates = { recordings },
+                    recordingStateKnown = { recordingScan.retainIds != null },
+                    unavailableRecordingIds = { unavailableRecordingIds },
                     protectedReason = { id, path ->
-                        NoteMaterialUseRegistry.reason(id, path) ?: durableProcessingProtection(noBackup, id)
+                        NoteMaterialUseRegistry.reason(id, path)
                     },
                 ).run(
                     versionId = versionId,
@@ -408,10 +419,56 @@ class NoteMaterialCleanupWorker(
                 else androidx.work.ListenableWorker.Result.success()
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                recordCleanupFailure(noBackup, versionId, error)
                 androidx.work.ListenableWorker.Result.retry()
             }
         }
+
+    private fun recordCleanupFailure(noBackup: File, versionId: String, error: Exception) {
+        runCatching {
+            val cleanupStore = NoteMaterialCleanupStore.at(noBackup)
+            val current = cleanupStore.load().records
+            val existing = current.filter { it.versionId == versionId }
+            val job = NoteUploadStore.at(noBackup).jobs().firstOrNull {
+                it.versionId == versionId && cleanupAuthorization(it) == NoteMaterialCleanupAuthorization.Authorized
+            }
+            val now = System.currentTimeMillis()
+            val updated = if (existing.isNotEmpty()) {
+                existing.map { record ->
+                    if (record.status == NoteMaterialCleanupStatus.Completed) record else record.copy(
+                        status = NoteMaterialCleanupStatus.Failed,
+                        stage = NoteMaterialCleanupStage.Inspection,
+                        reason = "清理检查失败，材料原件保留，可重试",
+                        error = cleanupRetryReason(error),
+                        lastAttemptAtMillis = now,
+                    )
+                }
+            } else {
+                val authorizedJob = job ?: return@runCatching
+                val receipt = authorizedJob.serverUpload ?: return@runCatching
+                val serverVersionId = receipt.versionId
+                receipt.files.map { file ->
+                    NoteMaterialCleanupRecord(
+                        noteId = authorizedJob.noteId,
+                        versionId = versionId,
+                        path = file.path,
+                        sha256 = file.sha256,
+                        sizeBytes = file.sizeBytes,
+                        receipt = receipt.phase,
+                        serverVersionId = serverVersionId,
+                        serverCurrentVersionId = receipt.currentVersionId,
+                        status = NoteMaterialCleanupStatus.Failed,
+                        stage = NoteMaterialCleanupStage.Inspection,
+                        reason = "固定材料清单无法核对，材料原件保留，可重试",
+                        error = cleanupRetryReason(error),
+                        lastAttemptAtMillis = now,
+                    )
+                }
+            }
+            cleanupStore.replace(NoteMaterialCleanupLedger(current.filterNot { it.versionId == versionId } + updated))
+        }
+    }
 
     companion object {
         const val VERSION_ID = "note_material_cleanup_version_id"
@@ -420,27 +477,6 @@ class NoteMaterialCleanupWorker(
         const val TARGET_SHA256 = "note_material_cleanup_target_sha256"
         const val TAG = "note-material-cleanup"
     }
-}
-
-private fun durableProcessingProtection(noBackup: File, versionId: String): String? {
-    val asrBusy = runCatching {
-        NoteAsrTaskStore.at(noBackup).tasks().any { task ->
-            task.versionId == versionId && (
-                task.localPhase.name in setOf("Prepared", "Submitting", "VerificationPending") ||
-                    task.task?.phase in setOf("Queued", "Running")
-                )
-        }
-    }.getOrDefault(true)
-    if (asrBusy) return "转写或其回执仍在处理，清理延后"
-    val derivedBusy = runCatching {
-        NoteArtifactTaskStore.at(noBackup).tasks().any { task ->
-            task.materialVersionId == versionId && (
-                task.localPhase.name in setOf("Prepared", "Submitting", "VerificationPending") ||
-                    task.remote?.phase in setOf("Queued", "Running")
-                )
-        }
-    }.getOrDefault(true)
-    return if (derivedBusy) "整理任务仍在处理，清理延后" else null
 }
 
 internal fun enqueueNoteMaterialCleanup(

@@ -184,17 +184,19 @@ class NoteA03StorageRecoveryUiTest {
             it.string("kind") == "markdown" && it.string("text").contains("Web continuation")
         })
         val photo = checkNotNull(document.blocks.firstOrNull { it.string("kind") == "photo" })
-        val photoFile = activity.model.notes.photoFile(cloud.noteId, photo.string("assetId"))
+        val photoFile = checkNotNull(runBlocking {
+            activity.model.cloudNotes.loadPhotoFile(cloud.noteId, photo.string("assetId"))
+        })
         assertEquals(photo.string("sha256"), sha256(photoFile.readBytes()))
+        assertFalse(activity.model.notes.photoFile(cloud.noteId, photo.string("assetId")).isFile)
         val ink = checkNotNull(document.blocks.firstOrNull { it.string("kind") == "ink" })
-        assertTrue(File(notesRoot, "${cloud.noteId}/${NoteFileStore.inkPath(ink)}").isFile)
-        assertTrue(activity.model.cloudNotes.hasReadOnlyRecordingArchive(cloud.noteId))
+        assertFalse(File(notesRoot, "${cloud.noteId}/${NoteFileStore.inkPath(ink)}").exists())
+        assertFalse(activity.model.cloudNotes.hasReadOnlyRecordingArchive(cloud.noteId))
         val recordingRoot = File(
             appContext.noBackupFilesDir,
             "cloud-recording-archives/${cloud.noteId}/recordings/77777777-7777-4777-8777-777777777777",
         )
-        assertTrue(File(recordingRoot, "manifest.json").isFile)
-        assertEquals(2, checkNotNull(recordingRoot.listFiles()).count { it.name.endsWith(".wav") })
+        assertFalse(recordingRoot.exists())
     }
 
     @Test

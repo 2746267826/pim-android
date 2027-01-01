@@ -33,6 +33,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -83,15 +84,21 @@ class CloudNoteWebContinuationGoldenTest {
             .string("text").contains("Web continuation"))
         assertEquals("tail\n", restored.blocks.single { it.string("id") == "88888888-8888-4888-8888-888888888888" }
             .string("text"))
-        golden.materials.filterKeys { it.startsWith("assets/") }.forEach { (path, bytes) ->
-            assertArrayEquals(bytes, File(context.noBackupFilesDir, "notes/${golden.noteId}/$path").readBytes())
+        assertEquals(listOf("note.json"), golden.downloadedMaterialPaths)
+        golden.materials.filterKeys { it.startsWith("assets/") }.forEach { (path, _) ->
+            assertFalse(File(context.noBackupFilesDir, "notes/${golden.noteId}/$path").exists())
         }
-        golden.materials.filterKeys { it.startsWith("recordings/") }.forEach { (path, bytes) ->
-            val archived = File(context.noBackupFilesDir, "cloud-recording-archives/${golden.noteId}/$path")
-            assertArrayEquals(bytes, archived.readBytes())
-            assertEquals(sha256(bytes), sha256(archived.readBytes()))
+        val photo = checkNotNull(restored.blocks.firstOrNull { it.string("kind") == "photo" })
+        val cachedPhoto = checkNotNull(repository.loadPhotoFile(golden.noteId, photo.string("assetId")))
+        val photoPath = NoteFileStore.photoPath(photo)
+        assertArrayEquals(golden.materials.getValue(photoPath), cachedPhoto.readBytes())
+        assertEquals(listOf("note.json", photoPath), golden.downloadedMaterialPaths)
+        assertTrue(cachedPhoto.path.startsWith(context.cacheDir.path))
+        assertTrue(File(context.noBackupFilesDir, "notes/${golden.noteId}/cloud-material-index.json").isFile)
+        golden.materials.filterKeys { it.startsWith("recordings/") }.forEach { (path, _) ->
+            assertFalse(File(context.noBackupFilesDir, "cloud-recording-archives/${golden.noteId}/$path").exists())
         }
-        assertTrue(repository.hasReadOnlyRecordingArchive(golden.noteId))
+        assertFalse(repository.hasReadOnlyRecordingArchive(golden.noteId))
 
         val second = CloudNoteRepository(context, provider, auth, settings)
         second.refresh()
@@ -111,9 +118,6 @@ class CloudNoteWebContinuationGoldenTest {
         return Golden.load(root)
     }
 
-    private fun sha256(bytes: ByteArray): String = java.security.MessageDigest.getInstance("SHA-256")
-        .digest(bytes).joinToString("") { "%02x".format(it) }
-
     private data class Golden(
         val noteId: String,
         val title: String,
@@ -121,6 +125,7 @@ class CloudNoteWebContinuationGoldenTest {
         val blockKinds: List<String>,
         val materials: Map<String, ByteArray>,
         val dispatcher: Dispatcher,
+        val downloadedMaterialPaths: MutableList<String>,
     ) {
         companion object {
             fun load(root: File): Golden {
@@ -153,6 +158,7 @@ class CloudNoteWebContinuationGoldenTest {
                 val versionResponse = json.encodeToString(NoteMaterialVersionDtoApiResponse(0, version, "ok", timestamp))
                 val files = root.walkTopDown().filter { it.isFile && it.relativeTo(root).invariantSeparatorsPath !in setOf("input.json", "manifest.json", "request.json") }
                     .associate { it.relativeTo(root).invariantSeparatorsPath to it.readBytes() }
+                val downloadedMaterialPaths = mutableListOf<String>()
                 val bodyType = "application/json; charset=utf-8".toMediaType()
                 val dispatcher = object : Dispatcher() {
                     override fun dispatch(requestLine: RecordedRequest): MockResponse {
@@ -162,6 +168,7 @@ class CloudNoteWebContinuationGoldenTest {
                             "/files/" in requestLine.path!! -> {
                                 val index = requestLine.path!!.substringAfterLast('/').toInt()
                                 val path = manifest.files[index].path
+                                downloadedMaterialPaths += path
                                 MockResponse().setBody(okio.Buffer().write(files.getValue(path)))
                             }
                             else -> MockResponse().setResponseCode(404)
@@ -169,7 +176,8 @@ class CloudNoteWebContinuationGoldenTest {
                     }
                 }
                 return Golden(input.document.id, input.document.title,
-                    input.document.blocks.map { it.string("id") }, input.document.blocks.map { it.string("kind") }, files, dispatcher)
+                    input.document.blocks.map { it.string("id") }, input.document.blocks.map { it.string("kind") },
+                    files, dispatcher, downloadedMaterialPaths)
             }
         }
     }

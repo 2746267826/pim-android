@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -35,6 +36,7 @@ class SyncedRecordingPlaybackSourceTest {
             destination.writeBytes(itemBytes(item.chunk.index))
             downloaded.getValue(item.chunk.index).complete(Unit)
         }
+        assertTrue(File(cacheRoot.parentFile, ACTIVE_PLAYBACK_CACHE_LOCK_NAME).isFile)
 
         try {
             val firstReady = CompletableDeferred<Pair<File?, String?>>()
@@ -65,7 +67,7 @@ class SyncedRecordingPlaybackSourceTest {
             val third = thirdReady.await()
             assertNotNull(third.first)
             assertNull(third.second)
-            assertEquals(1, cacheRoot.listFiles()?.count { it.isFile })
+            assertEquals(1, cacheRoot.listFiles()?.count { it.isFile && it.name != ".in-use" })
         } finally {
             source.release()
             scope.cancel()
@@ -124,7 +126,7 @@ class SyncedRecordingPlaybackSourceTest {
             val result = ready.await()
             assertNull(result.first)
             assertEquals("已同步录音身份、长度或摘要校验失败", result.second)
-            assertEquals(0, cacheRoot.listFiles()?.size ?: 0)
+            assertEquals(0, cacheRoot.listFiles()?.count { it.name != ".in-use" } ?: 0)
         } finally {
             source.release()
             scope.cancel()

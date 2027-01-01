@@ -137,8 +137,6 @@ class NativeNoteA01OfflineReadbackTest {
         recording.append(ShortArray(RecordingPolicy.SAMPLE_RATE) { (it % 97).toShort() }, RecordingPolicy.SAMPLE_RATE)
         recording.finish()
         val recordingSession = recording.session
-        val originalAudio = recordingStore.audioFile(recordingSession.id, recordingSession.chunks.single())
-        val originalAudioHash = sha256(originalAudio.readBytes())
 
         val local = files.read(noteId)
         assertEquals(title, local.title)
@@ -248,25 +246,13 @@ class NativeNoteA01OfflineReadbackTest {
         val restoredPhoto = checkNotNull(fresh.blocks.firstOrNull { it.string("kind") == "photo" }) {
             "Restored note has no photo block; kinds=${fresh.blocks.map { it.string("kind") }}"
         }
-        val restoredPhotoFile = freshNotes.photoFile(noteId, restoredPhoto.string("assetId"))
+        val restoredPhotoFile = checkNotNull(runBlocking { cloud.loadPhotoFile(noteId, restoredPhoto.string("assetId")) })
         assertEquals(restoredPhoto.string("sha256"), sha256(restoredPhotoFile.readBytes()))
+        assertFalse(freshNotes.photoFile(noteId, restoredPhoto.string("assetId")).isFile)
 
-        assertTrue(cloud.hasReadOnlyRecordingArchive(noteId))
-        val archivedManifest = File(archiveRoot, "$noteId/recordings/${recordingSession.id}/manifest.json")
-        assertTrue(archivedManifest.isFile)
-        val archivedSession = Json { ignoreUnknownKeys = true }
-            .decodeFromString<RecordingSession>(archivedManifest.readText())
-        assertEquals(recordingSession.id, archivedSession.id)
-        assertEquals(noteId, archivedSession.noteId)
-        assertEquals(recordingSession.samples, archivedSession.samples)
-        val chunk = checkNotNull(recordingSession.chunks.singleOrNull()) {
-            "Synthetic recording must have exactly one chunk; chunks=${recordingSession.chunks}"
-        }
-        val archivedAudio = File(
-            archiveRoot,
-            "$noteId/recordings/${recordingSession.id}/${chunk.fileName}",
-        )
-        assertEquals(originalAudioHash, sha256(archivedAudio.readBytes()))
+        assertFalse(cloud.hasReadOnlyRecordingArchive(noteId))
+        assertFalse(File(archiveRoot, noteId).exists())
+        assertTrue(recordingSession.materializable)
         println("A01 same-client clean-cache readback noteId=$noteId versionId=$versionId")
         shot("a01-offline-upload-readback")
     }

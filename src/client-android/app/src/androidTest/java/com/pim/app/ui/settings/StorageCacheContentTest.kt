@@ -1,6 +1,7 @@
 package com.pim.app.ui.settings
 
 import android.app.Application
+import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -26,6 +27,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.io.RandomAccessFile
 
 class StorageCacheContentTest {
     @get:Rule
@@ -52,6 +55,8 @@ class StorageCacheContentTest {
                                 sha256 = sha256,
                                 sizeBytes = 37,
                                 receipt = "Uploaded",
+                                serverVersionId = "remote-version-12345678",
+                                sharedReferenceStatus = "无其他本机版本引用",
                                 status = NoteMaterialCleanupStatus.Failed,
                                 stage = NoteMaterialCleanupStage.Deleting,
                                 reason = "本机删除失败，原件保留，可重试",
@@ -64,6 +69,8 @@ class StorageCacheContentTest {
                                 sha256 = "b".repeat(64),
                                 sizeBytes = 90,
                                 receipt = "Conflict",
+                                serverVersionId = "remote-upload-77777777",
+                                serverCurrentVersionId = "remote-current-88888888",
                                 status = NoteMaterialCleanupStatus.Completed,
                                 stage = NoteMaterialCleanupStage.Completed,
                                 releasedBytes = 90,
@@ -116,21 +123,26 @@ class StorageCacheContentTest {
             }
         }
 
-        compose.onNodeWithTag("storage-auto-cleanup").assertIsDisplayed().assertIsOn()
+        compose.onNodeWithTag("storage-auto-cleanup").performScrollTo().assertIsDisplayed().assertIsOn()
         compose.onNodeWithTag("storage-notice-0").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("storage-receipt-row-0").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("服务器回执未确认整版材料，原件保留").assertIsDisplayed()
+        compose.onNodeWithText("服务器回执未确认整版材料，原件保留").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("storage-recording-row-0").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("录音进行中，文件仍可能写入，原件保留").assertIsDisplayed()
+        compose.onNodeWithText("录音进行中，文件仍可能写入，原件保留").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("storage-cleanup-row-0").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Permission denied").assertIsDisplayed()
+        compose.onNodeWithText("已上传服务器版本：remote-version-12345678").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("材料大小：37 字节").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("共享引用：无其他本机版本引用").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Permission denied").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("storage-retry-0").performScrollTo().performClick()
         compose.onNodeWithTag("storage-cleanup-row-1").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("已清理 · 版本 77777777").assertIsDisplayed()
-        compose.onNodeWithText("服务器回执：Conflict").assertIsDisplayed()
+        compose.onNodeWithText("已清理 · 版本 77777777").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("服务器回执：Conflict").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("已上传服务器版本：remote-upload-77777777").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("服务器当前版本：remote-current-88888888").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("storage-cleanup-row-2").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("已清理 · 版本 99999999").assertIsDisplayed()
-        compose.onNodeWithText("服务器回执：Uploaded").assertIsDisplayed()
+        compose.onNodeWithText("已清理 · 版本 99999999").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("服务器回执：Uploaded").performScrollTo().assertIsDisplayed()
 
         assertEquals(listOf(Triple(versionId, path, sha256)), retryCalls)
         compose.onNodeWithTag("storage-auto-cleanup").performScrollTo().performClick()
@@ -213,6 +225,63 @@ class StorageCacheContentTest {
             createdNoteIds.forEach { id ->
                 java.io.File(app.noBackupFilesDir, "notes/$id").deleteRecursively()
             }
+        }
+    }
+
+    @Test
+    fun unreadableCleanupLedgerIsShownAsUnknownAndKeepsStorageStateVisible() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val isolatedRoot = File(app.cacheDir, "storage-ledger-test-${java.util.UUID.randomUUID()}")
+        val isolatedContext = object : ContextWrapper(app) {
+            override fun getNoBackupFilesDir(): File = File(isolatedRoot, "no-backup").apply { mkdirs() }
+            override fun getCacheDir(): File = File(isolatedRoot, "cache").apply { mkdirs() }
+        }
+        try {
+            val ledgerFile = File(isolatedContext.noBackupFilesDir, "note-material-cleanup/ledger.json")
+            assertTrue(ledgerFile.parentFile?.mkdirs() == true)
+            ledgerFile.writeText("{ damaged ledger")
+
+            val state = kotlinx.coroutines.runBlocking { NoteStorageRepository(isolatedContext).readState() }
+
+            assertTrue(state.loaded)
+            assertTrue(state.storageNotices.any { it.contains("清理记录无法读取") })
+            assertTrue(state.storageNotices.any { it.contains("清理状态未知") })
+        } finally {
+            isolatedRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun activePlaybackCacheIsPreservedUntilItsFileLockIsReleased() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val isolatedRoot = File(app.cacheDir, "storage-playback-cache-test-${java.util.UUID.randomUUID()}")
+        val isolatedContext = object : ContextWrapper(app) {
+            override fun getNoBackupFilesDir(): File = File(isolatedRoot, "no-backup").apply { mkdirs() }
+            override fun getCacheDir(): File = File(isolatedRoot, "cache").apply { mkdirs() }
+        }
+        val cacheRoot = File(isolatedContext.cacheDir, "note-asr-playback-active").apply { mkdirs() }
+        val audioFile = File(cacheRoot, "recording.ogg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val marker = File(isolatedContext.cacheDir, com.pim.app.recording.ACTIVE_PLAYBACK_CACHE_LOCK_NAME)
+        val channel = RandomAccessFile(marker, "rw").channel
+        val activePlayback = channel.lock()
+        val repository = NoteStorageRepository(isolatedContext)
+        try {
+            val retained = kotlinx.coroutines.runBlocking { repository.clearCache(NoteCacheCategory.Player) }
+            assertTrue(retained.error.orEmpty().contains("正在使用"))
+            assertTrue(audioFile.isFile)
+            val state = kotlinx.coroutines.runBlocking { repository.readState() }
+            assertTrue(state.caches.single { it.category == NoteCacheCategory.Player }
+                .lastError.orEmpty().contains("正在使用"))
+
+            activePlayback.release()
+            channel.close()
+            val cleared = kotlinx.coroutines.runBlocking { repository.clearCache(NoteCacheCategory.Player) }
+            assertTrue(cleared.error == null)
+            assertFalse(cacheRoot.exists())
+        } finally {
+            runCatching { activePlayback.release() }
+            runCatching { channel.close() }
+            isolatedRoot.deleteRecursively()
         }
     }
 }

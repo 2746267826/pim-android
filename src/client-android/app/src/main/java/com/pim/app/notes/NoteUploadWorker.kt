@@ -7,7 +7,6 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.pim.app.mobile.logs.StructuredLogRepository
 import com.pim.app.notifications.NoteUploadAttentionNotificationRenderer
 import com.pim.app.notifications.requiresManualAttention
-import com.pim.app.recording.RecordingFileStore
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.network.BoundUploadSession
 import com.pim.core.network.UploadSessionChangedException
@@ -66,17 +65,12 @@ class NoteUploadWorker @AssistedInject constructor(@Assisted context: Context, @
                 val noBackup = applicationContext.noBackupFilesDir
                 NoteMaterialCleanupStore.at(noBackup).let { cleanupStore ->
                     if (!cleanupStore.isCompleted(completed.versionId)) {
-                        val scan = RecordingFileStore(File(noBackup, "recordings"))
-                            .archiveScan(recover = false)
-                        if (recordingArchiveScanCanBeUsedForCleanup(scan)) {
-                            runCatching {
-                                NoteMaterialCleanupCoordinator(
-                                    store,
-                                    NoteMaterialStore.at(noBackup),
-                                    cleanupStore,
-                                    recordingStates = { scan.archives.mapNotNull { it.session } },
-                                ).register(completed.versionId)
-                            }
+                        runCatching {
+                            NoteMaterialCleanupCoordinator(
+                                store,
+                                NoteMaterialStore.at(noBackup),
+                                cleanupStore,
+                            ).register(completed.versionId)
                         }
                     }
                     enqueueNoteMaterialCleanup(WorkManager.getInstance(applicationContext), completed.versionId)

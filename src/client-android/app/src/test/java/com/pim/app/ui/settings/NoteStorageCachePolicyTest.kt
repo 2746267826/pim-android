@@ -10,6 +10,7 @@ class NoteStorageCachePolicyTest {
         assertEquals(NoteCacheCategory.Player, cacheCategoryFor("note-asr-playback-123"))
         assertEquals(NoteCacheCategory.Player, cacheCategoryFor("cloud-audio123.wav"))
         assertEquals(NoteCacheCategory.Thumbnails, cacheCategoryFor("note-thumbnails"))
+        assertEquals(NoteCacheCategory.Thumbnails, cacheCategoryFor("cloud-note-materials"))
         assertEquals(NoteCacheCategory.PageRecovery, cacheCategoryFor("page-recovery"))
         assertNull(cacheCategoryFor("note-material-cleanup"))
     }

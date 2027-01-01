@@ -145,36 +145,54 @@ class NoteFileStore(private val root: File) {
                 path == "document.md" -> null
                 else -> throw IllegalArgumentException("Unsupported local note material path: $path")
             }
-            if (path == "note.json") {
-                if (target?.isFile == true) {
-                    verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+            val primaryManifest = target?.takeIf { path == "note.json" }
+            val backupManifest = primaryManifest?.let { File(it.path + ".bak") }
+            val primaryManifestExists = primaryManifest?.let(::existsDefinitely) ?: false
+            val backupManifestExists = backupManifest?.let(::existsDefinitely) ?: false
+            if (primaryManifest != null) {
+                val primary = primaryManifest
+                val backup = requireNotNull(backupManifest)
+                val primaryExists = primaryManifestExists
+                val backupExists = backupManifestExists
+                if ((primaryExists && !primary.isFile) || (backupExists && !backup.isFile)) {
+                    throw NoteMaterialIdentityMismatchException()
                 }
-                val backup = File(target!!.path + ".bak")
-                if (backup.isFile) {
+                if (primaryExists) {
+                    verifyPinnedMaterial(primary, expectedSha256, expectedSizeBytes)
+                }
+                if (backupExists) {
                     verifyPinnedMaterial(backup, expectedSha256, expectedSizeBytes)
                 }
             }
-            require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，已保存材料的原件会保留" }
+            val committedManifestMatchesNote = primaryManifest != null &&
+                (primaryManifestExists || backupManifestExists) && expectedSha256 != null && expectedSizeBytes != null &&
+                note.source.toString().toByteArray(Charsets.UTF_8).let { bytes ->
+                    bytes.size.toLong() == expectedSizeBytes &&
+                        bytes.inputStream().use { materialDigest(it) } == expectedSha256
+                }
+            if (!committedManifestMatchesNote) {
+                require(localMaterialBelongsTo(note)) { "本机笔记已产生新版本，已保存材料的原件会保留" }
+            }
             if (path == "note.json") {
                 writeLocalIndex(note, serverVersionId)
-                deleteEditHistory(note.id)
-                val size = when {
-                    target?.isFile == true -> target!!.length()
-                    File(target!!.path + ".bak").isFile -> File(target.path + ".bak").length()
-                    else -> 0L
+                val primary = requireNotNull(primaryManifest)
+                val backup = requireNotNull(backupManifest)
+                val size = listOf(primary, backup).filter(::existsDefinitely).sumOf { it.length() }
+                AtomicFile(primary).delete()
+                check(!existsDefinitely(primary) && !existsDefinitely(backup)) {
+                    "Cannot confirm local note manifest and backup deletion"
                 }
-                AtomicFile(target!!).delete()
-                check(!target.exists()) { "Cannot delete local note manifest" }
                 return@withFileLock size
             }
             target?.let {
-                if (!it.exists()) {
+                if (!existsDefinitely(it)) {
                     removeEmptyAssetsDirectory(it, path)
                     return@withFileLock 0L
                 }
                 verifyPinnedMaterial(it, expectedSha256, expectedSizeBytes)
                 val size = it.length()
                 check(it.delete()) { "Cannot delete local note material: $path" }
+                check(!existsDefinitely(it)) { "Cannot confirm local note material deletion: $path" }
                 removeEmptyAssetsDirectory(it, path)
                 size
             } ?: 0L
@@ -193,9 +211,28 @@ class NoteFileStore(private val root: File) {
         !File(folder, "note.json").isFile && File(folder, "local-index.json").isFile
     }
 
+    internal fun readCloudMaterialIndex(id: String): String? = withFileLock {
+        val file = File(directory(id), "cloud-material-index.json")
+        val backup = File(file.path + ".bak")
+        val copies = listOf(file, backup).filter(::existsDefinitely)
+        if (copies.isEmpty()) return@withFileLock null
+        require(copies.all { it.isFile && it.length() <= MAX_MANIFEST_BYTES }) {
+            "Cloud material index is not a regular file"
+        }
+        AtomicFile(file).readFully().toString(Charsets.UTF_8)
+    }
+
     @Synchronized
-    fun installCloudDocument(note: NoteDocument, files: Map<String, ByteArray>) {
+    fun installCloudDocument(
+        note: NoteDocument,
+        files: Map<String, ByteArray>,
+        allowDeferredAssets: Boolean = false,
+        cloudMaterialIndex: ByteArray? = null,
+    ) {
         note.validate()
+        require(cloudMaterialIndex == null || cloudMaterialIndex.size <= MAX_MANIFEST_BYTES) {
+            "Cloud material index exceeds the local restore budget"
+        }
         val folder = directory(note.id)
         require(!folder.exists() || isCloudOnly(note.id)) { "Local note already exists; refusing to replace it" }
         val expected = note.blocks.mapNotNull { block -> when (block.string("kind")) {
@@ -203,7 +240,8 @@ class NoteFileStore(private val root: File) {
             "ink" -> inkPath(block)
             else -> null
         } }.toSet()
-        require(files.keys == expected && files.keys.all { it.startsWith("assets/") }) {
+        require((if (allowDeferredAssets) files.keys.all { it in expected } else files.keys == expected) &&
+            files.keys.all { it.startsWith("assets/") }) {
             "Cloud material set is incomplete or contains unknown files"
         }
         require(files.values.sumOf { it.size.toLong() } <= MAX_CLOUD_RESTORE_BYTES &&
@@ -220,22 +258,33 @@ class NoteFileStore(private val root: File) {
             note.blocks.filter { it.string("kind") == "photo" }.forEach { block ->
                 val path = photoPath(block)
                 val photo = File(staging, path)
-                require(photo.isFile && photo.length() <= MAX_PHOTO_BYTES)
-                require(validMaterialDigest(block.string("sha256")))
-                require(photo.inputStream().use(::hashStream) == block.string("sha256")) { "Cloud photo integrity check failed" }
-                require(block.string("mimeType") in setOf("image/jpeg", "image/png", "image/webp"))
-                val preview = photoPreview(photo)
-                require(preview != null) { "Cloud photo cannot be decoded" }
-                preview.recycle()
+                if (photo.isFile) {
+                    require(photo.length() <= MAX_PHOTO_BYTES)
+                    require(validMaterialDigest(block.string("sha256")))
+                    require(photo.inputStream().use(::hashStream) == block.string("sha256")) { "Cloud photo integrity check failed" }
+                    require(block.string("mimeType") in setOf("image/jpeg", "image/png", "image/webp"))
+                    val preview = photoPreview(photo)
+                    require(preview != null) { "Cloud photo cannot be decoded" }
+                    preview.recycle()
+                } else {
+                    require(allowDeferredAssets) { "Cloud photo is missing" }
+                }
             }
             note.blocks.filter { it.string("kind") == "ink" }.forEach { block ->
                 val preview = File(staging, inkPath(block))
-                require(preview.isFile && preview.length() <= MAX_INK_PREVIEW_BYTES)
-                require(preview.inputStream().use { it.readNBytesCompat(8) }.contentEquals(PNG_SIGNATURE)) {
-                    "Cloud ink preview is invalid"
+                if (preview.isFile) {
+                    require(preview.length() <= MAX_INK_PREVIEW_BYTES)
+                    require(preview.inputStream().use { it.readNBytesCompat(8) }.contentEquals(PNG_SIGNATURE)) {
+                        "Cloud ink preview is invalid"
+                    }
+                } else {
+                    require(allowDeferredAssets) { "Cloud ink preview is missing" }
                 }
             }
             atomicWrite(File(staging, "note.json")) { it.write(note.source.toString().toByteArray(Charsets.UTF_8)) }
+            cloudMaterialIndex?.let { bytes ->
+                atomicWrite(File(staging, "cloud-material-index.json")) { it.write(bytes) }
+            }
             check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
             if (folder.exists()) check(folder.deleteRecursively()) { "Cannot replace cloud-only note index" }
             check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
@@ -577,11 +626,6 @@ class NoteFileStore(private val root: File) {
         if (remaining.isEmpty()) {
             check(assets.delete()) { "Cannot remove empty local note assets directory" }
         }
-    }
-
-    private fun deleteEditHistory(id: String) {
-        val history = File(root, ".edit-history/$id.json")
-        AtomicFile(history).delete()
     }
 
     private fun atomicWrite(file: File, write: (OutputStream) -> Unit) {

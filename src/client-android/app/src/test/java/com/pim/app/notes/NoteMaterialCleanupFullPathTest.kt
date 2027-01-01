@@ -1,6 +1,7 @@
 package com.pim.app.notes
 
 import com.pim.app.TestPimApp
+import com.pim.app.testing.WorkManagerTestRule
 import com.pim.app.recording.RecordingMaterialIdentityMismatchException
 import com.pim.app.recording.RecordingPhase
 import com.pim.app.recording.RecordingSession
@@ -9,6 +10,11 @@ import com.pim.core.contract.NoteMaterialUploadFileDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import java.io.File
 import java.io.IOException
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
+import androidx.work.ListenableWorker
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,10 +34,13 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NoteMaterialCleanupFullPathTest {
     @get:Rule val temp = TemporaryFolder()
+    @get:Rule val workManagerRule = WorkManagerTestRule()
 
     @Test
     fun authorizedCleanupRemovesBodyAssetsRecordingsManifestAndBlobsButKeepsIndexAndBindingFiles() {
         val fixture = MixedMaterialFixture.install(temp.root)
+        val editHistory = NoteEditHistoryStore(File(temp.root, "notes/.edit-history"))
+        editHistory.save(NoteEditHistory.initial(fixture.note))
         val jobs = NoteUploadStore.at(temp.root)
         val job = completedJob(jobs, fixture.snapshot)
         val ledger = NoteMaterialCleanupStore.at(temp.root)
@@ -48,6 +57,8 @@ class NoteMaterialCleanupFullPathTest {
         )
         assertFalse(File(temp.root, "note-material-versions/" + job.versionId).exists())
         assertTrue(File(temp.root, "notes/" + fixture.note.id + "/local-index.json").isFile)
+        assertTrue(editHistory.exists(fixture.note.id))
+        assertTrue(checkNotNull(editHistory.read(fixture.note.id)).matches(fixture.note))
         assertTrue(NoteFileStore(File(temp.root, "notes")).entries().single().cloudOnly)
         assertFalse(File(temp.root, "notes/" + fixture.note.id + "/note.json").exists())
         assertFalse(File(temp.root, "notes/" + fixture.note.id + "/assets").exists())
@@ -186,7 +197,7 @@ class NoteMaterialCleanupFullPathTest {
         val jobs = NoteUploadStore.at(temp.root)
         val job = completedJob(jobs, fixture.snapshot)
         val ledger = NoteMaterialCleanupStore.at(temp.root)
-        val target = fixture.snapshot.files.single { it.path.startsWith("assets/") }
+        val target = fixture.snapshot.files.single { it.kind == NoteMaterialKind.Photo }
         val targetBlob = File(temp.root, "note-material-versions/blobs/" + target.sha256)
         val other = fixture.snapshot.files.first { it.path != target.path }
         val otherBlob = File(temp.root, "note-material-versions/blobs/" + other.sha256)
@@ -196,6 +207,7 @@ class NoteMaterialCleanupFullPathTest {
             ledger,
             recordingStates = { listOf(fixture.session) },
         )
+        coordinator.register(job.versionId)
 
         assertThrows(IllegalArgumentException::class.java) {
             coordinator.run(job.versionId, target.path, "0".repeat(64))
@@ -211,6 +223,65 @@ class NoteMaterialCleanupFullPathTest {
         assertTrue(otherBlob.isFile)
         assertTrue(run.records.any { it.path == target.path && it.status == NoteMaterialCleanupStatus.Completed })
         assertTrue(File(temp.root, "note-material-versions/" + job.versionId).isDirectory)
+    }
+
+    @Test
+    fun unreadableUnrelatedRecordingDoesNotStopCleanupOfNonRecordingMaterials() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val ledger = NoteMaterialCleanupStore.at(temp.root)
+        val unrelatedRecordingId = "88888888-8888-4888-8888-888888888888"
+        val unrelatedRecordingFolder = File(temp.root, "recordings/$unrelatedRecordingId")
+        assertTrue(unrelatedRecordingFolder.mkdirs())
+        File(unrelatedRecordingFolder, "manifest.json").writeText("{ damaged archive }")
+        val scan = com.pim.app.recording.RecordingFileStore(File(temp.root, "recordings"))
+            .archiveScan(recover = false)
+        assertTrue(scan.retainIds?.contains(unrelatedRecordingId) == true)
+        assertTrue(scan.archives.any { it.id == unrelatedRecordingId && it.unavailable })
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            ledger,
+            recordingStates = { scan.archives.mapNotNull { it.session } },
+            recordingStateKnown = { scan.retainIds != null },
+            unavailableRecordingIds = { scan.archives.filter { it.unavailable }.map { it.id }.toSet() },
+        ).run(job.versionId)
+
+        val recordingRows = run.records.filter { it.path.startsWith("recordings/") }
+        val noteRows = run.records.filterNot { it.path.startsWith("recordings/") }
+        assertTrue(noteRows.isNotEmpty() && noteRows.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(recordingRows.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertFalse(File(temp.root, "notes/" + fixture.note.id + "/note.json").exists())
+    }
+
+    @Test
+    fun unreadableRecordingArchiveRetainsOnlyThatRecordingMaterial() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        File(temp.root, "recordings/${fixture.session.id}/manifest.json").writeText("{ damaged archive }")
+        val scan = com.pim.app.recording.RecordingFileStore(File(temp.root, "recordings"))
+            .archiveScan(recover = false)
+        assertTrue(scan.archives.any { it.id == fixture.session.id && it.unavailable })
+        val run = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { scan.archives.mapNotNull { it.session } },
+            recordingStateKnown = { scan.retainIds != null },
+            unavailableRecordingIds = { scan.archives.filter { it.unavailable }.map { it.id }.toSet() },
+        ).run(job.versionId)
+
+        val recordingRows = run.records.filter { it.path.startsWith("recordings/") }
+        val noteRows = run.records.filterNot { it.path.startsWith("recordings/") }
+        assertTrue(noteRows.isNotEmpty() && noteRows.all { it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(recordingRows.all {
+            it.status == NoteMaterialCleanupStatus.Blocked &&
+                it.reason == "该录音清单无法读取或状态未知，录音原件保留"
+        })
+        assertTrue(File(temp.root, "recordings/" + fixture.session.id + "/" + fixture.session.chunks.first().fileName).isFile)
+        assertFalse(File(temp.root, "notes/" + fixture.note.id + "/note.json").exists())
     }
 
     @Test
@@ -499,12 +570,166 @@ class NoteMaterialCleanupFullPathTest {
     }
 
     @Test
+    fun matchingNoteAtomicBackupIsDeletedAndBothCopiesAreCounted() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val note = fixture.snapshot.files.single { it.path == "note.json" }
+        val noteFile = File(temp.root, "notes/${fixture.note.id}/note.json")
+        val backup = File(noteFile.path + ".bak")
+        backup.writeBytes(noteFile.readBytes())
+
+        val run = NoteMaterialCleanupCoordinator(
+            jobs, fixture.materials, NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+        val deleted = run.records.single { it.path == "note.json" }
+
+        assertEquals(NoteMaterialCleanupStatus.Completed, deleted.status)
+        assertEquals(note.sizeBytes * 2, deleted.releasedBytes)
+        assertFalse(noteFile.exists())
+        assertFalse(backup.exists())
+    }
+
+    @Test
+    fun mismatchedNoteAtomicBackupKeepsBothManifestCopies() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val noteFile = File(temp.root, "notes/${fixture.note.id}/note.json")
+        val backup = File(noteFile.path + ".bak")
+        val mismatchedBytes = "different backup identity".toByteArray()
+        backup.writeBytes(mismatchedBytes)
+
+        val run = NoteMaterialCleanupCoordinator(
+            jobs, fixture.materials, NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+        val manifestRecord = run.records.single { it.path == "note.json" }
+
+        assertEquals(NoteMaterialCleanupStatus.Failed, manifestRecord.status)
+        assertTrue(manifestRecord.reason.orEmpty().contains("材料身份"))
+        assertTrue(noteFile.isFile)
+        assertArrayEquals(mismatchedBytes, backup.readBytes())
+    }
+
+    @Test
+    fun matchingBackupWithoutPrimaryCanBeRemovedAndCountsItsBytes() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val noteDescriptor = fixture.snapshot.files.single { it.path == "note.json" }
+        val noteFile = File(temp.root, "notes/${fixture.note.id}/note.json")
+        val backup = File(noteFile.path + ".bak")
+        backup.writeBytes(noteFile.readBytes())
+        assertTrue(noteFile.delete())
+
+        val run = NoteMaterialCleanupCoordinator(
+            jobs, fixture.materials, NoteMaterialCleanupStore.at(temp.root),
+            recordingStates = { listOf(fixture.session) },
+        ).run(job.versionId)
+        val manifestRecord = run.records.single { it.path == "note.json" }
+
+        assertEquals(NoteMaterialCleanupStatus.Completed, manifestRecord.status)
+        assertEquals(noteDescriptor.sizeBytes, manifestRecord.releasedBytes)
+        assertFalse(noteFile.exists())
+        assertFalse(backup.exists())
+        assertTrue(File(temp.root, "notes/${fixture.note.id}/local-index.json").isFile)
+    }
+
+    @Test
+    fun enablingAutomaticCleanupSchedulesPreviouslyCompletedReceipts() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        workManagerRule.initialize(app)
+        val fixture = MixedMaterialFixture.install(app.noBackupFilesDir)
+        val store = NoteUploadStore.at(app.noBackupFilesDir)
+        val job = completedJob(store, fixture.snapshot)
+        val repository = com.pim.app.ui.settings.NoteStorageRepository(app)
+        val original = repository.autoCleanupEnabled()
+        val workManager = WorkManager.getInstance(app)
+        try {
+            repository.setAutoCleanupEnabled(false)
+            repository.setAutoCleanupEnabled(true)
+
+            val scheduled = workManager.getWorkInfosForUniqueWork(
+                "note-material-cleanup-${job.versionId}",
+            ).get()
+            assertTrue("Re-enabling cleanup must enqueue the existing complete receipt", scheduled.isNotEmpty())
+        } finally {
+            repository.setAutoCleanupEnabled(false)
+            workManager.cancelUniqueWork("note-material-cleanup-${job.versionId}").result.get()
+            File(app.noBackupFilesDir, "notes/${fixture.note.id}").deleteRecursively()
+            File(app.noBackupFilesDir, "note-material-versions/${fixture.snapshot.versionId}").deleteRecursively()
+            fixture.snapshot.files.forEach { file ->
+                runCatching { NoteMaterialStore.at(app.noBackupFilesDir).deleteBlob(file.sha256) }
+            }
+            File(app.noBackupFilesDir, "recordings/${fixture.session.id}").deleteRecursively()
+            File(app.noBackupFilesDir, "note-uploads/${job.id}.json").delete()
+            File(app.noBackupFilesDir, "note-uploads/${job.id}.json.bak").delete()
+            app.getSharedPreferences("note-storage-settings", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("note_material_auto_cleanup", original).apply()
+        }
+    }
+
+    @Test
+    fun cleanupWorkerRecordsPreflightFailureAndKeepsEveryPersistedMaterial() {
+        val app = ApplicationProvider.getApplicationContext<TestPimApp>()
+        val fixture = MixedMaterialFixture.install(app.noBackupFilesDir)
+        val jobs = NoteUploadStore.at(app.noBackupFilesDir)
+        val job = completedJob(jobs, fixture.snapshot)
+        val ledger = NoteMaterialCleanupStore.at(app.noBackupFilesDir)
+        NoteMaterialCleanupCoordinator(jobs, fixture.materials, ledger).register(job.versionId)
+        File(app.noBackupFilesDir, "note-material-versions/${job.versionId}/input.json")
+            .writeText("{ damaged fixed input")
+
+        try {
+            val worker = TestListenableWorkerBuilder<NoteMaterialCleanupWorker>(app)
+                .setInputData(workDataOf(NoteMaterialCleanupWorker.VERSION_ID to job.versionId))
+                .build()
+            val result = kotlinx.coroutines.runBlocking { worker.doWork() }
+            val records = ledger.load().records.filter { it.versionId == job.versionId }
+
+            assertEquals(ListenableWorker.Result.retry(), result)
+            assertTrue(records.isNotEmpty())
+            assertTrue(records.all {
+                it.status == NoteMaterialCleanupStatus.Failed &&
+                    it.reason == "清理检查失败，材料原件保留，可重试" && it.error.orEmpty().isNotBlank()
+            })
+            assertTrue(File(app.noBackupFilesDir, "notes/${fixture.note.id}/note.json").isFile)
+            assertTrue(File(app.noBackupFilesDir, "recordings/${fixture.session.id}/${fixture.session.chunks.first().fileName}").isFile)
+            assertTrue(fixture.snapshot.files.all {
+                File(app.noBackupFilesDir, "note-material-versions/blobs/${it.sha256}").isFile
+            })
+        } finally {
+            runCatching {
+                ledger.replace(NoteMaterialCleanupLedger(ledger.load().records.filterNot { it.versionId == job.versionId }))
+            }
+            runCatching { File(app.noBackupFilesDir, "notes/${fixture.note.id}").deleteRecursively() }
+            runCatching { File(app.noBackupFilesDir, "note-material-versions/${job.versionId}").deleteRecursively() }
+            runCatching { File(app.noBackupFilesDir, "recordings/${fixture.session.id}").deleteRecursively() }
+            fixture.snapshot.files.forEach { file -> runCatching { fixture.materials.deleteBlob(file.sha256) } }
+            File(app.noBackupFilesDir, "note-uploads/${job.id}.json").delete()
+            File(app.noBackupFilesDir, "note-uploads/${job.id}.json.bak").delete()
+        }
+    }
+
+    @Test
     fun retryAfterBlobRemovalBeforeLedgerCompletionFinishesThatMaterialIdempotently() {
         val fixture = MixedMaterialFixture.install(temp.root)
         val jobs = NoteUploadStore.at(temp.root)
         val job = completedJob(jobs, fixture.snapshot)
         val input = fixture.materials.read(job.versionId)
-        val photo = fixture.snapshot.files.single { it.path.startsWith("assets/") }
+        val photo = fixture.snapshot.files.single { it.kind == NoteMaterialKind.Photo }
+        val ledger = NoteMaterialCleanupStore.at(temp.root)
+        val coordinator = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            ledger,
+            recordingStates = { listOf(fixture.session) },
+        )
+        coordinator.register(job.versionId)
+
+        // Simulate a process death after source and blob removal but before Completed is persisted.
         fixture.materials.deleteLocalMaterialIfUnreferenced(
             versionId = job.versionId,
             input = input,
@@ -512,12 +737,7 @@ class NoteMaterialCleanupFullPathTest {
             serverVersionId = job.serverUpload?.currentVersionId ?: job.serverUpload?.versionId,
         )
 
-        val run = NoteMaterialCleanupCoordinator(
-            jobs,
-            fixture.materials,
-            NoteMaterialCleanupStore.at(temp.root),
-            recordingStates = { listOf(fixture.session) },
-        ).run(job.versionId)
+        val run = coordinator.run(job.versionId)
         val photoRecord = run.records.single { it.path == photo.path }
 
         assertEquals(NoteMaterialCleanupStatus.Completed, photoRecord.status)

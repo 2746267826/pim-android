@@ -66,11 +66,13 @@ internal fun PhotoBlockView(
     bodyPhotoLoader: PimBodyPhotoSource,
     motion: PimMotionSettings,
     testTag: String? = null,
+    loadDeferredLocalFile: suspend () -> File? = { null },
 ) {
     val context = LocalContext.current
     val currentMotion by rememberUpdatedState(motion)
     val sessionGeneration by bodyPhotoLoader.sessionIdentityChanges.collectAsState()
     val serverBinding by bodyPhotoLoader.serverBindingChanges.collectAsState()
+    val currentDeferredFileLoader by rememberUpdatedState(loadDeferredLocalFile)
     val identity = remember(bodyPhotoLoader, contentIdentity, sessionGeneration, serverBinding) {
         bodyPhotoLoader.cacheIdentity(contentIdentity)
     }
@@ -90,7 +92,7 @@ internal fun PhotoBlockView(
                 val source = if (remoteFileId != null) {
                     bodyPhotoLoader.resolveRemoteUrl(remoteFileId, identity)
                 } else {
-                    localFile?.takeIf { it.isFile }
+                    localFile?.takeIf { it.isFile } ?: currentDeferredFileLoader()
                 }
                 source?.let { bodyPhotoLoader.request(context, it, identity, currentMotion) }
             } catch (cancelled: CancellationException) {

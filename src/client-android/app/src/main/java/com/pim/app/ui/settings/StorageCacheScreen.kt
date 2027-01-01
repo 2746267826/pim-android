@@ -175,6 +175,12 @@ private fun CleanupRecordRow(
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("storage-cleanup-row-" + index)) {
         Text(record.path)
         Text(record.status.cleanupLabel() + " · 版本 " + record.versionId.take(8), style = MaterialTheme.typography.bodySmall)
+        Text("已上传服务器版本：" + (record.serverVersionId ?: "未知"), style = MaterialTheme.typography.bodySmall)
+        record.serverCurrentVersionId?.let { currentVersionId ->
+            Text("服务器当前版本：" + currentVersionId, style = MaterialTheme.typography.bodySmall)
+        }
+        Text("材料大小：" + record.sizeBytes + " 字节", style = MaterialTheme.typography.bodySmall)
+        Text("共享引用：" + (record.sharedReferenceStatus ?: "引用状态未知，材料保留"), style = MaterialTheme.typography.bodySmall)
         record.receipt?.let { Text("服务器回执：" + it, style = MaterialTheme.typography.bodySmall) }
         record.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
         record.error?.let { Text("错误：" + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }

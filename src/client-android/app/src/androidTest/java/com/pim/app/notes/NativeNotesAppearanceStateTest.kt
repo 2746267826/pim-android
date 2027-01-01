@@ -430,37 +430,48 @@ class NativeNotesAppearanceStateTest {
         ) { "note-document must expose its lazy reading position" }.value()
 
     private fun assertInkPaper(inkId: String, colors: List<String>) {
-        val pixels = compose.onNodeWithTag("ink-paper-$inkId").captureToImage().toPixelMap()
-        fun sample(xDp: Float, yDp: Float): Int {
-            val x = ((xDp / 320f) * pixels.width).toInt().coerceIn(0, pixels.width - 1)
-            val y = ((yDp / 240f) * pixels.height).toInt().coerceIn(0, pixels.height - 1)
-            return pixels[x, y].toArgb()
+        fun sample(pixels: androidx.compose.ui.graphics.ImageBitmap, xDp: Float, yDp: Float): Int {
+            val pixelMap = pixels.toPixelMap()
+            val x = ((xDp / 320f) * pixelMap.width).toInt().coerceIn(0, pixelMap.width - 1)
+            val y = ((yDp / 240f) * pixelMap.height).toInt().coerceIn(0, pixelMap.height - 1)
+            return pixelMap[x, y].toArgb()
         }
-        // The bottom-right corner holds the resize handle, so sample the two unobstructed
-        // corners plus the right and bottom edges outside every stroke and the handle.
-        listOf(
+        val paperSamples = listOf(
             20f to 20f,
             300f to 20f,
             20f to 220f,
             300f to 120f,
             160f to 220f,
-        ).forEach { (x, y) ->
+        )
+        val strokeSamples = colors.indices.map { index -> 160f to (40f + index * 50f) }
+        val paper = compose.onNodeWithTag("ink-paper-$inkId")
+        compose.waitUntil(15_000) {
+            runCatching {
+                // Capture a fresh frame on every poll. A PixelMap captured before a theme
+                // redraw is immutable, so waiting on it can never observe the new canvas.
+                val frame = paper.captureToImage()
+                paperSamples.all { (x, y) -> sample(frame, x, y) == 0xFFFFFFFF.toInt() } &&
+                    strokeSamples.indices.all { index ->
+                        sample(frame, strokeSamples[index].first, strokeSamples[index].second) ==
+                            inkColorInt(colors[index])
+                    }
+            }.getOrDefault(false)
+        }
+        val frame = paper.captureToImage()
+        // The bottom-right corner holds the resize handle, so sample the two unobstructed
+        // corners plus the right and bottom edges outside every stroke and the handle.
+        paperSamples.forEach { (x, y) ->
             assertEquals(
                 "handwritten paper at ${x}dp,${y}dp must stay #FFFFFFFF",
                 0xFFFFFFFF.toInt(),
-                sample(x, y),
+                sample(frame, x, y),
             )
-        }
-        compose.waitUntil(15_000) {
-            colors.indices.all { index ->
-                sample(160f, 40f + index * 50f) == inkColorInt(colors[index])
-            }
         }
         colors.forEachIndexed { index, color ->
             assertEquals(
                 "saved stroke color $index",
                 inkColorInt(color),
-                sample(160f, 40f + index * 50f),
+                sample(frame, strokeSamples[index].first, strokeSamples[index].second),
             )
         }
     }

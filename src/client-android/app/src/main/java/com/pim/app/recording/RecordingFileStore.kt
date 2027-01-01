@@ -5,6 +5,10 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -289,45 +293,48 @@ class RecordingFileStore(
             "Invalid recording material path"
         }
         val folder = directory(id)
-        if (!folder.isDirectory) return 0L
+        val folderAttributes = attributesIfPresent(folder) ?: return 0L
+        if (!folderAttributes.isDirectory) throw RecordingMaterialIdentityMismatchException()
         val target = File(folder, relativePath)
         if (relativePath == "manifest.json") {
             val backup = File(target.path + ".bak")
-            val manifestExists = target.exists()
-            val backupExists = backup.exists()
+            val manifestExists = existsDefinitely(target)
+            val backupExists = existsDefinitely(backup)
             if (!manifestExists && !backupExists) return 0L
             if (manifestExists) verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
             if (backupExists) verifyPinnedMaterial(backup, expectedSha256, expectedSizeBytes)
         } else {
-            if (target.exists()) verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
+            if (existsDefinitely(target)) verifyPinnedMaterial(target, expectedSha256, expectedSizeBytes)
             val manifest = File(folder, "manifest.json")
             val backup = File(manifest.path + ".bak")
             if (expectedManifestSha256 != null || expectedManifestSizeBytes != null) {
-                if (manifest.exists()) {
+                if (existsDefinitely(manifest)) {
                     verifyPinnedMaterial(manifest, expectedManifestSha256, expectedManifestSizeBytes)
                 }
-                if (backup.exists()) {
+                if (existsDefinitely(backup)) {
                     verifyPinnedMaterial(backup, expectedManifestSha256, expectedManifestSizeBytes)
                 }
             }
         }
         var released = 0L
         fun remove(file: File) {
-            if (!file.isFile) return
+            if (!existsDefinitely(file)) return
+            if (!file.isFile) throw RecordingMaterialIdentityMismatchException()
             released += file.length()
             check(file.delete()) { "Cannot delete recording material: $relativePath" }
+            check(!existsDefinitely(file)) { "Cannot confirm recording material deletion: $relativePath" }
         }
         if (relativePath == "manifest.json") {
             val backup = File(target.path + ".bak")
-            val size = (if (target.isFile) target.length() else 0L) +
-                (if (backup.isFile) backup.length() else 0L)
+            val size = (if (existsDefinitely(target)) target.length() else 0L) +
+                (if (existsDefinitely(backup)) backup.length() else 0L)
             when (val manifest = readManifest(folder)) {
                 is ManifestRead.Ok -> validateSessionForMaterialCleanup(manifest.session)
                 ManifestRead.Corrupt -> throw IOException("Recording manifest is not valid for material cleanup")
                 ManifestRead.Unreadable -> throw IOException("Recording manifest is not currently readable")
             }
             AtomicFile(target).delete()
-            check(!target.exists() && !backup.exists()) { "Cannot delete recording manifest" }
+            check(!existsDefinitely(target) && !existsDefinitely(backup)) { "Cannot confirm recording manifest deletion" }
             released += size
         } else {
             val parsedChunk = RecordingChunk.fromFileName(relativePath)
@@ -355,8 +362,17 @@ class RecordingFileStore(
             remove(File(target.path + ".pcm.pad"))
             remove(File(target.path + ".partial"))
         }
-        if (folder.listFiles().orEmpty().isEmpty()) check(folder.delete()) { "Cannot remove empty recording directory" }
+        val remaining = folder.listFiles() ?: throw IOException("Cannot inspect recording directory after material cleanup")
+        if (remaining.isEmpty()) check(folder.delete()) { "Cannot remove empty recording directory" }
         return released
+    }
+
+    private fun existsDefinitely(file: File): Boolean = attributesIfPresent(file) != null
+
+    private fun attributesIfPresent(file: File): BasicFileAttributes? = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+    } catch (_: NoSuchFileException) {
+        null
     }
 
     private fun verifyPinnedMaterial(

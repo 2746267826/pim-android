@@ -224,11 +224,12 @@ class SettingsNavigationTest {
         }
         compose.onNodeWithTag("settings-entry-sync-network").performScrollTo().performClick()
 
-        compose.onNodeWithTag("settings-collection-sync").assertIsDisplayed()
-        compose.onNodeWithTag("settings-collection-unmetered-only").assertIsDisplayed()
-        compose.onNodeWithTag("settings-note-file-sync").assertIsDisplayed()
-        compose.onNodeWithTag("settings-recording-sync").assertIsDisplayed()
+        compose.onNodeWithTag("settings-collection-sync").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-collection-unmetered-only").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-note-file-sync").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-recording-sync").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("此处只设置位置和使用情况采集的网络限制，不显示或控制笔记、文件同步状态。")
+            .performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("笔记完整材料默认保存在本机；持续上传需在笔记处理页单独开启授权。")
             .performScrollTo()

@@ -697,6 +697,11 @@
             "nullable": true,
             "type": "string"
           },
+          "createdAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "description": {
             "nullable": true,
             "type": "string"
@@ -898,6 +903,11 @@
           },
           "undoAvailable": {
             "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
           },
           "userMessage": {
             "nullable": true,
@@ -1474,6 +1484,11 @@
           "noChangesApplied": {
             "type": "boolean"
           },
+          "outlookSyncBatchId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "replayed": {
             "type": "boolean"
           },
@@ -1840,6 +1855,11 @@
             "nullable": true,
             "type": "string"
           },
+          "createdAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "description": {
             "nullable": true,
             "type": "string"
@@ -1905,6 +1925,11 @@
             "type": "string"
           },
           "uid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "nullable": true,
             "type": "string"
           }
         },
@@ -2850,6 +2875,14 @@
             "in": "query",
             "name": "expectedEtag",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expectedUpdatedAt",
+            "schema": {
+              "format": "date-time",
               "type": "string"
             }
           }

@@ -333,7 +333,10 @@ class NoteAsrClientTest {
 
         val recovered = client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
 
-        assertEquals(listOf(savedIntent.retryId, record.taskId), server.retranscriptionLookups)
+        assertEquals(
+            listOf(savedIntent.retryId, record.taskId, record.taskId),
+            server.retranscriptionLookups,
+        )
         assertEquals(1, server.retranscriptionRequests.size)
         assertEquals(savedIntent.retryId, server.retranscriptionRequests.single().retryId)
         assertEquals(savedIntent.expectedRevision, server.retranscriptionRequests.single().expectedRevision)

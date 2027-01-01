@@ -25,6 +25,7 @@ import com.pim.app.ui.theme.AppearanceMode
 import com.pim.app.ui.theme.PimLightColorScheme
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -294,12 +295,8 @@ class NativeNotesAppearanceStateTest {
             }
         }
         val expectedRevision = note().revision
-        compose.waitUntil(15_000) {
-            val state = model.notes.state.value
-            state.documents[noteId]?.revision != expectedRevision ||
-                state.savedRevisions[noteId] == expectedRevision ||
-                noteId in state.saveProblems
-        }
+        val checkpointed = runBlocking { model.notes.checkpoint(noteId) }
+        assertEquals("Checkpointed revision", expectedRevision, checkpointed.revision)
         val saveState = model.notes.state.value
         assertEquals(
             "Note revision changed before its ink checkpoint was verified",

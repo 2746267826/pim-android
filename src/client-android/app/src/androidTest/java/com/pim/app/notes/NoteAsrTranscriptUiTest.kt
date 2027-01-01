@@ -3,7 +3,11 @@ package com.pim.app.notes
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -147,8 +151,16 @@ class NoteAsrTranscriptUiTest {
         }
 
         compose.onNodeWithTag("note-asr-pending-transcript-$taskId-0").assertExists()
-        compose.onNodeWithText("当前手改文字").assertExists()
-        compose.onNodeWithText("服务器的新转写").assertExists()
+        compose.onNode(
+            hasText("当前手改文字") and
+                hasAnyAncestor(hasTestTag("note-asr-pending-transcript-$taskId-0")),
+            useUnmergedTree = true,
+        ).assertExists()
+        compose.onNode(
+            hasText("服务器的新转写") and
+                hasAnyAncestor(hasTestTag("note-asr-pending-transcript-$taskId-0")),
+            useUnmergedTree = true,
+        ).assertExists()
         compose.onNodeWithTag("note-asr-keep-current-transcript-$taskId-0").performClick()
         compose.onNodeWithTag("note-asr-adopt-new-transcript-$taskId-0").performClick()
 

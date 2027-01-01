@@ -468,8 +468,12 @@ class NoteAsrTranscriptUiTest {
         compose.onNodeWithTag("note-asr-sentence-$taskId-0-0").assertExists()
         compose.onNodeWithTag("note-asr-sentence-timing-$taskId-0-0")
             .assertExists().assertTextContains("≈")
-        compose.onNodeWithTag("note-asr-sentence-timing-$taskId-0-1")
-            .assertExists().assertTextContains("≈", substring = false)
+        val nonEstimatedTimingTag = "note-asr-sentence-timing-$taskId-0-1"
+        compose.onNodeWithTag(nonEstimatedTimingTag).assertExists().assertTextContains("录音内")
+        compose.onNode(
+            hasTestTag(nonEstimatedTimingTag) and hasText("≈", substring = true),
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
         compose.onNodeWithTag("note-asr-sentence-$taskId-0-1").assertExists().performClick()
         compose.onNodeWithTag("note-asr-segment-timeline-fallback-$taskId-0").assertDoesNotExist()
         assertEquals(40_000L, playedOffset)

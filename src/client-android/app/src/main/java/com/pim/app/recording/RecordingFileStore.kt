@@ -365,10 +365,11 @@ class RecordingFileStore(
         if (expectedSha256 == null || expectedSizeBytes == null) {
             throw RecordingMaterialIdentityMismatchException()
         }
-        val bytes = try {
-            if (atomic) AtomicFile(file).readFully() else file.readBytes()
-        } catch (_: Exception) {
-            throw RecordingMaterialIdentityMismatchException()
+        val bytes = if (atomic) {
+            AtomicFile(file).readFully()
+        } else {
+            if (!file.isFile) throw RecordingMaterialIdentityMismatchException()
+            file.readBytes()
         }
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }

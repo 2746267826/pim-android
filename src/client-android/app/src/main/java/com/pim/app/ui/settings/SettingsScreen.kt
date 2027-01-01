@@ -747,7 +747,7 @@ fun SettingsScreen(
         if (page == SettingsPage.LocalModels) {
             PimSection("本机处理能力", modifier = Modifier.testTag("settings-local-processing-unavailable")) {
                 Text("当前 Android 工程没有本机 ASR 模型目录、推理运行时或模型管理 API。")
-                Text("模型安装、校验、路由与处理状态尚不可用。云端 ASR 继续使用现有笔记处理流程。")
+                Text("模型安装、校验、路由与处理状态尚不可用。")
             }
         }
 

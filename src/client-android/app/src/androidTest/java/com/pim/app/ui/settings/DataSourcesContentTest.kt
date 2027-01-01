@@ -6,7 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -61,14 +60,14 @@ class DataSourcesContentTest {
 
         composeTestRule.onNodeWithTag("data-sources-platform-microsoft").assertIsDisplayed()
         composeTestRule.onNodeWithTag("data-sources-platform-google").assertIsDisplayed()
-        composeTestRule.onNodeWithText("maria@example.com").assertDoesNotExist()
+        composeTestRule.onAllNodesWithText("maria@example.com").assertCountEquals(0)
         composeTestRule.onNodeWithTag("data-sources-platform-microsoft").performClick()
         composeTestRule.onNodeWithTag("data-sources-platform-detail").assertIsDisplayed()
         composeTestRule.onNodeWithText("Microsoft OneDrive").assertIsDisplayed()
         composeTestRule.onNodeWithText("账号：maria@example.com").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("连接状态：已连接").assertCountEquals(1)
         composeTestRule.onNodeWithText("默认状态：默认来源").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Drive account").assertDoesNotExist()
+        composeTestRule.onAllNodesWithText("Drive account").assertCountEquals(0)
         composeTestRule.onNodeWithTag("data-sources-platform-back").performClick()
         composeTestRule.onNodeWithTag("data-sources-platform-google").performClick()
         composeTestRule.onNodeWithTag("data-sources-provider-google-account").assertIsDisplayed()

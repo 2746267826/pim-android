@@ -88,9 +88,9 @@ class DataSourcesViewModel private constructor(
     }
 
     fun refresh() {
-        val requestGeneration = ++generation
         val requestScope = readSessionScope()
         if (requestScope == null) {
+            generation++
             refreshJob?.cancel()
             observedRequestScope = null
             mutableState.value = DataSourcesUiState(
@@ -98,6 +98,12 @@ class DataSourcesViewModel private constructor(
                 failure = FilesFailure(message = "请先登录当前服务器，再查看数据来源"),
             )
             return
+        }
+        val requestGeneration = ++generation
+        if (requestScope != observedRequestScope) {
+            refreshJob?.cancel()
+            observedRequestScope = requestScope
+            mutableState.value = DataSourcesUiState()
         }
         observedRequestScope = requestScope
         mutableState.update { it.copy(isLoading = true, failure = null) }

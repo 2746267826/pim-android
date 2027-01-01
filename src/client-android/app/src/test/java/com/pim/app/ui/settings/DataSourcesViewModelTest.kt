@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -79,6 +80,29 @@ class DataSourcesViewModelTest {
     }
 
     @Test
+    fun `scope change followed by refresh failure clears previously loaded providers`() = runTest(dispatcher) {
+        val existingProviders = listOf(testProvider(name = "previous-account@example.com"))
+        val loader = ScopeChangeFailureLoader(existingProviders)
+        var scope = DataSourcesSessionScope("server-a", 1, "owner-a", "session-a", 1)
+        val viewModel = DataSourcesViewModel(loader) { scope }
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(existingProviders, viewModel.state.value.providers)
+
+        scope = DataSourcesSessionScope("server-b", 2, "owner-b", "session-b", 2)
+        viewModel.refresh()
+        assertTrue(viewModel.state.value.isLoading)
+        assertEquals(emptyList<FileProviderDto>(), viewModel.state.value.providers)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<FileProviderDto>(), viewModel.state.value.providers)
+        assertEquals("切换后的账号服务暂不可用", viewModel.state.value.failure?.message)
+        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(2, loader.providerCalls)
+    }
+
+    @Test
     fun `providers are not queried without a server-bound authenticated account`() = runTest(dispatcher) {
         val loader = OneFailureThenSuccessLoader(emptyList())
         val viewModel = DataSourcesViewModel(loader) { null }
@@ -134,6 +158,31 @@ class DataSourcesViewModelTest {
         private val response: CompletableDeferred<List<FileProviderDto>>,
     ) : FilesLoader {
         override suspend fun providers(): List<FileProviderDto> = response.await()
+
+        override suspend fun list(
+            providerId: String?, path: String, folderId: String?, page: Int, pageSize: Int,
+        ): FilesListPage = error("The settings view model only reads provider metadata")
+
+        override suspend fun search(
+            query: String, providerId: String?, page: Int, pageSize: Int,
+        ): List<FileItemDto> = error("The settings view model only reads provider metadata")
+
+        override suspend fun item(id: String): FileItemDto = error("The settings view model only reads provider metadata")
+        override suspend fun downloadUrl(id: String): String = error("The settings view model only reads provider metadata")
+        override suspend fun text(id: String): Pair<String, Boolean> = error("The settings view model only reads provider metadata")
+    }
+
+    private class ScopeChangeFailureLoader(
+        private val previousProviders: List<FileProviderDto>,
+    ) : FilesLoader {
+        var providerCalls: Int = 0
+            private set
+
+        override suspend fun providers(): List<FileProviderDto> {
+            providerCalls++
+            if (providerCalls == 1) return previousProviders
+            throw FilesRequestException(FilesFailure("切换后的账号服务暂不可用", httpStatus = 503))
+        }
 
         override suspend fun list(
             providerId: String?, path: String, folderId: String?, page: Int, pageSize: Int,

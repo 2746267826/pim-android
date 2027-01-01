@@ -592,7 +592,8 @@ fun SettingsScreen(
                 )
             }
             PimSection("笔记与文件", modifier = Modifier.testTag("settings-note-file-sync")) {
-                Text("笔记和文件在有网络时自动同步，不受“仅在非流量网络上传采集数据”设置影响。")
+                Text("此处只设置位置和使用情况采集的网络限制，不显示或控制笔记、文件同步状态。")
+                Text("笔记完整材料默认保存在本机；持续上传需在笔记处理页单独开启授权。")
                 Text(
                     "当前 Android 契约没有单独的笔记或文件同步开关。",
                     style = MaterialTheme.typography.bodySmall,
@@ -600,7 +601,7 @@ fun SettingsScreen(
                 )
             }
             PimSection("录音材料", modifier = Modifier.testTag("settings-recording-sync")) {
-                Text("录音材料保留在本机，并在有网络时上传。上传任务按创建时的服务器和账号归属继续处理。")
+                Text("录音材料默认保存在本机；完整材料上传取决于笔记处理页中的持续授权和固定目标。")
             }
         }
 

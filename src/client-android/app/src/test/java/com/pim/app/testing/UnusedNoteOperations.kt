@@ -372,31 +372,6 @@ internal interface UnusedNoteOperations : ApiService {
     ): EndpointStatusDtoApiResponse = error("Unexpected endpoint heartbeat")
     override suspend fun getClientLatest(): ClientShellLatestResponse = error("Unexpected client latest read")
 
-    override suspend fun listProviders(): FileProviderDtoIReadOnlyListApiResponse = error("Unexpected file providers")
-    override suspend fun listItems(
-        path: String?,
-        providerId: String?,
-        page: Int?,
-        pageSize: Int?,
-        q: String?,
-        sort: String?,
-        order: String?,
-        type: String?,
-        expectedFolderId: String?,
-    ): FileListResponseApiResponse = error("Unexpected file list")
-    override suspend fun searchItems(
-        q: String?,
-        mode: String?,
-        providerId: String?,
-        page: Int?,
-        pageSize: Int?,
-    ): FileSearchResultDtoApiResponse = error("Unexpected file search")
-    override suspend fun getItem(id: String): FileItemDtoApiResponse = error("Unexpected file read")
-    override suspend fun getDownloadUrl(id: String): FileLinkDtoApiResponse = error("Unexpected file download URL")
-    override suspend fun getText(id: String): FileTextDtoApiResponse = error("Unexpected file text read")
-    override suspend fun getExtractedText(id: String, maxBytes: Int?): FileTextDtoApiResponse =
-        error("Unexpected extracted text read")
-
     override suspend fun registerMobileDevice(request: MobileDeviceRegisterRequest): MobileDeviceDtoApiResponse =
         error("Unexpected mobile device registration")
     override suspend fun getMobileGaps(request: MobileGapRequest): MobileGapResponseApiResponse =

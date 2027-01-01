@@ -231,6 +231,7 @@ class SettingsNavigationTest {
         compose.onNodeWithText("笔记和文件在有网络时自动同步，不受“仅在非流量网络上传采集数据”设置影响。")
             .assertIsDisplayed()
         compose.onNodeWithText("录音材料保留在本机，并在有网络时上传。上传任务按创建时的服务器和账号归属继续处理。")
+            .performScrollTo()
             .assertIsDisplayed()
     }
 

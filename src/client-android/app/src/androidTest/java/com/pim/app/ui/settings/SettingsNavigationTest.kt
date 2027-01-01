@@ -233,7 +233,7 @@ class SettingsNavigationTest {
         compose.onNodeWithText("笔记完整材料默认保存在本机；持续上传需在笔记处理页单独开启授权。")
             .performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("录音材料默认保存在本机；完整材料上传取决于笔记处理页中的持续授权和固定目标。")
+        compose.onNodeWithText("录音材料默认保存在本机。开启笔记页持续授权后，结束记录时会按固定目标自动上传；也可在笔记页单次确认上传。")
             .performScrollTo()
             .assertIsDisplayed()
     }

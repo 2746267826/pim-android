@@ -1119,6 +1119,11 @@ class NotesViewModel @Inject constructor(
     }
 
     fun refreshAsr() { viewModelScope.launch { asr.refresh() } }
+    fun prepareAsrExport(taskId: String) { saved["exportAsrTaskId"] = taskId }
+    fun consumeAsrExport(): String? = saved.remove("exportAsrTaskId")
+    fun exportAsrTask(taskId: String, open: () -> java.io.OutputStream) {
+        viewModelScope.launch { asr.exportTask(taskId, open) }
+    }
     fun refreshAsrTask(id: String) { viewModelScope.launch { asr.refreshTask(id) } }
     fun loadAsrSegments(id: String) { viewModelScope.launch { asr.loadSegments(id) } }
     fun stopAsr(id: String) { viewModelScope.launch { asr.stop(id) } }

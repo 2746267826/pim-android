@@ -14,12 +14,16 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -246,6 +250,45 @@ class NoteAsrRepository @Inject constructor(
         val cacheRoot = File(context.cacheDir, "note-asr-playback-" + UUID.randomUUID().toString())
         plan.source(cacheRoot, scope) { asset, destination ->
             downloadPlaybackAsset(record, expected, asset, destination)
+        }
+    }
+
+    suspend fun exportTask(id: String, open: () -> OutputStream) = withContext(Dispatchers.IO) {
+        initialize()
+        try {
+            val record = store.read(id)
+            require(record.canClaimWholeComplete()) { "请先加载并处理完整转写，再导出录音和文字。" }
+            val expected = targetFor(record)
+            val response = clients.noteUploadApiService(expected.binding).getNoteMaterialVersion(record.versionId)
+            requirePlaybackTargetCurrent(record, expected)
+            if (response.code != 0) throw IOException(response.message.ifBlank { "读取固定录音版本失败" })
+            val material = response.data ?: throw IOException(response.message.ifBlank { "读取固定录音版本失败" })
+            val plans = NoteAsrPlaybackPlan.all(record, material)
+            val cacheRoot = File(context.cacheDir, "note-asr-export-" + UUID.randomUUID().toString())
+            val currentJob = currentCoroutineContext()[Job]
+            try {
+                plans.forEach { plan ->
+                    plan.assets.forEach { asset ->
+                        currentJob?.ensureActive()
+                        downloadPlaybackAsset(record, expected, asset, File(cacheRoot, asset.path))
+                    }
+                }
+                val archiveFile = File(cacheRoot, "asr-export.zip")
+                FileOutputStream(archiveFile).use { output ->
+                    NoteAsrExportArchive.write(record, plans, cacheRoot, output) {
+                        currentJob?.ensureActive()
+                    }
+                }
+                requirePlaybackTargetCurrent(record, expected)
+                open().use { output -> archiveFile.inputStream().use { input -> input.copyTo(output) } }
+                publish(message = "转写与原录音材料包已导出。")
+            } finally {
+                cacheRoot.deleteRecursively()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            publish(message = describe(error, "导出转写与原录音"))
         }
     }
 

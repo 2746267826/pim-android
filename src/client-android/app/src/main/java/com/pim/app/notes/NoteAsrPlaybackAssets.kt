@@ -22,6 +22,14 @@ internal data class NoteAsrPlaybackPlan(
     val assets: List<SyncedRecordingAudioAsset>,
 ) {
     companion object {
+        fun all(record: NoteAsrTaskRecord, version: NoteMaterialVersionDto): List<NoteAsrPlaybackPlan> {
+            val json = Json { ignoreUnknownKeys = true; isLenient = false }
+            val input = json.decodeFromString<NoteMaterialInput>(version.inputJson).also { it.document.validate() }
+            require(input.recordings.isNotEmpty()) { "已保存材料中没有可导出的录音" }
+            require(input.recordings.map { it.id }.distinct().size == input.recordings.size)
+            return input.recordings.map { recording -> from(record, recording.id, version) }
+        }
+
         fun from(record: NoteAsrTaskRecord, recordingId: String, version: NoteMaterialVersionDto): NoteAsrPlaybackPlan {
             require(record.effectiveSampleRate == RecordingPolicy.SAMPLE_RATE)
             require(version.upload.versionId == record.versionId && version.upload.noteId == record.noteId)

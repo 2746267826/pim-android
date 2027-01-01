@@ -51,6 +51,7 @@ data class NoteAsrActions(
     val resolveTranscriptResult: (String, Int, String, String, String) -> Unit = { _, _, _, _, _ -> },
     val replayTranscriptResult: (String) -> Unit = {},
     val openDerived: (versionId: String, noteId: String, asrTaskId: String?) -> Unit = { _, _, _ -> },
+    val exportTask: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,6 +157,7 @@ internal fun NoteAsrSurface(
                 onReplayStart = actions.replayStart,
                 onReplayRetry = actions.replayRetry,
                 onOpenDerived = actions.openDerived,
+                onExportTask = actions.exportTask,
                 searchTarget = transcriptTarget,
                 recordingSessions = recordingSessions,
                 playback = playback,
@@ -410,6 +412,7 @@ private fun NoteAsrTaskDetail(
     onReplayStart: (String) -> Unit,
     onReplayRetry: (String) -> Unit,
     onOpenDerived: (String, String, String?) -> Unit,
+    onExportTask: (String) -> Unit,
     searchTarget: NativeNoteSearchTarget? = null,
     recordingSessions: List<RecordingSession>,
     playback: RecordingPlaybackState,
@@ -533,6 +536,15 @@ private fun NoteAsrTaskDetail(
                         .testTag("note-asr-open-derived-${record.taskId}"),
                 ) {
                     Text("生成完整记录与独立分析")
+                }
+            }
+            if (record.canClaimWholeComplete()) item {
+                OutlinedButton(
+                    onClick = { onExportTask(record.taskId) },
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("note-asr-export-task-" + record.taskId),
+                ) {
+                    Text("导出原录音与转写")
                 }
             }
             state.message?.let { problem ->

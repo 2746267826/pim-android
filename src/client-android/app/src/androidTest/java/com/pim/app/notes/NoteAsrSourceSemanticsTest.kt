@@ -4,10 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.ui.theme.PimTheme
 import com.pim.core.contract.NoteAsrSegmentDto
@@ -189,6 +191,7 @@ class NoteAsrSourceSemanticsTest {
 
     @Test
     fun fullyLoadedTaskOffersTranscriptAndOriginalRecordingExport() {
+        var exportedTaskId: String? = null
         val binding = BoundUploadSession("https://pim.example", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         val taskId = "33333333-3333-4333-8333-333333333333"
         val noteId = "11111111-1111-4111-8111-111111111111"
@@ -255,7 +258,7 @@ class NoteAsrSourceSemanticsTest {
                     initialVersionId = null,
                     initialTaskId = taskId,
                     onDismiss = {},
-                    actions = NoteAsrActions(),
+                    actions = NoteAsrActions(exportTask = { exportedTaskId = it }),
                 )
             }
         }
@@ -263,7 +266,8 @@ class NoteAsrSourceSemanticsTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("note-asr-export-task-$taskId").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("note-asr-export-task-$taskId").assertExists()
+        compose.onNodeWithTag("note-asr-export-task-$taskId").assertExists().assertIsEnabled().performClick()
+        assertEquals(taskId, exportedTaskId)
     }
 
     private fun source(versionId: String) = NoteAsrSourceDto(

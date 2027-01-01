@@ -256,7 +256,7 @@ class NoteFileStore(private val root: File) {
             "cloud-material-index.json.bak",
         )
         val children = folder.listFiles() ?: return false
-        children.all { child -> child.name in cloudOnlyFiles && isRegularFileDefinitely(child) }
+        return children.all { child -> child.name in cloudOnlyFiles && isRegularFileDefinitely(child) }
     }
 
     internal fun readCloudMaterialIndex(id: String): String? = withFileLock {
@@ -795,7 +795,7 @@ class NoteFileStore(private val root: File) {
         if (contents.drop(1).any { !it.contentEquals(contents.first()) }) {
             throw IOException("AtomicFile primary and backup copies have different identities: ${file.name}")
         }
-        contents.first()
+        return contents.first()
     }
 
     private fun writeLocalIndex(note: NoteDocument, serverVersionId: String?) {

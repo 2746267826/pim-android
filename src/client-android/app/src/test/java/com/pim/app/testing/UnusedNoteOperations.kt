@@ -278,6 +278,7 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun retranscribeNoteAsrSegment(taskId: String, segmentIndex: Int, request: RetryNoteAsrRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR segment retranscription")
     override suspend fun markNoteAsrSegmentNoContent(taskId: String, segmentIndex: Int, request: NoteAsrSegmentDispositionRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR no-content mark")
     override suspend fun restoreNoteAsrSegmentNoContent(taskId: String, segmentIndex: Int, request: NoteAsrSegmentDispositionRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR no-content restore")
+    override suspend fun resolveNoteAsrSegmentTranscript(taskId: String, segmentIndex: Int, request: NoteAsrSegmentResultRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR transcript-result resolution")
     override suspend fun getNoteDerivedLimits(): NoteDerivedLimitsDtoApiResponse = error("Unexpected derived limits")
     override suspend fun getNoteDerivedDestinations(): NoteDerivedDestinationsDtoApiResponse = error("Unexpected derived destinations")
     override suspend fun getNoteDerivedSources(offset: Int, limit: Int): NoteAsrSourcesDtoApiResponse = error("Unexpected derived sources")

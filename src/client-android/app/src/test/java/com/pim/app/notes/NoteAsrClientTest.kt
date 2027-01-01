@@ -358,6 +358,34 @@ class NoteAsrClientTest {
         assertEquals("local", retried.task?.route)
     }
 
+    @Test fun cloudDestinationUsesSavedNoteAndPersistsTheServerReceipt() = runBlocking {
+        val server = Server(newNoteId()).apply { sourceCount = 1 }
+        val client = client(server)
+        val destination = client.destinations().single()
+        val source = client.sources().first.single()
+        val intent = store().createIntent(
+            source = source,
+            material = null,
+            binding = binding,
+            ownerName = "alice",
+            destination = destination.asAsrConsent(),
+            language = "auto",
+            destinationInfo = destination,
+        )
+
+        val accepted = client.start(intent)
+
+        val request = server.startRequests.single()
+        assertEquals(intent.taskId, request.taskId)
+        assertEquals(source.versionId, request.versionId)
+        assertEquals(destination.asAsrConsent(), request.consent)
+        assertEquals("cloud-asr", accepted.task?.route)
+        assertEquals(routeConfigRevision, accepted.task?.routeConfigRevision)
+        assertEquals(routeConsentVersion, accepted.task?.routeConsentVersion)
+        assertEquals(NoteAsrIntentPhase.Accepted, accepted.localPhase)
+        assertEquals(accepted, store().read(intent.taskId))
+    }
+
     private fun client(server: Server) = NoteAsrClient(
         store(), materials(), server.api, binding, "alice",
     )

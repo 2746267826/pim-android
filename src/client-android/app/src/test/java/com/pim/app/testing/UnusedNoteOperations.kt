@@ -330,4 +330,127 @@ internal interface UnusedNoteOperations : ApiService {
         error("Unexpected recycle-bin restore")
     override suspend fun purgeRecycleBin(request: RecycleBinPurgeRequest): RecycleBinBatchReceiptDtoApiResponse =
         error("Unexpected recycle-bin purge")
+
+    override suspend fun login(request: LoginRequest): AuthResponseApiResponse = error("Unexpected login")
+    override suspend fun refresh(request: RefreshRequest): retrofit2.Response<AuthResponseApiResponse> =
+        error("Unexpected refresh")
+
+    override suspend fun getCalendars(): CalendarResponseListApiResponse = error("Unexpected calendar list")
+    override suspend fun getEvents(
+        start: String,
+        end: String,
+        page: Int?,
+        pageSize: Int?,
+    ): EventResponsePagedResultApiResponse = error("Unexpected event list")
+    override suspend fun updateEvent(id: String, request: UpdateEventRequest): EventResponseApiResponse =
+        error("Unexpected event update")
+    override suspend fun deleteEvent(id: String): OutlookWriteResultApiResponse = error("Unexpected event delete")
+    override suspend fun getTasks(inbox: Boolean?): TaskResponsePagedResultApiResponse = error("Unexpected task list")
+    override suspend fun updateTask(id: String, request: UpdateTaskRequest): TaskResponseApiResponse =
+        error("Unexpected task update")
+    override suspend fun deleteTask(id: String): CalendarOperationResultApiResponse = error("Unexpected task delete")
+    override suspend fun getTaskSegments(id: String): TaskExecutionSegmentResponseIReadOnlyListApiResponse =
+        error("Unexpected task segments")
+    override suspend fun getTaskTimer(id: String): TaskTimerStateResponseApiResponse = error("Unexpected task timer")
+    override suspend fun startTaskTimer(id: String): TaskExecutionSegmentResponseApiResponse =
+        error("Unexpected task timer start")
+    override suspend fun pauseTaskTimer(id: String): TaskExecutionSegmentResponseApiResponse =
+        error("Unexpected task timer pause")
+    override suspend fun stopTaskTimer(id: String): TaskExecutionSegmentResponseApiResponse =
+        error("Unexpected task timer stop")
+    override suspend fun importIcs(body: RequestBody): ImportReportApiResponse = error("Unexpected calendar import")
+    override suspend fun exportIcs(start: String, end: String): okhttp3.ResponseBody =
+        error("Unexpected calendar export")
+    override suspend fun syncOutlook(request: OutlookSyncRequest): OutlookSyncBatchResponseApiResponse =
+        error("Unexpected Outlook sync")
+
+    override suspend fun sendHeartbeat(request: DaemonHeartbeatRequest): DaemonHeartbeatDtoApiResponse =
+        error("Unexpected daemon heartbeat")
+    override suspend fun sendEndpointHeartbeat(
+        deviceId: String,
+        request: EndpointHeartbeatRequest,
+    ): EndpointStatusDtoApiResponse = error("Unexpected endpoint heartbeat")
+    override suspend fun getClientLatest(): ClientShellLatestResponse = error("Unexpected client latest read")
+
+    override suspend fun listProviders(): FileProviderDtoIReadOnlyListApiResponse = error("Unexpected file providers")
+    override suspend fun listItems(
+        path: String?,
+        providerId: String?,
+        page: Int?,
+        pageSize: Int?,
+        q: String?,
+        sort: String?,
+        order: String?,
+        type: String?,
+        expectedFolderId: String?,
+    ): FileListResponseApiResponse = error("Unexpected file list")
+    override suspend fun searchItems(
+        q: String?,
+        mode: String?,
+        providerId: String?,
+        page: Int?,
+        pageSize: Int?,
+    ): FileSearchResultDtoApiResponse = error("Unexpected file search")
+    override suspend fun getItem(id: String): FileItemDtoApiResponse = error("Unexpected file read")
+    override suspend fun getDownloadUrl(id: String): FileLinkDtoApiResponse = error("Unexpected file download URL")
+    override suspend fun getText(id: String): FileTextDtoApiResponse = error("Unexpected file text read")
+    override suspend fun getExtractedText(id: String, maxBytes: Int?): FileTextDtoApiResponse =
+        error("Unexpected extracted text read")
+
+    override suspend fun registerMobileDevice(request: MobileDeviceRegisterRequest): MobileDeviceDtoApiResponse =
+        error("Unexpected mobile device registration")
+    override suspend fun getMobileGaps(request: MobileGapRequest): MobileGapResponseApiResponse =
+        error("Unexpected mobile gaps read")
+    override suspend fun uploadMobileUsage(request: MobileUsageEventsUploadRequest): MobileUsageIngestResultApiResponse =
+        error("Unexpected mobile usage upload")
+    override suspend fun uploadMobileForensics(request: MobileForensicsUploadRequest): MobileForensicsIngestResultApiResponse =
+        error("Unexpected mobile forensics upload")
+    override suspend fun uploadMobileLocation(request: MobileLocationPointRequest): MobileLocationPointDtoApiResponse =
+        error("Unexpected mobile location upload")
+    override suspend fun uploadMobileLocationsBatch(
+        request: MobileLocationPointsUploadRequest,
+    ): MobileLocationPointsUploadResultApiResponse = error("Unexpected mobile location batch upload")
+    override suspend fun getMobileSummary(date: String?, deviceId: String?): MobileUsageSummaryResponseApiResponse =
+        error("Unexpected mobile summary read")
+    override suspend fun getMobileTimeline(
+        date: String?,
+        deviceId: String?,
+        page: Int?,
+        pageSize: Int?,
+    ): MobileTimelineResponseApiResponse = error("Unexpected mobile timeline read")
+    override suspend fun getMobileQuality(
+        date: String?,
+        deviceId: String?,
+        rangeStartUtc: String?,
+        rangeEndUtc: String?,
+    ): MobileQualityResponseApiResponse = error("Unexpected mobile quality read")
+    override suspend fun getMobileLocationHistory(
+        rangeStartUtc: String?,
+        rangeEndUtc: String?,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+    ): MobileLocationHistoryResponseApiResponse = error("Unexpected mobile location history read")
+    override suspend fun getMobileLocationOverview(
+        rangeStartUtc: String,
+        rangeEndUtc: String,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+    ): MobileLocationAnalyticsOverviewResponseApiResponse = error("Unexpected mobile location overview read")
+    override suspend fun getMobileLocationTracks(
+        rangeStartUtc: String,
+        rangeEndUtc: String,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+    ): MobileLocationTrackDtoIReadOnlyListApiResponse = error("Unexpected mobile location tracks read")
+    override suspend fun getMobileLocationSegmentPoints(
+        segmentId: String,
+        rangeStartUtc: String?,
+        rangeEndUtc: String?,
+        timezone: String?,
+        deviceId: String?,
+        maxAccuracyMeters: Double,
+        includeRejected: Boolean,
+        cursor: String?,
+        pageSize: Int?,
+    ): MobileLocationSegmentPointPageDtoApiResponse = error("Unexpected mobile segment points read")
 }

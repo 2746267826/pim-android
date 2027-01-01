@@ -126,6 +126,9 @@ class NoteAsrTaskStore(private val root: File) {
         val record = old?.copy(
             task = task,
             segments = if (segmentIdentityChanged && !preserveDispositionSnapshots) emptyList() else old.segments,
+            locallyPreservedPendingTranscriptRevisions = old.locallyPreservedPendingTranscriptRevisions.filter { (index, revision) ->
+                index in 0 until task.totalSegments && revision == task.revision
+            },
             segmentsComplete = if (segmentIdentityChanged) false else old.segmentsComplete,
             sourceRecordings = material?.recordings?.map { it.sourceSnapshot() } ?: old.sourceRecordings,
             sourceRecordingsComplete = material != null || old.sourceRecordingsComplete,
@@ -218,6 +221,26 @@ class NoteAsrTaskStore(private val root: File) {
                     transcriptManuallyCleared = old.transcriptManuallyCleared,
                     transcriptResultIdentity = segment.transcriptResultIdentity ?: old.transcriptResultIdentity,
                 )
+            } else if (old != null && segment.pendingTranscript.isNullOrBlank() &&
+                record.locallyPreservedPendingTranscriptRevisions[segment.index] == record.task?.revision) {
+                segment.copy(
+                    pendingTranscript = old.pendingTranscript,
+                    pendingSentences = segment.pendingSentences?.takeIf { it.isNotEmpty() }
+                        ?: old.pendingSentences,
+                    pendingSentenceTimelineHasGaps = segment.pendingSentenceTimelineHasGaps
+                        ?: old.pendingSentenceTimelineHasGaps,
+                    pendingSentenceTimelineHasOverlaps = segment.pendingSentenceTimelineHasOverlaps
+                        ?: old.pendingSentenceTimelineHasOverlaps,
+                    pendingSentenceTimelineIssue = segment.pendingSentenceTimelineIssue
+                        ?: old.pendingSentenceTimelineIssue,
+                    receiptKind = segment.receiptKind ?: old.receiptKind,
+                    transcriptEditing = old.transcriptEditing ?: segment.transcriptEditing,
+                    transcriptResultIdentity = segment.transcriptResultIdentity ?: old.transcriptResultIdentity,
+                    transcriptManuallyModified = old.transcriptManuallyModified
+                        ?: segment.transcriptManuallyModified,
+                    transcriptManuallyCleared = old.transcriptManuallyCleared
+                        ?: segment.transcriptManuallyCleared,
+                )
             } else if (old != null && segment.transcript == null &&
                 (segment.isNoContentMarked() || segment.awaitingExplicitRetranscription == true ||
                     segment.status.equals("Retranscribing", ignoreCase = true))) {
@@ -248,9 +271,16 @@ class NoteAsrTaskStore(private val root: File) {
             .values
             .sortedBy { it.index }
         require(merged.size <= expectedTotal)
+        val locallyPreservedPendingTranscriptRevisions = incoming.fold(
+            record.locallyPreservedPendingTranscriptRevisions,
+        ) { snapshots, segment ->
+            if (segment.pendingTranscript.isNullOrBlank()) snapshots
+            else snapshots - segment.index
+        }
         record.copy(
             task = record.task?.copy(totalSegments = expectedTotal),
             segments = merged,
+            locallyPreservedPendingTranscriptRevisions = locallyPreservedPendingTranscriptRevisions,
             segmentsComplete = merged.size == expectedTotal &&
                 merged.map { it.index }.toSet() == (0 until expectedTotal).toSet(),
             updatedAtMillis = nowMillis,
@@ -283,6 +313,10 @@ class NoteAsrTaskStore(private val root: File) {
             (record.sourceRecordings.isNotEmpty() && record.sourceRecordings.all { it.samples > 0L }))
         require(record.segments.size <= 5_000 && record.segments.map { it.index }.distinct().size == record.segments.size)
         require(record.segments.all { it.index >= 0 && it.samples >= 0 })
+        require(record.locallyPreservedPendingTranscriptRevisions.size <= 5_000 &&
+            record.locallyPreservedPendingTranscriptRevisions.all { (index, revision) ->
+                index >= 0 && (record.task == null || index < record.task.totalSegments) && validNoteId(revision)
+            })
         require(!record.segmentsComplete || record.task != null)
         record.task?.let {
             validateTask(it)

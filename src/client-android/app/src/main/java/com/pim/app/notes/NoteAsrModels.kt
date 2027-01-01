@@ -110,6 +110,7 @@ data class NoteAsrTaskRecord(
     val localPhase: NoteAsrIntentPhase,
     val task: NoteAsrTaskDto? = null,
     val segments: List<NoteAsrSegmentDto> = emptyList(),
+    val locallyPreservedPendingTranscriptRevisions: Map<Int, String> = emptyMap(),
     val segmentsComplete: Boolean = false,
     val pendingRetry: NoteAsrRetryIntent? = null,
     // Read checkpoints written by earlier builds, while new operations use the per-segment list.

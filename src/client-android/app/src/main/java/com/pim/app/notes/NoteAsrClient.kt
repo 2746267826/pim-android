@@ -546,7 +546,12 @@ class NoteAsrClient(
             }
             import(remote)
             tasks.update(id) {
-                it.copy(pendingTranscriptResult = null, lastProblem = null, updatedAtMillis = System.currentTimeMillis())
+                it.copy(
+                    pendingTranscriptResult = null,
+                    locallyPreservedPendingTranscriptRevisions = it.locallyPreservedPendingTranscriptRevisions - intent.segmentIndex,
+                    lastProblem = null,
+                    updatedAtMillis = System.currentTimeMillis(),
+                )
             }
             return reloadSegmentPreservingCachedTranscript(id, intent.segmentIndex, record.segments)
         } catch (error: Exception) {
@@ -638,7 +643,9 @@ class NoteAsrClient(
         }
         import(remote)
         val refreshed = reloadSegmentPreservingCachedTranscript(
-            id, segmentIndex, record.segments, explicitDispositionChangeIndexes = setOf(segmentIndex),
+            id, segmentIndex, record.segments,
+            explicitDispositionChangeIndexes = setOf(segmentIndex),
+            dispositionResponseRevision = remote.revision,
         )
         if (action == "no-content" && refreshed.segments.singleOrNull { it.index == segmentIndex }
                 ?.isNoContentMarked() == true &&
@@ -655,6 +662,7 @@ class NoteAsrClient(
         segmentIndex: Int,
         cachedSegments: List<com.pim.core.contract.NoteAsrSegmentDto>,
         explicitDispositionChangeIndexes: Set<Int> = emptySet(),
+        dispositionResponseRevision: String? = null,
     ): NoteAsrTaskRecord {
         val loaded = refreshSegmentIndexes(
             id, setOf(segmentIndex), explicitDispositionChangeIndexes,
@@ -662,28 +670,36 @@ class NoteAsrClient(
         val incoming = loaded.segments.firstOrNull { it.index == segmentIndex }
             ?: throw NoteAsrTaskMissingException("服务器没有返回第 ${segmentIndex + 1} 段转写")
         val old = cachedSegments.firstOrNull { it.index == segmentIndex }
-        val preserved = if (old != null && incoming.transcript == null &&
+        val preserveCurrentTranscript = old != null && incoming.transcript == null &&
             (incoming.isNoContentMarked() || incoming.awaitingExplicitRetranscription == true ||
-                incoming.status.equals("Retranscribing", ignoreCase = true))) {
+                incoming.status.equals("Retranscribing", ignoreCase = true))
+        val preserveDispositionSnapshot = old != null && dispositionResponseRevision != null &&
+            loaded.task?.revision == dispositionResponseRevision
+        val preservesPendingCandidate = preserveDispositionSnapshot &&
+            old?.pendingTranscript?.isNotBlank() == true && incoming.pendingTranscript.isNullOrBlank()
+        val preserved = if (preserveCurrentTranscript || preserveDispositionSnapshot) {
+            val cached = checkNotNull(old)
             incoming.copy(
-                transcript = old.transcript,
-                sentences = incoming.sentences ?: old.sentences,
+                transcript = if (preserveCurrentTranscript) cached.transcript else incoming.transcript,
+                sentences = if (preserveCurrentTranscript || incoming.transcript == cached.transcript) {
+                    incoming.sentences ?: cached.sentences
+                } else incoming.sentences,
                 pendingTranscript = incoming.pendingTranscript?.takeIf(String::isNotBlank)
-                    ?: old.pendingTranscript,
+                    ?: cached.pendingTranscript,
                 pendingSentences = incoming.pendingSentences?.takeIf { it.isNotEmpty() }
-                    ?: old.pendingSentences,
+                    ?: cached.pendingSentences,
                 pendingSentenceTimelineHasGaps = incoming.pendingSentenceTimelineHasGaps
-                    ?: old.pendingSentenceTimelineHasGaps,
+                    ?: cached.pendingSentenceTimelineHasGaps,
                 pendingSentenceTimelineHasOverlaps = incoming.pendingSentenceTimelineHasOverlaps
-                    ?: old.pendingSentenceTimelineHasOverlaps,
+                    ?: cached.pendingSentenceTimelineHasOverlaps,
                 pendingSentenceTimelineIssue = incoming.pendingSentenceTimelineIssue
-                    ?: old.pendingSentenceTimelineIssue,
-                receiptKind = incoming.receiptKind ?: old.receiptKind,
-                transcriptEditing = old.transcriptEditing ?: incoming.transcriptEditing,
-                transcriptResultIdentity = incoming.transcriptResultIdentity ?: old.transcriptResultIdentity,
-                transcriptManuallyModified = old.transcriptManuallyModified
+                    ?: cached.pendingSentenceTimelineIssue,
+                receiptKind = incoming.receiptKind ?: cached.receiptKind,
+                transcriptEditing = cached.transcriptEditing ?: incoming.transcriptEditing,
+                transcriptResultIdentity = incoming.transcriptResultIdentity ?: cached.transcriptResultIdentity,
+                transcriptManuallyModified = cached.transcriptManuallyModified
                     ?: incoming.transcriptManuallyModified,
-                transcriptManuallyCleared = old.transcriptManuallyCleared
+                transcriptManuallyCleared = cached.transcriptManuallyCleared
                     ?: incoming.transcriptManuallyCleared,
             )
         } else incoming
@@ -693,6 +709,15 @@ class NoteAsrClient(
                 id, listOf(preserved), totalSegments,
                 explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
             )
+        }
+        if (preserveDispositionSnapshot) {
+            val revision = checkNotNull(dispositionResponseRevision)
+            tasks.update(id) { current ->
+                val snapshots = if (preservesPendingCandidate) {
+                    current.locallyPreservedPendingTranscriptRevisions + (segmentIndex to revision)
+                } else current.locallyPreservedPendingTranscriptRevisions - segmentIndex
+                current.copy(locallyPreservedPendingTranscriptRevisions = snapshots)
+            }
         }
         return tasks.read(id)
     }

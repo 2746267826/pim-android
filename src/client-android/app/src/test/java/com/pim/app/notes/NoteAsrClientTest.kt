@@ -731,11 +731,25 @@ class NoteAsrClientTest {
         assertEquals(listOf(pendingSentence), refreshed.pendingSentences)
         assertEquals(candidateIdentity, refreshed.transcriptCandidateIdentity())
 
+        server.omitPendingCandidateWhenRestoringNoContent = true
         val restored = client.restoreNoContent(record.taskId, 0)
         val restoredSegment = restored.segments.single { it.index == 0 }
         assertFalse(restoredSegment.isNoContentMarked())
+        assertEquals("人工保留的当前文字", restoredSegment.transcript)
         assertEquals(pendingSentence.text, restoredSegment.pendingTranscript)
         assertEquals(listOf(pendingSentence), restoredSegment.pendingSentences)
+        assertEquals(true, restoredSegment.pendingSentenceTimelineHasGaps)
+        assertEquals("segment-retranscription", restoredSegment.receiptKind)
+        assertEquals(candidateIdentity, restoredSegment.transcriptCandidateIdentity())
+
+        val refreshedAfterRestore = client(server).segments(record.taskId).segments.single { it.index == 0 }
+        assertEquals(pendingSentence.text, refreshedAfterRestore.pendingTranscript)
+        assertEquals(candidateIdentity, refreshedAfterRestore.transcriptCandidateIdentity())
+
+        server.revision = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        client.get(record.taskId)
+        val afterRevisionChange = client.segments(record.taskId).segments.single { it.index == 0 }
+        assertNull(afterRevisionChange.pendingTranscript)
     }
 
     @Test fun segmentDispositionChangeDoesNotReleaseSiblingNoContentSnapshot() = runBlocking {
@@ -1342,6 +1356,7 @@ class NoteAsrClientTest {
         val acceptedRetranscriptions = mutableMapOf<String, NoteAsrTaskDto>()
         val segmentDispositionRequests = mutableListOf<Triple<String, Int, NoteAsrSegmentDispositionRequest>>()
         private val noContentPreviousSegments = mutableMapOf<Int, NoteAsrSegmentDto>()
+        var omitPendingCandidateWhenRestoringNoContent = false
         val transcriptResultRequests = mutableListOf<NoteAsrSegmentResultRequest>()
         private val appliedTranscriptResultOperations = mutableSetOf<String>()
         val segmentOverrides = mutableMapOf<Int, NoteAsrSegmentDto>()
@@ -1590,9 +1605,20 @@ class NoteAsrClientTest {
                             transcriptResultIdentity = null,
                         )
                     } else {
-                        noContentPreviousSegments.remove(segmentIndex)
+                        val restored = noContentPreviousSegments.remove(segmentIndex)
                             ?.copy(noContentMarked = false)
                             ?: previous.copy(status = "Succeeded", noContentMarked = false)
+                        if (omitPendingCandidateWhenRestoringNoContent) {
+                            restored.copy(
+                                pendingTranscript = null,
+                                pendingSentences = null,
+                                pendingSentenceTimelineHasGaps = null,
+                                pendingSentenceTimelineHasOverlaps = null,
+                                pendingSentenceTimelineIssue = null,
+                                receiptKind = null,
+                                transcriptResultIdentity = null,
+                            )
+                        } else restored
                     }
                     NoteAsrTaskDtoApiResponse(0, dto(), "ok", "2026-10-29T00:00:00Z")
                 }

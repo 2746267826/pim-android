@@ -228,19 +228,6 @@ class NoteMaterialCleanupCoordinator(
             return NoteMaterialCleanupRun(updated, retryable = true)
         }
 
-        if (records.any {
-                it.status != NoteMaterialCleanupStatus.Completed && it.sha256 in protectedHashes
-            }
-        ) {
-            val updated = protectPendingRecords(
-                records = records,
-                status = NoteMaterialCleanupStatus.Blocked,
-                reason = "共享材料仍被其他本机版本引用",
-                error = null,
-            )
-            return NoteMaterialCleanupRun(updated, retryable = true)
-        }
-
         val unsafeRecordings = recordingStates().filterNot(::recordingCanBeCleaned).map { it.id }.toSet()
         var retryable = false
         records.filter { it.status != NoteMaterialCleanupStatus.Completed }.forEach { record ->

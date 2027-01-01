@@ -3,6 +3,7 @@ package com.pim.app.notes
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -240,13 +241,110 @@ class NoteOrganizationBulkUiTest {
         compose.onNodeWithText("批量结果").assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(true, opened) }
     }
+
+    @Test
+    fun folderPickerUsesParentPathToSelectTheCorrectSameNamedFolder() {
+        val firstParentId = "00000000-0000-0000-0000-000000000201"
+        val secondParentId = "00000000-0000-0000-0000-000000000202"
+        val firstArchiveId = "00000000-0000-0000-0000-000000000203"
+        val secondArchiveId = "00000000-0000-0000-0000-000000000204"
+        val previews = mutableListOf<Pair<String, String?>>()
+        compose.setContent {
+            PimTheme {
+                NoteBulkDialog(
+                    state = NoteBulkState(
+                        selection = listOf(NativeNoteBulkItem(kind = "note", id = "00000000-0000-0000-0000-000000000205")),
+                        selectionMode = true,
+                    ),
+                    folders = listOf(
+                        organizationFolder(firstParentId, "项目 A"),
+                        organizationFolder(secondParentId, "项目 B"),
+                        organizationFolder(firstArchiveId, "归档", firstParentId),
+                        organizationFolder(secondArchiveId, "归档", secondParentId),
+                    ),
+                    busy = false,
+                    onDismiss = {},
+                    onPreview = { action, targetFolderId -> previews += action to targetFolderId },
+                    onExecute = {},
+                    onRefreshReceipt = {},
+                    onRetryFailed = {},
+                    onRenameFolder = { _, _ -> },
+                    onRemove = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("移动…").performClick()
+        compose.onNodeWithTag("note-folder-picker-open-$secondParentId").performClick()
+        compose.onNodeWithTag("note-folder-picker-path").assertTextContains("根目录 / 项目 B")
+        compose.onNodeWithTag("note-folder-picker-select-$secondArchiveId").performClick()
+
+        compose.runOnIdle { assertEquals(listOf("move" to secondArchiveId), previews) }
+    }
+
+    @Test
+    fun mixedRecordingPreviewAllowsExecutionAndShowsTheRestrictedRoot() {
+        val recordingId = "00000000-0000-0000-0000-000000000206"
+        val readyId = "00000000-0000-0000-0000-000000000207"
+        var executed = false
+        compose.setContent {
+            PimTheme {
+                NoteBulkDialog(
+                    state = NoteBulkState(
+                        selection = listOf(
+                            NativeNoteBulkItem(kind = "note", id = recordingId),
+                            NativeNoteBulkItem(kind = "note", id = readyId),
+                        ),
+                        selectionMode = true,
+                        preview = NativeNoteBulkPreviewDto(
+                            canSubmit = true,
+                            folderCount = 0,
+                            items = listOf(
+                                bulkPreviewItem(recordingId, "录音中的笔记", NativeNoteBulkPreviewStatus.RECORDING),
+                                bulkPreviewItem(readyId, "可回收笔记", NativeNoteBulkPreviewStatus.READY),
+                            ),
+                            noteCount = 2,
+                            previewToken = "preview-token",
+                            targetPath = emptyList(),
+                        ),
+                        action = "recycle",
+                    ),
+                    folders = emptyList(),
+                    busy = false,
+                    onDismiss = {},
+                    onPreview = { _, _ -> },
+                    onExecute = { executed = true },
+                    onRefreshReceipt = {},
+                    onRetryFailed = {},
+                    onRenameFolder = { _, _ -> },
+                    onRemove = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("包含 0 个文件夹、1 篇笔记 · 录音中，禁止回收").assertExists()
+        compose.onNodeWithTag("note-bulk-execute").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(true, executed) }
+    }
 }
 
-private fun organizationFolder(folderId: String) = NativeNoteFolderDto(
+private fun organizationFolder(folderId: String, name: String = "工作", parentFolderId: String? = null) = NativeNoteFolderDto(
     createdAt = "2026-12-27T00:00:00Z",
     folderId = folderId,
-    name = "工作",
+    name = name,
+    parentFolderId = parentFolderId,
     updatedAt = "2026-12-27T00:00:00Z",
+)
+
+private fun bulkPreviewItem(id: String, name: String, status: NativeNoteBulkPreviewStatus) = NativeNoteBulkPreviewItemDto(
+    folderCount = 0,
+    id = id,
+    kind = "note",
+    members = emptyList(),
+    name = name,
+    noteCount = 1,
+    path = emptyList(),
+    status = status,
 )
 
 private fun organizationItem(noteId: String) = NativeNoteDirectoryItemDto(

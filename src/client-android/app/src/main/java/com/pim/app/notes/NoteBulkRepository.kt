@@ -7,7 +7,6 @@ import com.pim.core.contract.NativeNoteBulkExecuteRequest
 import com.pim.core.contract.NativeNoteBulkItem
 import com.pim.core.contract.NativeNoteBulkPreviewDto
 import com.pim.core.contract.NativeNoteBulkPreviewRequest
-import com.pim.core.contract.NativeNoteBulkPreviewStatus
 import com.pim.core.contract.NativeNoteBulkReceiptDto
 import com.pim.core.contract.NativeNoteBulkReceiptStatus
 import com.pim.core.contract.NativeNoteBulkResultStatus
@@ -322,9 +321,6 @@ class NoteBulkRepository @Inject constructor(
             val action = current.action ?: throw IOException("批量操作类型丢失，请重新预览")
             require(action == "move" || action == "recycle") { "当前预览只用于查看选择" }
             require(current.receipt == null) { "该回执已结束，请重新读取预览后提交" }
-            require(preview.items.none { it.status == NativeNoteBulkPreviewStatus.RECORDING }) {
-                "包含正在录音的笔记，批量操作不能提交"
-            }
             require(preview.canSubmit) { preview.message ?: "当前选择无法提交" }
             requireNoPendingAttempt(current)
             val operationId = current.operationId ?: UUID.randomUUID().toString()

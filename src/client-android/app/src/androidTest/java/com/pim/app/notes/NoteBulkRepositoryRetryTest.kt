@@ -7,7 +7,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 
 import com.pim.core.auth.AuthSessionSnapshot
 import com.pim.core.auth.TokenManager
+import com.pim.core.contract.NativeNoteBulkPreviewStatus
 import com.pim.core.contract.NativeNoteBulkReceiptStatus
+import com.pim.core.contract.NativeNoteBulkResultStatus
 import com.pim.core.contract.NativeNoteBulkScopeRequest
 import com.pim.core.network.ApiClientProvider
 import com.pim.core.settings.ServerSettingsStore
@@ -26,6 +28,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,7 +49,10 @@ class NoteBulkRepositoryRetryTest {
     private lateinit var previousSession: AuthSessionSnapshot
     private var previousBaseUrl: String? = null
     private lateinit var noteId: String
+    private lateinit var otherNoteId: String
     private var previewStatus = "ready"
+    @Volatile private var mixedRecordingPreview = false
+    @Volatile private var completeMixedExecute = false
     private val requests = Collections.synchronizedList(mutableListOf<RecordedRequest>())
     private val receiptReads = AtomicInteger()
 
@@ -59,6 +65,7 @@ class NoteBulkRepositoryRetryTest {
         previousSession = tokens.snapshot()
         previousBaseUrl = settings.getBaseUrl()
         noteId = UUID.randomUUID().toString()
+        otherNoteId = UUID.randomUUID().toString()
 
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
@@ -74,6 +81,7 @@ class NoteBulkRepositoryRetryTest {
                     return jsonResponse(previewResponse(previewStatus))
                 }
                 if (request.method == "POST" && path == "/api/v1/native-notes/bulk/execute") {
+                    if (completeMixedExecute) return jsonResponse(completedMixedReceiptResponse(request))
                     return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
                 }
                 if (request.method == "POST" && path.matches(Regex("/api/v1/native-notes/bulk/[^/]+/[^/]+/close"))) {
@@ -200,12 +208,77 @@ class NoteBulkRepositoryRetryTest {
         val failure = runCatching { repository.executePreview() }.exceptionOrNull()
 
         assertNotNull(failure)
-        assertTrue(failure?.message.orEmpty().contains("录音"))
+        assertEquals(false, repository.state.value.preview?.canSubmit)
         assertEquals(0, requests.count { it.requestUrl?.encodedPath == "/api/v1/native-notes/bulk/execute" })
     }
 
-    private fun previewResponse(status: String): String =
-        """{"code":0,"data":{"canSubmit":true,"folderCount":0,"items":[{"folderCount":0,"id":"$noteId","kind":"note","members":[],"name":"批量测试笔记","noteCount":1,"path":[],"status":"$status"}],"noteCount":1,"previewToken":"bulk-preview-token","targetPath":[]},"message":"ok","timestamp":"2026-12-27T00:00:00Z"}"""
+    @Test
+    fun recordingRootDoesNotBlockIndependentRootAndKeepsItsFailedReceipt() = runBlocking {
+        mixedRecordingPreview = true
+        completeMixedExecute = true
+        val repository = NoteBulkRepository(context, clients, tokens, settings)
+        repository.toggle("note", noteId)
+        repository.toggle("note", otherNoteId)
+        repository.preview("recycle")
+
+        assertEquals(true, repository.state.value.preview?.canSubmit)
+        assertEquals(
+            listOf(NativeNoteBulkPreviewStatus.RECORDING, NativeNoteBulkPreviewStatus.READY),
+            repository.state.value.preview?.items?.map { it.status },
+        )
+
+        repository.executePreview()
+
+        assertEquals(1, requests.count { it.requestUrl?.encodedPath == "/api/v1/native-notes/bulk/execute" })
+        assertEquals(NativeNoteBulkReceiptStatus.COMPLETED, repository.state.value.receipt?.status)
+        assertEquals(
+            listOf(NativeNoteBulkResultStatus.FAILED, NativeNoteBulkResultStatus.SUCCEEDED),
+            repository.state.value.receipt?.items?.map { it.status },
+        )
+        assertEquals(listOf(noteId), repository.state.value.selection.map { it.id })
+    }
+
+    private fun previewResponse(status: String): String {
+        val items = if (mixedRecordingPreview) {
+            listOf(noteId to "recording", otherNoteId to "ready")
+        } else {
+            listOf(noteId to status)
+        }
+        val itemJson = items.joinToString(",") { (id, itemStatus) ->
+            """{"folderCount":0,"id":"$id","kind":"note","members":[],"name":"批量测试笔记","noteCount":1,"path":[],"status":"$itemStatus"}"""
+        }
+        val canSubmit = items.any { (_, itemStatus) -> itemStatus == "ready" }
+        return """{"code":0,"data":{"canSubmit":$canSubmit,"folderCount":0,"items":[$itemJson],"noteCount":${items.size},"previewToken":"bulk-preview-token","targetPath":[]},"message":"ok","timestamp":"2026-12-27T00:00:00Z"}"""
+    }
+
+    private fun completedMixedReceiptResponse(request: RecordedRequest): String {
+        val executeRequest = JSONObject(request.body.clone().readUtf8())
+        val resultItems = JSONArray()
+        val requestItems = executeRequest.getJSONArray("items")
+        for (index in 0 until requestItems.length()) {
+            val item = requestItems.getJSONObject(index)
+            val isRecordingRoot = item.getString("id") == noteId
+            resultItems.put(
+                JSONObject()
+                    .put("id", item.getString("id"))
+                    .put("kind", item.getString("kind"))
+                    .put("message", if (isRecordingRoot) "录音期间不可回收" else JSONObject.NULL)
+                    .put("status", if (isRecordingRoot) "failed" else "succeeded"),
+            )
+        }
+        val receipt = JSONObject()
+            .put("attemptId", executeRequest.getString("attemptId"))
+            .put("items", resultItems)
+            .put("operationId", executeRequest.getString("operationId"))
+            .put("recordedAt", "2026-12-27T00:00:00Z")
+            .put("status", "completed")
+        return JSONObject()
+            .put("code", 0)
+            .put("data", receipt)
+            .put("message", "ok")
+            .put("timestamp", "2026-12-27T00:00:00Z")
+            .toString()
+    }
 
     private fun closedReceiptResponse(operationId: String, attemptId: String): String =
         """{"code":0,"data":{"attemptId":"$attemptId","items":[],"operationId":"$operationId","recordedAt":"2026-12-27T00:00:00Z","status":"closed"},"message":"ok","timestamp":"2026-12-27T00:00:00Z"}"""

@@ -2,7 +2,6 @@
 
 package com.pim.app.notes
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -754,25 +752,80 @@ private fun FolderPickerDialog(
     excludedFolderIds: Set<String> = emptySet(),
     enabled: Boolean = true,
 ) {
-    var selected by rememberSaveable(title, currentFolderId) { mutableStateOf(currentFolderId) }
     val options = folders.filter { folder ->
         folder.folderId != excludedFolderId &&
             !isFolderDescendant(folder.folderId, excludedFolderId, folders) &&
             folder.folderId !in excludedFolderIds &&
             excludedFolderIds.none { root -> isFolderDescendant(folder.folderId, root, folders) }
     }
+    var browsingFolderId by rememberSaveable(title, currentFolderId) {
+        mutableStateOf(currentFolderId?.takeIf { id -> options.any { it.folderId == id } })
+    }
+    val currentPath = folderPath(browsingFolderId, options)
+    val childFolders = options.filter { it.parentFolderId == browsingFolderId }
+    val parentFolderId = currentPath.getOrNull(currentPath.lastIndex - 1)?.folderId
+    val pathLabel = (listOf("根目录") + currentPath.map { it.name }).joinToString(" / ")
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            LazyColumn {
-                item { Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { selected = null }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected == null, { selected = null }, enabled = enabled); Text("根目录") } }
-                items(options, key = { it.folderId }) { folder -> Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { selected = folder.folderId }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected == folder.folderId, { selected = folder.folderId }, enabled = enabled); Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(pathLabel, modifier = Modifier.testTag("note-folder-picker-path"))
+                Row {
+                    TextButton(
+                        onClick = { browsingFolderId = null },
+                        enabled = enabled && browsingFolderId != null,
+                        modifier = Modifier.testTag("note-folder-picker-root"),
+                    ) { Text("返回根目录") }
+                    if (browsingFolderId != null) {
+                        TextButton(
+                            onClick = { browsingFolderId = parentFolderId },
+                            enabled = enabled,
+                            modifier = Modifier.testTag("note-folder-picker-parent"),
+                        ) { Text("上一级") }
+                    }
+                }
+                TextButton(
+                    onClick = { onSelected(browsingFolderId) },
+                    enabled = enabled,
+                    modifier = Modifier.testTag("note-folder-picker-select-current"),
+                ) { Text(if (browsingFolderId == null) "选择根目录" else "选择此文件夹") }
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    if (childFolders.isEmpty()) {
+                        item { Text("此目录下没有子文件夹") }
+                    }
+                    items(childFolders, key = { it.folderId }) { folder ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = { browsingFolderId = folder.folderId },
+                                enabled = enabled,
+                                modifier = Modifier.weight(1f).testTag("note-folder-picker-open-${folder.folderId}"),
+                            ) { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            TextButton(
+                                onClick = { onSelected(folder.folderId) },
+                                enabled = enabled,
+                                modifier = Modifier.testTag("note-folder-picker-select-${folder.folderId}"),
+                            ) { Text("选择") }
+                        }
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onSelected(selected) }, enabled = enabled) { Text("确定") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
+}
+
+private fun folderPath(folderId: String?, folders: List<NativeNoteFolderDto>): List<NativeNoteFolderDto> {
+    val foldersById = folders.associateBy { it.folderId }
+    val path = mutableListOf<NativeNoteFolderDto>()
+    val visited = mutableSetOf<String>()
+    var currentFolderId = folderId
+    while (currentFolderId != null && visited.add(currentFolderId)) {
+        val folder = foldersById[currentFolderId] ?: break
+        path += folder
+        currentFolderId = folder.parentFolderId
+    }
+    return path.asReversed()
 }
 
 private fun isFolderDescendant(folderId: String, ancestorId: String?, folders: List<NativeNoteFolderDto>): Boolean {

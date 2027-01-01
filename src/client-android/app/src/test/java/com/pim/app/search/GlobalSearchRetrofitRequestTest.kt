@@ -92,7 +92,6 @@ class GlobalSearchRetrofitRequestTest {
 
         api.search(
             query = "季度",
-            type = null,
             scope = "all",
             match = "all",
             sort = "relevance",

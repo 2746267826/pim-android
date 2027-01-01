@@ -16,7 +16,6 @@ interface WorkspaceApi {
     @GET("search")
     suspend fun search(
         @Query("q") query: String,
-        @Query("type") type: String? = null,
         @Query("scope") scope: String? = null,
         @Query("match") match: String? = null,
         @Query("sort") sort: String? = null,

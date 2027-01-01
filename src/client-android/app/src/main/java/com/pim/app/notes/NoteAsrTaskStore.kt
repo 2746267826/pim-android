@@ -184,7 +184,7 @@ class NoteAsrTaskStore(private val root: File) {
         incoming: List<NoteAsrSegmentDto>,
         expectedTotal: Int,
         nowMillis: Long = System.currentTimeMillis(),
-        allowExplicitDispositionChange: Boolean = false,
+        explicitDispositionChangeIndexes: Set<Int> = emptySet(),
     ): NoteAsrTaskRecord = update(id) { record ->
         require(record.task?.totalSegments == expectedTotal)
         incoming.forEach { segment ->
@@ -195,7 +195,7 @@ class NoteAsrTaskStore(private val root: File) {
         val previous = record.segments.associateBy { it.index }
         val merged = (record.segments + incoming.map { segment ->
             val old = previous[segment.index]
-            if (old != null && old.isNoContentMarked() && !allowExplicitDispositionChange) {
+            if (old != null && old.isNoContentMarked() && segment.index !in explicitDispositionChangeIndexes) {
                 segment.copy(
                     status = old.status,
                     noContentMarked = old.noContentMarked ?: true,

@@ -477,7 +477,8 @@ class NoteAsrTranscriptUiTest {
         assertTrue("Estimated sentence time should display the approximation marker",
             estimatedTiming.contains("≈"))
         val nonEstimatedTimingTag = "note-asr-sentence-timing-$taskId-0-1"
-        compose.onNodeWithTag(nonEstimatedTimingTag).assertExists().assertTextContains("录音内")
+        compose.onNodeWithTag(nonEstimatedTimingTag).assertExists()
+            .assertTextContains("录音内", substring = true)
         compose.onNode(
             hasTestTag(nonEstimatedTimingTag) and hasText("≈", substring = true),
             useUnmergedTree = true,

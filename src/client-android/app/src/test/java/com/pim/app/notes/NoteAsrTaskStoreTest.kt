@@ -268,7 +268,7 @@ class NoteAsrTaskStoreTest {
             record.taskId,
             listOf(lateCandidate.copy(status = "Succeeded", noContentMarked = false)),
             expectedTotal = 1,
-            allowExplicitDispositionChange = true,
+            explicitDispositionChangeIndexes = setOf(0),
         )
         assertFalse(restored.segments.single().isNoContentMarked())
     }

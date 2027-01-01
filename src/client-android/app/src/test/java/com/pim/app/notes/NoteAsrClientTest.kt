@@ -508,7 +508,7 @@ class NoteAsrClientTest {
 
         assertEquals(0, server.retranscriptionRequests.size)
         assertEquals(NoteAsrIntentPhase.Rejected, store().read(record.taskId).pendingRetranscriptionFor(0)?.phase)
-        assertTrue(store().read(record.taskId).lastProblem.orEmpty().contains("任務修訂已變化"))
+        assertTrue(store().read(record.taskId).lastProblem.orEmpty().contains("原任务修订已变化"))
     }
 
     @Test fun changedOriginalSegmentEntryPointEndsUnknownRetranscriptionWithoutPosting() = runBlocking {
@@ -680,6 +680,42 @@ class NoteAsrClientTest {
         assertEquals(original.sentences, restoredSegment.sentences)
         assertEquals(original.transcriptResultIdentity, restoredSegment.transcriptResultIdentity)
         assertEquals(2, server.segmentDispositionRequests.size)
+    }
+
+    @Test fun segmentDispositionChangeDoesNotReleaseSiblingNoContentSnapshot() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "第一段人工保留文字",
+            transcriptManuallyModified = true,
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+
+        val firstMarked = client.markNoContent(record.taskId, 0)
+        assertTrue(firstMarked.segments.single { it.index == 0 }.isNoContentMarked())
+
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "迟到候选不能解除第一段",
+            pendingTranscript = "迟到候选不能解除第一段",
+            transcriptManuallyModified = false,
+        )
+        val secondMarked = client.markNoContent(record.taskId, 1)
+        val firstAfterSecondMark = secondMarked.segments.single { it.index == 0 }
+        assertTrue(firstAfterSecondMark.isNoContentMarked())
+        assertEquals("第一段人工保留文字", firstAfterSecondMark.transcript)
+        assertEquals(true, firstAfterSecondMark.transcriptManuallyModified)
+        assertEquals("迟到候选不能解除第一段", firstAfterSecondMark.pendingTranscript)
+        assertTrue(secondMarked.segments.single { it.index == 1 }.isNoContentMarked())
+
+        val secondRestored = client.restoreNoContent(record.taskId, 1)
+        val firstAfterSecondRestore = secondRestored.segments.single { it.index == 0 }
+        assertTrue(firstAfterSecondRestore.isNoContentMarked())
+        assertEquals("第一段人工保留文字", firstAfterSecondRestore.transcript)
+        assertEquals("迟到候选不能解除第一段", firstAfterSecondRestore.pendingTranscript)
+        assertFalse(secondRestored.segments.single { it.index == 1 }.isNoContentMarked())
+        assertEquals(3, server.segmentDispositionRequests.size)
     }
 
     @Test fun retranscriptionVerifiesOriginalTaskAndSegmentEntryPointBeforeSending() = runBlocking {

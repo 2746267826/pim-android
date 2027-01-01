@@ -638,7 +638,7 @@ class NoteAsrClient(
         }
         import(remote)
         val refreshed = reloadSegmentPreservingCachedTranscript(
-            id, segmentIndex, record.segments, allowExplicitDispositionChange = true,
+            id, segmentIndex, record.segments, explicitDispositionChangeIndexes = setOf(segmentIndex),
         )
         if (action == "no-content" && refreshed.segments.singleOrNull { it.index == segmentIndex }
                 ?.isNoContentMarked() == true &&
@@ -654,10 +654,10 @@ class NoteAsrClient(
         id: String,
         segmentIndex: Int,
         cachedSegments: List<com.pim.core.contract.NoteAsrSegmentDto>,
-        allowExplicitDispositionChange: Boolean = false,
+        explicitDispositionChangeIndexes: Set<Int> = emptySet(),
     ): NoteAsrTaskRecord {
         val loaded = refreshSegmentIndexes(
-            id, setOf(segmentIndex), allowExplicitDispositionChange,
+            id, setOf(segmentIndex), explicitDispositionChangeIndexes,
         )
         val incoming = loaded.segments.firstOrNull { it.index == segmentIndex }
             ?: throw NoteAsrTaskMissingException("服务器没有返回第 ${segmentIndex + 1} 段转写")
@@ -678,7 +678,7 @@ class NoteAsrClient(
             val totalSegments = checkNotNull(loaded.task).totalSegments
             tasks.mergeSegments(
                 id, listOf(preserved), totalSegments,
-                allowExplicitDispositionChange = allowExplicitDispositionChange,
+                explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
             )
         }
         return tasks.read(id)
@@ -687,7 +687,7 @@ class NoteAsrClient(
     private suspend fun refreshSegmentIndexes(
         id: String,
         segmentIndexes: Set<Int>,
-        allowExplicitDispositionChange: Boolean = false,
+        explicitDispositionChangeIndexes: Set<Int> = emptySet(),
     ): NoteAsrTaskRecord {
         val record = tasks.read(id)
         require(record.binding == binding)
@@ -706,7 +706,7 @@ class NoteAsrClient(
             }
             tasks.mergeSegments(
                 id, page.items, task.totalSegments,
-                allowExplicitDispositionChange = allowExplicitDispositionChange,
+                explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
             )
         }
         return tasks.read(id)

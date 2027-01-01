@@ -273,6 +273,53 @@ class NoteAsrTaskStoreTest {
         assertFalse(restored.segments.single().isNoContentMarked())
     }
 
+    @Test fun noContentDispositionSurvivesRepeatedTaskRevisionsAndLateCandidate() {
+        val store = store()
+        val record = store.createIntent(source.copy(recordings = 1), null, binding, "alice", destination, "auto")
+        val revision1 = "88888888-8888-4888-8888-888888888888"
+        val revision2 = "99999999-9999-4999-9999-999999999999"
+        val revision3 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        store.importRemote(
+            task(record.taskId, "Succeeded", completedSegments = 1, completedSamples = 192_000, totalSegments = 1, revision = revision1)
+                .copy(noContentSegments = 0),
+            binding, "alice", null,
+        )
+        val edited = segment(0, "record-a", "Succeeded", "修订后仍需保留的手改文字").copy(
+            samples = 192_000,
+            transcriptManuallyModified = true,
+        )
+        store.mergeSegments(record.taskId, listOf(edited), expectedTotal = 1)
+        store.mergeSegments(
+            record.taskId,
+            listOf(edited.copy(status = "NoContent", noContentMarked = true)),
+            expectedTotal = 1,
+        )
+        val markedTask = task(
+            record.taskId, "Succeeded", completedSegments = 1, completedSamples = 192_000, totalSegments = 1, revision = revision2,
+        ).copy(noContentSegments = 1)
+        store.importRemote(markedTask, binding, "alice", null)
+        store.importRemote(markedTask.copy(revision = revision3), binding, "alice", null)
+
+        val afterRevision = store.read(record.taskId)
+        val lateCandidate = edited.copy(
+            transcript = "迟到候选不能覆盖人工处置",
+            pendingTranscript = "迟到候选不能覆盖人工处置",
+            transcriptManuallyModified = false,
+        )
+        val merged = store.mergeSegments(record.taskId, listOf(lateCandidate), expectedTotal = 1)
+        val segment = merged.segments.single()
+
+        assertEquals(revision3, afterRevision.task?.revision)
+        assertTrue(afterRevision.segments.single().isNoContentMarked())
+        assertEquals("修订后仍需保留的手改文字", afterRevision.segments.single().transcript)
+        assertEquals(true, afterRevision.segments.single().transcriptManuallyModified)
+        assertTrue(segment.isNoContentMarked())
+        assertEquals("NoContent", segment.status)
+        assertEquals("修订后仍需保留的手改文字", segment.transcript)
+        assertEquals(true, segment.transcriptManuallyModified)
+        assertEquals("迟到候选不能覆盖人工处置", segment.pendingTranscript)
+    }
+
     @Test fun invalidSentenceTimelineFallsBackAndValidTimelineProvidesSentencePlaybackOffset() {
         val store = store()
         val intent = store.createIntent(source, null, binding, "alice", destination, "auto")

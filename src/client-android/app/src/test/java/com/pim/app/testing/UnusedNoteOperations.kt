@@ -35,6 +35,8 @@ internal interface UnusedNoteOperations : ApiService {
         outlookOnly: Boolean?,
         timezone: String?,
     ): CalendarLayerResponseApiResponse = error("Unexpected calendar layer read")
+    override suspend fun createCalendar(request: CreateCalendarRequest): CalendarResponseApiResponse =
+        error("Unexpected calendar create")
 
     override suspend fun getTasksPaged(
         inbox: Boolean?,

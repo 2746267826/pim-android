@@ -121,7 +121,8 @@ class NoteAsrTaskStore(private val root: File) {
         } == true
         val preserveDispositionSnapshots = segmentIdentityChanged &&
             old?.task?.totalSegments == task.totalSegments &&
-            old?.task?.noContentSegments != task.noContentSegments
+            (old?.task?.noContentSegments != task.noContentSegments ||
+                old?.segments?.any { it.isNoContentMarked() } == true)
         val record = old?.copy(
             task = task,
             segments = if (segmentIdentityChanged && !preserveDispositionSnapshots) emptyList() else old.segments,

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pim.app.recording.RecordingChunk
 import com.pim.app.recording.RecordingPhase
@@ -24,6 +25,7 @@ import com.pim.core.contract.NoteAsrRouteConsent
 import com.pim.core.contract.NoteAsrRouteConfigDto
 import com.pim.core.contract.NoteAsrTranscriptSentenceDto
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -466,8 +468,11 @@ class NoteAsrTranscriptUiTest {
             }
         }
         compose.onNodeWithTag("note-asr-sentence-$taskId-0-0").assertExists()
-        compose.onNodeWithTag("note-asr-sentence-timing-$taskId-0-0")
-            .assertExists().assertTextContains("≈")
+        val estimatedTiming = compose.onNodeWithTag("note-asr-sentence-timing-$taskId-0-0")
+            .assertExists().fetchSemanticsNode().config[SemanticsProperties.Text]
+            .joinToString(separator = "") { it.text }
+        assertTrue("Estimated sentence time should display the approximation marker",
+            estimatedTiming.contains("≈"))
         val nonEstimatedTimingTag = "note-asr-sentence-timing-$taskId-0-1"
         compose.onNodeWithTag(nonEstimatedTimingTag).assertExists().assertTextContains("录音内")
         compose.onNode(

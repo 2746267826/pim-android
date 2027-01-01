@@ -258,7 +258,7 @@ class NoteAsrTaskStoreTest {
         val segment = merged.segments.single()
 
         assertTrue(segment.isNoContentMarked())
-        assertEquals(originalText.status, segment.status)
+        assertEquals("NoContent", segment.status)
         assertEquals("人工保留文字", segment.transcript)
         assertEquals(true, segment.transcriptManuallyModified)
         assertEquals("迟到的新候选", segment.pendingTranscript)

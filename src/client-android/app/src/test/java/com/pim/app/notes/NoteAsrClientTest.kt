@@ -321,7 +321,7 @@ class NoteAsrClientTest {
         )
         val savedIntent = NoteAsrRetranscriptionIntent(
             taskId = record.taskId,
-            segmentIndex = 1,
+            segmentIndex = 0,
             retryId = "77777777-7777-4777-8777-777777777777",
             expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
             destination = destination,
@@ -406,7 +406,7 @@ class NoteAsrClientTest {
         )
         val savedIntent = NoteAsrRetranscriptionIntent(
             taskId = record.taskId,
-            segmentIndex = 1,
+            segmentIndex = 0,
             retryId = "77777777-7777-4777-8777-777777777777",
             expectedRevision = checkNotNull(store().read(record.taskId).task).revision,
             destination = destination,
@@ -652,16 +652,16 @@ class NoteAsrClientTest {
         )
 
         try {
-            client(server).retranscribeSegment("44444444-4444-4444-8444-444444444444", 1, destination, route)
+            client(server).retranscribeSegment("44444444-4444-4444-8444-444444444444", 0, destination, route)
             fail("A retranscription cannot use a different original task ID")
         } catch (_: Exception) { }
         assertTrue(server.retranscriptionEntryPoints.isEmpty())
 
-        client(server).retranscribeSegment(record.taskId, 1, destination, route)
+        client(server).retranscribeSegment(record.taskId, 0, destination, route)
 
-        assertEquals(listOf(record.taskId to 1), server.retranscriptionEntryPoints)
+        assertEquals(listOf(record.taskId to 0), server.retranscriptionEntryPoints)
         assertEquals(1, server.retranscriptionRequests.size)
-        assertEquals(listOf(1), server.retranscriptionRequests.single().segmentIndexes)
+        assertEquals(listOf(0), server.retranscriptionRequests.single().segmentIndexes)
     }
 
     @Test fun persistedPreparedRetranscriptionKeepsItsIdentityUntilOriginalTaskIsChecked() = runBlocking {
@@ -918,7 +918,7 @@ class NoteAsrClientTest {
         try {
             refreshedClient.replayTranscriptResult(record.taskId)
             fail("A result choice from a stale task revision must not be replayed")
-        } catch (_: IllegalArgumentException) { }
+        } catch (_: NoteAsrTaskMissingException) { }
         assertEquals(1, server.transcriptResultRequests.size)
     }
 

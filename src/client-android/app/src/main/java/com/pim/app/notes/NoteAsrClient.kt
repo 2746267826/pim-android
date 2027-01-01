@@ -467,6 +467,13 @@ class NoteAsrClient(
         require(choice == "current" || choice == "new")
         val existingRecord = tasks.read(id)
         require(existingRecord.binding == binding)
+        val pendingChoice = existingRecord.pendingTranscriptResult
+        if (pendingChoice?.requiresVerification == true) {
+            require(pendingChoice.segmentIndex == segmentIndex && pendingChoice.choice == choice) {
+                "上一条结果选择回执仍待核对，请先核对原操作"
+            }
+            return replayTranscriptResult(id)
+        }
         get(id)
         val record = reconcilePendingSegmentOperations(id, setOf(segmentIndex))
         val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")

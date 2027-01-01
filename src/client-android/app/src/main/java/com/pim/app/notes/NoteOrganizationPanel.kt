@@ -785,11 +785,6 @@ private fun FolderPickerDialog(
                         ) { Text("上一级") }
                     }
                 }
-                TextButton(
-                    onClick = { onSelected(browsingFolderId) },
-                    enabled = enabled,
-                    modifier = Modifier.testTag("note-folder-picker-select-current"),
-                ) { Text(if (browsingFolderId == null) "选择根目录" else "选择此文件夹") }
                 LazyColumn(Modifier.heightIn(max = 280.dp)) {
                     if (childFolders.isEmpty()) {
                         item { Text("此目录下没有子文件夹") }
@@ -810,6 +805,13 @@ private fun FolderPickerDialog(
                     }
                 }
             }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSelected(browsingFolderId) },
+                enabled = enabled,
+                modifier = Modifier.testTag("note-folder-picker-select-current"),
+            ) { Text(if (browsingFolderId == null) "选择根目录" else "选择此文件夹") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )

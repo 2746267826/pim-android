@@ -283,6 +283,39 @@ class NoteOrganizationBulkUiTest {
     }
 
     @Test
+    fun folderPickerConfirmSelectsTheCurrentlyOpenedNestedFolder() {
+        val parentId = "00000000-0000-0000-0000-000000000208"
+        val noteId = "00000000-0000-0000-0000-000000000209"
+        val previews = mutableListOf<Pair<String, String?>>()
+        compose.setContent {
+            PimTheme {
+                NoteBulkDialog(
+                    state = NoteBulkState(
+                        selection = listOf(NativeNoteBulkItem(kind = "note", id = noteId)),
+                        selectionMode = true,
+                    ),
+                    folders = listOf(organizationFolder(parentId, "项目 B")),
+                    busy = false,
+                    onDismiss = {},
+                    onPreview = { action, folderId -> previews += action to folderId },
+                    onExecute = {},
+                    onRefreshReceipt = {},
+                    onRetryFailed = {},
+                    onRenameFolder = { _, _ -> },
+                    onRemove = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("移动…").performClick()
+        compose.onNodeWithTag("note-folder-picker-open-$parentId").performClick()
+        compose.onNodeWithTag("note-folder-picker-path").assertTextContains("根目录 / 项目 B")
+        compose.onNodeWithTag("note-folder-picker-select-current").performClick()
+
+        compose.runOnIdle { assertEquals(listOf("move" to parentId), previews) }
+    }
+
+    @Test
     fun mixedRecordingPreviewAllowsExecutionAndShowsTheRestrictedRoot() {
         val recordingId = "00000000-0000-0000-0000-000000000206"
         val readyId = "00000000-0000-0000-0000-000000000207"

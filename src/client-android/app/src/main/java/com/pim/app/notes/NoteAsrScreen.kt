@@ -149,6 +149,9 @@ internal fun NoteAsrSurface(
                 onResolveTranscriptResult = { index, choice, revision, resultIdentity ->
                     actions.resolveTranscriptResult(selected.taskId, index, choice, revision, resultIdentity)
                 },
+                onReplayRetranscription = { index ->
+                    actions.replayRetranscription(selected.taskId, index)
+                },
                 onReplayTranscriptResult = { actions.replayTranscriptResult(selected.taskId) },
                 onReplayStart = actions.replayStart,
                 onReplayRetry = actions.replayRetry,
@@ -402,6 +405,7 @@ private fun NoteAsrTaskDetail(
     onMarkNoContent: (Int) -> Unit,
     onRestoreNoContent: (Int) -> Unit,
     onResolveTranscriptResult: (Int, String, String, String) -> Unit,
+    onReplayRetranscription: (Int) -> Unit,
     onReplayTranscriptResult: () -> Unit,
     onReplayStart: (String) -> Unit,
     onReplayRetry: (String) -> Unit,
@@ -698,7 +702,7 @@ private fun NoteAsrTaskDetail(
                         onRetranscribeThisSegment = { target, route ->
                             onRetranscribeSegment(segment.index, target, route)
                         },
-                        onReplayRetranscription = { onReplayRetranscription(record.taskId, segment.index) },
+                        onReplayRetranscription = { onReplayRetranscription(segment.index) },
                         onMarkNoContent = { onMarkNoContent(segment.index) },
                         onRestoreNoContent = { onRestoreNoContent(segment.index) },
                         onResolveTranscriptResult = { choice, revision, resultIdentity ->

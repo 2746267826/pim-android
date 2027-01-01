@@ -187,6 +187,85 @@ class NoteAsrSourceSemanticsTest {
         compose.onNodeWithTag("note-asr-detail-${record.taskId}").assertExists()
     }
 
+    @Test
+    fun fullyLoadedTaskOffersTranscriptAndOriginalRecordingExport() {
+        val binding = BoundUploadSession("https://pim.example", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        val taskId = "33333333-3333-4333-8333-333333333333"
+        val noteId = "11111111-1111-4111-8111-111111111111"
+        val versionId = "44444444-4444-4444-8444-444444444444"
+        val record = NoteAsrTaskRecord(
+            taskId = taskId,
+            versionId = versionId,
+            noteId = noteId,
+            sourceTitle = "导出入口测试",
+            totalSamples = 16_000,
+            serverIdentity = binding.serverIdentity,
+            ownerId = binding.ownerId,
+            ownerName = "alice",
+            expectedUserId = binding.ownerId,
+            destination = null,
+            localPhase = NoteAsrIntentPhase.Accepted,
+            task = NoteAsrTaskDto(
+                completedSamples = 16_000,
+                completedSegments = 1,
+                createdAt = "2026-12-01T00:00:00Z",
+                failedSegments = 0,
+                inputSha256 = "input",
+                isCanonicalInitial = false,
+                language = "auto",
+                manifestSha256 = "manifest",
+                noteId = noteId,
+                phase = "Succeeded",
+                revision = "1",
+                sampleRate = 16_000,
+                stopRequested = false,
+                taskId = taskId,
+                totalSamples = 16_000,
+                totalSegments = 1,
+                updatedAt = "2026-12-01T00:00:01Z",
+                versionId = versionId,
+            ),
+            segments = listOf(
+                NoteAsrSegmentDto(
+                    attempts = emptyList(),
+                    chunkIndex = 0,
+                    index = 0,
+                    recordingId = "55555555-5555-4555-8555-555555555555",
+                    recordingOffsetSamples = 0,
+                    recordingSegment = 1,
+                    samples = 16_000,
+                    sourceFileIndex = 0,
+                    sourceOffsetSamples = 0,
+                    sourcePath = "recordings/55555555-5555-4555-8555-555555555555/s0001-c000001.wav",
+                    sourceSha256 = "source-sha256",
+                    status = "Succeeded",
+                    timelineOffsetSamples = 0,
+                    transcript = "导出入口转写",
+                ),
+            ),
+            segmentsComplete = true,
+            createdAtMillis = 1_000,
+            updatedAtMillis = 1_000,
+        )
+        compose.setContent {
+            PimTheme {
+                NoteAsrSurface(
+                    state = NoteAsrRepositoryState(tasks = listOf(record)),
+                    currentTarget = NoteUploadTarget(binding, "alice"),
+                    initialVersionId = null,
+                    initialTaskId = taskId,
+                    onDismiss = {},
+                    actions = NoteAsrActions(),
+                )
+            }
+        }
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("note-asr-export-task-$taskId").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("note-asr-export-task-$taskId").assertExists()
+    }
+
     private fun source(versionId: String) = NoteAsrSourceDto(
         createdAt = "2026-10-29T00:00:00Z",
         hasConflict = false,

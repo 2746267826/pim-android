@@ -359,31 +359,37 @@ class NoteAsrClientTest {
     }
 
     @Test fun cloudDestinationUsesSavedNoteAndPersistsTheServerReceipt() = runBlocking {
-        val server = Server(newNoteId()).apply { sourceCount = 1 }
+        val record = intent()
+        val server = Server(record.taskId).apply {
+            sourceResponse = NoteAsrSourcesSnapshotDtoApiResponse(
+                code = 0,
+                data = NoteAsrSourcesSnapshotDto(
+                    items = listOf(source),
+                    offset = 0,
+                    snapshotId = "snapshot-cloud-source",
+                    total = 1,
+                ),
+                message = "ok",
+                timestamp = "2026-10-29T00:00:00Z",
+            )
+        }
         val client = client(server)
         val destination = client.destinations().single()
         val source = client.sources().first.single()
-        val intent = store().createIntent(
-            source = source,
-            material = null,
-            binding = binding,
-            ownerName = "alice",
-            destination = destination.asAsrConsent(),
-            language = "auto",
-            destinationInfo = destination,
-        )
+        assertEquals(record.versionId, source.versionId)
+        assertEquals(record.destination, destination.asAsrConsent())
 
-        val accepted = client.start(intent)
+        val accepted = client.start(record)
 
         val request = server.startRequests.single()
-        assertEquals(intent.taskId, request.taskId)
+        assertEquals(record.taskId, request.taskId)
         assertEquals(source.versionId, request.versionId)
-        assertEquals(destination.asAsrConsent(), request.consent)
+        assertEquals(record.destination, request.consent)
         assertEquals("cloud-asr", accepted.task?.route)
         assertEquals(routeConfigRevision, accepted.task?.routeConfigRevision)
         assertEquals(routeConsentVersion, accepted.task?.routeConsentVersion)
         assertEquals(NoteAsrIntentPhase.Accepted, accepted.localPhase)
-        assertEquals(accepted, store().read(intent.taskId))
+        assertEquals(accepted, store().read(record.taskId))
     }
 
     private fun client(server: Server) = NoteAsrClient(

@@ -1,7 +1,6 @@
 package com.pim.app.notes
 
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -190,7 +189,9 @@ class NoteAsrTranscriptUiTest {
                     onSelection = {},
                     onRetryThisSegment = {},
                     onPlayFromSegment = { _, _ -> },
-                    onResolveTranscriptResult = { error("unknown choice must not permit another choice") },
+                    onResolveTranscriptResult = { _, _, _ ->
+                        error("unknown choice must not permit another choice")
+                    },
                     onRefreshTask = { refreshed = true },
                     onReplayTranscriptResult = { replayed = true },
                 )
@@ -336,8 +337,12 @@ class NoteAsrTranscriptUiTest {
     fun legalSentenceGapsKeepSentencePlaybackAndOverlapsFallBackToFullText() {
         var playedOffset: Long? = null
         val gapSentences = listOf(
-            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.0, "你好"),
-            NoteAsrTranscriptSentenceDto("sentence-b", 1, 2.5, 3.5, "世界"),
+            NoteAsrTranscriptSentenceDto(
+                id = "sentence-a", ordinal = 0, startSeconds = 1.5, endSeconds = 2.0, text = "你好",
+            ),
+            NoteAsrTranscriptSentenceDto(
+                id = "sentence-b", ordinal = 1, startSeconds = 2.5, endSeconds = 3.5, text = "世界",
+            ),
         )
         val gapSegment = segment("你好世界").copy(
             samples = 3 * 16_000L,
@@ -370,8 +375,12 @@ class NoteAsrTranscriptUiTest {
     fun overlappingSentenceIntervalsShowFullSegmentTextAndPlayFromSegmentStart() {
         var playedOffset: Long? = null
         val sentences = listOf(
-            NoteAsrTranscriptSentenceDto("sentence-a", 0, 1.5, 2.8, "你好"),
-            NoteAsrTranscriptSentenceDto("sentence-b", 1, 2.5, 3.5, "世界"),
+            NoteAsrTranscriptSentenceDto(
+                id = "sentence-a", ordinal = 0, startSeconds = 1.5, endSeconds = 2.8, text = "你好",
+            ),
+            NoteAsrTranscriptSentenceDto(
+                id = "sentence-b", ordinal = 1, startSeconds = 2.5, endSeconds = 3.5, text = "世界",
+            ),
         )
         val overlappingSegment = segment("你好世界").copy(
             samples = 3 * 16_000L,

@@ -447,7 +447,7 @@ class NoteAsrTranscriptUiTest {
             ),
         )
         val gapSegment = segment("你好世界").copy(
-            samples = 3 * 16_000L,
+            samples = 4 * 16_000L,
             sentences = gapSentences,
             sentenceTimelineHasGaps = true,
         )

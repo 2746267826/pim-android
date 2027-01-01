@@ -827,7 +827,6 @@ class NoteAsrClientTest {
         client(server).segments(record.taskId)
         val displayedFence = displayedTranscriptFence(record.taskId, 0)
         server.loseTranscriptResult = true
-        server.applyTranscriptResultBeforeLostReceipt = true
 
         try {
             client(server).resolveTranscriptResult(

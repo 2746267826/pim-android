@@ -5,13 +5,19 @@ import com.pim.app.recording.RecordingSession
 import com.pim.core.contract.AiAsrDestinationConsent
 import com.pim.core.contract.NoteAsrAttemptDto
 import com.pim.core.contract.NoteAsrSegmentDto
+import com.pim.core.contract.NoteAsrSegmentResultRequest
+import com.pim.core.contract.NoteAsrSegmentsDto
+import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
+import com.pim.core.contract.NoteAsrTaskDtoApiResponse
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.contract.NoteAsrTranscriptSentenceDto
 import com.pim.core.contract.NoteMaterialUploadDto
 import com.pim.core.contract.NoteMaterialUploadFileDto
 import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import com.pim.core.contract.NoteMaterialVersionDto
+import com.pim.app.testing.UnusedNoteOperations
 import com.pim.core.network.BoundUploadSession
+import com.pim.core.network.ApiService
 import com.pim.app.TestPimApp
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
@@ -58,7 +64,7 @@ class NoteAsrPlaybackAssetsTest {
             text = "a",
             timestampEstimated = true,
         )
-        val segment = NoteAsrSegmentDto(
+        val candidateSegment = NoteAsrSegmentDto(
             attempts = listOf(NoteAsrAttemptDto(
                 requestId = checkNotNull(sentence.sourceRequestId), status = "Succeeded",
             )),
@@ -68,16 +74,17 @@ class NoteAsrPlaybackAssetsTest {
             recordingOffsetSamples = 0L,
             recordingSegment = 1,
             samples = fixture.session.chunks.first().samples,
-            sentences = listOf(sentence),
+            pendingSentences = listOf(sentence),
             sourceFileIndex = fileIndex,
             sourceOffsetSamples = 0L,
             sourcePath = audioFile.path,
             sourceSha256 = audioFile.sha256,
             status = "Succeeded",
             timelineOffsetSamples = 0L,
-            transcript = sentence.text,
-            transcriptManuallyModified = false,
-            transcriptResultIdentity = "adopted-result-identity",
+            pendingTranscript = sentence.text,
+            transcript = "用户手改原文",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "pending-result-identity",
         )
         val taskStore = NoteAsrTaskStore.at(java.io.File(temp.root, "asr-task-store"))
         val task = checkNotNull(record.task)
@@ -87,11 +94,80 @@ class NoteAsrPlaybackAssetsTest {
             record.ownerName,
             fixture.input,
         )
-        taskStore.mergeSegments(task.taskId, listOf(segment), task.totalSegments)
+        var serverTask = task
+        val otherAudioFile = fixture.snapshot.files.first { file ->
+            file.kind == NoteMaterialKind.AudioChunk && file.recordingId == fixture.session.id &&
+                file.path != audioFile.path
+        }
+        val otherChunk = fixture.session.chunks.last()
+        val otherSegment = candidateSegment.copy(
+            attempts = emptyList(),
+            chunkIndex = 1,
+            index = 1,
+            recordingOffsetSamples = fixture.session.chunks.first().samples,
+            samples = otherChunk.samples,
+            pendingSentences = null,
+            pendingTranscript = null,
+            recordingSegment = otherChunk.segment,
+            sourceFileIndex = fixture.snapshot.files.indexOf(otherAudioFile),
+            sourceOffsetSamples = 0L,
+            sourcePath = otherAudioFile.path,
+            sourceSha256 = otherAudioFile.sha256,
+            transcript = null,
+        )
+        var serverSegments = listOf(candidateSegment, otherSegment)
+        val resultRequests = mutableListOf<NoteAsrSegmentResultRequest>()
+        val api: ApiService = object : UnusedNoteOperations {
+            override suspend fun getNoteAsrTask(taskId: String): NoteAsrTaskDtoApiResponse {
+                require(taskId == task.taskId)
+                return NoteAsrTaskDtoApiResponse(0, serverTask, "ok", "2026-11-10T00:00:00Z")
+            }
+
+            override suspend fun getNoteAsrSegments(
+                taskId: String, offset: Int, limit: Int,
+            ): NoteAsrSegmentsDtoApiResponse {
+                require(taskId == task.taskId && offset == 0 && limit > 0)
+                return NoteAsrSegmentsDtoApiResponse(
+                    0, NoteAsrSegmentsDto(serverSegments, offset = 0, total = task.totalSegments),
+                    "ok", "2026-11-10T00:00:00Z",
+                )
+            }
+
+            override suspend fun resolveNoteAsrSegmentTranscript(
+                taskId: String, segmentIndex: Int, request: NoteAsrSegmentResultRequest,
+            ): NoteAsrTaskDtoApiResponse {
+                require(taskId == task.taskId && segmentIndex == candidateSegment.index)
+                resultRequests += request
+                serverTask = serverTask.copy(revision = "2")
+                serverSegments = serverSegments.map { segment ->
+                    if (segment.index != candidateSegment.index) segment else candidateSegment.copy(
+                        pendingTranscript = null,
+                        pendingSentences = null,
+                        sentences = listOf(sentence),
+                        transcript = sentence.text,
+                        transcriptManuallyModified = false,
+                        transcriptResultIdentity = "adopted-result-identity",
+                    )
+                }
+                return NoteAsrTaskDtoApiResponse(0, serverTask, "ok", "2026-11-10T00:00:00Z")
+            }
+        }
+        val client = NoteAsrClient(
+            taskStore, fixture.materials, api,
+            BoundUploadSession(record.serverIdentity, record.ownerId), record.ownerName,
+        )
+        kotlinx.coroutines.runBlocking {
+            val initial = client.segments(task.taskId)
+            val displayedSegment = initial.segments.single { it.index == candidateSegment.index }
+            client.resolveTranscriptResult(
+                task.taskId, candidateSegment.index, "new", task.revision,
+                displayedSegment.transcriptCandidateIdentity(),
+            )
+        }
         val checkpoint = taskStore.read(task.taskId)
 
         val plan = playbackPlan(checkpoint, fixture.session.id, version)
-        val savedSegment = checkpoint.segments.single()
+        val savedSegment = checkpoint.segments.single { it.index == candidateSegment.index }
         val savedSentence = checkNotNull(savedSegment.sentences).single()
         val asset = checkNotNull(plan.assets.singleOrNull { it.fileIndex == fileIndex })
 
@@ -111,6 +187,9 @@ class NoteAsrPlaybackAssetsTest {
         assertEquals("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", savedSentence.sourceRequestId)
         assertEquals(true, savedSentence.timestampEstimated)
         assertEquals("adopted-result-identity", savedSegment.transcriptResultIdentity)
+        assertEquals(1, resultRequests.size)
+        assertEquals("new", resultRequests.single().choice)
+        assertEquals(task.revision, resultRequests.single().expectedRevision)
     }
 
     @Test fun mapsOpusOggAndHistoricalWavPathsByRecordingAndChunkIdentity() {

@@ -1,5 +1,8 @@
 package com.pim.app.ui.settings
 
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
@@ -30,6 +33,21 @@ class SettingsNavigationTest {
         compose.onNodeWithTag("recycle-bin-screen").assertIsDisplayed()
         compose.onNodeWithTag("recycle-bin-back").performClick()
         compose.onNodeWithTag("settings-root").assertIsDisplayed()
+    }
+
+    @Test
+    fun formalMainActivitySettingsEntryUsesNativeSurfaceWithoutWebView() {
+        compose.onNodeWithTag("pim-nav-settings").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("settings-root").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(
+                "L08 原生设置入口不应承载 WebView",
+                findWebView(compose.activity.window.decorView) == null,
+            )
+        }
     }
 
     @Test
@@ -98,6 +116,7 @@ class SettingsNavigationTest {
                 rowTag = "settings-entry-account-server",
                 detailTag = "settings-detail-account-server",
                 contentTag = "settings-api-address-field",
+                contentText = "账号",
             ),
             Entry(
                 title = "AI 与 ASR",
@@ -162,6 +181,8 @@ class SettingsNavigationTest {
             if (entry.title == "AI 与 ASR") {
                 compose.onAllNodesWithText("API Key", substring = true).assertCountEquals(0)
                 compose.onAllNodesWithText("API 密钥", substring = true).assertCountEquals(0)
+                compose.onAllNodesWithText("Provider", substring = true).assertCountEquals(0)
+                compose.onAllNodesWithText("密钥", substring = true).assertCountEquals(0)
                 compose.onAllNodesWithText("调用统计", substring = true).assertCountEquals(0)
             }
             if (entry.title == "应用维护") {
@@ -222,4 +243,15 @@ class SettingsNavigationTest {
         val contentText: String? = null,
         val titleTag: String? = "settings-detail-title",
     )
+
+    private fun findWebView(view: View): WebView? {
+        if (view is WebView) return view
+        if (view !is ViewGroup) return null
+
+        for (index in 0 until view.childCount) {
+            val childWebView = findWebView(view.getChildAt(index))
+            if (childWebView != null) return childWebView
+        }
+        return null
+    }
 }

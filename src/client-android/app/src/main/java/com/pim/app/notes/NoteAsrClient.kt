@@ -159,20 +159,11 @@ class NoteAsrClient(
         require(pageSize in 1..20)
         val record = tasks.read(id)
         require(record.binding == binding)
-        val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务，不能读取逐段结果")
-        require(task.totalSegments in 1..5_000)
-        var offset = 0
-        while (offset < task.totalSegments) {
-            val response = api.getNoteAsrSegments(id, offset, pageSize)
-            val page = data(response)
-            require(page.offset == offset && page.total == task.totalSegments && page.items.size <= pageSize)
-            require(page.items.all { it.index in offset until minOf(offset + page.items.size, task.totalSegments) })
-            tasks.mergeSegments(
-                id, page.items, task.totalSegments, expectedTaskRevision = task.revision,
-            )
-            offset += page.items.size
-            require(page.items.isNotEmpty()) { "服务器分片分页没有进展" }
-        }
+        require(record.task != null) { "尚无已确认任务，不能读取逐段结果" }
+        val (task, segments) = readStableSegmentIndexes(id, pageSize = pageSize)
+        tasks.mergeSegments(
+            id, segments, task.totalSegments, expectedTaskRevision = task.revision,
+        )
         return tasks.read(id)
     }
 
@@ -775,21 +766,58 @@ class NoteAsrClient(
         segmentIndexes: Set<Int>,
         explicitDispositionChangeIndexes: Set<Int> = emptySet(),
     ): NoteAsrTaskRecord {
-        val record = tasks.read(id)
-        require(record.binding == binding)
-        val task = record.task ?: throw NoteAsrTaskMissingException("尚无已确认任务")
-        require(segmentIndexes.all { it in 0 until task.totalSegments }) { "片段编号超出当前任务范围" }
-        val pageSize = 20
-        val pageOffsets = segmentIndexes.map { (it / pageSize) * pageSize }.distinct().sorted()
-        for (offset in pageOffsets) {
-            val page = fetchSegmentPage(id, task, offset, pageSize)
-            tasks.mergeSegments(
-                id, page, task.totalSegments,
-                explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
-                expectedTaskRevision = task.revision,
-            )
-        }
+        val (task, segments) = readStableSegmentIndexes(id, segmentIndexes)
+        tasks.mergeSegments(
+            id, segments, task.totalSegments,
+            explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
+            expectedTaskRevision = task.revision,
+        )
         return tasks.read(id)
+    }
+
+    private suspend fun readStableSegmentIndexes(
+        id: String,
+        segmentIndexes: Set<Int>? = null,
+        pageSize: Int = 20,
+    ): Pair<NoteAsrTaskDto, List<NoteAsrSegmentDto>> {
+        var attemptsRemaining = 3
+        while (attemptsRemaining > 0) {
+            attemptsRemaining--
+            val beforeTask = get(id)
+            require(beforeTask.totalSegments in 1..5_000)
+            require(segmentIndexes == null || segmentIndexes.all { it in 0 until beforeTask.totalSegments }) {
+                "片段编号超出当前任务范围"
+            }
+            val segments = mutableListOf<NoteAsrSegmentDto>()
+            var readError: IllegalArgumentException? = null
+            try {
+                if (segmentIndexes == null) {
+                    var offset = 0
+                    while (offset < beforeTask.totalSegments) {
+                        val page = fetchSegmentPage(id, beforeTask, offset, pageSize)
+                        require(page.isNotEmpty()) { "服务器分片分页没有进展" }
+                        segments += page
+                        offset += page.size
+                    }
+                } else {
+                    val pageOffsets = segmentIndexes.map { (it / pageSize) * pageSize }.distinct().sorted()
+                    for (offset in pageOffsets) {
+                        segments += fetchSegmentPage(id, beforeTask, offset, pageSize)
+                    }
+                }
+            } catch (error: IllegalArgumentException) {
+                readError = error
+            }
+
+            val afterTask = get(id)
+            val taskStayedStable = afterTask.revision == beforeTask.revision &&
+                afterTask.totalSegments == beforeTask.totalSegments
+            if (taskStayedStable) {
+                readError?.let { throw it }
+                return afterTask to segments
+            }
+        }
+        throw IOException("原任务修订在读取片段期间持续变化，请刷新后重新核对")
     }
 
     private suspend fun fetchSegmentIndexes(

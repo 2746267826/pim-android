@@ -107,29 +107,25 @@ class NoteAsrClientTest {
         assertEquals(NoteAsrIntentPhase.Accepted, importedAfterLostReceipt.localPhase)
     }
 
-    @Test fun segmentPageIsRejectedWhenTaskRevisionChangesBeforeItIsMerged() = runBlocking {
+    @Test fun segmentPagesRetryWhenServerRevisionChangesDuringReadBeforeLocalImport() = runBlocking {
         val record = intent()
         val server = Server(record.taskId)
-        val initialTask = server.task("Succeeded", totalSegments = 3, completedSegments = 3)
-        store().importRemote(initialTask, binding, "alice", null)
+        store().importRemote(
+            server.task("Succeeded", totalSegments = 3, completedSegments = 3),
+            binding, "alice", null,
+        )
         val nextRevision = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
         server.afterSegmentPageRead = {
             server.advanceRevision(nextRevision)
-            store().importRemote(
-                server.task("Succeeded", totalSegments = 3, completedSegments = 3),
-                binding, "alice", null,
-            )
+            server.segmentOverrides[0] = server.segment(0).copy(transcript = "新修订片段")
         }
 
-        try {
-            client(server).segments(record.taskId)
-            fail("A page read against the previous task revision must not be merged")
-        } catch (_: IllegalArgumentException) { }
+        val loaded = client(server).segments(record.taskId)
 
-        val current = store().read(record.taskId)
-        assertEquals(nextRevision, current.task?.revision)
-        assertTrue(current.segments.isEmpty())
-        assertFalse(current.segmentsComplete)
+        assertEquals(nextRevision, loaded.task?.revision)
+        assertEquals("新修订片段", loaded.segments.single { it.index == 0 }.transcript)
+        assertTrue(loaded.segmentsComplete)
+        assertEquals(2, server.segmentCalls)
     }
 
     @Test fun lostCreateReceiptCanExplicitlyReplayTheSameTaskIdWithoutGet() = runBlocking {

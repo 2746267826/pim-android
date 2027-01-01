@@ -364,3 +364,23 @@ val l11HostAcceptance = tasks.register<Exec>("l11HostAcceptance") {
 tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
     finalizedBy(l11HostAcceptance)
 }
+
+// The shared CI AVD cache can retain app data across jobs, while each hosted
+// runner may generate a different debug signing key. Remove stale packages
+// before AGP installs this job's debug and instrumentation APKs.
+if (System.getenv("GITHUB_ACTIONS") == "true") {
+    val uninstallStaleCiDebugPackages = tasks.register("uninstallStaleCiDebugPackages") {
+        doLast {
+            val adb = android.sdkDirectory.resolve("platform-tools/adb")
+            listOf("com.pim.app", "com.pim.app.test").forEach { packageName ->
+                project.exec {
+                    commandLine(adb.absolutePath, "uninstall", packageName)
+                    isIgnoreExitValue = true
+                }
+            }
+        }
+    }
+    tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+        dependsOn(uninstallStaleCiDebugPackages)
+    }
+}

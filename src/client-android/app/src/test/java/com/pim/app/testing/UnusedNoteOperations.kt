@@ -268,6 +268,7 @@ internal interface UnusedNoteOperations : ApiService {
     override suspend fun getNoteProcessingStatus(noteId: String, versionId: String): NoteProcessingStatusDtoApiResponse = error("Unexpected note processing status")
     override suspend fun getNoteAsrSources(offset: Int, limit: Int): NoteAsrSourcesSnapshotDtoApiResponse = error("Unexpected ASR sources")
     override suspend fun getNoteAsrDestinations(): NoteAsrDestinationsDtoApiResponse = error("Unexpected ASR destinations")
+    override suspend fun getNoteAsrRouteConfig(): NoteAsrRouteConfigDtoApiResponse = error("Unexpected ASR route config")
     override suspend fun getNoteAsrTasks(): NoteAsrTaskDtoIReadOnlyListApiResponse = error("Unexpected ASR list")
     override suspend fun startNoteAsrTask(request: StartNoteAsrRequest): NoteAsrTaskDtoApiResponse = error("Unexpected ASR start")
     override suspend fun getNoteAsrTask(taskId: String): NoteAsrTaskDtoApiResponse = error("Unexpected ASR task")

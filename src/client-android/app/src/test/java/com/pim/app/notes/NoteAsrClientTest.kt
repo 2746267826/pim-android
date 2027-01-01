@@ -617,8 +617,20 @@ class NoteAsrClientTest {
         val server = Server(record.taskId)
         store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
         val pendingSentences = listOf(
-            NoteAsrTranscriptSentenceDto("pending-a", 0, 1.0, 2.0, "模型"),
-            NoteAsrTranscriptSentenceDto("pending-b", 1, 2.0, 3.0, "候选"),
+            NoteAsrTranscriptSentenceDto(
+                id = "pending-a",
+                ordinal = 0,
+                startSeconds = 1.0,
+                endSeconds = 2.0,
+                text = "模型",
+            ),
+            NoteAsrTranscriptSentenceDto(
+                id = "pending-b",
+                ordinal = 1,
+                startSeconds = 2.0,
+                endSeconds = 3.0,
+                text = "候选",
+            ),
         )
         server.segmentOverrides[0] = server.segment(0).copy(
             pendingTranscript = "模型候选",

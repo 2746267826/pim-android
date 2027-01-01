@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+
 import com.pim.app.ui.components.PimStatusBanner
 import com.pim.app.ui.components.PimStatusTone
 import com.pim.app.ui.theme.PimTheme
@@ -57,6 +59,15 @@ internal fun NoteFullTextSearchSection(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onOpenResult: (NoteSearchHit) -> Unit,
+    selectionMode: Boolean = false,
+    selectionCount: Int = 0,
+    bulkResultAvailable: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    selectionDisabled: Boolean = false,
+    onEnterSelection: () -> Unit = {},
+    onToggleSelection: (String) -> Unit = {},
+    onAddSearchScope: () -> Unit = {},
+    onOpenBulkManager: () -> Unit = {},
     onReturnFocusHandled: (NoteSearchReturnFocus) -> Unit = {},
 ) {
     val d = PimTheme.dimensions
@@ -172,6 +183,36 @@ internal fun NoteFullTextSearchSection(
                 },
             )
         }
+        if (selectionMode) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "已选 $selectionCount 项",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = onAddSearchScope,
+                    enabled = !selectionDisabled && state.hasSearched && state.query.isNotBlank() &&
+                        query.trim() == state.query && match == state.match && !state.loading && !state.loadingMore &&
+                        !state.cacheOnly && !state.offline && state.error == null,
+                    modifier = Modifier.testTag("note-fulltext-select-all-matches"),
+                ) { Text("全选服务器匹配") }
+                TextButton(
+                    onClick = onOpenBulkManager,
+                    enabled = selectionCount > 0 || bulkResultAvailable,
+                    modifier = Modifier.testTag("note-fulltext-bulk-list"),
+                ) { Text(if (selectionCount == 0 && bulkResultAvailable) "批量结果" else "清单") }
+            }
+        } else if (state.visible) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = onEnterSelection,
+                    enabled = !selectionDisabled,
+                    modifier = Modifier.testTag("note-fulltext-bulk-enter"),
+                ) { Text("多选管理") }
+            }
+        }
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.hasSearched && !state.loading && state.items.isEmpty() && state.error == null) {
             Text(
@@ -189,6 +230,10 @@ internal fun NoteFullTextSearchSection(
                     } else {
                         Modifier
                     },
+                    selectionMode = selectionMode,
+                    selected = hit.noteId in selectedIds,
+                    selectionEnabled = !selectionDisabled,
+                    onToggleSelection = { onToggleSelection(hit.noteId) },
                 )
             }
         }
@@ -245,14 +290,38 @@ private fun NoteSearchFailureNotice(
 }
 
 @Composable
-private fun NoteSearchResultCard(hit: NoteSearchHit, onOpen: () -> Unit, modifier: Modifier) {
+private fun NoteSearchResultCard(
+    hit: NoteSearchHit,
+    onOpen: () -> Unit,
+    modifier: Modifier,
+    selectionMode: Boolean,
+    selected: Boolean,
+    selectionEnabled: Boolean,
+    onToggleSelection: () -> Unit,
+) {
     val d = PimTheme.dimensions
     OutlinedCard(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().testTag("note-fulltext-result-${hit.noteId}"),
     ) {
         Column(Modifier.padding(d.spaceMedium), verticalArrangement = Arrangement.spacedBy(d.spaceSmall)) {
-            Text(hit.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    hit.title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (selectionMode) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onToggleSelection() },
+                        enabled = selectionEnabled,
+                        modifier = Modifier.testTag("note-fulltext-select-" + hit.noteId),
+                    )
+                }
+            }
             if (hit.snippet.isNotBlank()) {
                 Text(
                     hit.snippet,

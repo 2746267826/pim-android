@@ -278,6 +278,50 @@ class BoundUploadSessionTest {
     }
 
     @Test
+    fun nativeNoteRecycleBinRouteIsLimitedToTheNotesDomainAndRestoreOrPurge() {
+        fun request(path: String, method: String = "GET") = Request.Builder()
+            .url(server.url(path))
+            .method(method, if (method == "GET") null else "{}".toRequestBody())
+            .build()
+
+        assertTrue(
+            BoundUploadRoute.NativeNoteRecycleBin.permits(
+                request("/api/v1/recycle-bin?domain=notes&page=1&pageSize=50")
+            )
+        )
+        assertTrue(
+            BoundUploadRoute.NativeNoteRecycleBin.permits(
+                request("/api/v1/recycle-bin/restore", method = "POST")
+            )
+        )
+        assertTrue(
+            BoundUploadRoute.NativeNoteRecycleBin.permits(
+                request("/api/v1/recycle-bin/purge", method = "POST")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeNoteRecycleBin.permits(
+                request("/api/v1/recycle-bin?domain=files&page=1")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeNoteRecycleBin.permits(
+                request("/api/v1/recycle-bin?domain=notes&domain=files")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeNoteRecycleBin.permits(
+                request("/api/v1/recycle-bin/restore/extra", method = "POST")
+            )
+        )
+        assertFalse(
+            BoundUploadRoute.NativeNoteRecycleBin.permits(
+                request("/api/v1/recycle-bin/purge?domain=notes", method = "POST")
+            )
+        )
+    }
+
+    @Test
     fun mobileUsageRouteIsExactPostPathAndNativeNotesRuleRemainsUnchanged() {
         val mobileUsage = Request.Builder()
             .url(server.url("/api/v1/mobile/usage/events"))

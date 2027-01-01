@@ -18,6 +18,7 @@ import com.pim.core.contract.NoteMaterialUploadLimitsDto
 import com.pim.core.contract.NoteMaterialVersionDto
 import com.pim.core.contract.NoteMaterialVersionDtoApiResponse
 import com.pim.core.network.ApiClientProvider
+import com.pim.core.network.BoundUploadSession
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
 import kotlinx.coroutines.runBlocking

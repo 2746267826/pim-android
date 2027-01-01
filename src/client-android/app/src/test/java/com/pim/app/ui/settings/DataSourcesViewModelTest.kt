@@ -82,7 +82,7 @@ class DataSourcesViewModelTest {
     @Test
     fun `scope change followed by refresh failure clears previously loaded providers`() = runTest(dispatcher) {
         val existingProviders = listOf(testProvider(name = "previous-account@example.com"))
-        val loader = ScopeChangeFailureLoader(existingProviders)
+        val loader = SecondRequestFailureLoader(existingProviders, "切换后的账号服务暂不可用")
         var scope = DataSourcesSessionScope("server-a", 1, "owner-a", "session-a", 1)
         val viewModel = DataSourcesViewModel(loader) { scope }
 
@@ -98,6 +98,28 @@ class DataSourcesViewModelTest {
 
         assertEquals(emptyList<FileProviderDto>(), viewModel.state.value.providers)
         assertEquals("切换后的账号服务暂不可用", viewModel.state.value.failure?.message)
+        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(2, loader.providerCalls)
+    }
+
+    @Test
+    fun `same scope refresh failure retains previously loaded providers`() = runTest(dispatcher) {
+        val existingProviders = listOf(testProvider(name = "current-account@example.com"))
+        val loader = SecondRequestFailureLoader(existingProviders, "当前账号服务暂不可用")
+        val scope = DataSourcesSessionScope("server-a", 1, "owner-a", "session-a", 1)
+        val viewModel = DataSourcesViewModel(loader) { scope }
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(existingProviders, viewModel.state.value.providers)
+
+        viewModel.refresh()
+        assertTrue(viewModel.state.value.isLoading)
+        assertEquals(existingProviders, viewModel.state.value.providers)
+        advanceUntilIdle()
+
+        assertEquals(existingProviders, viewModel.state.value.providers)
+        assertEquals("当前账号服务暂不可用", viewModel.state.value.failure?.message)
         assertFalse(viewModel.state.value.isLoading)
         assertEquals(2, loader.providerCalls)
     }
@@ -172,16 +194,17 @@ class DataSourcesViewModelTest {
         override suspend fun text(id: String): Pair<String, Boolean> = error("The settings view model only reads provider metadata")
     }
 
-    private class ScopeChangeFailureLoader(
-        private val previousProviders: List<FileProviderDto>,
+    private class SecondRequestFailureLoader(
+        private val initialProviders: List<FileProviderDto>,
+        private val failureMessage: String,
     ) : FilesLoader {
         var providerCalls: Int = 0
             private set
 
         override suspend fun providers(): List<FileProviderDto> {
             providerCalls++
-            if (providerCalls == 1) return previousProviders
-            throw FilesRequestException(FilesFailure("切换后的账号服务暂不可用", httpStatus = 503))
+            if (providerCalls == 1) return initialProviders
+            throw FilesRequestException(FilesFailure(failureMessage, httpStatus = 503))
         }
 
         override suspend fun list(

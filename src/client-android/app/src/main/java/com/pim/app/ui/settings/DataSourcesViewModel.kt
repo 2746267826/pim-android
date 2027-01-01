@@ -63,6 +63,7 @@ class DataSourcesViewModel private constructor(
     private var refreshJob: Job? = null
     private var generation = 0L
     private var observedRequestScope: DataSourcesSessionScope? = readSessionScope()
+    private var providersScope: DataSourcesSessionScope? = null
 
     init {
         viewModelScope.launch {
@@ -73,6 +74,7 @@ class DataSourcesViewModel private constructor(
                     generation++
                     refreshJob?.cancel()
                     observedRequestScope = currentScope
+                    providersScope = null
                     mutableState.value = if (currentScope == null) {
                         DataSourcesUiState(
                             isLoading = false,
@@ -93,6 +95,7 @@ class DataSourcesViewModel private constructor(
             generation++
             refreshJob?.cancel()
             observedRequestScope = null
+            providersScope = null
             mutableState.value = DataSourcesUiState(
                 isLoading = false,
                 failure = FilesFailure(message = "请先登录当前服务器，再查看数据来源"),
@@ -100,9 +103,9 @@ class DataSourcesViewModel private constructor(
             return
         }
         val requestGeneration = ++generation
-        if (requestScope != observedRequestScope) {
+        if (requestScope != providersScope) {
             refreshJob?.cancel()
-            observedRequestScope = requestScope
+            providersScope = null
             mutableState.value = DataSourcesUiState()
         }
         observedRequestScope = requestScope
@@ -112,6 +115,7 @@ class DataSourcesViewModel private constructor(
             try {
                 val providers = repository.loader().providers()
                 if (!isCurrentRequest(requestGeneration, requestScope)) return@launch
+                providersScope = requestScope
                 mutableState.value = DataSourcesUiState(
                     providers = providers,
                     isLoading = false,
@@ -139,6 +143,7 @@ class DataSourcesViewModel private constructor(
     ): Boolean {
         if (requestGeneration != generation) return false
         if (requestScope == readSessionScope()) return true
+        providersScope = null
         mutableState.value = DataSourcesUiState(
             isLoading = false,
             failure = FilesFailure(message = "账号或服务器已切换，请刷新数据来源"),

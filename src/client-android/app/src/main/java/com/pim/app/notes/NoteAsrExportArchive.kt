@@ -59,8 +59,8 @@ internal data class NoteAsrExportSegment(
     val sentenceTimelineStatus: String,
     val sentenceTimelineIssue: String? = null,
     val timestampSource: String? = null,
-    val sourceRequestIds: List<String> = emptyList(),
-    val sentences: List<NoteAsrTranscriptSentenceDto> = emptyList(),
+    val sourceRequestIds: List<String>,
+    val sentences: List<NoteAsrTranscriptSentenceDto>,
 )
 
 internal object NoteAsrExportArchive {

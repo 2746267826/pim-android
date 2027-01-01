@@ -26,9 +26,13 @@ import com.pim.core.network.ApiService
 import com.pim.core.network.BoundUploadSession
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -360,6 +364,39 @@ class NoteAsrClientTest {
 
         assertTrue(server.retranscriptionRequests.isEmpty())
         assertEquals(originalIntent.retryId, store().read(record.taskId).pendingRetranscriptionFor(0)?.retryId)
+    }
+
+    @Test fun concurrentRetranscriptionClaimsOnlyOneRequestForTheSegment() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        client(server).segments(record.taskId)
+        val route = NoteAsrRouteConsent(
+            batchScopeConfirmed = false,
+            configRevision = routeConfigRevision,
+            confirmed = true,
+            consentVersion = routeConsentVersion,
+            executionMode = "realtime",
+            route = "cloud-asr",
+        )
+        server.holdRetranscriptionReceipt = true
+        val firstRequest = async(Dispatchers.IO) {
+            client(server).retranscribeSegment(record.taskId, 0, destination, route)
+        }
+        assertTrue(server.retranscriptionStarted.await(5, TimeUnit.SECONDS))
+
+        try {
+            try {
+                client(server).retranscribeSegment(record.taskId, 0, destination, route)
+                fail("The second concurrent operation must be rejected before submission")
+            } catch (_: IllegalArgumentException) { }
+            assertEquals(1, server.retranscriptionRequests.size)
+        } finally {
+            server.releaseRetranscription.countDown()
+        }
+
+        firstRequest.await()
+        assertEquals(1, server.retranscriptionRequests.size)
     }
 
     @Test fun unknownRetranscriptionDoesNotBlockAnotherSegmentAndUsesFreshTaskRevision() = runBlocking {
@@ -765,6 +802,9 @@ class NoteAsrClientTest {
         var loseStart = false
         var loseRetry = false
         var loseRetranscription = false
+        var holdRetranscriptionReceipt = false
+        val retranscriptionStarted = CountDownLatch(1)
+        val releaseRetranscription = CountDownLatch(1)
         var applyRetranscriptionBeforeLostReceipt = false
         var loseTranscriptResult = false
         var applyTranscriptResultBeforeLostReceipt = false
@@ -947,6 +987,10 @@ class NoteAsrClientTest {
                     val request = args[2] as RetryNoteAsrRequest
                     retranscriptionEntryPoints += originalTaskId to segmentIndex
                     retranscriptionRequests += request
+                    if (holdRetranscriptionReceipt) {
+                        retranscriptionStarted.countDown()
+                        check(releaseRetranscription.await(5, TimeUnit.SECONDS))
+                    }
                     if (loseRetranscription) {
                         loseRetranscription = false
                         if (applyRetranscriptionBeforeLostReceipt) {

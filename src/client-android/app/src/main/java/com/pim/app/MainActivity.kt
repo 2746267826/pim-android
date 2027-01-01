@@ -69,6 +69,8 @@ class MainActivity : AppCompatActivity() {
                 appearance = appearance,
                 appearanceSaveError = appearanceSaveError,
                 onAppearanceChange = { mode -> appearancePreference.select(mode) },
+                skipAccountGate = BuildConfig.DEBUG &&
+                    intent.getBooleanExtra(EXTRA_SKIP_ACCOUNT_GATE_FOR_TESTS, false),
                 initialNotificationId = activeNotificationId.value,
                 initialNotificationOpenToken = activeNotificationOpenToken.value,
                 initialNotificationOpenAttempt = notificationOpenAttempt.value,
@@ -163,6 +165,7 @@ class MainActivity : AppCompatActivity() {
     private data class NotificationOpenLaunch(val notificationId: String, val token: String)
 
     companion object {
+        const val EXTRA_SKIP_ACCOUNT_GATE_FOR_TESTS = "com.pim.app.test.SKIP_ACCOUNT_GATE"
         const val EXTRA_NOTIFICATION_OPEN_TOKEN = "com.pim.app.extra.NOTIFICATION_OPEN_TOKEN"
     }
 }

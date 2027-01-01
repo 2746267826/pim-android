@@ -35,6 +35,7 @@ import com.pim.app.status.ConnectionProbeService
 import com.pim.app.status.ConnectionProbeStore
 import com.pim.app.status.ProbeTokenSource
 import com.pim.app.ui.theme.PimTheme
+import com.pim.app.ui.account.AccountAccessViewModel
 import com.pim.core.auth.SecurePreferencesFactory
 import com.pim.core.auth.ServerBoundLoginCoordinator
 import com.pim.core.auth.ServerBoundLoginTransport
@@ -43,6 +44,7 @@ import com.pim.core.contract.ClientShellLatestResponse
 import com.pim.core.network.ApiService
 import com.pim.core.settings.ServerSettingsStore
 import java.io.File
+import java.net.InetAddress
 import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -86,6 +88,8 @@ class AppMaintenanceDualServerTest {
 
     private lateinit var db: AppDatabase
     private lateinit var viewModel: SettingsViewModel
+    private lateinit var accountAccessViewModel: AccountAccessViewModel
+    private lateinit var serverSettingsStore: ServerSettingsStore
     private lateinit var keepAliveViewModel: KeepAliveViewModel
     private lateinit var eventMuteViewModel: EventMuteViewModel
     private lateinit var serverA: MockWebServer
@@ -99,16 +103,19 @@ class AppMaintenanceDualServerTest {
     private val bRelease = CountDownLatch(1)
     private val aClientResultHandled = CountDownLatch(1)
     private val aClientStaleDropped = AtomicBoolean(false)
+    private val bVersionRequests = AtomicInteger(0)
+    @Volatile private var serverConnectFailure: Throwable? = null
     @Volatile private var bShouldFail: Boolean = false
     @Volatile private var bVersion: String = "1.0.1"
 
     @Before fun setUp() {
         db = Room.databaseBuilder(context, AppDatabase::class.java, fixtureTag).build()
         // 两台相互独立的隔离服务：各自端口、各自完整地址、各自按路径分发与计数。
-        // 连接探针（/api/version 等非 latest 路径）两台都回显 404，不影响检查脚本。
+        // 原生连接探针通过 /api/version，其余非 latest 路径由各用例按需响应。
         serverA = MockWebServer()
         serverA.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/api/version") return versionResponse()
                 if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
                     return MockResponse().setResponseCode(404).setBody("{}")
                 }
@@ -119,10 +126,14 @@ class AppMaintenanceDualServerTest {
                 return jsonResponse(newerBody())
             }
         }
-        serverA.start()
+        serverA.start(InetAddress.getByName("127.0.0.1"), 0)
         serverB = MockWebServer()
         serverB.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/api/version") {
+                    bVersionRequests.incrementAndGet()
+                    return versionResponse()
+                }
                 if (!request.path.orEmpty().endsWith("/api/client/shell/latest")) {
                     return MockResponse().setResponseCode(404).setBody("{}")
                 }
@@ -137,11 +148,14 @@ class AppMaintenanceDualServerTest {
                 }
             }
         }
-        serverB.start()
+        serverB.start(InetAddress.getByName("127.0.0.1"), 0)
     }
 
     @After fun tearDown() {
         if (::viewModel.isInitialized) runBlocking { viewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        if (::accountAccessViewModel.isInitialized) {
+            runBlocking { accountAccessViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
         if (::keepAliveViewModel.isInitialized) runBlocking { keepAliveViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         if (::eventMuteViewModel.isInitialized) runBlocking { eventMuteViewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         aRelease.countDown()
@@ -184,7 +198,7 @@ class AppMaintenanceDualServerTest {
         // 返回设置页正式改地址并保存（真实输入框路径）：A 完整地址 → B 完整地址（不同端口）。
         compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
-        switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
+        switchServerViaSettingsForm(loopbackUrl(serverB, "/api/v1/"))
         // 保存后必须已重置：页面状态回到未检查，A 可信结果不得残留。
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
         assertHolds("切服后无残留", checking = null, status = UpdateStatus.NotChecked,
@@ -232,7 +246,7 @@ class AppMaintenanceDualServerTest {
         openMaintenancePage()
         compose.onNodeWithTag("maintenance-back").performScrollTo().performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings-root").fetchSemanticsNodes().isNotEmpty() }
-        switchServerViaSettingsForm(serverB.url("/api/v1/").toString())
+        switchServerViaSettingsForm(loopbackUrl(serverB, "/api/v1/"))
         awaitUpdateStatus(UpdateStatus.NotChecked, "切服重置")
 
         // 进入维护页点检查启动 B（正式按钮路径）。先等 B 服务实收并挂起，
@@ -347,19 +361,32 @@ class AppMaintenanceDualServerTest {
         }
         compose.onNodeWithTag("settings-entry-account-server").performScrollTo().performClick()
         val field = compose.onNodeWithTag("settings-api-address-field").performScrollTo()
-        // 不走 performClick+逐字输入：点击会唤起软键盘并遮住下方「保存」按钮，
-        // 后续坐标点击落到键盘上，地址始终未保存（实测状态无重置）。
-        // 与同仓登录用例同款：文本替换写值 → 收起键盘 → 再点保存。
+        // 地址编辑、连接探测和保存由同一个账号表单完成。
         field.performTextReplacement(newUrl)
         closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithText("保存", useUnmergedTree = true).performScrollTo().performClick()
-        compose.waitForIdle()
+        accountAccessViewModel.observeServerConnectFailureForTest { failure ->
+            serverConnectFailure = failure
+        }
+        compose.onNodeWithTag("account-connect-server").performScrollTo().performClick()
+        val connected = runCatching {
+            compose.waitUntil(10_000) {
+                accountAccessViewModel.state.value.serverAddress == newUrl &&
+                    !accountAccessViewModel.state.value.isBusy
+            }
+        }.isSuccess
+        val state = accountAccessViewModel.state.value
         assertTrue(
-            "保存后地址框应为新地址（apiAddress=${viewModel.state.value.apiAddress} " +
-                "apiStatus=${viewModel.state.value.apiStatus} apiError=${viewModel.state.value.apiError}）",
-            viewModel.state.value.apiAddress == newUrl
+            "服务器切换等待未完成：地址=${state.serverAddress}，busy=${state.isBusy}，" +
+                "状态=${state.status}，已保存地址=${serverSettingsStore.getBaseUrl()}，" +
+                "B version requests=${bVersionRequests.get()}，连接异常=${serverConnectFailure?.let {
+                    it.javaClass.name + " cause=" + it.cause?.javaClass?.name + " message=" + it.message
+                } ?: "none"}",
+            connected
         )
+        accountAccessViewModel.observeServerConnectFailureForTest(null)
+        compose.waitForIdle()
+        assertTrue(viewModel.state.value.apiAddress == newUrl)
     }
 
     // ---- 装配（真实生产类；仅网络响应与双服脚本受控） ------------------------
@@ -378,8 +405,9 @@ class AppMaintenanceDualServerTest {
             },
             tokenManager
         )
+        serverSettingsStore = serverSettings
         // 初始化绑定 A 的完整地址（独立端口）；保存切服时表单改为 B 的完整地址。
-        serverSettings.setBaseUrl(serverA.url("/api/v1/").toString())
+        serverSettings.setBaseUrl(loopbackUrl(serverA, "/api/v1/"))
         // 生产同款装配：Hilt 提供的 ApiService 即 dynamicApiService() 代理，每次调用按当前
         // 已确认 baseUrl 实时路由，故切到 B 后检查必达 B 服务——不得用固定单地址 apiService() 冒充双服。
         val apiProvider = ApiClientProvider(
@@ -389,7 +417,7 @@ class AppMaintenanceDualServerTest {
         )
         apiService = apiProvider.dynamicApiService()
         // 会话绑定到 A 的真实 origin（保存切 B 时按生产路径自动清理旧会话）。
-        check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, serverA.url("/").toString().trimEnd('/')))
+        check(tokenManager.save("access-a", "refresh-a", Long.MAX_VALUE, loopbackUrl(serverA, "/").trimEnd('/')))
 
         val tracking = TrackingSettingsStore(prefsTracking)
         tracking.setContinuousCollectionEnabled(true)
@@ -402,6 +430,13 @@ class AppMaintenanceDualServerTest {
             anonymousClient = OkHttpClient(), authenticatedClient = OkHttpClient(),
             tokenSource = ProbeTokenSource { null },
             wallClockMillis = { 1_000L }, monotonicNanos = { 0L }
+        )
+        accountAccessViewModel = AccountAccessViewModel(
+            serverSettingsStore = serverSettings,
+            tokenManager = tokenManager,
+            loginCoordinator = coordinator,
+            connectionProbeService = probeService,
+            api = apiService,
         )
         val scheduler = MobileSyncScheduler(context, tracking)
         val permissionRepo = PermissionStatusRepository(context, UsageAccessChecker(context))
@@ -521,6 +556,7 @@ class AppMaintenanceDualServerTest {
             PimTheme {
                 SettingsScreen(
                     viewModel = viewModel,
+                    accountAccessViewModel = accountAccessViewModel,
                     keepAliveViewModel = keepAliveViewModel,
                     eventMuteViewModel = eventMuteViewModel
                 )
@@ -529,6 +565,9 @@ class AppMaintenanceDualServerTest {
     }
 
     private fun prefsName(suffix: String) = "dual-maint-$suffix"
+
+    private fun loopbackUrl(target: MockWebServer, path: String): String =
+        target.url(path).newBuilder().host("127.0.0.1").build().toString()
 
     private fun newerBody() =
         "{\"androidVersion\":\"2999.01.9999\",\"androidUrl\":\"https://example.invalid/a.apk\",\"checkedAt\":\"2026-12-12T00:00:00Z\",\"error\":null}"
@@ -540,13 +579,23 @@ class AppMaintenanceDualServerTest {
 
     /** 从指定服务回读队列取下一条请求并核对其路径（实收证据；两台各读各的队列）。 */
     private fun takeLatestPath(target: MockWebServer): String {
-        val recorded = target.takeRequest(10, TimeUnit.SECONDS)
-        assertTrue("服务必须实收至少一条请求", recorded != null)
-        return recorded!!.path.orEmpty()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (System.nanoTime() < deadline) {
+            val remainingNanos = deadline - System.nanoTime()
+            val recorded = target.takeRequest(remainingNanos, TimeUnit.NANOSECONDS) ?: break
+            val path = recorded.path.orEmpty()
+            if (path.substringBefore('?').endsWith("/api/client/shell/latest")) {
+                return path.substringBefore('?')
+            }
+        }
+
+        return "<missing /api/client/shell/latest>"
     }
 
     private fun jsonResponse(body: String): MockResponse =
         MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)
+
+    private fun versionResponse() = jsonResponse("""{"version":"test","capabilities":["mobileItemResultsV1"]}""")
 
     private companion object {
     }

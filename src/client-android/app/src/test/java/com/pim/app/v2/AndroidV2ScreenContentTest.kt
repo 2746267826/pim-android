@@ -66,8 +66,9 @@ class AndroidV2ScreenContentTest {
         assertContains("ui/tracks/TracksScreen.kt", listOf("PimWebViewScreen", "/embed/android/tracks", "viewModel.bridge", "此服务器不支持旧版轨迹页", "打开设置", "embedSupported"))
         assertContains(
             "ui/settings/SettingsScreen.kt",
-            listOf("API 地址", "账号", "持续采集", "采集预设", "高级参数", "网络", "日志", "权限", "恢复默认")
+            listOf("AccountAccessPanel(", "账号", "持续采集", "采集预设", "高级参数", "网络", "日志", "权限", "恢复默认")
         )
+        assertContains("ui/account/AccountAccessScreen.kt", listOf("服务器 API 地址"))
         assertContains("ui/location/LocationScreen.kt", listOf(
             "location-status-section", "location-best-section", "location-actions-section", "location-queue-section",
             "location-start", "location-cancel", "location-restart", "location-open-settings",

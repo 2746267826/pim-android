@@ -122,7 +122,7 @@ run_instrument() {
     args+=(-e l11ColdStartPhase "$phase")
   fi
   record "=== $name / $class / phase=${phase:-none} ==="
-  adb_bounded "$INSTRUMENT_TIMEOUT_SECONDS" shell am instrument "${args[@]}" com.pim.app.test/androidx.test.runner.AndroidJUnitRunner \
+  adb_bounded "$INSTRUMENT_TIMEOUT_SECONDS" shell am instrument "${args[@]}" com.pim.app.test/com.pim.app.PimAndroidJUnitRunner \
     > "$output" 2>&1
   local exit_code=$?
   cat "$output" | tee -a "$EVIDENCE/run.log"
@@ -146,7 +146,7 @@ start_seed_instrument() {
   local output="$EVIDENCE/cold-start-seed-instrument.txt"
   record "=== cold-start-seed / $class / phase=$phase (background until host force-stop) ==="
   adb_bounded 300 shell am instrument -w -r -e class "$class" -e l11ColdStartPhase "$phase" \
-    com.pim.app.test/androidx.test.runner.AndroidJUnitRunner > "$output" 2>&1 &
+    com.pim.app.test/com.pim.app.PimAndroidJUnitRunner > "$output" 2>&1 &
   SEED_INSTRUMENT_PID=$!
 }
 

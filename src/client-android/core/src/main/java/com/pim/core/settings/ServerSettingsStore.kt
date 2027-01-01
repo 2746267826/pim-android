@@ -143,6 +143,26 @@ class ServerSettingsStore @Inject constructor(
     }
 
     @Synchronized
+    fun getLastLoginUsername(): String? {
+        val identity = getServerBinding()?.identity ?: return null
+        if (prefs.getString(KEY_LAST_LOGIN_SERVER, null) != identity) return null
+        return prefs.getString(KEY_LAST_LOGIN_USERNAME, null)?.takeIf(String::isNotBlank)
+    }
+
+    @Synchronized
+    fun rememberLoginUsername(username: String, serverIdentity: String) {
+        val normalizedIdentity = runCatching {
+            PimServerEndpoints.normalizeTrustedOrigin(serverIdentity)
+        }.getOrNull() ?: return
+        val normalizedUsername = username.trim().take(50)
+        if (normalizedUsername.isBlank()) return
+        prefs.edit()
+            .putString(KEY_LAST_LOGIN_USERNAME, normalizedUsername)
+            .putString(KEY_LAST_LOGIN_SERVER, normalizedIdentity)
+            .apply()
+    }
+
+    @Synchronized
     fun saveSessionIfCurrentServer(
         expectedServerIdentity: String,
         saveSession: () -> Boolean
@@ -209,6 +229,8 @@ class ServerSettingsStore @Inject constructor(
         private const val PREFS_NAME = "pim_server_settings"
         private const val KEY_SERVER_GENERATION = "server_generation"
         private const val KEY_LOGIN_CANDIDATE = "login_server_candidate"
+        private const val KEY_LAST_LOGIN_USERNAME = "last_login_username"
+        private const val KEY_LAST_LOGIN_SERVER = "last_login_server"
 
         fun normalizeBaseUrl(value: String?): String {
             return ServerUrlValidator.validate(value).normalizedUrl

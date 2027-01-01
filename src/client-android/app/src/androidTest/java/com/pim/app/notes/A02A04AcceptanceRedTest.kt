@@ -765,6 +765,7 @@ class A02A04AcceptanceRedTest {
         compose.onAllNodes(hasTestTag("note-fulltext-search-query") and hasSetTextAction())[0]
             .performScrollTo()
             .performTextReplacement("梯度")
+        Espresso.closeSoftKeyboard()
         compose.onAllNodes(hasTestTag("note-fulltext-search-submit") and hasClickAction())[0]
             .performScrollTo()
             .performClick()

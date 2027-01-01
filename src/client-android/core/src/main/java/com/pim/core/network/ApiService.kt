@@ -11,6 +11,7 @@ package com.pim.core.network
  * 需要契约里没有的端点时：不要在这里加方法，按 `AGENTS.md` 的「接口契约与门禁」把需求交给后端。
  */
 interface ApiService :
+    AdminApi,
     AuthApi,
     CalendarApi,
     DevicesApi,

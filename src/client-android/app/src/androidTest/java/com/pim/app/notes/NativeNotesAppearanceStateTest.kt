@@ -293,7 +293,24 @@ class NativeNotesAppearanceStateTest {
                 it.withTitle("L11 手写原色").withBlocks(listOf(markdownBlock("手写材料"), inkJson))
             }
         }
-        compose.waitUntil(15_000) { model.notes.state.value.savedRevisions[noteId] == note().revision }
+        val expectedRevision = note().revision
+        compose.waitUntil(15_000) {
+            val state = model.notes.state.value
+            state.documents[noteId]?.revision != expectedRevision ||
+                state.savedRevisions[noteId] == expectedRevision ||
+                noteId in state.saveProblems
+        }
+        val saveState = model.notes.state.value
+        assertEquals(
+            "Note revision changed before its ink checkpoint was verified",
+            expectedRevision,
+            saveState.documents[noteId]?.revision,
+        )
+        assertEquals(
+            "Ink revision was not durably saved; save problem=${saveState.saveProblems[noteId]}",
+            expectedRevision,
+            saveState.savedRevisions[noteId],
+        )
 
         compose.onNodeWithTag("note-document").performScrollToIndex(2)
         compose.waitUntil(5_000) {

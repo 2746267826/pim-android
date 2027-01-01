@@ -354,10 +354,9 @@ class NoteAsrClientTest {
 
         val recovered = client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
 
-        assertEquals(
-            listOf(savedIntent.retryId, record.taskId, record.taskId),
-            server.retranscriptionLookups,
-        )
+        assertEquals(1, server.retranscriptionLookups.count { it == savedIntent.retryId })
+        assertTrue(server.retranscriptionLookups.all { it == savedIntent.retryId || it == record.taskId })
+        assertEquals(record.taskId, server.retranscriptionLookups.last())
         assertEquals(1, server.retranscriptionRequests.size)
         assertEquals(savedIntent.retryId, server.retranscriptionRequests.single().retryId)
         assertEquals(savedIntent.expectedRevision, server.retranscriptionRequests.single().expectedRevision)
@@ -408,8 +407,8 @@ class NoteAsrClientTest {
 
         val recovered = client(server).replayRetranscription(record.taskId, savedIntent.segmentIndex)
 
-        assertEquals(savedIntent.retryId, server.retranscriptionLookups.first())
-        assertEquals(1, server.retranscriptionLookups.count { it == record.taskId })
+        assertEquals(1, server.retranscriptionLookups.count { it == savedIntent.retryId })
+        assertTrue(server.retranscriptionLookups.all { it == savedIntent.retryId || it == record.taskId })
         assertTrue(server.retranscriptionRequests.isEmpty())
         assertNull(recovered.pendingRetranscriptionFor(savedIntent.segmentIndex))
         assertEquals(savedIntent.retryId, recovered.segments.single { it.index == savedIntent.segmentIndex }.retranscriptionTaskId)

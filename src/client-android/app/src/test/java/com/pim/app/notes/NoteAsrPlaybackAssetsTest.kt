@@ -138,7 +138,7 @@ class NoteAsrPlaybackAssetsTest {
             ): NoteAsrTaskDtoApiResponse {
                 require(taskId == task.taskId && segmentIndex == candidateSegment.index)
                 resultRequests += request
-                serverTask = serverTask.copy(revision = "2")
+                serverTask = serverTask.copy(revision = "dddddddd-dddd-4ddd-8ddd-dddddddddddd")
                 serverSegments = serverSegments.map { segment ->
                     if (segment.index != candidateSegment.index) segment else candidateSegment.copy(
                         pendingTranscript = null,
@@ -314,7 +314,7 @@ class NoteAsrPlaybackAssetsTest {
             manifestSha256 = manifestDigest,
             noteId = snapshot.noteId,
             phase = "Running",
-            revision = "1",
+            revision = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
             route = "cloud",
             sampleRate = RecordingPolicy.SAMPLE_RATE,
             stopRequested = false,

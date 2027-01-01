@@ -16,6 +16,7 @@ import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrSourceDto
 import com.pim.core.contract.NoteAsrTaskDto
 import com.pim.core.network.BoundUploadSession
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

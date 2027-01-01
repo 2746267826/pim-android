@@ -4,6 +4,7 @@ import com.pim.core.contract.NoteAsrDestinationDto
 import com.pim.core.contract.NoteAsrDestinationsDtoApiResponse
 import com.pim.core.contract.AiAsrDestinationConsent
 import com.pim.core.contract.NoteAsrRouteConfigDto
+import com.pim.core.contract.NoteAsrSegmentDto
 import com.pim.core.contract.NoteAsrSegmentDispositionRequest
 import com.pim.core.contract.NoteAsrSegmentResultRequest
 import com.pim.core.contract.NoteAsrSegmentsDtoApiResponse
@@ -660,64 +661,108 @@ class NoteAsrClient(
     private suspend fun reloadSegmentPreservingCachedTranscript(
         id: String,
         segmentIndex: Int,
-        cachedSegments: List<com.pim.core.contract.NoteAsrSegmentDto>,
+        cachedSegments: List<NoteAsrSegmentDto>,
         explicitDispositionChangeIndexes: Set<Int> = emptySet(),
         dispositionResponseRevision: String? = null,
     ): NoteAsrTaskRecord {
-        val loaded = refreshSegmentIndexes(
-            id, setOf(segmentIndex), explicitDispositionChangeIndexes,
-        )
-        val incoming = loaded.segments.firstOrNull { it.index == segmentIndex }
+        val loadedSegments: List<NoteAsrSegmentDto>
+        val loadedTask: NoteAsrTaskDto
+        if (dispositionResponseRevision == null) {
+            val loaded = refreshSegmentIndexes(id, setOf(segmentIndex), explicitDispositionChangeIndexes)
+            loadedTask = checkNotNull(loaded.task)
+            loadedSegments = loaded.segments
+        } else {
+            var stableTask: NoteAsrTaskDto? = null
+            var stableSegments: List<NoteAsrSegmentDto>? = null
+            var attemptsRemaining = 3
+            while (stableTask == null && attemptsRemaining > 0) {
+                attemptsRemaining--
+                val beforeTask = tasks.read(id).task
+                    ?: throw NoteAsrTaskMissingException("尚无已确认任务")
+                val page = fetchSegmentIndexes(id, beforeTask, setOf(segmentIndex))
+                val afterTask = get(id)
+                if (afterTask.revision == beforeTask.revision &&
+                    afterTask.totalSegments == beforeTask.totalSegments) {
+                    stableTask = afterTask
+                    stableSegments = page
+                    break
+                }
+            }
+            loadedTask = stableTask
+                ?: throw IOException("原任务修订在读取片段期间持续变化，请刷新后重新核对")
+            loadedSegments = checkNotNull(stableSegments)
+        }
+
+        val incoming = loadedSegments.firstOrNull { it.index == segmentIndex }
             ?: throw NoteAsrTaskMissingException("服务器没有返回第 ${segmentIndex + 1} 段转写")
         val old = cachedSegments.firstOrNull { it.index == segmentIndex }
         val preserveCurrentTranscript = old != null && incoming.transcript == null &&
             (incoming.isNoContentMarked() || incoming.awaitingExplicitRetranscription == true ||
                 incoming.status.equals("Retranscribing", ignoreCase = true))
         val preserveDispositionSnapshot = old != null && dispositionResponseRevision != null &&
-            loaded.task?.revision == dispositionResponseRevision
+            loadedTask.revision == dispositionResponseRevision
         val preservesPendingCandidate = preserveDispositionSnapshot &&
             old?.pendingTranscript?.isNotBlank() == true && incoming.pendingTranscript.isNullOrBlank()
+        val preservesCurrentTranscript = preserveCurrentTranscript ||
+            (preserveDispositionSnapshot && incoming.transcript == null)
         val preserved = if (preserveCurrentTranscript || preserveDispositionSnapshot) {
-            val cached = checkNotNull(old)
+            val previous = checkNotNull(old)
             incoming.copy(
-                transcript = if (preserveCurrentTranscript) cached.transcript else incoming.transcript,
-                sentences = if (preserveCurrentTranscript || incoming.transcript == cached.transcript) {
-                    incoming.sentences ?: cached.sentences
+                transcript = if (preservesCurrentTranscript) previous.transcript else incoming.transcript,
+                sentences = if (preservesCurrentTranscript || incoming.transcript == previous.transcript) {
+                    incoming.sentences ?: previous.sentences
                 } else incoming.sentences,
-                pendingTranscript = incoming.pendingTranscript?.takeIf(String::isNotBlank)
-                    ?: cached.pendingTranscript,
-                pendingSentences = incoming.pendingSentences?.takeIf { it.isNotEmpty() }
-                    ?: cached.pendingSentences,
-                pendingSentenceTimelineHasGaps = incoming.pendingSentenceTimelineHasGaps
-                    ?: cached.pendingSentenceTimelineHasGaps,
-                pendingSentenceTimelineHasOverlaps = incoming.pendingSentenceTimelineHasOverlaps
-                    ?: cached.pendingSentenceTimelineHasOverlaps,
-                pendingSentenceTimelineIssue = incoming.pendingSentenceTimelineIssue
-                    ?: cached.pendingSentenceTimelineIssue,
-                receiptKind = incoming.receiptKind ?: cached.receiptKind,
-                transcriptEditing = cached.transcriptEditing ?: incoming.transcriptEditing,
-                transcriptResultIdentity = incoming.transcriptResultIdentity ?: cached.transcriptResultIdentity,
-                transcriptManuallyModified = cached.transcriptManuallyModified
-                    ?: incoming.transcriptManuallyModified,
-                transcriptManuallyCleared = cached.transcriptManuallyCleared
-                    ?: incoming.transcriptManuallyCleared,
+                pendingTranscript = if (preserveDispositionSnapshot) {
+                    incoming.pendingTranscript?.takeIf(String::isNotBlank) ?: previous.pendingTranscript
+                } else incoming.pendingTranscript,
+                pendingSentences = if (preserveDispositionSnapshot) {
+                    incoming.pendingSentences?.takeIf { it.isNotEmpty() } ?: previous.pendingSentences
+                } else incoming.pendingSentences,
+                pendingSentenceTimelineHasGaps = if (preserveDispositionSnapshot) {
+                    incoming.pendingSentenceTimelineHasGaps ?: previous.pendingSentenceTimelineHasGaps
+                } else incoming.pendingSentenceTimelineHasGaps,
+                pendingSentenceTimelineHasOverlaps = if (preserveDispositionSnapshot) {
+                    incoming.pendingSentenceTimelineHasOverlaps ?: previous.pendingSentenceTimelineHasOverlaps
+                } else incoming.pendingSentenceTimelineHasOverlaps,
+                pendingSentenceTimelineIssue = if (preserveDispositionSnapshot) {
+                    incoming.pendingSentenceTimelineIssue ?: previous.pendingSentenceTimelineIssue
+                } else incoming.pendingSentenceTimelineIssue,
+                receiptKind = if (preserveDispositionSnapshot) {
+                    incoming.receiptKind ?: previous.receiptKind
+                } else incoming.receiptKind,
+                transcriptEditing = previous.transcriptEditing ?: incoming.transcriptEditing,
+                transcriptResultIdentity = if (preserveDispositionSnapshot) {
+                    incoming.transcriptResultIdentity ?: previous.transcriptResultIdentity
+                } else incoming.transcriptResultIdentity,
+                transcriptManuallyModified = if (preservesCurrentTranscript) {
+                    previous.transcriptManuallyModified ?: incoming.transcriptManuallyModified
+                } else incoming.transcriptManuallyModified,
+                transcriptManuallyCleared = if (preservesCurrentTranscript) {
+                    previous.transcriptManuallyCleared ?: incoming.transcriptManuallyCleared
+                } else incoming.transcriptManuallyCleared,
             )
         } else incoming
-        if (preserved != incoming) {
-            val totalSegments = checkNotNull(loaded.task).totalSegments
+        if (dispositionResponseRevision != null) {
+            val pendingTranscriptRevisionUpdate = if (preserveDispositionSnapshot) {
+                val revision = checkNotNull(dispositionResponseRevision)
+                segmentIndex to (if (preservesPendingCandidate) revision else null)
+            } else null
             tasks.mergeSegments(
-                id, listOf(preserved), totalSegments,
+                id, loadedSegments.map { segment ->
+                    if (segment.index == segmentIndex) preserved else segment
+                },
+                loadedTask.totalSegments,
+                explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
+                expectedTaskRevision = loadedTask.revision,
+                pendingTranscriptRevisionUpdate = pendingTranscriptRevisionUpdate,
+            )
+            return tasks.read(id)
+        }
+        if (preserved != incoming) {
+            tasks.mergeSegments(
+                id, listOf(preserved), loadedTask.totalSegments,
                 explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
             )
-        }
-        if (preserveDispositionSnapshot) {
-            val revision = checkNotNull(dispositionResponseRevision)
-            tasks.update(id) { current ->
-                val snapshots = if (preservesPendingCandidate) {
-                    current.locallyPreservedPendingTranscriptRevisions + (segmentIndex to revision)
-                } else current.locallyPreservedPendingTranscriptRevisions - segmentIndex
-                current.copy(locallyPreservedPendingTranscriptRevisions = snapshots)
-            }
         }
         return tasks.read(id)
     }
@@ -734,20 +779,44 @@ class NoteAsrClient(
         val pageSize = 20
         val pageOffsets = segmentIndexes.map { (it / pageSize) * pageSize }.distinct().sorted()
         for (offset in pageOffsets) {
-            val response = api.getNoteAsrSegments(id, offset, pageSize)
-            val page = data(response)
-            val pageEnd = minOf(offset + pageSize, task.totalSegments)
-            require(page.offset == offset && page.total == task.totalSegments &&
-                page.items.size <= pageSize && page.items.map { it.index }.distinct().size == page.items.size &&
-                page.items.all { it.index in offset until pageEnd }) {
-                "服务器片段页与当前任务修订不匹配"
-            }
+            val page = fetchSegmentPage(id, task, offset, pageSize)
             tasks.mergeSegments(
-                id, page.items, task.totalSegments,
+                id, page, task.totalSegments,
                 explicitDispositionChangeIndexes = explicitDispositionChangeIndexes,
             )
         }
         return tasks.read(id)
+    }
+
+    private suspend fun fetchSegmentIndexes(
+        id: String,
+        task: NoteAsrTaskDto,
+        segmentIndexes: Set<Int>,
+    ): List<NoteAsrSegmentDto> {
+        require(segmentIndexes.all { it in 0 until task.totalSegments }) { "片段编号超出当前任务范围" }
+        val pageSize = 20
+        val pageOffsets = segmentIndexes.map { (it / pageSize) * pageSize }.distinct().sorted()
+        val segments = mutableListOf<NoteAsrSegmentDto>()
+        for (offset in pageOffsets) {
+            segments += fetchSegmentPage(id, task, offset, pageSize)
+        }
+        return segments
+    }
+
+    private suspend fun fetchSegmentPage(
+        id: String,
+        task: NoteAsrTaskDto,
+        offset: Int,
+        pageSize: Int,
+    ): List<NoteAsrSegmentDto> {
+        val page = data(api.getNoteAsrSegments(id, offset, pageSize))
+        val pageEnd = minOf(offset + pageSize, task.totalSegments)
+        require(page.offset == offset && page.total == task.totalSegments &&
+            page.items.size <= pageSize && page.items.map { it.index }.distinct().size == page.items.size &&
+            page.items.all { it.index in offset until pageEnd }) {
+            "服务器片段页与当前任务修订不匹配"
+        }
+        return page.items
     }
 
     suspend fun replayRetry(id: String, freshlyConfirmed: Boolean): NoteAsrTaskRecord {

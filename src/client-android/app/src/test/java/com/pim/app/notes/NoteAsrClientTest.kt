@@ -712,6 +712,15 @@ class NoteAsrClientTest {
         client.segments(record.taskId)
         val candidateIdentity = store().read(record.taskId).segments.single { it.index == 0 }
             .transcriptCandidateIdentity()
+        val choiceFence = displayedTranscriptFence(record.taskId, 0)
+        server.loseTranscriptResult = true
+        try {
+            client.resolveTranscriptResult(
+                record.taskId, 0, "new", choiceFence.first, choiceFence.second,
+            )
+            fail("Expected an unknown result-choice receipt before the no-content action")
+        } catch (_: IOException) { }
+        assertTrue(checkNotNull(store().read(record.taskId).pendingTranscriptResult).requiresVerification)
 
         val marked = client.markNoContent(record.taskId, 0)
         val segment = marked.segments.single { it.index == 0 }
@@ -724,6 +733,8 @@ class NoteAsrClientTest {
         assertEquals("segment-retranscription", segment.receiptKind)
         assertEquals(true, segment.transcriptManuallyModified)
         assertEquals(candidateIdentity, segment.transcriptCandidateIdentity())
+        assertNull(marked.pendingTranscriptResult)
+        assertEquals(1, server.transcriptResultRequests.size)
 
         val refreshed = client.segments(record.taskId).segments.single { it.index == 0 }
         assertTrue(refreshed.isNoContentMarked())
@@ -786,6 +797,37 @@ class NoteAsrClientTest {
         assertEquals("迟到候选不能解除第一段", firstAfterSecondRestore.pendingTranscript)
         assertFalse(secondRestored.segments.single { it.index == 1 }.isNoContentMarked())
         assertEquals(3, server.segmentDispositionRequests.size)
+    }
+
+    @Test fun noContentRestoreDoesNotReattachCandidateAfterTaskRevisionChangesDuringSegmentRead() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(server.task("Succeeded", totalSegments = 3, completedSegments = 3), binding, "alice", null)
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "人工保留的当前文字",
+            pendingTranscript = "已被服务器采用的候选",
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "candidate-before-concurrent-restore",
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+        client.markNoContent(record.taskId, 0)
+
+        server.segmentUpdateAfterDispositionRequestNumber = 2
+        server.segmentUpdateAfterDispositionRevision = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        server.segmentUpdateAfterDisposition = server.segment(0).copy(
+            transcript = "服务器当前文字",
+            noContentMarked = false,
+            pendingTranscript = null,
+            transcriptManuallyModified = false,
+            transcriptResultIdentity = null,
+        )
+        val restored = client.restoreNoContent(record.taskId, 0).segments.single { it.index == 0 }
+
+        assertFalse(restored.isNoContentMarked())
+        assertEquals("服务器当前文字", restored.transcript)
+        assertNull(restored.pendingTranscript)
+        assertNull(restored.transcriptCandidateIdentity())
     }
 
     @Test fun retranscriptionVerifiesOriginalTaskAndSegmentEntryPointBeforeSending() = runBlocking {
@@ -1357,6 +1399,9 @@ class NoteAsrClientTest {
         val segmentDispositionRequests = mutableListOf<Triple<String, Int, NoteAsrSegmentDispositionRequest>>()
         private val noContentPreviousSegments = mutableMapOf<Int, NoteAsrSegmentDto>()
         var omitPendingCandidateWhenRestoringNoContent = false
+        var segmentUpdateAfterDispositionRequestNumber: Int? = null
+        var segmentUpdateAfterDispositionRevision: String? = null
+        var segmentUpdateAfterDisposition: NoteAsrSegmentDto? = null
         val transcriptResultRequests = mutableListOf<NoteAsrSegmentResultRequest>()
         private val appliedTranscriptResultOperations = mutableSetOf<String>()
         val segmentOverrides = mutableMapOf<Int, NoteAsrSegmentDto>()
@@ -1505,6 +1550,15 @@ class NoteAsrClientTest {
                 }
                 "getNoteAsrSegments" -> {
                     segmentCalls++
+                    val updatedSegment = segmentUpdateAfterDisposition
+                    if (updatedSegment != null &&
+                        segmentDispositionRequests.size == segmentUpdateAfterDispositionRequestNumber) {
+                        revision = checkNotNull(segmentUpdateAfterDispositionRevision)
+                        segmentOverrides[updatedSegment.index] = updatedSegment
+                        segmentUpdateAfterDispositionRequestNumber = null
+                        segmentUpdateAfterDispositionRevision = null
+                        segmentUpdateAfterDisposition = null
+                    }
                     val offset = args!![1] as Int
                     val limit = args[2] as Int
                     val items = (offset until minOf(offset + limit, totalSegments)).map { index ->

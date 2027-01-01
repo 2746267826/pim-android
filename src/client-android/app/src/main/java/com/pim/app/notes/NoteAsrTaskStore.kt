@@ -188,8 +188,13 @@ class NoteAsrTaskStore(private val root: File) {
         expectedTotal: Int,
         nowMillis: Long = System.currentTimeMillis(),
         explicitDispositionChangeIndexes: Set<Int> = emptySet(),
+        expectedTaskRevision: String? = null,
+        pendingTranscriptRevisionUpdate: Pair<Int, String?>? = null,
     ): NoteAsrTaskRecord = update(id) { record ->
         require(record.task?.totalSegments == expectedTotal)
+        require(expectedTaskRevision == null || record.task?.revision == expectedTaskRevision) {
+            "任务修订已变化，不能合并旧片段页"
+        }
         incoming.forEach { segment ->
             require(segment.index in 0 until expectedTotal)
             require(segment.samples >= 0 && segment.recordingOffsetSamples >= 0 &&
@@ -277,10 +282,17 @@ class NoteAsrTaskStore(private val root: File) {
             if (segment.pendingTranscript.isNullOrBlank()) snapshots
             else snapshots - segment.index
         }
+        val updatedPendingTranscriptRevisions = pendingTranscriptRevisionUpdate?.let { (index, revision) ->
+            require(index in 0 until expectedTotal)
+            require(revision == null || (validNoteId(revision) && revision == record.task?.revision &&
+                merged.singleOrNull { it.index == index }?.pendingTranscript?.isNotBlank() == true))
+            if (revision == null) locallyPreservedPendingTranscriptRevisions - index
+            else locallyPreservedPendingTranscriptRevisions + (index to revision)
+        } ?: locallyPreservedPendingTranscriptRevisions
         record.copy(
             task = record.task?.copy(totalSegments = expectedTotal),
             segments = merged,
-            locallyPreservedPendingTranscriptRevisions = locallyPreservedPendingTranscriptRevisions,
+            locallyPreservedPendingTranscriptRevisions = updatedPendingTranscriptRevisions,
             segmentsComplete = merged.size == expectedTotal &&
                 merged.map { it.index }.toSet() == (0 until expectedTotal).toSet(),
             updatedAtMillis = nowMillis,

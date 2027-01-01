@@ -185,7 +185,11 @@ class NoteA03StorageRecoveryUiTest {
         })
         val photo = checkNotNull(document.blocks.firstOrNull { it.string("kind") == "photo" })
         val photoFile = checkNotNull(runBlocking {
-            activity.model.cloudNotes.loadPhotoFile(cloud.noteId, photo.string("assetId"))
+            activity.model.cloudNotes.loadPhotoFile(
+                cloud.noteId,
+                photo.string("assetId"),
+                photo.string("sha256"),
+            )
         })
         assertEquals(photo.string("sha256"), sha256(photoFile.readBytes()))
         assertFalse(activity.model.notes.photoFile(cloud.noteId, photo.string("assetId")).isFile)

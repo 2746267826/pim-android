@@ -120,6 +120,8 @@ data class RecordingArchive(
     val session: RecordingSession?,
     val damaged: Boolean = false,
     val unavailable: Boolean = false,
+    /** True only when the directory is readable and both AtomicFile manifest copies are absent. */
+    val manifestMissing: Boolean = false,
 )
 
 data class RecordingMaterialPlan(

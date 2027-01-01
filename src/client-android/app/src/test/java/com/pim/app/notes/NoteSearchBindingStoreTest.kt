@@ -5,6 +5,7 @@ import com.pim.core.network.BoundUploadSession
 import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,6 +77,58 @@ class NoteSearchBindingStoreTest {
             assertTrue(error.message.orEmpty().contains("损坏"))
         }
         assertEquals("not-json", file.readText())
+    }
+
+    @Test
+    fun damagedAtomicBackupCountsAsBindingMarkerAndCannotBeOverwritten() {
+        assertTrue(root.isDirectory || root.mkdirs())
+        val backup = File(root, "$note.json.bak").apply { writeText("not-json") }
+
+        assertTrue(store.hasMarker(note))
+        assertNull(store.readRecord(note))
+        try {
+            store.ensureCanBind(note, bindingA)
+            throw AssertionError("a damaged AtomicFile backup must fail closed")
+        } catch (error: IOException) {
+            assertTrue(error.message.orEmpty().contains("损坏"))
+        }
+        assertEquals("not-json", backup.readText())
+    }
+
+    @Test
+    fun validAtomicBackupIsReadBeforeACloudBindingCanBeChanged() {
+        store.bind(note, bindingA, syncedRevision = 3)
+        val file = File(root, "$note.json")
+        val backup = File(file.path + ".bak")
+        assertTrue(file.renameTo(backup))
+
+        store.ensureCanBind(note, bindingA)
+        assertEquals(bindingA, store.read(note))
+        assertTrue(backup.isFile)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun conflictingAtomicBindingCopiesFailClosedWithoutPromotingEitherCopy() {
+        store.bind(note, bindingA, syncedRevision = 3)
+        val file = File(root, "$note.json")
+        val primaryBytes = file.readBytes()
+        val otherRoot = temp.newFolder("other-binding")
+        NoteSearchBindingStore(otherRoot).bind(note, bindingB, syncedRevision = 4)
+        val backupBytes = File(otherRoot, "$note.json").readBytes()
+        val backup = File(file.path + ".bak").apply { writeBytes(backupBytes) }
+
+        assertNull(store.readRecord(note))
+        try {
+            store.ensureCanBind(note, bindingA)
+            throw AssertionError("conflicting AtomicFile identities must fail closed")
+        } catch (error: IOException) {
+            assertTrue(error.message.orEmpty().contains("损坏"))
+        }
+        assertTrue(file.isFile)
+        assertTrue(backup.isFile)
+        assertEquals(primaryBytes.toList(), file.readBytes().toList())
+        assertEquals(backupBytes.toList(), backup.readBytes().toList())
     }
 
     @Test

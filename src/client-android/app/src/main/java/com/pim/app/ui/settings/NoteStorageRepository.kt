@@ -7,6 +7,7 @@ import com.pim.app.notes.NoteMaterialCleanupRecord
 import com.pim.app.notes.NoteMaterialCleanupStatus
 import com.pim.app.notes.NoteMaterialCleanupStore
 import com.pim.app.notes.NoteMaterialStore
+import com.pim.app.notes.NoteMaterialUseRegistry
 import com.pim.app.notes.NoteUploadPhase
 import com.pim.app.notes.NoteUploadJob
 import com.pim.app.notes.NoteUploadStore
@@ -38,9 +39,10 @@ private const val AUTO_CLEANUP_KEY = "note_material_auto_cleanup"
 
 internal fun cacheCategoryFor(name: String): NoteCacheCategory? = when {
     name.startsWith("note-asr-playback-") || name.startsWith("cloud-audio") -> NoteCacheCategory.Player
-    name == "note-thumbnails" || name == "thumbnails" || name == "cloud-note-materials" ->
+    name == "note-thumbnails" || name == "thumbnails" ||
+        name == "cloud-note-materials" || name == "pim-body-photos" ->
         NoteCacheCategory.Thumbnails
-    name == "page-recovery" || name == "page_restore" || name == "web-page-recovery" -> NoteCacheCategory.PageRecovery
+    name == "page-recovery" || name == "page_restore" -> NoteCacheCategory.PageRecovery
     else -> null
 }
 
@@ -61,6 +63,7 @@ data class NoteStorageUiState(
     val loaded: Boolean = false,
     val autoCleanupEnabled: Boolean = true,
     val totalDeviceBytes: Long = 0,
+    val uploadedBytes: Long = 0,
     val completedBytes: Long = 0,
     val pendingBytes: Long = 0,
     val protectedBytes: Long = 0,
@@ -111,31 +114,65 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
                         runCatching { !cleanup.isCompleted(job.versionId) }.getOrDefault(true)
                 }
                 .distinctBy { it.versionId }
-                .forEach { com.pim.app.notes.enqueueNoteMaterialCleanup(workManager, it.versionId) }
+                .forEach { job ->
+                    com.pim.app.notes.enqueueNoteMaterialCleanup(
+                        workManager,
+                        job.versionId,
+                        existingWorkPolicy = androidx.work.ExistingWorkPolicy.REPLACE,
+                    )
+                }
         }
     }
 
     suspend fun readState(): NoteStorageUiState = withContext(Dispatchers.IO) {
-        val cleanupRead = runCatching { cleanup.load() }
-        val records = cleanupRead.getOrNull()?.records.orEmpty()
-        val representedVersions = records.map { it.versionId }.toSet()
+        var cleanupRead = runCatching { cleanup.load() }
         val uploadRead = runCatching { jobs.load() }
         val uploadJobs = uploadRead.getOrNull()?.jobs.orEmpty()
+        val initiallyRepresentedVersions = cleanupRead.getOrNull()?.records.orEmpty()
+            .map { it.versionId }.toSet()
+        val inspectionFailures = mutableListOf<Pair<String, String>>()
+        if (cleanupRead.isSuccess && uploadRead.isSuccess && uploadRead.getOrNull()?.loadFailed != true) {
+            uploadJobs.asSequence()
+                .filter { it.versionId !in initiallyRepresentedVersions }
+                .distinctBy { it.versionId }
+                .forEach { job ->
+                    runCatching {
+                        com.pim.app.notes.NoteMaterialCleanupCoordinator(jobs, materials, cleanup)
+                            .register(job.versionId)
+                    }.onFailure { error ->
+                        inspectionFailures += job.versionId to (error.message ?: error::class.java.simpleName)
+                    }
+                }
+            cleanupRead = runCatching { cleanup.load() }
+        }
+        val records = cleanupRead.getOrNull()?.records.orEmpty()
+        val representedVersions = records.map { it.versionId }.toSet()
         val unregisteredJobs = uploadJobs.filter { it.versionId !in representedVersions }
+        val autoCleanup = autoCleanupEnabled()
         val referenceStates = records.map { it.versionId }.distinct().associateWith { versionId ->
             runCatching { materials.referencedBlobHashes(versionId) }.getOrNull()
         }
+        val recordingProtections = readRecordingProtections()
         val cleanupRecords = records.map { record ->
             val job = uploadJobs.filter { it.versionId == record.versionId }
                 .maxByOrNull { it.createdAtMillis }
             val referencedHashes = referenceStates[record.versionId]
+            val receipt = job?.serverUpload?.phase ?: record.receipt
             record.copy(
+                receipt = receipt,
                 serverVersionId = job?.serverUpload?.versionId ?: record.serverVersionId,
                 serverCurrentVersionId = job?.serverUpload?.currentVersionId
                     ?: record.serverCurrentVersionId,
                 sharedReferenceStatus = referencedHashes?.let { hashes ->
                     if (record.sha256 in hashes) "其他本机版本仍引用" else "无其他本机版本引用"
                 } ?: "引用状态未知，材料保留",
+                reason = observationReason(
+                    record = record,
+                    receipt = receipt,
+                    autoCleanup = autoCleanup,
+                    referencedHashes = referencedHashes,
+                    recordingProtections = recordingProtections,
+                ) ?: record.reason,
             )
         }
         val notices = buildList {
@@ -149,10 +186,20 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
             if (uploadRead.getOrNull()?.loadFailed == true) {
                 add("部分上传队列记录无法读取，回执状态未知，相关本机材料保留")
             }
+            inspectionFailures.forEach { (versionId, reason) ->
+                add("版本 ${versionId.take(8)} 的逐材料检查失败，相关原件保留：$reason")
+            }
         }
-        val recordingProtections = readRecordingProtections()
+        val uploaded = cleanupRecords.filter { it.receipt in setOf("Uploaded", "Conflict") }
+            .sumOf { it.sizeBytes } + unregisteredJobs.filter {
+                com.pim.app.notes.cleanupAuthorization(it) ==
+                    com.pim.app.notes.NoteMaterialCleanupAuthorization.Authorized
+            }.sumOf { it.totalBytes }
         val completed = records.filter { it.status == NoteMaterialCleanupStatus.Completed }.sumOf { it.releasedBytes }
-        val protected = records.filter { it.status == NoteMaterialCleanupStatus.Blocked }.sumOf { it.sizeBytes } +
+        val protected = cleanupRecords.filter {
+            it.status in setOf(NoteMaterialCleanupStatus.Blocked, NoteMaterialCleanupStatus.Failed) ||
+                (it.status == NoteMaterialCleanupStatus.Pending && !it.reason.isNullOrBlank())
+        }.sumOf { it.sizeBytes } +
             unregisteredJobs.filter {
                 com.pim.app.notes.cleanupAuthorization(it) ==
                     com.pim.app.notes.NoteMaterialCleanupAuthorization.Blocked
@@ -162,9 +209,10 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
         val cacheStates = NoteCacheCategory.entries.map { cacheState(it) }
         NoteStorageUiState(
             loaded = true,
-            autoCleanupEnabled = autoCleanupEnabled(),
-            totalDeviceBytes = sequenceOf(context.noBackupFilesDir, context.cacheDir)
-                .flatMap { it.walkTopDown() }.filter { it.isFile }.sumOf { it.length() },
+            autoCleanupEnabled = autoCleanup,
+            totalDeviceBytes = context.dataDir.walkTopDown()
+                .filter { it.isFile }.sumOf { it.length() },
+            uploadedBytes = uploaded,
             completedBytes = completed,
             pendingBytes = pending,
             protectedBytes = protected,
@@ -207,13 +255,28 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
         try {
             roots.forEach { root ->
                 if (!root.exists()) return@forEach
+                if (category == NoteCacheCategory.Thumbnails &&
+                    NoteMaterialUseRegistry.activeNoteUseReason() != null
+                ) {
+                    preserved += root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                    errors += "笔记正在查看或编辑，图片缓存清理延后"
+                    return@forEach
+                }
                 if (cacheRootInUse(root)) {
                     preserved += root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
                     errors += root.name + "正在使用，已保留"
                     return@forEach
                 }
                 val bytes = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                if (!root.deleteRecursively()) {
+                val deleted = if (category == NoteCacheCategory.Thumbnails) {
+                    NoteMaterialUseRegistry.withNoActiveNoteUse { root.deleteRecursively() }
+                } else {
+                    root.deleteRecursively()
+                }
+                if (deleted == null) {
+                    preserved += bytes
+                    errors += "笔记正在查看或编辑，图片缓存清理延后"
+                } else if (!deleted) {
                     preserved += bytes
                     errors += root.name + "删除失败，已保留"
                 } else {
@@ -253,6 +316,31 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
             bytes = job.totalBytes,
             reason = reason,
         )
+    }
+
+    private fun observationReason(
+        record: NoteMaterialCleanupRecord,
+        receipt: String?,
+        autoCleanup: Boolean,
+        referencedHashes: Set<String>?,
+        recordingProtections: List<NoteStorageRecordingProtection>,
+    ): String? {
+        if (record.status == NoteMaterialCleanupStatus.Completed) return null
+        NoteMaterialUseRegistry.noteReason(record.noteId)?.let { return it }
+        NoteMaterialUseRegistry.reason(record.versionId, record.path)?.let { return it }
+        if (record.path.startsWith("recordings/")) {
+            val recordingId = record.path.removePrefix("recordings/").substringBefore('/')
+            recordingProtections.firstOrNull { it.id == recordingId }?.let { return it.reason }
+            recordingProtections.firstOrNull { it.id == "recordings-unavailable" }?.let { return it.reason }
+        }
+        if (referencedHashes == null) return "引用状态未知，材料保留"
+        if (record.sha256 in referencedHashes) return "共享材料仍被其他本机版本引用"
+        if (!autoCleanup && record.status == NoteMaterialCleanupStatus.Pending &&
+            receipt in setOf("Uploaded", "Conflict")
+        ) {
+            return "自动清理已关闭，完整回执已保存，本机原件保留"
+        }
+        return record.reason
     }
 
     private fun readRecordingProtections(): List<NoteStorageRecordingProtection> {
@@ -315,6 +403,10 @@ class NoteStorageRepository @Inject constructor(@ApplicationContext private val 
             fileCount = roots.sumOf { root -> root.walkTopDown().count { it.isFile } },
             lastError = if (activePlayback) {
                 "播放器缓存正在使用，清理时会保留"
+            } else if (category == NoteCacheCategory.Thumbnails &&
+                NoteMaterialUseRegistry.activeNoteUseReason() != null
+            ) {
+                "笔记正在查看或编辑，图片缓存清理延后"
             } else {
                 roots.firstOrNull(::cacheRootInUse)?.name?.let { it + "正在使用，清理时会保留" }
             },
@@ -395,6 +487,7 @@ class NoteStorageViewModel @Inject constructor(
     fun setAutoCleanupEnabled(enabled: Boolean) {
         repository.setAutoCleanupEnabled(enabled)
         mutableState.value = state.value.copy(autoCleanupEnabled = enabled)
+        refresh()
     }
 
     fun clearCache(category: NoteCacheCategory) {

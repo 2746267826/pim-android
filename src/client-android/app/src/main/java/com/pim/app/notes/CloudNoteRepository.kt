@@ -44,6 +44,9 @@ data class CloudNotesState(
 
 data class CloudNoteTarget(val binding: BoundUploadSession, val generation: Long)
 
+internal fun isCloudRecordingChunkPath(path: String): Boolean =
+    path.matches(Regex("recordings/[0-9a-f-]{36}/s[0-9]{4,}-c[0-9]{6,}\\.(?:ogg|opus|wav)"))
+
 @Serializable
 private data class DeferredCloudPhotoIndex(
     val noteId: String,
@@ -54,12 +57,21 @@ private data class DeferredCloudPhotoIndex(
 )
 
 @Serializable
-private data class DeferredCloudPhoto(
+internal data class DeferredCloudPhoto(
+    val assetId: String,
     val path: String,
     val fileIndex: Int,
     val sha256: String,
     val sizeBytes: Long,
 )
+
+internal fun selectDeferredCloudPhoto(
+    files: List<DeferredCloudPhoto>,
+    assetId: String,
+    expectedSha256: String,
+): DeferredCloudPhoto? = files.singleOrNull {
+    it.assetId == assetId && it.sha256 == expectedSha256
+}
 
 private data class RestoredCloudNote(
     val note: NoteDocument,
@@ -176,6 +188,10 @@ class CloudNoteRepository @Inject constructor(
         lastModifiedAt: String?,
         target: CloudNoteTarget,
     ): NoteDocument {
+        store.ensureCloudDocumentCanBeInstalled(noteId)
+        val bindingStore = searchBindings ?: throw IOException("无法保存云端笔记归属，未安装本机副本")
+        bindingStore.ensureCanBind(noteId, target.binding)
+        ensureCloudIndexBelongsToTarget(noteId, target)
         checkCurrent(target)
         val response = clients.noteUploadApiService(target.binding).getCurrentNativeNoteVersion(noteId)
         val current = requireData(response.code, response.data, response.message)
@@ -184,13 +200,13 @@ class CloudNoteRepository @Inject constructor(
         }
         val restored = restoreVersion(current, target, lastModifiedAt)
         checkCurrent(target)
-        val bindingStore = searchBindings ?: throw IOException("无法保存云端笔记归属，未安装本机副本")
-        bindingStore.bind(restored.note.id, target.binding, restored.note.revision)
+        store.ensureCloudDocumentCanBeInstalled(restored.note.id)
+        bindingStore.ensureCanBind(restored.note.id, target.binding)
         checkCurrent(target)
-        store.installCloudDocument(
+        bindingStore.bind(restored.note.id, target.binding)
+        store.writeCloudOnlyIndex(
             restored.note,
-            emptyMap(),
-            allowDeferredAssets = true,
+            serverVersionId = current.upload.versionId,
             cloudMaterialIndex = NoteJson.encodeToString(restored.deferredPhotos).toByteArray(Charsets.UTF_8),
         )
         return restored.note
@@ -198,23 +214,19 @@ class CloudNoteRepository @Inject constructor(
 
     fun hasReadOnlyRecordingArchive(noteId: String): Boolean = File(archiveRoot, noteId).isDirectory
 
-    suspend fun loadPhotoFile(noteId: String, assetId: String): File? = withContext(Dispatchers.IO) {
+    suspend fun loadPhotoFile(noteId: String, assetId: String, expectedSha256: String): File? = withContext(Dispatchers.IO) {
+        require(validMaterialDigest(expectedSha256)) { "笔记照片缺少有效的固定材料身份" }
         val cloudTarget = target() ?: throw IOException("请登录后读取云端照片")
-        val note = store.read(noteId)
-        val block = note.blocks.singleOrNull {
-            it.string("kind") == "photo" && it.string("assetId") == assetId
-        } ?: return@withContext null
-        val path = NoteFileStore.photoPath(block)
         val indexBytes = store.readCloudMaterialIndex(noteId) ?: return@withContext null
         val index = NoteJson.decodeFromString<DeferredCloudPhotoIndex>(indexBytes)
         validateDeferredPhotoIndex(index, noteId)
         check(index.serverIdentity == cloudTarget.binding.serverIdentity && index.ownerId == cloudTarget.binding.ownerId) {
             "账号或服务器已切换，云端照片保持隔离"
         }
-        val file = index.files.singleOrNull { it.path == path } ?: return@withContext null
+        val file = selectDeferredCloudPhoto(index.files, assetId, expectedSha256)
+            ?: throw IOException("云端照片索引与当前笔记块的 SHA-256 不一致")
         require(file.fileIndex >= 0 && file.sizeBytes in 0..MAX_FILE_BYTES && validMaterialDigest(file.sha256))
         check(index.noteId == noteId) { "云端照片索引与笔记不匹配" }
-        check(block.string("sha256") == file.sha256) { "云端照片索引与当前笔记材料身份不匹配" }
         val bindingDirectory = sha256(cloudTarget.binding.serverIdentity + "|" + cloudTarget.binding.ownerId)
         val cacheDirectory = File(context.cacheDir, "cloud-note-materials/$bindingDirectory")
         val cached = File(cacheDirectory, file.sha256 + ".bin")
@@ -291,6 +303,11 @@ class CloudNoteRepository @Inject constructor(
             "ink" -> NoteFileStore.inkPath(block)
             else -> null
         } }.toSet()
+        val expectedPhotoHashes = note.blocks.filter { it.string("kind") == "photo" }.associate { block ->
+            NoteFileStore.photoPath(block) to block.string("sha256").also { hash ->
+                require(validMaterialDigest(hash)) { "云端笔记照片缺少固定 SHA-256" }
+            }
+        }
         require(descriptors.any { it.path == "note.json" } && descriptors.any { it.path == "document.md" })
         require(descriptors.all { file ->
             safeMaterialPath(file.path) && when (file.kind) {
@@ -299,11 +316,15 @@ class CloudNoteRepository @Inject constructor(
                 NoteMaterialKind.Photo -> file.path in expectedPaths && file.path.startsWith("assets/")
                 NoteMaterialKind.InkPreview -> file.path in expectedPaths && file.path.startsWith("assets/")
                 NoteMaterialKind.RecordingManifest -> file.path.matches(Regex("recordings/[0-9a-f-]{36}/manifest\\.json"))
-                NoteMaterialKind.AudioChunk -> file.path.matches(Regex("recordings/[0-9a-f-]{36}/s[0-9]{4,}-c[0-9]{6,}\\.(?:wav|opus)"))
+                NoteMaterialKind.AudioChunk -> isCloudRecordingChunkPath(file.path)
             }
         }) { "云端材料类型与路径不一致" }
         require(descriptors.filter { it.kind in setOf(NoteMaterialKind.Photo, NoteMaterialKind.InkPreview) }
             .map { it.path }.toSet() == expectedPaths)
+        require(descriptors.filter { it.kind == NoteMaterialKind.Photo }
+            .associate { it.path to it.sha256 } == expectedPhotoHashes) {
+            "云端照片清单与笔记块的 SHA-256 不一致"
+        }
         val documentIndex = descriptors.indexOfFirst { it.path == "note.json" }
         val documentDescriptor = descriptors[documentIndex]
         val documentResponse = clients.noteUploadApiService(target.binding)
@@ -327,6 +348,7 @@ class CloudNoteRepository @Inject constructor(
             ownerId = target.binding.ownerId,
             files = descriptors.mapIndexedNotNull { index, file ->
                 if (file.kind != NoteMaterialKind.Photo) null else DeferredCloudPhoto(
+                    assetId = file.path.removePrefix("assets/").substringBefore('.'),
                     path = file.path,
                     fileIndex = uploadFiles[index].index,
                     sha256 = file.sha256,
@@ -375,9 +397,20 @@ class CloudNoteRepository @Inject constructor(
         require(index.noteId == noteId && validNoteId(index.versionId) &&
             index.serverIdentity.isNotBlank() && index.serverIdentity.length <= 2_048 && validNoteId(index.ownerId) &&
             index.files.map { it.path }.distinct().size == index.files.size &&
-            index.files.all { safeMaterialPath(it.path) && it.path.startsWith("assets/") &&
+            index.files.map { it.assetId }.distinct().size == index.files.size &&
+            index.files.all { validNoteId(it.assetId) && it.path.startsWith("assets/${it.assetId}.") &&
+                safeMaterialPath(it.path) &&
                 it.fileIndex >= 0 && it.sizeBytes in 0..MAX_FILE_BYTES && validMaterialDigest(it.sha256) }) {
             "云端照片索引身份无效"
+        }
+    }
+
+    private fun ensureCloudIndexBelongsToTarget(noteId: String, target: CloudNoteTarget) {
+        val stored = store.readCloudMaterialIndex(noteId) ?: return
+        val index = NoteJson.decodeFromString<DeferredCloudPhotoIndex>(stored)
+        validateDeferredPhotoIndex(index, noteId)
+        check(index.serverIdentity == target.binding.serverIdentity && index.ownerId == target.binding.ownerId) {
+            "本机云端索引属于其他账号或服务器，未替换原件"
         }
     }
 

@@ -81,6 +81,8 @@ class NotesViewModel @Inject constructor(
         NetworkAvailability.Restricted,
     )
     val selectedId = saved.getStateFlow<String?>("noteId", null)
+    private var activeNoteUseId: String? = null
+    private var activeNoteUse: AutoCloseable? = null
     private val mutableMessage = MutableStateFlow<String?>(null)
     val message = mutableMessage.asStateFlow()
     private val mutableBusy = MutableStateFlow(false)
@@ -121,6 +123,10 @@ class NotesViewModel @Inject constructor(
     private var noteSearchReadHit: NoteSearchHit? = null
 
     init {
+        updateActiveNoteUse(selectedId.value)
+        viewModelScope.launch {
+            selectedId.collect(::updateActiveNoteUse)
+        }
         viewModelScope.launch {
             noteSearch.sessionIdentityChanges.collect { keepCurrentNoteSearch() }
         }
@@ -448,8 +454,9 @@ class NotesViewModel @Inject constructor(
                 } catch (_: Exception) {
                     false
                 }
+                if (reloaded) notes.attachCloudReadback(restored)
                 if (!reloaded || !notes.isLoaded(restored.id)) {
-                    tell("云端笔记已保存到本机，但本机记录暂时无法读取；请重新读取后打开")
+                    tell("云端笔记索引已记录，但正文尚未载入；请重新读取后打开，云端原件仍保留")
                     return@launch
                 }
                 onReady(restored.id)
@@ -514,8 +521,9 @@ class NotesViewModel @Inject constructor(
                 } catch (_: Exception) {
                     false
                 }
+                if (reloaded) notes.attachCloudReadback(restored)
                 if (!reloaded || !notes.isLoaded(restored.id)) {
-                    tell("云端笔记已保存到本机，但本机记录暂时无法读取；原文件保留，请在当前页重新读取后打开。")
+                    tell("云端笔记索引已记录，但正文尚未载入；云端原件仍保留，请重新读取后打开。")
                     return@launch
                 }
                 open(restored.id)
@@ -535,6 +543,7 @@ class NotesViewModel @Inject constructor(
             return
         }
         if (!busy.value) {
+            updateActiveNoteUse(id)
             saved["noteId"] = id
             mutableSearchTarget.value = null
             mutableMessage.value = null
@@ -543,6 +552,7 @@ class NotesViewModel @Inject constructor(
     }
 
     fun openUploadHistory() {
+        updateActiveNoteUse(null)
         saved["noteId"] = null
         mutableSearchTarget.value = null
         mutableMessage.value = null
@@ -918,6 +928,7 @@ class NotesViewModel @Inject constructor(
                 if (!keepCurrentNoteSearch() || noteSearch.target() != account) return@launch
                 val restored = cloudNotes.restore(target.noteId)
                 notes.reload()
+                notes.attachCloudReadback(restored)
                 if (!keepCurrentNoteSearch() || noteSearch.target() != account) return@launch
                 val latest = mutableNoteSearch.value
                 if (latest.query != search.query || latest.match != search.match || latest.sort != search.sort ||
@@ -1008,6 +1019,22 @@ class NotesViewModel @Inject constructor(
     fun tell(text: String) { mutableMessage.value = text }
     fun dismissMessage(text: String) { if (mutableMessage.value == text) mutableMessage.value = null }
     fun dismissCompletion() { mutableCompletion.value = null }
+
+    @Synchronized
+    private fun updateActiveNoteUse(noteId: String?) {
+        val validId = noteId?.takeIf(::validNoteId)
+        if (activeNoteUseId == validId) return
+        activeNoteUse?.close()
+        activeNoteUse = validId?.let(NoteMaterialUseRegistry::pinNote)
+        activeNoteUseId = validId
+    }
+
+    override fun onCleared() {
+        activeNoteUse?.close()
+        activeNoteUse = null
+        activeNoteUseId = null
+        super.onCleared()
+    }
 
     fun enableAutoSubmit(versionId: String, target: NoteUploadTarget) {
         viewModelScope.launch {

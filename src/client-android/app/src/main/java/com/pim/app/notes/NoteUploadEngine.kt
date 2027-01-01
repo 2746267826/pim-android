@@ -11,7 +11,15 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class NoteUploadEngine(private val jobs: NoteUploadStore, private val materials: NoteMaterialStore,
     private val api: ApiService, private val maxParts: Int = 32, private val shouldYield: () -> Boolean = { false },
     private val checkActive: () -> Unit = {}) {
-    suspend fun run(id: String): NoteUploadJob = NoteUploadJobLocks.withLock(id) { runLocked(id) }
+    suspend fun run(id: String): NoteUploadJob = NoteUploadJobLocks.withLock(id) {
+        val versionId = jobs.read(id).versionId
+        val use = NoteMaterialUseRegistry.pin(versionId, "*")
+        try {
+            runLocked(id)
+        } finally {
+            use.close()
+        }
+    }
 
     private suspend fun runLocked(id: String): NoteUploadJob {
         val job = jobs.read(id)

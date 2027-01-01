@@ -64,6 +64,7 @@ class NoteAsrPlaybackAssetsTest {
 
         assertEquals(fixture.session.chunks.map { it.samples }, oggPlan.assets.map { it.chunk.samples })
         assertTrue(oggPlan.assets.all { it.path.endsWith(".ogg") })
+        assertTrue(oggPlan.assets.all { isCloudRecordingChunkPath(it.path) })
 
         val opusManifest = manifest.copy(files = manifest.files.map { file ->
             if (file.kind == NoteMaterialKind.AudioChunk) file.copy(path = file.path.removeSuffix(".wav") + ".opus")

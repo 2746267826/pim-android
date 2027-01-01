@@ -49,6 +49,11 @@ internal class NoteMaterialIdentityMismatchException : IllegalArgumentException(
     "材料身份与已固定版本不一致，原件保留",
 )
 
+internal class NoteMaterialDeletionException(
+    cause: Exception,
+    val releasedBytes: Long,
+) : Exception(cause.message ?: cause::class.java.simpleName, cause)
+
 @Serializable
 enum class NoteMaterialPhase { Preparing, Ready, Failed }
 

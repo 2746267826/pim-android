@@ -233,10 +233,12 @@ class NativeNoteA01OfflineReadbackTest {
         assertEquals(noteId, restored.id)
         assertEquals(title, restored.title)
         assertEquals(pinnedSource, restored.source)
+        assertFalse(File(notesRoot, "$noteId/note.json").exists())
         println("A01 cloud restore passed noteId=$noteId")
 
         val freshNotes = NoteRepository(context)
         runBlocking { freshNotes.initialize() }
+        freshNotes.attachCloudReadback(restored)
         val fresh = freshNotes.state.value.documents.getValue(noteId)
         assertEquals(title, fresh.title)
         val restoredMarkdown = checkNotNull(fresh.blocks.firstOrNull { it.string("kind") == "markdown" }) {
@@ -246,7 +248,9 @@ class NativeNoteA01OfflineReadbackTest {
         val restoredPhoto = checkNotNull(fresh.blocks.firstOrNull { it.string("kind") == "photo" }) {
             "Restored note has no photo block; kinds=${fresh.blocks.map { it.string("kind") }}"
         }
-        val restoredPhotoFile = checkNotNull(runBlocking { cloud.loadPhotoFile(noteId, restoredPhoto.string("assetId")) })
+        val restoredPhotoFile = checkNotNull(runBlocking {
+            cloud.loadPhotoFile(noteId, restoredPhoto.string("assetId"), restoredPhoto.string("sha256"))
+        })
         assertEquals(restoredPhoto.string("sha256"), sha256(restoredPhotoFile.readBytes()))
         assertFalse(freshNotes.photoFile(noteId, restoredPhoto.string("assetId")).isFile)
 
@@ -347,7 +351,7 @@ class NativeNoteA01OfflineReadbackTest {
             ),
         ).build()
         val clients = ApiClientProvider(client, Json { ignoreUnknownKeys = true }, settings)
-        return CloudNoteRepository(context, clients, tokens, settings)
+        return CloudNoteRepository(context, clients, tokens, settings, NoteSearchBindingStore(context))
     }
 
     private fun qa(path: String): String {

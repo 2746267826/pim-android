@@ -22,8 +22,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pim.app.notes.NoteMaterialCleanupRecord
+import com.pim.app.notes.NoteMaterialCleanupStage
 import com.pim.app.notes.NoteMaterialCleanupStatus
 import com.pim.app.notes.NoteUploadPhase
+import java.time.Instant
 import com.pim.app.ui.components.PimSection
 
 @Composable
@@ -68,10 +70,6 @@ internal fun StorageCacheContent(
         }
 
         PimSection("本机材料") {
-            Text("已纳入统计的本机材料与缓存占用：" + state.totalDeviceBytes + " 字节")
-            Text("已完成清理：" + state.completedBytes + " 字节")
-            Text("待上传或受保护：" + state.pendingBytes + " 字节")
-            Text("受保护材料：" + state.protectedBytes + " 字节")
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {
                     Text("自动清理")
@@ -83,6 +81,11 @@ internal fun StorageCacheContent(
                     modifier = Modifier.testTag("storage-auto-cleanup"),
                 )
             }
+            Text("已纳入统计的本机材料与缓存占用：" + state.totalDeviceBytes + " 字节")
+            Text("已上传材料（完整回执）：" + state.uploadedBytes + " 字节")
+            Text("已完成清理：" + state.completedBytes + " 字节")
+            Text("待上传或受保护：" + state.pendingBytes + " 字节")
+            Text("受保护材料：" + state.protectedBytes + " 字节")
             OutlinedButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth().testTag("storage-inspect")) {
                 Text("检查当前保留项")
             }
@@ -108,7 +111,12 @@ internal fun StorageCacheContent(
                     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("storage-receipt-row-$index")) {
                         Text("版本 " + item.versionId.take(8) + " · " + item.phase.receiptLabel())
                         Text("回执：" + (item.receiptPhase ?: "未知或未收到") + " · " + item.bytes + " 字节", style = MaterialTheme.typography.bodySmall)
-                        Text(item.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                        Text(
+                            item.reason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.testTag("storage-receipt-reason-$index"),
+                        )
                     }
                     if (index < state.receiptStatuses.lastIndex) Divider()
                 }
@@ -135,6 +143,7 @@ internal fun StorageCacheContent(
         }
 
         PimSection("缓存") {
+            Text("网页本地数据与 AI 草稿不在可清理缓存目录中，清理操作不会触碰")
             state.caches.forEachIndexed { index, cache ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -156,9 +165,9 @@ internal fun StorageCacheContent(
             if (state.cleanupRecords.isEmpty()) {
                 Text("暂无本机材料清理记录", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                state.cleanupRecords.take(60).forEachIndexed { index, record ->
+                state.cleanupRecords.forEachIndexed { index, record ->
                     CleanupRecordRow(record, index, onRetryCleanup)
-                    if (index < state.cleanupRecords.take(60).lastIndex) Divider()
+                    if (index < state.cleanupRecords.lastIndex) Divider()
                 }
             }
         }
@@ -176,13 +185,23 @@ private fun CleanupRecordRow(
         Text(record.path)
         Text(record.status.cleanupLabel() + " · 版本 " + record.versionId.take(8), style = MaterialTheme.typography.bodySmall)
         Text("已上传服务器版本：" + (record.serverVersionId ?: "未知"), style = MaterialTheme.typography.bodySmall)
-        record.serverCurrentVersionId?.let { currentVersionId ->
-            Text("服务器当前版本：" + currentVersionId, style = MaterialTheme.typography.bodySmall)
-        }
+        Text("服务器当前版本：" + (record.serverCurrentVersionId ?: "未知"), style = MaterialTheme.typography.bodySmall)
         Text("材料大小：" + record.sizeBytes + " 字节", style = MaterialTheme.typography.bodySmall)
+        Text("材料 SHA-256：" + record.sha256, style = MaterialTheme.typography.bodySmall)
         Text("共享引用：" + (record.sharedReferenceStatus ?: "引用状态未知，材料保留"), style = MaterialTheme.typography.bodySmall)
-        record.receipt?.let { Text("服务器回执：" + it, style = MaterialTheme.typography.bodySmall) }
-        record.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
+        Text("服务器回执：" + (record.receipt ?: "未知或未收到"), style = MaterialTheme.typography.bodySmall)
+        Text("清理阶段：" + record.stage.cleanupStageLabel(), style = MaterialTheme.typography.bodySmall)
+        Text(
+            "最近尝试（UTC）：" + (record.lastAttemptAtMillis?.let { Instant.ofEpochMilli(it).toString() } ?: "尚未尝试"),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text("已释放空间：" + record.releasedBytes + " 字节", style = MaterialTheme.typography.bodySmall)
+        Text(
+            record.reason ?: record.status.cleanupDefaultReason(record.receipt),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.testTag("storage-cleanup-reason-$index"),
+        )
         record.error?.let { Text("错误：" + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         if (record.status != NoteMaterialCleanupStatus.Completed) {
             if (record.receipt in setOf("Uploaded", "Conflict")) {
@@ -213,4 +232,20 @@ private fun NoteMaterialCleanupStatus.cleanupLabel(): String = when (this) {
     NoteMaterialCleanupStatus.Blocked -> "已保护"
     NoteMaterialCleanupStatus.Failed -> "清理失败，可重试"
     NoteMaterialCleanupStatus.Completed -> "已清理"
+}
+
+private fun NoteMaterialCleanupStatus.cleanupDefaultReason(receipt: String?): String = when {
+    this != NoteMaterialCleanupStatus.Completed && receipt !in setOf("Uploaded", "Conflict") ->
+        "服务器回执未确认整版材料，原件保留"
+    this == NoteMaterialCleanupStatus.Pending -> "完整回执已保存，等待安全清理检查"
+    this == NoteMaterialCleanupStatus.Blocked -> "材料仍受保护，本机原件保留"
+    this == NoteMaterialCleanupStatus.Failed -> "清理失败，本机原件保留，可重试"
+    else -> "已按完整回执与固定身份安全清理"
+}
+
+private fun NoteMaterialCleanupStage.cleanupStageLabel(): String = when (this) {
+    NoteMaterialCleanupStage.Authorization -> "回执授权"
+    NoteMaterialCleanupStage.Inspection -> "身份与占用检查"
+    NoteMaterialCleanupStage.Deleting -> "删除本机副本"
+    NoteMaterialCleanupStage.Completed -> "已完成"
 }

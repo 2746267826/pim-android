@@ -3,6 +3,11 @@ package com.pim.app.notes
 import android.util.AtomicFile
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -170,12 +175,48 @@ internal class NoteEditHistoryStore(private val root: File) {
         }
     }
 
-    fun delete(id: String) {
+    fun delete(id: String) { deleteConfirmed(id) }
+
+    /** Deletes a note's undo journal only after its complete cloud version is saved. */
+    fun deleteAfterCompletedUpload(id: String): Long = deleteConfirmed(id)
+
+    private fun deleteConfirmed(id: String): Long {
         require(validNoteId(id))
-        AtomicFile(file(id)).delete()
+        val target = file(id)
+        val backup = File(target.path + ".bak")
+        val targetAttributes = attributesIfPresent(target)
+        val backupAttributes = attributesIfPresent(backup)
+        if ((targetAttributes != null && !targetAttributes.isRegularFile) ||
+            (backupAttributes != null && !backupAttributes.isRegularFile)
+        ) {
+            throw IOException("Edit history is not a regular file")
+        }
+        val originalBytes = (targetAttributes?.size() ?: 0L) + (backupAttributes?.size() ?: 0L)
+        try {
+            AtomicFile(target).delete()
+            check(attributesIfPresent(target) == null && attributesIfPresent(backup) == null) {
+                "Cannot confirm edit history and backup deletion"
+            }
+        } catch (error: Exception) {
+            val remainingBytes = runCatching {
+                (attributesIfPresent(target)?.size() ?: 0L) + (attributesIfPresent(backup)?.size() ?: 0L)
+            }.getOrDefault(originalBytes)
+            throw NoteMaterialDeletionException(error, (originalBytes - remainingBytes).coerceAtLeast(0L))
+        }
+        return originalBytes
     }
 
-    private fun file(id: String) = File(root, "$id.json").also { require(validNoteId(id)) }
+    private fun file(id: String) = File(root, id + ".json").also { require(validNoteId(id)) }
+
+    private fun attributesIfPresent(target: File): BasicFileAttributes? = try {
+        Files.readAttributes(
+            target.toPath(),
+            BasicFileAttributes::class.java,
+            LinkOption.NOFOLLOW_LINKS,
+        )
+    } catch (_: NoSuchFileException) {
+        null
+    }
 }
 
 internal fun NoteDocument.withHistoryContent(content: JsonObject): NoteDocument {

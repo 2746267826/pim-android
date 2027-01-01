@@ -8,6 +8,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -83,6 +84,7 @@ class NoteFileStore(private val root: File) {
     }
 
     fun entries(): List<NoteEntry> = withFileLock {
+        recoverInterruptedCloudInstalls()
         dedupeNoteEntries(
             readableFolders().filter { it.isDirectory && validNoteId(it.name) }
                 .sortedByDescending { it.lastModified() }.map { folder ->
@@ -120,8 +122,24 @@ class NoteFileStore(private val root: File) {
     }
 
     fun read(id: String) = withFileLock {
+        recoverInterruptedCloudInstall(id)
         NoteDocument.decode(AtomicFile(File(directory(id), "note.json")).readFully().toString(Charsets.UTF_8))
             .also { require(it.id == id) }
+    }
+
+    internal fun filesForMaterialCleanup(noteId: String, path: String): List<File> = withFileLock {
+        require(validNoteId(noteId))
+        require(safeMaterialPath(path)) { "Invalid local note material path" }
+        val folder = directory(noteId)
+        when {
+            path == "note.json" -> {
+                val manifest = File(folder, path)
+                listOf(manifest, File(manifest.path + ".bak"))
+            }
+            path == "document.md" -> emptyList()
+            path.startsWith("assets/") && path.split('/').size == 2 -> listOf(File(folder, path))
+            else -> throw IllegalArgumentException("Unsupported local note material path: $path")
+        }
     }
 
     /**
@@ -139,14 +157,15 @@ class NoteFileStore(private val root: File) {
     ): Long =
         withFileLock {
             note.validate()
+            val materialFiles = filesForMaterialCleanup(note.id, path)
             val target = when {
                 path == "note.json" -> File(directory(note.id), "note.json")
-                path.startsWith("assets/") && path.split('/').size == 2 -> File(directory(note.id), path)
+                path.startsWith("assets/") -> materialFiles.single()
                 path == "document.md" -> null
                 else -> throw IllegalArgumentException("Unsupported local note material path: $path")
             }
             val primaryManifest = target?.takeIf { path == "note.json" }
-            val backupManifest = primaryManifest?.let { File(it.path + ".bak") }
+            val backupManifest = primaryManifest?.let { materialFiles[1] }
             val primaryManifestExists = primaryManifest?.let(::existsDefinitely) ?: false
             val backupManifestExists = backupManifest?.let(::existsDefinitely) ?: false
             if (primaryManifest != null) {
@@ -154,7 +173,9 @@ class NoteFileStore(private val root: File) {
                 val backup = requireNotNull(backupManifest)
                 val primaryExists = primaryManifestExists
                 val backupExists = backupManifestExists
-                if ((primaryExists && !primary.isFile) || (backupExists && !backup.isFile)) {
+                if ((primaryExists && !isRegularFileDefinitely(primary)) ||
+                    (backupExists && !isRegularFileDefinitely(backup))
+                ) {
                     throw NoteMaterialIdentityMismatchException()
                 }
                 if (primaryExists) {
@@ -189,6 +210,7 @@ class NoteFileStore(private val root: File) {
                     removeEmptyAssetsDirectory(it, path)
                     return@withFileLock 0L
                 }
+                if (!isRegularFileDefinitely(it)) throw NoteMaterialIdentityMismatchException()
                 verifyPinnedMaterial(it, expectedSha256, expectedSizeBytes)
                 val size = it.length()
                 check(it.delete()) { "Cannot delete local note material: $path" }
@@ -199,27 +221,83 @@ class NoteFileStore(private val root: File) {
         }
 
     private fun verifyPinnedMaterial(file: File, expectedSha256: String?, expectedSizeBytes: Long?) {
-        if (expectedSha256 == null) return
-        if (expectedSizeBytes == null || !file.isFile || file.length() != expectedSizeBytes ||
+        if (expectedSha256 == null && expectedSizeBytes == null) return
+        if (expectedSha256 == null || expectedSizeBytes == null || !isRegularFileDefinitely(file) ||
+            file.length() != expectedSizeBytes ||
             file.inputStream().use { materialDigest(it) } != expectedSha256) {
             throw NoteMaterialIdentityMismatchException()
         }
     }
 
+    private fun safeMaterialPath(path: String): Boolean =
+        path.isNotBlank() && !path.startsWith('/') && !path.contains('\\') &&
+            path.split('/').all { it.isNotBlank() && it != "." && it != ".." }
+
     fun isCloudOnly(id: String): Boolean = withFileLock {
-        val folder = directory(id)
-        !File(folder, "note.json").isFile && File(folder, "local-index.json").isFile
+        isCloudOnlyDirectory(directory(id), id)
+    }
+
+    private fun isCloudOnlyDirectory(folder: File, id: String): Boolean {
+        val folderAttributes = try {
+            Files.readAttributes(folder.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        } catch (_: NoSuchFileException) {
+            return false
+        }
+        if (!folderAttributes.isDirectory) return false
+        val manifest = File(folder, "note.json")
+        val manifestBackup = File(folder, "note.json.bak")
+        if (existsDefinitely(manifest) || existsDefinitely(manifestBackup)) return false
+        if (!runCatching { readLocalIndex(folder, id) }.isSuccess) return false
+
+        val cloudOnlyFiles = setOf(
+            "local-index.json",
+            "local-index.json.bak",
+            "cloud-material-index.json",
+            "cloud-material-index.json.bak",
+        )
+        val children = folder.listFiles() ?: return false
+        children.all { child -> child.name in cloudOnlyFiles && isRegularFileDefinitely(child) }
     }
 
     internal fun readCloudMaterialIndex(id: String): String? = withFileLock {
         val file = File(directory(id), "cloud-material-index.json")
-        val backup = File(file.path + ".bak")
-        val copies = listOf(file, backup).filter(::existsDefinitely)
-        if (copies.isEmpty()) return@withFileLock null
-        require(copies.all { it.isFile && it.length() <= MAX_MANIFEST_BYTES }) {
-            "Cloud material index is not a regular file"
+        readAtomicFileCopies(file, MAX_MANIFEST_BYTES)?.toString(Charsets.UTF_8)
+    }
+
+    /** Stores only the cloud lookup index, leaving the downloaded note body in memory. */
+    internal fun writeCloudOnlyIndex(
+        note: NoteDocument,
+        serverVersionId: String,
+        cloudMaterialIndex: ByteArray,
+    ) = withFileLock {
+        note.validate()
+        require(validNoteId(serverVersionId)) { "Invalid server note version identity" }
+        require(cloudMaterialIndex.size <= MAX_MANIFEST_BYTES) {
+            "Cloud material index exceeds the local restore budget"
         }
-        AtomicFile(file).readFully().toString(Charsets.UTF_8)
+        recoverInterruptedCloudInstall(note.id)
+        ensureCloudDocumentCanBeInstalled(note.id)
+        val folder = directory(note.id)
+        check(folder.isDirectory || folder.mkdirs()) { "Cannot create cloud note index directory" }
+        writeLocalIndex(note, serverVersionId)
+        atomicWrite(File(folder, "cloud-material-index.json")) { it.write(cloudMaterialIndex) }
+    }
+
+    internal fun ensureCloudDocumentCanBeInstalled(noteId: String) = withFileLock {
+        recoverInterruptedCloudInstall(noteId)
+        val folder = directory(noteId)
+        val folderExists = existsDefinitely(folder)
+        if (!folderExists) return@withFileLock
+        val attributes = Files.readAttributes(
+            folder.toPath(),
+            BasicFileAttributes::class.java,
+            LinkOption.NOFOLLOW_LINKS,
+        )
+        require(attributes.isDirectory &&
+            (isCloudOnly(noteId) || isPendingCloudRestore(folder, noteId))
+        ) {
+            "本机笔记已存在，拒绝覆盖本机原件"
+        }
     }
 
     @Synchronized
@@ -228,13 +306,15 @@ class NoteFileStore(private val root: File) {
         files: Map<String, ByteArray>,
         allowDeferredAssets: Boolean = false,
         cloudMaterialIndex: ByteArray? = null,
-    ) {
+        onCloudDocumentInstalled: () -> Unit = {},
+    ) = withFileLock {
         note.validate()
         require(cloudMaterialIndex == null || cloudMaterialIndex.size <= MAX_MANIFEST_BYTES) {
             "Cloud material index exceeds the local restore budget"
         }
+        recoverInterruptedCloudInstall(note.id)
+        ensureCloudDocumentCanBeInstalled(note.id)
         val folder = directory(note.id)
-        require(!folder.exists() || isCloudOnly(note.id)) { "Local note already exists; refusing to replace it" }
         val expected = note.blocks.mapNotNull { block -> when (block.string("kind")) {
             "photo" -> photoPath(block)
             "ink" -> inkPath(block)
@@ -246,7 +326,10 @@ class NoteFileStore(private val root: File) {
         }
         require(files.values.sumOf { it.size.toLong() } <= MAX_CLOUD_RESTORE_BYTES &&
             files.values.all { it.size <= MAX_PHOTO_BYTES }) { "Cloud material exceeds the local restore budget" }
-        val staging = File(root, ".cloud-staging/${note.id}-${newNoteId()}")
+        val stagingRoot = File(root, ".cloud-staging")
+        check(stagingRoot.isDirectory || stagingRoot.mkdirs()) { "Cannot create cloud restore staging directory" }
+        val staging = File(stagingRoot, "${note.id}-${newNoteId()}")
+        val backup = File(stagingRoot, "${note.id}.previous")
         check(staging.mkdirs()) { "Cannot create cloud restore staging directory" }
         try {
             files.forEach { (path, bytes) ->
@@ -285,9 +368,35 @@ class NoteFileStore(private val root: File) {
             cloudMaterialIndex?.let { bytes ->
                 atomicWrite(File(staging, "cloud-material-index.json")) { it.write(bytes) }
             }
-            check(folder.parentFile!!.isDirectory || folder.parentFile!!.mkdirs())
-            if (folder.exists()) check(folder.deleteRecursively()) { "Cannot replace cloud-only note index" }
-            check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
+            atomicWrite(File(staging, PENDING_CLOUD_RESTORE_MARKER)) {
+                it.write(cloudRestoreMarker(note).toByteArray(Charsets.UTF_8))
+            }
+            val previousExists = existsDefinitely(folder)
+            if (previousExists) {
+                check(!existsDefinitely(backup)) { "A previous cloud restore still needs recovery" }
+                check(folder.renameTo(backup)) { "Cannot preserve the previous cloud note index" }
+            }
+            try {
+                check(staging.renameTo(folder)) { "Cannot atomically publish restored cloud note" }
+                onCloudDocumentInstalled()
+            } catch (error: Exception) {
+                try {
+                    if (existsDefinitely(folder)) {
+                        check(folder.deleteRecursively()) { "Cannot roll back the failed cloud note install" }
+                    }
+                    if (previousExists) {
+                        check(backup.renameTo(folder)) { "Cannot restore the previous cloud note index" }
+                    }
+                } catch (rollbackError: Exception) {
+                    rollbackError.addSuppressed(error)
+                    throw IOException("云端笔记安装失败，旧副本仍保留在恢复目录，可重试", rollbackError)
+                }
+                throw error
+            }
+            if (!previousExists || backup.deleteRecursively()) {
+                File(folder, PENDING_CLOUD_RESTORE_MARKER).delete()
+            }
+            Unit
         } finally {
             if (staging.exists()) staging.deleteRecursively()
         }
@@ -316,6 +425,61 @@ class NoteFileStore(private val root: File) {
     } catch (_: NoSuchFileException) {
         false
     }
+
+    private fun isRegularFileDefinitely(file: File): Boolean = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS).isRegularFile
+    } catch (_: NoSuchFileException) {
+        false
+    }
+
+    private fun recoverInterruptedCloudInstalls() = withFileLock {
+        val stagingRoot = File(root, ".cloud-staging")
+        if (!existsDefinitely(stagingRoot)) return@withFileLock
+        val backups = stagingRoot.listFiles() ?: throw IOException("Cloud restore recovery directory cannot be listed")
+        backups.filter { it.name.endsWith(CLOUD_RESTORE_BACKUP_SUFFIX) }.forEach { backup ->
+            val noteId = backup.name.removeSuffix(CLOUD_RESTORE_BACKUP_SUFFIX)
+            if (validNoteId(noteId)) recoverInterruptedCloudInstall(noteId)
+        }
+    }
+
+    private fun recoverInterruptedCloudInstall(noteId: String) = withFileLock {
+        val folder = directory(noteId)
+        val backup = cloudRestoreBackup(noteId)
+        val folderExists = existsDefinitely(folder)
+        val backupExists = existsDefinitely(backup)
+        if (backupExists && !folderExists) {
+            check((isCloudOnlyDirectory(backup, noteId) || isPendingCloudRestore(backup, noteId)) &&
+                backup.renameTo(folder)) {
+                "Cannot recover the previous cloud note copy; its files remain preserved"
+            }
+            return@withFileLock
+        }
+        if (backupExists && folderExists) {
+            val backupIsRecoverable = isCloudOnlyDirectory(backup, noteId) ||
+                isPendingCloudRestore(backup, noteId)
+            if (!backupIsRecoverable || !isPendingCloudRestore(folder, noteId)) {
+                throw IOException("云端笔记恢复状态无法确认，旧副本与当前材料都已保留")
+            }
+            backup.deleteRecursively()
+        }
+        Unit
+    }
+
+    private fun isPendingCloudRestore(folder: File, expectedNoteId: String): Boolean {
+        val marker = File(folder, PENDING_CLOUD_RESTORE_MARKER)
+        if (!existsDefinitely(marker)) return false
+        val manifest = File(folder, "note.json")
+        if (!isRegularFileDefinitely(marker) || !isRegularFileDefinitely(manifest)) return false
+        val note = NoteDocument.decode(AtomicFile(manifest).readFully().toString(Charsets.UTF_8))
+        return note.id == expectedNoteId && folder.name == expectedNoteId &&
+            marker.readText(Charsets.UTF_8) == cloudRestoreMarker(note)
+    }
+
+    private fun cloudRestoreBackup(noteId: String): File =
+        File(File(root, ".cloud-staging"), "$noteId$CLOUD_RESTORE_BACKUP_SUFFIX")
+
+    private fun cloudRestoreMarker(note: NoteDocument): String =
+        "${note.id}:${materialDigest(note.source.toString())}"
 
     @Synchronized fun save(note: NoteDocument) = withFileLock {
         note.validate()
@@ -588,10 +752,51 @@ class NoteFileStore(private val root: File) {
 
     private fun directory(id: String): File { require(validNoteId(id)); return File(root, id) }
 
-    private fun readLocalIndex(id: String): NoteLocalIndex =
-        NoteJson.decodeFromString<NoteLocalIndex>(readMaterialFile(File(directory(id), "local-index.json"))).also {
+    private fun readLocalIndex(id: String): NoteLocalIndex = readLocalIndex(directory(id), id)
+
+    private fun readLocalIndex(folder: File, id: String): NoteLocalIndex = withFileLock {
+        val indexFile = File(folder, "local-index.json")
+        val bytes = readAtomicFileCopies(indexFile, MAX_MANIFEST_BYTES)
+            ?: throw FileNotFoundException(indexFile.path)
+        NoteJson.decodeFromString<NoteLocalIndex>(bytes.toString(Charsets.UTF_8)).also {
             require(it.schemaVersion == 1 && it.noteId == id && it.revision >= 0)
         }
+    }
+
+    /** Reads every AtomicFile generation independently before trusting either copy. */
+    private fun readAtomicFileCopies(file: File, maximumBytes: Int): ByteArray? {
+        val copies = listOf(file, File(file.path + ".bak")).filter(::existsDefinitely)
+        if (copies.isEmpty()) return null
+        val contents = copies.map { copy ->
+            val attributes = Files.readAttributes(
+                copy.toPath(),
+                BasicFileAttributes::class.java,
+                LinkOption.NOFOLLOW_LINKS,
+            )
+            if (!attributes.isRegularFile || attributes.size() > maximumBytes.toLong()) {
+                throw IOException("AtomicFile copy is not a bounded regular file: ${copy.name}")
+            }
+            copy.inputStream().use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > maximumBytes.toLong()) {
+                        throw IOException("AtomicFile copy grew beyond its bound: ${copy.name}")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+        }
+        if (contents.drop(1).any { !it.contentEquals(contents.first()) }) {
+            throw IOException("AtomicFile primary and backup copies have different identities: ${file.name}")
+        }
+        contents.first()
+    }
 
     private fun writeLocalIndex(note: NoteDocument, serverVersionId: String?) {
         val index = NoteLocalIndex(
@@ -615,6 +820,40 @@ class NoteFileStore(private val root: File) {
             val index = readLocalIndex(note.id)
             index.revision == note.revision && index.sourceSha256 == materialDigest(note.source.toString())
         }.getOrDefault(false)
+    }
+
+    internal fun deleteEditHistoryAfterCompletedUpload(
+        uploadedNote: NoteDocument,
+        serverVersionId: String,
+    ): Long = withFileLock {
+        uploadedNote.validate()
+        require(validNoteId(serverVersionId)) { "Invalid uploaded server version identity" }
+        val index = readLocalIndex(uploadedNote.id)
+        val uploadedSourceHash = materialDigest(uploadedNote.source.toString())
+        if (index.serverVersionId != serverVersionId || index.revision != uploadedNote.revision ||
+            index.sourceSha256 != uploadedSourceHash
+        ) {
+            return@withFileLock 0L
+        }
+
+        val folder = directory(uploadedNote.id)
+        val manifest = File(folder, "note.json")
+        val backup = File(folder, "note.json.bak")
+        if (existsDefinitely(manifest) || existsDefinitely(backup)) {
+            val current = read(uploadedNote.id)
+            if (current.revision != uploadedNote.revision || current.source != uploadedNote.source) {
+                return@withFileLock 0L
+            }
+        }
+
+        val historyStore = NoteEditHistoryStore(File(root, ".edit-history"))
+        val history = historyStore.read(uploadedNote.id) ?: return@withFileLock 0L
+        if (history.revision > uploadedNote.revision ||
+            (history.revision == uploadedNote.revision && !history.matches(uploadedNote))
+        ) {
+            return@withFileLock 0L
+        }
+        historyStore.deleteAfterCompletedUpload(uploadedNote.id)
     }
 
     private fun removeEmptyAssetsDirectory(file: File, path: String) {
@@ -700,6 +939,8 @@ class NoteFileStore(private val root: File) {
         private const val MAX_EXPANDED_BYTES = 192L * 1024 * 1024
         private const val MAX_ARCHIVE_ENTRIES = 2048
         private const val MIN_IMPORT_SPACE_BYTES = 64L * 1024 * 1024
+        private const val PENDING_CLOUD_RESTORE_MARKER = ".cloud-restore-pending"
+        private const val CLOUD_RESTORE_BACKUP_SUFFIX = ".previous"
         private val FILE_LOCKS = ConcurrentHashMap<String, ReentrantLock>()
         private fun fileLockFor(root: File): ReentrantLock =
             FILE_LOCKS.computeIfAbsent(root.absoluteFile.normalize().path) { ReentrantLock() }

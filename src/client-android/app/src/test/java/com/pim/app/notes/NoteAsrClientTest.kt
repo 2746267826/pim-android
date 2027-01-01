@@ -778,7 +778,7 @@ class NoteAsrClientTest {
         assertEquals(pendingSentence.text, refreshedAfterRestore.pendingTranscript)
         assertEquals(candidateIdentity, refreshedAfterRestore.transcriptCandidateIdentity())
 
-        server.revision = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        server.advanceRevision("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")
         client.get(record.taskId)
         val afterRevisionChange = client.segments(record.taskId).segments.single { it.index == 0 }
         assertNull(afterRevisionChange.pendingTranscript)

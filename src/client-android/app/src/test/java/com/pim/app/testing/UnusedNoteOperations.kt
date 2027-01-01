@@ -53,6 +53,8 @@ internal interface UnusedNoteOperations : ApiService {
         page: Int?,
         pageSize: Int?
     ): TaskResponsePagedResultApiResponse = error("Unexpected paged task read")
+    override suspend fun createTask(request: CreateTaskRequest): TaskResponseApiResponse =
+        error("Unexpected task create")
     override suspend fun getTaskBooks(): TaskBookDtoIReadOnlyListApiResponse = error("Unexpected task-book read")
     override suspend fun createTaskBook(request: CreateTaskBookRequest): TaskBookDtoApiResponse = error("Unexpected task-book create")
     override suspend fun createAdminUser(request: CreateUserRequest): AdminUserDtoApiResponse =

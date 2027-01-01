@@ -125,6 +125,14 @@ class SettingsNavigationTest {
                 backTag = "maintenance-back",
                 contentTag = "maintenance-check-update",
             ),
+            Entry(
+                title = "存储与缓存",
+                rowTag = "settings-entry-storage-cache",
+                detailTag = "settings-detail-storage-cache",
+                backTag = "storage-cache-back",
+                contentTag = "storage-auto-cleanup",
+                contentText = "只有服务器返回 Uploaded 或 Conflict 后才会删除本机材料",
+            ),
         )
 
         entries.forEach { entry ->

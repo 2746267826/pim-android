@@ -177,7 +177,14 @@ class NoteMaterialCleanupCoordinator(
         return records
     }
 
-    fun run(versionId: String): NoteMaterialCleanupRun {
+    fun run(
+        versionId: String,
+        targetPath: String? = null,
+        targetSha256: String? = null,
+    ): NoteMaterialCleanupRun {
+        require((targetPath == null) == (targetSha256 == null)) {
+            "A targeted cleanup requires both material path and SHA-256"
+        }
         val existing = ledger.load().records.filter { it.versionId == versionId }
         if (existing.isNotEmpty() && existing.all { it.status == NoteMaterialCleanupStatus.Completed }) {
             return NoteMaterialCleanupRun(existing, retryable = false)
@@ -192,7 +199,11 @@ class NoteMaterialCleanupCoordinator(
         if (blockedJob != null) {
             val registered = ledger.load().records.filter { it.versionId == versionId }
                 .ifEmpty { register(versionId) }
-            val updated = registered.map {
+            val selected = registered.filter {
+                targetPath == null || (it.path == targetPath && it.sha256 == targetSha256)
+            }
+            require(selected.isNotEmpty()) { "The requested cleanup material is not in the ledger" }
+            val updated = selected.map {
                 it.copy(
                     status = NoteMaterialCleanupStatus.Blocked,
                     stage = NoteMaterialCleanupStage.Authorization,
@@ -205,7 +216,11 @@ class NoteMaterialCleanupCoordinator(
             return NoteMaterialCleanupRun(updated, retryable = false)
         }
 
-        val records = existing.ifEmpty { register(versionId) }
+        val registered = existing.ifEmpty { register(versionId) }
+        val records = registered.filter {
+            targetPath == null || (it.path == targetPath && it.sha256 == targetSha256)
+        }
+        require(records.isNotEmpty()) { "The requested cleanup material is not in the ledger" }
         val input = materials.read(versionId)
         val pinnedFiles = materials.cleanupPinnedFiles(input).associateBy { it.path }
         val identityMismatches = records.filter { record ->
@@ -384,7 +399,11 @@ class NoteMaterialCleanupWorker(
                     protectedReason = { id, path ->
                         NoteMaterialUseRegistry.reason(id, path) ?: durableProcessingProtection(noBackup, id)
                     },
-                ).run(versionId)
+                ).run(
+                    versionId = versionId,
+                    targetPath = inputData.getString(TARGET_PATH),
+                    targetSha256 = inputData.getString(TARGET_SHA256),
+                )
                 if (run.retryable) androidx.work.ListenableWorker.Result.retry()
                 else androidx.work.ListenableWorker.Result.success()
             } catch (error: kotlinx.coroutines.CancellationException) {
@@ -397,6 +416,8 @@ class NoteMaterialCleanupWorker(
     companion object {
         const val VERSION_ID = "note_material_cleanup_version_id"
         const val FORCE = "note_material_cleanup_force"
+        const val TARGET_PATH = "note_material_cleanup_target_path"
+        const val TARGET_SHA256 = "note_material_cleanup_target_sha256"
         const val TAG = "note-material-cleanup"
     }
 }
@@ -426,15 +447,27 @@ internal fun enqueueNoteMaterialCleanup(
     workManager: androidx.work.WorkManager,
     versionId: String,
     force: Boolean = false,
+    targetPath: String? = null,
+    targetSha256: String? = null,
 ): Boolean = runCatching {
+    require((targetPath == null) == (targetSha256 == null))
+    require(targetPath == null || targetPath.isNotBlank())
+    require(targetSha256 == null || validMaterialDigest(targetSha256))
+    val workIdentity = if (targetPath == null) {
+        versionId
+    } else {
+        materialDigest(versionId + "|" + targetPath + "|" + targetSha256)
+    }
+    val data = androidx.work.Data.Builder()
+        .putString(NoteMaterialCleanupWorker.VERSION_ID, versionId)
+        .putBoolean(NoteMaterialCleanupWorker.FORCE, force)
+    targetPath?.let { data.putString(NoteMaterialCleanupWorker.TARGET_PATH, it) }
+    targetSha256?.let { data.putString(NoteMaterialCleanupWorker.TARGET_SHA256, it) }
     workManager.enqueueUniqueWork(
-        "note-material-cleanup-" + versionId,
+        "note-material-cleanup-" + workIdentity,
         androidx.work.ExistingWorkPolicy.KEEP,
         androidx.work.OneTimeWorkRequestBuilder<NoteMaterialCleanupWorker>()
-            .setInputData(androidx.work.workDataOf(
-                NoteMaterialCleanupWorker.VERSION_ID to versionId,
-                NoteMaterialCleanupWorker.FORCE to force,
-            ))
+            .setInputData(data.build())
             .addTag(NoteMaterialCleanupWorker.TAG)
             .build(),
     ).result.get()

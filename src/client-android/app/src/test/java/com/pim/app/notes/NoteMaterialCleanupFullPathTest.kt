@@ -181,6 +181,39 @@ class NoteMaterialCleanupFullPathTest {
     }
 
     @Test
+    fun targetedCleanupRetryUsesExactPathAndHashAndLeavesOtherRecordsForLater() {
+        val fixture = MixedMaterialFixture.install(temp.root)
+        val jobs = NoteUploadStore.at(temp.root)
+        val job = completedJob(jobs, fixture.snapshot)
+        val ledger = NoteMaterialCleanupStore.at(temp.root)
+        val target = fixture.snapshot.files.single { it.path.startsWith("assets/") }
+        val targetBlob = File(temp.root, "note-material-versions/blobs/" + target.sha256)
+        val other = fixture.snapshot.files.first { it.path != target.path }
+        val otherBlob = File(temp.root, "note-material-versions/blobs/" + other.sha256)
+        val coordinator = NoteMaterialCleanupCoordinator(
+            jobs,
+            fixture.materials,
+            ledger,
+            recordingStates = { listOf(fixture.session) },
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            coordinator.run(job.versionId, target.path, "0".repeat(64))
+        }
+        assertTrue(targetBlob.isFile)
+        assertTrue(otherBlob.isFile)
+
+        val run = coordinator.run(job.versionId, target.path, target.sha256)
+        val records = ledger.load().records.filter { it.versionId == job.versionId }
+        assertEquals(NoteMaterialCleanupStatus.Completed, records.single { it.path == target.path }.status)
+        assertTrue(records.filterNot { it.path == target.path }.all { it.status == NoteMaterialCleanupStatus.Pending })
+        assertFalse(targetBlob.exists())
+        assertTrue(otherBlob.isFile)
+        assertTrue(run.records.any { it.path == target.path && it.status == NoteMaterialCleanupStatus.Completed })
+        assertTrue(File(temp.root, "note-material-versions/" + job.versionId).isDirectory)
+    }
+
+    @Test
     fun newerLocalDraftProtectsTheFixedVersionBodyAndAssets() {
         val fixture = MixedMaterialFixture.install(temp.root)
         fixture.notes.save(fixture.note.nextRevision())

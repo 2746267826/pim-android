@@ -1,14 +1,16 @@
 package com.pim.app.ui.settings
 
 import android.app.Application
+import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -180,7 +182,7 @@ class StorageCacheContentTest {
         compose.onNodeWithTag("storage-cleanup-reason-3").performScrollTo().assertTextContains(
             "服务器回执未确认整版材料，原件保留",
         )
-        compose.onNodeWithTag("storage-retry-3").assertDoesNotExist()
+        compose.onAllNodesWithTag("storage-retry-3").assertCountEquals(0)
 
         assertEquals(listOf(Triple(versionId, path, sha256)), retryCalls)
         compose.onNodeWithTag("storage-auto-cleanup").performScrollTo().performClick()

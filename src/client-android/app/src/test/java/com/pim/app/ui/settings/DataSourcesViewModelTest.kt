@@ -9,6 +9,7 @@ import com.pim.core.contract.FileItemDto
 import com.pim.core.contract.FileProviderDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -101,6 +102,33 @@ class DataSourcesViewModelTest {
         assertFalse(viewModel.state.value.isLoading)
         assertEquals(2, loader.providerCalls)
     }
+
+    @Test
+    fun `refresh before queued session change handles failed scope transition without stale providers`() =
+        runTest(dispatcher) {
+            val existingProviders = listOf(testProvider(name = "previous-account@example.com"))
+            val loader = SecondRequestFailureLoader(existingProviders, "切换后的账号服务暂不可用")
+            val sessionChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+            var scope = DataSourcesSessionScope("server-a", 1, "owner-a", "session-a", 1)
+            val viewModel = DataSourcesViewModel(loader, { scope }, sessionChanges)
+
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertEquals(existingProviders, viewModel.state.value.providers)
+
+            scope = DataSourcesSessionScope("server-b", 2, "owner-b", "session-b", 2)
+            assertTrue(sessionChanges.tryEmit(Unit))
+            viewModel.refresh()
+
+            assertTrue(viewModel.state.value.isLoading)
+            assertEquals(emptyList<FileProviderDto>(), viewModel.state.value.providers)
+            advanceUntilIdle()
+
+            assertEquals(emptyList<FileProviderDto>(), viewModel.state.value.providers)
+            assertEquals("切换后的账号服务暂不可用", viewModel.state.value.failure?.message)
+            assertFalse(viewModel.state.value.isLoading)
+            assertEquals(2, loader.providerCalls)
+        }
 
     @Test
     fun `same scope refresh failure retains previously loaded providers`() = runTest(dispatcher) {

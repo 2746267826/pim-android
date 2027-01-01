@@ -57,6 +57,12 @@ class DataSourcesViewModel private constructor(
         readScope: () -> DataSourcesSessionScope?,
     ) : this(FilesRepository.withLoader(loader), readScope, emptyFlow())
 
+    internal constructor(
+        loader: FilesLoader,
+        readScope: () -> DataSourcesSessionScope?,
+        sessionChanges: Flow<Unit>,
+    ) : this(FilesRepository.withLoader(loader), readScope, sessionChanges)
+
     private val mutableState = MutableStateFlow(DataSourcesUiState())
     val state: StateFlow<DataSourcesUiState> = mutableState.asStateFlow()
 

@@ -201,11 +201,22 @@ class NoteAsrTaskStore(private val root: File) {
                     noContentMarked = old.noContentMarked ?: true,
                     transcript = old.transcript,
                     sentences = old.sentences,
+                    pendingTranscript = segment.pendingTranscript?.takeIf(String::isNotBlank)
+                        ?: old.pendingTranscript,
+                    pendingSentences = segment.pendingSentences?.takeIf { it.isNotEmpty() }
+                        ?: old.pendingSentences,
+                    pendingSentenceTimelineHasGaps = segment.pendingSentenceTimelineHasGaps
+                        ?: old.pendingSentenceTimelineHasGaps,
+                    pendingSentenceTimelineHasOverlaps = segment.pendingSentenceTimelineHasOverlaps
+                        ?: old.pendingSentenceTimelineHasOverlaps,
+                    pendingSentenceTimelineIssue = segment.pendingSentenceTimelineIssue
+                        ?: old.pendingSentenceTimelineIssue,
+                    receiptKind = segment.receiptKind ?: old.receiptKind,
                     hasPreviousTranscript = old.hasPreviousTranscript,
                     transcriptEditing = old.transcriptEditing,
                     transcriptManuallyModified = old.transcriptManuallyModified,
                     transcriptManuallyCleared = old.transcriptManuallyCleared,
-                    transcriptResultIdentity = old.transcriptResultIdentity,
+                    transcriptResultIdentity = segment.transcriptResultIdentity ?: old.transcriptResultIdentity,
                 )
             } else if (old != null && segment.transcript == null &&
                 (segment.isNoContentMarked() || segment.awaitingExplicitRetranscription == true ||
@@ -213,6 +224,19 @@ class NoteAsrTaskStore(private val root: File) {
                 segment.copy(
                     transcript = old.transcript,
                     sentences = segment.sentences ?: old.sentences,
+                    pendingTranscript = segment.pendingTranscript?.takeIf(String::isNotBlank)
+                        ?: old.pendingTranscript,
+                    pendingSentences = segment.pendingSentences?.takeIf { it.isNotEmpty() }
+                        ?: old.pendingSentences,
+                    pendingSentenceTimelineHasGaps = segment.pendingSentenceTimelineHasGaps
+                        ?: old.pendingSentenceTimelineHasGaps,
+                    pendingSentenceTimelineHasOverlaps = segment.pendingSentenceTimelineHasOverlaps
+                        ?: old.pendingSentenceTimelineHasOverlaps,
+                    pendingSentenceTimelineIssue = segment.pendingSentenceTimelineIssue
+                        ?: old.pendingSentenceTimelineIssue,
+                    receiptKind = segment.receiptKind ?: old.receiptKind,
+                    transcriptEditing = old.transcriptEditing ?: segment.transcriptEditing,
+                    transcriptResultIdentity = segment.transcriptResultIdentity ?: old.transcriptResultIdentity,
                     transcriptManuallyModified = old.transcriptManuallyModified
                         ?: segment.transcriptManuallyModified,
                     transcriptManuallyCleared = old.transcriptManuallyCleared

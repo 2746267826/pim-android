@@ -682,6 +682,62 @@ class NoteAsrClientTest {
         assertEquals(2, server.segmentDispositionRequests.size)
     }
 
+    @Test fun markingNoContentKeepsPendingTranscriptAndSentenceCandidateForLaterComparison() = runBlocking {
+        val record = intent()
+        val server = Server(record.taskId)
+        store().importRemote(
+            server.task("Succeeded", totalSegments = 3, completedSegments = 3),
+            binding, "alice", null,
+        )
+        val pendingSentence = NoteAsrTranscriptSentenceDto(
+            endSeconds = 4.0 / 16_000,
+            id = "sentence-pending-before-no-content",
+            ordinal = 0,
+            sourceRequestId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            startSeconds = 2.0 / 16_000,
+            text = "待比较的新句子",
+            timestampEstimated = true,
+        )
+        server.segmentOverrides[0] = server.segment(0).copy(
+            transcript = "人工保留的当前文字",
+            pendingTranscript = pendingSentence.text,
+            pendingSentences = listOf(pendingSentence),
+            pendingSentenceTimelineHasGaps = true,
+            receiptKind = "segment-retranscription",
+            transcriptEditing = false,
+            transcriptManuallyModified = true,
+            transcriptResultIdentity = "pending-candidate-before-no-content",
+        )
+        val client = client(server)
+        client.segments(record.taskId)
+        val candidateIdentity = store().read(record.taskId).segments.single { it.index == 0 }
+            .transcriptCandidateIdentity()
+
+        val marked = client.markNoContent(record.taskId, 0)
+        val segment = marked.segments.single { it.index == 0 }
+
+        assertTrue(segment.isNoContentMarked())
+        assertEquals("人工保留的当前文字", segment.transcript)
+        assertEquals(pendingSentence.text, segment.pendingTranscript)
+        assertEquals(listOf(pendingSentence), segment.pendingSentences)
+        assertEquals(true, segment.pendingSentenceTimelineHasGaps)
+        assertEquals("segment-retranscription", segment.receiptKind)
+        assertEquals(true, segment.transcriptManuallyModified)
+        assertEquals(candidateIdentity, segment.transcriptCandidateIdentity())
+
+        val refreshed = client.segments(record.taskId).segments.single { it.index == 0 }
+        assertTrue(refreshed.isNoContentMarked())
+        assertEquals(pendingSentence.text, refreshed.pendingTranscript)
+        assertEquals(listOf(pendingSentence), refreshed.pendingSentences)
+        assertEquals(candidateIdentity, refreshed.transcriptCandidateIdentity())
+
+        val restored = client.restoreNoContent(record.taskId, 0)
+        val restoredSegment = restored.segments.single { it.index == 0 }
+        assertFalse(restoredSegment.isNoContentMarked())
+        assertEquals(pendingSentence.text, restoredSegment.pendingTranscript)
+        assertEquals(listOf(pendingSentence), restoredSegment.pendingSentences)
+    }
+
     @Test fun segmentDispositionChangeDoesNotReleaseSiblingNoContentSnapshot() = runBlocking {
         val record = intent()
         val server = Server(record.taskId)

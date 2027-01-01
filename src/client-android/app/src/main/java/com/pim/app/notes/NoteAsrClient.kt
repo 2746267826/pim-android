@@ -668,6 +668,19 @@ class NoteAsrClient(
             incoming.copy(
                 transcript = old.transcript,
                 sentences = incoming.sentences ?: old.sentences,
+                pendingTranscript = incoming.pendingTranscript?.takeIf(String::isNotBlank)
+                    ?: old.pendingTranscript,
+                pendingSentences = incoming.pendingSentences?.takeIf { it.isNotEmpty() }
+                    ?: old.pendingSentences,
+                pendingSentenceTimelineHasGaps = incoming.pendingSentenceTimelineHasGaps
+                    ?: old.pendingSentenceTimelineHasGaps,
+                pendingSentenceTimelineHasOverlaps = incoming.pendingSentenceTimelineHasOverlaps
+                    ?: old.pendingSentenceTimelineHasOverlaps,
+                pendingSentenceTimelineIssue = incoming.pendingSentenceTimelineIssue
+                    ?: old.pendingSentenceTimelineIssue,
+                receiptKind = incoming.receiptKind ?: old.receiptKind,
+                transcriptEditing = old.transcriptEditing ?: incoming.transcriptEditing,
+                transcriptResultIdentity = incoming.transcriptResultIdentity ?: old.transcriptResultIdentity,
                 transcriptManuallyModified = old.transcriptManuallyModified
                     ?: incoming.transcriptManuallyModified,
                 transcriptManuallyCleared = old.transcriptManuallyCleared

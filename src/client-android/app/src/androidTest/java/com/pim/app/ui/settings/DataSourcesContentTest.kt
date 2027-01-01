@@ -71,7 +71,7 @@ class DataSourcesContentTest {
         composeTestRule.onNodeWithText("Drive account").assertDoesNotExist()
         composeTestRule.onNodeWithTag("data-sources-platform-back").performClick()
         composeTestRule.onNodeWithTag("data-sources-platform-google").performClick()
-        composeTestRule.onNodeWithText("Google Drive").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("data-sources-provider-google-account").assertIsDisplayed()
         composeTestRule.onNodeWithText("账号：Drive account").assertIsDisplayed()
         composeTestRule.onNodeWithText("默认状态：非默认来源").assertIsDisplayed()
         composeTestRule.onNodeWithTag("data-sources-open-web").assertIsDisplayed().performClick()
